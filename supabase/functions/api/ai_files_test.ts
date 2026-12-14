@@ -263,7 +263,7 @@ Deno.test("a retired model: replaced on a member's own key, a plain failure on L
   assertEquals(pickChatModel("gpt-old", ["gpt-4.1-mini", "gpt-5.4-mini", "gpt-5.4-mini-2026-03-01", "gpt-5-nano", "gpt-4o-transcribe"]), "gpt-5.4-mini");
   assertEquals(pickTranscribeModel("gpt-old", ["gpt-transcribe", "gpt-live-transcribe", "whisper-1"]), "gpt-transcribe");
   assertEquals(pickTranscribeModel("gpt-old", ["whisper-1"]), "whisper-1");
-  // Step 130: on Lawfecta's key the owner chose the model, so a model that is gone fails plainly (and the DELA action
+  // Step 131: on Lawfecta's key the owner chose the model, so a model that is gone fails plainly (and the DELA action
   // is given back); nothing swaps it quietly. A member's own key still gets a model that key can use.
   await pool.query(`update settings set value = '"gpt-retired"' where key = 'ai.model.openai'`);
   try {

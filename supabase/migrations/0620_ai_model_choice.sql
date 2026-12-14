@@ -1,4 +1,4 @@
--- Step 130: the owner chooses which AI models run Dela AI (docs/briefs/step-130-ai-model-choice.md, Stacey 2026-12-13).
+-- Step 131: the owner chooses which AI models run Dela AI (docs/briefs/step-131-ai-model-choice.md, Stacey 2026-12-13).
 -- A list of the models OpenAI and Claude offer, refreshed once a day and on demand; the model for each provider, the
 -- main AI and a secondary that steps in when the main provider fails, all chosen in the admin area ("AI and files").
 -- Nothing changes on its own: the main AI stays OpenAI with the model already set, and the secondary starts off.
@@ -36,15 +36,15 @@ alter table ai_model_refreshes enable row level security;
 alter table ai_usage add column if not exists fallback boolean not null default false;
 
 insert into settings (key, value, label, section, unit, status, source, note) values
-  ('ai.secondary_on', 'false', 'If the main AI fails, use the secondary AI', 'Files and AI', '', 'C', 'Stacey 2026-12-13 (step 130: the secondary steps in automatically)',
+  ('ai.secondary_on', 'false', 'If the main AI fails, use the secondary AI', 'Platform rules decided by Stacey', '', 'C', 'Stacey 2026-12-13 (step 131: the secondary steps in automatically)',
    'On Lawfecta''s key only. When the main provider is down, too busy, out of credit or refuses the key, the same request runs once on the other provider. Starts off; the owner turns it on in the admin area, "AI and files", "AI models".'),
-  ('ai.secondary_within_seconds', '40', 'The secondary AI steps in only when the main AI failed within this many seconds', 'Files and AI', 'seconds', 'O', 'Claude 2026-12-14 (step 130 brief, acceleration mode)',
+  ('ai.secondary_within_seconds', '40', 'The secondary AI steps in only when the main AI failed within this many seconds', 'Platform rules decided by Stacey', 'seconds', 'O', 'Claude 2026-12-14 (step 131 brief, acceleration mode)',
    'Keeps a slow failure from running past the server''s time limit. After this long the member gets the usual message and can try again.'),
-  ('ai.models.new_days', '14', 'Days a newly released model is marked "New" in the model list', 'Files and AI', 'days', 'O', 'Claude 2026-12-14 (step 130 brief, acceleration mode)',
+  ('ai.models.new_days', '14', 'Days a newly released model is marked "New" in the model list', 'Platform rules decided by Stacey', 'days', 'O', 'Claude 2026-12-14 (step 131 brief, acceleration mode)',
    'Models found by the first refresh are not marked "New": only models that appear later are.')
 on conflict (key) do nothing;
 
--- Claude prices for the cost shown to the Lawfecta Team (cents per million tokens; Anthropic's price list, read 2026-12-14).
+-- Claude prices for the cost shown to the Lawfecta Team (cents per million tokens; Anthropic's published price list as of 2026-11-03; Stacey can correct any of them in Settings, "AI provider prices").
 -- Only models with no price yet are added; a price the owner set is kept. Never changes what a member is charged.
 update settings set value = '{"claude-opus-5-5":{"in":400,"out":2000},"claude-opus-5":{"in":500,"out":2500},"claude-sonnet-5-5":{"in":200,"out":1000},"claude-sonnet-5":{"in":200,"out":1000},"claude-haiku-5-5":{"in":10,"out":50},"claude-haiku-4-5":{"in":100,"out":500},"claude-fable-5-2":{"in":800,"out":4000}}'::jsonb || value
 where key = 'ai.price_cents_per_mtok' and not (value ? 'claude-opus-5-5');
@@ -135,7 +135,8 @@ begin
   if p_key in ('ai.model.openai', 'ai.model.anthropic', 'ai.model.transcribe') and not dela_ai_model_ok(
       case when p_key = 'ai.model.anthropic' then 'anthropic' else 'openai' end, case when p_key = 'ai.model.transcribe' then 'speech' else 'chat' end, p_value #>> '{}')
     then return jsonb_build_object('ok', false, 'reason', 'model_not_in_list'); end if;
-  if p_key in ('ai.secondary_within_seconds', 'ai.models.new_days') and ((p_value #>> '{}')::numeric < 0 or (p_value #>> '{}')::numeric > 365) then return jsonb_build_object('ok', false, 'reason', 'bad_value'); end if;
+  if (p_key = 'ai.secondary_within_seconds' and not coalesce((p_value #>> '{}')::numeric between 0 and 300, false))
+    or (p_key = 'ai.models.new_days' and not coalesce((p_value #>> '{}')::numeric between 0 and 365, false)) then return jsonb_build_object('ok', false, 'reason', 'bad_value'); end if;
 
   insert into settings_history (key, old_value, new_value, old_status, new_status, changed_by, reason)$r$);
     if v_new = v_def then raise exception 'dela_admin_set_setting: settings_history line not found'; end if;

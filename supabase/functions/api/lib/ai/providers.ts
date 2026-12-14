@@ -94,7 +94,7 @@ async function withModel<T>(f: typeof fetch, plainKey: string, want: string, pic
   }
 }
 
-// strict: the model is used as named. Lawfecta's own key runs strict (step 130): the owner chose the model, and a
+// strict: the model is used as named. Lawfecta's own key runs strict (step 131): the owner chose the model, and a
 // model that is gone must show as a failure, never be replaced quietly. A member's own key keeps the substitute.
 async function openaiChat(f: typeof fetch, plainKey: string, model: string, system: string, msgs: ChatMsg[], json: boolean, strict = false): Promise<ChatResult> {
   const run = async (m: string) => {
@@ -139,6 +139,8 @@ function claudeError(e: unknown): AiFail {
 
 // Claude has no JSON switch without a schema, so the rule is written into the instructions and the object is cut out
 // of the answer (a model sometimes wraps it in a code fence or adds a sentence).
+// Words a "bad request" carries when a model does not take the optional fields (effort, the safety fallback)
+const OPTIONAL_FIELD = ["effort", "output_config", "fallback", "beta"];
 const CLAUDE_JSON = "\n\nAnswer with one JSON object and nothing else: no text before or after it, no code fence.";
 export function jsonObjectOf(text: string): string {
   const t = String(text ?? "");
@@ -170,9 +172,9 @@ async function claudeChat(f: typeof fetch, plainKey: string, model: string, syst
         fallbacks: "default",
       });
     } catch (e) {
-      // Step 130: the owner can choose any model Claude offers, and some do not take the two fields above. The API says
+      // Step 131: the owner can choose any model Claude offers, and some do not take the two fields above. The API says
       // so with a "bad request"; the same request is sent once more without them.
-      if (!(e instanceof Anthropic.BadRequestError)) throw e;
+      if (!(e instanceof Anthropic.BadRequestError) || !OPTIONAL_FIELD.some((w) => String(e.message ?? "").toLowerCase().includes(w))) throw e;
       r = await claude(f, plainKey).messages.create(base);
     }
     if (r.stop_reason === "refusal") throw new AiFail("refused");
@@ -183,7 +185,7 @@ async function claudeChat(f: typeof fetch, plainKey: string, model: string, syst
   }
 }
 
-// ---------- The models each provider offers (step 130) ----------
+// ---------- The models each provider offers (step 131) ----------
 // For the owner's model list in the admin area. Chat models and, for OpenAI, speech to text models. Dated copies of
 // an OpenAI model (gpt-x-2026-03-17) are left out: the plain name is the one to choose.
 export type ModelInfo = { id: string; name: string; kind: "chat" | "speech"; released_at: string | null };

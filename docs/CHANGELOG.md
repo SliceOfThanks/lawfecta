@@ -23,7 +23,7 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-14 · Version step 130 · The Lawfecta Team can choose which AI model runs Dela AI (OpenAI or Claude)
+## 2026-12-14 · Version step 131 · The Lawfecta Team can choose which AI model runs Dela AI (OpenAI or Claude)
 For: both attorneys and freelancers (nothing to do; the change is in the Lawfecta Team's admin area)
 Where: Live (www.lawfecta.co)
 
@@ -32,7 +32,7 @@ Summary: Dela AI's answers, drafts and checks run on an AI model that Lawfecta p
 What is new:
 - The Lawfecta Team chooses the "Main AI" for Dela AI: OpenAI or Claude. Every Dela AI answer, draft, summary and safety check that runs on Lawfecta's AI uses the main AI. Nothing changes for you on the day of this release: Dela AI still runs on OpenAI until the Lawfecta Team chooses otherwise.
 - A backup AI. The Lawfecta Team can turn on a secondary AI. If the main AI's provider is down, too busy or cannot be reached, your request runs once on the secondary AI instead, so you still get your answer. You do nothing; it happens by itself. A request is never counted twice: one answer uses one Dela AI action, whichever AI wrote it.
-- The reminder before client details go to Dela AI now names who receives them. When you type client details in "Ask Dela AI" (https://www.lawfecta.co/dela?tab=ask) on Lawfecta's AI, the box reads "This includes client details. They go to OpenAI to run Dela AI, which may keep them up to 30 days for abuse checks. Continue?" It names "Anthropic (Claude)" instead when Claude is the main AI, and both when the backup is on. Choose "Continue" to send or "Edit my message" to change it.
+- The reminder before client details go to Dela AI now names who receives them. When you type client details in "Ask Dela AI" (https://www.lawfecta.co/dela?tab=ask) on Lawfecta's AI, the box reads "This includes client details. They go to OpenAI to run Dela AI, which may keep them up to 30 days for abuse checks. Continue?" When Claude is the main AI it reads "This includes client details. They go to Anthropic (Claude) to run Dela AI. Continue?", and it names both companies when the backup is on. Choose "Continue" to send or "Edit my message" to change it.
 - New models arrive without waiting for a Dela AI update. The lists of OpenAI and Claude models refresh every day, so the Lawfecta Team can move Dela AI to a newer model when one is released. The model never changes by itself.
 
 Things to know:

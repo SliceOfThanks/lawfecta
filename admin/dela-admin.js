@@ -3500,7 +3500,7 @@
     return card;
   }
 
-  // Step 130: the owner chooses the models that run Dela AI on Lawfecta's key, the main AI and the secondary.
+  // Step 131: the owner chooses the models that run Dela AI on Lawfecta's key, the main AI and the secondary.
   // The lists come from the providers and refresh every day; nothing changes until "Save AI models" is pressed.
   var AI_NAME = { openai: "OpenAI", anthropic: "Claude" };
   var AI_WHY = { model_not_in_list: "That model is not in the provider's list. Press \"Refresh the list now\" and choose again.", no_key: "Lawfecta's key for this provider is not in Supabase secrets.",
@@ -3564,6 +3564,10 @@
           ["ai.default_provider", mainSel.value, main], ["ai.secondary_on", secondSel.value === "true", d.secondary_on === true]].filter(function (w) { return w[1] !== w[2] && w[1] !== "" && w[1] !== undefined; });
         if (!want.length) return ok("Nothing changed.");
         if (mainSel.value !== main && !hasKey[mainSel.value]) return fail(new Error("Lawfecta's " + AI_NAME[mainSel.value] + " key is not in Supabase secrets yet. Add it first, then choose " + AI_NAME[mainSel.value] + " as the main AI."));
+        // Before member text starts going to another AI company, the owner says yes once more
+        var willSecond = secondSel.value === "true", wasGoing = [main].concat(d.secondary_on ? [other] : []);
+        var newTo = [mainSel.value].concat(willSecond ? [mainSel.value === "openai" ? "anthropic" : "openai"] : []).filter(function (k) { return wasGoing.indexOf(k) < 0 && hasKey[k]; });
+        if (newTo.length && !confirm("From the next request, what members send to Dela AI on Lawfecta's key can go to " + (newTo[0] === "anthropic" ? "Anthropic (Claude)" : "OpenAI") + ". Check that Lawfecta's terms with that company allow it. Continue?")) return;
         save.disabled = true;
         var why = reason.value.trim() || "Changed on the AI models card";
         want.reduce(function (p, w) {

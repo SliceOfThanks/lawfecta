@@ -1,6 +1,6 @@
 # Feature brief: choose the AI models in the admin area (OpenAI and Claude, main and secondary)
 
-Step: 130   Spec references: Architecture "AI" (Lawfecta's key by default, members may bring their own key, never a silent fallback to Lawfecta's key); step 2a (AI and files)
+Step: 131   Spec references: Architecture "AI" (Lawfecta's key by default, members may bring their own key, never a silent fallback to Lawfecta's key); step 2a (AI and files)
 Status: questions answered (Stacey answered 1 and 2 on 2026-12-13; Claude answered 3 to 10 in acceleration mode on 2026-12-14)
 
 ## Who
@@ -53,7 +53,9 @@ Done looks like this:
 - Two owners saving at once: each setting saves on its own with history; the last save wins and both are in the history with undo.
 - Speech to text: Claude's API does not take sound, so talking and recordings stay on OpenAI whichever AI is the main one. If OpenAI's key is missing, talking is off and the page says so.
 - Cost surprise: choosing a costly model raises the cost of every small background check. The card's price note and the 7-day table make this visible; the choice is the owner's.
-- Privacy wording: the reminder to members must name the provider that receives the text. It does. The sentence about keeping text "up to 30 days for abuse checks" was written for OpenAI; see question 8.
+- Privacy wording: the reminder to members must name the provider that receives the text. It does. The sentence about keeping text "up to 30 days for abuse checks" is OpenAI's and is said only about OpenAI; see question 8. Saving Claude as the main AI, or turning the secondary on, first shows the owner a pop-up that names the company the text will go to.
+- The secondary answers: the saved chat answer and the usage line both name the AI that wrote the answer, so the record of which company received a text is right.
+- Known gap (AI review 96, for a later step): when both AIs fail, the usage line names the main AI only, not both that were tried. A save of several choices is made one setting at a time, so a refusal in the middle leaves the earlier ones saved; the card reloads and shows what is saved.
 
 ## Help article
 None for members: this is an owner-only admin card, and no Help Center category is for the Lawfecta Team. The card carries its own "?" tip (ai_models) that explains main, secondary, the lists and who is affected. The two member articles that mention OpenAI ("Use your own AI key (OpenAI or Claude)" and "Dela AI actions and usage") speak about a member's own key and stay correct.
@@ -62,7 +64,7 @@ None for members: this is an owner-only admin card, and no Help Center category 
 - ai.default_provider (exists): the main AI, "openai" or "anthropic". Now checked on save.
 - ai.model.openai, ai.model.anthropic, ai.model.transcribe (exist): the chosen models. Now checked against the provider's list on save.
 - ai.secondary_on (new, false): whether the secondary steps in.
-- ai.secondary_within_seconds (new, 40): the secondary steps in only when the main AI failed within this many seconds.
+- ai.secondary_within_seconds (new, 40, at most 300): the secondary steps in only when the main AI failed within this many seconds.
 - ai.models.new_days (new, 14): how long a newly seen model is marked "New".
 - ai.price_cents_per_mtok (exists): Claude's prices were added (from Anthropic's price list, cached 2026-11-03). OpenAI's newer models have no price yet; see question 9.
 - No new switch: the feature is owner-only and changes nothing until the owner saves a choice. Secrets: OPENAI_API_KEY and ANTHROPIC_API_KEY in Supabase, entered by Stacey.
@@ -75,7 +77,7 @@ None for members: this is an owner-only admin card, and no Help Center category 
 5. How long may the main AI take to fail before the secondary is skipped? Claude: 40 seconds, as a setting, so the two tries together stay inside the server's time limit.
 6. How long is a model "New"? Claude: 14 days, as a setting. Models found by the very first refresh are not marked.
 7. Which OpenAI models go in the dropdown? Claude: chat models whose name starts with "gpt-", without dated copies and without speech, image, search, embedding and similar models. The "o" reasoning models are left out for now because they take different request fields; they can be added in a later step if Stacey wants them.
-8. What does the member reminder say about Anthropic keeping text? Claude: the sentence names the receiver and keeps "may keep them up to 30 days for abuse checks". Stacey should confirm this matches Lawfecta's Anthropic account terms before she makes Claude the main AI; if her account has a different retention, the sentence changes.
+8. What does the member reminder say about Anthropic keeping text? Claude (changed after AI review 96): the sentence names the receiver. The words "may keep them up to 30 days for abuse checks" are said only about OpenAI, whose terms they are. Nothing is claimed about how long Anthropic keeps text until Stacey confirms the terms of Lawfecta's Anthropic account; then the sentence for Claude can say it. The card also asks the owner to confirm before member text starts going to another AI company.
 9. Prices for the cost report? Claude: Claude's prices are added. OpenAI's prices for gpt-5.4-mini and newer could not be checked from here, so they are not guessed; the card says when the chosen model has no price and the report uses the default row until Stacey enters one in Settings, "AI provider prices".
 10. Should speech to text move too? Claude: no. Claude's API does not take sound. The speech model gets its own dropdown, OpenAI only.
 

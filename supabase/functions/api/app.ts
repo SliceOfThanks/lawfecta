@@ -492,8 +492,8 @@ const today = async (ctx: Ctx) => dayIn(await setting(ctx, "quota.timezone", "Am
 // Lawfecta's own key for a provider
 const lawfectaKey = (ctx: Ctx, p: Provider) => ctx.deps.env(p === "openai" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY");
 
-// ---------- Step 130: the main AI and the secondary AI on Lawfecta's key ----------
-// docs/briefs/step-130-ai-model-choice.md. The owner chooses, in the admin area, the model for each provider and which
+// ---------- Step 131: the main AI and the secondary AI on Lawfecta's key ----------
+// docs/briefs/step-131-ai-model-choice.md. The owner chooses, in the admin area, the model for each provider and which
 // provider is the main AI. Every request on Lawfecta's key goes through lawfectaAsk: it runs on the main AI and, when
 // the owner turned the secondary on and the main provider itself failed (down, too busy, out of credit, key refused,
 // model gone), the same request runs once on the other provider. A member's own key never passes through here.
@@ -547,10 +547,14 @@ async function lawfectaAsk(ctx: Ctx, system: string, msgs: ChatMsg[], json = fal
 }
 // Who receives what a member sends on Lawfecta's key, in words: the main AI, and the secondary while it is on
 const PROVIDER_NAME: Record<Provider, string> = { openai: "OpenAI", anthropic: "Anthropic (Claude)" };
-async function lawfectaAiNames(ctx: Ctx): Promise<string> {
+async function lawfectaAiNote(ctx: Ctx): Promise<string> {
   const plan = await lawfectaPlan(ctx);
-  const names = [plan.main, plan.second].filter((x): x is LfSide => !!x && !!x.key).map((x) => PROVIDER_NAME[x.provider]);
-  return names.length === 2 ? names[0] + " or " + names[1] : names[0] ?? PROVIDER_NAME[plan.main.provider];
+  const who = [plan.main, plan.second].filter((x): x is LfSide => !!x && !!x.key).map((x) => x.provider);
+  if (!who.length) who.push(plan.main.provider);
+  // The 30 days are OpenAI's terms for Lawfecta's account. Nothing is claimed about how long Anthropic keeps text
+  // until Stacey confirms the terms of Lawfecta's Anthropic account (step 131 brief, question 8).
+  if (who.length === 1) return who[0] === "openai" ? "They go to OpenAI to run Dela AI, which may keep them up to 30 days for abuse checks." : "They go to Anthropic (Claude) to run Dela AI.";
+  return "They go to " + PROVIDER_NAME[who[0]] + " or " + PROVIDER_NAME[who[1]] + " to run Dela AI. OpenAI may keep them up to 30 days for abuse checks.";
 }
 // The list of models each provider offers, saved for the owner's dropdowns. A provider with no key is left alone.
 async function aiModelsRefresh(ctx: Ctx, trigger: "timer" | "manual"): Promise<Record<string, unknown>> {
@@ -1061,7 +1065,7 @@ async function aiSend(ctx: Ctx) {
     else await finishRun(ctx, route, k.reservation, true, "");
     await logUsage(ctx, { person_id: s.person_id, side: s.side, task, source: route.source, key_id: route.key_id, provider: r.provider, model: r.model, fallback: r.fallback,
       input_tokens: r.input_tokens, output_tokens: r.output_tokens, credits: route.source === "lawfecta" && !free ? route.credits : 0, ok: true });
-    const replyId = await rpc<number>(ctx, "dela_ai_chat_reply", { p_chat: prep.chat_id, p_request: requestId, p_content: r.text || "(no answer)", p_source: route.source, p_provider: k.provider, p_model: r.model });
+    const replyId = await rpc<number>(ctx, "dela_ai_chat_reply", { p_chat: prep.chat_id, p_request: requestId, p_content: r.text || "(no answer)", p_source: route.source, p_provider: r.provider, p_model: r.model });
     if (workspace && replyId) await rpc(ctx, "dela_ai_message_meta_set", { p_chat: prep.chat_id, p_message: replyId, p_meta: meta }).catch((e) => console.error("chat_meta", String(e).slice(0, 200)));
     return json(ctx, { ok: true, chat_id: prep.chat_id, reply: { id: replyId, content: r.text || "(no answer)", source: route.source, meta }, cut, ask: asked.ask, context: wctx?.context ?? null });
   } catch (e) {
@@ -1423,7 +1427,7 @@ async function sensitive(ctx: Ctx, s: { person_id: string | null; side: string |
   const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: o.task || "chat", p_lawfecta_once: false }).catch(() => null);
   if (route && route.ok && route.source !== "lawfecta") return null;
   return { ok: false, reason: "looks_like_client_info", kinds: details, rule: "ai",
-    note: "This includes client details. They go to " + await lawfectaAiNames(ctx) + " to run Dela AI, which may keep them up to 30 days for abuse checks. Continue?" };
+    note: "This includes client details. " + await lawfectaAiNote(ctx) + " Continue?" };
 }
 
 // The text of files for a draft. With library_sources on: the files rule of the side the member is signed in on (an
@@ -5570,7 +5574,8 @@ async function materialCheck(ctx: Ctx, m: Record<string, any>, waitTranscript: b
   } else if (MEDIA_EXTS.includes(ext)) {
     // The Team sends the transcript or captions file next: nothing is sent to speech to text
     if (waitTranscript || !TRANSCRIBE_EXTS.includes(ext)) { await done({ status: "needs_transcript", ...facts }); return { ok: true, status: "needs_transcript" }; }
-    const key = await lawfectaReady(ctx);
+    // Speech to text is OpenAI only, whichever AI is the main one, so this needs Lawfecta's OpenAI key itself
+    const key = lawfectaKey(ctx, "openai");
     if (!key) { await done({ status: "needs_transcript", reason: "ai_not_set_up", ...facts }); return { ok: true, status: "needs_transcript", reason: "ai_not_set_up" }; }
     try {
       const t = await transcribeLines(f(ctx), key, "whisper-1", bytes, MATERIAL_TYPES[ext], 0, "material." + ext);

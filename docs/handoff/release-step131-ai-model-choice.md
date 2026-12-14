@@ -1,4 +1,4 @@
-# Release hand-off: choose the AI models (OpenAI and Claude, main and secondary), version step 130
+# Release hand-off: choose the AI models (OpenAI and Claude, main and secondary), version step 131
 
 Written 2026-12-14. This document lists every change to make in the outside knowledge base
 (the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in Dela AI.
@@ -7,7 +7,7 @@ Categories and sections are named exactly as the help articles in this project n
 
 ## 1. What was released
 - Feature: the "AI models" card in the admin area. The Lawfecta Team owner chooses the OpenAI model and the Claude model from lists, says which is the main AI, and can let the secondary AI step in when the main AI fails.
-- Version: step 130
+- Version: step 131
 - Where: Live (www.lawfecta.co)
 - For: the Lawfecta Team owner. Attorneys and freelancers have nothing new to click.
 - Switch: none. The card is for the owner only. Nothing changes for members until the owner saves a choice: the main AI stays OpenAI and the secondary stays off.
@@ -40,6 +40,6 @@ None.
 
 ## 8. Wording members may ask about (for support answers, not an article change)
 - The reminder in "Ask Dela AI" when a message holds client details and runs on Lawfecta's AI now reads, with OpenAI as the main AI: "This includes client details. They go to OpenAI to run Dela AI, which may keep them up to 30 days for abuse checks. Continue?"
-- With Claude as the main AI it reads: "This includes client details. They go to Anthropic (Claude) to run Dela AI, which may keep them up to 30 days for abuse checks. Continue?"
-- With the secondary on it names both, the main AI first, for example: "They go to Anthropic (Claude) or OpenAI to run Dela AI".
+- With Claude as the main AI it reads: "This includes client details. They go to Anthropic (Claude) to run Dela AI. Continue?"
+- With the secondary on it names both, the main AI first, for example: "This includes client details. They go to Anthropic (Claude) or OpenAI to run Dela AI. OpenAI may keep them up to 30 days for abuse checks. Continue?"
 - A member on their own AI key never sees this reminder, as before.

@@ -1,4 +1,4 @@
-// Step 130 API tests: the owner chooses the AI models (OpenAI and Claude), which one is the main AI, and whether the
+// Step 131 API tests: the owner chooses the AI models (OpenAI and Claude), which one is the main AI, and whether the
 // secondary steps in when the main AI fails. The real handler against the local test database, with stand-ins for
 // OpenAI, Claude (Anthropic) and file storage.
 // Run: deno test -A supabase/functions/api/ai_models_test.ts   (after tools/dbtest.sh)
@@ -20,7 +20,7 @@ const PLAIN_KEYS = [LF_OPENAI, LF_CLAUDE, OA_MEMBER];
 // ---------- Stand-ins ----------
 
 type Call = { url: string; key: string; body: any };
-type Trouble = "" | "down" | "rate" | "no_credit" | "bad_key" | "gone" | "too_long" | "refused" | "bad_request";
+type Trouble = "" | "down" | "rate" | "no_credit" | "bad_key" | "gone" | "too_long" | "refused" | "bad_request" | "no_effort";
 const calls: Call[] = [];
 const trouble: { openai: Trouble; anthropic: Trouble } = { openai: "", anthropic: "" };
 // What each provider offers today; a test changes these lists to act out a release or a retirement
@@ -64,6 +64,9 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     if (url.includes("/v1/models")) return Response.json({ data: claudeList.map((m) => ({ ...m, type: "model" })), has_more: false, first_id: claudeList[0]?.id ?? null, last_id: claudeList.at(-1)?.id ?? null });
     if (url.includes("/v1/messages")) {
       if (t === "gone" || !claudeList.some((m) => m.id === body.model)) return Response.json({ type: "error", error: { type: "not_found_error", message: "model: " + body.model } }, { status: 404 });
+      if (t === "too_long") return Response.json({ type: "error", error: { type: "invalid_request_error", message: "prompt is too long: 1200000 tokens > 1000000 maximum" } }, { status: 400 });
+      // A model that does not take the optional fields says so; the same request without them is accepted
+      if (t === "no_effort" && body.output_config) return Response.json({ type: "error", error: { type: "invalid_request_error", message: "output_config.effort: this model does not support the effort parameter" } }, { status: 400 });
       const system = typeof body.system === "string" ? body.system : JSON.stringify(body.system ?? "");
       const seen = JSON.stringify(body.messages);
       // Claude has no JSON switch: asked for one JSON object, it is acted out here at its worst, with words and a code fence around it
@@ -119,7 +122,7 @@ const personOf = async (token: string) => (await pool.query("select person_id fr
 const used = async (token: string) => (await pool.query("select coalesce(sum(used), 0)::int as u, coalesce(sum(reserved), 0)::int as r from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [await personOf(token)])).rows[0];
 const lastUse = async (token: string, task = "chat") => (await pool.query("select provider, model, ok, error, fallback, source from ai_usage where person_id = $1 and task = $2 order by at desc, id desc limit 1", [await personOf(token), task])).rows[0];
 const chatCalls = (from: number) => calls.slice(from).filter((c) => c.url.endsWith("/chat/completions") || c.url.includes("/v1/messages")).map((c) => (c.url.includes("anthropic") ? "claude:" : "openai:") + c.body.model);
-const REASON = "step 130 test " + RUN;
+const REASON = "step 131 test " + RUN;
 const set = (key: string, value: unknown, session = owner) => call("POST", "/admin/settings", { session, body: { key, value, status: "C", reason: REASON } });
 // Straight in the database, for a state the owner's screen would refuse (a model that has since been retired)
 const force = (key: string, value: unknown) => pool.query("update settings set value = $2::jsonb where key = $1", [key, JSON.stringify(value)]);
@@ -195,7 +198,10 @@ Deno.test("a new release shows as New; a retired model is marked, and the chosen
   assertEquals([m("gpt-6-mini").is_new, m("gpt-6-mini").offered, m("claude-opus-6").is_new], [true, true, true], JSON.stringify(d.models));
   assertEquals([m("gpt-5.4").offered, m("gpt-5.4").is_new], [false, false], "a model the provider stopped offering stays listed, marked");
   assertEquals([d.chosen.openai, d.chosen.anthropic], ["gpt-5.4-mini", "claude-opus-5-5"], "a new release never changes the chosen model");
-  assertEquals(d.refreshes.map((x: any) => [x.provider, x.ok, x.added, x.gone]).sort(), [["anthropic", true, 1, 0], ["openai", true, 1, 1]], "the card shows the last refresh of each provider");
+  // The worker may also run the day's own refresh, so the release is looked for in every timer refresh, not only the last
+  const timer = (await pool.query("select provider, max(added)::int as added, max(gone)::int as gone from ai_model_refreshes where trigger = 'timer' and ok group by provider order by provider")).rows;
+  assertEquals(timer, [{ provider: "anthropic", added: 1, gone: 0 }, { provider: "openai", added: 1, gone: 1 }], "the timer's refresh counted the release and the retirement");
+  assertEquals(d.refreshes.map((x: any) => [x.provider, x.ok]).sort(), [["anthropic", true], ["openai", true]], "the card shows the last refresh of each provider");
 });
 
 Deno.test("a provider that cannot be reached keeps the saved list", async () => {
@@ -215,7 +221,7 @@ Deno.test("saving: only a model on the list, only OpenAI or Claude as the main A
   assertEquals((await set("ai.model.anthropic", "gpt-5.4-mini")).data.reason, "model_not_in_list");
   assertEquals((await set("ai.model.transcribe", "gpt-5.4-mini")).data.reason, "model_not_in_list", "a chat model cannot be the speech model");
   assertEquals((await set("ai.default_provider", "gemini")).data.reason, "bad_value");
-  assertEquals((await set("ai.secondary_within_seconds", 9999)).data.reason, "bad_value");
+  assertEquals((await set("ai.secondary_within_seconds", 301)).data.reason, "bad_value", "the same top limit as the server uses");
   const notOwner = await set("ai.model.anthropic", "claude-sonnet-5-5", support);
   assert(notOwner.status === 403 || notOwner.data?.ok === false, JSON.stringify(notOwner.body));
   assertEquals((await pool.query("select value from settings where key = 'ai.model.anthropic'")).rows[0].value, "claude-opus-5-5");
@@ -274,6 +280,8 @@ Deno.test("secondary on: each failure that is the provider's brings in Claude on
     assertEquals(chatCalls(from), ["openai:gpt-5.4-mini", "claude:claude-sonnet-5-5"], t + ": the main first, then the secondary, once each");
     assertEquals(calls.at(-1)!.key, LF_CLAUDE, "on Lawfecta's Claude key");
     assertEquals(await lastUse(ann), { provider: "anthropic", model: "claude-sonnet-5-5", ok: true, error: "", fallback: true, source: "lawfecta" }, t);
+    const saved = (await pool.query("select m.provider, m.model from ai_messages m where m.id = $1", [r.body.reply.id])).rows[0];
+    assertEquals(saved, { provider: "anthropic", model: "claude-sonnet-5-5" }, t + ": the saved answer names the AI that wrote it");
     const after = await used(ann);
     assertEquals([after.u - before.u, after.r], [1, 0], t + ": one Dela AI action, whichever AI answered");
   }
@@ -384,6 +392,22 @@ Deno.test("main Claude, secondary on: OpenAI steps in when Claude fails, for ans
   assertEquals((await lastUse(ann, "client_check")).fallback, true);
 });
 
+Deno.test("Claude: a model without the optional fields is asked once more without them; a request that is too long is not sent twice", async () => {
+  await set("ai.secondary_on", false);
+  trouble.anthropic = "no_effort";
+  let from = calls.length;
+  const r = await ask(ann);
+  assertEquals([r.body.ok, r.body.reply?.content], [true, "Claude answer"], JSON.stringify(r.body));
+  const sent = calls.slice(from).filter((c) => c.url.includes("/v1/messages"));
+  assertEquals(sent.map((c) => !!c.body.output_config), [true, false], "the second try leaves the optional fields out");
+  trouble.anthropic = "too_long";
+  from = calls.length;
+  const long = await ask(ann);
+  trouble.anthropic = "";
+  assertEquals(long.body.ok, false, JSON.stringify(long.body));
+  assertEquals(chatCalls(from), ["claude:claude-sonnet-5-5"], "a request Claude refuses for its own content goes out once");
+});
+
 Deno.test("a chosen model that has since been retired fails plainly on Lawfecta's key: no quiet substitute", async () => {
   await set("ai.secondary_on", false);
   await force("ai.model.anthropic", "claude-retired");
@@ -424,13 +448,13 @@ Deno.test("the client details reminder names who receives the text", async () =>
     const text = "Summarize the intake call with our client Jane Roe, case number 24-CV-01234, phone 415-555-0134";
     const both = await ask(ann, text);
     assertEquals([both.body.ok, both.body.rule], [false, "ai"], JSON.stringify(both.body));
-    assert(String(both.body.note).includes("They go to Anthropic (Claude) or OpenAI to run Dela AI"), both.body.note);
+    assertEquals(both.body.note, "This includes client details. They go to Anthropic (Claude) or OpenAI to run Dela AI. OpenAI may keep them up to 30 days for abuse checks. Continue?");
     await set("ai.secondary_on", false);
     const one = await ask(ann, text);
-    assert(String(one.body.note).includes("They go to Anthropic (Claude) to run Dela AI"), one.body.note);
+    assertEquals(one.body.note, "This includes client details. They go to Anthropic (Claude) to run Dela AI. Continue?", "nothing is claimed about how long Anthropic keeps text");
     await set("ai.default_provider", "openai");
     const oa = await ask(ann, text);
-    assert(String(oa.body.note).includes("They go to OpenAI to run Dela AI"), oa.body.note);
+    assertEquals(oa.body.note, "This includes client details. They go to OpenAI to run Dela AI, which may keep them up to 30 days for abuse checks. Continue?");
   } finally {
     await pool.query("update feature_switches set state = $1 where key = 'client_details_allowed'", [was]);
   }

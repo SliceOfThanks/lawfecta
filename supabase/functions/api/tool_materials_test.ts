@@ -46,7 +46,7 @@ const DNS: Record<string, string[]> = { "help.clio.com": ["93.184.216.34"], "hel
   "www.clio-guides.example": ["93.184.216.41"], "blocked-guides.example": ["93.184.216.42"], "evil.example": ["93.184.216.99"], "api.openai.com": ["93.184.216.50"] };
 const fetched: Array<{ url: string; init: RequestInit }> = [];
 const asks: string[] = [], docAsks: string[] = [];
-let transcribed = 0;
+let transcribed = 0, transcribeKey = "";
 const refsIn = (s: string) => [...s.matchAll(/<material ref="(m\d+p\d+)" kind="(\w+)" title="([^"]*)"(?: where="([^"]*)")?>/g)].map((m) => ({ ref: m[1], kind: m[2], title: m[3], where: m[4] ?? "" }));
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -54,6 +54,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     if (url.endsWith("/models")) return Response.json({ data: [{ id: "gpt-5.4-mini" }, { id: "whisper-1" }] });
     if (url.endsWith("/audio/transcriptions")) {
       transcribed++;
+      transcribeKey = new Headers(init.headers ?? {}).get("authorization") ?? "";
       return Response.json({ text: "x", segments: [{ start: 0, end: 4, text: "Open Billing in Clio." }, { start: 245, end: 250, text: "Click New bill, then Generate." }, { start: 7000, end: 7004, text: "Words after the limit." }] });
     }
     const body = JSON.parse(String(init.body));
@@ -248,6 +249,8 @@ Deno.test("B. the Team adds a PDF, a video with its captions, a recording Dela A
   assertEquals(rec.status, "ready", JSON.stringify(rec));
   const rr = await one("select parts, text_from, cut from tool_team_materials where id = $1", [rec.id]);
   assertEquals([rr.text_from, rr.cut, transcribed], ["transcribed", true, t0 + 1], "words after 90 minutes are not used");
+  // Fix (AI review 96, step 131): speech to text gets Lawfecta's OpenAI key itself, never a stand-in word
+  assertEquals(transcribeKey, "Bearer " + LAWFECTA, "the recording went to speech to text with Lawfecta's OpenAI key");
   assert(!JSON.stringify(rr.parts).includes("after the limit"));
   // A MOV file without a transcript waits for one
   const mov = await addFile(staff, "Clio", "screen.mov", MP4, { title: "Screen recording" });

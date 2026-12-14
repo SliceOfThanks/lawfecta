@@ -1,4 +1,4 @@
-// Browser test of the admin card "AI models" (step 130, docs/briefs/step-130-ai-model-choice.md).
+// Browser test of the admin card "AI models" (step 131, docs/briefs/step-131-ai-model-choice.md).
 // The owner sees which AI runs Dela AI, refreshes the model lists, tests a model, chooses Claude as the main AI with
 // OpenAI as the secondary, and saves with a reason. A Team member who is not an owner does not get the card.
 // The real admin widget, api and database, with OpenAI and Claude stand-ins (tests/pw/server.ts).
@@ -108,9 +108,9 @@ const KEYS = ["ai.default_provider", "ai.model.openai", "ai.model.anthropic", "a
     ok(now["ai.default_provider"] === '"anthropic"' && now["ai.model.anthropic"] === '"claude-sonnet-5-5"' && now["ai.secondary_on"] === "true" && now["ai.model.openai"] === '"gpt-5.4-mini"', "the choices are saved as settings: " + JSON.stringify(now));
     ok(Number((await sql("select count(*)::int as n from settings_history where reason = 'Browser test: Claude as the main AI' and key in ('ai.default_provider', 'ai.model.anthropic', 'ai.secondary_on')"))[0].n) === 3, "each change is in the settings history with the reason typed");
     ok(t.includes("Which model answered, last 7 days (Lawfecta's key)"), "the card has the table of which model answered");
-    await dela(page).locator("#ai-models").screenshot({ path: path.join(SHOTS, "130-admin-ai-models.png") });
+    await dela(page).locator("#ai-models").screenshot({ path: path.join(SHOTS, "131-admin-ai-models.png") });
 
-    // ---------- 5. Ask Dela AI now runs on Claude ----------
+    // ---------- 5. The test question was recorded ----------
     const used0 = Number((await sql("select count(*)::int as n from ai_usage where provider = 'anthropic' and source = 'lawfecta' and task = 'key_test'"))[0].n);
     ok(used0 >= 1, "the test question is in the usage log on Lawfecta's Claude key");
     await ctx.close();
@@ -122,7 +122,7 @@ const KEYS = ["ai.default_provider", "ai.model.openai", "ai.model.anthropic", "a
     await page.goto(`${BASE}/page/DELA-Admin?uid=${SUP}&plan=`);
     t = await text(page);
     const tab = dela(page).getByRole("tab", { name: "AI and files" });
-    if (await tab.count()) { await tab.click(); await page.waitForTimeout(800); t = await text(page); }
+    if (await tab.count()) { await tab.click(); t = await waitFor(page, "AI use this month"); }
     ok(!t.includes("Now running.") && !(await dela(page).locator("#ai-models").count()), "a Team member who is not an owner sees no \"AI models\" card");
     await ctx.close();
     console.log("\nAll " + passed + " checks passed.");
