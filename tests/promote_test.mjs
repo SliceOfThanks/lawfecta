@@ -141,3 +141,24 @@ test("going back to an earlier version is not watched", async () => {
   assert.equal(f.calls.ticks.length, 0);
   assert.equal(f.calls.watchEnd, null);
 });
+
+test("step 132: the Release Control push and both ways back switch the version directly, outside the release guard", async () => {
+  // The guard (dela_code_release, migration 0531) is for releases made in a Claude chat. Release Control's buttons and
+  // the automatic go back write code_version themselves, so a go back still works when GitHub cannot be reached.
+  const direct = (f, commit) => f.calls.queries.some((q) => q.includes("key = 'code_version'") && q.includes(commit) && q.startsWith("update settings"));
+  // Migration files are sent whole (0531 itself names the functions), so only the tool's own queries count
+  const own = (f) => f.calls.queries.filter((q) => !q.includes("insert into dela_schema_migrations"));
+  const guarded = (f) => own(f).some((q) => q.includes("dela_code_release") || q.includes("dela_code_go_back"));
+  const push = fake({ applied: [] });
+  await promote({ env, fetchFn: push.fetchFn, run: push.run, ...quick });
+  assert.ok(direct(push, COMMIT) && !guarded(push), "a push from Release Control");
+  const failed = fake({ applied: [], health: { ok: false } });
+  await assert.rejects(promote({ env, fetchFn: failed.fetchFn, run: failed.run }), /health check failed/);
+  assert.ok(direct(failed, "b".repeat(40)) && !guarded(failed), "back after a failed health check");
+  const watched = fake({ applied: [], watch: 2, healthAfter: { ok: false, environment: "live" } });
+  await promote({ env, fetchFn: watched.fetchFn, run: watched.run, ...quick });
+  assert.ok(direct(watched, "b".repeat(40)) && !guarded(watched), "back by itself during the watch");
+  const back = fake({ applied: [], action: "rollback" });
+  await promote({ env, fetchFn: back.fetchFn, run: back.run, ...quick });
+  assert.ok(direct(back, COMMIT) && !guarded(back), "the Go back to this version button");
+});

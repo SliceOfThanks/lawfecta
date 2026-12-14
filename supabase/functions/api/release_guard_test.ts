@@ -52,6 +52,7 @@ const live = async () => (await one("select value #>> '{}' v from settings where
 const release = async (c: string, note = "a test release") => (await one("select dela_code_release($1, $2) r", [c, note])).r as Record<string, any>;
 const goBack = async (c: string, note: string) => (await one("select dela_code_go_back($1, $2) r", [c, note])).r as Record<string, any>;
 const check = async (c: string) => (await one("select dela_code_check($1) r", [c])).r as Record<string, any>;
+const ready = async (c: string) => (await one("select dela_code_ready($1) r", [c])).r as Record<string, any>;
 const kept = async (c: string, l: string) => await one("select status, ahead_by, behind_by, problem from code_ancestry where commit = $1 and live = $2", [c, l]);
 async function work(times = 2) {
   for (let i = 0; i < times; i++) {
@@ -81,6 +82,10 @@ Deno.test("the 2026-12-13 case: a version that does not contain the live one is 
   let r = await release(DIVERGED);
   assertEquals([r.ok, r.reason], [false, "checking"], "no answer from GitHub yet: ask again in a minute");
   await work();
+  // Step one of a release (AI review, issue 101): ask before any database change or deploy; the answer changes nothing
+  const first = await ready(DIVERGED);
+  assertEquals([first.ok, first.reason], [false, "drops_live"], JSON.stringify(first));
+  assert(first.say.includes("Apply nothing"), first.say);
   r = await release(DIVERGED);
   assertEquals([r.ok, r.reason, r.live, r.behind_by], [false, "drops_live", LIVE, 20], JSON.stringify(r));
   assert(r.say.includes("Merge " + LIVE.slice(0, 7)) && !r.say.includes("go_back"), "the way out is a merge, never the go back: " + r.say);
@@ -103,6 +108,10 @@ Deno.test("a version that holds everything live, or the same code, is released",
   assertEquals((await kept(SAME, LIVE)).status, "identical");
   await check(AHEAD);
   await work();
+  const yes = await ready(AHEAD);
+  assertEquals([yes.ok, yes.status, yes.live], [true, "ahead", LIVE], JSON.stringify(yes));
+  assert(yes.say.includes("dela_code_release"), yes.say);
+  assertEquals(await live(), LIVE, "asking whether it may go live does not put it live");
   let r = await release(AHEAD, "step 132: the release guard");
   assertEquals([r.ok, r.code_version], [true, AHEAD], JSON.stringify(r));
   assertEquals(await live(), AHEAD);
@@ -132,19 +141,25 @@ Deno.test("two releases at the same moment: the second waits, then is checked ag
   await work();
   assertEquals([(await kept(RACE1, AHEAD)).status, (await kept(RACE2, AHEAD)).status], ["ahead", "ahead"], "both hold AHEAD, but not each other");
   const a = await pool.connect(), b = await pool.connect();
+  let second: Promise<Record<string, any>> | null = null;
   try {
     await a.query("begin");
     const first = (await a.query("select dela_code_release($1, 'race one') r", [RACE1])).rows[0].r;
     assertEquals(first.ok, true);
     // The second release starts while the first is not finished; it must wait for it
     let done = false;
-    const second = b.query("select dela_code_release($1, 'race two') r", [RACE2]).then((x: { rows: Array<{ r: Record<string, any> }> }) => { done = true; return x.rows[0].r; });
+    second = b.query("select dela_code_release($1, 'race two') r", [RACE2]).then((x: { rows: Array<{ r: Record<string, any> }> }) => { done = true; return x.rows[0].r; });
     await new Promise((res) => setTimeout(res, 300));
     assertEquals(done, false, "the second release waits for the first");
     await a.query("commit");
-    const r2 = await second;
+    const r2 = await second!;
     assertEquals([r2.ok, r2.reason, r2.live], [false, "checking", RACE1], "it is checked against RACE1, which it may not contain");
-  } finally { a.release(); b.release(); }
+  } finally {
+    // Whatever failed above, the lock is let go and the second release is waited for, so the run never hangs
+    await a.query("rollback").catch(() => {});
+    if (second) await (second as Promise<unknown>).catch(() => {});
+    a.release(); b.release();
+  }
   assertEquals(await live(), RACE1);
   const line = await lastLine();
   assertEquals([line.from, line.to], [AHEAD, RACE1]);
@@ -164,9 +179,13 @@ Deno.test("GitHub busy is tried again; an answer that cannot be used is refused 
   for (const [code, key] of [[403, ""], [403, "good-token"], [429, ""]] as const) {
     ANSWER[ODD] = code; token = key;
     await pool.query("delete from code_ancestry where commit = $1", [ODD]);
+    const before = asked.length;
     await check(ODD);
     await work(1);
     assertEquals(await kept(ODD, AHEAD), undefined, `GitHub ${code} ${key ? "with" : "without"} a key is tried again`);
+    assert(asked.length > before, "GitHub was asked");
+    const job = await one("select status from jobs where kind = 'code_check' and payload->>'commit' = $1 order by created_at desc limit 1", [ODD]);
+    assertEquals(job.status, "delayed", "the job waits for another try, it is not dropped");
     await pool.query("update jobs set status = 'canceled' where kind = 'code_check' and payload->>'commit' = $1 and status in ('queued', 'delayed')", [ODD]);
   }
   // A refused key and an empty answer: unknown, with the reason
@@ -213,6 +232,21 @@ Deno.test("a check that never gets an answer ends in a plain refusal after relea
   const r = await release(STUCK);
   assertEquals(r.reason, "could_not_check");
   assert(r.say.includes("10 minutes") && r.say.includes("code.repo"), r.say);
+  // Asking again, as the message says, starts the wait again (AI review, issue 101)
+  await check(STUCK);
+  assertEquals((await release(STUCK)).reason, "checking", "the newest check counts, not the old stuck one");
+  // A wait typed as text counts as 10 minutes and gives a normal answer, never a database error
+  const was = (await one("select value from settings where key = 'release.check_minutes'")).value;
+  try {
+    await pool.query("update settings set value = '\"10 min\"' where key = 'release.check_minutes'");
+    assertEquals((await release(STUCK)).reason, "checking");
+    await pool.query("update jobs set created_at = now() - interval '11 minutes' where kind = 'code_check' and payload->>'commit' = $1", [STUCK]);
+    const late = await release(STUCK);
+    assertEquals(late.reason, "could_not_check");
+    assert(late.say.includes("10 minutes"), late.say);
+  } finally {
+    await pool.query("update settings set value = $1::jsonb where key = 'release.check_minutes'", [JSON.stringify(was)]);
+  }
   // A job that gave up says so at once
   const DEAD = sha("f");
   await check(DEAD);

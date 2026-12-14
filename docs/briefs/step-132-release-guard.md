@@ -12,13 +12,15 @@ A release switches the site to one exact commit with `dela_code_release(commit, 
 Deliberately going back to an older version stays possible with a separate command, `dela_code_go_back(commit, note)`. It needs a written reason, writes an "override" line in Release Control, Activity, and sends the owner an alert.
 
 ## Where
-- Database (Supabase, Lawfecta AI project): `dela_code_release`, the new `dela_code_go_back`, `dela_code_check` and the table `code_ancestry`; `dela_code_pull` now also asks for the check.
+- Database (Supabase, Lawfecta AI project): `dela_code_release`, the new `dela_code_ready`, `dela_code_go_back`, `dela_code_check` and the table `code_ancestry`; `dela_code_pull` now also asks for the check.
 - Server function `api`, the worker: a new job `code_check` asks GitHub's compare page (`api.github.com/repos/<code.repo>/compare/<live>...<new>`) and records the answer.
 - Admin area: Release Control, Activity shows the override line. No new screen.
 
 ## When
 - `dela_code_pull(commit)` queues the check against the commit live at that moment. It runs within a minute, while the copy is made.
 - `dela_code_release(commit, note)` reads the recorded answer for the commit live at that moment. If the site moved on since the check (another release in between), it queues a new check and answers "checking"; asking again a minute later gives the real answer.
+
+- Every release asks first: `dela_code_ready(commit)` gives the same answer the release would give and changes nothing. A Claude chat runs it before any migration or server deploy (docs/SESSION_HANDOFF.md section 5, item 5), so a version that would take live work off the site changes nothing at all (AI review, issue 101).
 
 ## Why
 On 2026-12-13 the step 112b chat released 2c500088 ten minutes after step 125 released 163f1831. 2c500088 did not contain step 125 (GitHub: "diverged", 13 ahead, 20 behind), so the pages lost step 125 while the api function kept it. The only guard was a written note ("ANY LATER RELEASE MUST CONTAIN ..."). Several chats release in parallel; a written note does not stop a race. Members must never lose a feature that was announced to them.
@@ -32,7 +34,9 @@ On 2026-12-13 the step 112b chat released 2c500088 ten minutes after step 125 re
 - The live value is not a commit (a fresh database says "main"): there is nothing to protect, so no check.
 - Releasing the commit that is already live: still answers ok and changes nothing.
 - Someone edits the `code_version` setting by hand. This bypasses the guard. Stacey chose the simpler version, so there is no lock on hand edits. The trigger from step 94b still writes an Activity line for every hand edit, and docs/SESSION_HANDOFF.md section 5 no longer tells anyone to edit it by hand.
-- tools/promote.mjs (the old two-project push) is left unchanged, as Stacey chose.
+- tools/promote.mjs (the old two-project push) is left unchanged, as Stacey chose. A test (tests/promote_test.mjs) holds that its push, its go back and the automatic go back switch the version themselves, so a go back works even when GitHub cannot be reached.
+- A release that checks only at the switch would already have put its migration and its older server code on the site (AI review, issue 101, must fix). So the check comes first, with `dela_code_ready`; the switch checks once more. If the live version moves between the two, the switch is refused and the chat puts back the server code of the version live now.
+- A stuck check, asked again, must start the wait again: only the newest check counts (issue 101). A `release.check_minutes` that is not a whole number counts as 10 and never stops a release with a database error.
 
 ## Help article
 None for members: nothing they see changes. The release steps for Claude chats are in docs/SESSION_HANDOFF.md section 5 and docs/RUNBOOK.md. No agent test prompt: there is no screen to check.
@@ -49,9 +53,11 @@ Answered by Claude in acceleration mode, with Stacey's choice of 2026-12-14 ("Bu
 4. Should the check also run inside the release itself? It cannot: the database's web calls answer later, not inside the same call. So the answer is recorded by the worker, and the release reads it.
 5. Lock hand edits of `code_version`? Not in this version (Stacey's choice). The Activity line for every hand edit stays.
 6. (AI review, issue 88) How long to wait for GitHub before refusing? 10 minutes, the setting `release.check_minutes` (section Releases). It is a release safety number, not a business number.
+7. (AI review, issue 101) Check before the migration and the server deploy, or only at the switch? Before: `dela_code_ready` first, and nothing is applied on drops_live. The switch checks again, so a release between the two is still caught.
 
 ## Success looks like
 - supabase/functions/api/release_guard_test.ts passes. It covers: the 2026-12-13 case (diverged) refused and the site unchanged; "behind" refused; "ahead" and "identical" released; the site moving on after the check gives "checking" and then the real answer; GitHub down tried again; 404 refused as "could_not_check"; `dela_code_go_back` without a reason refused, with a reason it switches, writes the override line and alerts the owner; releasing the live commit again is a quiet ok.
 - The test fails on the code before this step.
+- `dela_code_ready` answers like the release and leaves `code_version` unchanged; a check asked again after a stuck one waits again; a busy GitHub keeps the job waiting (tests, issue 101).
 - GitHub Tests green; rules check clean.
 - After release: `code_ancestry` shows the release commit as "ahead" of the commit it replaced.

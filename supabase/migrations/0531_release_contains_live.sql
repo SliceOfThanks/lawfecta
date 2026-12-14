@@ -4,7 +4,7 @@
 -- (163f1831); GitHub's compare said "diverged". From here dela_code_release refuses a version that does not contain
 -- the live one. The database cannot wait for a web answer inside one call, so the worker asks GitHub (job code_check)
 -- and keeps the answer here, tied to the live commit it was asked against. dela_code_go_back is the deliberate way
--- back to an older version, with a written reason. Additive: one table, one setting, four new functions;
+-- back to an older version, with a written reason. Additive: one table, one setting, six new functions;
 -- dela_code_pull and dela_code_release redefined with the same signatures.
 
 insert into settings (key, value, label, section, unit, status, source, note) values
@@ -47,14 +47,16 @@ begin
 end $$;
 revoke all on function dela_code_check(text) from public, anon, authenticated;
 
--- No answer yet: still waiting, or waited too long (the job failed, or nobody took it)
+-- No answer yet: still waiting, or waited too long. Only the newest check counts, so asking again after a stuck check
+-- starts the wait again. A setting that is not a whole number counts as 10 minutes.
 create or replace function dela_code_check_wait(p_commit text, p_live text) returns jsonb language plpgsql stable set search_path = public, extensions, pg_temp as $$
-declare v_first timestamptz; v_dead boolean; v_minutes int := greatest(1, coalesce(nullif(dela_setting_text('release.check_minutes', '10'), '')::int, 10));
+declare v_last timestamptz; v_status text; v_txt text := btrim(coalesce(dela_setting_text('release.check_minutes', '10'), '')); v_minutes int;
 begin
-  select min(created_at), bool_and(status in ('failed', 'dead', 'canceled')) into v_first, v_dead
-  from jobs where kind = 'code_check' and payload->>'commit' = p_commit and payload->>'live' = p_live;
-  if v_first is null then return jsonb_build_object('asked', false); end if;
-  if v_dead or v_first < now() - make_interval(mins => v_minutes) then
+  v_minutes := case when v_txt ~ '^[0-9]{1,4}$' then greatest(1, v_txt::int) else 10 end;
+  select created_at, status into v_last, v_status from jobs
+  where kind = 'code_check' and payload->>'commit' = p_commit and payload->>'live' = p_live order by created_at desc limit 1;
+  if v_last is null then return jsonb_build_object('asked', false); end if;
+  if v_status in ('failed', 'dead', 'canceled') or v_last < now() - make_interval(mins => v_minutes) then
     return jsonb_build_object('asked', true, 'stuck', true, 'say', 'GitHub gave no answer in ' || v_minutes || ' minutes: GitHub may be busy, the setting code.repo may be wrong, or the server function may be older than step 132. Fix that, then dela_code_check and release again.');
   end if;
   return jsonb_build_object('asked', true, 'stuck', false);
@@ -77,38 +79,62 @@ begin
 end $$;
 revoke all on function dela_code_pull(text, text[]) from public, anon, authenticated;
 
--- Replaces 0172: the switch to a version. Refused when the version does not contain the version live now.
-create or replace function dela_code_release(p_commit text, p_note text default '') returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
-declare v_was text; a code_ancestry; w jsonb;
+-- May this version go live now? The same answer the release gives, and it never switches anything. It may ask GitHub
+-- (a code_check job) when no answer is there yet.
+create or replace function dela_code_verdict(p_commit text) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare v_was text := dela_setting_text('code_version', ''); a code_ancestry; w jsonb;
 begin
   if coalesce(p_commit, '') !~ '^[0-9a-f]{40}$' then return jsonb_build_object('ok', false, 'reason', 'bad_commit'); end if;
   if dela_setting_text('code.source', 'jsdelivr') = 'storage' and not exists (select 1 from code_versions where commit = p_commit and status = 'ready') then
     return jsonb_build_object('ok', false, 'reason', 'not_copied');
   end if;
-  -- One release at a time: a second release waits here, then reads the version the first one put live
-  perform 1 from settings where key = 'code_version' for update;
-  v_was := dela_setting_text('code_version', '');
-  if v_was is not distinct from p_commit then return jsonb_build_object('ok', true, 'code_version', p_commit); end if;
-  if v_was ~ '^[0-9a-f]{40}$' then
-    select * into a from code_ancestry where commit = p_commit and live = v_was;
-    if a.commit is null then
-      w := dela_code_check_wait(p_commit, v_was);
-      if (w->>'stuck')::boolean then
-        return jsonb_build_object('ok', false, 'reason', 'could_not_check', 'live', v_was, 'say', w->>'say');
-      end if;
-      if not (w->>'asked')::boolean then perform dela_code_check(p_commit); end if;
-      return jsonb_build_object('ok', false, 'reason', 'checking', 'live', v_was,
-        'say', 'Checking with GitHub that this version contains the version live now (' || left(v_was, 7) || '). Ask again in a minute.');
+  if v_was is not distinct from p_commit then return jsonb_build_object('ok', true, 'same', true, 'live', v_was); end if;
+  -- A fresh copy that runs no exact commit has nothing to protect
+  if v_was !~ '^[0-9a-f]{40}$' then return jsonb_build_object('ok', true, 'live', v_was, 'status', 'nothing_to_check'); end if;
+  select * into a from code_ancestry where commit = p_commit and live = v_was;
+  if a.commit is null then
+    w := dela_code_check_wait(p_commit, v_was);
+    if (w->>'stuck')::boolean then
+      return jsonb_build_object('ok', false, 'reason', 'could_not_check', 'live', v_was, 'say', w->>'say');
     end if;
-    if a.status = 'unknown' then
-      return jsonb_build_object('ok', false, 'reason', 'could_not_check', 'live', v_was,
-        'say', 'GitHub gave no usable answer (' || coalesce(nullif(a.problem, ''), 'no reason given') || '), so this version could not be checked against the version live now (' || left(v_was, 7) || '). Fix that, then dela_code_check and release again.');
-    end if;
-    if a.status not in ('ahead', 'identical') then
-      return jsonb_build_object('ok', false, 'reason', 'drops_live', 'live', v_was, 'status', a.status, 'behind_by', a.behind_by,
-        'say', 'This version does not contain the version live now (' || left(v_was, 7) || '; GitHub: ' || a.status || ', ' || a.behind_by || ' commits missing). Merge ' || left(v_was, 7) || ' into the branch, push, pull and release the merge.');
-    end if;
+    if not (w->>'asked')::boolean then perform dela_code_check(p_commit); end if;
+    return jsonb_build_object('ok', false, 'reason', 'checking', 'live', v_was,
+      'say', 'Checking with GitHub that this version contains the version live now (' || left(v_was, 7) || '). Ask again in a minute.');
   end if;
+  if a.status = 'unknown' then
+    return jsonb_build_object('ok', false, 'reason', 'could_not_check', 'live', v_was,
+      'say', 'GitHub gave no usable answer (' || coalesce(nullif(a.problem, ''), 'no reason given') || '), so this version could not be checked against the version live now (' || left(v_was, 7) || '). Fix that, then dela_code_check and release again.');
+  end if;
+  if a.status not in ('ahead', 'identical') then
+    return jsonb_build_object('ok', false, 'reason', 'drops_live', 'live', v_was, 'status', a.status, 'behind_by', a.behind_by,
+      'say', 'This version does not contain the version live now (' || left(v_was, 7) || '; GitHub: ' || a.status || ', ' || a.behind_by || ' commits missing). Apply nothing. Merge ' || left(v_was, 7) || ' into the branch, push, pull and release the merge.');
+  end if;
+  return jsonb_build_object('ok', true, 'live', v_was, 'status', a.status);
+end $$;
+revoke all on function dela_code_verdict(text) from public, anon, authenticated;
+
+-- Step one of every release, before any database change or server deploy: may this version go live? Changes nothing.
+create or replace function dela_code_ready(p_commit text) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare v jsonb := dela_code_verdict(p_commit);
+begin
+  if (v->>'ok')::boolean then
+    return v || jsonb_build_object('say', 'This version contains the version live now. Apply its database changes, deploy the server function, then dela_code_release.');
+  end if;
+  return v;
+end $$;
+revoke all on function dela_code_ready(text) from public, anon, authenticated;
+
+-- Replaces 0172: the switch to a version. Refused when the version does not contain the version live now.
+create or replace function dela_code_release(p_commit text, p_note text default '') returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare v jsonb; v_was text;
+begin
+  if coalesce(p_commit, '') !~ '^[0-9a-f]{40}$' then return jsonb_build_object('ok', false, 'reason', 'bad_commit'); end if;
+  -- One release at a time: a second release waits here, then is judged against the version the first one put live
+  perform 1 from settings where key = 'code_version' for update;
+  v := dela_code_verdict(p_commit);
+  if not (v->>'ok')::boolean then return v; end if;
+  if (v->>'same')::boolean then return jsonb_build_object('ok', true, 'code_version', p_commit); end if;
+  v_was := dela_setting_text('code_version', '');
   insert into audit_log (actor_type, action, object_type, object_id, detail) values ('system', 'release_version', 'setting', 'code_version',
     jsonb_build_object('from', v_was, 'to', p_commit, 'note', left(coalesce(p_note, ''), 300)) - case when coalesce(p_note, '') = '' then 'note' else '' end);
   update settings set value = to_jsonb(p_commit) where key = 'code_version';

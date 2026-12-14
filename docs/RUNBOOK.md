@@ -18,6 +18,9 @@ Things no button can undo: money that moved, emails already sent. Those are fixe
 - Dela AI refuses to switch the site to a version that does not contain the version live now. This stops two chats that release close together from undoing each other's work (it happened on 2026-12-13).
 - Claude reads the answer when releasing: "checking" (ask again in a minute), "drops_live" (bring the live version into the branch first, then release again) or "could_not_check" (GitHub did not know the version).
 - Going back to an older version on purpose is still possible: Claude uses the "go back" command with the reason in a sentence. Release Control, Activity shows it as an override, and you get an alert.
+- Claude asks this check first, before any database change or server update. A version that would take live work off the site changes nothing at all.
+- Three ways switch the version without this check: the Release Control buttons (Push to Live and "Go back to this version"), the automatic go back after a push, and a change made by hand in the database. Each still writes a line in Release Control, Activity. A release line there with no note and no "override" means the check was not used.
+- If the live version changes between Claude's check and the switch, the switch is refused and Claude puts back the server code of the version live now.
 
 ## Release Control (the first tab of the Staging admin area)
 - Staging and Live health, the next version's steps, version history with Go back, activity, and Live setup, in one place.

@@ -4,7 +4,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-14): step 132, a release must contain the code already live (built and tested, waits for Stacey's word to release)
 - Built on claude/funny-maxwell-e1nkj8 with the live 1cd34495 (step 129) merged in, never 126c's 55c643c9: dela_code_release refuses a version that misses the live code; dela_code_go_back with a reason for a deliberate rollback. Migration 0531, api function change.
-- Testing: GitHub Tests, the AI review (base 1cd34495). No agent check: nothing members see changes.
+- Testing: GitHub Tests, the AI review (base 1cd34495, issue 101: its one must-fix is fixed, the check comes first with dela_code_ready, before any migration or deploy). No agent check: nothing members see changes.
 - Needs real use: PILOT_CHECKS 132-1 to 132-3.
 - Left out on purpose (Stacey 2026-12-14, the simpler version): a lock on hand edits of code_version, and the ancestry check in tools/promote.mjs.
 - Order: step 132 goes out before step 124 (Stacey 2026-12-14).
