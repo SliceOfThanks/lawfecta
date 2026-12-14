@@ -1531,7 +1531,8 @@ export function withoutMirrors<T extends DocBody>(b: T): T {
 
 // The ids of the Library documents a document points at (related documents and document triggers), each once
 export function docRefs(b: DocBody): string[] {
-  return [...new Set([...b.related_links.map((l) => l.doc ?? ""), ...(b.triggers ?? []).filter((g) => g.kind === "document").map((g) => g.doc), ...b.steps.map((st) => st.uses?.doc ?? "")].filter(Boolean))];
+  // step 126c: a part of a body (a chat card holds the steps only) has no lists to read
+  return [...new Set([...(b.related_links ?? []).map((l) => l.doc ?? ""), ...(b.triggers ?? []).filter((g) => g.kind === "document").map((g) => g.doc), ...(b.steps ?? []).map((st) => st.uses?.doc ?? "")].filter(Boolean))];
 }
 // Step 119i: what one reader sees of the documents the steps use. "titles" holds the documents this reader may open
 // (id -> the title as the Library has it now). Any other keeps its place with no title, so the reader learns nothing
@@ -1548,10 +1549,10 @@ export function usesSeen<T extends DocBody>(b: T, titles: Map<string, string>): 
 export const HIDDEN_DOC = "A document you cannot open";
 export function refsSeen<T extends DocBody>(b: T, titles: Map<string, string>): T {
   const hidden = (id?: string) => !!id && !titles.has(id);
-  const links = b.related_links.some((l) => hidden(l.doc)), trig = (b.triggers ?? []).some((g) => g.kind === "document" && hidden(g.doc));
+  const links = (b.related_links ?? []).some((l) => hidden(l.doc)), trig = (b.triggers ?? []).some((g) => g.kind === "document" && hidden(g.doc));
   if (!links && !trig) return b;
   const out = { ...b,
-    related_links: b.related_links.map((l) => (hidden(l.doc) ? { ...l, label: HIDDEN_DOC } : l)),
+    related_links: (b.related_links ?? []).map((l) => (hidden(l.doc) ? { ...l, label: HIDDEN_DOC } : l)),
     triggers: (b.triggers ?? []).map((g) => (g.kind === "document" && hidden(g.doc) ? { ...g, title: "", code: "", step_text: "" } : g)) } as T;
   if (trig) (out as Record<string, unknown>)[triggerField(b.type)] = oldTrigger(out);
   return out;
