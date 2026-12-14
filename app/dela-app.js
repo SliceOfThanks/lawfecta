@@ -784,7 +784,7 @@
   var profileJump = null;
   var SECTION_FOR = { practice_areas: "prof-areas", summary: "pf-sec-summary", experience: "pf-sec-experience", education: "pf-sec-experience", services: "pf-sec-services", software: "pf-sec-services", timezone: "pf-sec-work", capacity: "pf-sec-work", acknowledged: "pf-sec-work", city: "pf-sec-contact", state: "pf-sec-contact", phone: "pf-sec-contact", website: "pf-sec-contact", jurisdictions: "pf-sec-practice" };
   // Step 129: with the profile tabs on, the services have their own "Services" tab
-  function secFor(k) { return k === "services" && me && (me.switches || {}).profile_tabs ? "pf-svc" : SECTION_FOR[k]; }
+  function secFor(k) { var sw = (me && me.switches) || {}; if (k === "software" && sw.skills_layout && me.side === "freelancer") return "pf-tools"; return k === "services" && sw.profile_tabs ? "pf-svc" : SECTION_FOR[k]; }
   function goProfile(section) { profileJump = section || null; tab = "profile"; draw(); }
   function openGig(id, view) { tab = me.side === "attorney" ? "projects" : "work"; gigs.id = id; gigs.view = view || "agreement"; draw(); window.scrollTo(0, 0); }
   function shortDate(iso) { return iso ? D.date(iso) : ""; }
@@ -5820,6 +5820,15 @@
       var n = el;
       while (n && n !== profEl) { if (n.classList && n.classList.contains("pf-sec")) form.pfGo(n.getAttribute("data-sec"), false); if (n.classList && n.classList.contains("pf-panel")) pickTab(n.id.replace("pf-panel-", ""), false); n = n.parentNode; }
     };
+    // Step 128: a target inside folded boxes opens every box around it, and the cursor goes to the first control a person can see
+    prof.focusIn = function (el) {
+      var n = el;
+      while (n && n !== profEl) { if (n.tagName === "DETAILS") n.open = true; n = n.parentNode; }
+      var all = el.querySelectorAll("input, select, textarea, button, summary"), f = null;
+      for (var i = 0; i < all.length && !f; i++) { var c = all[i], hid = false, p = c.parentNode; while (p && p !== el) { if (p.tagName === "DETAILS" && !p.open && c.tagName !== "SUMMARY") hid = true; p = p.parentNode; } if (!hid && !c.disabled && c.type !== "hidden") f = c; }
+      if (f) f.focus({ preventScroll: true });
+      return f;
+    };
     pickTab(prof.tab, false);
     if (att || !pt || panels.reviews) profileReviewsCard(panels[att ? "match" : pt ? "reviews" : "public"]);
     // Step 15: Home links open the part of the profile they name
@@ -5827,7 +5836,7 @@
       var target = profEl.querySelector("#" + profileJump);
       profileJump = null;
       if (target) prof.reveal(target);
-      if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); var f = target.querySelector("input, select, textarea, button, summary"); if (f) f.focus({ preventScroll: true }); }, 60);
+      if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); prof.focusIn(target); }, 60);
     }
   }
 
@@ -5981,7 +5990,7 @@
     var att = me.side === "attorney", steps = readinessSteps(st), done = steps.filter(function (s) { return s.done; }).length, total = steps.length;
     var pct = total ? Math.round(done * 100 / total) : 0, ready = st.readiness === "match_ready", paused = st.readiness === "restricted";
     var goal = att ? "Ready to post and hire" : "Match-ready";
-    var jump = function (id) { var el = app.querySelector("#" + id); if (!el) return; if (prof.reveal) prof.reveal(el); if (el.tagName === "DETAILS") el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); var f = el.querySelector("input, select, textarea, button"); if (f) f.focus({ preventScroll: true }); };
+    var jump = function (id) { var el = app.querySelector("#" + id); if (!el) return; if (prof.reveal) prof.reveal(el); if (el.tagName === "DETAILS") el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); if (prof.focusIn) prof.focusIn(el); else { var f = el.querySelector("input, select, textarea, button"); if (f) f.focus({ preventScroll: true }); } };
     // Steps 128 and 130: with the folded boxes of "Categories & skills" or the new header, a freelancer's "Add it" uses the
     // header's jump, which opens a folded box and puts the cursor in the item's own box; otherwise the jump is as before
     var sw = me.switches || {};

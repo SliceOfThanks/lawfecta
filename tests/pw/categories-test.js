@@ -95,6 +95,15 @@ const SEARCH = "Search roles, specialties, tasks and software";
     const fold0 = await dela(p).evaluate((host) => [...host.shadowRoot.querySelectorAll("#pf-sec-services details.fold")].map((d) => d.id + ":" + (d.open ? "open" : "closed") + ":" + (d.querySelector(".fold-ic").textContent || "-")).join(" "));
     ok(fold0 === "cat-main:closed:! cat-picks:closed:- prof-areas:closed:! pf-tools:closed:! pf-skills:closed:-", "every box starts folded, and the main category shows it needs doing: " + fold0);
     ok((await dela(p).locator("#cat-main > summary").innerText()).includes("Needs your attention.") || (await dela(p).locator("#cat-main .sr").textContent()) === " Needs your attention.", "the mark is read out to screen readers too");
+    // Fixed (step 130's finding): "Add it" for tech tools opens the folded Tech tools box and puts the cursor on a control inside it
+    const addTools = dela(p).locator("#ready-card").getByRole("button", { name: /^Add it: .*tech tool/i });
+    ok(await addTools.count() === 1, "the readiness list has one Add it button for tech tools");
+    await addTools.click();
+    let jumped = "";
+    for (let i = 0; i < 30 && !jumped.startsWith("open:in"); i++) { await p.waitForTimeout(100); jumped = await dela(p).evaluate((host) => { const r = host.shadowRoot, d = r.querySelector("#pf-tools"), a = r.activeElement; let hid = false; for (let n = a && a.parentNode; n && n !== d; n = n.parentNode) if (n.tagName === "DETAILS" && !n.open && a.tagName !== "SUMMARY") hid = true; return (d && d.open ? "open" : "closed") + ":" + (a && d && d.contains(a) && !hid ? "in" : "out:" + (a ? a.tagName + "#" + a.id : "none")); }); }
+    ok(jumped === "open:in", "Add it for tech tools opens the Tech tools box and the cursor lands on a control you can see inside it: " + jumped);
+    await dela(p).locator("#pf-tools > summary").click();
+    ok(await dela(p).evaluate((host) => !host.shadowRoot.querySelector("#pf-tools").open), "the Tech tools box folds again");
     await dela(p).locator("#cat-main > summary").click();
     await dela(p).locator("#cat-picks > summary").click();
     const radios128 = dela(p).getByRole("radiogroup", { name: "Main category", exact: true }).getByRole("radio");
