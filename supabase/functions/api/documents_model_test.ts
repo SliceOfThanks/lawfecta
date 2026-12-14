@@ -483,3 +483,33 @@ Deno.test("step 126: a Workflow's export has one Starts when line per trigger an
   assert(md1.includes("Starts when: An inquiry") && !md1.includes("Next after this is done"), md1);
   assert(docToMarkdown(normalizeDoc(wf126({})), META).includes("Starts when: Not set"));
 });
+
+Deno.test("Fix step 126c: a reader who cannot open a linked document never sees its saved name, code or step", async () => {
+  const { refsSeen, HIDDEN_DOC } = await import("./lib/documents/model.ts");
+  const secret = "99999999-9999-4999-8999-999999999999", open = "77777777-7777-4777-8777-777777777777";
+  const b = normalizeDoc(wf126({
+    triggers: [{ id: "g1", kind: "document", doc: secret, title: "Partner merger plan", code: "SEC-09", step: "s9", step_no: 4, step_text: "Board votes" },
+      { id: "g2", kind: "document", doc: open, title: "Intake", code: "INT-01" }],
+    related_links: [{ label: "Partner merger plan", url: "", kind: "next", doc: secret }, { label: "Intake", url: "", kind: "next", doc: open }],
+  }));
+  b.start_point = "Step 4, Board votes, of Partner merger plan (SEC-09) is done.; or Intake (INT-01) is completed.";
+  const seen = refsSeen(b, new Map([[open, "Intake"]]));
+  const words = JSON.stringify(seen);
+  for (const w of ["Partner merger plan", "SEC-09", "Board votes"]) assertEquals(words.includes(w), false, w);
+  assertEquals(seen.related_links.map((l) => [l.label, l.doc]), [[HIDDEN_DOC, secret], ["Intake", open]]);
+  assertEquals(seen.triggers.map((g) => [g.doc, g.title]), [[secret, ""], [open, "Intake"]]);
+  assertEquals(seen.start_point, "Step 4 of Another document is done.; or Intake (INT-01) is completed.");
+  // The export of what this reader sees names neither
+  const md = docToMarkdown(seen, META);
+  assert(!md.includes("Partner merger plan") && !md.includes("SEC-09"), md);
+  // A reader who may open both sees the document as it was saved
+  assertEquals(refsSeen(b, new Map([[open, "Intake"], [secret, "Partner merger plan"]])), b);
+});
+
+Deno.test("Fix step 126c: a part of a body with the steps alone (a chat card) reads as no links and no triggers", async () => {
+  const { refsSeen, docRefs } = await import("./lib/documents/model.ts");
+  const part = { steps: [{ id: "s1", text: "Check the trust balance.", uses: { doc: "77777777-7777-4777-8777-777777777777", title: "Intake" } }] } as any;
+  assertEquals(docRefs(part), ["77777777-7777-4777-8777-777777777777"]);
+  assertEquals(refsSeen(part, new Map()), part, "nothing to hide outside the steps, which usesSeen covers");
+  assertEquals(docRefs({} as any), []);
+});
