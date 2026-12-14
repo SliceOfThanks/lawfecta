@@ -117,7 +117,7 @@ None
 None. No picture was added, replaced or removed (the project's file host is near its size limit, so this release adds no pictures).
 
 ## 8. Consistency check
-- [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (git diff 45c67cda..HEAD: one new article, no other article changed, no picture changed).
+- [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (git diff from the site's 2c500088: one new article for step 126. The other two changed articles, "editor-workspace" and "independent-review-score", belong to step 125 and are listed in its own hand-off. No picture changed).
 - [x] Every button and box name matches the screen (checked against app/dela-app.js and the rendered section in tests/pw/swimlane-test.js).
 - [x] Every number comes from settings and matches config/decisions.json (ai.credits.swimlane_create 2, ai.credits.swimlane_change 1, swimlane.max_lanes 12, swimlane.max_stages 20, swimlane.max_boxes 80, swimlane.max_arrows 120, swimlane.box_chars 120).
 - [x] Every category and section name matches this project (tools/helpcrunch_export.py).

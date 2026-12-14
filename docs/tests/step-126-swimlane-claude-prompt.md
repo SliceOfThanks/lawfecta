@@ -20,10 +20,10 @@ HOW TO WORK (read this first; it saves time and credits)
 
 You are checking Dela AI on the Lawfecta site, www.lawfecta.co, in Chrome. This check looks at the new section "Swimlane chart" on a Workflow document in the Library: Dela AI draws the chart, one change by chat, changes by hand (drag, add, edit, connect, delete, undo), folding the section, the chart after a reload, the picture download and the exports. Then it deletes its test document. The check uses one login. Type only the made-up details in the steps.
 
-Run this check alone. Do not open www.lawfecta.co in another tab or window of this Chrome until it is finished. If the page ever shows a different account than the owner's, stop and tell me.
+Run this check alone. Do not open www.lawfecta.co in another tab or window of this Chrome until it is finished. If the page ever shows a different account than the test attorney's, stop and tell me.
 
 Login (I log in for you; ask me when the group starts):
-- the owner: stacey@lawfecta.com
+- the test attorney: stacey+test-attorney@lawfecta.com (an Attorney Pro account, with room for more documents)
 
 What was prepared: nothing. This check makes its own new Workflow document, "TEST 126 Intake to signed engagement", and deletes it at the end (step 36). It touches no other document.
 
@@ -41,8 +41,8 @@ Rules for this check:
 
 Before step 1: make the browser window as wide as the screen, at least 1300 pixels wide. The Dela AI menu must run down the left side of the page. If the menu is a row at the bottom of the page, the window is too narrow: widen it before you go on, and keep it wide for the whole check.
 
-GROUP 1: THE OWNER, IN THE ATTORNEY WORKSPACE
-Log in as the owner (stacey@lawfecta.com). Ask me to log in.
+GROUP 1: THE TEST ATTORNEY
+Log in as the test attorney (stacey+test-attorney@lawfecta.com). Ask me to log in.
 
 PART A: MAKE THE TEST WORKFLOW
 
