@@ -1045,6 +1045,23 @@ Deno.test("step 128: the main category follows the public page both ways, only w
     bdEdits.profession_id = "77777";
     cur = (await call("GET", "/profile", fl.token)).body;
     assertEquals([cur.body.category_top, cur.listing_pulled], ["p910", []]);
+    // AI review 100: DELA's own list cannot be read while the page is read: no note, nothing taken, the snapshot keeps its main category
+    const snapTop = async () => (await pool.query("select bd_snapshot->>'category_top' t from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0].t;
+    const topBefore = await snapTop();
+    bdEdits.profession_id = "911";
+    await pool.query("alter function dela_categories() rename to dela_categories_gone");
+    try { cur = (await call("GET", "/profile", fl.token)).body; } finally { await pool.query("alter function dela_categories_gone() rename to dela_categories"); }
+    assertEquals([cur.body.category_top, cur.listing_pulled], ["p910", []]);
+    assertEquals(await snapTop(), topBefore, "a short failure is not remembered as the page's main category");
+    bdEdits.profession_id = "910";
+    // AI review 100: the two-way match path (bd.push_categories off): a main category with no picks goes to the page alone
+    cur = (await call("GET", "/profile", fl.token)).body;
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, category_top: "p911", categories: [] }, version: cur.version })).body;
+    assertEquals(r.ok, true, JSON.stringify(r));
+    sent = await sentOf();
+    assertEquals([sent.get("profession_id"), sent.get("services")], ["911", null], "the profession alone, the page's services left as they are");
+    bdEdits.profession_id = "910"; bdEdits.services = "9101";
+    cur = (await call("GET", "/profile", fl.token)).body;
     // Switch off (the older picker): the profession comes from the first pick, as before step 128, whatever the main category says
     await pool.query("update feature_switches set state = 'off' where key = 'skills_layout'");
     cur = (await call("GET", "/profile", fl.token)).body;

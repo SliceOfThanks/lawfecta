@@ -736,6 +736,17 @@ Deno.test("step 128: a save keeps a real main category, cleans a wrong one, fill
     const put5 = await listingPut(fMain);
     assert(put5, "the save is sent");
     assert(!("profession_id" in put5), "a main category the list does not hold is not sent: " + JSON.stringify(put5));
+    // AI review 100: a valid main category is not sent either while the list cannot be read when the update goes out
+    await pool.query("update member_profiles set body = body || '{\"category_top\": \"p39\"}' where person_id = $1 and side = 'freelancer'", [fMain.id]);
+    const cur6 = (await call("GET", "/profile", fMain.token)).body;
+    const r6 = (await call("POST", "/profile/save", fMain.token, { body: { ...cur6.body, categories: [], city: "Provo" }, version: cur6.version, directory: true })).body;
+    assertEquals(r6.ok, true, JSON.stringify(r6));
+    assertEquals((await savedOf(fMain)).t, "p39");
+    await pool.query("alter function dela_categories() rename to dela_categories_gone");
+    let put6;
+    try { put6 = await listingPut(fMain); } finally { await pool.query("alter function dela_categories_gone() rename to dela_categories"); }
+    assert(put6, "the save is sent");
+    assert(!("profession_id" in put6), "no profession while the list cannot be read: " + JSON.stringify(put6));
   } finally {
     await restore();
     await pool.query("update settings set value = $1 where key = 'bd.push_categories'", [pushWas ?? "false"]);
@@ -796,6 +807,12 @@ Deno.test("step 128: the profile shows a main category when none is saved: the f
   assertEquals(await shown(fList), "", "a profession with nothing under it");
   listings[fList.bd] = { profession_id: "77" }; mainTopForget();
   assertEquals(await shown(fList), "", "a profession the copy does not have");
+  // AI review 100: DELA's own list cannot be read: nothing is shown, and nothing kept, so the next load asks again
+  listings[fList.bd] = { profession_id: "39" }; mainTopForget();
+  await pool.query("alter function dela_categories() rename to dela_categories_gone");
+  try { assertEquals(await shown(fList), "", "the list cannot be read"); } finally { await pool.query("alter function dela_categories_gone() rename to dela_categories"); }
+  assertEquals(await shown(fList), "p39", "asked again once the list reads");
+  mainTopForget();
   listings[fList.bd] = { profession_id: "" }; mainTopForget();
   assertEquals(await shown(fList), "");
   delete listings[fList.bd]; mainTopForget();

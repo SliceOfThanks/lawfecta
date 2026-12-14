@@ -4671,7 +4671,10 @@ async function mainCategoryShown(ctx: Ctx, s: Session, body: ReturnType<typeof n
   if (seen && Date.now() - seen.at < MAIN_TOP_KEEP_MS) return seen.top;
   const m = await withTimeout(bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), s.bd_member_id), mainTopWaitMs).catch(() => null);
   const pid = m?.ok ? String((m.data as Record<string, unknown>).profession_id ?? "").trim() : "";
-  const top = /^[0-9]{1,9}$/.test(pid) && (await categoryTops(ctx)).tops.has("p" + pid) ? "p" + pid : "";
+  const tops = await categoryTops(ctx);
+  // AI review 100: DELA's own list could not be read: nothing is kept, so the next load asks again
+  if (!tops.ok) return "";
+  const top = /^[0-9]{1,9}$/.test(pid) && tops.tops.has("p" + pid) ? "p" + pid : "";
   if (mainTopSeen.size > 5000) mainTopSeen.clear();
   mainTopSeen.set(s.bd_member_id, { top, at: Date.now() });
   return top;
