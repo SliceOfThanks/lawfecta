@@ -9,6 +9,8 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 - 2026-12-12: the last ChatGPT test of step 107b passed 16 of 16 (Renata Salcedo, hello+fl107c-1212). One flaw inside a PASS fixed: a tools sentence at the end of an Experience line now moves to Tools you use (toolsOutOfExperience checks each sentence). Next: Michelle signs up with a new email.
 
+- 2026-12-14: step 107b tools fix merged with the site's 2c50008 (merge 2a84db3); local API list 971 and the profiles, start and no-website-dashboard suites pass. Releasing on Stacey's word (2026-12-13).
+
 ## Step 112, 2026-12-10: promotions on the Profile and a Promotions tab, BUILT AND TESTED, NOT on the site (branch claude/cool-brown-xl1x9t)
 ## Step 112b, 2026-12-12: promotions are added, changed and removed inside DELA (no website member pages), BUILT AND TESTED, RELEASE APPROVED by Stacey 2026-12-13 ("release to everyone, numbers are OK"), release in progress (branch claude/cool-brown-xl1x9t)
 - Stacey 2026-12-11: step 112 sent "Add a promotion" to /account/promotions/add, against her rule "all on platform post types needs to be built into /dela". The step 112 check file is NOT to be run. Brief docs/briefs/step-112b-promotion-editor.md (8 questions answered by Claude, acceleration mode; Stacey: "build, debug, and approve as much as needed without my approval and release and deploy").
