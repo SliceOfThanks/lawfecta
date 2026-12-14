@@ -20,6 +20,9 @@ async function open(browser, uid, extra, viewport) {
   page.on("dialog", (d) => d.accept());
   await page.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ path: path.join(ROOT, u.pathname.split("@")[1].split("/").slice(1).join("/")), contentType: "application/javascript" }); });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  // Pictures the website holds (events, blog): answer here with a tiny picture, never ask the real site. Its answer time
+  // decided whether a card still had its picture when the check ran (Tests run 49173421977 failed this way).
+  await page.route("https://www.lawfecta.co/uploads/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64") }));
   await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=` + (extra || ""));
   await page.waitForFunction(() => { const h = document.querySelector(".dela-host"); return h && h.shadowRoot && h.shadowRoot.querySelector(".dela").textContent.length > 20; });
   await page.waitForTimeout(150);
