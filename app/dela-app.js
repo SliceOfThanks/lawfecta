@@ -7428,7 +7428,8 @@
     too_many_steps: "That is more playbooks than one heading can hold. Make a second heading for the rest.",
     area_not_enabled: "That area is turned off in Library settings. The heading was not made.",
     bad_request: "That change could not be saved. Try again.",
-    settings_missing: "Headings cannot be saved right now: a Library setting is missing. The Lawfecta Team has been told."
+    settings_missing: "Headings cannot be saved right now: a Library setting is missing. The Lawfecta Team has been told.",
+    sensitive_data: "That looks like sensitive data (an ID number, an account number or a password). Take it out: sensitive data never goes in Dela AI."
   };
   function lib2On() { return !!(me && (me.switches || {}).library_areas); }
   // The Files tab: the member's own files, as on the Files page (attorney side, file_uploads)

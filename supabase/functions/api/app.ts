@@ -1459,8 +1459,11 @@ async function libraryHeadingSave(ctx: Ctx) {
   const id = ctx.body.id === undefined || ctx.body.id === null ? null : need(uuid(ctx.body.id));
   const area = areaKey(ctx.body.area_key);
   if (area === null) return json(ctx, { ok: false, reason: "bad_area" });
+  // Everyone in the Library reads a heading and the log keeps it: sensitive data is refused, never saved (the page says why)
+  const title = headingTitle(ctx.body.title), note = headingNote(ctx.body.description);
+  if (scrubSensitive(title).removed || scrubSensitive(note).removed) return json(ctx, { ok: false, reason: "sensitive_data" });
   return json(ctx, await rpc(ctx, "dela_lib_heading_save", {
-    p_person: s.person_id, p_side: s.side, p_org: org, p_id: id, p_title: headingTitle(ctx.body.title), p_description: headingNote(ctx.body.description),
+    p_person: s.person_id, p_side: s.side, p_org: org, p_id: id, p_title: title, p_description: note,
     p_area: area, p_expected: changeTime(ctx.body.expected), p_request_id: id ? null : str(ctx.body.request_id, 80) || null,
   }));
 }
