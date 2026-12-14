@@ -23,5 +23,13 @@
   "{num:verify.target_business_days}": "2",
   "{pct:agency.split_min_agency_bps}": "5%",
   "{pct:fee.client_bps}": "5%",
-  "{pct:fee.freelancer_bps}": "5%"
+  "{pct:fee.freelancer_bps}": "5%",
+  "{num:articles.max_pictures}": "10",
+  "{num:articles.max_videos}": "5",
+  "{num:articles.max_chars}": "20000",
+  "{num:articles.min_chars}": "40",
+  "{num:articles.picture_max_kb}": "5120",
+  "{num:articles.uploads_daily}": "30",
+  "{num:promotions.max_days}": "365",
+  "{num:promotions.max_current}": "5"
 }

@@ -41,7 +41,7 @@ A current offer that attorneys see on your profile and on the Promotions page, e
 
 ## Rules and common mistakes
 - Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says which membership adds them and has an **Upgrade on the Lawfecta website** button.
-- Every promotion needs an end date, up to 365 days from today. You can have up to 5 current promotions at a time.
+- Every promotion needs an end date, up to {num:promotions.max_days} days from today. You can have up to {num:promotions.max_current} current promotions at a time.
 - The code uses letters, numbers and dashes only. Dela AI writes it in capitals.
 - Do not include contact details: no phone numbers, email addresses or links. Dela AI takes them out when you save. Attorneys reach you through Lawfecta.
 - No client names or confidential client information, and never sensitive data.
