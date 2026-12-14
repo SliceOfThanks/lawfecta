@@ -5713,6 +5713,12 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
       } else catsHold = true;
     } else if (!match && c?.on && c.profession_id) { fields.profession_id = String(c.profession_id); fields.services = String(c.services ?? ""); }
   }
+  // Step 128 (AI review 89): a main category saved with no picks yet still becomes the listing's profession, when the
+  // categories may go to the listing at all. The listing's services are not sent, so the website keeps them as they are.
+  if (side === "freelancer" && !pb.categories.length && /^p[0-9]{1,9}$/.test(pb.category_top)) {
+    const may = await setting(ctx, "bd.push_categories", "false") === "true" || (twoWay && await setting(ctx, "bd.categories_match", "false") === "true");
+    if (may) fields.profession_id = pb.category_top.slice(1);
+  }
   // A photo changed on the DELA page goes to the listing only once the BD photo field is confirmed (setting bd.photo_push)
   if (pb.photo_file && await setting(ctx, "bd.photo_push", "false") === "true") {
     const key = await setting(ctx, "bd.photo_field", "profile_photo");

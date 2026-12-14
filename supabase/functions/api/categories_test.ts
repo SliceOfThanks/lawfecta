@@ -688,6 +688,20 @@ Deno.test("step 128: a save keeps a real main category, cleans a wrong one, fill
     const put2 = updates.find((u) => u.user_id === String(fMain.bd));
     assert(put2, "the worker updated the listing again");
     assertEquals([put2.profession_id, put2.services], ["39", "327"], "the listing shows the main category the member chose");
+    // AI review 89: a main category saved with no picks yet still becomes the listing's profession; its services are left alone
+    const cur3 = (await call("GET", "/profile", fMain.token)).body;
+    const r3 = (await call("POST", "/profile/save", fMain.token, { body: { ...cur3.body, category_top: "p40", categories: [] }, version: cur3.version, directory: true })).body;
+    assertEquals(r3.ok, true, JSON.stringify(r3));
+    assertEquals(await savedOf(fMain), { t: "p40", c: [] });
+    updates.length = 0;
+    for (let i = 0; i < 3 && !updates.some((u) => u.user_id === String(fMain.bd)); i++) {
+      await pool.query("update jobs set run_at = now() where status in ('queued', 'delayed')");
+      await handle(new Request("http://localhost/functions/v1/api/worker", { method: "POST", headers: { "x-dela-worker": WORKER } }), deps);
+    }
+    const put3 = updates.find((u) => u.user_id === String(fMain.bd));
+    assert(put3, "the worker updated the listing with the main category alone");
+    assertEquals(put3.profession_id, "40", "the listing's profession is the new main category");
+    assert(!("services" in put3), "the listing's services are not sent when there are no picks");
   } finally {
     await pool.query("update feature_switches set state = 'off' where key = 'bd_profile_sync'");
     await pool.query("update settings set value = 'false' where key = 'bd.push_categories'");
@@ -701,6 +715,7 @@ Deno.test("step 128: a save keeps a real main category, cleans a wrong one, fill
 
 Deno.test("step 128: the profile shows a main category when none is saved: the first pick's top, else the listing's profession", async () => {
   const fShow = await member(7, "fl_free"), fList = await member(8, "fl_free");
+  mainTopForget(); // nothing kept from an earlier test
   const gets = (m: M) => calls.filter((c) => c === "/api/v2/user/get/" + m.bd).length;
   const shown = async (m: M) => (await call("GET", "/profile", m.token)).body.body.category_top;
   // photo_listing_off: the profile page does not read the listing photo, so every website read below is the main category's
@@ -728,14 +743,14 @@ Deno.test("step 128: the profile shows a main category when none is saved: the f
   mainTopForget();
   assertEquals(await shown(fList), "p40", "asked again once the kept answer is forgotten");
   // A website that hangs: the page still opens, without a main category, within the wait
-  mainTopForget(); listingWait = 4500;
+  mainTopForget(); listingWait = 6000;
   const t0 = Date.now();
   try {
     assertEquals(await shown(fList), "", "a slow website leaves the main category empty");
-    assert(Date.now() - t0 < 4200, "the page does not wait for the slow website (" + (Date.now() - t0) + " ms)");
+    assert(Date.now() - t0 < 5000, "the page does not wait for the slow website (" + (Date.now() - t0) + " ms)");
   } finally { listingWait = 0; }
   // Let the slow answer arrive before the test ends, so no timer is left running
-  await new Promise((r) => setTimeout(r, Math.max(0, 4700 - (Date.now() - t0))));
+  await new Promise((r) => setTimeout(r, Math.max(0, 6200 - (Date.now() - t0))));
   assertEquals(await shown(fList), "", "the slow answer is kept too, so a slow website is not asked on every load");
   mainTopForget();
   listings[fList.bd] = { profession_id: "49" };

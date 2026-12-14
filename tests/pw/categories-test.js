@@ -58,7 +58,7 @@ const SEARCH = "Search roles, specialties, tasks and software";
   let s, p, t, before = null;
   try {
     // The suites after this one share the database: remember what this suite changes and put it back at the end
-    before = (await sql("select (select jsonb_object_agg(key, state) from feature_switches where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'skills_layout')) sw, (select value from settings where key = 'verify.freelancer_linkedin') li"))[0];
+    before = (await sql("select (select jsonb_object_agg(key, state) from feature_switches where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'skills_layout', 'reviews')) sw, (select value from settings where key = 'verify.freelancer_linkedin') li"))[0];
     // Step 18 part 3: the ready-made pictures are offered once the folder's web address is set
     await sql("update feature_switches set state = 'everyone' where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'skills_layout', 'reviews'); update settings set value = 'false' where key = 'verify.freelancer_linkedin'; select 1");
     await sql(`insert into people (bd_member_id, display_name, email) values (${ATT}, 'Cara Category', '${ATT}@test.invalid'), (${FL}, 'Nia Nurse', '${FL}@test.invalid'),
@@ -114,6 +114,23 @@ const SEARCH = "Search roles, specialties, tasks and software";
     await label(p, "Find a specialty or task").press("Enter");
     t = await waitFor(p, "Family Law › Discovery Support");
     ok(t.includes("Your picks\n1 of 25") || (await dela(p).locator("#cat-picks-n").innerText()) === "1 of 25", "Enter picks it; the count shows the limit");
+    // AI review 89: the marks change while the member works
+    const markOf = (id) => dela(p).evaluate((host, id) => { const d = host.shadowRoot.querySelector("#" + id); return (d.open ? "open" : "closed") + ":" + (d.querySelector(".fold-ic").textContent || "-") + ":" + d.querySelector(".fold-sum").textContent; }, id);
+    ok(await markOf("cat-tasks") === "open:✓:Discovery Support" && (await markOf("cat-specs")).startsWith("open:✓:Family Law"), "a task picked by search opens 3. Tasks, and both boxes turn to a tick with what is picked: " + await markOf("cat-tasks"));
+    await dela(p).locator("#prof-areas > summary").click();
+    await dela(p).locator("#prof-areas").getByRole("button", { name: "Family law", exact: true }).click();
+    await p.waitForTimeout(100);
+    ok(await markOf("prof-areas") === "open:✓:Family law" && (await dela(p).locator("#prof-areas-n").innerText()) === "1 picked" && !(await dela(p).locator("#prof-areas").evaluate((d) => d.classList.contains("needs"))), "picking a first practice area turns its red ! into a tick, with the count and the name");
+    await dela(p).locator("#prof-areas").getByRole("button", { name: "Family law", exact: true }).click();
+    await p.waitForTimeout(100);
+    ok((await markOf("prof-areas")).startsWith("open:!:") && await dela(p).locator("#prof-areas").evaluate((d) => d.classList.contains("needs")), "removing it brings the red ! back");
+    await dela(p).locator("#pf-tools > summary").click();
+    await dela(p).getByLabel("I do not use specific legal tech tools").check();
+    await p.waitForTimeout(100);
+    ok(await markOf("pf-tools") === "open:✓:You do not use specific legal tech tools", "ticking I do not use specific legal tech tools turns the red ! into a tick: " + await markOf("pf-tools"));
+    await dela(p).getByLabel("I do not use specific legal tech tools").uncheck();
+    await dela(p).locator("#prof-areas > summary").click();
+    await dela(p).locator("#pf-tools > summary").click();
     ok(await dela(p).getByRole("group", { name: "Tasks in Family Law", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "Family Law", exact: true }).getAttribute("aria-pressed") === "true", "the task's specialty shows as picked, with its tasks in a group of their own");
     await label(p, "Find a specialty or task").fill("chronology");
     await p.waitForTimeout(300);
