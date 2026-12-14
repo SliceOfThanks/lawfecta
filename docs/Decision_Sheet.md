@@ -361,6 +361,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Most boxes in one swimlane chart. Steps and decisions together. "+ Box" and "◇ Decision" stop at this number, and a chart Dela AI draws is cut to it. | 80 boxes | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
 | Most arrows in one swimlane chart. "→ Connect" stops at this number, and a chart Dela AI draws is cut to it. | 120 arrows | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
 | Longest text in one box of a swimlane chart. A longer text is cut to this length when it is typed or when Dela AI draws the chart. | 120 characters | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Most documents under one Library heading. A heading is one process in order. A longer list is refused with a plain message; with the setting missing nothing is saved. | 50 documents | Open | Claude 2026-12-14 (step 127 brief, acceleration mode) | |
 
 ## 17. Community articles
 
@@ -419,6 +420,7 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The Appearance choice (Match my device, Light, Dark) in the account menu | Phase 4 part D tested |
 | The client information check follows the sensitive data rule (client details allowed where the rule allows them) | Lawyer reviews the privacy policy and data handling |
 | The new Library: browse by area and status, one search, Library areas (step 109a) | Stacey reviews it on the test site (step 109a) |
+| Headings in the Library: group documents into one ordered process (step 127) | Stacey reviews it on the site (step 127) |
 | Library: Dela AI suggests the area, source files by area, search inside files (step 109b; needs library_areas) | Stacey reviews it on the test site (step 109b) |
 | Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas) | Stacey reviews it on the test site (step 109c) |
 | "Find it for me": Dela AI searches the web for a tool's help center and reads it (step 122c) | Stacey reads the step 122c check report first |
@@ -434,3 +436,4 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers | Stacey decides after the pilot |
 | Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b) | Stacey checks it on the site, then opens it to everyone |
 | Ask Dela AI beside a document: "Add a picture" in the chat (step 125) | Stacey 2026-12-13: release when tests pass |
+| Library: a workflow's "Start and end points" lists what starts it ("Starts when", including another document being finished), "Finished when" and "Next after this is done", and the links show on both documents (step 126) | Stacey checks it on the site with the Lawfecta Team, then opens it to everyone |

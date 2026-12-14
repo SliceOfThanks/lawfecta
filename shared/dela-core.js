@@ -963,6 +963,8 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dela .dl-chain a,.dela .dl-starts a,.dela .dl-link a,.dela .tg-line a{color:var(--pink-ink);text-decoration:underline}" +
     ".tg-hint{margin:0 0 6px}.tg-card{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;margin-top:8px}.tg-card.bad{border-color:var(--bad)}.tg-b{flex:1;min-width:0}.tg-line{margin:0;overflow-wrap:anywhere}.tg-warn{color:var(--bad);font-weight:700}" +
     ".tg-pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-weight:400}.dela .tg-pick select{flex:1 1 220px;min-width:0;max-width:100%}.dp-page.ro .tg-card{border:0;padding:0;background:transparent;margin-top:4px}.tg-card .dp-t{margin:0}" +
+    // Step 126: a Workflow's "Start and end points" with its links (each part takes the full width beside its label)
+    ".wl .dp-pair{align-items:flex-start}.wl .dp-pair>.dp-pair-l{flex:0 0 150px;padding-top:4px}.wl-col,.wl .wl-next,.wl .dp-pair>.dp-t{flex:1 1 320px;min-width:0}.wl-after-rows{margin-top:6px}.wl-why{font-size:14px}.dl-theirs .wl-why{color:var(--muted)}.dp-page.ro .wl .dp-pair>.dp-pair-l{padding-top:0}" +
     "@media (max-width:560px){.dl-web-f{grid-template-columns:1fr}.dl-acts{margin-left:0}}" +
     ".role-line{position:relative}.role-note{margin:0 0 6px}.role-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.role-pill{position:relative;display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:2px 4px 2px 12px;border-radius:999px;background:var(--pink);color:var(--ink);border:1px solid var(--line);font-size:14px;font-weight:600}.role-pill.ro{padding:4px 12px}" +
     ".dela .role-pill button{background:transparent;border:0;color:inherit;min-height:28px;min-width:0;padding:2px 6px;border-radius:999px;font:inherit;cursor:pointer;box-shadow:none}.dela .role-pill .role-name{padding:2px 4px 2px 0;text-align:left;overflow-wrap:anywhere;white-space:normal}.dela .role-pill .role-more,.dela .role-pill .role-x{min-width:28px;font-size:16px;line-height:1;color:var(--muted)}.dela .role-pill button:hover,.dela .role-pill button:focus-visible{background:var(--card);color:var(--ink)}" +
@@ -1473,6 +1475,24 @@ D.openTab = function (getUrl, onFail, opts) {
     ".lib2-srclist{list-style:none;margin:8px 0 0;padding:0}.lib2-srcrow{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.lib2-srcrow:first-child{border-top:0}" +
     ".dela .lib2 summary:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
     ".dela .lib2 button:focus-visible,.dela .lib2 select:focus-visible,.dela .lib2 input:focus-visible,.dela .lib2 a:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
+    // Step 127: headings in the Library (switch library_headings)
+    ".lib2-hsec{margin:0}.lib2-htools{display:flex;flex-wrap:wrap;gap:8px}" +
+    ".lib2-selbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;background:var(--soft);border:1px solid var(--l2-ctl);border-radius:12px;padding:10px 14px;margin:0 0 14px}.lib2-selcount{font-weight:800;margin-right:6px}" +
+    ".dela .lib2 .lib2-btn[disabled]{opacity:.55;cursor:not-allowed}" +
+    ".lib2-hpanel{background:var(--card);border:1px solid var(--l2-ctl);border-radius:12px;padding:16px;margin:0 0 16px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.dela .lib2 h3.lib2-h3:focus{outline:none}.lib2-hpanel .lib2-h3{margin:0}" +
+    ".dela .lib2 .lib2-hin{padding-left:12px;max-width:420px}.lib2-hpick{border:0;margin:0;padding:0;display:flex;flex-direction:column}.lib2-hbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}" +
+    ".lib2-hgroup{margin:0 0 22px;border-radius:12px}.lib2-hhead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 8px}" +
+    ".dela .lib2 h3.lib2-hname{margin:0;font-size:14px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--pink-ink)}.dela .lib2 h3.lib2-hplain{color:var(--muted);padding:12px 0}" +
+    ".dela .lib2 .lib2-hname button{display:inline-flex;gap:6px;align-items:center;background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;min-height:44px;padding:4px 2px;text-align:left}" +
+    ".lib2-hname button svg.ic{transition:transform .15s}.lib2-hname button[aria-expanded=false] svg.ic{transform:rotate(-90deg)}" +
+    ".lib2-hcount{color:var(--muted);font-size:13px}.lib2-hdesc{margin:-4px 0 10px;color:var(--muted)}.lib2-hmore{margin:8px 0 0}" +
+    ".lib2-hli{display:flex;flex-direction:column}.lib2-hrow{display:flex;align-items:center;gap:6px}.dela .lib2 .lib2-hrow>.lib2-row{flex:1 1 auto;min-width:0}" +
+    ".dela .lib2 .lib2-grip{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:44px;padding:0;background:none;border:0;border-radius:8px;color:var(--muted);cursor:grab}.dela .lib2 .lib2-grip:hover{background:var(--soft);color:var(--ink)}" +
+    ".lib2 .lib2-cb{flex:none;width:20px;height:20px;margin:0 6px;accent-color:var(--brand)}" +
+    ".lib2-num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}" +
+    ".lib2-movemenu{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px 42px}.lib2-hmenu{margin:0 0 10px}.lib2-hconfirm{margin:0 0 10px}" +
+    ".lib2-drop-before{box-shadow:0 -3px 0 var(--pink-ink)}.lib2-drop-after{box-shadow:0 3px 0 var(--pink-ink)}.lib2-drop-in{outline:2px dashed var(--pink-ink);outline-offset:4px}.lib2-dragging{opacity:.5}" +
+    ".lib2-stepline{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 16px;align-items:center}" +
     "@container (max-width:650px){.lib2-shell{padding:16px 0}.lib2-body{grid-template-columns:minmax(0,1fr);gap:0}.lib2-rail{display:none}.lib2-areapick{display:block}.lib2-search{flex:1 1 100%}" +
     ".dela .lib2 .lib2-row{flex-wrap:wrap;gap:8px 12px;padding:12px}.lib2-ico,.lib2-chev{display:none}.lib2-rt{flex:1 1 160px}.lib2-tabs{flex:1 1 100%}.lib2-head .lib2-primary{flex:1 1 auto}}" +
     "@media (forced-colors:active){.dela .lib2 .lib2-area[aria-current=true],.dela .lib2 .lib2-chip[aria-pressed=true]{border:2px solid Highlight}.dela .lib2 .lib2-tab[aria-current=page]{border-bottom-color:Highlight}.lib2 .lib2-badge{border:1px solid CanvasText}" +

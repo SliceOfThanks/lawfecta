@@ -56,6 +56,11 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     let p = s.page;
     let t = await waitFor(p, "Your articles");
     ok(t.includes("Write community articles on the Lawfecta website"), "the editor has the Your articles card with what it is for");
+    // Step 112c: Profile sections on the left has an Articles item that moves to the card.
+    ok(await p.evaluate(() => !!document.querySelector(".dela-host").shadowRoot.querySelector("#pf-nav-articles")), "step 112c: Profile sections has an Articles item");
+    await p.locator(".dela-host").locator("#pf-nav-articles").click();
+    await p.waitForTimeout(400);
+    ok(await p.evaluate(() => { const c = document.querySelector(".dela-host").shadowRoot.querySelector("#sec-articles"); const r = c.getBoundingClientRect(); return r.top < window.innerHeight && r.bottom > 0; }), "step 112c: clicking Articles brings the Your articles card into view");
     if (process.env.SHOTS) await (await p.evaluateHandle(() => document.querySelector(".dela-host").shadowRoot.querySelector("#sec-articles"))).asElement().screenshot({ path: path.join(process.env.SHOTS, "articles-card-plus.png") });
     ok(await attr(p, "#pf-articles-write", "href") === "/account/articles/add", "Write an article opens the website's add page");
     ok(await attr(p, "#pf-articles-write", "target") === "_blank", "in a new tab");
