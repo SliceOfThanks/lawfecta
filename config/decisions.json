@@ -2197,7 +2197,7 @@
           "value": 4000,
           "unit": "characters",
           "status": "O",
-          "source": "Claude (step 130, acceleration mode)",
+          "source": "Claude (step 131, acceleration mode)",
           "note": "Each of the five boxes (Guiding principles, Hard limits, Escalation, Scripts and templates, Examples). A longer box is refused with a plain message."
         },
         {
@@ -2726,8 +2726,8 @@
     },
     {
       "key": "playbook_container",
-      "label": "Library headings hold the whole process (\"How we handle it\", one document in several); checklists always used with an SOP or Workflow (step 130)",
-      "gate": "Stacey reviews it on the site (step 130)"
+      "label": "Library headings hold the whole process (\"How we handle it\", one document in several); checklists always used with an SOP or Workflow (step 131)",
+      "gate": "Stacey reviews it on the site (step 131)"
     }
   ]
 }

@@ -1,4 +1,4 @@
-// Step 130: the playbook holds the whole process (docs/briefs/step-128-playbook-container.md). Pure helpers for the
+// Step 131: the playbook holds the whole process (docs/briefs/step-128-playbook-container.md). Pure helpers for the
 // server: what a request sends for "How we handle it", and the part of the gig draft's one Dela AI call that groups the
 // freelancer's items of an always-used checklist into milestones. The database (migration 0470) checks every change:
 // who may make it, the firm, the limits from Settings and the last change time.

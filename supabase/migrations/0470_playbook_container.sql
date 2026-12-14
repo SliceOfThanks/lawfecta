@@ -1,4 +1,4 @@
--- Step 130: the playbook holds the whole process, and checklists that always come along
+-- Step 131: the playbook holds the whole process, and checklists that always come along
 -- (docs/briefs/step-128-playbook-container.md, Stacey 2026-12-14, acceleration mode).
 -- One switch, playbook_container (created off), and one setting, library.guidance_max_chars.
 -- With the switch on for a person:
@@ -8,7 +8,7 @@
 --   * checklists link to Workflows as well as SOPs, and a link can be "Always use this checklist" (always_use), which
 --     the document's next approval pins: a gig drafted from that version gets the checklist attached by itself, and a
 --     Team work assignment made from it starts its checklist run at once.
--- With the switch off every answer is as before step 130, including step 127's one heading per document: a document
+-- With the switch off every answer is as before step 131, including step 127's one heading per document: a document
 -- kept under several headings shows under the first only, and a change that adds it to a heading takes it out of the
 -- others, as before.
 -- Additive and safe to run twice: new columns with defaults, the one-heading index dropped (the functions keep the
@@ -18,11 +18,11 @@
 
 insert into feature_switches (key, label, gate) values
   -- The label avoids the word "playbook": switch labels say "document" (0034, supabase/tests/document_wording_test.sql)
-  ('playbook_container', 'Library headings hold the whole process ("How we handle it", one document in several); checklists always used with an SOP or Workflow (step 130)', 'Stacey reviews it on the site (step 130)')
+  ('playbook_container', 'Library headings hold the whole process ("How we handle it", one document in several); checklists always used with an SOP or Workflow (step 131)', 'Stacey reviews it on the site (step 131)')
 on conflict (key) do nothing;
 
 insert into settings (key, value, label, section, unit, status, source, note) values
-  ('library.guidance_max_chars', '4000', 'Longest box in "How we handle it" on a Library heading', 'Library', 'characters', 'O', 'Claude (step 130, acceleration mode)',
+  ('library.guidance_max_chars', '4000', 'Longest box in "How we handle it" on a Library heading', 'Library', 'characters', 'O', 'Claude (step 131, acceleration mode)',
    'Each of the five boxes (Guiding principles, Hard limits, Escalation, Scripts and templates, Examples). A longer box is refused with a plain message.')
 on conflict (key) do nothing;
 
@@ -120,7 +120,9 @@ begin
   if array_position(v_items, null) is not null or cardinality(v_items) <> (select count(distinct u) from unnest(v_items) u) then
     return jsonb_build_object('ok', false, 'reason', 'bad_request');
   end if;
-  v_max := coalesce((dela_setting('library.heading_max_steps') #>> '{}')::int, 50);
+  -- The limit is Stacey's setting; without it nothing is saved (no number in code), as 0460 does
+  v_max := (dela_setting('library.heading_max_steps') #>> '{}')::int;
+  if v_max is null then return jsonb_build_object('ok', false, 'reason', 'settings_missing'); end if;
   if cardinality(v_items) > v_max then return jsonb_build_object('ok', false, 'reason', 'too_many_steps', 'max', v_max); end if;
   perform pg_advisory_xact_lock(hashtextextended('library_headings:' || p_org::text, 0));
   select * into x from library_headings where id = p_id and org_id = p_org for update;
@@ -580,7 +582,7 @@ begin
   v_src := pg_get_functiondef('dela_gig_create(uuid,jsonb)'::regprocedure);
   if position('dela_pc_gig_autoattach' in v_src) = 0 then
     v_find := '  perform dela_gig_event(v_id, ''drafted'', ''member'', p_person, jsonb_build_object(''playbook_id'', pb.id, ''version'', pb.approved_version));';
-    v_new := replace(v_src, v_find, v_find || chr(10) || '  -- Step 130: the checklist the document always uses comes along (switch playbook_container)' || chr(10)
+    v_new := replace(v_src, v_find, v_find || chr(10) || '  -- Step 131: the checklist the document always uses comes along (switch playbook_container)' || chr(10)
       || '  perform dela_pc_gig_autoattach(p_person, v_id);');
     if v_new = v_src then raise exception 'dela_gig_create changed (drafted event); update 0470'; end if;
     execute v_new;

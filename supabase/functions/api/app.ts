@@ -1398,7 +1398,7 @@ async function library(ctx: Ctx) {
     if (await headingsOn(ctx, s.person_id) && await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false) === true) {
       list.headings_on = true;
       list.headings = (await rpc(ctx, "dela_lib_headings", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
-      // Step 130: with playbook_container on, each heading is a playbook (guidance, owner role; one document may be
+      // Step 131: with playbook_container on, each heading is a playbook (guidance, owner role; one document may be
       // under several). The flag is left out while the switch is off, so the answer is as before.
       if (await containerOn(ctx, s.person_id)) {
         list.container = true;
@@ -1459,7 +1459,7 @@ async function headingsOn(ctx: Ctx, person: string): Promise<boolean> {
   return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_headings", p_person: person }).catch(() => false) === true;
 }
 
-// ---------- Step 130: the playbook holds the whole process (docs/briefs/step-128-playbook-container.md) ----------
+// ---------- Step 131: the playbook holds the whole process (docs/briefs/step-128-playbook-container.md) ----------
 async function containerOn(ctx: Ctx, person: string | null): Promise<boolean> {
   if (!person) return false;
   return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "playbook_container", p_person: person }).catch(() => false) === true;
@@ -1519,7 +1519,7 @@ async function libraryHeadingSave(ctx: Ctx) {
   const id = ctx.body.id === undefined || ctx.body.id === null ? null : need(uuid(ctx.body.id));
   const area = areaKey(ctx.body.area_key);
   if (area === null) return json(ctx, { ok: false, reason: "bad_area" });
-  // Step 130: with playbook_container on, the playbook's owner role and "How we handle it" are saved too
+  // Step 131: with playbook_container on, the playbook's owner role and "How we handle it" are saved too
   if (await containerOn(ctx, s.person_id)) return await libraryContainerSave(ctx, s, org, id, area);
   return json(ctx, await rpc(ctx, "dela_lib_heading_save", {
     p_person: s.person_id, p_side: s.side, p_org: org, p_id: id, p_title: headingTitle(ctx.body.title), p_description: headingNote(ctx.body.description),
@@ -1847,7 +1847,7 @@ async function checklistPage(ctx: Ctx) {
 }
 
 // GET /checklists/link?sop=: an SOP's linked checklist; POST /checklists/link: add, change, require, use newer, remove
-// Step 130 (playbook_container on): Workflows too (the parameter may also be named sop_id), and the action "always"
+// Step 131 (playbook_container on): Workflows too (the parameter may also be named sop_id), and the action "always"
 // ("Always use this checklist", {sop_id, action: "always", on: true|false}); the answer gains always_use.
 async function checklistLinkGet(ctx: Ctx) {
   const s = await client(ctx);
@@ -2167,7 +2167,7 @@ async function pbCreate(ctx: Ctx) {
   const org = uuid(ctx.body.org_id);
   const requestId = str(ctx.body.request_id, 80);
   if (!org || !requestId) throw new HttpError(400, "bad_request");
-  // Step 130: a new judgment "Playbook" document is refused while playbook_container is on
+  // Step 131: a new judgment "Playbook" document is refused while playbook_container is on
   const retired = await typeRetired(ctx, s, ctx.body.type ?? ctx.body.doc_type);
   if (retired) return json(ctx, retired);
   let body = emptyBody(str(ctx.body.title, 200) || "Untitled playbook");
@@ -2236,7 +2236,7 @@ async function pbSave(ctx: Ctx) {
       if (agencyNo) return json(ctx, agencyNo);
     }
     const before = prev?.ok && isDoc(prev.body) ? normalizeDoc(prev.body) : null;
-    // Step 130: a save never turns a document into the retired judgment "Playbook" type (one already of it stays)
+    // Step 131: a save never turns a document into the retired judgment "Playbook" type (one already of it stays)
     if (before && before.type !== "playbook") { const retired = await typeRetired(ctx, s, (ctx.body.body as Record<string, unknown>)?.type); if (retired) return json(ctx, retired); }
     const sw = await swimOnSave(ctx, s, ctx.body.body, before);
     if ("refused" in sw) return json(ctx, sw.refused);
@@ -3494,6 +3494,10 @@ async function docDraft(ctx: Ctx) {
   const org = uuid(ctx.body.org_id), requestId = str(ctx.body.request_id, 80);
   if (!org || !requestId) throw new HttpError(400, "bad_request");
   if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id })) return json(ctx, { ok: false, reason: "documents_off" });
+  // Step 131: with playbook_container on, the judgment "Playbook" type is not offered for new documents (said first,
+  // before the firm profile is asked for; the answer is the same for every firm and reads nothing of the request)
+  const retired = await typeRetired(ctx, s, ctx.body.type);
+  if (retired) return json(ctx, retired);
   const firm = await docFirm(ctx, s);
   if (!firm.saved) return json(ctx, { ok: false, reason: "firm_profile_needed" });
   // Step 109b (library_sources on): the member's place in this Library before anything of the request is read, so
@@ -3502,9 +3506,6 @@ async function docDraft(ctx: Ctx) {
     const no = await libraryRoleRefusal(ctx, s, org);
     if (no) return json(ctx, no);
   }
-  // Step 130: with playbook_container on, the judgment "Playbook" type is not offered for new documents
-  const retired = await typeRetired(ctx, s, ctx.body.type);
-  if (retired) return json(ctx, retired);
   // Step 109c: a checklist only with library_checklists on; otherwise the four process types, as before
   const type = (PROCESS_TYPES as string[]).includes(String(ctx.body.type)) || (ctx.body.type === "checklist" && await checklistsOn(ctx, s.person_id)) ? ctx.body.type as DocType : "sop";
   const starter = STARTERS.find((x) => x.id === str(ctx.body.starter_id, 40)) ?? null;
@@ -3605,7 +3606,7 @@ async function docDraft(ctx: Ctx) {
   const fromChat = await linkChat(ctx, s, r.id);
   const extra = src.on ? await afterCreate(ctx, s, String(r.id), !!r.duplicate, src, taskOf(body, stripMarks), requestId) : {};
   // Step 104: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
-  // Step 130: Dela AI never suggests the retired "Playbook" type while playbook_container is on
+  // Step 131: Dela AI never suggests the retired "Playbook" type while playbook_container is on
   const suggested = read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true && !(read.suggested.type === "playbook" && await containerOn(ctx, s.person_id)) ? read.suggested : null;
   return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: suggested, questions: read.questions,
     notices: [...(removed.length ? ["Dela AI removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra });
@@ -3890,7 +3891,7 @@ async function docChangeType(ctx: Ctx) {
   const { cur, body } = await docCurrent(ctx, s, id);
   if (!body) return json(ctx, cur?.ok ? { ok: false, reason: "not_a_document" } : cur);
   if (dela_rank(cur!.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
-  // Step 130: no document becomes a judgment "Playbook" while playbook_container is on (one already of that type stays)
+  // Step 131: no document becomes a judgment "Playbook" while playbook_container is on (one already of that type stays)
   if (body.type !== "playbook") { const retired = await typeRetired(ctx, s, type); if (retired) return json(ctx, retired); }
   if (body.type === "checklist") return json(ctx, { ok: false, reason: "checklist_type_fixed" });
   await rpc(ctx, "dela_doc_conversion_seen", { p_person: s.person_id, p_id: id });
@@ -5928,7 +5929,7 @@ async function gigDraft(ctx: Ctx) {
   let pub = publicFromPlaybook(body), source = "playbook";
   const extra = str(ctx.body.notes, 1500);
   if (extra) { const w = (await sensitive(ctx, s, extra, "public")); if (w) return json(ctx, w); }
-  // Step 130 (playbook_container on): the checklist the document always uses comes along with the gig (attached by the
+  // Step 131 (playbook_container on): the checklist the document always uses comes along with the gig (attached by the
   // database when the gig is made), and Dela AI groups the freelancer's items into milestones in this same call: one
   // call, the gig draft's one charge (nothing counted on the member's own key, as for every draft). Null otherwise.
   const always = await rpc<Record<string, any> | null>(ctx, "dela_pc_always_preview", { p_person: s.person_id, p_side: s.side, p_playbook: pbId }).catch(() => null);
@@ -5964,7 +5965,7 @@ async function gigDraft(ctx: Ctx) {
   }
   // Plan section P: suggested milestones carry titles only (no price, no share, no date)
   const suggest = ctx.body.suggest_milestones === true && ideas.length > 0;
-  // Step 130: the milestones grouped from the always-used checklist are the gig's milestones (titles only, as "Use these
+  // Step 131: the milestones grouped from the always-used checklist are the gig's milestones (titles only, as "Use these
   // milestones" saves them)
   const msList = ckGroups ? normalizeMilestones(ckGroups.map((m) => ({ title: m.title })), msMax) : suggest ? normalizeMilestones(ideas.map((m) => ({ title: m.title })), msMax) : [];
   const r = await rpc<Record<string, any>>(ctx, "dela_gig_create", { p_person: s.person_id, p: { playbook_id: pbId, request_id: requestId, public: pub,
@@ -5984,7 +5985,7 @@ async function gigDraft(ctx: Ctx) {
     if (!l?.ok) return json(ctx, { ...l, gig_id: r.id ?? r.gig_id });
     r.linked_agreement = linked;
   }
-  // Step 130: the checklist attached by itself, with each freelancer item under its milestone (saved the way "Use these
+  // Step 131: the checklist attached by itself, with each freelancer item under its milestone (saved the way "Use these
   // milestones" saves it). When the grouping failed the checklist stays attached and no milestone is invented.
   if (r?.ok && always) {
     const gid = String(r.id ?? r.gig_id);
@@ -12288,7 +12289,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /documents/firm/role": return await docFirmRoleAdd(ctx);
       case "GET /documents/role-categories": return await docRoleCategories(ctx);
       case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist;
-        // Step 130: with playbook_container on, the judgment "Playbook" type and its starters are not offered
+        // Step 131: with playbook_container on, the judgment "Playbook" type and its starters are not offered
         const retired = await containerOn(ctx, s.person_id);
         if (retired) delete types.playbook;
         return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: retired ? STARTERS.filter((x) => x.type !== "playbook") : STARTERS, kpi_examples: KPI_EXAMPLES }); }
