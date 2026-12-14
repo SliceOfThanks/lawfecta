@@ -2,10 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-14): step 127, headings in the Library (released 8baffcba; on for the Lawfecta Team and the test accounts)
+## Newest (2026-12-14): step 127, headings in the Library (released 8baffcba; on for everyone since 2026-12-14 18:55 UTC)
 - Done: editors group playbooks under a heading as one ordered process (checkboxes to choose, drag and drop or the handle's "Move to" choices to arrange, rename, fold, move and remove headings; "Step N of M" with previous and next links on the playbook page). Switch library_headings, setting library.heading_max_steps 50. Migrations 0460 and 0461 (help wave 49).
 - Tested 2026-12-14: Stacey's four drag checks by hand passed ("Dragging works well. No issues were identified"), and ChatGPT confirmed a playbook moved out of a heading stays out after a reload without changing the Ready to use count. No FAIL reported. Report saved on release record 38.
-- Waiting on Stacey: her word to open library_headings to every attorney (admin area, Switches, "Everyone"); her view on the limit of 50 playbooks under one heading.
+- Opened: Stacey set library_headings to "Everyone" herself in the admin area at 18:55 UTC. Waiting on Stacey: her view on the limit of 50 playbooks under one heading.
 - Needs real use: PILOT_CHECKS 127-1 to 127-3 (a firm's real process under a heading, a team member following Previous and Next, two editors at once).
 - Next possible step (brief first, Stacey's choice): delegate a whole heading as one gig, so a freelancer gets the process in order, step 1 to the last.
 

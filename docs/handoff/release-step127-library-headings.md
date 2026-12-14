@@ -8,9 +8,9 @@ Categories and sections are named exactly as the help articles in this project n
 ## 1. What was released
 - Feature: headings in the Library (step 127): group playbooks into one ordered process
 - Version: 8baffcba
-- Where: Live (www.lawfecta.co), for the Lawfecta Team and the test accounts only for now
+- Where: Live (www.lawfecta.co), for every member with a firm Library (opened to everyone 2026-12-14)
 - For: attorneys, and agencies that hire freelancers (they use the same Library). Freelancer libraries do not have headings.
-- Switch: library_headings ("Headings in the Library: group documents into one ordered process (step 127)"), on for the Lawfecta Team and the test accounts. The new article shows in Dela AI's Help Center only for people the switch reaches. In the outside knowledge base, publish it when Stacey opens the switch to every attorney, or now as a draft.
+- Switch: library_headings ("Headings in the Library: group documents into one ordered process (step 127)"), on for everyone since 2026-12-14. The new article shows in Dela AI's Help Center for every member the switch reaches, so publish it in the outside knowledge base now.
 - In short: Library editors put policies, SOPs, workflows and checklists under one heading, numbered in the order the work is done. They choose playbooks with checkboxes and arrange them by dragging or with the "Move up", "Move down" and "Move to" buttons. A playbook under a heading shows "Step 2 of 3 in <heading>" with links to the previous and next step.
 - Page: the Library, Playbooks tab (https://www.lawfecta.co/dela?tab=library)
 - Limit: up to 50 playbooks under one heading (setting library.heading_max_steps). A heading name is up to 80 characters, its description up to 280.

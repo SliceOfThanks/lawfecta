@@ -25,7 +25,7 @@ Entries start below this line.
 
 ## 2026-12-14 · Version 8baffcba · Headings in the Library: group playbooks into one process, in order
 For: attorneys, and agencies that hire freelancers (they use the same Library)
-Where: Live (www.lawfecta.co), for the Lawfecta Team and the test accounts only for now (switch library_headings). Other members get it when the switch is opened to them.
+Where: Live (www.lawfecta.co), for every member with a firm Library (switch library_headings opened to everyone on 2026-12-14, after Stacey's checks passed).
 
 Summary: In your Library you can now put several playbooks under one heading, in the order the work is done, for example a heading "New client intake" with the intake checklist as step 1, the conflict check SOP as step 2 and the matter opening SOP as step 3. Everyone in the Library sees the heading and the step numbers, so they know these playbooks are one process and where to start. You choose the playbooks with checkboxes and arrange them by dragging, or with buttons if you prefer.
 
