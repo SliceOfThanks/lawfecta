@@ -25,7 +25,7 @@ Entries start below this line.
 
 ## 2026-12-14 · Version step 124 · Checklists: "Generate with Dela AI" from an SOP, and headings inside a checklist
 For: attorneys (and agency owners who keep a Library)
-Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+Where: Live (www.lawfecta.co), for all members.
 
 Summary: When you start a new checklist from an SOP, Dela AI can now read that SOP and write the checklist for you: the title, the headings and the items. Nothing is saved until you say so, and you can change every word first. Checklists can also be split into parts, each with its own heading, so a long checklist is easy to scan and to tick in stages.
 
@@ -48,7 +48,7 @@ Things to know:
 - A checklist run already in progress keeps the items and headings it started with.
 - Never put sensitive data in a checklist: no Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
 
-Help Center: "Have Dela AI write a checklist from an SOP, and group items under headings" (in Dela AI, Help; it shows once the feature is on for your account). https://www.lawfecta.co/dela?tab=help
+Help Center: "Have Dela AI write a checklist from an SOP, and group items under headings" (in Dela AI, Help). https://www.lawfecta.co/dela?tab=help
 
 ## 2026-12-14 · Version step 129 · Freelancer and agency Profile page: Services, Articles, Promotions and Reviews in their own tabs
 For: freelancers (and agency owners)

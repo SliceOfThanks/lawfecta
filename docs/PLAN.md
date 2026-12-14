@@ -35,10 +35,10 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 - Needs real use: PILOT_CHECKS 125-1 to 125-3 (the real AI writing a several-part draft, reading a picture on both providers, the Helpwise path).
 - Next: whatever Stacey's check finds; then the open items of step 122d and 124.
 
-## Newest (2026-12-14, later): step 124 is LIVE for the Lawfecta Team (code dd033c47, api 248, release record 40; checklist_generate is "staff")
+## Newest (2026-12-14, later): step 124 is LIVE for everyone (code dd033c47, api 248, release record 40; checklist_generate is "everyone")
 - Done: "Generate with Dela AI" on a new checklist opened from an SOP, and headings inside a checklist. Migrations 0640 and 0641 (help wave 46).
 - Testing: GitHub Tests passed; Stacey's one check file docs/tests/step-124-checklist-generate-chatgpt-prompt.md (owner login).
-- Waiting on Stacey: the check result, then her word to open checklist_generate to everyone.
+- Waiting on Stacey: the short second check docs/tests/step-124b-checklist-save-chatgpt-prompt.md (test attorney login). The first check passed up to the save, which stopped at the owner workspace's plan limit.
 - Needs real use: PILOT_CHECKS 124-1 to 124-4.
 - Next from the AI review (issue 93): the tests left out (a member's own AI key, headings in gig, milestone, Word and web exports, a checklist with headings while the switch is off, no AI actions left, the agency route).
 ## Newest (2026-12-13, late): step 122d, the tools card, is LIVE (code 45c67cda, api 240, release record 30; tool_picker on for everyone)

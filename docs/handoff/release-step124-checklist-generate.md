@@ -10,11 +10,11 @@ Categories and sections are named exactly as the help articles in this project n
 - Version: step 124
 - Where: Live, Lawfecta (www.lawfecta.co)
 - For: attorneys (and agency owners who keep a Library)
-- Switch: checklist_generate, set to "Lawfecta Team only". It needs library_checklists, which is on for everyone.
+- Switch: checklist_generate, set to "everyone" since 2026-12-14 (Stacey: "Open to everyone"). It needs library_checklists, which is on for everyone.
 - In short: on "New checklist" opened from an SOP, the box "Let Dela AI write it from the SOP" has the button "Generate with Dela AI". Dela AI reads the SOP and fills in the title, the headings and the items; nothing is saved until the member clicks "Save draft". Any checklist can group its items under headings with "Add heading".
 - Page: the Library, https://www.lawfecta.co/dela?tab=library (open an SOP, "Go to the linked checklist", "Create a checklist")
 
-Hold: do not publish the new article in the outside knowledge base until Stacey opens the switch checklist_generate to everyone. Until then members cannot see the button or "Add heading".
+The switch is open to everyone (2026-12-14), so the new article can be published in the outside knowledge base now.
 
 ## 2. Summary of changes
 - Articles to create: 1
