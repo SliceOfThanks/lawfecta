@@ -47,6 +47,38 @@ Things to know:
 
 Help Center: "Your profile and how attorneys see it", "Services and prices that win work", "Write a community article in Dela AI", "Add a promotion to your profile", "Ask past clients for reviews" and "Freelancer quick start: your first week". These updated articles appear in Dela AI's Help Center the day the feature opens to all members.
 
+## 2026-12-14 · Version RELEASE_SHA · Headings in the Library: group playbooks into one process, in order
+For: attorneys, and agencies that hire freelancers (they use the same Library)
+Where: Live (www.lawfecta.co), for the Lawfecta Team and the test accounts only for now (switch library_headings). Other members get it when the switch is opened to them.
+
+Summary: In your Library you can now put several playbooks under one heading, in the order the work is done, for example a heading "New client intake" with the intake checklist as step 1, the conflict check SOP as step 2 and the matter opening SOP as step 3. Everyone in the Library sees the heading and the step numbers, so they know these playbooks are one process and where to start. You choose the playbooks with checkboxes and arrange them by dragging, or with buttons if you prefer.
+
+What is new:
+- Make a heading. Open your Library (https://www.lawfecta.co/dela?tab=library), stay on the "Playbooks" tab, and click an area on the left under "Browse by area" if you want the heading in that area. To the right of the area's name, above the list, click "New heading". Type a name in "Heading name" (for example New client intake) and, if it helps, a line in "Short description (optional)" (for example Run these in order). Click "Create heading". The heading shows above the list. Why it helps: a process that takes several playbooks reads as one, instead of being spread through the list in alphabetical order.
+- Choose playbooks with checkboxes. Click "Select", beside "New heading". A checkbox shows in front of each playbook, and a bar above the list says how many are selected, for example "3 selected". Tick the playbooks for the process, click "Add to a heading" in that bar, choose the heading (or "A new heading" and type its name), and click the button under the choices, for example "Add 3 playbooks". They go to the end of the heading in the order they were on the screen, numbered 1, 2, 3. Click "Done selecting" when you are finished. A checkbox beside a heading's name ticks every step of that heading at once, and "Clear" unticks them all.
+- Numbered steps. The playbooks under a heading are numbered in order, and the heading shows how many steps it has, for example "3 steps". A heading can hold policies, SOPs, workflows and checklists together. Playbooks that are not under a heading are listed under "Not under a heading", below the headings.
+- Arrange by dragging. Each playbook has a handle with six dots at its left. Drag it up or down and drop it where it belongs: on the top half of a playbook to put it before that one, on the bottom half to put it after. Drag it onto another heading to move it there, or onto "Not under a heading" to take it out. The numbers change at once.
+- Arrange without dragging. Click the handle with six dots (or reach it with the Tab key and press Enter). Buttons open under the playbook: "Move up", "Move down", "Move to" and the name of another heading, "Take out of heading", and "Close". Why it helps: it works on a keyboard and for anyone who finds dragging hard.
+- Take several out at once. Click "Select", tick the playbooks, and click "Take out of heading" in the bar.
+- Rename, order and remove headings. Click the handle with six dots to the left of a heading's name. Choose "Rename heading" (then change the name and click "Save heading"), "Move heading up", "Move heading down" or "Remove heading". You can also drag a heading's handle onto another heading to change the order of headings. "Remove heading" asks you first, on the page: "Remove the heading "New client intake"? Its playbooks stay in the Library, no longer under a heading." Click "Remove heading" to confirm or "Keep it" to stop.
+- Fold a heading. Click a heading's name to hide its playbooks, and click it again to show them.
+- See where you are in the process. Open a playbook that is under a heading. The line under its title says, for example, "Step 2 of 3 in New client intake", with the links "Previous step:" and "Next step:" followed by the names of those playbooks. Click one to open it. Why it helps: new staff and freelancers move through the process in the right order without going back to the list.
+- The numbers stay in every view. Under "Ready to use", "Drafts" or "Needs your review", a heading shows only the steps in that view, with their numbers kept, and a line such as "Showing 2 of 3 steps. The others are in another status or area." In one area, a heading shows the steps that belong to that area. Under "All areas" it shows all its steps.
+
+Things to know:
+- A playbook sits under one heading at a time. Adding it to a heading takes it out of the heading it was under.
+- Up to 50 playbooks under one heading. For a longer process, make a second heading.
+- A heading needs a name of up to 80 characters. The description is optional, up to 280 characters.
+- Only the Library's editors, approvers and administrators can make and change headings. Viewers and commenters see the headings and the step numbers, without handles, checkboxes or "New heading".
+- Removing a heading deletes nothing. Its playbooks stay in the Library, under "Not under a heading".
+- Putting a playbook under a heading does not change the playbook: no new version, and its area and status stay as they are.
+- If two people change the same heading at the same moment, the second sees "Someone changed this heading a moment ago. The list now shows the saved order. Make your change again if you still want it." Nothing is lost.
+- Freelancer libraries do not have headings.
+- Never upload sensitive data to the Library: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Link to them in your firm's own storage instead.
+- No plan, limit, fee or price changed.
+
+Help Center: "Group playbooks under a heading" (new; open Help at https://www.lawfecta.co/dela?tab=help and search for the title). "Find your way around the Library" now links to it.
+
 ## 2026-12-14 · Version step 112c · Jump to your promotions and articles from the profile menu
 For: freelancers and agencies
 Where: Live (www.lawfecta.co), on for everyone.
@@ -64,6 +96,7 @@ Things to know:
 - Attorneys do not see these lines.
 
 Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
 ## 2026-12-14 · Version step 126b · Swimlane charts ready for Lawfecta's test accounts
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now.
