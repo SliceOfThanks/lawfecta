@@ -5,6 +5,13 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 ## Newest (2026-12-14, afternoon): step 112c is LIVE (code 2b105747 with step 126b, api 246, release record 37)
 - "Articles" and "Promotions" in the Profile sections menu (freelancer side). Testing: Stacey runs the step 112b check file (docs/tests/step-112b-promotion-editor-chatgpt-prompt.md), which now uses the menu item. Waiting on Stacey: that report, and the Help Center update from the step 112b and 112c hand-offs. Next: fix whatever the check finds.
 
+## Newest (2026-12-14): step 127, headings in the Library (released RELEASE_SHA; on for the Lawfecta Team and the test accounts)
+- Done: editors group playbooks under a heading as one ordered process (checkboxes to choose, drag and drop or the handle's "Move to" choices to arrange, rename, fold, move and remove headings; "Step N of M" with previous and next links on the playbook page). Switch library_headings, setting library.heading_max_steps 50. Migrations 0460 and 0461 (help wave 49).
+- Testing: waiting on Stacey's check. One ChatGPT check, docs/tests/step-127-library-headings-chatgpt-prompt.md (test attorney login only), and four drag checks by hand, docs/tests/step-127-library-headings-by-hand.md. Save her report with dela_release_attach_report.
+- Waiting on Stacey: the check, then her word to open library_headings to every attorney; her view on the limit of 50 playbooks under one heading.
+- Needs real use: PILOT_CHECKS 127-1 to 127-3 (a firm's real process under a heading, a team member following Previous and Next, two editors at once).
+- Next possible step (brief first, Stacey's choice): delegate a whole heading as one gig, so a freelancer gets the process in order, step 1 to the last.
+
 ## Newest (2026-12-14): step 126, Workflow links, releasing after GitHub Tests pass (switch workflow_links "staff")
 - Built and released from claude/zen-knuth-1afyny: "Starts when" (triggers, including another document being finished), "Finished when", "Next after this is done", the line with arrows, links on both documents, exports. Contains steps 125 and 112b.
 - Testing: Stacey's check file docs/tests/step-126-workflow-links-chatgpt-prompt.md (owner login, CLS-01 to CLS-03). Then she sets workflow_links to "everyone" in the admin area (PLANS AND SETTINGS, Switches).

@@ -44,6 +44,7 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "65": ROOT / "supabase" / "migrations" / "0525_help_profile_menu_links.sql",
          # Wave 47: the swimlane chart editor on Workflow documents (step 126); 45 is step 112b, 46 is step 124 (held)
          "47": ROOT / "supabase" / "migrations" / "0391_help_swimlane_chart.sql",
+         "49": ROOT / "supabase" / "migrations" / "0461_help_library_headings.sql",
          # Wave 48: a Workflow's "Start and end points" links it to what starts it and what comes next (step 126)
          "48": ROOT / "supabase" / "migrations" / "0441_help_workflow_links.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
