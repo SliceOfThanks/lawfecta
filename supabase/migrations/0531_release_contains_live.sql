@@ -4,7 +4,7 @@
 -- (163f1831); GitHub's compare said "diverged". From here dela_code_release refuses a version that does not contain
 -- the live one. The database cannot wait for a web answer inside one call, so the worker asks GitHub (job code_check)
 -- and keeps the answer here, tied to the live commit it was asked against. dela_code_go_back is the deliberate way
--- back to an older version, with a written reason. Additive: one table, one setting, six new functions;
+-- back to an older version, with a written reason. Additive: one table, one setting, eight new functions;
 -- dela_code_pull and dela_code_release redefined with the same signatures.
 
 insert into settings (key, value, label, section, unit, status, source, note) values
@@ -23,14 +23,16 @@ create table if not exists code_ancestry (
   -- Why the answer is unknown, in plain words
   problem text not null default '',
   checked_at timestamptz not null default now(),
+  -- worker: the server asked GitHub; by_hand: the releasing chat asked GitHub itself (dela_code_check_by_hand)
+  answered_by text not null default 'worker' check (answered_by in ('worker', 'by_hand')),
   primary key (commit, live)
 );
 alter table code_ancestry enable row level security;
 
 -- For the server only: GitHub's answer. A new answer replaces the old one (a commit pushed after an "unknown").
 create or replace function dela_code_ancestry(p_commit text, p_live text, p_status text, p_ahead int, p_behind int, p_problem text default '') returns void language sql set search_path = public, extensions, pg_temp as $$
-  insert into code_ancestry (commit, live, status, ahead_by, behind_by, problem) values (p_commit, p_live, p_status, coalesce(p_ahead, 0), coalesce(p_behind, 0), left(coalesce(p_problem, ''), 200))
-  on conflict (commit, live) do update set status = excluded.status, ahead_by = excluded.ahead_by, behind_by = excluded.behind_by, problem = excluded.problem, checked_at = now()
+  insert into code_ancestry (commit, live, status, ahead_by, behind_by, problem, answered_by) values (p_commit, p_live, p_status, coalesce(p_ahead, 0), coalesce(p_behind, 0), left(coalesce(p_problem, ''), 200), 'worker')
+  on conflict (commit, live) do update set status = excluded.status, ahead_by = excluded.ahead_by, behind_by = excluded.behind_by, problem = excluded.problem, answered_by = 'worker', checked_at = now()
 $$;
 revoke all on function dela_code_ancestry(text, text, text, int, int, text) from public, anon, authenticated;
 
@@ -82,7 +84,7 @@ revoke all on function dela_code_pull(text, text[]) from public, anon, authentic
 -- May this version go live now? The same answer the release gives, and it never switches anything. It may ask GitHub
 -- (a code_check job) when no answer is there yet.
 create or replace function dela_code_verdict(p_commit text) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
-declare v_was text := dela_setting_text('code_version', ''); a code_ancestry; w jsonb;
+declare v_was text := dela_setting_text('code_version', ''); a code_ancestry; w jsonb; v_job_at timestamptz; v_job_status text;
 begin
   if coalesce(p_commit, '') !~ '^[0-9a-f]{40}$' then return jsonb_build_object('ok', false, 'reason', 'bad_commit'); end if;
   if dela_setting_text('code.source', 'jsdelivr') = 'storage' and not exists (select 1 from code_versions where commit = p_commit and status = 'ready') then
@@ -102,6 +104,17 @@ begin
       'say', 'Checking with GitHub that this version contains the version live now (' || left(v_was, 7) || '). Ask again in a minute.');
   end if;
   if a.status = 'unknown' then
+    -- Asked again (after a push, say) and not answered yet: wait for that answer, not the old one (AI review, issue 102)
+    select created_at, status into v_job_at, v_job_status from jobs
+    where kind = 'code_check' and payload->>'commit' = p_commit and payload->>'live' = v_was order by created_at desc limit 1;
+    if v_job_at > a.checked_at and v_job_status in ('queued', 'running', 'delayed') then
+      w := dela_code_check_wait(p_commit, v_was);
+      if (w->>'stuck')::boolean then
+        return jsonb_build_object('ok', false, 'reason', 'could_not_check', 'live', v_was, 'say', w->>'say');
+      end if;
+      return jsonb_build_object('ok', false, 'reason', 'checking', 'live', v_was,
+        'say', 'Checking with GitHub again that this version contains the version live now (' || left(v_was, 7) || '). Ask again in a minute.');
+    end if;
     return jsonb_build_object('ok', false, 'reason', 'could_not_check', 'live', v_was,
       'say', 'GitHub gave no usable answer (' || coalesce(nullif(a.problem, ''), 'no reason given') || '), so this version could not be checked against the version live now (' || left(v_was, 7) || '). Fix that, then dela_code_check and release again.');
   end if;
@@ -123,6 +136,48 @@ begin
   return v;
 end $$;
 revoke all on function dela_code_ready(text) from public, anon, authenticated;
+
+-- The first line of a release's migration step (AI review, issue 102): an error, so nothing is applied, unless the
+-- version may go live. The error says why, in the words of dela_code_ready.
+create or replace function dela_code_ready_or_stop(p_commit text) returns void language plpgsql set search_path = public, extensions, pg_temp as $$
+declare v jsonb := dela_code_verdict(p_commit);
+begin
+  if not coalesce((v->>'ok')::boolean, false) then
+    raise exception 'Release of % stopped before any change: % (%)', left(coalesce(p_commit, ''), 7), v->>'reason', coalesce(v->>'say', '');
+  end if;
+end $$;
+revoke all on function dela_code_ready_or_stop(text) from public, anon, authenticated;
+
+-- When the server cannot ask GitHub (GitHub refuses it for a long time, or the site went back to a server older than
+-- step 132), the releasing chat asks GitHub itself (gh api repos/<code.repo>/compare/<live>...<commit>) and records the
+-- answer here exactly as GitHub gave it. It writes a line in Release Control, Activity and tells the owner. GitHub's own
+-- answer through the server replaces it if it comes later.
+create or replace function dela_code_check_by_hand(p_commit text, p_status text, p_ahead int, p_behind int, p_note text) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare v_live text := dela_setting_text('code_version', ''); v_note text := btrim(coalesce(p_note, '')); v_a int := coalesce(p_ahead, -1); v_b int := coalesce(p_behind, -1);
+begin
+  if coalesce(p_commit, '') !~ '^[0-9a-f]{40}$' then return jsonb_build_object('ok', false, 'reason', 'bad_commit'); end if;
+  if coalesce(p_status, '') not in ('ahead', 'identical', 'behind', 'diverged') then
+    return jsonb_build_object('ok', false, 'reason', 'bad_status', 'say', 'Copy the status GitHub gave: ahead, identical, behind or diverged.');
+  end if;
+  -- GitHub's numbers always match its status; numbers that do not were not copied from GitHub
+  if v_a < 0 or v_b < 0 or (p_status = 'identical' and (v_a <> 0 or v_b <> 0)) or (p_status = 'ahead' and (v_a < 1 or v_b <> 0))
+     or (p_status = 'behind' and (v_a <> 0 or v_b < 1)) or (p_status = 'diverged' and (v_a < 1 or v_b < 1)) then
+    return jsonb_build_object('ok', false, 'reason', 'bad_numbers', 'say', 'Copy status, ahead_by and behind_by exactly as GitHub gave them.');
+  end if;
+  if length(v_note) < 10 then
+    return jsonb_build_object('ok', false, 'reason', 'note_needed', 'say', 'Write in a sentence why the server could not ask GitHub, and what was asked.');
+  end if;
+  if v_live !~ '^[0-9a-f]{40}$' or v_live = p_commit then return jsonb_build_object('ok', true, 'status', 'nothing_to_check'); end if;
+  insert into code_ancestry (commit, live, status, ahead_by, behind_by, problem, answered_by) values (p_commit, v_live, p_status, v_a, v_b, '', 'by_hand')
+  on conflict (commit, live) do update set status = excluded.status, ahead_by = excluded.ahead_by, behind_by = excluded.behind_by, problem = '', answered_by = 'by_hand', checked_at = now();
+  insert into audit_log (actor_type, action, object_type, object_id, detail) values ('system', 'release_check_by_hand', 'setting', 'code_version',
+    jsonb_build_object('commit', p_commit, 'live', v_live, 'status', p_status, 'ahead_by', v_a, 'behind_by', v_b, 'note', left(v_note, 300)));
+  perform dela_alert('health', 'A release check was answered by hand',
+    'Dela AI could not ask GitHub itself, so the check of ' || left(p_commit, 7) || ' against the live ' || left(v_live, 7) || ' was answered by hand: ' || p_status || '. The reason given: ' || left(v_note, 300),
+    'code_check_by_hand:' || p_commit || ':' || v_live);
+  return dela_code_verdict(p_commit);
+end $$;
+revoke all on function dela_code_check_by_hand(text, text, int, int, text) from public, anon, authenticated;
 
 -- Replaces 0172: the switch to a version. Refused when the version does not contain the version live now.
 create or replace function dela_code_release(p_commit text, p_note text default '') returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$

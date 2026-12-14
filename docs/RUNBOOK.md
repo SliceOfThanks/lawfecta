@@ -20,7 +20,9 @@ Things no button can undo: money that moved, emails already sent. Those are fixe
 - Going back to an older version on purpose is still possible: Claude uses the "go back" command with the reason in a sentence. Release Control, Activity shows it as an override, and you get an alert.
 - Claude asks this check first, before any database change or server update. A version that would take live work off the site changes nothing at all.
 - Three ways switch the version without this check: the Release Control buttons (Push to Live and "Go back to this version"), the automatic go back after a push, and a change made by hand in the database. Each still writes a line in Release Control, Activity. A release line there with no note and no "override" means the check was not used.
-- If the live version changes between Claude's check and the switch, the switch is refused and Claude puts back the server code of the version live now.
+- If the live version changes between Claude's check and the switch, the switch is refused. Claude then puts back the server code of the version live now, and the live version's own copy of every database function the refused version replaced.
+- When the server cannot ask GitHub (GitHub refuses it for a long time, or after going back to a version older than step 132), Claude asks GitHub itself and records GitHub's answer by hand. Release Control, Activity shows "release check by hand", and you get an alert. A fix is never stuck, and nobody needs to change the live version by hand.
+- Going back is only to an older version. A new fix always goes out as a release, with the check.
 
 ## Release Control (the first tab of the Staging admin area)
 - Staging and Live health, the next version's steps, version history with Go back, activity, and Live setup, in one place.
