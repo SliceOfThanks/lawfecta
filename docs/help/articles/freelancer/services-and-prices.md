@@ -3,7 +3,7 @@ slug: services-and-prices
 title: Services and prices that win work
 audience: freelancer
 wave: 4
-revised: 60
+revised: 70
 kind: article
 switch: profiles
 screen: ""

@@ -3,13 +3,22 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 ## Newest (2026-12-14): step 129, freelancer Profile page in tabs (switch profile_tabs)
-Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and reviews are tabs next to "Meeting schedule"; "Profile documents" is the last item of the left menu. Release for admin testing (switch on "Lawfecta Team only"). Waiting on Stacey: the check file docs/tests/step-129-profile-tabs-chatgpt-prompt.md, then the switch to "Everyone" and, at the same moment, help wave 60 (migration 0501) applied by Claude. Needs real use: PILOT_CHECKS 129-1 and 129-2.
+Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and reviews are tabs next to "Meeting schedule"; "Profile documents" is the last item of the left menu. Release for admin testing (switch on "Lawfecta Team only"). Waiting on Stacey: the check file docs/tests/step-129-profile-tabs-chatgpt-prompt.md, then the switch to "Everyone" and, at the same moment, help wave 70 (migration 0545) applied by Claude. Needs real use: PILOT_CHECKS 129-1 and 129-2.
 
 ## Newest (2026-12-14): step 126, Workflow links, releasing after GitHub Tests pass (switch workflow_links "staff")
 - Built and released from claude/zen-knuth-1afyny: "Starts when" (triggers, including another document being finished), "Finished when", "Next after this is done", the line with arrows, links on both documents, exports. Contains steps 125 and 112b.
 - Testing: Stacey's check file docs/tests/step-126-workflow-links-chatgpt-prompt.md (owner login, CLS-01 to CLS-03). Then she sets workflow_links to "everyone" in the admin area (PLANS AND SETTINGS, Switches).
 - Before "everyone" (AI review 83): hide a linked document's saved title from a Library reader who cannot open it (workflows and SOPs), and add browser tests for an archived next document, a removed stage, "Create" from the next search and the trigger limit.
 - Needs real use: PILOT_CHECKS 126-1 to 126-4.
+
+## Newest (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
+
+## Newest (2026-12-14): step 126, the swimlane chart, is LIVE for the Lawfecta Team (code 48e5ca4a, api 243, release record 33; swimlane_editor on "staff")
+- Built on claude/sweet-lamport-qdu7n9: Dela AI draws the chart of a Workflow, the attorney changes it by chat or by hand, it folds, exports and downloads.
+- Testing: Stacey's one Claude check, docs/tests/step-126-swimlane-claude-prompt.md. Her first run (2026-12-13, owner login) stopped at step 5: the owner's Attorney workspace is Free at 3 of 3 documents. Step 126b lets swimlane_editor at "staff" reach the test accounts (migration 0392), and the check now runs as the test attorney (Attorney Pro).
+- Later fix (seen in that run): the Library shows "3 of 3" but still opens the draft form and lets the member submit, then shows the limit. It should say so before the form.
+- Needs real use: PILOT_CHECKS 126-1 to 126-6 (the real AI's chart and chat changes, PDF and Word exports, the PNG, own-key charges).
+- Next: Stacey's check results; then open swimlane_editor to members when she says; later, pin the lane column on narrow screens.
 
 ## Newest (2026-12-14): step 125 is LIVE (code 23ec8a53 with step 112b, api 242, release record 32; doc_chat_pictures on for everyone)
 - Built on claude/intelligent-gates-ylk9cq (on top of step 122d): several-part drafts, a free retry, "Work on ... next", pictures in the chat, free questions by the month, optional menu paths, "Step info (N)", full width. Migrations 0410 and 0411 (help wave 42).
@@ -120,7 +129,7 @@ Listing photo shows by itself, Get started fills from the listing, tools out of 
 ## Newest (2026-12-09): the new Library. Step 109a (areas, status views, one search, New playbook page) RELEASED behind library_areas (a4e3964). Step 109b (DELA suggests the area, source files, search inside files) RELEASED behind library_sources (0e488d4, api 207, migrations 0235 and 0237). Both switches on "Access list". Step 109c (checklists, runs, gig checklists and milestones from a checklist) built, in its review fix round, not released. After 109c: ONE ChatGPT check for the whole new Library. Needs work later: older tests that leave switches on, an index for dela_lib_search. Waiting on Stacey: the Decision Sheet numbers named in STATUS (109b), and whether the "only Stacey pushes to Live" rule in CLAUDE.md is rewritten.
 
 ## Newest (2026-12-12): step 112b, promotions written inside DELA (the form replaces the website links of step 112)
-Waiting on Stacey: her approval to release (built and tested on commit e54851c7, GitHub Tests passed; nothing on the site yet). After release: the check file docs/tests/step-112b-promotion-editor-chatgpt-prompt.md, then fl_promotions to Everyone. The step 112 check file is retired.
+RELEASED 2026-12-14 to everyone (combined commit 23ec8a53 with step 125, release record 31). Waiting on Stacey: the check file docs/tests/step-112b-promotion-editor-chatgpt-prompt.md run in ChatGPT. The step 112 check file is retired.
 
 ## Newest (2026-12-11): step 112, promotions on the Profile and a Promotions tab, RELEASED (dccc4b5, api 221, migrations 0290 and 0291; switch fl_promotions on Access list)
 Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies get "Your promotions" on the Profile and a Promotions tab on their profile page. Waiting on Stacey: the check file docs/tests/step-112-promotions-chatgpt-prompt.md, then fl_promotions to Everyone. Needs real use: PILOT_CHECKS 112p-1 to 112p-3.

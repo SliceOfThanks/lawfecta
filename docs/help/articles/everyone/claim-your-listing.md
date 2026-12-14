@@ -3,7 +3,7 @@ slug: claim-your-listing
 title: Claim your Lawfecta listing
 audience: everyone
 wave: 5
-revised: 60
+revised: 70
 kind: article
 screen: ""
 sort: 2

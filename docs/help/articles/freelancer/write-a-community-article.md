@@ -3,7 +3,7 @@ slug: write-a-community-article
 title: Write a community article in Dela AI
 audience: freelancer
 wave: 13
-revised: 15, 60
+revised: 15, 70
 kind: article
 switch: article_editor
 screen: ""

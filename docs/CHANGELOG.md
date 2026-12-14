@@ -47,6 +47,39 @@ Things to know:
 
 Help Center: "Your profile and how attorneys see it", "Services and prices that win work", "Write a community article in Dela AI", "Add a promotion to your profile", "Ask past clients for reviews" and "Freelancer quick start: your first week". These updated articles appear in Dela AI's Help Center the day the feature opens to all members.
 
+## 2026-12-14 · Version step 112c · Jump to your promotions and articles from the profile menu
+For: freelancers and agencies
+Where: Live (www.lawfecta.co), on for everyone.
+
+Summary: Your promotions and articles were easy to miss at the very bottom of the Profile page. "Profile sections", the menu on the left of your Profile page, now ends with "Articles" and "Promotions". One click takes you straight to the card.
+
+What is new:
+- On your Profile page (https://www.lawfecta.co/dela?tab=profile), on the "Public profile" tab, look at "Profile sections" on the left. Below "Contact details (optional)" are two new lines: "Articles" and "Promotions".
+- Click "Promotions" to go to the "Your promotions" card, where you add a promotion and edit or remove the ones you have.
+- Click "Articles" to go to the "Your articles" card.
+- Nothing else on the page moves, and the profile form stays on the section you had open.
+
+Things to know:
+- "Promotions" shows on the freelancer side only. Adding promotions comes with the Pro membership or higher on the Lawfecta website; on Free or Plus the card shows how to upgrade.
+- Attorneys do not see these lines.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+## 2026-12-14 · Version step 126b · Swimlane charts ready for Lawfecta's test accounts
+For: attorneys
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now.
+
+Summary: The swimlane chart on Workflow documents, released earlier today for the Lawfecta Team, now also reaches Lawfecta's own test accounts, so the team can check it as a real member would see it. Members see no change yet.
+
+What is new:
+- Lawfecta's test accounts can use the "Swimlane chart" section of a Workflow document (Library, https://www.lawfecta.co/dela?tab=library): "✦ Draw it with Dela AI", "Use my stages", "Change the chart with Dela AI" and the editor on the page, all as described in the step 126 entry.
+- The Help Center article "Draw and change a swimlane chart" shows to those accounts as well.
+
+Things to know:
+- Members do not see the chart or the article until Lawfecta opens the feature to them.
+- Nothing else changed.
+
+Help Center: "Draw and change a swimlane chart" (shown only where the chart is on).
+
 ## 2026-12-14 · Version step 107b · A smoother sign-up for new freelancers
 For: freelancers
 Where: Live (www.lawfecta.co), for every freelancer. No switch.
@@ -97,7 +130,7 @@ Help Center: "Workflow links: what starts a workflow and what comes next" (Help,
 
 ## 2026-12-13 · Version step 126 · Swimlane charts on Workflow documents: Dela AI draws them, you change them by chat or by hand
 For: attorneys
-Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+Where: Live (www.lawfecta.co), released 2026-12-14 as commit 48e5ca4a, for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
 
 Summary: Every Workflow document in your Library has a "Swimlane chart" section. Until now you could only attach a picture drawn in another program. Now Dela AI draws the chart from your workflow in under a minute. You change it by chatting with Dela AI or by dragging boxes on the page. The chart saves with the document, folds away when you do not need it, and shows in every export.
 

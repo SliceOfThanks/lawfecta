@@ -7,7 +7,7 @@ Categories and sections are named exactly as the help articles in this project n
 
 **When to make these changes: on the same day the switch profile_tabs goes to "Everyone", not before.**
 Today the switch is at "Lawfecta Team only", so members still see the old Profile page. The ten revised
-articles below (help wave 60, migration supabase/migrations/0501_help_profile_tabs.sql) go live in Dela AI's
+articles below (help wave 70, migration supabase/migrations/0545_help_profile_tabs.sql) go live in Dela AI's
 own Help Center only when Stacey turns profile_tabs to "Everyone". Change the FAQ help center and HelpCrunch
 that same day, so all three say the same thing as the screen members see.
 
@@ -143,7 +143,7 @@ Steps added or removed: None
 | Where in the article | Old wording | New wording |
 | --- | --- | --- |
 | What it is | A promotion is an offer you post for attorneys, with a title, a short text, an optional code and an end date. You write it in Dela AI, in the **Your promotions** card on your Profile page, and Dela AI puts it on the Lawfecta website for you. Your current promotions show on your profile in the **Promotions** tab, on the Overview under "Current promotion", and on the Promotions page under Talent. | A promotion is an offer you post for attorneys, with a title, a short text, an optional code and an end date. You write it in Dela AI, in the **Your promotions** card in the **Promotions** tab of your Profile page, and Dela AI puts it on the Lawfecta website for you. When attorneys open your profile, your current promotions show in its **Promotions** tab, on the Overview under "Current promotion", and on the Promotions page under Talent. |
-| How to use it, step 1 | 1. Open **Profile**. Stay on the **Public profile** tab and scroll to the bottom of the page, past **Profile documents**, to the **Your promotions** card. | 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile) and click the **Promotions** tab in the row of tabs at the top of the page, just left of **Reviews**. The **Your promotions** card is in that tab. |
+| How to use it, step 1 | 1. Open **Profile**. On the **Public profile** tab, click **Promotions** in **Profile sections** on the left. The page moves down to the **Your promotions** card, at the bottom of the page. | 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile) and click the **Promotions** tab in the row of tabs at the top of the page, just left of **Reviews**. The **Your promotions** card is in that tab. |
 | How to use it, step 7 | 7. Click **See my promotions on my profile** to open your profile on its **Promotions** tab. You can also add, edit and remove promotions there. Click **Preview as attorney** at the top to see the page as an attorney does. | 7. Click **See my promotions on my profile** to open your profile as attorneys see it, on its **Promotions** tab. You can also add, edit and remove promotions there. Click **Preview as attorney** at the top to see the page as an attorney does. |
 | Rules and common mistakes, last line | - Attorneys do not see the **Promotions** tab until you have a current promotion. You always see it while editing your profile, so you can add one. | - Attorneys do not see the **Promotions** tab on your profile until you have a current promotion. On your own Profile page the **Promotions** tab is always there, so you can add one. |
 

@@ -3,7 +3,7 @@ slug: ask-dela
 title: Ask Dela AI, start to finish
 audience: everyone
 wave: 2
-revised: 60
+revised: 70
 kind: article
 switch: ai_generation
 screen: ask

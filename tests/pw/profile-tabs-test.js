@@ -128,6 +128,7 @@ async function until(fn, ms = 10000) { const end = Date.now() + ms; while (Date.
     let nav = await navItems(p);
     ok(nav[nav.length - 1] === "pf-nav-docs=Profile documents" && nav[nav.length - 2].startsWith("pf-nav-contact="), "Profile documents is the last menu item, right after Contact details: " + nav.join(" | "));
     ok(nav.includes("pf-nav-services=Skills & tools") && !nav.some((x) => x.includes("Services & skills")), "the menu says \"Skills & tools\", not \"Services & skills\"");
+    ok(!(await sr(p, "return !!r.querySelector('#pf-nav-articles, #pf-nav-promotions')")), "with the tabs on, the menu has no Articles or Promotions jump (step 112c): they are tabs");
     await dela(p).locator("#pf-nav-services").click();
     ok(await shown(p, "#pf-sec-services") && !(await inside(p, "#pf-sec-services", "[aria-label='Service 1 name']")) && await sr(p, "return ![...r.querySelectorAll('#pf-sec-services button')].some((b) => b.textContent === 'Add a service')"), "Skills & tools has no services editor any more");
     ok(await label(p, "Task skills").isVisible(), "Skills & tools still has the skills");
@@ -344,7 +345,7 @@ async function until(fn, ms = 10000) { const end = Date.now() + ms; while (Date.
     ok(await inside(p, "#pf-panel-public", "#sec-articles") && await inside(p, "#pf-panel-public", "#sec-promotions") && await inside(p, "#pf-panel-public", "#sec-docs"), "switch off: the articles, promotions and documents cards are at the bottom of Public profile again");
     ok(await sr(p, "return [...r.querySelectorAll('#pf-panel-public h2')].some((x) => x.textContent === 'Your reviews')"), "switch off: Your reviews is on Public profile again");
     nav = await navItems(p);
-    ok(nav.includes("pf-nav-services=Services & skills") && nav[nav.length - 1].startsWith("pf-nav-contact="), "switch off: the menu says Services & skills and ends with Contact details: " + nav.join(" | "));
+    ok(nav.includes("pf-nav-services=Services & skills") && nav.slice(-3).join(" | ").startsWith("pf-nav-contact=") && nav[nav.length - 2] === "pf-nav-articles=Articles" && nav[nav.length - 1] === "pf-nav-promotions=Promotions", "switch off: the menu says Services & skills, then Contact details and step 112c's Articles and Promotions jumps: " + nav.join(" | "));
     ok(await inside(p, "#pf-sec-services", "[aria-label='Service 1 name']") || await sr(p, "return [...r.querySelectorAll('#pf-sec-services button')].some((b) => b.textContent === 'Add a service')"), "switch off: the services editor is back in Services & skills");
     await s.ctx.close();
     await sql(`update feature_switches set state = 'everyone' where key = 'profile_tabs'; select 1`);
