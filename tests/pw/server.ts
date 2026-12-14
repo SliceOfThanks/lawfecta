@@ -282,7 +282,7 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
   if (key.endsWith("bad")) return Response.json({ error: { code: "invalid_api_key", type: "authentication_error" } }, { status: 401 });
   const body = typeof opts.body === "string" ? JSON.parse(opts.body) : null;
   if (u.startsWith("https://api.openai.com/v1/")) {
-    if (u.endsWith("/models")) return Response.json({ data: [{ id: "gpt-5.4-mini" }, { id: "gpt-transcribe" }] });
+    if (u.endsWith("/models")) return Response.json({ data: [{ id: "gpt-5.4-mini", created: 1760000000 }, { id: "gpt-5.4", created: 1760000001 }, { id: "gpt-transcribe", created: 1750000000 }, { id: "whisper-1", created: 1700000000 }, { id: "text-embedding-3-small" }] });
     if (u.endsWith("/audio/transcriptions")) return Response.json({ text: "Make a checklist for filing a motion" });
     const system = String(body?.messages?.[0]?.content ?? "");
     // OpenAI's own rule: JSON mode is refused unless the messages mention JSON
@@ -336,7 +336,7 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
     return Response.json({ model: body?.model, choices: [{ message: { content: "Here is a checklist (OpenAI" + (key.includes("member") ? ", your key" : ", Lawfecta") + "):\n1. Draft the motion.\n2. File it." + (last.includes("<file") ? "\nI read your file." : "") } }], usage: { prompt_tokens: 100, completion_tokens: 30 } });
   }
   if (u.startsWith("https://api.anthropic.com/v1/")) {
-    if (u.includes("/v1/models")) return Response.json({ data: [{ id: "claude-opus-5-5", type: "model", display_name: "Claude", created_at: "2026-01-01T00:00:00Z" }], has_more: false, first_id: "a", last_id: "a" });
+    if (u.includes("/v1/models")) return Response.json({ data: [{ id: "claude-opus-5-5", type: "model", display_name: "Claude Opus 5.5", created_at: "2026-09-01T00:00:00Z" }, { id: "claude-sonnet-5-5", type: "model", display_name: "Claude Sonnet 5.5", created_at: "2026-09-15T00:00:00Z" }], has_more: false, first_id: "a", last_id: "a" });
     return Response.json({ id: "m", type: "message", role: "assistant", model: body?.model, content: [{ type: "text", text: "Claude here: 1. Plan the week. 2. Block time." }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } });
   }
   return null;
@@ -383,7 +383,8 @@ const deps = {
   storage,
   resolve: (host: string) => Promise.resolve(DNS[host] ?? []),
   env: (k: string) => ({ BD_SHARED_SECRET: SECRET, DELA_ORIGINS: ORIGIN, STAGING_API_URL: ORIGIN + "/api", GITHUB_REPO: "SliceOfThanks/lawfecta", GITHUB_DISPATCH_TOKEN: "test-token", RELEASE_CI_SECRET: CI,
-    PUBLIC_API_URL: ORIGIN + "/api", BD_API_KEY: "bd-browser-test-key", AI_KEY_ENCRYPTION_SECRET: "browser-test-encryption-secret-0123456789", OPENAI_API_KEY: "sk-lawfecta-browser-test-key-0000000000",
+    PUBLIC_API_URL: ORIGIN + "/api", BD_API_KEY: "bd-browser-test-key", AI_KEY_ENCRYPTION_SECRET: "browser-test-encryption-secret-0123456789", OPENAI_API_KEY: "sk-lawfecta-browser-test-key-0000000000", ANTHROPIC_API_KEY: "sk-ant-lawfecta-browser-test-key-000000000000000000", // rules-ok: a made-up test key
+   
     STRIPE_SECRET_KEY: "sk_test_browser_0000000000", STRIPE_WEBHOOK_SECRET: WHSEC, CATALOG_SHEET_SECRET: "browser-test-catalog-sheet-secret-0123" } as Record<string, string>)[k] ?? "", // rules-ok: made-up test keys
   fetch: (async (url: string | URL | Request, opts: RequestInit = {}) => {
     const u = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;

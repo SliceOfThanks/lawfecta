@@ -259,15 +259,27 @@ Deno.test("Lawfecta's AI: credits reserved, used once, given back on failure", a
   assertEquals((await call("POST", "/ai/chat/send", { session: bo, d: noKey, body: { content: "More", request_id: "bo-4" } })).body.reason, "ai_not_set_up");
 });
 
-Deno.test("a retired model is replaced by one the key can use", async () => {
+Deno.test("a retired model: replaced on a member's own key, a plain failure on Lawfecta's key", async () => {
   assertEquals(pickChatModel("gpt-old", ["gpt-4.1-mini", "gpt-5.4-mini", "gpt-5.4-mini-2026-03-01", "gpt-5-nano", "gpt-4o-transcribe"]), "gpt-5.4-mini");
   assertEquals(pickTranscribeModel("gpt-old", ["gpt-transcribe", "gpt-live-transcribe", "whisper-1"]), "gpt-transcribe");
   assertEquals(pickTranscribeModel("gpt-old", ["whisper-1"]), "whisper-1");
+  // Step 130: on Lawfecta's key the owner chose the model, so a model that is gone fails plainly (and the DELA action
+  // is given back); nothing swaps it quietly. A member's own key still gets a model that key can use.
   await pool.query(`update settings set value = '"gpt-retired"' where key = 'ai.model.openai'`);
-  const r = await call("POST", "/ai/chat/send", { session: bo, body: { content: "Model check", request_id: "bo-5" } });
-  assertEquals(r.body.ok, true);
-  assertEquals(lastCall("/chat/completions")!.body.model, "gpt-5.4-mini");
-  await pool.query(`update settings set value = '"gpt-5.4-mini"' where key = 'ai.model.openai'`);
+  try {
+    const before = await creditsUsed(bo);
+    const r = await call("POST", "/ai/chat/send", { session: bo, body: { content: "Model check", request_id: "bo-5" } });
+    assertEquals([r.body.ok, r.body.reason, r.body.code], [false, "ai_failed", "model_not_found"]);
+    assertEquals(lastCall("/chat/completions")!.body.model, "gpt-retired", "no other model was tried on Lawfecta's key");
+    assertEquals((await creditsUsed(bo)).u, before.u, "the Dela AI action is given back");
+    assertEquals((await call("POST", "/ai/key", { session: ann, body: { provider: "openai", key: OA_GOOD, request_id: crypto.randomUUID() } })).body.ok, true);
+    const own = await call("POST", "/ai/chat/send", { session: ann, body: { content: "Model check on my own key", request_id: "ann-retired-1" } });
+    assertEquals([own.body.ok, own.body.reply?.source], [true, "own_key"], JSON.stringify(own.body));
+    assertEquals([lastCall("/chat/completions")!.body.model, lastCall("/chat/completions")!.key], ["gpt-5.4-mini", OA_GOOD], "the member's own key got a model it can use");
+  } finally {
+    await call("POST", "/ai/key/remove", { session: ann, body: { request_id: crypto.randomUUID() } });
+    await pool.query(`update settings set value = '"gpt-5.4-mini"' where key = 'ai.model.openai'`);
+  }
 });
 
 Deno.test("Claude key: chat on the member's key, talking on Lawfecta's speech to text", async () => {
