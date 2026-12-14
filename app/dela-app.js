@@ -5850,11 +5850,12 @@
     if (!el) return;
     if (prof.reveal) prof.reveal(el);
     if (el.tagName === "DETAILS") el.open = true;
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
     var pick = function (root, sel) { return Array.prototype.filter.call(root.matches(sel) ? [root] : root.querySelectorAll(sel), pfbShown)[0]; };
     var BOXES = "input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea";
     // The item's own box first: a typed box or tick box, the first tool group for tech tools, the first service or "Add a service"
     var own = key ? el.querySelector(PFB_BOX[key] || "[data-pf='" + key + "']") : null;
+    // A box folded away inside the section (step 128's "Tech tools" box) opens first, so the cursor can reach the item
+    for (var up = own; up && up !== el; up = up.parentNode) if (up.tagName === "DETAILS") up.open = true;
     var f = own ? pick(own, BOXES) || pick(own, "summary") || pick(own, "button:not(.help-q)") : null;
     // Else the section's first box, so the field help "?" before it is not where the cursor lands.
     // A search box loads its list when focused and redraws, so it is skipped; a section with no plain box gets its heading
@@ -5862,6 +5863,9 @@
     if (hd && el.classList.contains("pf-sec")) hd.setAttribute("tabindex", "-1");
     if (!f) f = pick(el, BOXES) || (hd && el.classList.contains("pf-sec") ? hd : pick(el, "button, summary"));
     if (f) f.focus({ preventScroll: true });
+    // The page scrolls to the box itself, so the cursor can be seen even when the box sits low in a long section
+    var to = f && f !== hd ? f : el;
+    to.scrollIntoView({ behavior: "smooth", block: to === el ? "start" : "center" });
   }
   function profileHeader(st) {
     var wrap = h("div", { class: "pfb-head", id: "pf-hdr" });

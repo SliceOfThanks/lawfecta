@@ -105,13 +105,14 @@ function expectCount(o) {
   return done + " of " + (REQUIRED.length + 2) + " complete";
 }
 const activeInfo = (page) => page.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; if (!a) return null;
-  const sec = (id) => !!a.closest("#" + id); return { tag: a.tagName, id: a.id, label: a.getAttribute("aria-label") || "", text: (a.textContent || "").trim().slice(0, 60), inAvail: sec("sec-availability"), inServices: sec("pf-sec-services"), inSvc: sec("pf-svc"), inSummary: sec("pf-sec-summary"), inBasics: sec("pf-sec-basics"), inWork: sec("pf-sec-work"), inVerify: sec("sec-verify"), inBanner: sec("pf-banner"), pf: a.closest("[data-pf]") ? a.closest("[data-pf]").getAttribute("data-pf") : "" }; });
+  const sec = (id) => !!a.closest("#" + id); return { tag: a.tagName, id: a.id, label: a.getAttribute("aria-label") || "", text: (a.textContent || "").trim().slice(0, 60), inAvail: sec("sec-availability"), inServices: sec("pf-sec-services"), inSvc: sec("pf-svc"), inSummary: sec("pf-sec-summary"), inBasics: sec("pf-sec-basics"), inWork: sec("pf-sec-work"), inVerify: sec("sec-verify"), inBanner: sec("pf-banner"), inTools: sec("pf-tools"), inAreas: sec("prof-areas"), pf: a.closest("[data-pf]") ? a.closest("[data-pf]").getAttribute("data-pf") : "",
+    seen: (() => { const r = a.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; })() }; });
 // Clicks a button and gives back where the focus landed once the page has scrolled there
 async function focusAfter(page, loc) { await loc.click(); await page.waitForTimeout(500); return activeInfo(page); }
 
 (async () => {
   const browser = await chromium.launch();
-  const before = await sql("select key, state from feature_switches where key in ('profile_header', 'help_center', 'profiles', 'freelancer_verification', 'attorney_verification', 'bd_profile_sync', 'profile_two_way', 'new_layout', 'profile_tabs') order by key");
+  const before = await sql("select key, state from feature_switches where key in ('profile_header', 'help_center', 'profiles', 'freelancer_verification', 'attorney_verification', 'bd_profile_sync', 'profile_two_way', 'new_layout', 'profile_tabs', 'skills_layout') order by key");
   const liSetting = await sql("select value::text v from settings where key = 'verify.freelancer_linkedin'");
   const reqSetting = await sql("select value::text v from settings where key = 'profile.required.freelancer'");
   try {
@@ -121,7 +122,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     // The row comes from migration 0520; on an older database it is added here, off
     await sql(`insert into feature_switches (key, label, gate) values ('profile_header', 'Freelancer Profile: new header with the status banner and checklist (step 130)', 'test') on conflict (key) do nothing;
       update feature_switches set state = 'everyone' where key in ('profiles', 'freelancer_verification', 'attorney_verification');
-      update feature_switches set state = 'off' where key in ('profile_header', 'help_center', 'bd_profile_sync', 'profile_two_way', 'profile_tabs');
+      update feature_switches set state = 'off' where key in ('profile_header', 'help_center', 'bd_profile_sync', 'profile_two_way', 'profile_tabs', 'skills_layout');
       update settings set value = 'true' where key = 'verify.freelancer_linkedin';
       insert into people (bd_member_id, display_name, email) values (${FL}, 'Hana Header', 'hana@login.invalid'), (${ATT}, 'Abe Attorney', 'abe@login.invalid'), (${AG}, 'Ada Agency', 'ada@login.invalid') on conflict do nothing;
       select dela_ensure_side((select id from people where bd_member_id = ${AG}), 'freelancer', 'fl_business', 'staff_grant');
@@ -294,6 +295,36 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
       await s.ctx.close();
       await sql("update feature_switches set state = 'off' where key = 'profile_tabs'; select 1");
     } else console.log("profile_tabs switch not in this database: tabs check skipped");
+
+    // ---------- Step 128's layout on (switch skills_layout): practice areas and tech tools sit in boxes that start folded ----------
+    // "Continue setup" and "Edit" open the item's own box, put the cursor there and scroll it onto the screen, with tabs off and on
+    const hasSkills = (await sql("select count(*)::int n from feature_switches where key = 'skills_layout'"))[0].n > 0;
+    if (hasSkills) {
+      const two = { missing: ["practice_areas", "software"], check: null, confirmedDaysAgo: 1 };
+      for (const tabs of hasTabs ? ["off", "everyone"] : ["off"]) {
+        await setState(two);
+        await sql(`update feature_switches set state = 'everyone' where key = 'skills_layout'; ${hasTabs ? `update feature_switches set state = '${tabs}' where key = 'profile_tabs';` : ""} select 1`);
+        const how = "with skills_layout on and profile_tabs " + tabs;
+        s = await open(browser, FL);
+        p = s.page;
+        b = await banner(p);
+        ok(b.state === "incomplete" && b.go === "Continue setup" && b.count === expectCount(two), how + ", practice areas and tech tools missing: \"Continue setup\": " + JSON.stringify([b.state, b.go, b.count]));
+        ok(await $(p, "#pf-tools").count() === 1 && !(await $(p, "#pf-tools").evaluate((d) => d.open)), how + ", the \"Tech tools\" box starts folded");
+        a = await focusAfter(p, $(p, "#pfb-go"));
+        await p.waitForTimeout(700);
+        a = await activeInfo(p);
+        const areasOpen = await $(p, "#prof-areas").evaluate((d) => d.open);
+        ok(a && a.inAreas && a.tag === "SUMMARY" && areasOpen && a.seen, how + ", \"Continue setup\" opens the \"Practice areas\" box, puts the cursor on it and shows it: " + JSON.stringify([a, areasOpen]));
+        a = await focusAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=software] .pfb-act"));
+        await p.waitForTimeout(700);
+        a = await activeInfo(p);
+        const toolsOpen = await $(p, "#pf-tools").evaluate((d) => d.open);
+        ok(a && a.inTools && a.pf === "software" && a.tag === "SUMMARY" && toolsOpen, how + ", \"Edit: Tech tools\" opens the \"Tech tools\" box and puts the cursor on the first tool group, not in the main category: " + JSON.stringify([a, toolsOpen]));
+        ok(a && a.seen, how + ", the page scrolls the tool group onto the screen, so the cursor can be seen: " + JSON.stringify(a));
+        await s.ctx.close();
+      }
+      await sql(`update feature_switches set state = 'off' where key in ('skills_layout', 'profile_tabs'); select 1`);
+    } else console.log("skills_layout switch not in this database: step 128 layout check skipped");
 
     // ---------- Edit on Headline and LinkedIn profile address: their own sections ----------
     await setState({ missing: ["headline", "linkedin"], check: null, confirmedDaysAgo: 1 });
