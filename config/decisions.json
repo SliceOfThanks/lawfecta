@@ -2322,6 +2322,56 @@
           "note": "Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which Dela AI cannot read. On: an article from Dela AI goes to the website as a draft and shows \"Waiting for review\" until the Team approves it in Manage Posts."
         }
       ]
+    },
+    {
+      "title": "Promotions",
+      "items": [
+        {
+          "key": "promotions.title_max",
+          "label": "Longest promotion title, in characters",
+          "value": 100,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": ""
+        },
+        {
+          "key": "promotions.text_max",
+          "label": "Longest promotion text, in characters",
+          "value": 600,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "About 100 words."
+        },
+        {
+          "key": "promotions.code_max",
+          "label": "Longest promotion code, in characters",
+          "value": 30,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "Letters, numbers and dashes."
+        },
+        {
+          "key": "promotions.max_days",
+          "label": "Latest end date of a promotion, in days from today",
+          "value": 365,
+          "unit": "days",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "Every promotion has an end date, so none stays up forever."
+        },
+        {
+          "key": "promotions.max_current",
+          "label": "Current promotions one freelancer can have at a time",
+          "value": 5,
+          "unit": "promotions",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "Ended and removed promotions do not count."
+        }
+      ]
     }
   ],
   "switches": [

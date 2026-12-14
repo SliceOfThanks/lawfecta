@@ -363,7 +363,17 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Hours an uploaded picture shows before it is saved in an article. After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed. | 24 hours | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 | Lawfecta Team reviews community articles before they go live. Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which Dela AI cannot read. On: an article from Dela AI goes to the website as a draft and shows "Waiting for review" until the Team approves it in Manage Posts. | Yes | Confirmed | Stacey 2026-12-11 (step 117) | |
 
-## 18. On and off switches
+## 18. Promotions
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Longest promotion title, in characters | 100 characters | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Longest promotion text, in characters. About 100 words. | 600 characters | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Longest promotion code, in characters. Letters, numbers and dashes. | 30 characters | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Latest end date of a promotion, in days from today. Every promotion has an end date, so none stays up forever. | 365 days | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Current promotions one freelancer can have at a time. Ended and removed promotions do not count. | 5 promotions | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+
+## 19. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 
