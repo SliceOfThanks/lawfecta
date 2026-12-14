@@ -3,7 +3,7 @@ slug: write-a-community-article
 title: Write a community article in Dela AI
 audience: freelancer
 wave: 13
-revised: 15
+revised: 15, 60
 kind: article
 switch: article_editor
 screen: ""
@@ -22,7 +22,7 @@ The article editor is a page in Dela AI where you write community articles. It h
 - You can keep a draft, come back to it and change a published article at any time.
 
 ## How to use it
-1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile). On the **Public profile** tab, scroll down to the **Your articles** card near the bottom.
+1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile) and click the **Articles** tab in the row of tabs at the top of the page, to the right of **Services**. The **Your articles** card is in that tab.
 2. Click **Write an article**. The article editor opens.
 3. Type a **Title**. If the list is there, choose a topic under **Topic (optional)**. The topics are the Lawfecta website's own list of article topics.
 4. Write the article in the big box. Select words or click in a line, then use the bar: **B** for bold, **I** for italic, **Heading**, **Subheading**, **• List**, **1. List**, and **Plain** to make a line plain text again.
@@ -30,8 +30,8 @@ The article editor is a page in Dela AI where you write community articles. It h
 6. To add a video, click in the line it should follow, then click **Add video**, paste a YouTube, Vimeo or Loom link and click **Add video** again.
 7. Click **Preview** to see how it shows on your profile.
 8. Click **Publish** to send it to the Lawfecta Team, or **Save draft** to keep it in Dela AI only. The article shows as **Waiting for review** in your list.
-9. Once the Lawfecta Team approves it, it shows as **Published**, and it is on the Lawfecta website and on your profile. Open **Your articles** again to see the new status.
-10. To change an article later, go back to **Your articles**, click **Edit** next to it under "My articles", make the change and click **Publish changes**. The Lawfecta Team checks your changes too, so the article shows as **Waiting for review** again until they approve them.
+9. Once the Lawfecta Team approves it, it shows as **Published**, and it is on the Lawfecta website and on your profile. Open the **Articles** tab again to see the new status.
+10. To change an article later, go back to the **Your articles** card in the **Articles** tab, click **Edit** next to it under "My articles", make the change and click **Publish changes**. The Lawfecta Team checks your changes too, so the article shows as **Waiting for review** again until they approve them.
 
 ## The goal
 The Lawfecta Team approves your article, and it is published on the Lawfecta website and shows on your profile under Articles, with its headings, pictures and videos.

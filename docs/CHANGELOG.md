@@ -76,7 +76,7 @@ Things to know:
 
 Help Center: "Draw and change a swimlane chart" (Dela AI's Help Center, Library, shown once the feature is on for you)
 
-## 2026-12-13 · Version step 125 (commit TBD) · Ask Dela AI beside a document: several changes in one draft, pictures, and optional menu paths
+## 2026-12-14 · Version step 125 (23ec8a53) · Ask Dela AI beside a document: several changes in one draft, pictures, and optional menu paths
 For: attorneys
 Where: Live (www.lawfecta.co), for every attorney
 

@@ -783,6 +783,8 @@
   // work, and Ask DELA as one line. Every number comes from me.home (dela_home_counts); nothing is estimated.
   var profileJump = null;
   var SECTION_FOR = { practice_areas: "prof-areas", summary: "pf-sec-summary", experience: "pf-sec-experience", education: "pf-sec-experience", services: "pf-sec-services", software: "pf-sec-services", timezone: "pf-sec-work", capacity: "pf-sec-work", acknowledged: "pf-sec-work", city: "pf-sec-contact", state: "pf-sec-contact", phone: "pf-sec-contact", website: "pf-sec-contact", jurisdictions: "pf-sec-practice" };
+  // Step 129: with the profile tabs on, the services have their own "Services" tab
+  function secFor(k) { return k === "services" && me && (me.switches || {}).profile_tabs ? "pf-svc" : SECTION_FOR[k]; }
   function goProfile(section) { profileJump = section || null; tab = "profile"; draw(); }
   function openGig(id, view) { tab = me.side === "attorney" ? "projects" : "work"; gigs.id = id; gigs.view = view || "agreement"; draw(); window.scrollTo(0, 0); }
   function shortDate(iso) { return iso ? D.date(iso) : ""; }
@@ -869,7 +871,7 @@
     var reopen = function () { if (me.start && me.start.dismissed) { me.start.dismissed = false; api.post("/start/step", { reopen: true }).catch(function () { /* the page opens either way */ }); } };
     var k = nx.kind;
     if (k === "start" || k === "skipped") { reopen(); start.jump = k === "skipped" ? nx.step : null; startAuto = true; goTab("start"); return; }
-    if (k === "field") { goProfile(SECTION_FOR[nx.field] || "sec-profile"); return; }
+    if (k === "field") { goProfile(secFor(nx.field) || "sec-profile"); return; }
     if (k === "photo") { goProfile(nx.section || "pf-sec-basics"); return; }
     if (k === "agency") { goTab("agency"); return; }
     if (k === "waiting") { if (btn) goTab("work"); return; }
@@ -957,12 +959,12 @@
       body.appendChild(h("div", { class: "hbar", role: "img", "aria-label": done + " of " + required + " profile details complete" }, h("span", { style: "width:" + (required ? Math.round(done * 100 / required) : 0) + "%" })));
       if (miss.length) {
         var list = h("div", { class: "hl hneed" });
-        miss.forEach(function (k, i) { list.appendChild(hrow({ dot: "open", title: labels[i] || k, go: function () { goProfile(SECTION_FOR[k] || "sec-profile"); } })); });
+        miss.forEach(function (k, i) { list.appendChild(hrow({ dot: "open", title: labels[i] || k, go: function () { goProfile(secFor(k) || "sec-profile"); } })); });
         body.appendChild(list);
       }
       // Step 96b: attorneys on their own path too
       var guided = startOn() && me.start && !me.start.done;
-      var acts = h("div", { class: "hacts" }, h("button", { class: guided ? "ghost" : "blue", type: "button", onclick: function () { goProfile(miss.length ? SECTION_FOR[miss[0]] || "sec-profile" : "sec-profile"); } }, guided ? "Open the full profile" : "Continue setup"));
+      var acts = h("div", { class: "hacts" }, h("button", { class: guided ? "ghost" : "blue", type: "button", onclick: function () { goProfile(miss.length ? secFor(miss[0]) || "sec-profile" : "sec-profile"); } }, guided ? "Open the full profile" : "Continue setup"));
       // Step 96a: the guided path is the main way to finish, while it is not finished
       if (guided) acts.insertBefore(h("button", { class: "blue", type: "button", id: "home-start", onclick: function () {
         if (me.start.dismissed) { me.start.dismissed = false; api.post("/start/step", { reopen: true }).catch(function () { /* the page opens either way */ }); }
@@ -5043,7 +5045,7 @@
   }
   // Step 108: "Ask DELA how something works" at the top of the Help Center. The same free answers as Home's Ask DELA
   // card (the guide: Lawfecta's key, a daily number, answered from these guides); no DELA actions are used.
-  function hcMovedNote() { return h("p", { class: "notice", id: "hc-moved", role: "status", text: "Ask Dela AI is now built into the places where you work. Ask how something works in the box below. For writing help, use \"✦ Write with Dela AI\" on your Profile, \"✦ Draft my proposal with Dela AI\" on a gig, and \"✦ Draft an article with Dela AI\" under \"Your articles\" on your Profile." }); }
+  function hcMovedNote() { return h("p", { class: "notice", id: "hc-moved", role: "status", text: "Ask Dela AI is now built into the places where you work. Ask how something works in the box below. For writing help, use \"✦ Write with Dela AI\" on your Profile, \"✦ Draft my proposal with Dela AI\" on a gig, and \"✦ Draft an article with Dela AI\" in the \"Articles\" tab of your Profile." }); }
   function hcAskCard() {
     var card = h("div", { class: "card", id: "hc-ask", hidden: true }, h("h2", { text: "Ask Dela AI how something works" }));
     api.get("/guide").then(function (g) {
@@ -5609,7 +5611,12 @@
       h("button", { class: "linkish", type: "button", id: "pf-reqs", onclick: function () { var c = profEl.querySelector("#ready-card"); if (c) { prof.reveal(c); var sb = c.querySelector("#ready-steps"); if (sb) sb.open = true; c.scrollIntoView({ behavior: "smooth", block: "start" }); var b = c.querySelector("button, summary"); if (b) b.focus({ preventScroll: true }); } } }, "View requirements")));
     // For an attorney the firm essentials and the license come first (step 8b, answer 7), so that tab leads
     if (!att) profEl.appendChild(availabilityCard(st)).id = "sec-availability";
-    var TABS = att ? [["match", "Firm & verification"], ["public", "Profile"]] : [["public", "Public profile"], ["match", "Matching & verification"]].concat((me.switches || {}).meetings ? [["meet", "Meeting schedule"]] : []);
+    // Step 129 (Stacey 2026-12-14): services, articles, promotions and reviews are tabs next to "Meeting schedule",
+    // not cards at the bottom of the public profile
+    // not cards at the bottom of the public profile (switch profile_tabs; off keeps the older layout)
+    var pt = !att && !!(me.switches || {}).profile_tabs;
+    var TABS = att ? [["match", "Firm & verification"], ["public", "Profile"]] : [["public", "Public profile"], ["match", "Matching & verification"]].concat((me.switches || {}).meetings ? [["meet", "Meeting schedule"]] : [],
+      pt ? [["services", "Services"]] : [], pt && r.articles_on ? [["articles", "Articles"]] : [], pt && r.promotions_on ? [["promotions", "Promotions"]] : [], pt && (me.switches || {}).reviews && me.person ? [["reviews", "Reviews"]] : []);
     if (!TABS.some(function (t) { return t[0] === prof.tab; })) prof.tab = TABS[0][0];
     var bar = h("div", { class: "pf-tabs", role: "tablist", "aria-label": "Parts of your profile" }), panels = {};
     var tabBtns = TABS.map(function (t, i) {
@@ -5634,7 +5641,7 @@
     var form = section(formCard(), "sec-profile");
     var nav = h("nav", { class: "card pf-nav", "aria-label": "Profile sections" }, h("p", { class: "pf-nav-h", text: "Profile sections" }));
     var navBtns = {};
-    var NAV_IC = { basics: "profile", summary: "doc", services: "grid", practice: "projects", experience: "library", work: "clock", contact: "inbox" };
+    var NAV_IC = { basics: "profile", summary: "doc", services: "grid", practice: "projects", experience: "library", work: "clock", contact: "inbox", docs: "files" };
     form.pfSecs.forEach(function (s) { navBtns[s[0]] = h("button", { type: "button", id: "pf-nav-" + s[0], onclick: function () { form.pfGo(s[0], true); } }, icon(NAV_IC[s[0]] || "chev"), h("span", { text: s[1] })); nav.appendChild(navBtns[s[0]]); });
     form.pfGo = function (k, focus) {
       if (!navBtns[k]) k = form.pfSecs[0][0];
@@ -5657,10 +5664,37 @@
     if (form.pfSyncOn) { var dirCard = h("div", { class: "card", id: "pf-dircard" }, h("h2", { text: "Directory listing" })); dirCard.appendChild(form.pfDir); rail.appendChild(dirCard); }
     panels["public"].appendChild(h("div", { class: "pf-grid" }, nav, form, rail));
     form.pfGo(prof.sec || form.pfSecs[0][0], false);
-    if (!att && r.settings.documents_on) panels["public"].appendChild(section(docsCard(), "sec-docs"));
-    if (!att && r.prepared_posts) panels["public"].appendChild(section(preparedPostsCard(r.prepared_posts, r.prepared_posts_write), "sec-prepared"));
-    if (!att && r.articles_on) panels["public"].appendChild(section(articlesEditCard(r), "sec-articles"));
-    if (!att && r.promotions_on) panels["public"].appendChild(section(promotionsEditCard(r), "sec-promotions"));
+    if (!att && !pt) {
+      if (r.settings.documents_on) panels["public"].appendChild(section(docsCard(), "sec-docs"));
+      if (r.prepared_posts) panels["public"].appendChild(section(preparedPostsCard(r.prepared_posts, r.prepared_posts_write), "sec-prepared"));
+      if (r.articles_on) panels["public"].appendChild(section(articlesEditCard(r), "sec-articles"));
+      if (r.promotions_on) panels["public"].appendChild(section(promotionsEditCard(r), "sec-promotions"));
+    }
+    if (pt) {
+      // Step 129: "Profile documents" is a section of the form, chosen from the menu; it keeps its own upload and buttons
+      var docSec = form.querySelector("#pf-sec-docs");
+      if (docSec) { var dc = section(docsCard(), "sec-docs"); dc.className = "pf-docs"; var dh = dc.querySelector("h2"); if (dh) dh.remove(); docSec.appendChild(dc); }
+      if (form.pfSvc) {
+        var svcMsg = h("p", { role: "status", class: "small", id: "pf-svc-msg" });
+        var svcSave = h("button", { class: "blue", type: "button", id: "pf-svc-save" }, form.pfToListing ? "Save services and update my directory listing" : "Save services");
+        svcSave.addEventListener("click", function () { form.pfSave(false, svcSave, svcMsg); });
+        panels.services.appendChild(section(h("div", { class: "card" }, h("h2", { text: "Your services" }),
+          h("p", { class: "muted", style: "margin-top:0", text: "Attorneys see your services and prices on your profile and in the Services directory." }), form.pfSvc,
+          h("div", { class: "row", style: "margin-top:12px;gap:12px;flex-wrap:wrap;align-items:center" }, svcSave, form.pfUnsavedSvc),
+          h("p", { class: "small muted", style: "margin:6px 0 0", text: form.pfToListing ? "Saves your whole profile, including any other unsaved changes, and updates your directory listing." : "Saves your whole profile, including any other unsaved changes." }), svcMsg), "pf-svc"));
+      }
+      var pp = r.prepared_posts, ppA = pp && (pp.articles || []).length && panels.articles, ppP = pp && (pp.promotions || []).length && panels.promotions;
+      // A prepared item whose tab is off stays on the public profile, as before
+      var ppRest = pp ? { articles: ppA ? [] : pp.articles || [], promotions: ppP ? [] : pp.promotions || [] } : null;
+      var restOn = !!(ppRest && (ppRest.articles.length || ppRest.promotions.length));
+      var homes = [ppA ? "Articles" : "", ppP ? "Promotions" : "", restOn ? "Public profile" : ""].filter(Boolean);
+      var other = function (me1) { var o = homes.filter(function (x) { return x !== me1; }); return o.length ? o.join(" and ") : ""; };
+      if (ppA) panels.articles.appendChild(section(preparedPostsCard({ articles: pp.articles }, r.prepared_posts_write, other("Articles")), "sec-prepared-articles"));
+      if (ppP) panels.promotions.appendChild(section(preparedPostsCard({ promotions: pp.promotions }, r.prepared_posts_write, other("Promotions")), "sec-prepared-promotions"));
+      if (restOn) panels["public"].appendChild(section(preparedPostsCard(ppRest, r.prepared_posts_write, other("Public profile")), "sec-prepared"));
+      if (r.articles_on) panels.articles.appendChild(section(articlesEditCard(r), "sec-articles"));
+      if (r.promotions_on) panels.promotions.appendChild(section(promotionsEditCard(r), "sec-promotions"));
+    }
     // ----- Matching and verification (freelancer), firm and verification (attorney) -----
     var m = panels.match;
     m.appendChild(statusCard(st));
@@ -5679,7 +5713,7 @@
       while (n && n !== profEl) { if (n.classList && n.classList.contains("pf-sec")) form.pfGo(n.getAttribute("data-sec"), false); if (n.classList && n.classList.contains("pf-panel")) pickTab(n.id.replace("pf-panel-", ""), false); n = n.parentNode; }
     };
     pickTab(prof.tab, false);
-    profileReviewsCard(panels[att ? "match" : "public"]);
+    if (att || !pt || panels.reviews) profileReviewsCard(panels[att ? "match" : pt ? "reviews" : "public"]);
     // Step 15: Home links open the part of the profile they name
     if (profileJump) {
       var target = profEl.querySelector("#" + profileJump);
@@ -5696,7 +5730,7 @@
   function readinessSteps(st) {
     var req = prof.data.required || [], miss = st.missing || [], att = me.side === "attorney", labels = prof.data.labels || {};
     var all = miss.indexOf("everything") >= 0;
-    var steps = req.map(function (k) { return { group: "profile", label: (labels[k] || k).replace(" (or tick none)", ""), done: !all && miss.indexOf(k) < 0, jump: SECTION_FOR[k] || "sec-profile", doWord: "Add it" }; });
+    var steps = req.map(function (k) { return { group: "profile", label: (labels[k] || k).replace(" (or tick none)", ""), done: !all && miss.indexOf(k) < 0, jump: secFor(k) || "sec-profile", doWord: "Add it" }; });
     var ver = st.verification;
     if (ver !== "not_required") steps.push({ group: "check", label: att ? "Bar license verified by the Lawfecta Team" : "LinkedIn check passed by the Lawfecta Team", done: ver === "verified", jump: "sec-verify",
       doWord: ver === "pending" ? "" : att ? "Start the license check" : "Start the LinkedIn check",
@@ -5987,7 +6021,11 @@
     // Step 52 (Stacey's profile page mockup, 2026-11-19): the form is one card in sections. One section shows at a time,
     // chosen from the menu at its left; the whole profile is still saved by the one Save button.
     var SEC = side === "attorney" ? [["basics", "Basics", true], ["summary", "Summary", true], ["practice", "Your practice", true], ["experience", "Experience & education", true], ["contact", "Contact details", true]]
-      : [["basics", "Basics", true], ["summary", "Summary", true], ["services", "Services & skills", true], ["experience", "Experience & education", true], ["work", "Work hours & agreement", true], ["contact", "Contact details (optional)", false]];
+      : [["basics", "Basics", true], ["summary", "Summary", true], ["services", "Skills & tools", true], ["experience", "Experience & education", true], ["work", "Work hours & agreement", true], ["contact", "Contact details (optional)", false]];
+    // Step 129 (Stacey 2026-12-14): "Profile documents" is the last item of the menu, under "Contact details"
+    var pt = side !== "attorney" && !!(me.switches || {}).profile_tabs;
+    if (!pt) SEC = SEC.map(function (s) { return s[0] === "services" ? ["services", "Services & skills", true] : s; });
+    if (pt && r.settings && r.settings.documents_on) SEC = SEC.concat([["docs", "Profile documents", false]]);
     var wrap = h("div", { class: "card pf-form" }), secs = {}, cur = null;
     SEC.forEach(function (s) {
       secs[s[0]] = h("section", { class: "pf-sec", id: "pf-sec-" + s[0], "data-sec": s[0], "aria-label": s[1].replace(" (optional)", "") + " section" },
@@ -6131,7 +6169,8 @@
     else { card.appendChild(toolsEl); card.appendChild(noneRow); }
     if (side === "freelancer") {
       card.appendChild(h("div", { class: "cat-step", id: "pf-skills" }, textIn("skills", "Task skills", { list: true, help: "The tasks you do well, separated by commas.", placeholder: "E-filing, discovery requests, client intake", hint: "Anything your picks above do not cover. Separate them with commas." })));
-      card.appendChild(servicesEditor(need("services")));
+      // Step 129: the services with prices have their own "Services" tab (drawProfile puts wrap.pfSvc there)
+      if (pt) wrap.pfSvc = servicesEditor(need("services")); else card.appendChild(servicesEditor(need("services")));
       sec("work");
       card.appendChild(h("h3", { text: "How you work" }));
       var tzp = tzPicker(r.timezones, b.timezone, function (v) { prof.body.timezone = v; prof.dirty = true; }, { main: "pf-tz", detail: "pf-tz-detail", wrap: "pf-tz-own" });
@@ -6164,24 +6203,26 @@
     // The Save button says where the change goes (UX review R02)
     var save = h("button", { class: "blue" }, toListing ? "Save and update my directory listing" : "Save");
     var dirList = h("p", { class: "small muted", id: "directory-fields", text: toListing && (r.directory_fields || []).length ? "These boxes also change on your directory listing: " + r.directory_fields.join(", ") + "." : "" });
-    function doSave(confirmed) {
-      save.disabled = true; msg.textContent = "Saving...";
+    function doSave(confirmed, btn, out) {
+      btn = btn || save; out = out || msg;
+      save.disabled = true; btn.disabled = true; out.textContent = "Saving...";
       // Fix (check 96c): a changed LinkedIn address is sent for a new check when one for another address is still open
       api.post("/profile/save", { body: prof.body, version: r.version, directory: true, confirm_no_client_info: confirmed === true, check_linkedin: true }).then(function (x) {
-        save.disabled = false;
+        save.disabled = false; btn.disabled = false;
         if (x.reason === "looks_like_client_info") {
-          msg.textContent = "";
-          if (confirm(ciNote(x, "This may include client information (" + (x.kinds || []).join(", ").split("_").join(" ") + "). Take it out and click Save, or click OK if it is not client information."))) doSave(true);
+          out.textContent = "";
+          if (confirm(ciNote(x, "This may include client information (" + (x.kinds || []).join(", ").split("_").join(" ") + "). Take it out and click Save, or click OK if it is not client information."))) doSave(true, btn, out);
           return;
         }
-        if (!x.ok) { msg.textContent = D.errorText(x.reason); if (prof.photoPending) D.toast(app, "Not saved. " + D.errorText(x.reason), true); return; }
+        if (!x.ok) { out.textContent = D.errorText(x.reason); if (prof.photoPending) D.toast(app, "Not saved. " + D.errorText(x.reason), true); return; }
         D.toast(app, x.removed ? contactRemovedText(x) : prof.photoPending ? "Profile saved, with your picture." : "Profile saved", !!x.removed);
         prof.removedNote = contactRemovedText(x);
         prof.dirty = false; prof.photoPending = "";
         loadProfile();
-      }).catch(function (e) { save.disabled = false; msg.textContent = D.errorText(e.message); });
+      }).catch(function (e) { save.disabled = false; btn.disabled = false; out.textContent = D.errorText(e.message); });
     }
     save.addEventListener("click", function () { doSave(false); });
+    wrap.pfSave = doSave;
     cur = foot;
     card.appendChild(dirList);
     var unsaved = h("span", { class: "small muted", id: "pf-unsaved", role: "status" }), nextBtn = h("button", { class: "linkish", type: "button", id: "pf-next" });
@@ -6191,10 +6232,20 @@
     markDirty();
     card.appendChild(msg);
     // Which section shows. With "all" every section is on the page at once (the automated tests of the older steps use it).
-    wrap.pfSecs = SEC; wrap.pfDir = dirBox; wrap.pfSyncOn = !!r.sync_on;
+    wrap.pfSecs = SEC; wrap.pfDir = dirBox; wrap.pfSyncOn = !!r.sync_on; wrap.pfToListing = toListing;
+    // Step 129: the services editor sits in its own tab, outside this card; its edits show "Unsaved changes" in both places
+    if (wrap.pfSvc) {
+      var unsavedSvc = h("span", { class: "small muted", id: "pf-unsaved-svc", role: "status" });
+      var markBoth = function () { markDirty(); unsavedSvc.textContent = prof.dirty ? "Unsaved changes" : ""; };
+      ["input", "change"].forEach(function (ev) { wrap.pfSvc.addEventListener(ev, markBoth); wrap.addEventListener(ev, markBoth); });
+      wrap.pfSvc.addEventListener("click", function () { setTimeout(markBoth, 0); });
+      wrap.pfUnsavedSvc = unsavedSvc; markBoth();
+    }
     wrap.pfShow = function (key, all) {
       if (!secs[key]) key = SEC[0][0];
       SEC.forEach(function (s) { secs[s[0]].style.display = all || s[0] === key ? "" : "none"; });
+      // Profile documents save on their own: the form's Save row is not shown with them
+      foot.style.display = key === "docs" && !all ? "none" : "";
       var at = SEC.map(function (s) { return s[0]; }).indexOf(key), nx = SEC[at + 1];
       nextBtn.style.display = nx && !all ? "" : "none";
       if (nx) { nextBtn.textContent = "Next: " + nx[1].replace(" (optional)", "") + " →"; nextBtn.onclick = function () { if (wrap.pfGo) wrap.pfGo(nx[0], true); }; }
@@ -6298,7 +6349,7 @@
 
   // Step 101: promotions and articles the Lawfecta Team prepared when this member's listing was claimed. They go on the
   // website listing (DELA does not post there), so each has its text ready to copy and the link to the website.
-  function preparedPostsCard(pp, writePath) {
+  function preparedPostsCard(pp, writePath, otherTab) {
     var card = h("div", { class: "card" }, h("h2", { text: "Prepared for your listing" }),
       h("p", { class: "small muted", text: "The Lawfecta Team prepared these from your public listing. Change anything you like, then add them to your listing on the Lawfecta website. Attorneys see them on your profile once they are on your listing." }));
     var item = function (kind, title, text, extra) {
@@ -6308,7 +6359,9 @@
     };
     (pp.promotions || []).forEach(function (p) { card.appendChild(item("Promotion", p.title, p.text || "", [p.code ? "Code: " + p.code : "", p.ends ? "Ends " + D.date(p.ends) : ""].filter(Boolean).join(" | "))); });
     (pp.articles || []).forEach(function (a) { card.appendChild(item("Article", a.title, a.text || "", "")); });
-    var done = h("button", { class: "ghost small", type: "button", id: "prepared-done" }, "I have added these");
+    // Step 129: with the items split over the Articles and Promotions tabs, the one button clears both halves, and says so
+    var done = h("button", { class: "ghost small", type: "button", id: "prepared-done" }, otherTab ? "I have added all of these" : "I have added these");
+    if (otherTab) card.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "\"I have added all of these\" also clears what was prepared for you in the " + otherTab + " tab." }));
     done.addEventListener("click", function () { done.disabled = true; api.post("/profile/prepared/done", {}).then(function () { prof.data = null; draw(); }).catch(function (e) { done.disabled = false; D.toast(app, D.errorText(e.message), true); }); });
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, writePath ? h("a", { class: "btn small blue", href: writePath, target: "_blank", rel: "noopener" }, "Open my listing on the Lawfecta website") : null, done));
     return card;
@@ -6328,7 +6381,7 @@
   // Step 114: the editor asks on the page before unsaved words are left behind (side menu, Back, Cancel)
   function artUnsaved() { return !!(artEd.open && artEd.isDirty && artEd.isDirty() && artEd.ask); }
   function artGuard(fn) { if (artUnsaved()) artEd.ask(fn); else fn(); }
-  function manageArticles() { artEd.open = false; artEd.isDirty = null; artEd.ask = null; artAddress(""); window.onbeforeunload = null; prof.live = false; prof.preview = false; prof.tab = "public"; if (tab === "profile") draw(); else goTab("profile");
+  function manageArticles() { artEd.open = false; artEd.isDirty = null; artEd.ask = null; artAddress(""); window.onbeforeunload = null; prof.live = false; prof.preview = false; prof.tab = (me.switches || {}).profile_tabs ? "articles" : "public"; if (tab === "profile") draw(); else goTab("profile");
     setTimeout(function () { var el = app.querySelector("#sec-articles"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); }, 600); }
   function closeArticleEditor() { artEd.id = ""; artEd.seed = null; manageArticles(); }
   var ART_ERR = { feature_off: "Writing articles in Dela AI is not on for your account yet.", articles_plan_needed: "Your membership on the Lawfecta website does not include writing community articles.",

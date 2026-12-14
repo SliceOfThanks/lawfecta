@@ -3,6 +3,7 @@ slug: ask-dela
 title: Ask Dela AI, start to finish
 audience: everyone
 wave: 2
+revised: 60
 kind: article
 switch: ai_generation
 screen: ask
@@ -13,7 +14,7 @@ summary: Ask Dela AI is the AI assistant inside Dela AI. Type or talk, add your 
 How to ask, how to give Dela AI the right sources, how to talk instead of type, and how to keep what Dela AI writes.
 
 ## What it is
-**Ask Dela AI** is a chat with Dela AI. It knows your profile and, if you choose, up to 3 of your Library documents. Attorneys use it to plan delegation, write processes and draft gigs. Freelancers have no Ask Dela AI page: Dela AI helps them on the Profile, on a proposal, under "Your articles" and at the top of the Help Center. An agency that hires has the page.
+**Ask Dela AI** is a chat with Dela AI. It knows your profile and, if you choose, up to 3 of your Library documents. Attorneys use it to plan delegation, write processes and draft gigs. Freelancers have no Ask Dela AI page: Dela AI helps them on the Profile, on a proposal, with "✦ Draft an article with Dela AI" in the "Articles" tab of the Profile, and at the top of the Help Center. An agency that hires has the page.
 
 ## Why you would use it
 It turns a rough idea into a clear plan, checklist or document in minutes, using your own firm's words and documents.
