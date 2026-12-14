@@ -425,6 +425,7 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | Headings in the Library: group documents into one ordered process (step 127) | Stacey reviews it on the site (step 127) |
 | Library: Dela AI suggests the area, source files by area, search inside files (step 109b; needs library_areas) | Stacey reviews it on the test site (step 109b) |
 | Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas) | Stacey reviews it on the test site (step 109c) |
+| Checklists: "Generate with Dela AI" from the SOP, and headings inside a checklist (step 124; needs library_checklists) | Stacey reviews it on Lawfecta (www.lawfecta.co) with the step 124 check file |
 | "Find it for me": Dela AI searches the web for a tool's help center and reads it (step 122c) | Stacey reads the step 122c check report first |
 | Ask Dela AI: pick the tools for a playbook from the firm's tools and the tool list, search, "Add tool" (step 122d) | Stacey says who gets it (step 122d) |
 | The plain-language Library: cards, plain categories, "What would you like to document?" | Stacey reviews it on computer and phone (step 8b Part B, question B10) |
