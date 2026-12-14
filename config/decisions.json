@@ -2700,6 +2700,11 @@
       "key": "doc_chat_pictures",
       "label": "Ask Dela AI beside a document: \"Add a picture\" in the chat (step 125)",
       "gate": "Stacey 2026-12-13: release when tests pass"
+    },
+    {
+      "key": "workflow_links",
+      "label": "Library: a workflow's \"Start and end points\" lists what starts it (\"Starts when\", including another document being finished), \"Finished when\" and \"Next after this is done\", and the links show on both documents (step 126)",
+      "gate": "Stacey checks it on the site with the Lawfecta Team, then opens it to everyone"
     }
   ]
 }

@@ -79,6 +79,7 @@ jobs:
           SHOTS=shots node tests/pw/doc-roles-test.js
           SHOTS=shots node tests/pw/doc-timing-test.js
           SHOTS=shots node tests/pw/doc-links-test.js
+          SHOTS=shots node tests/pw/workflow-links-test.js
           SHOTS=shots node tests/pw/doc-delegate-test.js
           SHOTS=shots node tests/pw/doc-chat-test.js
           SHOTS=shots node tests/pw/doc-handoff-test.js
