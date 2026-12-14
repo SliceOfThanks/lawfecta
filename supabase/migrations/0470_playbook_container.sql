@@ -555,6 +555,20 @@ begin
       and s.status <> 'deleted' and (s.status <> 'trash' or dela_pb_rank(v_role) >= 4));
 end $$;
 
+-- The Library list's "Always uses a checklist" tag: the SOPs and Workflows of one firm's Library whose link as approved
+-- with their approved version always uses its checklist. Only for a person who may read that Library on this side, and
+-- only with the switch on (empty otherwise).
+create or replace function dela_pc_always_ids(p_person uuid, p_side text, p_org uuid) returns uuid[] language plpgsql stable
+set search_path = public, extensions, pg_temp as $$
+declare v_role text := dela_pb_role(p_person, p_org);
+begin
+  if not dela_pc_on(p_person) or v_role is null or not dela_lib_side_ok(p_side, p_org) then return '{}'::uuid[]; end if;
+  return (select coalesce(array_agg(x.id order by x.id), '{}'::uuid[]) from playbooks x
+    cross join lateral (select * from dela_ck_link_for(x.id, x.approved_version) z) a
+    where x.org_id = p_org and x.doc_type in ('sop', 'workflow') and x.approved_version is not null
+      and x.status <> 'deleted' and (x.status <> 'trash' or dela_pb_rank(v_role) >= 4) and a.id is not null and a.always_use);
+end $$;
+
 -- ---------- The checklist that always comes along ----------
 
 -- The gig's checklist as the page shows it (step 109c). One attached by itself also says why: auto_attached and

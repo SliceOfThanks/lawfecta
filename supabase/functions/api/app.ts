@@ -1402,6 +1402,9 @@ async function library(ctx: Ctx) {
       // under several). The flag is left out while the switch is off, so the answer is as before.
       if (await containerOn(ctx, s.person_id)) {
         list.container = true;
+        // "Always uses a checklist" on SOP and Workflow rows whose link as approved always uses its checklist
+        const always = new Set(((await rpc<string[]>(ctx, "dela_pc_always_ids", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? []).map(String));
+        for (const p of (list.playbooks ?? []) as Array<Record<string, unknown>>) if (always.has(String(p.id))) p.always_use = true;
         return json(ctx, { ok: true, libraries: libs, org_id: org, list, container: true });
       }
     }

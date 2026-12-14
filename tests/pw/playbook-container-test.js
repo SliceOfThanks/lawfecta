@@ -508,14 +508,20 @@ const BODY = {
     await s.ctx.close();
     // The Library row says it
     s = await open(ATT, "&tab=library"); p = s.page;
-    const rowsSay = p.waitForResponse((r) => new URL(r.url()).pathname === "/api/library").then((r) => r.json()).catch(() => null);
+    // GET /library's answer is read as it passes (a reload can make the body unreadable afterwards)
+    let lj = null;
+    await p.route((u) => u.pathname === "/api/library", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const res = await route.fetch(), j = await res.json();
+      lj = j;
+      return route.fulfill({ response: res, json: j });
+    });
     await p.reload();
-    const lj = await rowsSay;
+    await soon(async () => !!lj, 15000);
     await waitSel(p, `.lib2-pbcard[data-heading="${h1}"]`, 15000);
-    // The tag needs the Library's rows to carry always_use (or checklist_always_use)
-    if (lj && lj.list && (lj.list.playbooks || []).some((x) => "always_use" in x || "checklist_always_use" in x))
-      ok(await soon(async () => (await inner(p, `.lib2-pbcard[data-heading="${h1}"]`)).includes("Always uses a checklist")), "on the playbook card the SOP or Workflow row says \"Always uses a checklist\"");
-    else console.log("NOT TESTED: GET /library rows carry no always_use, so \"Always uses a checklist\" cannot show on the rows yet");
+    // The Library's rows carry always_use on the approved Workflow that always uses its checklist (GET /library)
+    ok(!!(lj && lj.list && (lj.list.playbooks || []).some((x) => x.id === wf && x.always_use === true)), "GET /library: the approved Workflow's row has always_use");
+    ok(await soon(async () => (await inner(p, `.lib2-pbcard[data-heading="${h1}"]`)).includes("Always uses a checklist")), "on the playbook card the SOP or Workflow row says \"Always uses a checklist\"");
     await s.ctx.close();
 
     // ---------- 5. The gig draft: attached by itself, Dela AI's milestones, a failed grouping, "Remove it" ----------

@@ -278,6 +278,14 @@ Deno.test("switch on: checklists on Workflows, and Always use this checklist", a
   const after = (await call("GET", `/checklists/link?sop=${sop}`, vw.token)).body;
   assertEquals([after.approved?.always_use, after.approved?.checklist_id, after.always_use], [true, ck, true], JSON.stringify(after));
   assertEquals((await call("GET", `/checklists/link?sop=${sop}`, other.token)).body.reason, "not_found");
+  // The Library list tags the approved SOP "Always uses a checklist" (always_use on its row), for editors and readers;
+  // the Workflow is ticked but not approved yet, and a document with no such link carries no field
+  for (const who of [own, vw]) {
+    const rows = (await call("GET", `/library?org=${org}`, who.token)).body.list.playbooks as Array<Record<string, unknown>>;
+    assertEquals(rows.find((x) => x.id === sop)?.always_use, true, "the approved SOP always uses its checklist");
+    assert(!("always_use" in (rows.find((x) => x.id === wf) ?? {})), "the Workflow's tick takes effect with its next approval");
+    assert(!("always_use" in (rows.find((x) => x.id === ck) ?? {})), "a checklist row carries no field");
+  }
 });
 
 Deno.test("switch on: the gig draft brings the checklist and groups it into milestones in the same one Dela AI call", async () => {
@@ -377,6 +385,7 @@ Deno.test("switch off again: no reason line, no run started, the old answers", a
   const lib = (await call("GET", `/library?org=${org}`, own.token)).body;
   assert(!("container" in lib));
   assert(!("guidance" in lib.list.headings[0]));
+  assert((lib.list.playbooks as Array<Record<string, unknown>>).every((x) => !("always_use" in x)), "no always_use on any row with the switch off");
 });
 
 Deno.test("teardown", async () => {

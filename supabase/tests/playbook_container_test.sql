@@ -246,6 +246,12 @@ begin
       'the preview names the checklist and the items with their scopes: ' || r::text);
     perform t_ok(dela_pc_always_preview(other, 'attorney', sop) is null and dela_pc_always_preview(fl, 'freelancer', sop) is null and dela_pc_always_preview(own, 'attorney', p3) is null,
       'nothing for another firm, a freelancer or a document without one');
+    -- The Library list's "Always uses a checklist" tag: the approved SOP and Workflow, for an editor and a reader
+    perform t_ok(sop = any(dela_pc_always_ids(own, 'attorney', org)) and wf = any(dela_pc_always_ids(vw, 'attorney', org))
+      and not (p3 = any(dela_pc_always_ids(own, 'attorney', org))) and not (ck = any(dela_pc_always_ids(own, 'attorney', org))),
+      'the Library tags the approved SOP and Workflow that always use their checklist, nothing else');
+    perform t_ok(dela_pc_always_ids(other, 'attorney', org) = '{}' and dela_pc_always_ids(fl, 'freelancer', org) = '{}',
+      'another firm and a freelancer get no tags from this Library');
 
     -- ---------- Team work: the run starts by itself ----------
     r := dela_team_assign(own, jsonb_build_object('playbook_id', sop, 'assignee', vw, 'request_id', 'pc-a1'));
@@ -272,6 +278,7 @@ begin
     a2 := (r->>'id')::uuid;
     perform t_ok(not (r ? 'run_id') and not exists (select 1 from checklist_runs where assignment_id = a2), 'switch off: the assign answer is as before and no run starts');
     perform t_ok(dela_pc_always_preview(own, 'attorney', sop) is null, 'switch off: no preview');
+    perform t_ok(dela_pc_always_ids(own, 'attorney', org) = '{}', 'switch off: no "Always uses a checklist" tags');
     perform t_ok(not (dela_ck_link_get(vw, 'attorney', sop) ? 'always_use') and not (dela_ck_link_get(vw, 'attorney', sop)->'approved' ? 'always_use'), 'switch off: the link answer is as before');
     perform t_ok(dela_ck_link(ed, 'attorney', wf, 'set', ck2, null)->>'reason' = 'sop_only', 'switch off: a Workflow''s link is not changed from here');
     perform t_ok(not exists (select 1 from jsonb_array_elements(dela_ck_sops_linking(ed, 'attorney', ck)) x where x->>'id' = wf::text or x ? 'doc_type'), 'switch off: SOPs only, as before');
