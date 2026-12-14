@@ -45,6 +45,33 @@ Things to know:
 
 Help Center: "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help&article=profile-status-banner)
 
+## 2026-12-14 · Version step 124 · Checklists: "Generate with Dela AI" from an SOP, and headings inside a checklist
+For: attorneys (and agency owners who keep a Library)
+Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+
+Summary: When you start a new checklist from an SOP, Dela AI can now read that SOP and write the checklist for you: the title, the headings and the items. Nothing is saved until you say so, and you can change every word first. Checklists can also be split into parts, each with its own heading, so a long checklist is easy to scan and to tick in stages.
+
+What is new:
+- "Generate with Dela AI" on a new checklist. Open an SOP in your Library (https://www.lawfecta.co/dela?tab=library), click "Go to the linked checklist" above the document, and in the card "Linked checklist" click "Create a checklist". The page "New checklist" opens with a box at the top, "Let Dela AI write it from the SOP". Click "Generate with Dela AI". Dela AI reads the SOP as last saved and fills in "Checklist title", the headings and the items under "Items". A green line says how many items and headings it wrote. This saves retyping the SOP's steps and keeps the checklist in the same order as the SOP.
+- You stay in control. Nothing is saved until you click "Save draft". Before that you can change any item, untick "Required", choose who does it in "Who does this", move items up and down, remove them, or add your own. A title you typed yourself is kept.
+- Generate again without losing work. Click "Generate again with Dela AI" for a new draft. If the list already has items, the page asks first: "Replace the items" takes the new draft, "Keep my items" leaves your list as it is.
+- Headings inside a checklist. At the bottom of the list, next to "Add item", is "Add heading". Type the heading's name, then click "Add item here" under it to add items to that part. "Move up" and "Move down" move a heading together with its items. "Remove heading" takes the heading out and keeps its items. Headings work on every checklist, also one you write by hand ("New playbook", then "Checklist").
+- Headings show everywhere the checklist shows: on the checklist's own page, on the copy people tick when they run it, on a gig's checklist, and in exports (Word, PDF, Markdown, web page, and a "Heading" column in the spreadsheet).
+- Attorney decisions are marked. Where the SOP says an attorney must decide or sign, Dela AI marks that item "Attorney only". Check each one: you decide who does what.
+- Sensitive details are removed before Dela AI reads the SOP, the same as for every Dela AI draft.
+
+Things to know:
+- The "Generate with Dela AI" box shows only on a new checklist opened from an SOP, because that is the SOP Dela AI reads. A checklist started another way has no box.
+- Save the SOP first. Dela AI reads the SOP as last saved.
+- Generating uses Dela AI actions, the same as any document Dela AI drafts. With your own AI key it uses none. A try that fails is not counted.
+- Dela AI's draft is a suggestion. Read every item before you approve the checklist. Nothing is approved by itself.
+- A checklist has a most number of items, set by Lawfecta. If Dela AI has more, the extra ones are left out and the page says how many. Headings do not count as items.
+- Headings go one level deep, and a heading with no items under it is not saved.
+- A checklist run already in progress keeps the items and headings it started with.
+- Never put sensitive data in a checklist: no Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
+
+Help Center: "Have Dela AI write a checklist from an SOP, and group items under headings" (in Dela AI, Help; it shows once the feature is on for your account). https://www.lawfecta.co/dela?tab=help
+
 ## 2026-12-14 · Version step 129 · Freelancer and agency Profile page: Services, Articles, Promotions and Reviews in their own tabs
 For: freelancers (and agency owners)
 Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.

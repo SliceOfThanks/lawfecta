@@ -9369,8 +9369,45 @@
   }
   function ckFresh(area, linkTo) { return { title: "", area: area || "", items: [{ text: "", required: true, role: "" }], req: newId(), linkTo: linkTo || null, roles: null }; }
 
-  // The checklist editor: its title and its items. o: { state: {title, items}, roles, max, chars }. Item ids go back as the
-  // server gave them; a new item has none and the server gives it one.
+  // Step 124 (switch checklist_generate): headings inside a checklist, and "Generate with Dela AI" on a new checklist
+  // opened from an SOP. A heading is a word on each item ("section"); a checklist that has headings shows them whatever
+  // the switch says, and the switch only decides whether the form offers "Add heading" and the Generate box.
+  function ckGenOn() { return ckOn() && !!(me.switches || {}).checklist_generate; }
+  // Items in their groups, in order: [{ heading, from (the number of the group's first item), items }]
+  function ckGroups(items) {
+    var out = [];
+    (items || []).forEach(function (it, i) {
+      var sec = it.section || "", last = out[out.length - 1];
+      if (last && last.heading === sec) last.items.push(it); else out.push({ heading: sec, from: i + 1, items: [it] });
+    });
+    return out;
+  }
+  // A numbered list of items for reading. Without headings it is the one list it always was (its id on the list); with
+  // headings, each heading and then its list, numbered on through the whole checklist.
+  function ckReadList(items, li, id) {
+    var g = ckGroups(items);
+    if (g.length <= 1 && !(g[0] && g[0].heading)) return h("ol", { class: "ck-read", id: id || null }, (items || []).map(li));
+    return h("div", { class: "ck-groups", id: id || null }, g.map(function (x) {
+      return [x.heading ? h("h3", { class: "ck-sec", text: x.heading }) : null, h("ol", { class: "ck-read", start: String(x.from) }, x.items.map(li))];
+    }));
+  }
+  // The form's rows from saved items: a heading row before each group that has a heading, then its items
+  function ckRows(items) {
+    var rows = [], cur = "";
+    (items || []).forEach(function (x) {
+      var sec = String(x.section || "");
+      if (sec && sec !== cur) { rows.push({ h: true, title: sec }); cur = sec; }
+      var it = { text: x.text, required: x.required !== false, role: x.role || "" };
+      if (x.id) it.id = x.id;
+      rows.push(it);
+    });
+    return rows;
+  }
+
+  // The checklist editor: its title and its rows. o: { state: {title, items}, roles, max, chars }. state.items holds the
+  // rows in order: an item ({text, required, role, id}) or a heading ({h: true, title}); every item under a heading
+  // belongs to it until the next heading. Item ids go back as the server gave them; a new item has none and the server
+  // gives it one. Only items count toward the limit.
   function ckEditor(o) {
     var st = o.state, max = o.max, chars = o.chars, roles = (o.roles || []).slice(), agency = !!o.agency;
     var title = h("input", { id: "ck-title", class: "ck-in", maxlength: "200", value: st.title || "", autocomplete: "off", "aria-describedby": "ck-title-err" });
@@ -9379,8 +9416,17 @@
     var count = h("p", { class: "ck-meta", id: "ck-count" });
     var list = h("ol", { class: "ck-list", id: "ck-items", "aria-labelledby": "ck-items-h" });
     var add = h("button", { class: "ghost small", type: "button", id: "ck-add" }, "Add item");
+    var addHead = ckGenOn() ? h("button", { class: "ghost small", type: "button", id: "ck-add-head" }, "Add heading") : null;
     var err = ckErrBox("ck-err");
     var say = h("span", { class: "ck-sr", role: "status", "aria-live": "polite" });
+    function itemCount() { return st.items.filter(function (x) { return !x.h; }).length; }
+    function hasHeads() { return st.items.some(function (x) { return x.h; }); }
+    function full() { return !!max && itemCount() >= max; }
+    // The number of the item at row i (1 for the first item), and the number of the heading at row i
+    function itemNo(i) { var n = 0; for (var k = 0; k <= i; k++) if (!st.items[k].h) n++; return n; }
+    function headNo(i) { var n = 0; for (var k = 0; k <= i; k++) if (st.items[k].h) n++; return n; }
+    // The row after the last row of the heading at row i (its items end there)
+    function blockEnd(i) { var k = i + 1; while (k < st.items.length && !st.items[k].h) k++; return k; }
     function roleOpts(cur) {
       var names = roles.slice();
       if (cur && cur !== "attorney_only" && names.indexOf(cur) < 0) names.push(cur);
@@ -9388,13 +9434,53 @@
       return [["", "Anyone"]].concat(!agency || cur === "attorney_only" ? [["attorney_only", "Attorney only"]] : []).concat(names.map(function (n) { return [n, n]; }));
     }
     function paintCount() {
-      count.textContent = (max ? st.items.length + " of " + max + " items" + (st.items.length >= max ? ". That is the most a checklist can have." : ".") : plural(st.items.length, "item") + ".") + (chars ? " Each item can be up to " + chars + " characters." : "");
-      add.disabled = !!max && st.items.length >= max;
+      var n = itemCount();
+      count.textContent = (max ? n + " of " + max + " items" + (n >= max ? ". That is the most a checklist can have." : ".") : plural(n, "item") + ".") + (chars ? " Each item can be up to " + chars + " characters." : "") +
+        (hasHeads() ? " Items under a heading belong to it. A heading with no item under it is not saved." : "");
+      add.disabled = full();
+    }
+    function headRow(hd, i) {
+      var k = headNo(i), p = "ck-h" + k, heads = st.items.filter(function (x) { return x.h; }).length;
+      var t = h("input", { id: p + "-title", class: "ck-in ck-in-head", value: hd.title || "", maxlength: chars ? String(chars) : null, autocomplete: "off" });
+      t.addEventListener("input", function () { hd.title = t.value; err.hidden = true; t.removeAttribute("aria-invalid"); });
+      var name = function () { return String(hd.title || "").trim() || "heading " + k; };
+      var move = function (d) {
+        var end = blockEnd(i), block = st.items.slice(i, end);
+        if (d < 0) {
+          var prev = i - 1; while (prev >= 0 && !st.items[prev].h) prev--;
+          if (prev < 0) return;
+          st.items.splice(i, block.length); st.items.splice.apply(st.items, [prev, 0].concat(block));
+        } else {
+          if (end >= st.items.length) return;
+          var nextLen = blockEnd(end) - end;
+          st.items.splice(i, block.length); st.items.splice.apply(st.items, [i + nextLen, 0].concat(block));
+        }
+        draw("#ck-h" + (k + d) + (d < 0 ? "-up" : "-down"));
+        ckSay(say, "Heading \"" + name() + "\" moved " + (d < 0 ? "up" : "down") + " with its items. It is heading " + (k + d) + " of " + heads + ".");
+      };
+      return h("li", { class: "ck-row ck-headrow", role: "group", "aria-labelledby": p + "-h" },
+        h("label", { for: p + "-title", id: p + "-h", class: "ck-k", text: "Heading " + k }), t,
+        h("div", { class: "ck-rowacts" },
+          h("button", { class: "ghost small", type: "button", id: p + "-add", disabled: full(), "aria-label": "Add item here: heading " + k, onclick: function () {
+            if (full()) { ckShow(err, "A checklist can have up to " + max + " items."); return; }
+            var at = blockEnd(i);
+            st.items.splice(at, 0, { text: "", required: true, role: "" });
+            draw("#ck-r" + itemNo(at) + "-text");
+            ckSay(say, "Item added under \"" + name() + "\"");
+          } }, "Add item here"),
+          h("button", { class: "ghost small", type: "button", id: p + "-up", disabled: k === 1, "aria-label": "Move up: heading " + k, onclick: function () { move(-1); } }, "Move up"),
+          h("button", { class: "ghost small", type: "button", id: p + "-down", disabled: k === heads, "aria-label": "Move down: heading " + k, onclick: function () { move(1); } }, "Move down"),
+          h("button", { class: "ghost small", type: "button", id: p + "-rm", "aria-label": "Remove heading: heading " + k, onclick: function () {
+            st.items.splice(i, 1);
+            draw(st.items[i] ? (st.items[i].h ? "#ck-h" + headNo(i) + "-title" : "#ck-r" + itemNo(i) + "-text") : "#ck-add");
+            ckSay(say, "Heading removed. Its items stay in the list.");
+          } }, "Remove heading")));
     }
     function draw(focusSel) {
       D.clear(list);
       st.items.forEach(function (it, i) {
-        var n = i + 1, p = "ck-r" + n, last = i === st.items.length - 1;
+        if (it.h) { list.appendChild(headRow(it, i)); return; }
+        var n = itemNo(i), p = "ck-r" + n, last = i === st.items.length - 1;
         var t = h("input", { id: p + "-text", class: "ck-in", value: it.text || "", maxlength: chars ? String(chars) : null, autocomplete: "off", "aria-describedby": p + "-len" });
         var len = h("span", { class: "ck-meta", id: p + "-len" });
         var paintLen = function () { len.textContent = chars ? t.value.length + " of " + chars + " characters" : ""; };
@@ -9407,9 +9493,12 @@
         var move = function (d) {
           var j = i + d;
           if (j < 0 || j >= st.items.length) return;
+          var over = st.items[j];
           st.items.splice(j, 0, st.items.splice(i, 1)[0]);
-          draw("#ck-r" + (j + 1) + (d < 0 ? "-up" : "-down"));
-          ckSay(say, "Item moved to position " + (j + 1) + " of " + st.items.length);
+          var n2 = itemNo(j);
+          draw("#ck-r" + n2 + (d < 0 ? "-up" : "-down"));
+          // Past a heading the item changes group and keeps its number; past an item it changes place
+          ckSay(say, over.h ? "Item moved " + (d < 0 ? "above" : "under") + " the heading \"" + (String(over.title || "").trim() || "with no name") + "\"" : "Item moved to position " + n2 + " of " + itemCount());
         };
         list.appendChild(h("li", { class: "ck-row", role: "group", "aria-labelledby": p + "-h" },
           h("label", { for: p + "-text", id: p + "-h", class: "ck-k", text: "Item " + n }), t, len,
@@ -9420,8 +9509,9 @@
             h("button", { class: "ghost small", type: "button", id: p + "-down", disabled: last, "aria-label": "Move down: item " + n, onclick: function () { move(1); } }, "Move down"),
             h("button", { class: "ghost small", type: "button", id: p + "-rm", "aria-label": "Remove: item " + n, onclick: function () {
               st.items.splice(i, 1);
-              draw(st.items.length ? "#ck-r" + Math.min(n, st.items.length) + "-text" : "#ck-add");
-              ckSay(say, "Item " + n + " removed. " + plural(st.items.length, "item") + " left.");
+              var left = itemCount();
+              draw(left ? "#ck-r" + Math.min(n, left) + "-text" : "#ck-add");
+              ckSay(say, "Item " + n + " removed. " + plural(left, "item") + " left.");
             } }, "Remove"))));
       });
       paintCount();
@@ -9432,35 +9522,61 @@
       }
     }
     add.addEventListener("click", function () {
-      if (max && st.items.length >= max) { ckShow(err, "A checklist can have up to " + max + " items."); return; }
+      if (full()) { ckShow(err, "A checklist can have up to " + max + " items."); return; }
       st.items.push({ text: "", required: true, role: "" });
-      draw("#ck-r" + st.items.length + "-text");
-      ckSay(say, "Item " + st.items.length + " added");
+      var n = itemCount();
+      draw("#ck-r" + n + "-text");
+      ckSay(say, "Item " + n + " added");
+    });
+    if (addHead) addHead.addEventListener("click", function () {
+      st.items.push({ h: true, title: "" });
+      draw("#ck-h" + headNo(st.items.length - 1) + "-title");
+      ckSay(say, "Heading added at the end. Type its name, then add items under it.");
     });
     draw();
     function read() {
       terr.hidden = true; err.hidden = true;
       var t = String(st.title || "").trim();
       if (!t) { ckShow(terr, "Enter a checklist title."); title.setAttribute("aria-invalid", "true"); ckFocus(title); return null; }
-      st.items = st.items.filter(function (x) { return String(x.text || "").trim(); });
-      if (!st.items.length) { st.items.push({ text: "", required: true, role: "" }); draw(); ckShow(err, "Add at least one item."); ckFocus(list.querySelector("#ck-r1-text")); return null; }
+      // Items left empty go; then a heading with no item under it goes (the line under "Items" says so)
+      st.items = st.items.filter(function (x) { return x.h || String(x.text || "").trim(); });
+      st.items = st.items.filter(function (x, i) { return !x.h || (st.items[i + 1] && !st.items[i + 1].h); });
+      if (!itemCount()) { st.items.push({ text: "", required: true, role: "" }); draw(); ckShow(err, "Add at least one item."); ckFocus(list.querySelector("#ck-r1-text")); return null; }
       draw();
-      if (max && st.items.length > max) { ckShow(err, "A checklist can have up to " + max + " items. Remove " + (st.items.length - max) + " first."); return null; }
+      var n = itemCount();
+      if (max && n > max) { ckShow(err, "A checklist can have up to " + max + " items. Remove " + (n - max) + " first."); return null; }
       for (var i = 0; i < st.items.length; i++) {
-        if (chars && String(st.items[i].text).trim().length > chars) {
-          var bad = list.querySelector("#ck-r" + (i + 1) + "-text");
-          ckShow(err, "Item " + (i + 1) + " is longer than " + chars + " characters. Keep each item short and easy to check.");
-          if (bad) { bad.setAttribute("aria-invalid", "true"); ckFocus(bad); }
-          return null;
-        }
+        var x = st.items[i], bad = null;
+        if (x.h && !String(x.title || "").trim()) { bad = list.querySelector("#ck-h" + headNo(i) + "-title"); ckShow(err, "Heading " + headNo(i) + " has no name. Type a name, or click \"Remove heading\" (its items stay)."); }
+        else if (x.h && chars && String(x.title).trim().length > chars) { bad = list.querySelector("#ck-h" + headNo(i) + "-title"); ckShow(err, "Heading " + headNo(i) + " is longer than " + chars + " characters. Keep a heading to a few words."); }
+        else if (!x.h && chars && String(x.text).trim().length > chars) { bad = list.querySelector("#ck-r" + itemNo(i) + "-text"); ckShow(err, "Item " + itemNo(i) + " is longer than " + chars + " characters. Keep each item short and easy to check."); }
+        else continue;
+        if (bad) { bad.setAttribute("aria-invalid", "true"); ckFocus(bad); }
+        return null;
       }
-      return { title: t, items: st.items.map(function (x) { var o2 = { text: String(x.text).trim(), required: x.required !== false, role: x.role || "" }; if (x.id) o2.id = x.id; return o2; }) };
+      var sec = "", out = [];
+      st.items.forEach(function (x) {
+        if (x.h) { sec = String(x.title).replace(/\s+/g, " ").trim(); return; }
+        var o2 = { text: String(x.text).trim(), required: x.required !== false, role: x.role || "", section: sec };
+        if (x.id) o2.id = x.id;
+        out.push(o2);
+      });
+      return { title: t, items: out };
     }
     var el = h("div", { class: "ck ck-editor" },
       h("div", { class: "ck-field" }, h("label", { for: "ck-title", class: "ck-k", text: "Checklist title" }), title, terr),
       o.extra || null,
-      h("h3", { class: "ck-h3", id: "ck-items-h", text: "Items" }), aiNotice(), count, list, h("div", { class: "row" }, add), err, say);
-    return { el: el, read: read, roles: function (names) { roles = names.slice(); draw(); } };
+      h("h3", { class: "ck-h3", id: "ck-items-h", text: "Items" }), aiNotice(), count, list, h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, add, addHead), err, say);
+    return { el: el, read: read, roles: function (names) { roles = names.slice(); draw(); },
+      // How many items hold words (what "Generate with Dela AI" would replace)
+      typed: function () { return st.items.filter(function (x) { return !x.h && String(x.text || "").trim(); }).length; },
+      // Dela AI's draft into the form: its items and headings replace the rows; a title the member typed stays
+      fill: function (ttl, items) {
+        if (!String(st.title || "").trim() && ttl) { st.title = ttl; title.value = ttl; terr.hidden = true; title.removeAttribute("aria-invalid"); }
+        st.items = ckRows(items);
+        err.hidden = true;
+        draw();
+      } };
   }
 
   // "New playbook", then "Checklist": the checklist written by hand, saved as a draft. From an SOP's "Create a
@@ -9502,7 +9618,51 @@
         ckShow(err, ckErr(e)); ckFocus(save);
       });
     });
-    main.appendChild(h("div", { class: "card ck-card" }, ed.el, h("div", { class: "row", style: "margin-top:12px" }, save), err));
+    main.appendChild(h("div", { class: "card ck-card" }, linkTo && ckGenOn() ? ckGenBox(np, ed, lim) : null, ed.el, h("div", { class: "row", style: "margin-top:12px" }, save), err));
+  }
+
+  // Step 124: "Generate with Dela AI" at the top of "New checklist" opened from an SOP. Dela AI reads that SOP as last
+  // saved and fills the form (title when empty, headings, items). Nothing is saved: the member edits, then "Save draft".
+  // With items already typed the page asks first, in the page (no browser pop-up).
+  function ckGenBox(np, ed, lim) {
+    var sop = np.linkTo;
+    var go = h("button", { class: "blue small ai-btn", type: "button", id: "ck-gen-go" }, "\u2726 Generate with Dela AI");
+    var err = ckErrBox("ck-gen-err");
+    var done = h("p", { class: "notice ok", id: "ck-gen-done", role: "status", hidden: true });
+    var yes = h("button", { class: "blue small", type: "button", id: "ck-gen-yes" }, "Replace the items");
+    var no = h("button", { class: "ghost small", type: "button", id: "ck-gen-no" }, "Keep my items");
+    var askText = h("p", { id: "ck-gen-ask-t", style: "margin:0 0 8px" });
+    var ask = h("div", { class: "ck-warn", id: "ck-gen-ask", role: "group", "aria-labelledby": "ck-gen-ask-t", hidden: true }, askText, h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, yes, no));
+    function run() {
+      ask.hidden = true; err.hidden = true; done.hidden = true;
+      go.disabled = true; go.textContent = "Dela AI is reading the SOP...";
+      api.post("/checklists/generate", { org_id: lib.org, sop_id: sop.id, request_id: newId() }).then(ckOk).then(function (r) {
+        go.disabled = false; go.textContent = "\u2726 Generate again with Dela AI";
+        if (!go.isConnected) return;
+        ed.fill(r.title || "", r.items || []);
+        var heads = ckGroups(r.items).filter(function (g) { return g.heading; }).length;
+        ckShow(done, "Dela AI wrote " + plural((r.items || []).length, "item") + (heads ? " under " + plural(heads, "heading") : "") + " from the SOP \"" + sop.title + "\". Nothing is saved yet. Check each item, change what you need, then click \"Save draft\"." +
+          (r.cut ? " Dela AI had " + plural(r.cut, "more item") + ", left out because a checklist can have up to " + lim.max + " items." : ""));
+        ckFocus(done);
+      }).catch(function (e) {
+        go.disabled = false; go.textContent = "\u2726 Generate with Dela AI";
+        ckShow(err, e && e.reason === "ai_failed" ? failText(e) : ckErr(e)); ckFocus(go);
+      });
+    }
+    go.addEventListener("click", function () {
+      var n = ed.typed();
+      if (!n) { run(); return; }
+      askText.textContent = "This replaces the " + plural(n, "item") + " below with Dela AI's draft. A title you typed stays.";
+      err.hidden = true; ask.hidden = false; ckFocus(yes);
+    });
+    yes.addEventListener("click", run);
+    no.addEventListener("click", function () { ask.hidden = true; ckFocus(go); });
+    return h("section", { class: "ck ck-gen soft", id: "ck-gen", "aria-labelledby": "ck-gen-h" },
+      h("h3", { class: "ck-h3", id: "ck-gen-h", text: "Let Dela AI write it from the SOP" }),
+      h("p", { class: "ck-meta", text: "Dela AI reads the SOP \"" + sop.title + "\" as last saved and fills in the title, the headings and the items below. Nothing is saved until you click \"Save draft\", so you can change anything first." }),
+      h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;align-items:center" }, go),
+      ask, err, done,
+      h("p", { class: "ck-meta", text: "Uses Dela AI actions on Lawfecta's AI, the same as any document Dela AI drafts (none on your own AI key)." }));
   }
 
   // The checklist's own page: the draft (edited in place) or the approved version as a numbered list, its quality notes,
@@ -9518,7 +9678,7 @@
       libEl.appendChild(h("h1", { class: "ck-h1", id: "ck-doc-h", text: P.title }));
       libEl.appendChild(h("p", { class: "notice", role: "note", id: "ck-off", text: "Checklists are turned off for your account, so this checklist can only be read here." }));
       libEl.appendChild(h("section", { class: "card", id: "ck-items-card", "aria-labelledby": "ck-items-h" }, h("h2", { id: "ck-items-h", text: "Items" }),
-        (b.items || []).length ? h("ol", { class: "ck-read", id: "ck-read" }, b.items.map(function (it) { return h("li", { text: it.text }); })) : h("p", { class: "muted", text: "No items." })));
+        (b.items || []).length ? ckReadList(b.items, function (it) { return h("li", { text: it.text }); }, "ck-read") : h("p", { class: "muted", text: "No items." })));
       return;
     }
     var locked = docLocked(P.id), inUse = !!(AV && AV.current && lib.editDraft !== P.id);
@@ -9565,17 +9725,20 @@
     libEl.appendChild(area);
     if (lib.view === "activity" || lib.view === "versions") { (lib.view === "activity" ? activityView : versionsView)(area, b); lib2Decorate(); return; }
     if (lib.view === "approved") {
-      var blk = ((AV.blocks || []).filter(function (x) { return x.title === "Items"; })[0] || {}).items || [];
+      // Step 124: one block per heading (ck marks them); an approved version made before has the one block "Items"
+      var cks = (AV.blocks || []).filter(function (x) { return x.ck; });
+      if (!cks.length) cks = (AV.blocks || []).filter(function (x) { return x.title === "Items"; }).slice(0, 1);
+      var headed = cks.length > 1 || (cks[0] && cks[0].title !== "Items");
       area.appendChild(h("section", { class: "card", id: "ck-approved", "aria-labelledby": "ck-approved-h" }, h("h2", { id: "ck-approved-h", text: "Approved version " + AV.version }),
         h("p", { class: "ck-meta", text: AV.approved_at ? "Approved " + D.date(AV.approved_at) + (AV.approved_by ? " by " + AV.approved_by : "") : "" }),
-        h("ol", { class: "ck-read" }, blk.map(function (t) { return h("li", { text: t }); }))));
+        cks.map(function (x) { return [headed && x.title !== "Items" ? h("h3", { class: "ck-sec", text: x.title }) : null, h("ol", { class: "ck-read", start: String(x.start || 1) }, (x.items || []).map(function (t) { return h("li", { text: t }); }))]; })));
       lib2Decorate();
       return;
     }
     var lim = ckLimits(pg || {});
     if (edit && pg) {
       var key = P.id + ":" + P.version;
-      if (!CKS.draft || CKS.draft.key !== key) CKS.draft = { key: key, title: b.title || P.title, items: (b.items || []).map(function (x) { return { id: x.id, text: x.text, required: x.required !== false, role: x.role || "" }; }) };
+      if (!CKS.draft || CKS.draft.key !== key) CKS.draft = { key: key, title: b.title || P.title, items: ckRows(b.items) };
       if (!CKS.draft.items.length) CKS.draft.items.push({ text: "", required: true, role: "" });
       var ed = ckEditor({ state: CKS.draft, roles: (lib.pb.firm_roles || []).map(function (r) { return r.name; }), max: lim.max, chars: lim.chars, agency: ckAgency(pg) });
       var saveBtn = h("button", { class: "blue", type: "button", id: "ck-save" }, "Save draft");
@@ -9593,9 +9756,9 @@
       area.appendChild(h("section", { class: "card ck-card", id: "ck-edit", "aria-label": "Edit the checklist" }, ed.el, h("div", { class: "row", style: "margin-top:12px" }, saveBtn), serr));
     } else if (edit) area.appendChild(h("p", { class: "muted", id: "ck-edit-wait", text: "Loading..." }));
     else area.appendChild(h("section", { class: "card", id: "ck-items-card", "aria-labelledby": "ck-items-h" }, h("h2", { id: "ck-items-h", text: "Items" }),
-      (b.items || []).length ? h("ol", { class: "ck-read", id: "ck-read" }, b.items.map(function (it) {
+      (b.items || []).length ? ckReadList(b.items, function (it) {
         return h("li", null, h("span", { text: it.text }), h("span", { class: "ck-meta", text: " · " + (it.required !== false ? "Required" : "Optional") + " · " + ckRoleWord(it.role) }));
-      })) : h("p", { class: "muted", text: "No items yet." })));
+      }, "ck-read") : h("p", { class: "muted", text: "No items yet." })));
     // Quality notes, then Send for review and Approve (the same path as every playbook)
     var notes = (qc.items || []).filter(function (x) { return x.status !== "pass"; });
     var acts = h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" });
@@ -9700,7 +9863,13 @@
       if (focusId) ckFocus(box.querySelector("#" + focusId));
       if (msg) ckSay(say, msg);
     }
+    // Step 124: under their headings when the checklist has them (inside a milestone too); one plain list otherwise
     function itemsList(its) {
+      var g = ckGroups(its);
+      if (g.length <= 1 && !(g[0] && g[0].heading)) return itemsUl(its);
+      return h("div", { class: "ck-groups" }, g.map(function (x) { return [x.heading ? h("h5", { class: "ck-sec", text: x.heading }) : null, itemsUl(x.items)]; }));
+    }
+    function itemsUl(its) {
       return h("ul", { class: "ck-items" }, its.map(function (it) {
         var cid = ckBoxId(run.id, it.id), cb = h("input", { type: "checkbox", id: cid, checked: it.state === "done", disabled: !it.may_tick, "aria-describedby": cid + "-m" });
         cb.addEventListener("change", function () { tick(it, cb); });
@@ -9945,7 +10114,7 @@
       if (d.signed) {
         card.appendChild(h("p", { class: "ck-okline", id: "ck-gig-saved", text: "Saved with the job. The agreed checklist is fixed; changes in the Library apply to your next gigs." }));
         if (c) card.appendChild(h("p", null, h("b", { text: c.title }), h("span", { class: "ck-meta", text: " · version " + c.checklist_version })));
-        if (c) card.appendChild(h("ol", { class: "ck-read" }, c.items.map(function (it) { return h("li", null, h("span", { text: it.text }), h("span", { class: "ck-meta", text: " · " + (it.scope === "freelancer" ? "Freelancer does this" : "Stays with the firm") })); })));
+        if (c) card.appendChild(ckReadList(c.items, function (it) { return h("li", null, h("span", { text: it.text }), h("span", { class: "ck-meta", text: " · " + (it.scope === "freelancer" ? "Freelancer does this" : "Stays with the firm") })); }));
         card.appendChild(say);
         return;
       }
@@ -9990,7 +10159,9 @@
             return h("label", { for: nm + "-" + val }, rb, h("span", { text: label }));
           };
           var ms = it.scope === "freelancer" && it.milestone !== null && it.milestone !== undefined ? (titles[it.milestone] ? "Milestone " + (it.milestone + 1) + ": " + titles[it.milestone] : titles.length ? "Milestone " + titles.length + ": " + titles[titles.length - 1] : "") : "";
-          return h("li", { class: "ck-gitem" }, h("span", { id: nm + "-t", text: it.text }), h("span", { class: "ck-meta", text: " · " + (it.required !== false ? "Required" : "Optional") + (it.role && !fixed ? " · " + it.role : "") }),
+          // Step 124: the heading over the first item of each group
+          var sec = it.section && (i === 0 || c.items[i - 1].section !== it.section) ? it.section : "";
+          return h("li", { class: "ck-gitem" }, sec ? h("p", { class: "ck-sec ck-gsec", text: sec }) : null, h("span", { id: nm + "-t", text: it.text }), h("span", { class: "ck-meta", text: " · " + (it.required !== false ? "Required" : "Optional") + (it.role && !fixed ? " · " + it.role : "") }),
             h("fieldset", { class: "ck-scope", "aria-labelledby": nm + "-t" }, h("legend", { class: "ck-sr", text: "Who does item " + n }), radio("freelancer", "Freelancer does this"), radio("firm", "Stays with the firm")),
             fixed ? h("p", { class: "ck-meta", text: "Attorney only: an attorney of your firm does this, so it stays with the firm." }) : null,
             ms ? h("p", { class: "ck-meta", text: "Under " + ms }) : null);
@@ -24348,7 +24519,7 @@
       if (b.paras) { var ps = b.paras.filter(Boolean); if (ps.length) ps.forEach(function (t) { doc.appendChild(fmtInto(h("div", { class: "dp-read" }), t, true)); }); else doc.appendChild(h("p", { class: "muted", text: "Not set" })); }
       if (b.items) {
         if (!b.items.length) doc.appendChild(h("p", { class: "muted", text: "Not set" }));
-        else doc.appendChild(h(b.numbered ? "ol" : "ul", null, b.items.map(function (t, i) { return h("li", null, fmtInto(h("span"), t, true), imagesRead((b.itemImages || [])[i])); })));
+        else doc.appendChild(h(b.numbered ? "ol" : "ul", { start: b.numbered && b.start > 1 ? String(b.start) : null }, b.items.map(function (t, i) { return h("li", null, fmtInto(h("span"), t, true), imagesRead((b.itemImages || [])[i])); })));
       }
       var cell = "border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top";
       if (b.table) doc.appendChild(h("div", { class: "scroll" }, h("table", { style: "width:100%;border-collapse:collapse;font-size:14px" },

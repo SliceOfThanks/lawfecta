@@ -2651,6 +2651,11 @@
       "gate": "Stacey reviews it on the test site (step 109c)"
     },
     {
+      "key": "checklist_generate",
+      "label": "Checklists: \"Generate with Dela AI\" from the SOP, and headings inside a checklist (step 124; needs library_checklists)",
+      "gate": "Stacey reviews it on Lawfecta (www.lawfecta.co) with the step 124 check file"
+    },
+    {
       "key": "tool_web_search",
       "label": "\"Find it for me\": Dela AI searches the web for a tool's help center and reads it (step 122c)",
       "gate": "Stacey reads the step 122c check report first"
