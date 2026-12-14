@@ -346,6 +346,7 @@
       bd_plan_in_use: "That BD plan ID is already linked to another Dela AI plan.",
       locked_setting: "That setting can only be changed at setup.",
       bad_value: "That value is not allowed.",
+      model_not_in_list: "That model is not in the provider's list. Choose it on the \"AI models\" card, on the \"AI and files\" page.",
       not_a_draft: "That plan version is not a draft.",
       bad_plan: "That plan does not fit this workspace.",
       signed_out: "Your sign in ended. Refresh the page.",

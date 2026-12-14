@@ -2,6 +2,14 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-14): step 130, choose the AI models in the admin area (OpenAI and Claude, main and secondary)
+Brief docs/briefs/step-130-ai-model-choice.md.
+- Done: the owner's card "AI models" (admin area, "AI and files"), the model lists that refresh daily, main and secondary AI, every AI job on Lawfecta's key following the main AI, "Test this model", the 7-day table of which model answered.
+- Testing: Stacey's check file docs/tests/step-130-ai-models-chatgpt-prompt.md (owner login). It moves Dela AI to Claude for about ten minutes and puts it back.
+- Waiting on Stacey: ANTHROPIC_API_KEY in Supabase secrets if the card says it is missing; her choice of main AI and models; her word that the "up to 30 days" sentence fits Lawfecta's Anthropic account; OpenAI's prices for the cost report (Settings, "AI provider prices").
+- Needs real use: PILOT_CHECKS 130-1 to 130-3.
+- Next possible steps (brief first): a cheaper second model for the small background checks; OpenAI's "o" reasoning models in the dropdown; a line in the daily health check when the chosen model is no longer offered.
+
 ## Newest (2026-12-14): step 129, freelancer Profile page in tabs (switch profile_tabs)
 Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and reviews are tabs next to "Meeting schedule"; "Profile documents" is the last item of the left menu. Release for admin testing (switch on "Lawfecta Team only"). Waiting on Stacey: the check file docs/tests/step-129-profile-tabs-chatgpt-prompt.md, then the switch to "Everyone" and, at the same moment, help wave 70 (migration 0545) applied by Claude. Needs real use: PILOT_CHECKS 129-1 and 129-2.
 
