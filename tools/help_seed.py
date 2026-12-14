@@ -40,7 +40,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "41": ROOT / "supabase" / "migrations" / "0381_help_step_122d.sql",
          # Wave 42 adds no article: pictures and several-part drafts in the chat beside a document, and optional menu paths (step 125)
          "42": ROOT / "supabase" / "migrations" / "0411_help_step125.sql",
-         "45": ROOT / "supabase" / "migrations" / "0396_help_promotion_editor.sql"}
+         "45": ROOT / "supabase" / "migrations" / "0396_help_promotion_editor.sql",
+         # Wave 47: the swimlane chart editor on Workflow documents (step 126); 45 is step 112b, 46 is step 124 (held)
+         "47": ROOT / "supabase" / "migrations" / "0391_help_swimlane_chart.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
