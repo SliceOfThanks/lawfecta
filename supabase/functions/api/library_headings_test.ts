@@ -42,8 +42,11 @@ let own = { token: "", id: "" }, ed = { token: "", id: "" }, vw = { token: "", i
 let saved: Record<string, string> = {};
 let p1 = "", p2 = "", p3 = "", px = "", h1 = "", h2 = "";
 Deno.test("setup", async () => {
-  saved = Object.fromEntries((await pool.query("select key, state from feature_switches where key in ('playbook_library', 'library_areas', 'library_headings')")).rows.map((r: any) => [r.key, r.state]));
+  saved = Object.fromEntries((await pool.query("select key, state from feature_switches where key in ('playbook_library', 'library_areas', 'library_headings', 'playbook_container')")).rows.map((r: any) => [r.key, r.state]));
   await pool.query("update feature_switches set state = 'everyone' where key = 'playbook_library'");
+  // Step 127 as it is with step 131's playbook_container off (one heading per document), whatever the switch was
+  // (AI review of step 131); teardown puts it back
+  await pool.query("update feature_switches set state = 'off' where key = 'playbook_container'");
   [own, ed, vw, other] = [await member(1), await member(2), await member(3), await member(4)];
   org = (await call("GET", "/library", own.token)).body.org_id;
   otherOrg = (await call("GET", "/library", other.token)).body.org_id;

@@ -27,7 +27,7 @@ do $$
 declare
   own uuid; ed uuid; vw uuid; other uuid; fl uuid; org uuid; org2 uuid; r jsonb; t1 timestamptz; t2 timestamptz;
   h1 uuid; h2 uuid; h3 uuid; hx uuid; p1 uuid; p2 uuid; p3 uuid; pj uuid; pjx uuid; sop uuid; wf uuid; pol uuid; ck uuid; ck2 uuid; ckd uuid; ock uuid;
-  g1 uuid; g2 uuid; g3 uuid; a1 uuid; a2 uuid; v_max int; v_run uuid; n int; v_items jsonb;
+  g1 uuid; g2 uuid; g3 uuid; a1 uuid; a2 uuid; v_max int; v_run uuid; n int; v_items jsonb; v_hm jsonb; v_r jsonb;
 begin
   begin
     perform t_ok((select state from feature_switches where key = 'playbook_container') = 'off', 'the switch starts off');
@@ -89,6 +89,18 @@ begin
     perform t_ok((r->>'changed')::boolean, 'switch on: a step added that is under another heading: ' || r::text);
     perform t_ok((select count(*) from library_heading_items where playbook_id = p2) = 2, 'it stays under the other heading too');
     perform t_ok(r->'headings'->0->'items' = jsonb_build_array(p1, p2) and r->'headings'->1->'items' = jsonb_build_array(p2, p3), 'each playbook keeps its own order');
+    -- Review fix: a heading limit that is not a whole number refuses with settings_missing, never a database error
+    v_hm := (select value from settings where key = 'library.heading_max_steps');
+    perform t_ok(dela_lib_heading_max() = (v_hm #>> '{}')::int, 'the heading limit is read from Settings');
+    update settings set value = '"50 documents"' where key = 'library.heading_max_steps';
+    v_r := dela_lib_heading_items_set(ed, 'attorney', org, h1, array[p2, p1], (select updated_at from library_headings where id = h1));
+    perform t_ok(v_r->>'reason' = 'settings_missing' and v_r->>'setting' = 'library.heading_max_steps', 'a limit typed as words: settings_missing: ' || v_r::text);
+    update settings set value = '0' where key = 'library.heading_max_steps';
+    perform t_ok(dela_lib_heading_items_set(ed, 'attorney', org, h1, array[p2, p1], (select updated_at from library_headings where id = h1))->>'reason' = 'settings_missing', 'a limit of 0 is missing too');
+    delete from settings where key = 'library.heading_max_steps';
+    perform t_ok(dela_lib_heading_items_set(ed, 'attorney', org, h1, array[p2, p1], (select updated_at from library_headings where id = h1))->>'reason' = 'settings_missing', 'a missing limit');
+    insert into settings (key, value, label, section, unit, status, source, note) values ('library.heading_max_steps', v_hm, 'Most documents under one Library heading', 'Library', 'documents', 'O', 'test', 'test');
+    perform t_ok((select array_agg(playbook_id order by position) from library_heading_items where heading_id = h1) = array[p1, p2], 'nothing was saved');
     perform t_ok(dela_lib_heading_items_set(ed, 'attorney', org, h1, array[p1, p2, p2], (select updated_at from library_headings where id = h1))->>'reason' = 'bad_request',
       'the same document twice in one playbook is refused');
     perform t_ok(dela_lib_heading_items_set(ed, 'attorney', org, h1, array[p1, pjx], (select updated_at from library_headings where id = h1))->>'reason' = 'not_found',
@@ -138,6 +150,19 @@ begin
     perform t_ok((r->>'changed')::boolean and (select guidance->>'principles' from library_headings where id = h3) = 'Be fair', 'a new playbook with guidance');
     r := dela_lib_container_save(ed, 'attorney', org, null, 'Billing disputes', 'How we settle a bill', 'client_intake', '{"principles":"Be fair"}', 'Billing Lead', null, 'pc-h3');
     perform t_ok(not (r->>'changed')::boolean and (r->>'id')::uuid = h3 and (select count(*) from library_headings where org_id = org and title = 'Billing disputes') = 1, 'a double click makes it once');
+    -- Review fix: "Save details" with a new area saves it (it was thrown away), checked like a new playbook's area
+    r := dela_lib_container_save(ed, 'attorney', org, h3, 'Billing disputes', 'How we settle a bill', 'billing', null, null, (select updated_at from library_headings where id = h3), null);
+    perform t_ok((r->>'changed')::boolean and r->'heading'->>'area_key' = 'billing' and (select area_key from library_headings where id = h3) = 'billing', 'an area change is saved: ' || r::text);
+    perform t_ok((select detail->'changed' from audit_log where action = 'library_heading_saved' and object_id = h3::text order by id desc limit 1) = '["area_key"]'::jsonb, 'and counted as a change');
+    r := dela_lib_container_save(ed, 'attorney', org, h3, 'Billing disputes', 'How we settle a bill', null, null, null, (select updated_at from library_headings where id = h3), null);
+    perform t_ok(not (r->>'changed')::boolean and (select area_key from library_headings where id = h3) = 'billing', 'no area sent keeps the area');
+    insert into library_org_areas (org_id, area_key, enabled) values (org, 'marketing', false);
+    r := dela_lib_container_save(ed, 'attorney', org, h3, 'Billing disputes', 'How we settle a bill', 'marketing', null, null, (select updated_at from library_headings where id = h3), null);
+    perform t_ok(r->>'reason' = 'area_not_enabled' and (select area_key from library_headings where id = h3) = 'billing', 'an area turned off for the firm is refused: ' || r::text);
+    r := dela_lib_container_save(ed, 'attorney', org, h3, 'Billing disputes', 'How we settle a bill', '', null, null, (select updated_at from library_headings where id = h3), null);
+    perform t_ok((r->>'changed')::boolean and (select area_key from library_headings where id = h3) is null, 'an empty area clears it');
+    -- Review fix: the copied text of "Move into a playbook" can be the cleaned text the api sends, for the version read only
+    perform t_ok(dela_lib_heading_guidance_from(ed, 'attorney', org, h3, pj, 'gf-clean', '{"principles":["x"]}', 2)->>'reason' = 'stale', 'another version than the one read: stale');
     perform t_ok(dela_lib_heading_one(vw, 'attorney', org, h1)->'guidance'->>'escalation' = 'Call the partner', 'a reader sees the guidance');
     -- A freelancer never sees a firm's guidance
     perform t_ok(dela_lib_headings(fl, 'freelancer', org) = '[]'::jsonb and dela_lib_heading_one(fl, 'freelancer', org, h1) is null, 'a freelancer never sees the playbook or its guidance');

@@ -496,6 +496,7 @@
       busy: "Dela AI is already suggesting milestones for this checklist, from another tab or window. Wait a moment, then reload the page. No Dela AI action was used for this click.",
       checklist_items_needed: "Add at least one item.",
       checklist_settings_missing: "A checklist setting is missing in Settings, so this cannot be done yet. The Lawfecta Team has to fix it.",
+      settings_missing: "A Dela AI setting is missing in Settings, so this cannot be done yet. Nothing was made or charged. The Lawfecta Team has to fix it.",
     };
     return map[code] || "That did not work (" + code + ").";
   };

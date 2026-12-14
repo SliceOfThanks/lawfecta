@@ -59,11 +59,14 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
 (async () => {
   const browser = await chromium.launch();
   let s, p, t;
-  const KEYS = "('new_layout', 'ask_dela_workspace', 'dela_workspace_v2', 'library_areas', 'library_headings', 'document_standard', 'playbook_library', 'profiles', 'approved_view', 'library_workspace', 'file_uploads')";
+  const KEYS = "('new_layout', 'ask_dela_workspace', 'dela_workspace_v2', 'library_areas', 'library_headings', 'document_standard', 'playbook_library', 'profiles', 'approved_view', 'library_workspace', 'file_uploads', 'playbook_container')";
   const before = await sql(`select key, state from feature_switches where key in ${KEYS}`);
   try {
     await sql("update feature_switches set state = 'everyone' where key in ('document_standard', 'playbook_library', 'profiles', 'approved_view', 'library_workspace', 'file_uploads', 'library_areas')");
     await sql("update feature_switches set state = 'off' where key = 'library_headings'");
+    // Step 127 as it is with step 131's playbook_container off (one heading per document), whatever the switch was
+    // (AI review of step 131); it is saved above and put back at the end
+    await sql("update feature_switches set state = 'off' where key = 'playbook_container'");
     for (const [bd, name] of [[ATT, "Hana Headings"], [ED, "Hugo Editor"], [RD, "Hedy Reader"]]) {
       await sql(`insert into people (bd_member_id, display_name, email) values (${bd}, '${name}', '${bd}@test.invalid') on conflict (bd_member_id) do nothing;
         select dela_ensure_side((select id from people where bd_member_id = ${bd}), 'attorney', 'att_free', 'staff_grant');

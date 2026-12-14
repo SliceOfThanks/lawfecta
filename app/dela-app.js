@@ -8073,6 +8073,10 @@
       function headSteps(H, live) { return H.items.filter(function (id) { return live[id]; }); }
       function headWhy(reason) { return pc ? pcWhy(reason) : L2_HEAD_WHY[reason] || D.errorText(reason); }
       function focusSel(sel) { setTimeout(function () { var el = main.querySelector(sel) || libEl.querySelector(sel); if (el) { try { el.focus({ preventScroll: false }); } catch (e) { el.focus(); } } }, 0); }
+      // Focus at once, then again as focusSel does. For a "Move" menu that opens on its handle: the browser runs a key
+      // press ahead of a timer, so an Escape pressed right after the menu shows reached the page before the focus moved
+      // into the menu, and the menu stayed open (step 131 browser test on GitHub)
+      function focusNow(sel) { var el = main.querySelector(sel) || libEl.querySelector(sel); if (el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } } focusSel(sel); }
       function shownSel() { return ar.order.filter(function (id) { return ar.sel[id]; }); }
       // Every heading change ends here: the server's headings replace the page's, then the list is drawn again
       function headDone(r, msg, focus, onOk) {
@@ -8476,7 +8480,7 @@
         var open = editors && ar.menu === key;
         if (editors) {
           var g = grip(p, "lib2-grip", "Move " + p.title, ["data-id", p.id], function () { ar.drag = { kind: "pb", id: p.id, from: H ? H.id : null }; }, open, function () {
-            ar.menu = open ? null : key; content(); focusSel(open ? pcGrip(p.id, H && H.id) : "#lib2-move-" + key + " button");
+            ar.menu = open ? null : key; content(); focusNow(open ? pcGrip(p.id, H && H.id) : "#lib2-move-" + key + " button");
           });
           g.setAttribute("data-in", H ? H.id : "");
           pre.push(g);
@@ -8668,7 +8672,7 @@
           var pre = [], open = editors && ar.pcMenu === p.id;
           if (editors) {
             var g = grip(p, "lib2-grip", "Move " + p.title, ["data-id", p.id], function () { ar.drag = { kind: "pb", id: p.id, from: H.id, page: true }; }, open, function () {
-              ar.pcMenu = open ? null : p.id; content(); focusSel(open ? gsel(p.id) : "#lib2-pmove-" + p.id + " button");
+              ar.pcMenu = open ? null : p.id; content(); focusNow(open ? gsel(p.id) : "#lib2-pmove-" + p.id + " button");
             });
             g.setAttribute("data-in", H.id);
             pre.push(g);
@@ -9309,7 +9313,8 @@
           if (list && Array.isArray(r.headings)) list.headings = r.headings;
           else if (r.heading && list && Array.isArray(list.headings)) list.headings = list.headings.map(function (x) { return x.id === r.heading.id ? r.heading : x; });
           gf.done = { id: H2.id || gf.pick, title: H2.title || (target && target.title) || "the playbook" };
-          repaint("#pc-move-ask-q", "Added to \"" + gf.done.title + "\" under \"How we handle it\".");
+          // Sensitive data the server left out of the copied text (the usual notice), said with the result
+          repaint("#pc-move-ask-q", "Added to \"" + gf.done.title + "\" under \"How we handle it\"." + ((r.notices || []).length ? " " + r.notices.join(" ") : ""));
         }).catch(function (e) { gf.busy = false; gf.err = pcWhy(e && e.message); repaint("#pc-move-err"); });
       } }, gf.busy ? "Moving..." : "Move into a playbook")));
     }

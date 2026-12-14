@@ -62,3 +62,18 @@ export function milestonesErrorText(code: MilestonesError): string {
     default: return "Dela AI could not group the checklist items into milestones this time, so no milestones were added.";
   }
 }
+
+// Every text inside a document's saved body (lists and objects included) through a cleaning function, for "Move into
+// a playbook" (AI review of step 131): an older judgment document may hold sensitive data, and its text must never
+// reach the playbook's "How we handle it" with it. removed says whether anything was taken out.
+export function scrubDeep(v: unknown, fn: (t: string) => { text: string; removed: boolean }): { value: unknown; removed: boolean } {
+  let removed = false;
+  const walk = (x: unknown): unknown => {
+    if (typeof x === "string") { const c = fn(x); if (c.removed) removed = true; return c.text; }
+    if (Array.isArray(x)) return x.map(walk);
+    if (x && typeof x === "object") return Object.fromEntries(Object.entries(x as Record<string, unknown>).map(([k, y]) => [k, walk(y)]));
+    return x;
+  };
+  const value = walk(v);
+  return { value, removed };
+}

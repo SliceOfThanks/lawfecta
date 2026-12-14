@@ -15,6 +15,9 @@ declare
 begin
   begin
     perform t_ok((select state from feature_switches where key = 'library_headings') = 'off', 'the switch starts off');
+    -- Step 127 as it is with step 131's playbook_container off (one heading per document), whatever the switch was
+    -- (AI review of step 131); the block is rolled back at the end, so the switch is as it was found
+    update feature_switches set state = 'off' where key = 'playbook_container';
     perform t_ok((dela_setting('library.heading_max_steps') #>> '{}')::int = 50, 'the most steps under a heading is a setting');
 
     insert into people (bd_member_id, display_name) values (1120901, 'Hana Admin') returning id into own;
