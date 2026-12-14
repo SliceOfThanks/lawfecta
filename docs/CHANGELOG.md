@@ -25,7 +25,7 @@ Entries start below this line.
 
 ## 2026-12-13 · Version step 126 · Swimlane charts on Workflow documents: Dela AI draws them, you change them by chat or by hand
 For: attorneys
-Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+Where: Live (www.lawfecta.co), released 2026-12-14 as commit 48e5ca4a, for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
 
 Summary: Every Workflow document in your Library has a "Swimlane chart" section. Until now you could only attach a picture drawn in another program. Now Dela AI draws the chart from your workflow in under a minute. You change it by chatting with Dela AI or by dragging boxes on the page. The chart saves with the document, folds away when you do not need it, and shows in every export.
 
@@ -49,7 +49,7 @@ Things to know:
 
 Help Center: "Draw and change a swimlane chart" (Dela AI's Help Center, Library, shown once the feature is on for you)
 
-## 2026-12-13 · Version step 125 (commit TBD) · Ask Dela AI beside a document: several changes in one draft, pictures, and optional menu paths
+## 2026-12-14 · Version step 125 (23ec8a53) · Ask Dela AI beside a document: several changes in one draft, pictures, and optional menu paths
 For: attorneys
 Where: Live (www.lawfecta.co), for every attorney
 
