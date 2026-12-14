@@ -23,7 +23,7 @@ Clear services and prices bring matches and invitations that fit you.
 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile) and click the **Services** tab in the row of tabs at the top of the page, to the right of **Matching & verification** (and of **Meeting schedule**, when you have it). The card **Your services** is in that tab.
 2. Click **Add a service** under the list. Fill in **Service**, **For whom** and the price range: type the prices in the boxes after **From $** and **to $**, then choose **per job** or **per hour**.
 3. Remove a service with **Remove**, at the end of its price line.
-4. Click **Save services** under the list. It saves your whole profile, including any other unsaved changes, and every save updates your public profile.
+4. Click **Save services and update my directory listing** under the list (it reads **Save services** when your directory listing is updated from your other workspace). It saves your whole profile, including any other unsaved changes, and updates your public directory listing. Until you save, "Unsaved changes" shows next to the button.
 
 ## The goal
 Three to five clear services with honest price ranges.

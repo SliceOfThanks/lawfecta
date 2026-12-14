@@ -5,7 +5,7 @@ Run this check alone. While it runs, nobody else uses www.lawfecta.co with the o
 Login (I log in for you; ask me when the group starts):
 - the owner: stacey@lawfecta.com (it has an Attorney workspace and a Freelancer workspace; the whole check uses this one account)
 
-What was prepared: nothing. The new layout is on for the Lawfecta Team only, so only the owner account sees it. This check saves nothing new: step 10 adds a service and removes it again before anything is saved, and step 11 saves the profile with no change.
+What was prepared: nothing. The new layout is on for the Lawfecta Team only, so only the owner account sees it. This check changes nothing in the profile: step 10 adds a service and removes it again before anything is saved. Step 11 saves the owner's freelancer profile once with no change, which also sends the same profile to the owner's directory listing again.
 
 Made-up details for this check (never type anything else): the service name "Test service, please remove".
 
@@ -62,20 +62,24 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 
 8. Find: the row of tabs near the top of the page.
    Do: click "Services".
-   Expect: a card titled "Your services". Under the title: "Attorneys see your services and prices on your profile and in the Services directory." Then the heading "Services", a grey line "What you do, for whom, and your usual price. Prices are a guide; each job is agreed in its proposal.", your services if you have any, the button "Add a service", the dark red button "Save services", and under it the grey line "Saves your whole profile, including any other unsaved changes." Write down how many services are listed.
+   Expect: a card titled "Your services". Under the title: "Attorneys see your services and prices on your profile and in the Services directory." Then the heading "Services", a grey line "What you do, for whom, and your usual price. Prices are a guide; each job is agreed in its proposal.", your services if you have any, the button "Add a service", and the dark red button "Save services and update my directory listing" (or just "Save services"). Under it is a grey line that starts "Saves your whole profile, including any other unsaved changes". Write down the button's exact words. Write down how many services are listed.
 
 9. Do: click "Add a service".
    Expect: a new box appears at the end of the list with the boxes "Service" and "For whom", then "From $", a box, "to $", a box, a choice that reads "per job", and a red "Remove" button.
    Do: in the new box's "Service" box, type exactly: Test service, please remove
 
 10. Unsaved changes are kept between tabs, and removing works.
-    Do: click the tab "Public profile", wait 2 seconds, then click the tab "Services" again.
+    Expect: next to the dark red button at the bottom of the "Your services" card, the grey words "Unsaved changes" show.
+    Do: click the tab "Public profile", wait 2 seconds.
+    Expect: at the bottom of the middle card, next to "Save and update my directory listing", the grey words "Unsaved changes" show. Do not click Save.
+    Do: click the tab "Services" again.
     Expect: the box with "Test service, please remove" is still there.
     Do: click the red "Remove" button in that box.
     Expect: the box disappears, and the list has the same number of services you wrote down in step 8. Nothing was saved.
 
-11. Do: click "Save services" (nothing is changed now).
-    Expect: within 10 seconds a message at the bottom of the screen says "Profile saved". The page shows the "Services" tab again, with the same services as in step 8, and no "Test service, please remove".
+11. Do: click the dark red button you wrote down in step 8 ("Save services and update my directory listing" or "Save services"). Nothing is changed now.
+    If a browser pop-up opens that says "This may include client information", click "Cancel", write FAIL for this step with the pop-up's words, and go on to step 12.
+    Expect: within 10 seconds a message at the bottom of the screen says "Profile saved". The words "Unsaved changes" are gone. The page shows the "Services" tab again, with the same services as in step 8, and no "Test service, please remove".
 
 12. Do: click the tab "Articles".
     Expect: a card titled "Your articles". It starts "Write community articles" and has the outlined button "See my articles on my profile". It also has one of these: the dark red button "Write an article", or the dark red button "Write an article on the Lawfecta website", or a line that starts "Writing community articles on the Lawfecta website comes with the" with "Upgrade on the Lawfecta website". Write down which. Do not click the dark red button.

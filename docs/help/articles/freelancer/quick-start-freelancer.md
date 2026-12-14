@@ -21,7 +21,7 @@ A short path through Dela AI for a new freelancer. When all five are done you ar
 Attorneys only see match-ready freelancers. These steps get you in front of them.
 
 ## How to use it
-1. **Complete your profile.** Open **Profile** and fill in the required items: headline, summary, services with prices, experience, software, time zone and hours. Dela AI can draft them from a few lines, your LinkedIn About or a resume. Services with prices have their own **Services** tab in the row of tabs at the top of the page, with the **Save services** button.
+1. **Complete your profile.** Open **Profile** and fill in the required items: headline, summary, services with prices, experience, software, time zone and hours. Dela AI can draft them from a few lines, your LinkedIn About or a resume. Services with prices have their own **Services** tab in the row of tabs at the top of the page, with its own Save button, **Save services and update my directory listing**.
 ![Your Profile](shot:quick-start-freelancer/1.png)
 2. **Pass the LinkedIn check.** Add your LinkedIn address. The Lawfecta Team checks the name matches.
 3. **Confirm availability.** Say you are available. You confirm again every {num:profile.availability_reconfirm_days} days to stay in matches.

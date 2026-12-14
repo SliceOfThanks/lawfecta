@@ -633,7 +633,7 @@ A short path through Dela AI for a new freelancer. When all five are done you ar
 Attorneys only see match-ready freelancers. These steps get you in front of them.
 
 ## How to use it
-1. **Complete your profile.** Open **Profile** and fill in the required items: headline, summary, services with prices, experience, software, time zone and hours. Dela AI can draft them from a few lines, your LinkedIn About or a resume. Services with prices have their own **Services** tab in the row of tabs at the top of the page, with the **Save services** button.
+1. **Complete your profile.** Open **Profile** and fill in the required items: headline, summary, services with prices, experience, software, time zone and hours. Dela AI can draft them from a few lines, your LinkedIn About or a resume. Services with prices have their own **Services** tab in the row of tabs at the top of the page, with its own Save button, **Save services and update my directory listing**.
 ![Your Profile](shot:quick-start-freelancer/1.png)
 2. **Pass the LinkedIn check.** Add your LinkedIn address. The Lawfecta Team checks the name matches.
 3. **Confirm availability.** Say you are available. You confirm again every {num:profile.availability_reconfirm_days} days to stay in matches.
@@ -675,7 +675,7 @@ A short path through Dela AI for a new freelancer. When all five are done you ar
 Attorneys only see match-ready freelancers. These steps get you in front of them.
 
 ## How to use it
-1. **Complete your profile.** Open **Profile** and fill in the required items: headline, summary, services with prices, experience, software, time zone and hours. Dela AI can draft them from a few lines, your LinkedIn About or a resume. Services with prices have their own **Services** tab in the row of tabs at the top of the page, with the **Save services** button.
+1. **Complete your profile.** Open **Profile** and fill in the required items: headline, summary, services with prices, experience, software, time zone and hours. Dela AI can draft them from a few lines, your LinkedIn About or a resume. Services with prices have their own **Services** tab in the row of tabs at the top of the page, with its own Save button, **Save services and update my directory listing**.
 ![Your Profile](shot:quick-start-freelancer/1.png)
 2. **Pass the LinkedIn check.** Add your LinkedIn address. The Lawfecta Team checks the name matches.
 3. **Confirm availability.** Say you are available. You confirm again every {num:profile.availability_reconfirm_days} days to stay in matches.
@@ -719,7 +719,7 @@ Clear services and prices bring matches and invitations that fit you.
 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile) and click the **Services** tab in the row of tabs at the top of the page, to the right of **Matching & verification** (and of **Meeting schedule**, when you have it). The card **Your services** is in that tab.
 2. Click **Add a service** under the list. Fill in **Service**, **For whom** and the price range: type the prices in the boxes after **From $** and **to $**, then choose **per job** or **per hour**.
 3. Remove a service with **Remove**, at the end of its price line.
-4. Click **Save services** under the list. It saves your whole profile, including any other unsaved changes, and every save updates your public profile.
+4. Click **Save services and update my directory listing** under the list (it reads **Save services** when your directory listing is updated from your other workspace). It saves your whole profile, including any other unsaved changes, and updates your public directory listing. Until you save, "Unsaved changes" shows next to the button.
 
 ## The goal
 Three to five clear services with honest price ranges.
@@ -754,7 +754,7 @@ Clear services and prices bring matches and invitations that fit you.
 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile) and click the **Services** tab in the row of tabs at the top of the page, to the right of **Matching & verification** (and of **Meeting schedule**, when you have it). The card **Your services** is in that tab.
 2. Click **Add a service** under the list. Fill in **Service**, **For whom** and the price range: type the prices in the boxes after **From $** and **to $**, then choose **per job** or **per hour**.
 3. Remove a service with **Remove**, at the end of its price line.
-4. Click **Save services** under the list. It saves your whole profile, including any other unsaved changes, and every save updates your public profile.
+4. Click **Save services and update my directory listing** under the list (it reads **Save services** when your directory listing is updated from your other workspace). It saves your whole profile, including any other unsaved changes, and updates your public directory listing. Until you save, "Unsaved changes" shows next to the button.
 
 ## The goal
 Three to five clear services with honest price ranges.
@@ -920,7 +920,7 @@ A clear profile wins invitations and proposals before you say a word.
 ## How to use it
 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile). On the **Public profile** tab, use **Profile sections** on the left to move between sections. The last one, **Profile documents**, is right under **Contact details (optional)**.
 2. Edit a section, then click **Save and update my directory listing** under the form. Profile documents save on their own when you upload them or change who sees them, so that section has no Save button.
-3. For your services and prices, click the **Services** tab at the top and use **Save services** there. For articles, promotions and reviews, click the **Articles**, **Promotions** or **Reviews** tab.
+3. For your services and prices, click the **Services** tab at the top and use **Save services and update my directory listing** there. For articles, promotions and reviews, click the **Articles**, **Promotions** or **Reviews** tab.
 4. Click **Preview profile** to see it exactly as attorneys do.
 5. The card **Visibility & publishing** shows whether attorneys can see you now.
 
@@ -957,7 +957,7 @@ A clear profile wins invitations and proposals before you say a word.
 ## How to use it
 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile). On the **Public profile** tab, use **Profile sections** on the left to move between sections. The last one, **Profile documents**, is right under **Contact details (optional)**.
 2. Edit a section, then click **Save and update my directory listing** under the form. Profile documents save on their own when you upload them or change who sees them, so that section has no Save button.
-3. For your services and prices, click the **Services** tab at the top and use **Save services** there. For articles, promotions and reviews, click the **Articles**, **Promotions** or **Reviews** tab.
+3. For your services and prices, click the **Services** tab at the top and use **Save services and update my directory listing** there. For articles, promotions and reviews, click the **Articles**, **Promotions** or **Reviews** tab.
 4. Click **Preview profile** to see it exactly as attorneys do.
 5. The card **Visibility & publishing** shows whether attorneys can see you now.
 

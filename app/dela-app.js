@@ -5588,19 +5588,22 @@
       if (docSec) { var dc = section(docsCard(), "sec-docs"); dc.className = "pf-docs"; var dh = dc.querySelector("h2"); if (dh) dh.remove(); docSec.appendChild(dc); }
       if (form.pfSvc) {
         var svcMsg = h("p", { role: "status", class: "small", id: "pf-svc-msg" });
-        var svcSave = h("button", { class: "blue", type: "button", id: "pf-svc-save" }, "Save services");
+        var svcSave = h("button", { class: "blue", type: "button", id: "pf-svc-save" }, form.pfToListing ? "Save services and update my directory listing" : "Save services");
         svcSave.addEventListener("click", function () { form.pfSave(false, svcSave, svcMsg); });
         panels.services.appendChild(section(h("div", { class: "card" }, h("h2", { text: "Your services" }),
           h("p", { class: "muted", style: "margin-top:0", text: "Attorneys see your services and prices on your profile and in the Services directory." }), form.pfSvc,
-          h("div", { class: "row", style: "margin-top:12px;gap:12px;flex-wrap:wrap;align-items:center" }, svcSave),
-          h("p", { class: "small muted", style: "margin:6px 0 0", text: "Saves your whole profile, including any other unsaved changes." }), svcMsg), "pf-svc"));
+          h("div", { class: "row", style: "margin-top:12px;gap:12px;flex-wrap:wrap;align-items:center" }, svcSave, form.pfUnsavedSvc),
+          h("p", { class: "small muted", style: "margin:6px 0 0", text: form.pfToListing ? "Saves your whole profile, including any other unsaved changes, and updates your directory listing." : "Saves your whole profile, including any other unsaved changes." }), svcMsg), "pf-svc"));
       }
       var pp = r.prepared_posts, ppA = pp && (pp.articles || []).length && panels.articles, ppP = pp && (pp.promotions || []).length && panels.promotions;
-      if (ppA) panels.articles.appendChild(section(preparedPostsCard({ articles: pp.articles }, r.prepared_posts_write), "sec-prepared-articles"));
-      if (ppP) panels.promotions.appendChild(section(preparedPostsCard({ promotions: pp.promotions }, r.prepared_posts_write), "sec-prepared-promotions"));
       // A prepared item whose tab is off stays on the public profile, as before
       var ppRest = pp ? { articles: ppA ? [] : pp.articles || [], promotions: ppP ? [] : pp.promotions || [] } : null;
-      if (ppRest && (ppRest.articles.length || ppRest.promotions.length)) panels["public"].appendChild(section(preparedPostsCard(ppRest, r.prepared_posts_write), "sec-prepared"));
+      var restOn = !!(ppRest && (ppRest.articles.length || ppRest.promotions.length));
+      var homes = [ppA ? "Articles" : "", ppP ? "Promotions" : "", restOn ? "Public profile" : ""].filter(Boolean);
+      var other = function (me1) { var o = homes.filter(function (x) { return x !== me1; }); return o.length ? o.join(" and ") : ""; };
+      if (ppA) panels.articles.appendChild(section(preparedPostsCard({ articles: pp.articles }, r.prepared_posts_write, other("Articles")), "sec-prepared-articles"));
+      if (ppP) panels.promotions.appendChild(section(preparedPostsCard({ promotions: pp.promotions }, r.prepared_posts_write, other("Promotions")), "sec-prepared-promotions"));
+      if (restOn) panels["public"].appendChild(section(preparedPostsCard(ppRest, r.prepared_posts_write, other("Public profile")), "sec-prepared"));
       if (r.articles_on) panels.articles.appendChild(section(articlesEditCard(r), "sec-articles"));
       if (r.promotions_on) panels.promotions.appendChild(section(promotionsEditCard(r), "sec-promotions"));
     }
@@ -6127,7 +6130,15 @@
     markDirty();
     card.appendChild(msg);
     // Which section shows. With "all" every section is on the page at once (the automated tests of the older steps use it).
-    wrap.pfSecs = SEC; wrap.pfDir = dirBox; wrap.pfSyncOn = !!r.sync_on;
+    wrap.pfSecs = SEC; wrap.pfDir = dirBox; wrap.pfSyncOn = !!r.sync_on; wrap.pfToListing = toListing;
+    // Step 129: the services editor sits in its own tab, outside this card; its edits show "Unsaved changes" in both places
+    if (wrap.pfSvc) {
+      var unsavedSvc = h("span", { class: "small muted", id: "pf-unsaved-svc", role: "status" });
+      var markBoth = function () { markDirty(); unsavedSvc.textContent = prof.dirty ? "Unsaved changes" : ""; };
+      ["input", "change"].forEach(function (ev) { wrap.pfSvc.addEventListener(ev, markBoth); wrap.addEventListener(ev, markBoth); });
+      wrap.pfSvc.addEventListener("click", function () { setTimeout(markBoth, 0); });
+      wrap.pfUnsavedSvc = unsavedSvc; markBoth();
+    }
     wrap.pfShow = function (key, all) {
       if (!secs[key]) key = SEC[0][0];
       SEC.forEach(function (s) { secs[s[0]].style.display = all || s[0] === key ? "" : "none"; });
@@ -6236,7 +6247,7 @@
 
   // Step 101: promotions and articles the Lawfecta Team prepared when this member's listing was claimed. They go on the
   // website listing (DELA does not post there), so each has its text ready to copy and the link to the website.
-  function preparedPostsCard(pp, writePath) {
+  function preparedPostsCard(pp, writePath, otherTab) {
     var card = h("div", { class: "card" }, h("h2", { text: "Prepared for your listing" }),
       h("p", { class: "small muted", text: "The Lawfecta Team prepared these from your public listing. Change anything you like, then add them to your listing on the Lawfecta website. Attorneys see them on your profile once they are on your listing." }));
     var item = function (kind, title, text, extra) {
@@ -6246,7 +6257,9 @@
     };
     (pp.promotions || []).forEach(function (p) { card.appendChild(item("Promotion", p.title, p.text || "", [p.code ? "Code: " + p.code : "", p.ends ? "Ends " + D.date(p.ends) : ""].filter(Boolean).join(" | "))); });
     (pp.articles || []).forEach(function (a) { card.appendChild(item("Article", a.title, a.text || "", "")); });
-    var done = h("button", { class: "ghost small", type: "button", id: "prepared-done" }, "I have added these");
+    // Step 129: with the items split over the Articles and Promotions tabs, the one button clears both halves, and says so
+    var done = h("button", { class: "ghost small", type: "button", id: "prepared-done" }, otherTab ? "I have added all of these" : "I have added these");
+    if (otherTab) card.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "\"I have added all of these\" also clears what was prepared for you in the " + otherTab + " tab." }));
     done.addEventListener("click", function () { done.disabled = true; api.post("/profile/prepared/done", {}).then(function () { prof.data = null; draw(); }).catch(function (e) { done.disabled = false; D.toast(app, D.errorText(e.message), true); }); });
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, writePath ? h("a", { class: "btn small blue", href: writePath, target: "_blank", rel: "noopener" }, "Open my listing on the Lawfecta website") : null, done));
     return card;

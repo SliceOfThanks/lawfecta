@@ -22,7 +22,7 @@ A clear profile wins invitations and proposals before you say a word.
 ## How to use it
 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile). On the **Public profile** tab, use **Profile sections** on the left to move between sections. The last one, **Profile documents**, is right under **Contact details (optional)**.
 2. Edit a section, then click **Save and update my directory listing** under the form. Profile documents save on their own when you upload them or change who sees them, so that section has no Save button.
-3. For your services and prices, click the **Services** tab at the top and use **Save services** there. For articles, promotions and reviews, click the **Articles**, **Promotions** or **Reviews** tab.
+3. For your services and prices, click the **Services** tab at the top and use **Save services and update my directory listing** there. For articles, promotions and reviews, click the **Articles**, **Promotions** or **Reviews** tab.
 4. Click **Preview profile** to see it exactly as attorneys do.
 5. The card **Visibility & publishing** shows whether attorneys can see you now.
 
