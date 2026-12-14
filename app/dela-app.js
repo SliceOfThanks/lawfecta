@@ -5379,7 +5379,7 @@
         var a = prof.body.categories.filter(function (k) { return idx.byKey[k] && idx.byKey[k].top === top; });
         prof.body.categories = a.concat(prof.body.categories.filter(function (k) { return a.indexOf(k) < 0; }));
       }
-      function changed() { prof.dirty = true; sortMain(); draw(); if (typeof wrap.onCatsChange === "function") wrap.onCatsChange(); }
+      function changed() { prof.dirty = true; sortMain(); draw(); }
       function add(k) {
         if (picked(k)) return true;
         if (mine().length >= idx.max) { D.toast(app, "You can pick up to " + idx.max + " specialties and tasks. Remove one first.", true); return false; }
@@ -5392,7 +5392,7 @@
         return h("div", { class: "cat-step", id: id, role: "group", "aria-labelledby": id + "-h" }, head, hint ? h("p", { class: "small muted", text: hint }) : null);
       }
       function pill(c, on, onClick, label, extra) {
-        return h("button", { type: "button", class: "cat-pill" + (on ? " on" : "") + (extra || ""), "aria-pressed": String(on), onclick: onClick }, on ? "✓ " : "", label || c.name);
+        return h("button", { type: "button", class: "cat-pill" + (on ? " on" : "") + (extra || ""), "aria-pressed": String(on), onclick: onClick }, on ? h("span", { "aria-hidden": "true", text: "✓ " }) : "", label || c.name);
       }
       function draw() {
         D.clear(blocks);
@@ -5407,7 +5407,7 @@
             var under = mine().filter(function (k) { return idx.byKey[k].top === top; });
             if (top && under.length) { ask = c.key; draw(); var go = blocks.querySelector("#cat-switch-go"); if (go) go.focus(); return; }
             setTop(c.key);
-          } }, on ? "✓ " : "", c.name));
+          } }, on ? h("span", { "aria-hidden": "true", text: "✓ " }) : "", c.name));
         });
         b1.appendChild(radios);
         if (ask && idx.byKey[ask]) {
