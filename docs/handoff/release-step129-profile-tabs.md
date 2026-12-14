@@ -1,7 +1,7 @@
 # Release hand-off: the freelancer and agency Profile page in tabs, version step-129
 
 Written 2026-12-14. This document lists every change to make in the outside knowledge base
-(the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in DELA.
+(the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in Dela AI.
 It stands on its own. Every name, number and step below was checked against the released feature.
 Categories and sections are named exactly as the help articles in this project name them.
 
@@ -16,8 +16,8 @@ that same day, so all three say the same thing as the screen members see.
 - Version: step-129 (commit 1cd34495ea9a42e8b673851199f11f5d436316ca), released 2026-12-14, release record 39
 - Where: Live, Lawfecta (www.lawfecta.co), for admin testing only
 - For: freelancers and agency owners (agency members with a freelancer profile see the same page). The attorney Profile page is unchanged.
-- Switch: profile_tabs, set to "Lawfecta Team only". Its label on the admin Switches page is "Freelancer Profile page: Services, Articles, Promotions and Reviews tabs, Profile documents in the menu (step 129)". If the Switches page shows the same label ending in "(step 127)", it is the same switch: the step was renumbered from 127 to 129 before release.
-- In short: The Profile page has a row of tabs at the top: "Public profile", "Matching & verification", "Meeting schedule" (when meetings are on), "Services", "Articles" and "Promotions" (when the member's account has them) and "Reviews". The "Services" tab holds the card "Your services" with its own button "Save services and update my directory listing" (it reads "Save services" when the directory listing is updated from the member's other workspace); the button saves the whole profile and says so. On the "Public profile" tab the menu item "Services & skills" is now "Skills & tools", and "Profile documents" is the last menu item, right under "Contact details (optional)". Nothing is left at the bottom of the "Public profile" tab: articles, promotions and reviews moved to their tabs, and the team-prepared items in "Prepared for your listing" are split between the top of the "Articles" tab and the top of the "Promotions" tab.
+- Switch: profile_tabs, set to "Lawfecta Team only". Its row on the admin Switches page (https://www.lawfecta.co/dela-admin?tab=switches) is in the section "Accounts, profiles and plans" and reads "Freelancer Profile page: Services, Articles, Promotions and Reviews tabs, Profile documents in the menu", with profile_tabs under it. The row leaves out the "(step 129)" at the end of the stored label; only the message shown after the switch is changed gives the whole label.
+- In short: The Profile page has a row of tabs at the top: "Public profile", "Matching & verification", "Meeting schedule" (when meetings are on), "Services", "Articles" and "Promotions" (when articles and promotions are on for the member's account, on every plan) and "Reviews". The "Services" tab holds the card "Your services" with its own button "Save services and update my directory listing" (it reads "Save services" when the directory listing is updated from the member's other workspace); the button saves the whole profile and says so. On the "Public profile" tab the menu item "Services & skills" is now "Skills & tools", and "Profile documents" is the last menu item, right under "Contact details (optional)". Articles, promotions and reviews moved from the bottom of the "Public profile" tab to their own tabs, and the team-prepared items in "Prepared for your listing" are split between the top of the "Articles" tab and the top of the "Promotions" tab. A prepared item whose tab the member does not have stays at the bottom of the "Public profile" tab.
 - Page: Profile, https://www.lawfecta.co/dela?tab=profile
 
 ## 2. Summary of changes
@@ -33,11 +33,11 @@ None
 ## 4. Articles to revise
 
 How to read the placement lines below. "Category" and "Section" are the HelpCrunch names this project uses
-(tools/helpcrunch_export.py). "In Dela AI's Help Center" is the group the article shows under in DELA's own
+(tools/helpcrunch_export.py). "In Dela AI's Help Center" is the group the article shows under in Dela AI's own
 Help Center (Help page). Three articles (Claim your Lawfecta listing, Add a promotion to your profile,
 Dela AI helpers for freelancers) have no HelpCrunch section in this project yet: if they are already in the
 outside knowledge base, change them where they are; if they are not there, skip them, because they show in
-DELA's own Help Center.
+Dela AI's own Help Center.
 
 ### Freelancer quick start: your first week
 - Category: Freelancer FAQs
@@ -135,7 +135,7 @@ Steps added or removed: None
 
 ### Add a promotion to your profile
 - Category: Freelancer FAQs
-- Section: this project's HelpCrunch list (tools/helpcrunch_export.py) does not place this article in a section yet. Its step 112 hand-off placed it in "Profile and matching", after "Draft a community article with Dela AI". If it is already in the outside knowledge base, change it where it is.
+- Section: this project's HelpCrunch list (tools/helpcrunch_export.py) does not place this article in a section yet. Its step 112 hand-off placed it in the section now named "Dela AI: Profile and matching", after "Draft a community article with Dela AI". If it is already in the outside knowledge base, change it where it is.
 - In Dela AI's Help Center: For freelancers
 - File in this project: docs/help/articles/freelancer/add-a-promotion.md (https://github.com/SliceOfThanks/lawfecta/blob/claude/eloquent-dijkstra-aofxkv/docs/help/articles/freelancer/add-a-promotion.md)
 - Why: the card "Your promotions" moved from the bottom of the "Public profile" tab into its own "Promotions" tab. The article now says which "Promotions" tab is which: the one on your own Profile page (where you edit) and the one on your profile as attorneys see it.
@@ -151,14 +151,14 @@ Steps added or removed: None
 
 ### Dela AI helpers for freelancers
 - Category: Freelancer FAQs
-- Section: this project's HelpCrunch list (tools/helpcrunch_export.py) does not place this article in a section yet. If it is already in the outside knowledge base, change it where it is. If it is not there, skip it: it shows in DELA's own Help Center.
+- Section: this project's HelpCrunch list (tools/helpcrunch_export.py) does not place this article in a section yet. If it is already in the outside knowledge base, change it where it is. If it is not there, skip it: it shows in Dela AI's own Help Center.
 - In Dela AI's Help Center: For freelancers
 - File in this project: docs/help/articles/freelancer/dela-helpers-for-freelancers.md (https://github.com/SliceOfThanks/lawfecta/blob/claude/eloquent-dijkstra-aofxkv/docs/help/articles/freelancer/dela-helpers-for-freelancers.md)
 - Why: the article helper sits in the "Your articles" card, which moved into the "Articles" tab.
 
 | Where in the article | Old wording | New wording |
 | --- | --- | --- |
-| The list of helpers, under "For community articles" | - **✦ Draft an article with Dela AI** sits in the **Your articles** card on your profile. It drafts a title and an article from your topic and your own points. | - **✦ Draft an article with Dela AI** sits in the **Your articles** card in the **Articles** tab of your Profile page. It drafts a title and an article from your topic and your own points. |
+| What it is, under "For community articles" | - **✦ Draft an article with Dela AI** sits in the **Your articles** card on your profile. It drafts a title and an article from your topic and your own points. | - **✦ Draft an article with Dela AI** sits in the **Your articles** card in the **Articles** tab of your Profile page. It drafts a title and an article from your topic and your own points. |
 | How to use it, step 8 | 8. **An article.** Open **Profile** and scroll down to the **Your articles** card. Click **✦ Draft an article with Dela AI**, give a topic and at least two points of your own, and let Dela AI write. Use **Copy title** and **Copy article** to take the draft to the Lawfecta website. | 8. **An article.** Open **Profile** and click the **Articles** tab at the top of the page. The **Your articles** card is in that tab. Click **✦ Draft an article with Dela AI**, give a topic and at least two points of your own, and let Dela AI write. Use **Copy title** and **Copy article** to take the draft to the Lawfecta website. |
 
 Steps added or removed: None
@@ -178,7 +178,7 @@ Steps added or removed: None
 
 ### Claim your Lawfecta listing
 - Category: Platform Overview (it is for every member)
-- Section: this project's HelpCrunch list (tools/helpcrunch_export.py) does not place this article in a section yet. If it is already in the outside knowledge base, change it where it is. If it is not there, skip it: it shows in DELA's own Help Center.
+- Section: this project's HelpCrunch list (tools/helpcrunch_export.py) does not place this article in a section yet. If it is already in the outside knowledge base, change it where it is. If it is not there, skip it: it shows in Dela AI's own Help Center.
 - In Dela AI's Help Center: For every member
 - File in this project: docs/help/articles/everyone/claim-your-listing.md (https://github.com/SliceOfThanks/lawfecta/blob/claude/eloquent-dijkstra-aofxkv/docs/help/articles/everyone/claim-your-listing.md)
 - Why: the team-prepared articles and promotions in the card "Prepared for your listing" now wait at the top of the "Articles" and "Promotions" tabs. The article did not say where they were before; it now does.
@@ -206,10 +206,10 @@ No picture file changed in docs/images/help in this release. The other Profile p
 How to add them in HelpCrunch: follow exports/helpcrunch/HOW-TO-IMPORT.md.
 
 ## 8. Consistency check
-- [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (git diff 48e5ca4a916008042288fa1fab8a373c86601263: ten articles revised, none added, removed, moved or renamed, no picture file changed). The "revised:" lines in the articles' front matter are internal and are not listed.
+- [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (git diff 8baffcbae376f94f7c1ff8633c8dcc8cf3950c35 1cd34495ea9a42e8b673851199f11f5d436316ca: ten articles revised, none added, removed, moved or renamed, no picture file changed). The "revised:" lines in the articles' front matter are internal and are not listed.
 - [x] Every button and box name matches the screen, checked against app/dela-app.js: the tabs "Public profile", "Matching & verification", "Meeting schedule", "Services", "Articles", "Promotions", "Reviews"; the cards "Your services", "Your articles", "Your promotions", "Your reviews", "Prepared for your listing", "Visibility & publishing"; the buttons "Save services and update my directory listing" (or "Save services"), "Save and update my directory listing", "Add a service", "Remove", "Write an article", "✦ Draft an article with Dela AI", "Add a promotion", "See my promotions on my profile", "Preview profile", "Send the request"; the boxes "From $", "to $", "per job", "per hour", "Their name", "Their work email"; the menu items "Skills & tools", "Contact details (optional)" and "Profile documents"; the note "Unsaved changes".
 - [x] Every number comes from settings and matches config/decisions.json (the revised wording adds no number; "every {num:profile.availability_reconfirm_days} days" in the quick start is unchanged and is filled in from settings).
 - [x] Every category and section name matches this project (tools/helpcrunch_export.py for HelpCrunch, and the Help Center groups in app/dela-app.js for Dela AI's own Help Center).
 - [ ] Every screenshot shows the released version. Not yet: quick-start-freelancer/1.png still shows the old layout and is replaced after the switch goes to Everyone (section 7).
 
-Note on the HelpCrunch copy: tools/helpcrunch_export.py cannot build the copy today, because seven guides from earlier releases have no section in it yet (add-a-promotion, claim-your-listing, dela-helpers-for-freelancers, draft-a-proposal-with-dela, independent-review-score, profile-and-public-page, refer-and-earn). Use the wording in section 4 of this document until they are placed.
+Note on the HelpCrunch copy: tools/helpcrunch_export.py cannot build the copy today, because eight guides from earlier releases have no section in it yet (add-a-promotion, claim-your-listing, dela-helpers-for-freelancers, draft-a-proposal-with-dela, group-playbooks-under-a-heading, independent-review-score, profile-and-public-page, refer-and-earn). Use the wording in section 4 of this document until they are placed.
