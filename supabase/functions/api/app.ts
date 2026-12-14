@@ -308,6 +308,8 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
   const toolReading = r.me?.side === "attorney" && r.me?.person?.id ? await readingOn(ctx, r.me.person.id) : false;
   // Step 101: the trial that came with claiming a listing (the first page load reads it from here)
   const claimTrial = r.me?.person?.id && r.me?.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: r.me.person.id, p_side: r.me.side }).catch(() => null) : null;
+  // Fix (Stacey's check of 2026-12-14): the page reads its switches from this answer, so the swimlane rule goes here too
+  await swimFlag(ctx, r.me, r.me?.person?.id, r.me?.side);
   return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, r.me?.person?.id, r.me?.side), ...await nudgeAt(ctx, r.me?.person?.id, r.me?.side),
     hire_gate: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_hire_gate_me", { p_person: r.me.person.id }).then((g) => g?.on ? g : null).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, r.me), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS }, commit, version: VERSION });
 }
@@ -394,9 +396,7 @@ async function me(ctx: Ctx) {
   const toolReading = s.side === "attorney" ? await readingOn(ctx, s.person_id) : false;
   // Step 101: a trial that came with claiming a listing, so Home and Subscription can say when it ends
   const claimTrial = s.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: s.person_id, p_side: s.side }).catch(() => null) : null;
-  // Step 126: the page shows the swimlane editor by switches.swimlane_editor; at "staff" it reaches the test accounts too
-  const sw = m?.switches as Record<string, boolean> | undefined;
-  if (s.side && sw && !sw.swimlane_editor && await swimOn(ctx, s)) sw.swimlane_editor = true;
+  await swimFlag(ctx, m, s.person_id, s.side);
   return json(ctx, { me: { ...m, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
@@ -3746,6 +3746,13 @@ async function swimSettings(ctx: Ctx) {
 }
 // Who the editor reaches: the switch, and while it is at "staff" the listed test accounts too (dela_swimlane_on, 0392)
 const swimOn = async (ctx: Ctx, s: Session) => await rpc<boolean>(ctx, "dela_swimlane_on", { p_person: s.person_id }).catch(() => false) === true;
+// The page shows the editor by me.switches.swimlane_editor, from the sign-in answer and from /me. dela_me fills it from the
+// switch alone, so at "staff" the listed test accounts get it here as well (step 126b, and step 126d for the sign-in answer)
+// deno-lint-ignore no-explicit-any
+async function swimFlag(ctx: Ctx, m: any, person: string | null | undefined, side: string | null | undefined) {
+  const sw = m?.switches as Record<string, boolean> | undefined;
+  if (person && side && sw && !sw.swimlane_editor && await rpc<boolean>(ctx, "dela_swimlane_on", { p_person: person }).catch(() => false) === true) sw.swimlane_editor = true;
+}
 // A member's save of a Workflow (POST /playbooks/save and /playbooks/working), for its chart. Fixes from the AI review of
 // step 126: a body with no "swimlane" key (an older page, a rollback) keeps the chart the document has, and null removes
 // it (the page's Delete); a new or changed chart is kept only when swimlane_editor reaches the person saving (else the
