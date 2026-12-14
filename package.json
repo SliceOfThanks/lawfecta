@@ -5,7 +5,7 @@
   "devDependencies": {
     "@anthropic-ai/sdk": "0.133.0",
     "axe-core": "4.10.2",
-    "deno": "2.9.6",
+    "deno": "2.9.9",
     "playwright": "1.63.0"
   }
 }
