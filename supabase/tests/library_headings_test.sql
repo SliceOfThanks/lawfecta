@@ -48,7 +48,9 @@ begin
     perform t_ok(dela_lib_heading_save(own, 'attorney', org, null, '   ', '', null, null, 'rq-e')->>'reason' = 'title_needed', 'a heading needs a name');
     perform t_ok(dela_lib_heading_save(own, 'attorney', org, null, repeat('x', 81), '', null, null, 'rq-l')->>'reason' = 'title_too_long', 'a name of at most 80 characters');
     perform t_ok(dela_lib_heading_save(own, 'attorney', org, null, 'Intake', repeat('x', 281), null, null, 'rq-d')->>'reason' = 'description_too_long', 'a description of at most 280 characters');
-    perform t_ok(dela_lib_heading_save(own, 'attorney', org, null, 'Intake', '', 'marketing', null, 'rq-a')->>'reason' = 'area_not_enabled', 'an area the firm has not turned on is refused');
+    -- Every area starts on (step 113), so the firm turns Marketing off first
+    insert into library_org_areas (org_id, area_key, enabled, retired_at) values (org, 'marketing', false, now());
+    perform t_ok(dela_lib_heading_save(own, 'attorney', org, null, 'Intake', '', 'marketing', null, 'rq-a')->>'reason' = 'area_not_enabled', 'an area the firm has turned off is refused');
 
     -- An editor on a Free plan firm's Library makes one (every attorney plan has headings)
     r := dela_lib_heading_save(ed, 'attorney', org, null, '  New client intake ', 'Run these in order', 'client_intake', null, 'rq-1');
