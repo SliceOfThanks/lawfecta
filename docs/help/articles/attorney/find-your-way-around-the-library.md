@@ -50,6 +50,7 @@ You open the right approved playbook, or the file it uses, in one or two clicks,
 - Click the area under **Browse by area** before you click **New playbook**, so the new playbook starts in that area. It saves a step later, because a playbook needs an area before it can be approved.
 - Keep blank forms and examples on the **Files** tab with the same area as the playbook that uses them, so the search shows them side by side.
 - See [Choose your firm's Library areas](help:choose-your-library-areas) to turn on more areas.
+- When a process takes several playbooks, editors can put them under one heading, numbered in order. See [Group playbooks under a heading](help:group-playbooks-under-a-heading).
 
 ## Rules and common mistakes
 - **An approval needs an area.** A playbook without an area cannot be approved. DELA shows "Choose an area for this playbook before it is approved." Choose one in the **Area** box under the title, then approve again. An approved playbook that has no area keeps working; the area is asked for at its next approval.
@@ -72,3 +73,4 @@ You open the right approved playbook, or the file it uses, in one or two clicks,
 - [Record a process](help:record-a-process)
 - [Files](help:files)
 - [Who can see and edit your Library](help:library-roles)
+- [Group playbooks under a heading](help:group-playbooks-under-a-heading)
