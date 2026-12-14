@@ -413,6 +413,7 @@ How to read the "State" column:
 | 112p-2 | A promotion added in DELA shows on the member's profile under Promotions at once | The Promotions tab shows it, and attorneys see the tab | Not yet | |
 | 112p-4 | "Edit" changes the same post and "Remove" takes it off the profile and the website | The website keeps one post; a removed one is hidden there | Not yet | |
 | 112p-3 | A freelancer with no promotion: attorneys see no Promotions tab | An attorney opens that freelancer in Talent and sees no Promotions tab | Not yet | |
+| 112c-1 | A freelancer finds promotions and articles through "Profile sections" (step 112c) | Clicking "Promotions" or "Articles" in Profile sections brings the card into view | Not yet | Step 112b check file, steps 2 and 7. |
 
 ## Fix: support chat off the phone menu (2026-12-09)
 
