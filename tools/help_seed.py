@@ -45,6 +45,8 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "47": ROOT / "supabase" / "migrations" / "0391_help_swimlane_chart.sql",
          # Wave 48: a Workflow's "Start and end points" links it to what starts it and what comes next (step 126)
          "48": ROOT / "supabase" / "migrations" / "0441_help_workflow_links.sql",
+         # Wave 56: the freelancer Services & skills section in order, main category, specialties, tasks (step 128)
+         "56": ROOT / "supabase" / "migrations" / "0481_help_services_skills.sql",
          # Wave 60 adds no article: services, articles, promotions and reviews are tabs of the freelancer Profile page,
          # and "Profile documents" is in its section menu (step 129)
          "60": ROOT / "supabase" / "migrations" / "0501_help_profile_tabs.sql"}

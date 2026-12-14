@@ -6091,6 +6091,8 @@
     // Step 129 (Stacey 2026-12-14): "Profile documents" is the last item of the menu, under "Contact details"
     var pt = side !== "attorney" && !!(me.switches || {}).profile_tabs;
     if (!pt) SEC = SEC.map(function (s) { return s[0] === "services" ? ["services", "Services & skills", true] : s; });
+    // Step 128: with the services on their own tab and the categories in this section, its name says what it holds
+    if (pt && (me.switches || {}).skills_layout) SEC = SEC.map(function (s) { return s[0] === "services" ? ["services", "Categories & skills", true] : s; });
     if (pt && r.settings && r.settings.documents_on) SEC = SEC.concat([["docs", "Profile documents", false]]);
     var wrap = h("div", { class: "card pf-form" }), secs = {}, cur = null;
     SEC.forEach(function (s) {
