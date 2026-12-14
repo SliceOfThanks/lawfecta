@@ -4,7 +4,8 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-14): step 126, the swimlane chart, is LIVE for the Lawfecta Team (code 48e5ca4a, api 243, release record 33; swimlane_editor on "staff")
 - Built on claude/sweet-lamport-qdu7n9: Dela AI draws the chart of a Workflow, the attorney changes it by chat or by hand, it folds, exports and downloads.
-- Testing: Stacey's one Claude check, docs/tests/step-126-swimlane-claude-prompt.md (owner login).
+- Testing: Stacey's one Claude check, docs/tests/step-126-swimlane-claude-prompt.md. Her first run (2026-12-13, owner login) stopped at step 5: the owner's Attorney workspace is Free at 3 of 3 documents. Step 126b lets swimlane_editor at "staff" reach the test accounts (migration 0392), and the check now runs as the test attorney (Attorney Pro).
+- Later fix (seen in that run): the Library shows "3 of 3" but still opens the draft form and lets the member submit, then shows the limit. It should say so before the form.
 - Needs real use: PILOT_CHECKS 126-1 to 126-6 (the real AI's chart and chat changes, PDF and Word exports, the PNG, own-key charges).
 - Next: Stacey's check results; then open swimlane_editor to members when she says; later, pin the lane column on narrow screens.
 
