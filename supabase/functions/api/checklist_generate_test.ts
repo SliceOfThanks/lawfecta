@@ -109,6 +109,8 @@ Deno.test("helpers: a heading rides on each item; groups, exports and the size c
   assert(md.includes("**Before closing**") && md.includes("2. Two (Required)") && md.includes("4. Four (Required)"), md);
   assertEquals(docToCsv(b).split("\r\n")[0], '﻿"#","Heading","Item","Required","Who"');
   assertEquals(docToCsv(b).split("\r\n")[2], '"2","Before closing","Two","Yes","Anyone"');
+  const sly = docToCsv(normalizeDoc({ schema: 2, type: "checklist", title: "Sly", items: [{ text: "@SUM(1)", section: "=HYPERLINK(1)" }] })).split("\r\n")[1];
+  assertEquals(sly, '"1","\'=HYPERLINK(1)","\'@SUM(1)","Yes","Anyone"', "a heading or item that starts like a formula is written as words");
   const size = (bb: typeof b) => checkDoc(bb, { systems: [], maxWords: 900, maxConsulted: 2, kpiMin: 3, kpiMax: 5, skipped: [], checklist: { maxItems: 100, itemMaxChars: 20 } }).items.find((x) => x.id === "checklist_size")!;
   assertEquals(size(b).status, "pass");
   const long = size(normalizeDoc({ schema: 2, type: "checklist", title: "Closing", items: [{ text: "One", section: "A heading that is far too long for the limit" }] }));
@@ -155,6 +157,12 @@ Deno.test("who may generate: an editor of this Library, from an SOP of this Libr
   assertEquals((await gen(other, { org_id: otherOrg })).body, { ok: false, reason: "not_found" }, "another firm's SOP through one's own Library");
   assertEquals((await gen(own, { sop_id: crypto.randomUUID() })).body, { ok: false, reason: "not_found" });
   assertEquals((await gen(own, { sop_id: bare })).body, { ok: false, reason: "sop_no_steps" });
+  // Not an SOP (a checklist's own id), and an SOP in the trash: refused before Dela AI runs
+  const ck = (await one(`insert into playbooks (org_id, title, request_id, created_by, completeness, doc_type, area_key) values ($1, 'A checklist', $2, $3, 100, 'checklist', 'client_intake') returning id`, [org, "cg-ck" + RUN, own.id])).id;
+  await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [ck, { schema: 2, type: "checklist", title: "A checklist", items: [{ id: "a1", text: "One" }] }, own.id]);
+  assertEquals((await gen(own, { sop_id: ck })).body, { ok: false, reason: "not_an_sop" });
+  await pool.query("update playbooks set status_before_trash = status, status = 'trash', trashed_at = now() where id = $1", [bare]);
+  assertEquals((await gen(own, { sop_id: bare })).body, { ok: false, reason: "not_found" }, "an SOP in the trash");
   assertEquals((await call("POST", "/checklists/generate", own.token, { org_id: org, sop_id: sop })).status, 400, "a request id is needed");
   assertEquals(genCalls(), 0, "none of these asked Dela AI");
   assertEquals(await credits(own), 0);
@@ -170,6 +178,12 @@ Deno.test("generate: the form's title and items under headings; nothing is saved
     ["Closing the file", "Send the closing letter", true, ""], ["Closing the file", "Archive the file", false, ""]]);
   assertEquals((await one("select count(*)::int n from playbooks where org_id = $1", [org])).n, before, "nothing is saved");
   assertEquals(await credits(own), cost, "ai.credits.playbook, read from Settings");
+  // The same request sent twice (a double click, a resend on a slow network) is counted once
+  const same = { request_id: "g-" + RUN + "-same" };
+  const usedOnce = await credits(own);
+  assertEquals((await gen(own, same)).body.ok, true);
+  assertEquals((await gen(own, same)).body.ok, true);
+  assertEquals(await credits(own), usedOnce + cost, "one request id, one charge");
   const asked = sent.filter((x) => x.system.startsWith(MARK)).at(-1)!;
   assert(asked.user.includes("Title: Closing a matter") && asked.user.includes("2. Approve the closing. (Role: Attorney) ATTORNEY DECIDES.") && asked.user.includes("- The file is archived"), asked.user);
   assert(!asked.user.includes("555-12-3456"), "a social security number in the SOP never reaches Dela AI: " + asked.user);

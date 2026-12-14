@@ -1148,7 +1148,9 @@ ${body}
 <footer>${esc(footerText(m))}</footer></body></html>`;
 }
 
-const csvCell = (t: string) => '"' + t.replaceAll('"', '""') + '"';
+// A cell that starts like a formula (= + - @) gets a single quote in front, so a spreadsheet shows it as words and
+// never runs it (step 124: headings and items can be words Dela AI wrote)
+const csvCell = (t: string) => '"' + (/^[=+\-@]/.test(t) ? "'" : "") + t.replaceAll('"', '""') + '"';
 export function docToCsv(b: DocBody): string {
   if (b.type === "checklist") {
     // Step 124: a "Heading" column only when the checklist has headings (the file is as before otherwise)

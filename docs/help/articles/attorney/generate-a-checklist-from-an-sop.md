@@ -26,7 +26,7 @@ Two things on the checklist page in your **Library**.
 
 ## How to use it
 1. **Open the SOP:** in the **Library** (https://www.lawfecta.co/dela?tab=library), open the SOP the checklist is for.
-2. **Start the checklist from the SOP:** scroll to the **Linked checklist** card (beside the document on a wide screen) and click **Create a checklist**. The page "New checklist" opens, with a link back to the SOP at the top.
+2. **Start the checklist from the SOP:** click **Go to the linked checklist** above the document, or scroll down to the **Linked checklist** card under the document, and click **Create a checklist**. The page "New checklist" opens, with a link back to the SOP at the top.
 3. **Generate:** in the box "Let Dela AI write it from the SOP", at the top of the card, click **Generate with Dela AI**. The button reads "Dela AI is reading the SOP..." while it works.
 4. **Read the result:** a green line under the button says how many items and headings Dela AI wrote. The **Checklist title**, the headings and the items under **Items** are now filled in. A title you typed yourself is kept.
 5. **Edit the items:** change any item's text, untick **Required** for an optional item, and choose who does it in **Who does this**. Use **Move up**, **Move down** and **Remove** on an item as on any checklist.

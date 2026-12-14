@@ -35,14 +35,14 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
    Expect: the Library page.
 
 2. Go to: https://www.lawfecta.co/dela?tab=library&pb=3d810250-1aa1-471b-a19f-4baf39116d1c
-   Find: the card titled "Linked checklist". On a wide window it is in the column beside the document. On a narrower window the underlined words "Go to the linked checklist" are above the document: click them.
-   Expect: the SOP "Closing a matter" is open, and the card "Linked checklist" has an outlined button "Create a checklist".
+   Find: the underlined dark red words "Go to the linked checklist". They are in the middle column, above the document, just above the row of formatting buttons that starts with "B". Click them. The page moves down to the card titled "Linked checklist", which is under the document, after its last section "Related documents and links".
+   Expect: the SOP "Closing a matter" is open, and the card "Linked checklist" reads "No checklist is linked." and has an outlined button "Create a checklist".
    Do: click "Create a checklist".
-   Expect: a page with the heading "New checklist". Above the heading is a link "Back to the SOP". In the white card, at its top, is a tinted box with the bold heading "Let Dela AI write it from the SOP", a sentence that starts "Dela AI reads the SOP "Closing a matter" as last saved", and a dark red button "✦ Generate with Dela AI". Under the box are the boxes "Checklist title" and "Area", then the heading "Items" with one empty box "Item 1". At the bottom of the list are two outlined buttons, "Add item" and "Add heading".
+   Expect: a page with the heading "New checklist". Above the heading is a link "Back to the SOP". In the white card, at its top, is a grey box with the bold heading "Let Dela AI write it from the SOP", a sentence that starts "Dela AI reads the SOP "Closing a matter" as last saved", and a dark red button "✦ Generate with Dela AI". Under the box are the boxes "Checklist title" and "Area", then the heading "Items" with one empty box "Item 1". At the bottom of the list are two outlined buttons, "Add item" and "Add heading".
 
-3. Find: the box "Checklist title", under the tinted box.
+3. Find: the box "Checklist title", under the grey box.
    Do: type TEST 124 Closing checklist
-   Do: then click "✦ Generate with Dela AI" in the tinted box at the top of the card.
+   Do: then click "✦ Generate with Dela AI" in the grey box at the top of the card.
    Expect: the button reads "Dela AI is reading the SOP..." and cannot be clicked. Within 60 seconds it reads "✦ Generate again with Dela AI", and a green line under it starts "Dela AI wrote" followed by a number of items (and usually "under" a number of headings) "from the SOP "Closing a matter". Nothing is saved yet."
    Expect also: "Checklist title" still reads "TEST 124 Closing checklist". Under "Items" the list is filled: boxes labeled "Heading 1", "Heading 2" (if Dela AI made headings) with item boxes under each, every item with a ticked or unticked "Required" box and a dropdown "Who does this". The items are about closing a matter. Write down how many items and headings there are.
 
@@ -55,9 +55,9 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
    Expect: a new empty item box appears under that heading, after the heading's other items.
    Do: type TEST 124 Tell the client the file is closed in the new box.
 
-6. Find: the tinted box at the top of the card.
+6. Find: the grey box at the top of the card.
    Do: click "✦ Generate again with Dela AI".
-   Expect: no browser pop-up. Inside the tinted box an amber question appears: "This replaces the" followed by a number of items "below with Dela AI's draft. A title you typed stays.", with two buttons, "Replace the items" and "Keep my items".
+   Expect: no browser pop-up. Inside the grey box an amber question appears: "This replaces the" followed by a number of items "below with Dela AI's draft. A title you typed stays.", with two buttons, "Replace the items" and "Keep my items".
    Do: click "Keep my items".
    Expect: the question closes. The list is unchanged: the first item still ends "(checked)" and the item "TEST 124 Tell the client the file is closed" is still there.
 
@@ -69,14 +69,14 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 
 8. Find: "Save draft", the dark red button at the bottom of the card.
    Do: click it.
-   Expect: the SOP "Closing a matter" opens again. Its card "Linked checklist" now shows "Checklist:" followed by the underlined name "TEST 124 Closing checklist".
+   Expect: the SOP "Closing a matter" opens again. Click "Go to the linked checklist" above the document as in step 2. The card "Linked checklist" now shows "Checklist:" followed by the underlined name "TEST 124 Closing checklist".
    Do: click the underlined name "TEST 124 Closing checklist".
    Expect: the checklist's own page opens with the title "TEST 124 Closing checklist" and the label "Draft". Its items are in the same headings as in step 3, the first item ends "(checked)", and "TEST 124 Tell the client the file is closed" is under the first heading.
 
 9. Go to: https://www.lawfecta.co/dela?tab=library
    Find: the dark red button "New playbook" at the top right of the page.
    Do: click it, then click "Checklist".
-   Expect: the page "New checklist" opens. It has NO tinted box "Let Dela AI write it from the SOP" and no "Generate with Dela AI" button, because it was not opened from an SOP. The buttons "Add item" and "Add heading" are at the bottom of the list.
+   Expect: the page "New checklist" opens. It has NO grey box "Let Dela AI write it from the SOP" and no "Generate with Dela AI" button, because it was not opened from an SOP. The buttons "Add item" and "Add heading" are at the bottom of the list.
    Do: type TEST 124 By hand in "Checklist title". Click "Add heading" and type Part one in the heading box. Click "Add item here" under it and type TEST 124 First thing. Delete the empty box "Item 1" above the heading by clicking "Remove" under it, if it is still there. Click "Save draft".
    Expect: the checklist's own page opens with the title "TEST 124 By hand", the label "Draft", and the item "TEST 124 First thing" under the heading "Part one".
 
