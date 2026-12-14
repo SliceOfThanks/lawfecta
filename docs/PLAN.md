@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-14): step 126, Workflow links, releasing after GitHub Tests pass (switch workflow_links "staff")
+- Built and released from claude/zen-knuth-1afyny: "Starts when" (triggers, including another document being finished), "Finished when", "Next after this is done", the line with arrows, links on both documents, exports. Contains steps 125 and 112b.
+- Testing: Stacey's check file docs/tests/step-126-workflow-links-chatgpt-prompt.md (owner login, CLS-01 to CLS-03). Then she sets workflow_links to "everyone" in the admin area (PLANS AND SETTINGS, Switches).
+- Before "everyone" (AI review 83): hide a linked document's saved title from a Library reader who cannot open it (workflows and SOPs), and add browser tests for an archived next document, a removed stage, "Create" from the next search and the trigger limit.
+- Needs real use: PILOT_CHECKS 126-1 to 126-4.
+
 ## Newest (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
 - Built on claude/intelligent-gates-ylk9cq (on top of step 122d): several-part drafts, a free retry, "Work on ... next", pictures in the chat, free questions by the month, optional menu paths, "Step info (N)", full width. Migrations 0410 and 0411 (help wave 42).
 - Testing: GitHub Tests, the AI review, then Stacey's one check file docs/tests/step-125-check.md (test attorney login).
