@@ -53,6 +53,7 @@ import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleH
 import { stripImage } from "./lib/articles/strip.ts";
 import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
   carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, triggerField, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
+import { normalizeSwimlane, readSwimlaneAnswer, SWIMLANE_SYSTEM, swimlanePrompt, swimOver, type SwimLimits } from "./lib/documents/swimlane.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, DOC_GUIDE_SYSTEM, draftCard, draftProblem, FIXED_CHOICES, focusPrompt, focusTarget, GUIDE_WRITE_NOW, isVague, partAfter, partNow, patchLabel, pickedSection, readFocus, readGuide,
@@ -2102,7 +2103,10 @@ async function pbSave(ctx: Ctx) {
       const agencyNo = await agencyAttorneyOnly(ctx, String(prev.playbook.org_id), (ctx.body.body as Record<string, unknown>)?.items);
       if (agencyNo) return json(ctx, agencyNo);
     }
-    const saved = await docSave(ctx, s, id, int(ctx.body.base_version) ?? -1, ctx.body.body, prev?.ok && isDoc(prev.body) ? normalizeDoc(prev.body) : null, str(ctx.body.note, 300)) as Record<string, any>;
+    const before = prev?.ok && isDoc(prev.body) ? normalizeDoc(prev.body) : null;
+    const sw = await swimOnSave(ctx, s, ctx.body.body, before);
+    if ("refused" in sw) return json(ctx, sw.refused);
+    const saved = await docSave(ctx, s, id, int(ctx.body.base_version) ?? -1, sw.raw, before, str(ctx.body.note, 300)) as Record<string, any>;
     // Step 80: once it is a version, the member's working copy has done its job
     if (saved?.ok) await rpc(ctx, "dela_pb_working_clear", { p_person: s.person_id, p_id: id }).catch(() => null);
     return json(ctx, saved);
@@ -2132,7 +2136,10 @@ async function pbWorking(ctx: Ctx) {
   const prev = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
   if (!prev?.ok) return json(ctx, prev);
   if (dela_rank(prev.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
-  const prep = await docPrepare(ctx, await docFirm(ctx, s), ctx.body.body, isDoc(prev.body) ? normalizeDoc(prev.body) : null, prev.playbook.org_id, { person: s.person_id, id });
+  const before = isDoc(prev.body) ? normalizeDoc(prev.body) : null;
+  const sw = await swimOnSave(ctx, s, ctx.body.body, before);
+  if ("refused" in sw) return json(ctx, sw.refused);
+  const prep = await docPrepare(ctx, await docFirm(ctx, s), sw.raw, before, prev.playbook.org_id, { person: s.person_id, id });
   // A working copy that says what the saved version says holds nothing: it is not kept (check of 2026-12-12)
   if (int(ctx.body.base_version) === prev.playbook.version && isDoc(prev.body) && sameDoc(prep.body, normalizeDoc(prev.body))
     && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_editor_v2", p_person: s.person_id }).catch(() => false) === true) {
@@ -3623,6 +3630,88 @@ async function docFix(ctx: Ctx) {
   } else if (item.fix === "image") return json(ctx, { ok: false, reason: "fix_in_image_window", images: item.images ?? [] });
   else return json(ctx, { ok: false, reason: "fix_by_hand" });
   return json(ctx, await docSave(ctx, s, id, cur!.playbook.version, next, body, "Fixed: " + item.label, "ai_change", firm));
+}
+
+// Step 126: the swimlane chart editor on Workflow documents. Dela AI draws a chart from the workflow ("create") or
+// changes the chart the page holds as the member asks ("change"). It never saves: the page puts the chart into the
+// document and its autosave keeps it. Costs and limits are settings; the switch is swimlane_editor.
+const SWIM_LIMIT_KEYS: Array<[keyof SwimLimits, string, string]> = [["lanes", "swimlane.max_lanes", "12"], ["stages", "swimlane.max_stages", "20"], ["boxes", "swimlane.max_boxes", "80"],
+  ["arrows", "swimlane.max_arrows", "120"], ["box_chars", "swimlane.box_chars", "120"]];
+async function swimSettings(ctx: Ctx) {
+  const num = async (key: string, dflt: string, zeroOk: boolean) => { const v = Number(await setting(ctx, key, dflt)); return Number.isInteger(v) && (v > 0 || (zeroOk && v === 0)) ? v : Number(dflt); };
+  const limits = {} as SwimLimits;
+  for (const [k, key, dflt] of SWIM_LIMIT_KEYS) limits[k] = await num(key, dflt, false);
+  return { credits: { create: await num("ai.credits.swimlane_create", "2", true), change: await num("ai.credits.swimlane_change", "1", true) }, limits };
+}
+const swimOn = async (ctx: Ctx, s: Session) => await rpc<boolean>(ctx, "dela_switch_on", { p_key: "swimlane_editor", p_person: s.person_id }).catch(() => false) === true;
+// A member's save of a Workflow (POST /playbooks/save and /playbooks/working), for its chart. Fixes from the AI review of
+// step 126: a body with no "swimlane" key (an older page, a rollback) keeps the chart the document has, and null removes
+// it (the page's Delete); a new or changed chart is kept only when swimlane_editor reaches the person saving (else the
+// chart the document had stays), and only within the swimlane settings: over them the save is refused, never cut. A
+// chart the save leaves as it was is no change, so a setting lowered later never blocks saving the rest.
+async function swimOnSave(ctx: Ctx, s: Session, raw: unknown, before: DocBody | null): Promise<{ raw: unknown } | { refused: Record<string, unknown> }> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || (raw as Record<string, unknown>).type !== "workflow") return { raw };
+  const { swimlane: _sent, ...rest } = raw as Record<string, unknown>;
+  const was = before?.type === "workflow" ? before.swimlane ?? null : null;
+  const keep = was ? { ...rest, swimlane: was } : rest;
+  if (!("swimlane" in (raw as object))) return { raw: keep };
+  const next = normalizeSwimlane((raw as Record<string, unknown>).swimlane);
+  if (JSON.stringify(next) === JSON.stringify(was)) return { raw };
+  if (!await swimOn(ctx, s)) return { raw: keep };
+  const over = next ? swimOver(next, (await swimSettings(ctx)).limits) : null;
+  return over ? { refused: { ok: false, reason: "swimlane_too_big", ...over } } : { raw };
+}
+async function docSwimlaneInfo(ctx: Ctx) {
+  const s = await client(ctx);
+  const on = await swimOn(ctx, s);
+  const { credits, limits } = await swimSettings(ctx);
+  // Whether this member's AI work runs on their own key right now (true or false only; nothing about the key)
+  const route = on ? await rpc<Record<string, any>>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: false }).catch(() => null) : null;
+  return json(ctx, { ok: true, on, credits, limits, own_key: !!route?.ok && route.source !== "lawfecta" });
+}
+async function docSwimlane(ctx: Ctx) {
+  const s = await client(ctx);
+  if (!await swimOn(ctx, s)) return json(ctx, { ok: false, reason: "swimlane_off" });
+  const id = need(uuid(ctx.body.id));
+  const mode = ctx.body.mode === "change" ? "change" : ctx.body.mode === "create" ? "create" : null;
+  if (!mode) throw new HttpError(400, "bad_request");
+  const { cur, body: saved } = await docCurrent(ctx, s, id);
+  if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
+  if (!saved || saved.type !== "workflow") return json(ctx, { ok: false, reason: "not_a_workflow" });
+  if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
+  if (await rpc<boolean>(ctx, "dela_pb_locked", { p_pb: id })) return json(ctx, { ok: false, reason: "document_read_only" });
+  // The working document the page holds (not saved yet), read as the saved type; else the saved one
+  const doc = ctx.body.doc && typeof ctx.body.doc === "object" && !Array.isArray(ctx.body.doc) ? normalizeDoc({ ...(ctx.body.doc as object), type: saved.type }) : saved;
+  const message = str(ctx.body.message, 600).replace(/\s+/g, " ").trim();
+  const { credits: costs, limits } = await swimSettings(ctx);
+  // Fix (AI review of step 126, payments 1): a chart over the settings is refused, never cut (cutting lost lanes and boxes)
+  const chart = mode === "change" ? normalizeSwimlane(ctx.body.chart) : null;
+  if (mode === "change" && !message) return json(ctx, { ok: false, reason: "message_needed" });
+  if (mode === "change" && !chart) return json(ctx, { ok: false, reason: "no_chart" });
+  const over = chart ? swimOver(chart, limits) : null;
+  if (over) return json(ctx, { ok: false, reason: "swimlane_too_big", ...over });
+  if (mode === "create" && !doc.steps.length && !doc.title) return json(ctx, { ok: false, reason: "nothing_to_draw" });
+  // Dela AI reads roles only, never the people the firm picked
+  const forAiDoc = rolesOnly(doc);
+  const prompt = swimlanePrompt(mode, forAiDoc, chart, message, limits);
+  // The client information check reads everything that goes to Dela AI (fix, AI review of step 126, security 1): the
+  // workflow as the prompt words it (title, owner, start and end, roles, each step and its role, the decisions, the
+  // request), and the chart's words one per line, not inside its JSON, where a short name could pass as a placeholder
+  const typed = [swimlanePrompt("create", forAiDoc, null, message, null),
+    ...(chart ? [...chart.lanes.map((l) => l.name), ...chart.stages.map((x) => x.name), ...chart.boxes.map((b) => b.text), ...chart.arrows.map((a) => a.label)] : [])].filter(Boolean).join("\n");
+  const warn = await sensitive(ctx, s, typed, "ai");
+  if (warn) return json(ctx, warn);
+  const credits = mode === "create" ? costs.create : costs.change;
+  const idem = `swimlane:${id}:${cur.playbook.version}:${mode}:` + (await sha256Hex(prompt)).slice(0, 32);
+  const ai = await runAi(ctx, s, idem, SWIMLANE_SYSTEM, [{ role: "user", content: prompt }], credits, true, (t) => readSwimlaneAnswer(readJson(t), limits) !== null);
+  if (!ai.ok) return json(ctx, ai);
+  const read = readSwimlaneAnswer(readJson(ai.text), limits);
+  if (!read) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer", source: ai.source });
+  // Names of the firm's people become their roles, as in every document
+  const firm = await docFirm(ctx, s);
+  const named = namesToRoles(normalizeDoc({ ...doc, swimlane: read.chart }), firm.people).body.swimlane;
+  const out = normalizeSwimlane(named ?? read.chart, limits) ?? read.chart;
+  return json(ctx, { ok: true, chart: { ...out, made_by: "dela" }, reply: read.reply, credits: ai.source === "lawfecta" ? credits : 0, source: ai.source === "lawfecta" ? "lawfecta" : "own" });
 }
 
 async function docSplit(ctx: Ctx, s: Session, cur: Record<string, any>, body: DocBody, firm: DocFirm) {
@@ -12021,6 +12110,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /documents/draft": return await docDraft(ctx);
       case "POST /documents/check": return await docCheck(ctx);
       case "POST /documents/fix": return await docFix(ctx);
+      case "GET /documents/swimlane/info": return await docSwimlaneInfo(ctx);
+      case "POST /documents/swimlane": return await docSwimlane(ctx);
       case "POST /documents/newcomer": return await docNewcomer(ctx);
       case "POST /documents/newcomer/fill": return await docNewcomerFill(ctx);
       case "POST /documents/review-auto": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_review_auto_set", { p_person: s.person_id, p_on: ctx.body.on === true })); }
