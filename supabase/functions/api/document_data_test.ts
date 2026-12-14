@@ -396,6 +396,38 @@ Deno.test("related documents and triggers: both ends know, worked out on the rea
   assertEquals([(await get(att, C)).related.before, (await get(att, B)).related.starts, (await get(att, A)).body.trigger], [[], [], "The client asks to close."]);
 });
 
+// AI review of step 126 (must fix): a save sent by hand that links another firm's document to a Workflow, as a trigger
+// and as the next document
+Deno.test("step 126: a Workflow never keeps a link to another firm's document, and its Starts when words never name it", async () => {
+  const W = (await one(`insert into playbooks (org_id, title, status, current_version, completeness, request_id, created_by, doc_type, lifecycle, doc_id)
+    values ($1, 'Intake flow', 'draft', 1, 100, 'wf126', $2, 'workflow', 'INT', 'INT-77') returning id`, [org, att.id])).id;
+  await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [W, JSON.stringify({ schema: 2, type: "workflow", title: "Intake flow", process_owner_role: "Attorney",
+    roles: ["Attorney", "Paralegal"], start_point: "A consult is booked.", end_point: "The form is complete.", steps: [{ text: "Book the consult.", stage: "Book" }, { text: "Send the form.", stage: "Form" }, { text: "Check the form.", stage: "Check" }] }), att.id]);
+  const w0 = await get(att, W);
+  assertEquals(w0.body.triggers.map((g: any) => [g.kind, g.text]), [["event", "A consult is booked."]], "an older Workflow's words read as its first trigger");
+  const r = await save(att, W, (b) => {
+    b.triggers = [...b.triggers, { kind: "document", doc: X, title: "Secret merger intake", code: "INT-01" }, { kind: "document", doc: B, title: "made up", code: "ZZZ-99" }];
+    b.start_point = "A consult is booked.; or Secret merger intake (INT-01) is completed.; or made up (ZZZ-99) is completed.";
+    b.related_links = [{ label: "Their intake", url: "", kind: "next", doc: X }, { label: "Bill a matter", url: "", kind: "next", doc: B }];
+  });
+  assert(r.notices.some((n: string) => n.includes("not in this Library")), JSON.stringify(r.notices));
+  const w = await get(att, W);
+  assertEquals(w.body.triggers.map((g: any) => [g.kind, g.doc, g.title, g.code]), [["event", "", "", ""], ["document", B, "Bill a matter", "BIL-01"]], "the other firm's trigger is gone, and the real name and ID are used");
+  assertEquals(w.body.start_point, "A consult is booked.; or Bill a matter (BIL-01) is completed.", "the words are written from the list, so they never name the other firm's document");
+  assertEquals(w.body.related_links, [{ label: "Their intake", url: "", kind: "next" }, { label: "Bill a matter", url: "", kind: "next", doc: B }], "the other firm's document is not a reference");
+  assert(!JSON.stringify(w).includes(X) && !JSON.stringify(w).includes("Secret merger"), "nothing of the other firm is in the answer");
+  // Both ends know: B starts nothing new from its own side, but says what comes before it and what it starts
+  const b = await get(att, B);
+  assert(b.related.starts.some((d: any) => d.id === W && d.title === "Intake flow" && d.step === ""), JSON.stringify(b.related.starts));
+  assert(b.related.before.some((d: any) => d.id === W && d.via === "their_next"), JSON.stringify(b.related.before));
+  const x = await get(other, X);
+  assertEquals([x.related.before, x.related.next, x.related.starts], [[], [], []], "the other firm's document hears nothing of it");
+  // Every trigger taken out: the words are empty too
+  await save(att, W, (bb) => { bb.triggers = []; bb.start_point = ""; bb.related_links = []; });
+  const w2 = await get(att, W);
+  assertEquals([w2.body.triggers, w2.body.start_point, (await get(att, B)).related.starts.some((d: any) => d.id === W)], [[], "", false]);
+});
+
 Deno.test("the people of the firm: the picker's list, a person beside a role, and what happens when they leave", async () => {
   const m = (await call("GET", "/documents/members?org=" + org, mate.token)).body;
   assertEquals([m.ok, m.team, m.members.map((x: any) => [x.name, x.member_role, x.roles])], [true, true, [["Ada Owner", "owner", ["Attorney"]], ["Maria Lopez", "member", []], ["Vic Viewer", "member", []]]]);

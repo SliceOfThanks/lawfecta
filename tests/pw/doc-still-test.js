@@ -39,6 +39,10 @@ async function waitFor(page, words, ms) {
 }
 // Runs a function inside the widget (r is its root)
 const inShadow = (page, fn, arg) => page.evaluate(([f, a]) => (new Function("r", "a", "return (" + f + ")(r, a)"))(document.querySelector(".dela-host").shadowRoot, a), [fn.toString(), arg]);
+// Step 125: a step's role, system and other facts fold into "Step info (N)". This opens it and reads them the way the
+// old tags read: the role and the system alone, the rest as "Label: value", plus any tag still shown
+const facts = (page, sel) => inShadow(page, (r, s) => { const c = r.querySelector(s); if (!c) return []; const b = c.querySelector(".dp-tags .dp-facts-b"); if (b && b.getAttribute("aria-expanded") !== "true") b.click();
+  return [...c.querySelectorAll(".dp-tags .dp-tag")].map((x) => x.textContent).concat([...c.querySelectorAll(".dp-tags .dp-facts dt")].map((dt) => (dt.textContent === "Role" || dt.textContent === "System" ? "" : dt.textContent + ": ") + dt.nextElementSibling.textContent)); }, sel);
 const btn = (page, name) => dela(page).getByRole("button", { name, exact: true }).first();
 // Step 119h (S): the rare actions of a step sit behind its "..." menu
 const stepMenu = async (page, n, action) => { await btn(page, "More actions for step " + n).click(); await dela(page).getByRole("menuitem", { name: action, exact: true }).click(); };
@@ -101,7 +105,8 @@ const DOC = {
     ok(near(await topOf(p, stepSel(1)), y0) && await p.evaluate(() => window.scrollY) === w0, "after \"Details\" step 2 sits where it was (" + y0 + " then " + await topOf(p, stepSel(1)) + ")");
     await dela(p).getByLabel("System for step 2", { exact: true }).fill("Clio");
     await btn(p, "Details of step 2").click();
-    st = await inShadow(p, (r, sel) => { const c = r.querySelector(sel), b = c.querySelector(".dp-det"); return { open: !!c.querySelector(".dp-details"), word: b.textContent, exp: b.getAttribute("aria-expanded"), tags: [...c.querySelectorAll(".dp-tags .dp-tag")].map((x) => x.textContent) }; }, stepSel(1));
+    st = await inShadow(p, (r, sel) => { const c = r.querySelector(sel), b = c.querySelector(".dp-det"); return { open: !!c.querySelector(".dp-details"), word: b.textContent, exp: b.getAttribute("aria-expanded") }; }, stepSel(1));
+    st.tags = await facts(p, stepSel(1));
     ok(!st.open && st.word === "Details" && st.exp === "false" && st.tags.includes("Clio"), "\"Hide details\" closes them in place and what was set shows as a tag: " + JSON.stringify(st));
     ok(await samePage(p) && near(await topOf(p, stepSel(1)), y0) && await p.evaluate(() => window.scrollY) === w0, "after \"Hide details\" step 2 sits where it was and the page was not drawn again");
     await btn(p, "Details of step 2").click();

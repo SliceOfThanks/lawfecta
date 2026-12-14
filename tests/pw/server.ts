@@ -103,6 +103,13 @@ function guideAnswer(user: string): unknown {
   const now = c.includes("Write the draft now"), changing = c.includes("wants this draft"), add = /asked to add a step (after|before) this step/.exec(c), split = c.includes("asked to split this step");
   const item = (/fix this (?:finding of the review|item of the checklist): "([^"]+)"/.exec(c) ?? [])[1] ?? "";
   if (c.includes("cannot change it")) return { kind: "answer", reply: "The paralegal runs the search, and the attorney decides." };
+  // Step 125 (doc-chat-fixes-test.js): "Smith.ai ..." changes the first two steps at once, and names step 3 to look at next
+  if (said.includes("Smith.ai")) {
+    const d = json("as JSON:\n") as Record<string, any>, sts = (Array.isArray(d.steps) ? d.steps : []) as Record<string, any>[];
+    const fix = (st: Record<string, any>) => ({ ...st, text: String(st.text ?? "").replace(/[.\s]+$/, "") + ", by the Smith.ai receptionist." });
+    return { kind: "draft", reply: "I suggest changing two parts.", draft: { parts: sts.slice(0, 2).map((st) => ({ step_id: st.id, action: "replace", step: fix(st) })), note: "The receptionist does the work" },
+      also: sts[2] ? [{ part: (d.type === "workflow" ? "Stage" : "Step") + " 3", why: "The receptionist may do this one too." }] : [] };
+  }
   if (c.includes("Speak first.")) {
     if (add) return { kind: "question", reply: "A new step goes " + add[1] + " " + label + ".", question: "What happens at this point?", choices: ["The paralegal tells the attorney", "The result is saved"] };
     if (item) return { kind: "question", reply: "This is about: " + item.slice(0, 80), question: "Who approves this?", choices: ["The attorney", "The office manager"] };
@@ -322,6 +329,15 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
         { heading: "Before closing", items: [{ text: "Confirm the final invoice is paid", required: true, role: "Paralegal" }, { text: "Approve the closing", required: true, role: "Attorney", attorney_only: true }] },
         { heading: "Closing the file", items: [{ text: "Send the closing letter", required: true, role: "Receptionist" }, { text: "Archive the file", required: false }, { text: "Archive the file" }] }] }) } }], usage: { prompt_tokens: 60, completion_tokens: 30 } });
     }
+    // Step 126: the swimlane chart. Create draws two lanes and two stages; a change renames the chart's first box
+    if (system.startsWith("You draw the swimlane chart of a law firm workflow")) {
+      const said = String(body?.messages?.at(-1)?.content ?? ""), at = said.indexOf("The chart now:\n");
+      let out: Record<string, unknown>;
+      if (at < 0) out = { reply: "Drew 2 lanes and 2 stages from this workflow. Check that the lanes match who really does the work.", chart: { lanes: [{ id: "l1", name: "Paralegal" }, { id: "l2", name: "Attorney" }], stages: [{ id: "s1", name: "Intake" }, { id: "s2", name: "Decision" }],
+        boxes: [{ id: "b1", lane: "l1", stage: "s1", text: "Log the inquiry", kind: "start", attorney: false }, { id: "b2", lane: "l2", stage: "s2", text: "Accept the matter?", kind: "decision", attorney: true }], arrows: [{ id: "a1", from: "b1", to: "b2", label: "" }] } };
+      else { const c = JSON.parse(said.slice(at + 15).split("\n")[0]), old = c.boxes[0].text; c.boxes[0].text = old + " (checked)"; out = { reply: `Renamed "${old}" to "${c.boxes[0].text}".`, chart: c }; }
+      return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 80, completion_tokens: 60 } });
+    }
     const pb = playbookAnswer(system, JSON.stringify(body?.messages?.at(-1) ?? ""));
     if (pb) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(pb) } }], usage: { prompt_tokens: 200, completion_tokens: 80 } });
     if (body?.response_format) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ client_info: JSON.stringify(body.messages).includes("Jane Roe"), kinds: ["client_name"] }) } }], usage: { prompt_tokens: 9, completion_tokens: 3 } });
@@ -435,8 +451,8 @@ const deps = {
       ...(made.some((x) => x.post_id === "3") ? [] : [{ ...SAMPLE3, user_id: uid }]),
       { post_id: "1", data_id: "7", user_id: uid, post_status: "1", post_title: "New client discount", post_content: "<p>10% off the first fixed-fee project.</p>", post_promo: "FIRST10", post_expire_date: "20991231" },
       { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }]
-      // Step 112 (promotions-card-test.js): member 2702 has no promotion
-      .filter((x) => !(uid === "2702" && x.data_id === "7")) }); }
+      // Step 112 (promotions-card-test.js): member 2702 has no promotion of the samples (the ones it adds in DELA show)
+      .filter((x) => !(uid === "2702" && x.post_id === "1")) }); }
     // Step 83: the article post type's settings, where the Blog's topics come from
     if (u.includes("/api/v2/data_categories/get/8")) return Response.json({ status: "success", message: [{ data_id: "8", data_name: "Event", feature_categories: "Category 1, Webinars, Meetups" }] });
     if (u.includes("/api/v2/data_categories/get/15")) return Response.json({ status: "success", message: [{ data_id: "15", data_name: "Community Article", feature_categories: "Category 1, Family Law Tips, Trial Prep" }] });

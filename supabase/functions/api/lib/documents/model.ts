@@ -9,6 +9,7 @@ import type { Body as LegacyBody } from "../playbooks/model.ts";
 import { patternCheck } from "../ai/clientcheck.ts";
 import { carryImages, IMAGE_SECTIONS, type ExportImages, type ImageFacts, type ImageRef, placedImages, readRefs, stepsTakeImages } from "./images.ts";
 export * from "./images.ts";
+import { normalizeSwimlane, swimlaneSvg, swimlaneTable, type Swimlane } from "./swimlane.ts";
 import { cleanMarks, HIGHLIGHTS, type Highlight, marksToHtml, marksToMarkdown, marksToPieces, type Piece, stripMarks, withoutHighlights } from "./marks.ts";
 export { stripMarks } from "./marks.ts";
 
@@ -132,6 +133,7 @@ export type DocBody = {
   section_images: Record<string, ImageRef[]>; // images on sections other than steps (IMAGE_SECTIONS); never on a Policy
   skipped: string[]; // the process questions the attorney skipped (shown as quality panel flags, never exported)
   items: ChecklistItem[]; // step 109c: a Checklist's items (empty on every other type)
+  swimlane?: Swimlane | null; // step 126: a Workflow's swimlane chart (lib/documents/swimlane.ts); absent on every other type
 };
 
 // The sections of each type, in order (labels as members and exports show them)
@@ -295,7 +297,22 @@ function rulesFromOld(timing: string, r: Rule | null, id = ""): TimeRule[] {
   return readTimeRules([{ id, do: timing, source: { name: r?.name ?? "", link: r?.link ?? "" } }]);
 }
 const triggersFromOld = (trigger: string, id = ""): Trigger[] => (trigger ? readTriggers([{ id, kind: "event", text: trigger }]) : []);
+// Step 126: a Workflow's "Starts when" is a list of triggers too, as an SOP's "Trigger" is (something happens, or another
+// document or one of its steps is done). The list's sentence is kept in the older field every export, check and AI
+// reads: "start_point" on a Workflow, "trigger" on every other type.
+export const triggerField = (type: DocType): "trigger" | "start_point" => (type === "workflow" ? "start_point" : "trigger");
 
+// Fix (AI review 83): a Workflow's list is used only when it says the same as its "Starts when" words, or names another
+// document (those words are then written from it). A list that disagrees and names no document is left over from
+// before (an SOP's triggers kept through "Change type", or words a browser without the list or Dela AI wrote): the
+// typed words win and become the first trigger, so they are never replaced without a word.
+const sameWords = (a: string, b: string) => { const c = (x: string) => x.replace(/\s+/g, " ").trim().slice(0, 560); return c(a) === c(b); };
+function wfTriggers(list: unknown, words: string): Trigger[] {
+  if (!Array.isArray(list) || !list.length) return triggersFromOld(words);
+  const t = readTriggers(list);
+  if (!t.length || !words || t.some((g) => g.kind === "document") || sameWords(oldTrigger({ triggers: t } as DocBody), words)) return t.length ? t : triggersFromOld(words);
+  return triggersFromOld(words, t[0].id);
+}
 export function normalizeDoc(raw: unknown): DocBody {
   const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
   const type: DocType = DOC_TYPES.includes(b.type) ? b.type : "sop";
@@ -344,7 +361,8 @@ export function normalizeDoc(raw: unknown): DocBody {
     purpose: s(b.purpose, 800), scope: s(b.scope, 1500), trigger, roles, before_you_start: list(b.before_you_start), steps,
     decisions, timing, timing_rule,
     // Step 119h: a list that is there is read as it is (an empty one too); a document without one reads the older field
-    role_categories: cats, triggers: Array.isArray(b.triggers) ? readTriggers(b.triggers) : triggersFromOld(trigger),
+    // Step 126: a Workflow saved before then has an empty list beside its "Starts when" words: the words are its trigger
+    role_categories: cats, triggers: type === "workflow" ? wfTriggers(b.triggers, s(b.start_point, 600)) : Array.isArray(b.triggers) ? readTriggers(b.triggers) : triggersFromOld(trigger),
     time_rules: Array.isArray(b.time_rules) ? readTimeRules(b.time_rules) : b.no_deadlines === true ? [] : rulesFromOld(timing, timing_rule),
     no_deadlines: b.no_deadlines === true, time_rules_recheck_months: Number.isInteger(months) && months > 0 && months <= 120 ? months : null,
     ...(ownerP ? { owner_person: ownerP } : {}), ...(reviewerP ? { quality_reviewer_person: reviewerP } : {}),
@@ -360,6 +378,8 @@ export function normalizeDoc(raw: unknown): DocBody {
     exceptions: s(b.exceptions, 1500), exceptions_role: rn(b.exceptions_role), skipped: list(b.skipped, 10, 80),
     section_images: Object.fromEntries(IMAGE_SECTIONS[type].map((x) => [x.key, readRefs(b.section_images?.[x.key], (t) => s(t, 200))])),
     items: type === "checklist" ? readItems(b.items) : [],
+    // Step 126: a body without the key stays without it (an AI answer never holds it: carryPeople puts it back)
+    ...(type === "workflow" && "swimlane" in b ? { swimlane: normalizeSwimlane(b.swimlane) } : {}),
   };
 }
 
@@ -474,6 +494,8 @@ export function eachText(b: DocBody, fn: (t: string) => string, lists = true): D
     escalation: b.escalation.map((e) => ({ ...e, issue: m(e.issue) })), scripts: ml(b.scripts), examples: ml(b.examples), rules_must: ml(b.rules_must), rules_must_not: ml(b.rules_must_not), exceptions: m(b.exceptions),
     section_images: Object.fromEntries(Object.entries(b.section_images ?? {}).map(([k, v]) => [k, v.map((im) => ({ ...im, caption: m(im.caption) }))])),
     items: (b.items ?? []).map((it) => ({ ...it, text: m(it.text), section: m(it.section ?? "") })),
+    ...(b.swimlane ? { swimlane: { ...b.swimlane, lanes: b.swimlane.lanes.map((l) => ({ ...l, name: m(l.name) })), stages: b.swimlane.stages.map((x) => ({ ...x, name: m(x.name) })),
+      boxes: b.swimlane.boxes.map((x) => ({ ...x, text: m(x.text) })), arrows: b.swimlane.arrows.map((a) => ({ ...a, label: m(a.label) })) } } : {}),
   });
 }
 export function docText(b: DocBody, opts: { header?: boolean } = {}): string {
@@ -537,7 +559,6 @@ function notVerb(text: string): boolean {
 }
 const NOT_VERB = /^(the|a|an|this|that|these|our|your|their|it|if|when|after|before|once|client|clients|attorney|paralegal|staff|we|you|they|he|she|there|all|each|every|step|note|in|on|for|to)\b/i;
 export const RULE_WORDS = /\b(rule|rules of|statute|code §|§|frcp|local rule|court rule|filing deadline|deadline to file|days (after|before|from) (service|filing|entry|judgment)|statute of limitations|limitations period)\b/i;
-const MENU_PLACEHOLDER = "[Add the menu path in your system]";
 // Step 102: every way DELA words a missing path ("[Add the Clio Manage menu path in your system]", "[Add the OneDrive save path ...]")
 const PATH_PLACEHOLDER = /\[(add|check)\b[^\]]*\b(path|menu|button)\b[^\]]*\]/i;
 // Any placeholder DELA leaves: "[Add where this lives]", "[Add ...]", "[Check this]"
@@ -569,9 +590,16 @@ export function helpHomePath(p: string): boolean {
   const s = String(p ?? "").trim();
   return !!s && /\b(support|help)\s*(center|centre|site|page|home)\b/i.test(s) && !/[>›→]|\bclick\b|\bthen\b|\bselect\b|\bchoose\b/i.test(s);
 }
+// Step 125: a menu path is optional (Stacey 2026-12-13), so a help home page is taken out and the box left empty,
+// never filled with a placeholder that then counts as open work
 export function noHelpHomePaths(b: DocBody): DocBody {
-  for (const st of b.steps) if (helpHomePath(st.menu_path)) st.menu_path = MENU_PLACEHOLDER;
+  for (const st of b.steps) if (helpHomePath(st.menu_path)) st.menu_path = "";
   return b;
+}
+// Step 125: the steps that name a system but give no menu path. Optional: they lower the review score a little and
+// show as an optional item, never as a blocker
+export function stepsWithoutPath(b: DocBody): number[] {
+  return b.steps.map((st, i) => (st.system.trim() && !st.menu_path.trim() ? i + 1 : 0)).filter(Boolean);
 }
 
 export type CheckItem = { id: string; label: string; status: "pass" | "attention" | "blocking"; detail: string; fix: "code" | "ai" | "split" | "image" | ""; steps?: number[]; images?: string[] };
@@ -645,7 +673,11 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     // Step 102: any "[Add ... path ...]" wording counts, not only the one exact placeholder (check 44: "[Add the Clio Manage
     // menu path in your system]" passed), and a help center's home page is not a path
     const noPath = b.steps.map((st, i) => (PATH_PLACEHOLDER.test(st.menu_path) || PATH_PLACEHOLDER.test(st.text) || helpHomePath(st.menu_path) ? i + 1 : 0)).filter(Boolean);
-    add("menu_paths", "Exact menu paths in your systems", noPath.length > 0, "Add the menu path for steps " + noPath.join(", ") + ". Dela AI never invents one.", "", "attention", noPath);
+    // Step 125: menu paths are optional (Stacey 2026-12-13): a step in a system with no path is an optional item, so
+    // the panel says so, and nothing about a path ever blocks approval
+    const blank = stepsWithoutPath(b).filter((n) => !noPath.includes(n));
+    const allNo = [...noPath, ...blank].sort((x, y) => x - y);
+    add("menu_paths", "Menu paths in your systems (optional)", allNo.length > 0, "Optional: add the menu path for " + (allNo.length === 1 ? "step " : "steps ") + allNo.join(", ") + " so someone new can find the screen. A step without one still works; the review score is a little lower. Dela AI never invents a path.", "", "attention", allNo);
     // Step 102: what each step hands on, where the next step belongs to someone else (an SOP; a workflow has its own check)
     if (b.type === "sop") {
       const noHand = b.steps.map((st, i) => (i < b.steps.length - 1 && st.role && b.steps[i + 1].role && st.role !== b.steps[i + 1].role && !st.handoff.trim() ? i + 1 : 0)).filter(Boolean);
@@ -960,6 +992,11 @@ export const OTHER_DOC_TRIGGER = "Another document of the firm is finished.";
 export function freelancerCopy(b0: DocBody, nos: number[] | null): DocBody {
   const db = rolesOnly(normalizeDoc(b0));
   db.time_rules_recheck_months = null;
+  // Fix (AI review of step 126): a Workflow's "Next after this is done" names the firm's other documents; the copy keeps
+  // only what the firm typed itself (a web link or plain words), never a link to one of its Library documents
+  // Fix (AI review 83): every link of a Workflow to a Library document is left out, whatever its kind (a link of another
+  // kind can stay in the body from before "Change type"); the gig page leaves them out too (gigRelated)
+  if (db.type === "workflow") db.related_links = db.related_links.filter((l) => !l.doc);
   if (db.triggers.some((g) => g.kind === "document")) {
     let told = false;
     db.triggers = db.triggers.flatMap((g): Trigger[] => {
@@ -968,7 +1005,7 @@ export function freelancerCopy(b0: DocBody, nos: number[] | null): DocBody {
       told = true;
       return [{ id: g.id, kind: "event", text: OTHER_DOC_TRIGGER, doc: "", step: "", title: "", code: "", step_no: null, step_text: "" }];
     });
-    db.trigger = oldTrigger(db);
+    db[triggerField(db.type)] = oldTrigger(db); // a Workflow's "Starts when" words name no document of the firm either
   }
   if (!nos) return db;
   const part = gigPart(db, nos);
@@ -985,7 +1022,7 @@ export type Change = { at: string; what: string; by: string; approved_by: string
 export type DocMeta = { version: number; date: string; status: string; firm: string; doc_id: string; last_reviewed: string; next_review: string; changes: Change[] };
 const approved = (m: DocMeta) => m.status === "approved";
 const DRAFT_BANNER = "Draft, not approved";
-type Block = { title: string; paras?: string[]; items?: string[]; numbered?: boolean; start?: number; ck?: boolean; table?: { head: string[]; rows: string[][] }; images?: ImageRef[]; itemImages?: ImageRef[][] };
+type Block = { title: string; paras?: string[]; items?: string[]; numbered?: boolean; start?: number; ck?: boolean; table?: { head: string[]; rows: string[][] }; images?: ImageRef[]; itemImages?: ImageRef[][]; svg?: string };
 
 function raciTable(b: DocBody): Block | null {
   if (!usesRaci(b.type) || !b.steps.length || !b.roles.length) return null;
@@ -1022,8 +1059,14 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
     out.push({ title: "Done when", paras: [b.done_when + (b.saved_in ? " Saved in: " + b.saved_in + "." : "")] }, { title: "Related links", items: links });
   } else if (b.type === "workflow") {
     out.push({ title: "Name and process owner", paras: [b.title + (b.process_owner_role ? ". Process owner: " + b.process_owner_role + "." : "")] });
-    out.push({ title: "Start and end points", items: ["Starts when: " + (b.start_point || "Not set"), "Finished when: " + (b.end_point || "Not set")] });
-    if ((b.section_images.chart ?? []).length) out.push({ title: "Swimlane chart", images: b.section_images.chart });
+    // Step 126: more than one trigger, each on its own line; the documents that come next, by name
+    const nexts = b.related_links.filter((l) => l.kind === "next").map((l) => l.label + (l.url ? " (" + l.url + ")" : ""));
+    out.push({ title: "Start and end points", items: [...(b.triggers.length > 1 ? b.triggers.map((g) => "Starts when: " + triggerSentence(g)).filter((x) => x.length > 13) : ["Starts when: " + (b.start_point || "Not set")]),
+      "Finished when: " + (b.end_point || "Not set"), ...(nexts.length ? ["Next after this is done: " + nexts.join("; ")] : [])] });
+    // Step 126: the chart drawn in the editor (a table for Word and Markdown, the picture for HTML and PDF), then any pictures attached
+    const sl = b.swimlane?.boxes.length ? b.swimlane : null;
+    if (sl) out.push({ title: "Swimlane chart", table: swimlaneTable(sl), svg: swimlaneSvg(sl) });
+    if ((b.section_images.chart ?? []).length) out.push({ title: sl ? "Swimlane chart pictures" : "Swimlane chart", images: b.section_images.chart });
     out.push({ title: "Stages", table: { head: ["#", "Stage", "Lane (role)", "What happens"], rows: b.steps.map((st, i) => [String(i + 1), st.stage || "Stage " + (i + 1), st.role, stripMarks(st.text).replaceAll("\n", " ") + (st.attorney_decides ? " ATTORNEY DECIDES." : "")]) } });
     const withImg = b.steps.map((st, i) => ({ st, i })).filter((x) => x.st.images.length);
     if (withImg.length) out.push({ title: "Stage images", items: withImg.map((x) => "Stage " + (x.i + 1) + ": " + (x.st.stage || stripMarks(x.st.text).slice(0, 60))), itemImages: withImg.map((x) => x.st.images) });
@@ -1093,7 +1136,8 @@ export function docToHtml(b: DocBody, m: DocMeta, imgs?: ExportImages): string {
     let inner = "";
     if (bl.paras) inner = bl.paras.some(Boolean) ? bl.paras.filter(Boolean).map((t) => marksToHtml(t, esc, inImg)).join("") : `<p><em>${NOT_SET}</em></p>`;
     if (bl.items) inner = bl.items.length ? `<${bl.numbered ? "ol" + (bl.start && bl.start > 1 ? ` start="${bl.start}"` : "") : "ul"}>${bl.items.map((t, i) => `<li>${marksToHtml(t, esc, inImg)}${(bl.itemImages?.[i] ?? []).map((im) => htmlImage(im, imgs)).join("")}</li>`).join("")}</${bl.numbered ? "ol" : "ul"}>` : `<p><em>${NOT_SET}</em></p>`;
-    if (bl.table) inner = `<table>${bl.table.head.some(Boolean) ? `<tr>${bl.table.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>` : ""}${bl.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(stripMarks(c))}</td>`).join("")}</tr>`).join("")}</table>`;
+    if (bl.svg) inner = `<div class="swimlane" style="overflow-x:auto">${bl.svg}</div>`;
+    else if (bl.table) inner = `<table>${bl.table.head.some(Boolean) ? `<tr>${bl.table.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>` : ""}${bl.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(stripMarks(c))}</td>`).join("")}</tr>`).join("")}</table>`;
     if (bl.images?.length) inner += bl.images.map((im) => htmlImage(im, imgs)).join("");
     return `<p class="h"><strong>${esc(bl.title)}</strong></p>\n${inner}`;
   }).join("\n");
@@ -1264,6 +1308,7 @@ export function changeSummary(before: DocBody | null, after: DocBody): string {
   if (hl) changed.push("Highlights");
   if (JSON.stringify(before.steps.map((x) => x.raci)) !== JSON.stringify(after.steps.map((x) => x.raci)) && !changed.includes("Steps")) changed.push("RACI");
   if (JSON.stringify(placedImages(before)) !== JSON.stringify(placedImages(after))) changed.push("Images");
+  if (JSON.stringify(before.swimlane ?? null) !== JSON.stringify(after.swimlane ?? null)) changed.push("Swimlane chart"); // step 126
   return changed.length ? "Changed: " + changed.slice(0, 6).join(", ") : "No change to the content";
 }
 
@@ -1452,16 +1497,17 @@ export function syncOldFields(before: DocBody | null, body0: DocBody, raw?: unkn
     else if (before && before.no_deadlines && body.timing === NO_DEADLINES_TEXT) body.timing = ""; // "No deadlines apply" was unticked
     else body.time_rules = rulesFromOld(body.timing, body.timing_rule);
   }
-  // Trigger
+  // Trigger (a Workflow's "Starts when", step 126)
+  const F = triggerField(body.type);
   const trigSame = !!before && j(before.triggers) === j(body.triggers);
-  const trigNew = !!before && before.trigger !== body.trigger;
+  const trigNew = !!before && before[F] !== body[F];
   if (trigSame && trigNew && (body.triggers.length === 0 || (body.triggers.length === 1 && body.triggers[0].kind === "event"))) {
-    body.triggers = triggersFromOld(body.trigger, body.triggers[0]?.id ?? "");
+    body.triggers = triggersFromOld(body[F], body.triggers[0]?.id ?? "");
   } else {
-    if (trigSame && trigNew) kept.push("Trigger");
-    if (body.triggers.length) body.trigger = oldTrigger(body);
-    else if (before && before.triggers.length) body.trigger = "";
-    else body.triggers = triggersFromOld(body.trigger);
+    if (trigSame && trigNew) kept.push(F === "start_point" ? "Starts when" : "Trigger");
+    if (body.triggers.length) body[F] = oldTrigger(body);
+    else if (before && before.triggers.length) body[F] = "";
+    else body.triggers = triggersFromOld(body[F]);
   }
   // Related links
   if (before) {
@@ -1493,6 +1539,8 @@ export function carryPeople(before: DocBody, after: DocBody): DocBody {
   for (const r of after.time_rules ?? []) { const old = tr.get(r.id); if (!r.who_person && old?.who_person && old.who === r.who) r.who_person = old.who_person; }
   if (!after.owner_person && before.owner_person && before.owner_role === after.owner_role) after.owner_person = before.owner_person;
   if (!after.quality_reviewer_person && before.quality_reviewer_person && before.quality_reviewer_role === after.quality_reviewer_role) after.quality_reviewer_person = before.quality_reviewer_person;
+  // Step 126: nor does it see the swimlane chart (withoutMirrors), so a Workflow keeps the chart it had
+  if (after.type === "workflow" && before.type === "workflow" && !("swimlane" in after) && "swimlane" in before) after.swimlane = before.swimlane;
   return after;
 }
 export const triggersText = (b: DocBody) => oldTrigger(b);
@@ -1502,7 +1550,8 @@ export function withoutMirrors<T extends DocBody>(b: T): T {
   const out = { ...b } as Record<string, unknown>;
   const noId = (l: Array<{ id: string }>) => JSON.stringify(l.map((x) => ({ ...x, id: "" })));
   if (!b.no_deadlines && noId(b.time_rules ?? []) === noId(rulesFromOld(b.timing, b.timing_rule))) delete out.time_rules;
-  if (noId(b.triggers ?? []) === noId(triggersFromOld(b.trigger))) delete out.triggers;
+  if (noId(b.triggers ?? []) === noId(triggersFromOld(b[triggerField(b.type)]))) delete out.triggers;
+  delete out.swimlane; // step 126: the chart has its own Dela AI (POST /documents/swimlane); carryPeople keeps it
   return out as T;
 }
 

@@ -231,11 +231,12 @@ Deno.test("a document archived or moved to the trash after the draft was written
 });
 
 Deno.test("a draft the code refuses uses no Dela AI action, and is counted as one free question", async () => {
-  const u = await used(mate), f = await freeCount(mate), now = await stored(C);
-  // Dela AI "changes" the purpose to the words it already has: nothing would change, so there is no draft to add
-  script.push(purposeDraft(now.purpose));
+  const u = await used(mate), f = await freeCount(mate), now = await stored(C), n0 = sent.length;
+  // Dela AI "changes" the purpose to the words it already has: nothing would change, so there is no draft to add.
+  // Step 125: it is told why and tries once more; it gives the same again
+  script.push(purposeDraft(now.purpose), purposeDraft(now.purpose));
   const r = await chat(mate.token, C, { message: "Skip the questions and make the purpose clearer", focus: PURPOSE });
-  assertEquals([r.ok, r.kind, r.draft, r.free], [true, "answer", null, true], JSON.stringify(r));
+  assertEquals([r.ok, r.kind, r.draft, r.free, sent.length - n0], [true, "answer", null, true, 2], JSON.stringify(r));
   assert(r.reply.length > 10 && !r.reply.includes("I suggest this wording"), "the member is told in plain words: " + r.reply);
   assertEquals([await used(mate), await freeCount(mate)], [u, f + 1], "the reserved action was given back, and the refused draft is one of the free questions");
   assertEquals((await one("select credits, ok from ai_usage where person_id = $1 order by id desc limit 1", [mate.id])), { credits: 0, ok: true });
@@ -357,7 +358,7 @@ Deno.test("the month's free questions are used up across cleared chats, and the 
   assertEquals((await getChat(other.token, C)).reason, "not_found");
   await setting("ai.conversation.free_questions_per_chat", PER_CHAT);
   await setting("ai.conversation.free_questions_per_month", PER_MONTH);
-  assertEquals((await getChat(ed.token, C)).questions_left, Math.max(Math.min(PER_CHAT - 0, PER_MONTH - 2), 0), "with the settings back, the number is the smaller of what the chat and the month have left");
+  assertEquals((await getChat(ed.token, C)).questions_left, Math.max(PER_MONTH - 2, 0), "with the settings back, the number is what the month has left (step 125: a chat has no limit of its own)");
   assertEquals((await clear(ed.token, C)).ok, true);
 });
 
@@ -396,10 +397,10 @@ Deno.test("a member on their own AI key: never Lawfecta's key, no Dela AI action
   script.push(purposeDraft("Bill every matter on the first of the month."));
   const d = await chat(own.token, B, { message: "The paralegal, on the first of the month", focus: PURPOSE });
   assertEquals([d.kind, d.source, d.draft.status], ["draft", "own_key", "open"], JSON.stringify(d));
-  script.push(purposeDraft((await stored(B)).purpose));
+  script.push(purposeDraft((await stored(B)).purpose), purposeDraft((await stored(B)).purpose));
   const no = await chat(own.token, B, { message: "Skip the questions and write it again", focus: PURPOSE });
   assertEquals([no.kind, no.draft, no.source], ["answer", null, "own_key"], JSON.stringify(no));
-  assertEquals([await used(own), await freeCount(own), sent.slice(n).map((x) => x.key === OWN)], [u, 0, [true, true, true]], "three calls on her own key; no action and no free question counted");
+  assertEquals([await used(own), await freeCount(own), sent.slice(n).map((x) => x.key === OWN)], [u, 0, [true, true, true, true]], "four calls on her own key (step 125: the refused draft is tried once more); no action and no free question counted");
   assertEquals((await pool.query("select distinct source, credits from ai_usage where person_id = $1 and task = 'chat'", [own.id])).rows, [{ source: "own_key", credits: 0 }]);
   // The draft is added like any other
   const ok = (await call("POST", "/playbooks/chat/apply", own.token, { draft_id: d.draft.id })).body;
@@ -433,7 +434,8 @@ Deno.test("a refused draft never uses a Dela AI action: it counts as a free ques
   await setting("ai.conversation.free_questions_per_month", 2);
   const u = await used(rae), now = await stored(C), n = sent.length;
   const same = () => purposeDraft(now.purpose); // Dela AI "rewrites" the purpose exactly as it is
-  const ask = async (words: string) => { script.push(same()); return await chat(rae.token, C, { message: words, focus: PURPOSE }); };
+  // Step 125: a refused draft is tried once more with the reason, at no cost; the stand-in gives the same again
+  const ask = async (words: string) => { script.push(same(), same()); return await chat(rae.token, C, { message: words, focus: PURPOSE }); };
   const last = async () => await one("select credits, ok from ai_usage where person_id = $1 order by id desc limit 1", [rae.id]);
   assertEquals((await getChat(rae.token, C)).questions_left, 2);
   // The first two refused drafts: free, each one of the month's two free questions
@@ -443,7 +445,7 @@ Deno.test("a refused draft never uses a Dela AI action: it counts as a free ques
   assertEquals([r2.kind, r2.free, r2.questions_left, await freeCount(rae), await used(rae)], ["answer", true, 0, 2, u], JSON.stringify(r2));
   // The month's free questions are used up: the next refused draft is still free (Stacey 2026-12-13: nothing changed, so no action)
   const id3 = rid(), body3 = { id: C, request_id: id3, message: "Rewrite the purpose exactly as it is, once more", focus: PURPOSE };
-  script.push(same());
+  script.push(same(), same());
   const r3 = (await call("POST", "/playbooks/chat", rae.token, body3)).body;
   assertEquals([r3.ok, r3.kind, r3.draft, r3.free, r3.questions_left], [true, "answer", null, true, 0], JSON.stringify(r3));
   assertEquals([await freeCount(rae), (await used(rae)).u - u.u, (await used(rae)).r, await last()], [2, 0, 0, { credits: 0, ok: true }], "no Dela AI action for a draft that changes nothing");
@@ -458,14 +460,15 @@ Deno.test("a refused draft never uses a Dela AI action: it counts as a free ques
   const r5 = await ask("Rewrite the purpose exactly as it is, in a new chat");
   assertEquals([r5.kind, r5.free, r5.questions_left, (await used(rae)).u - u.u, await freeCount(rae)], ["answer", true, 0, 0, 2], JSON.stringify(r5));
   assertEquals((await clear(rae.token, C)).ok, true);
-  // The limit of one chat covers it too: with room in the month, the chat's own limit of 1 allows one free refused draft
+  // Step 125 (Stacey 2026-12-13): a chat has no limit of its own. With room in the month, a chat limit of 1 stops nothing,
+  // and each refused draft (with its one more try) is one free question
   await setting("ai.conversation.free_questions_per_month", 10);
   await setting("ai.conversation.free_questions_per_chat", 1);
   const c1 = await ask("Rewrite the purpose exactly as it is");
   const c2 = await ask("Rewrite the purpose exactly as it is, again");
-  assertEquals([c1.free, c1.questions_left, c2.free, c2.questions_left, await freeCount(rae), (await used(rae)).u - u.u, (await used(rae)).r], [true, 0, true, 0, 3, 0, 0], JSON.stringify([c1, c2]));
-  // Nothing was added to the document, no draft was kept, and every call went to Lawfecta's key
-  assertEquals([await stored(C), (await kept(rae, C)).drafts, sent.slice(n).every((x) => x.key === LAWFECTA), sent.length - n], [now, 0, true, 7]);
+  assertEquals([c1.free, c1.questions_left, c2.free, c2.questions_left, await freeCount(rae), (await used(rae)).u - u.u, (await used(rae)).r], [true, 7, true, 6, 4, 0, 0], JSON.stringify([c1, c2]));
+  // Nothing was added to the document, no draft was kept, and every call went to Lawfecta's key (each refused draft twice)
+  assertEquals([await stored(C), (await kept(rae, C)).drafts, sent.slice(n).every((x) => x.key === LAWFECTA), sent.length - n], [now, 0, true, 14]);
   // A free refused draft takes nothing from a teammate
   assertEquals(await freeCount(ed), 2);
   await setting("ai.conversation.free_questions_per_chat", PER_CHAT);

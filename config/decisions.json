@@ -1745,7 +1745,7 @@
           "unit": "questions",
           "status": "R",
           "source": "Claude 2026-12-11 (step 118a), waiting for Stacey",
-          "note": "Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count."
+          "note": "Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count. Not used by the chat beside a document since step 125 (Stacey 2026-12-13: questions there are free until the month's limit is used)."
         },
         {
           "key": "ai.conversation.free_questions_per_month",
@@ -1773,6 +1773,51 @@
           "status": "R",
           "source": "Claude 2026-12-12 (step 119h, the guiding chat), waiting for Stacey",
           "note": "More messages let Dela AI remember more of the chat and make each answer cost more to produce. 0 gives it no earlier messages. The free questions in this chat use the three settings of the conversation in Ask Dela AI (ai.conversation.*)."
+        },
+        {
+          "key": "documents.chat.max_parts",
+          "label": "Parts of a document (steps or sections) one draft from Dela AI may change",
+          "value": 4,
+          "unit": "parts",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "A plain answer such as \"the receptionist does every step and the attorney approves\" changes the owner, the roles and the steps. All parts are added as one version and undone together."
+        },
+        {
+          "key": "documents.chat.also_max",
+          "label": "Other parts Dela AI may suggest working on next after a draft",
+          "value": 3,
+          "unit": "parts",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Shown under the draft as \"Work on ... next\" buttons. A button opens the chat on that part, and Dela AI speaks first. 0 shows none."
+        },
+        {
+          "key": "documents.chat.images_per_message",
+          "label": "Pictures a member may attach to one message in the chat beside a document",
+          "value": 3,
+          "unit": "pictures",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Each picture goes through the same upload and client information check as a picture in a step. Pictures make an answer cost more to produce."
+        },
+        {
+          "key": "documents.chat.free_left_show",
+          "label": "The chat beside a document says how many free questions are left once this many or fewer are left this month",
+          "value": 10,
+          "unit": "questions",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Above this number the chat says nothing about free questions. At 0 it says Dela AI now writes a draft from what the member told it."
+        },
+        {
+          "key": "documents.chat.pictures_free",
+          "label": "A message with pictures may be a free question from Dela AI",
+          "value": false,
+          "unit": "yes or no",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Off: when a message has pictures, a short question from Dela AI uses 1 Dela AI action on Lawfecta's key, because a picture costs much more to read. A draft that cannot be used stays free either way."
         },
         {
           "key": "ai.training.max_chars",
@@ -2149,7 +2194,10 @@
         {
           "key": "documents.time_rules.recheck_months",
           "label": "Choices for \"Check this rule again every\" under Timing",
-          "value": [6, 12],
+          "value": [
+            6,
+            12
+          ],
           "unit": "months",
           "status": "R",
           "source": "Plan of 2026-12-12 (section W), waiting for Stacey's yes",
@@ -2244,6 +2292,78 @@
           "status": "C",
           "source": "Stacey 2026-12-11",
           "note": "An administrator cancels one before sending another. Waiting invitations also hold a seat or a guest place."
+        },
+        {
+          "key": "ai.credits.swimlane_create",
+          "label": "Dela AI actions for drawing a swimlane chart with Dela AI",
+          "value": 2,
+          "unit": "credits",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved in the step 126 chat)",
+          "note": "\"✦ Draw it with Dela AI\" on a Workflow document. Lawfecta's key only; nothing on the member's own key. A chart Dela AI could not draw costs nothing. \"Use my stages\" is free."
+        },
+        {
+          "key": "ai.credits.swimlane_change",
+          "label": "Dela AI actions for one change to a swimlane chart in the chat",
+          "value": 1,
+          "unit": "credits",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved in the step 126 chat)",
+          "note": "Each message sent in \"Change the chart with Dela AI\". Lawfecta's key only; nothing on the member's own key. An answer Dela AI could not use costs nothing."
+        },
+        {
+          "key": "swimlane.max_lanes",
+          "label": "Most lanes (roles) in one swimlane chart",
+          "value": 12,
+          "unit": "lanes",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "\"+ Lane\" stops at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.max_stages",
+          "label": "Most stages (columns) in one swimlane chart",
+          "value": 20,
+          "unit": "stages",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "\"+ Stage\" stops at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.max_boxes",
+          "label": "Most boxes in one swimlane chart",
+          "value": 80,
+          "unit": "boxes",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "Steps and decisions together. \"+ Box\" and \"◇ Decision\" stop at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.max_arrows",
+          "label": "Most arrows in one swimlane chart",
+          "value": 120,
+          "unit": "arrows",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "\"→ Connect\" stops at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.box_chars",
+          "label": "Longest text in one box of a swimlane chart",
+          "value": 120,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "A longer text is cut to this length when it is typed or when Dela AI draws the chart."
+        },
+        {
+          "key": "library.heading_max_steps",
+          "label": "Most documents under one Library heading",
+          "value": 50,
+          "unit": "documents",
+          "status": "O",
+          "source": "Claude 2026-12-14 (step 127 brief, acceleration mode)",
+          "note": "A heading is one process in order. A longer list is refused with a plain message; with the setting missing nothing is saved."
         }
       ]
     },
@@ -2320,6 +2440,56 @@
           "status": "C",
           "source": "Stacey 2026-12-11 (step 117)",
           "note": "Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which Dela AI cannot read. On: an article from Dela AI goes to the website as a draft and shows \"Waiting for review\" until the Team approves it in Manage Posts."
+        }
+      ]
+    },
+    {
+      "title": "Promotions",
+      "items": [
+        {
+          "key": "promotions.title_max",
+          "label": "Longest promotion title, in characters",
+          "value": 100,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": ""
+        },
+        {
+          "key": "promotions.text_max",
+          "label": "Longest promotion text, in characters",
+          "value": 600,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "About 100 words."
+        },
+        {
+          "key": "promotions.code_max",
+          "label": "Longest promotion code, in characters",
+          "value": 30,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "Letters, numbers and dashes."
+        },
+        {
+          "key": "promotions.max_days",
+          "label": "Latest end date of a promotion, in days from today",
+          "value": 365,
+          "unit": "days",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "Every promotion has an end date, so none stays up forever."
+        },
+        {
+          "key": "promotions.max_current",
+          "label": "Current promotions one freelancer can have at a time",
+          "value": 5,
+          "unit": "promotions",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "Ended and removed promotions do not count."
         }
       ]
     }
@@ -2466,6 +2636,11 @@
       "gate": "Stacey reviews it on the test site (step 109a)"
     },
     {
+      "key": "library_headings",
+      "label": "Headings in the Library: group documents into one ordered process (step 127)",
+      "gate": "Stacey reviews it on the site (step 127)"
+    },
+    {
       "key": "library_sources",
       "label": "Library: Dela AI suggests the area, source files by area, search inside files (step 109b; needs library_areas)",
       "gate": "Stacey reviews it on the test site (step 109b)"
@@ -2539,6 +2714,16 @@
       "key": "dela_training",
       "label": "Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b)",
       "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "doc_chat_pictures",
+      "label": "Ask Dela AI beside a document: \"Add a picture\" in the chat (step 125)",
+      "gate": "Stacey 2026-12-13: release when tests pass"
+    },
+    {
+      "key": "workflow_links",
+      "label": "Library: a workflow's \"Start and end points\" lists what starts it (\"Starts when\", including another document being finished), \"Finished when\" and \"Next after this is done\", and the links show on both documents (step 126)",
+      "gate": "Stacey checks it on the site with the Lawfecta Team, then opens it to everyone"
     }
   ]
 }

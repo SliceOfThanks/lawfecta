@@ -12,7 +12,7 @@ Look for these kinds of gaps, and only where the gap would really stop or mislea
 - "term": a firm term, an abbreviation, a nickname for a client type, a folder or a report that is never explained.
 - "access": a system, mailbox, folder or account the person needs, where the document does not say they need access or how they get it.
 - "location": a file, template, form or record the person must find or save, where the document does not say exactly where it lives or how it is named.
-- "system": a step in a system with no menu path or button name, so a first-time user could not find it.
+- "system": a step in a system with no menu path or button name, so a first-time user could not find it. A menu path is optional: report a missing one at most once for the whole document (step 0), never for each step, and only when the step names a system.
 - "contact": a point where the person may get stuck or must hand something back, with no role named to ask or tell, or no way given to reach them.
 - "done": a step or the whole task where it is not clear what a finished, correct result looks like.
 - "example": a step that needs judgment about wording or format, where one short example would settle it.

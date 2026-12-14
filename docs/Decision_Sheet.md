@@ -275,10 +275,15 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Dela AI actions for one run of "✦ Help me write a review" (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
 | Most proposals compared at once by "✦ Compare these proposals". Keeps one comparison inside one Dela AI run. | 10 proposals | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude suggestion | |
 | Starting appearance for every member (light, dark or device). Members change it in the account menu: Match my device, Light or Dark. The same choice in the admin area. | light | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| Questions Dela AI may ask in one chat, while building a document, that do not count as a Dela AI action. Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count. | 8 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
+| Questions Dela AI may ask in one chat, while building a document, that do not count as a Dela AI action. Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count. Not used by the chat beside a document since step 125 (Stacey 2026-12-13: questions there are free until the month's limit is used). | 8 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
 | Free questions from Dela AI for one member in one calendar month, over all chats. Stops a member from opening new chats to keep the questions free. 0 makes every answer count. | 60 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
 | Longest answer from Dela AI that can be a free question. A longer answer counts as one Dela AI action, so a full answer can never pass as a question. | 700 characters | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
 | Earlier messages of a document's chat that Dela AI is given with each new message. More messages let Dela AI remember more of the chat and make each answer cost more to produce. 0 gives it no earlier messages. The free questions in this chat use the three settings of the conversation in Ask Dela AI (ai.conversation.*). | 12 messages | Suggested | Claude 2026-12-12 (step 119h, the guiding chat), waiting for Stacey | |
+| Parts of a document (steps or sections) one draft from Dela AI may change. A plain answer such as "the receptionist does every step and the attorney approves" changes the owner, the roles and the steps. All parts are added as one version and undone together. | 4 parts | Suggested | Claude 2026-12-13 (step 125), acceleration mode | |
+| Other parts Dela AI may suggest working on next after a draft. Shown under the draft as "Work on ... next" buttons. A button opens the chat on that part, and Dela AI speaks first. 0 shows none. | 3 parts | Suggested | Claude 2026-12-13 (step 125), acceleration mode | |
+| Pictures a member may attach to one message in the chat beside a document. Each picture goes through the same upload and client information check as a picture in a step. Pictures make an answer cost more to produce. | 3 pictures | Suggested | Claude 2026-12-13 (step 125), acceleration mode | |
+| The chat beside a document says how many free questions are left once this many or fewer are left this month. Above this number the chat says nothing about free questions. At 0 it says Dela AI now writes a draft from what the member told it. | 10 questions | Suggested | Claude 2026-12-13 (step 125), acceleration mode | |
+| A message with pictures may be a free question from Dela AI. Off: when a message has pictures, a short question from Dela AI uses 1 Dela AI action on Lawfecta's key, because a picture costs much more to read. A draft that cannot be used stays free either way. | No | Suggested | Claude 2026-12-13 (step 125), acceleration mode | |
 | Most training text, in characters, Dela AI is sent for one answer. The Live training entries of the chat's categories are cut to this length together. State rules are sent in full after them. | 6000 characters | Suggested | Claude 2026-12-12 (step 122b), waiting for Stacey | |
 | Most top-level categories one chat with Dela AI can use training material from. Dela AI picks the categories from the conversation and shows them as its focus. The member can change them. | 2 categories | Suggested | Claude 2026-12-12 (step 122b), waiting for Stacey | |
 | Shortest document, in characters of its own text, that the independent review "Can someone new follow this?" reads. A shorter document gets "Review incomplete: not enough written yet" with no AI call and no Dela AI action used. 0 reviews any document. | 200 characters | Suggested | Claude 2026-12-11 (step 121), waiting for Stacey | |
@@ -349,6 +354,14 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Suggestions in one "What am I missing?" answer. Dela AI is asked for this many and the list is cut to it. Kept between 1 and 8. | 5 suggestions | Confirmed | Stacey 2026-12-11 | |
 | Days a Library invitation link works. After this the invitation shows as expired and the administrator sends a new one. The link works once. | 14 days | Confirmed | Stacey 2026-12-11 | |
 | Most Library invitations waiting at once in one Library. An administrator cancels one before sending another. Waiting invitations also hold a seat or a guest place. | 10 invitations | Confirmed | Stacey 2026-12-11 | |
+| Dela AI actions for drawing a swimlane chart with Dela AI. "✦ Draw it with Dela AI" on a Workflow document. Lawfecta's key only; nothing on the member's own key. A chart Dela AI could not draw costs nothing. "Use my stages" is free. | 2 credits | Confirmed | Stacey 2026-12-13 (approved in the step 126 chat) | |
+| Dela AI actions for one change to a swimlane chart in the chat. Each message sent in "Change the chart with Dela AI". Lawfecta's key only; nothing on the member's own key. An answer Dela AI could not use costs nothing. | 1 credits | Confirmed | Stacey 2026-12-13 (approved in the step 126 chat) | |
+| Most lanes (roles) in one swimlane chart. "+ Lane" stops at this number, and a chart Dela AI draws is cut to it. | 12 lanes | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Most stages (columns) in one swimlane chart. "+ Stage" stops at this number, and a chart Dela AI draws is cut to it. | 20 stages | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Most boxes in one swimlane chart. Steps and decisions together. "+ Box" and "◇ Decision" stop at this number, and a chart Dela AI draws is cut to it. | 80 boxes | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Most arrows in one swimlane chart. "→ Connect" stops at this number, and a chart Dela AI draws is cut to it. | 120 arrows | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Longest text in one box of a swimlane chart. A longer text is cut to this length when it is typed or when Dela AI draws the chart. | 120 characters | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Most documents under one Library heading. A heading is one process in order. A longer list is refused with a plain message; with the setting missing nothing is saved. | 50 documents | Open | Claude 2026-12-14 (step 127 brief, acceleration mode) | |
 
 ## 17. Community articles
 
@@ -363,7 +376,17 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Hours an uploaded picture shows before it is saved in an article. After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed. | 24 hours | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 | Lawfecta Team reviews community articles before they go live. Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which Dela AI cannot read. On: an article from Dela AI goes to the website as a draft and shows "Waiting for review" until the Team approves it in Manage Posts. | Yes | Confirmed | Stacey 2026-12-11 (step 117) | |
 
-## 18. On and off switches
+## 18. Promotions
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Longest promotion title, in characters | 100 characters | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Longest promotion text, in characters. About 100 words. | 600 characters | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Longest promotion code, in characters. Letters, numbers and dashes. | 30 characters | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Latest end date of a promotion, in days from today. Every promotion has an end date, so none stays up forever. | 365 days | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Current promotions one freelancer can have at a time. Ended and removed promotions do not count. | 5 promotions | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+
+## 19. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 
@@ -397,6 +420,7 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The Appearance choice (Match my device, Light, Dark) in the account menu | Phase 4 part D tested |
 | The client information check follows the sensitive data rule (client details allowed where the rule allows them) | Lawyer reviews the privacy policy and data handling |
 | The new Library: browse by area and status, one search, Library areas (step 109a) | Stacey reviews it on the test site (step 109a) |
+| Headings in the Library: group documents into one ordered process (step 127) | Stacey reviews it on the site (step 127) |
 | Library: Dela AI suggests the area, source files by area, search inside files (step 109b; needs library_areas) | Stacey reviews it on the test site (step 109b) |
 | Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas) | Stacey reviews it on the test site (step 109c) |
 | Checklists: "Generate with Dela AI" from the SOP, and headings inside a checklist (step 124; needs library_checklists) | Stacey reviews it on Lawfecta (www.lawfecta.co) with the step 124 check file |
@@ -412,3 +436,5 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The independent review "Can someone new follow this?": an AI that knows nothing about the firm reads a document and lists what a new person could not follow (step 121) | Stacey checks it on the site, then opens it to everyone |
 | Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers | Stacey decides after the pilot |
 | Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b) | Stacey checks it on the site, then opens it to everyone |
+| Ask Dela AI beside a document: "Add a picture" in the chat (step 125) | Stacey 2026-12-13: release when tests pass |
+| Library: a workflow's "Start and end points" lists what starts it ("Starts when", including another document being finished), "Finished when" and "Next after this is done", and the links show on both documents (step 126) | Stacey checks it on the site with the Lawfecta Team, then opens it to everyone |

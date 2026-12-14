@@ -23,6 +23,221 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-14 · Version step 129 · Freelancer and agency Profile page: Services, Articles, Promotions and Reviews in their own tabs
+For: freelancers (and agency owners)
+Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+
+Summary: The freelancer and agency Profile page had articles, promotions, reviews and profile documents stacked at the bottom of a long page, and services sat inside a long form. Now each has its own place. Services, Articles, Promotions and Reviews are tabs in the row at the top of the Profile page, next to "Meeting schedule", and "Profile documents" is an item in the left menu, right under "Contact details (optional)". The page is shorter and each part is one click away.
+
+What is new:
+- A row of tabs at the top of the Profile page (https://www.lawfecta.co/dela?tab=profile): "Public profile", "Matching & verification", "Meeting schedule" (when meetings are on), "Services", "Articles" and "Promotions" (when your plan includes them) and "Reviews". Click a tab to open it. While you work, the page keeps you on the tab you were using.
+- The "Services" tab holds the card "Your services": each service with its price, "Add a service" to add one, and the button "Save services and update my directory listing" (it reads "Save services" when your directory listing is updated from your other workspace). It saves your whole profile and says so in a grey line under the button. "Unsaved changes" shows next to the button until you save. Attorneys see your services and prices on your profile and in the Services directory.
+- On the "Public profile" tab, the left menu item "Services & skills" is now "Skills & tools". Your task skills and tech tools stay there.
+- "Profile documents" is the last item in the left menu, right under "Contact details (optional)". Click it to add or remove the documents attorneys can see, such as a resume or work samples. It saves on its own, with no need to press the form's Save button.
+- The "Articles" tab holds the card "Your articles", with "Write an article on the Lawfecta website", "Manage my articles" and "See my articles on my profile". If the Lawfecta Team prepared articles for your claimed listing, they show at the top of this tab under "Prepared for your listing".
+- The "Promotions" tab holds the card "Your promotions", with your current promotions, "Add a promotion" and "See my promotions on my profile". Promotions the Lawfecta Team prepared for your claimed listing show at the top of this tab.
+- The "Reviews" tab holds the card "Your reviews": the reviews you have, and "Ask a past client for a review", where you type their name and work email and click "Send the request".
+- Every link that used to point to these parts still works: "Add it" on the readiness list and the Home card "Complete your profile" open the "Services" tab, and closing the article editor brings you back to the "Articles" tab.
+
+Things to know:
+- The attorney Profile page did not change.
+- "I have added all of these" in "Prepared for your listing" clears what was prepared for you in both the "Articles" and the "Promotions" tab. A grey line under the button says so.
+- The "Articles" and "Promotions" tabs show only when your account has articles or promotions. The "Reviews" tab shows when reviews are on.
+- Nothing about what attorneys see changed: your public profile and your directory listing show the same services, articles, promotions and reviews as before.
+
+Help Center: "Your profile and how attorneys see it", "Services and prices that win work", "Write a community article in Dela AI", "Add a promotion to your profile", "Ask past clients for reviews" and "Freelancer quick start: your first week". These updated articles appear in Dela AI's Help Center the day the feature opens to all members.
+
+## 2026-12-14 · Version RELEASE_SHA · Headings in the Library: group playbooks into one process, in order
+For: attorneys, and agencies that hire freelancers (they use the same Library)
+Where: Live (www.lawfecta.co), for the Lawfecta Team and the test accounts only for now (switch library_headings). Other members get it when the switch is opened to them.
+
+Summary: In your Library you can now put several playbooks under one heading, in the order the work is done, for example a heading "New client intake" with the intake checklist as step 1, the conflict check SOP as step 2 and the matter opening SOP as step 3. Everyone in the Library sees the heading and the step numbers, so they know these playbooks are one process and where to start. You choose the playbooks with checkboxes and arrange them by dragging, or with buttons if you prefer.
+
+What is new:
+- Make a heading. Open your Library (https://www.lawfecta.co/dela?tab=library), stay on the "Playbooks" tab, and click an area on the left under "Browse by area" if you want the heading in that area. To the right of the area's name, above the list, click "New heading". Type a name in "Heading name" (for example New client intake) and, if it helps, a line in "Short description (optional)" (for example Run these in order). Click "Create heading". The heading shows above the list. Why it helps: a process that takes several playbooks reads as one, instead of being spread through the list in alphabetical order.
+- Choose playbooks with checkboxes. Click "Select", beside "New heading". A checkbox shows in front of each playbook, and a bar above the list says how many are selected, for example "3 selected". Tick the playbooks for the process, click "Add to a heading" in that bar, choose the heading (or "A new heading" and type its name), and click the button under the choices, for example "Add 3 playbooks". They go to the end of the heading in the order they were on the screen, numbered 1, 2, 3. Click "Done selecting" when you are finished. A checkbox beside a heading's name ticks every step of that heading at once, and "Clear" unticks them all.
+- Numbered steps. The playbooks under a heading are numbered in order, and the heading shows how many steps it has, for example "3 steps". A heading can hold policies, SOPs, workflows and checklists together. Playbooks that are not under a heading are listed under "Not under a heading", below the headings.
+- Arrange by dragging. Each playbook has a handle with six dots at its left. Drag it up or down and drop it where it belongs: on the top half of a playbook to put it before that one, on the bottom half to put it after. Drag it onto another heading to move it there, or onto "Not under a heading" to take it out. The numbers change at once.
+- Arrange without dragging. Click the handle with six dots (or reach it with the Tab key and press Enter). Buttons open under the playbook: "Move up", "Move down", "Move to" and the name of another heading, "Take out of heading", and "Close". Why it helps: it works on a keyboard and for anyone who finds dragging hard.
+- Take several out at once. Click "Select", tick the playbooks, and click "Take out of heading" in the bar.
+- Rename, order and remove headings. Click the handle with six dots to the left of a heading's name. Choose "Rename heading" (then change the name and click "Save heading"), "Move heading up", "Move heading down" or "Remove heading". You can also drag a heading's handle onto another heading to change the order of headings. "Remove heading" asks you first, on the page: "Remove the heading "New client intake"? Its playbooks stay in the Library, no longer under a heading." Click "Remove heading" to confirm or "Keep it" to stop.
+- Fold a heading. Click a heading's name to hide its playbooks, and click it again to show them.
+- See where you are in the process. Open a playbook that is under a heading. The line under its title says, for example, "Step 2 of 3 in New client intake", with the links "Previous step:" and "Next step:" followed by the names of those playbooks. Click one to open it. Why it helps: new staff and freelancers move through the process in the right order without going back to the list.
+- The numbers stay in every view. Under "Ready to use", "Drafts" or "Needs your review", a heading shows only the steps in that view, with their numbers kept, and a line such as "Showing 2 of 3 steps. The others are in another status or area." In one area, a heading shows the steps that belong to that area. Under "All areas" it shows all its steps.
+
+Things to know:
+- A playbook sits under one heading at a time. Adding it to a heading takes it out of the heading it was under.
+- Up to 50 playbooks under one heading. For a longer process, make a second heading.
+- A heading needs a name of up to 80 characters. The description is optional, up to 280 characters.
+- Only the Library's editors, approvers and administrators can make and change headings. Viewers and commenters see the headings and the step numbers, without handles, checkboxes or "New heading".
+- Removing a heading deletes nothing. Its playbooks stay in the Library, under "Not under a heading".
+- Putting a playbook under a heading does not change the playbook: no new version, and its area and status stay as they are.
+- If two people change the same heading at the same moment, the second sees "Someone changed this heading a moment ago. The list now shows the saved order. Make your change again if you still want it." Nothing is lost.
+- Freelancer libraries do not have headings.
+- Never upload sensitive data to the Library: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Link to them in your firm's own storage instead.
+- No plan, limit, fee or price changed.
+
+Help Center: "Group playbooks under a heading" (new; open Help at https://www.lawfecta.co/dela?tab=help and search for the title). "Find your way around the Library" now links to it.
+
+## 2026-12-14 · Version step 112c · Jump to your promotions and articles from the profile menu
+For: freelancers and agencies
+Where: Live (www.lawfecta.co), on for everyone.
+
+Summary: Your promotions and articles were easy to miss at the very bottom of the Profile page. "Profile sections", the menu on the left of your Profile page, now ends with "Articles" and "Promotions". One click takes you straight to the card.
+
+What is new:
+- On your Profile page (https://www.lawfecta.co/dela?tab=profile), on the "Public profile" tab, look at "Profile sections" on the left. Below "Contact details (optional)" are two new lines: "Articles" and "Promotions".
+- Click "Promotions" to go to the "Your promotions" card, where you add a promotion and edit or remove the ones you have.
+- Click "Articles" to go to the "Your articles" card.
+- Nothing else on the page moves, and the profile form stays on the section you had open.
+
+Things to know:
+- "Promotions" shows on the freelancer side only. Adding promotions comes with the Pro membership or higher on the Lawfecta website; on Free or Plus the card shows how to upgrade.
+- Attorneys do not see these lines.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
+## 2026-12-14 · Version step 126b · Swimlane charts ready for Lawfecta's test accounts
+For: attorneys
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now.
+
+Summary: The swimlane chart on Workflow documents, released earlier today for the Lawfecta Team, now also reaches Lawfecta's own test accounts, so the team can check it as a real member would see it. Members see no change yet.
+
+What is new:
+- Lawfecta's test accounts can use the "Swimlane chart" section of a Workflow document (Library, https://www.lawfecta.co/dela?tab=library): "✦ Draw it with Dela AI", "Use my stages", "Change the chart with Dela AI" and the editor on the page, all as described in the step 126 entry.
+- The Help Center article "Draw and change a swimlane chart" shows to those accounts as well.
+
+Things to know:
+- Members do not see the chart or the article until Lawfecta opens the feature to them.
+- Nothing else changed.
+
+Help Center: "Draw and change a swimlane chart" (shown only where the chart is on).
+
+## 2026-12-14 · Version step 107b · A smoother sign-up for new freelancers
+For: freelancers
+Where: Live (www.lawfecta.co), for every freelancer. No switch.
+
+Summary: New freelancers now go straight from the welcome email into Dela AI, and the profile Dela AI drafts for them is complete from the first try. These fixes come from a real sign-up by a team member and from two full test runs.
+
+What is new:
+- The link in the welcome email opens Dela AI (https://www.lawfecta.co/dela). Before, it opened the website's own account page (/account/contact). Members now never land on the website's account pages. The only website pages Dela AI still opens are the ones its own buttons point to: upgrading your plan, usage, your bookmarks, and writing community articles.
+- "Experience" is always filled after "Draft my profile" (Get started, step 1, https://www.lawfecta.co/dela?tab=start). Before, it could come back empty. Dela AI writes it from what you typed about your work. It never copies prices, contact details, links, client or case names, or health details into it.
+- Tools always go in "Tools you use", not in "Experience". When Dela AI drafts or rewrites your experience, a line or sentence that only lists tools (for example "Tools: Clio, Smokeball, Filevine." or "I use Clio and Microsoft 365.") is taken out of "Experience" and its tools are added to "Tools you use". This works with "Rewrite with Dela AI" too. Attorneys no longer see the same tools twice on your profile.
+- "Preview profile" (Profile page, top right, https://www.lawfecta.co/dela?tab=profile) now opens your profile exactly as attorneys see it, in one click. "Edit profile" takes you back.
+- While the Lawfecta Team checks your LinkedIn profile, your profile says "LinkedIn check in progress". The bar at the top of your preview says the check is with the Lawfecta Team and that attorneys find you in Talent once it has passed. Before, it said the check was "not completed".
+- The label "Not taking new work right now" shows only when you chose that yourself. Before, it showed on every profile still waiting for its LinkedIn check, even when the member was available.
+- Your first and last name carry over from sign-up, and a photo you upload on "Get started" is saved with your profile and shows on your public profile.
+
+Things to know:
+- Your photo and About text are added in Dela AI ("Get started", then the Profile page). If your website listing already has a photo and an About text, Dela AI takes them from there, and "Fill from my Lawfecta listing" still works.
+- Attorneys find you in Talent once your LinkedIn check has passed, usually within 2 business days.
+- On a phone, the Inbox shows as an envelope icon without the word "Inbox". That is on purpose, to save space.
+
+Help Center: "Get started in five short screens" and "Your profile and how attorneys see it" (freelancer articles). Both already describe the screens as they now work.
+## 2026-12-14 · Version step 126 (workflow links) · Workflow links: what starts a workflow and what comes next
+For: attorneys (and agency owners who keep a Library)
+Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team, then for everyone once Stacey has checked it.
+
+Summary: Every Workflow in your Library can now point at the documents around it. You can say that a workflow starts when another document (or one stage or step of it) is finished, and pick the document to follow when it is done. The links show on both documents, so your processes read as one chain.
+
+What is new:
+- "Start and end points" has three parts. Open a Workflow in your Library (https://www.lawfecta.co/dela?tab=library) and scroll to "Start and end points", the second section under "Name and process owner". It now has "Starts when", "Finished when" and "Next after this is done". Why it helps: before, a workflow only had two typed sentences, so nothing tied it to the work before or after it.
+- "Starts when" is a list of triggers. Type what happens in the box, for example "The client signs the engagement letter." Click "+ Add a trigger" to add more: choose "Something happens" to type another sentence, or "Another document is finished" to pick a document from your Library (a Workflow, SOP, checklist, Playbook or Policy). Any one trigger starts the workflow.
+- Start at one stage or step of another document. A trigger that names a document has a box "Starts when". Leave it on "The whole document is completed", or choose one stage, step or item of that document, for example "Stage 3: Send the engagement letter". The trigger then reads "When stage 3, Send the engagement letter, of New client intake (INT-01) is done."
+- "Next after this is done" (optional). Click "+ Add the next document", type part of a title or an ID and click the document. It shows as a row with its type, title, ID and "Approved" or "Draft". Click the title to open it in a new tab. Add as many as you need. Picking one that is already there shows "That document is already under "Next after this is done"." and adds nothing.
+- A line that shows the order. When anything is linked, a line at the top of the section reads like "New client intake → Open the matter → First invoice", with this workflow in bold. Each name opens that document.
+- The links show on the other document. If you pick an SOP or a Policy as what comes next, it lists your workflow under "Related documents and links", "Comes before". A document whose trigger is this workflow lists it under "This document starts". On the workflow, rows set in other documents show under "Starts when" ("Comes after" and the title) and under "Next after this is done" ("starts when this is done"), each with "Set in" and the document where the link was made.
+- Remove a link safely. Click "✕" at the right of a trigger or a row. It turns into "Remove?". Click it again within a few seconds to remove the link. If you wait, nothing is removed.
+- Exports. Word, PDF and Markdown exports list each trigger under "Starts when" and add a line "Next after this is done:" with the documents.
+- Nothing is lost. A workflow written before this change keeps its sentence: it is now the first trigger under "Starts when".
+
+Things to know:
+- A workflow can have up to 20 triggers.
+- You can only link documents in your own firm's Library, and the search lists only documents you can open.
+- An archived or deleted document shows "No longer available". If a stage or step you chose was removed, the trigger says it no longer exists, so you can pick another.
+- Links only record the order. Finishing one workflow does not start the next one, and no one is notified.
+- A freelancer's copy of a workflow never names your firm's other documents: a trigger that names one reads "Another document of the firm is finished.", and the documents under "Next after this is done" are left out. The gig page leaves them out too, unless the firm attaches that document to the gig under "Reference documents".
+- SOPs are unchanged: they keep their "Trigger" section and "Related documents and links".
+
+Help Center: "Workflow links: what starts a workflow and what comes next" (Help, Library). It shows only while the feature is on for you.
+
+## 2026-12-13 · Version step 126 · Swimlane charts on Workflow documents: Dela AI draws them, you change them by chat or by hand
+For: attorneys
+Where: Live (www.lawfecta.co), released 2026-12-14 as commit 48e5ca4a, for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+
+Summary: Every Workflow document in your Library has a "Swimlane chart" section. Until now you could only attach a picture drawn in another program. Now Dela AI draws the chart from your workflow in under a minute. You change it by chatting with Dela AI or by dragging boxes on the page. The chart saves with the document, folds away when you do not need it, and shows in every export.
+
+What is new:
+- Dela AI draws the chart. Open a Workflow document from the Library (https://www.lawfecta.co/dela?tab=library) and scroll about a third of the way down to "Swimlane chart". Click "✦ Draw it with Dela AI". Dela AI reads the document's roles, start and end points and stages, and draws one lane for each role, one column for each stage, a box for each piece of work, diamonds for decisions and arrows for what happens next. It uses 2 Dela AI actions, or none on your own AI key. A line marked "AI suggestion" asks you to check that the lanes match who really does the work.
+- A free chart from your own stages. "Use my stages", next to the Draw button, draws the chart from your stages in the order you wrote them, with no Dela AI actions.
+- Change it by chat. Under the chart, in "Change the chart with Dela AI", type what to change, for example: Move "Run conflict check" to the Intake specialist lane. Click "Send". Dela AI changes the chart and says in a sentence what it did. Each change uses 1 Dela AI action, or none on your own AI key. "↶ Undo this" on Dela AI's answer puts the chart back as it was before that change.
+- Change it by hand, right on the page. Drag a box to another lane or stage, or click it and use the arrow keys. Drag a lane or stage name to reorder it. "+ Lane", "+ Stage", "+ Box" and "◇ Decision" add parts. Double-click any box, name or arrow to change its words. "→ Connect" or the blue dot on a box draws an arrow. "⚖ Attorney decides" marks a box orange as the attorney's decision. "🗑 Delete" or the Delete key removes the box or arrow you clicked. "↶ Undo" and "↷ Redo" take back or bring back your last changes. Hand changes are free.
+- It folds open and shut. Click "Hide" at the right of the heading "Swimlane chart" to fold it to one line, which shows how many lanes and boxes the chart has, and "Show" to open it again. Your choice is remembered for that document in that browser.
+- In your exports and as a picture. Under "More options" at the top right of the document, "Web page" and "PDF" show the chart as a picture, and "Word" and "Markdown" show it as a table with one row for each lane and one column for each stage. "⤓ Download picture" saves the chart as a PNG picture.
+- A plain list for every reader. "Chart as a list", under the chart, shows every lane and its boxes stage by stage, and every arrow. People who can only read the document see the chart, the list and "⤓ Download picture", without the editing buttons.
+- Your own drawing still has a place. A chart from Visio or Lucidchart goes under "Attached pictures", at the bottom of the section. In exports, those pictures come after the chart.
+
+Things to know:
+- Workflow documents only. The chart does not change your list of stages, and changing the stages does not redraw the chart. Click "Use my stages" again to redraw from them.
+- "✦ Draw it with Dela AI" and "Use my stages" ask before they replace a chart you already have. Removing a lane or stage that has boxes asks too. You can undo all of them while the page is open.
+- A chart holds at most 12 lanes, 20 stages, 80 boxes and 120 arrows, and a box holds at most 120 characters. The editor tells you when you reach a limit.
+- Name lanes by role, never by person. Never enter sensitive data (Social Security or ITIN numbers, government ID numbers, financial account numbers, health information, logins or passwords) in the chat, a box or the document: Dela AI checks the whole document and the message before anything is sent, and refuses if it finds any.
+- A chart Dela AI could not draw uses no Dela AI actions. While Dela AI works, the chart tools wait, so nothing you do is lost or charged twice.
+- Only people who can edit the document (an Editor or the Administrator of the Library) can change the chart.
+
+Help Center: "Draw and change a swimlane chart" (Dela AI's Help Center, Library, shown once the feature is on for you)
+
+## 2026-12-14 · Version step 125 (23ec8a53) · Ask Dela AI beside a document: several changes in one draft, pictures, and optional menu paths
+For: attorneys
+Where: Live (www.lawfecta.co), for every attorney
+
+Summary: The chat beside a document in your Library now does what you ask more often. When one answer changes several parts of a document, Dela AI writes one draft that changes all of them, and it tells you which other parts your answer may affect. You can show Dela AI a picture of a screen, menu paths are optional, the details under each step fold away, and the page uses the full width of your screen.
+
+What is new:
+- One draft for several parts. Tell Dela AI something that touches more than one part, for example "the attorney approves, the receptionist service does every step without attorney oversight". Dela AI writes one draft that changes each part involved: the process owner, the roles and each step's role. The draft card says how many parts it changes, shows each part with its new wording and "Show what it replaces", and "Add to playbook" adds all of them as one new draft version. "Undo" takes all of them back. Why it helps: before, the chat could answer "I did not prepare a draft: nothing would change in that part." even when you had said what should change. Page: your Library (https://www.lawfecta.co/dela?tab=library), open a document, "Ask Dela AI" at the right, tab "Chat".
+- Dela AI tries again by itself. When a draft Dela AI wrote cannot be used, it is told why and writes it once more, at no cost. You see a message only if the second try also fails. Why it helps: before, a clear answer such as an exact path could end in "I could not write that change."
+- Paths you give are checked and placed. Type the clicks for a step in your own words, for example "open the right inbox > create email > select the saved reply > send". Dela AI checks the order and the buttons, puts the clicks in that step's menu path, and says what it checked.
+- "This may also affect:". Under a draft, Dela AI can list up to 3 other parts your answer affects, each with one line on why. Click the button "Work on Step 4 next" (or the part it names) and the chat moves to that part, with Dela AI starting on it, as when you click that part's ✦ button. Nothing changes in the document until you add a draft.
+- Pictures in the chat. Click "Picture" under the message box, next to "Send", and choose a PNG or JPG file. The "Review image" window opens: blur anything private, write a caption, tick "This image contains no client information, passwords or account numbers." and click "Save image". The picture shows above the message box with an "x" to remove it. Send it with your message, or alone. Up to 3 pictures in one message. Dela AI reads the picture to understand a screen or a process, and can put it on a step in a draft. The picture goes into the document only when you add that draft.
+- Free questions, explained. When Dela AI needs one more fact, it asks a short question, and those questions are free up to 60 a month. There is no longer a limit of 8 in one chat. When 10 or fewer are left, a line above the chat says how many, with a "?" that explains it. When they are used, Dela AI writes a draft from what you told it and lists what it assumed. Why it helps: the old line "No free questions left in this chat" was unclear, and it made Dela AI stop asking in the middle of a chat.
+- Menu paths are optional. The box under a step now reads "Menu path and buttons (optional)". Dela AI never invents a path and no longer fills an unknown one with "[Add the menu path in your system]": it leaves the box empty. A step that names a system but has no menu path lowers the review score a little and shows on the "Checklist" tab under "Suggestions (optional)" as "Menu paths in your systems (optional)". It never blocks approval.
+- Step info folds away. Under each step, the role, system, menu path, handoff, target time, linked SOP and rule are folded into one button, "Step info (3)" ("Stage info (3)" in a workflow), with the number of facts. Click it to see them as a short list with labels, and again to fold them. "Attorney decides" and "Not confirmed" stay in sight. Why it helps: the row of small pills under each step was hard to read.
+- Full width. The document page now uses the whole width of your screen, with the outline and the chat open or closed.
+
+Things to know:
+- Never put sensitive data in a picture: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Dela AI's client information check runs on every picture. A picture it thinks may show client information is not added to your message until you blur it and add it again.
+- A draft you add uses 1 Dela AI action, as before. Questions from Dela AI and the second try do not use one.
+- With your own OpenAI or Anthropic key, pictures go to your key. Dela AI never switches to Lawfecta's key.
+- Only someone who can edit the document sees "Picture" and can add a draft. A draft that removes an attorney review point can be added only by the Library administrator.
+- A draft approves nothing. The document stays a draft until it is approved in the usual way.
+- No plan, limit, fee or price changed.
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" and "How the independent review score is worked out" (https://www.lawfecta.co/dela?tab=help), both revised.
+
+## 2026-12-13 · Version step 112b · Add, change and remove promotions inside Dela AI
+For: freelancers and agencies
+Where: Live (www.lawfecta.co), on for everyone.
+
+Summary: You now write your promotions in Dela AI itself. A short form takes the title, the offer, an optional code and the end date, and Dela AI puts the promotion on your Lawfecta profile and the Lawfecta website for you. You can change or remove it the same way. You never leave Dela AI, and a new promotion shows on your profile at once. This replaces the website buttons in the entry of 2026-12-11 (step 112 promotions).
+
+What is new:
+- "Add a promotion": on your Profile page (https://www.lawfecta.co/dela?tab=profile), stay on the "Public profile" tab and scroll to the bottom, to the card "Your promotions". Click "Add a promotion". A form opens at the right of the page with four boxes: "Title", "What attorneys get", "Code (optional)" and "End date". Click "Save promotion". The promotion shows at once under "My promotions" in the card, on your profile under the "Promotions" tab, and to attorneys.
+- "Edit": next to each current promotion under "My promotions". The form opens with the promotion in it; change what you need and click "Save changes". The same promotion is changed; no copy is made.
+- "Remove": next to each promotion. The page asks "Remove this promotion? It comes off your profile and the Lawfecta website." Click "Yes, remove". It comes off your profile at once.
+- The same buttons are on your profile's "Promotions" tab while you edit your profile: "Add a promotion", and "Edit" and "Remove" under each of your promotions. Attorneys, and "Preview as attorney", never see these buttons.
+- The card's list shows each promotion with "Current" or "Ended", its code and its end date.
+
+Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says so and has an "Upgrade on the Lawfecta website" button. You can remove a promotion on any membership.
+- Every promotion needs an end date, up to 365 days from today. You can have up to 5 current promotions at a time. Ended and removed promotions do not count.
+- The code uses letters, numbers and dashes, and is saved in capitals.
+- Phone numbers, email addresses and links are taken out when you save, and you are told. Sensitive data stops the save. A promotion is public, so leave out client names and confidential client information.
+- An ended promotion can be removed but not edited. Add a new one instead.
+- If the Lawfecta Team takes a promotion down, it leaves your list and only the Team can put it back.
+- If the Lawfecta website does not answer, nothing is saved and you are asked to try again. Clicking again never makes a second copy.
+- The platform fee does not change: 5% on every plan.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
 ## 2026-12-13 · Version step 122d · The tools card in Ask Dela AI: pick your tools, see what is attached, and the page stays put
 For: attorneys
 Where: Live (www.lawfecta.co), on for every attorney. "Find it for me" inside the card stays with the Lawfecta Team only for now.
@@ -42,6 +257,7 @@ What is new:
 
 Things to know:
 - Choosing a tool from the list uses no Dela AI action.
+- When the firm's owner or a manager picks a listed tool, it is also added to the firm's tools, where Dela AI reads its help pages. The card says so.
 - For the Lawfecta Team only for now: "Find it for me" uses 1 Dela AI action when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none. The line under the button says so.
 - Only the firm's owner or a manager can add a tool to the firm's tools or add its help center. Anyone can still name a tool for a playbook.
 - A card shows up to 8 tools.
@@ -211,6 +427,28 @@ Things to know:
 
 Help Center: "Work on a document with the outline and Ask Dela AI beside it" and "Build a playbook with Dela AI, one question at a time" (both revised; Help, https://www.lawfecta.co/dela?tab=help). Each shows in Dela AI's Help Center once its switch is on.
 
+## 2026-12-11 · Version step 112 (promotions) · Add promotions from your Profile page, and a Promotions tab on your profile
+For: freelancers and agencies
+Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.
+
+Summary: Freelancers and agencies can now add and manage their promotions straight from their Profile page in DELA, and their profile has its own Promotions tab. Before, there was no way to reach promotions from DELA, and promotions sat at the bottom of the Services tab.
+
+What is new:
+- A "Your promotions" card on your Profile page (https://www.lawfecta.co/dela?tab=profile): stay on the "Public profile" tab and scroll to the bottom, past "Profile documents". The card has three buttons. "Add a promotion on the Lawfecta website" opens the website's promotion form in a new tab, where you give the title, the text, a code if you have one, and the end date. "Manage my promotions" opens the website's list of your promotions, to change or remove one. "See my promotions on my profile" opens your profile on its Promotions tab.
+- A "Promotions" tab on your profile, right after "Services". It shows each current promotion with its code and end date. It counts your promotions, for example "Promotions (1)".
+- Attorneys see the Promotions tab only when you have a current promotion. You always see it on your own profile, with the buttons to add and manage promotions, so you can add your first one. With no promotion, the tab says "You have no current promotions. Attorneys do not see this tab until you add one."
+- Click "Preview as attorney" at the top of your profile to see the page as an attorney does.
+- A promotion ends by itself on its end date, and leaves your profile that day.
+
+Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says so and has an "Upgrade on the Lawfecta website" button.
+- A new promotion shows on your profile usually within the hour, because DELA reads the website about once an hour.
+- Do not put phone numbers, email addresses, links, client names or confidential client information in a promotion. Attorneys reach you through Lawfecta.
+- A promotion is an offer, not an agreement. The price and scope of a job are still agreed in the proposal and the agreement.
+- Attorneys still find promotions on the Promotions page under Talent, and on your Overview under "Current promotion". Nothing changed for attorneys except the new tab.
+- The platform fee does not change: 5% on every plan.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
 ## 2026-12-11 · Version steps 118a, 119a, 119b and 121 · A real conversation with Dela AI, a document workspace, and an independent review
 For: attorneys
 Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.

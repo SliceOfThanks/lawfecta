@@ -112,7 +112,7 @@ Deno.test("a draft holds ONE part: whatever else the AI wrote is left out, and a
   assert((buildDraft(b, null, { step_id: "st1", step: { text: "Check the trust balance on the Trust tab in Clio." } }, OPTS) as any).patch.target.step === "st1");
   // A section with nothing in it yet is "added"
   const empty = buildDraft(normalizeDoc({ ...DOC(), before_you_start: [] }), { kind: "section", section: "before_you_start" }, { values: { before_you_start: ["Access to Clio"] } }, OPTS);
-  assert(empty.ok && empty.patch.action === "add_section");
+  assert(empty.ok && (empty.patch as { action?: string }).action === "add_section");
   // Removing "Attorney decides" from a decision is only for the administrator
   const weak = buildDraft(b, { kind: "section", section: "decisions" }, { values: { decisions: [{ if: "the trust balance is not zero", then: "Hold the closing letter.", attorney_decides: false, escalate_to: "Attorney" }] } }, OPTS);
   assert(weak.ok && weak.removesReview);
@@ -308,7 +308,7 @@ Deno.test("a vague ask with no part chosen gets one question with the document's
   assertEquals(q.question, { text: "Who reads the letter before it goes out?", choices: ["The attorney", "The paralegal"], ask_part: false, fixed: FIXED_CHOICES }, "one question, with its own buttons and the two fixed ones");
   assertEquals((q.reply + q.question.text).split("?").length - 1, 1, "one question mark in all");
   assert(sent.at(-1)!.messages.at(-1)!.content.includes("The part to work on is the section \"Quality check\" (key \"quality_check\"). Change only this section."));
-  assertEquals([await used(att), await freeCount(att), q.questions_left], [u, 1, Number((await one("select value from settings where key = 'ai.conversation.free_questions_per_chat'")).value) - 1], "a question is free: no Dela AI action, one free question claimed");
+  assertEquals([await used(att), await freeCount(att), q.questions_left], [u, 1, Number((await one("select value from settings where key = 'ai.conversation.free_questions_per_month'")).value) - await freeCount(att)], "a question is free: no Dela AI action, one free question claimed; step 125: what is left is the month's, not a chat's");
   assertEquals((await one("select credits, ok from ai_usage where person_id = $1 order by id desc limit 1", [att.id])), { credits: 0, ok: true });
 });
 
@@ -491,10 +491,10 @@ Deno.test("the names of the firm's people never reach the AI", () => {
 });
 
 Deno.test("the limits: free questions run out and Dela AI writes the draft instead; with no Dela AI actions left nothing is asked or counted", async () => {
-  // A new chat for this, so its own count starts at 0
+  // A new chat for this. Step 125: a chat has no limit of its own, so the month is set to one more question
   assertEquals((await call("POST", "/playbooks/chat/clear", att.token, { id: A })).body, { ok: true });
   assertEquals((await call("GET", "/playbooks/chat?id=" + A, att.token)).body.messages, []);
-  await setting("ai.conversation.free_questions_per_chat", 1);
+  await setting("ai.conversation.free_questions_per_month", await freeCount(att) + 1);
   const u = await used(att), f = await freeCount(att);
   script.push({ kind: "question", reply: "The scope is one line.", question: "Which matters does this cover?" });
   const q1 = await chat(att, A, { message: "Help me with the scope", focus: { kind: "section", section: "scope" } });
@@ -506,7 +506,7 @@ Deno.test("the limits: free questions run out and Dela AI writes the draft inste
   assert(sent.at(-1)!.messages.at(-1)!.content.includes("Write the draft now, from what you know."));
   assertEquals([(await used(att)).u - u.u, await freeCount(att) - f], [CREDITS, 1], "the question was free and the draft is one Dela AI action");
   // A question that is too long to be a free question counts as an answer
-  await setting("ai.conversation.free_questions_per_chat", 8);
+  await setting("ai.conversation.free_questions_per_month", 60);
   await setting("ai.conversation.free_question_max_chars", 20);
   script.push({ kind: "question", reply: "This sentence is much longer than twenty characters.", question: "Who is it for?" });
   const long = await chat(att, A, { message: "And who is it for", focus: { kind: "section", section: "scope" } });

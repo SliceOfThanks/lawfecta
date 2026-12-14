@@ -333,6 +333,7 @@
       bookmarks_off: "Bookmarks are not turned on.", not_bookmarked: "Bookmark this freelancer first. Then you can add tags and a note.", bookmarks_unreachable: "The Lawfecta website's bookmarks could not be reached just now. Try again in a minute.", bookmarks_not_allowed: "The Lawfecta website did not let Dela AI use its bookmarks. The Lawfecta Team has been asked to allow it.",
       needs_completed_gig: "This opens after you have completed a gig with this freelancer. Canceled, refunded or disputed gigs do not count.",
       sensitive_data: "This looks like sensitive data (a Social Security number or ITIN, a government ID number, an account or card number, or a password). Sensitive data never goes in Dela AI. Keep it in your own storage and share a link instead.",
+      swimlane_too_big: "The swimlane chart is over its size limit, so this change was not saved. Remove some lanes, stages, boxes or arrows, or shorten a box, and it saves again.",
       note_required: "Add a note saying why.", bad_amount: "Enter a number of actions from 1 to 100,000.",
       document_read_only: "This document is read-only on your plan. Upgrade to edit it.", no_subscription_id: "Brilliant Directories did not say which plan this member is on.",
       bd_member_not_found: "Brilliant Directories has no member with this number.",
@@ -903,6 +904,12 @@ D.openTab = function (getUrl, onFail, opts) {
     ".ew-grid.tab>.ew-outline{grid-area:doc;justify-self:start;align-self:start;position:sticky;top:12px;width:min(260px,100%);max-height:calc(100vh - 24px);z-index:6;border-color:var(--line);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 8px 24px rgba(0,0,0,.2)}" +
     ".ew-grid.a .dp-grid,.ew-grid.a .dp-grid.panel,.ew-grid.narrow .dp-grid,.ew-grid.narrow .dp-grid.panel{grid-template-columns:minmax(0,1fr)}.ew-grid.a .dp-side,.ew-grid.narrow .dp-side{position:static;max-height:none;overflow:visible}.ew-grid.a .dp-main .ck-jump,.ew-grid.narrow .dp-main .ck-jump{display:block}" +
     // A closed dropdown on the document page is never wider than its column (the words of its open list are cut in app/dela-app.js, ewSelFit)
+    // Step 125: the document page uses the full width (Stacey 2026-12-13: it stopped at 1120px), the folded step
+    // facts, pictures in the chat, drafts that change several parts and the "Work on ... next" buttons
+    ".dela .wrap.ew-doc,.dela.nl .wrap.ew-doc{max-width:none}.dp-facts-b{font:inherit;font-size:12.5px;background:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px;cursor:pointer;color:var(--ink)}.dp-facts-b:hover{background:var(--soft)}.dp-facts-c{display:inline-block;width:10px}" +
+    ".dp-facts{flex-basis:100%;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:6px 0 0;padding:8px 12px;background:var(--soft);border:1px solid var(--line);border-radius:10px;font-size:13px}.dp-facts dt{font-weight:700;margin:0}.dp-facts dd{margin:0;overflow-wrap:anywhere}" +
+    ".gc-pics{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.gc-pic{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--soft)}.gc-pic-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 2px;background:var(--card)}.gc-pic-th{width:28px;height:28px;object-fit:cover;border-radius:999px}" +
+    ".gc-part{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.gc-part-h{font-weight:700;margin:0 0 4px}.gc-also{margin-top:8px}.gc-also-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.gc-left-q{margin-left:6px}.ew-picrow{display:flex}.ew-picrow .gc-pic-b{margin-top:6px}.gc-left-tip{margin-top:6px;font-size:13px}" +
     ".dela.ew-docpage select{max-width:100%;min-width:0}.dela.ew-docpage .ew-grid.narrow select{text-overflow:ellipsis}" +
     ".ew-grid.tab .ew-toolbar{max-width:100%;min-width:0}.ew-grid.tab .ew-toolbar .dp-fmt-row{flex-wrap:wrap}" +
     D.darkCss(".ew-grid.tab>.ew-ask{box-shadow:none}.ew-grid.tab>.ew-outline{box-shadow:0 8px 24px rgba(0,0,0,.55)}") +
@@ -959,6 +966,8 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dela .dl-chain a,.dela .dl-starts a,.dela .dl-link a,.dela .tg-line a{color:var(--pink-ink);text-decoration:underline}" +
     ".tg-hint{margin:0 0 6px}.tg-card{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;margin-top:8px}.tg-card.bad{border-color:var(--bad)}.tg-b{flex:1;min-width:0}.tg-line{margin:0;overflow-wrap:anywhere}.tg-warn{color:var(--bad);font-weight:700}" +
     ".tg-pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-weight:400}.dela .tg-pick select{flex:1 1 220px;min-width:0;max-width:100%}.dp-page.ro .tg-card{border:0;padding:0;background:transparent;margin-top:4px}.tg-card .dp-t{margin:0}" +
+    // Step 126: a Workflow's "Start and end points" with its links (each part takes the full width beside its label)
+    ".wl .dp-pair{align-items:flex-start}.wl .dp-pair>.dp-pair-l{flex:0 0 150px;padding-top:4px}.wl-col,.wl .wl-next,.wl .dp-pair>.dp-t{flex:1 1 320px;min-width:0}.wl-after-rows{margin-top:6px}.wl-why{font-size:14px}.dl-theirs .wl-why{color:var(--muted)}.dp-page.ro .wl .dp-pair>.dp-pair-l{padding-top:0}" +
     "@media (max-width:560px){.dl-web-f{grid-template-columns:1fr}.dl-acts{margin-left:0}}" +
     ".role-line{position:relative}.role-note{margin:0 0 6px}.role-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.role-pill{position:relative;display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:2px 4px 2px 12px;border-radius:999px;background:var(--pink);color:var(--ink);border:1px solid var(--line);font-size:14px;font-weight:600}.role-pill.ro{padding:4px 12px}" +
     ".dela .role-pill button{background:transparent;border:0;color:inherit;min-height:28px;min-width:0;padding:2px 6px;border-radius:999px;font:inherit;cursor:pointer;box-shadow:none}.dela .role-pill .role-name{padding:2px 4px 2px 0;text-align:left;overflow-wrap:anywhere;white-space:normal}.dela .role-pill .role-more,.dela .role-pill .role-x{min-width:28px;font-size:16px;line-height:1;color:var(--muted)}.dela .role-pill button:hover,.dela .role-pill button:focus-visible{background:var(--card);color:var(--ink)}" +
@@ -1026,6 +1035,17 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dp-details{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;align-items:start}.dp-details>.wide{grid-column:1 / -1}.dp-details>*{margin:0;min-width:0}.dela .dp-details select{width:100%}.dp-details-ck{display:flex;gap:6px 18px;flex-wrap:wrap}" +
     ".dela .dp-add{align-self:center;background:transparent;border:1px dashed transparent;color:var(--pink-ink);font-weight:700;font-size:12px;min-height:0;height:16px;line-height:14px;margin:-2px 0;padding:0 12px;border-radius:999px;opacity:0;transition:opacity .12s}.dp-steps:hover .dp-add,.dela .dp-add:focus-visible,.dela .dp-add.end{opacity:1}.dela .dp-add:hover,.dela .dp-add:focus-visible,.dela .dp-add.end{border-color:var(--pink-ink)}.dela .dp-add.end{min-height:40px;height:auto;line-height:1.3;margin:8px 0 0;align-self:flex-start;padding:6px 16px;font-size:14px}@media (hover:none){.dela .dp-add{opacity:1}}" +
     ".dela .img-move{font-size:12px;min-height:28px;padding:2px 6px;border-radius:8px;max-width:130px}" +
+    // Step 126: the swimlane chart on a Workflow document. The drawing stays white in Dark, like a picture.
+    ".sl-head{display:flex;align-items:flex-end;gap:10px;border-bottom:2px solid var(--line);padding-bottom:6px;margin:0 0 8px}.dela.nl .dp-page .sl-head h2.dp-h,.sl-head .dp-h,.sl-head .doc-h{border-bottom:0;margin:0;padding:0}.sl-sum{flex:1;font-weight:400}" +
+    ".dela .sl-tog{padding:4px 10px;font-size:13px}.sl-chev{display:inline-block;transition:transform .15s}.sl-closed .sl-chev{transform:rotate(-90deg)}.sl-closed .sl-head{margin-bottom:0}" +
+    ".sl-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0}.sl-sep{width:1px;height:24px;background:var(--line);margin:0 4px}.dela .sl-b{padding:5px 11px;font-size:13.5px;border-radius:9px;border:1px solid var(--line)}.dela button.sl-b.ghost{color:var(--pink-ink)}" +
+    ".dela .sl-b[aria-pressed=true]{background:var(--pink-ink);border-color:var(--pink-ink);color:var(--card)}.dela .sl-b.sl-ai{border-color:var(--brand)}" +
+    ".sl-canvas:focus{outline:none}.sl-canvas{position:relative;border:1px solid var(--line);border-radius:12px;overflow:auto;background:#fff;max-width:100%}.sl-svg{display:block;user-select:none;-webkit-user-select:none;touch-action:none}.sl-box{cursor:grab}.sl-box:focus{outline:none}.sl-box:focus-visible rect,.sl-box:focus-visible path{stroke:#2563eb;stroke-width:3}.sl-hdr:focus-visible rect{stroke:#2563eb;stroke-width:2}.sl-ed.ro .sl-box{cursor:default}" +
+    ".dela .sl-inline{position:absolute;z-index:5;font:inherit;font-size:13px;padding:6px 8px;border:2px solid #2563eb;border-radius:8px;resize:none;background:#fff;color:#0f172a;min-height:0;box-sizing:border-box}" +
+    ".sl-busy{position:absolute;inset:0;background:rgba(255,255,255,.78);display:flex;align-items:center;justify-content:center;font-weight:700;color:#8b2146;z-index:6}.sl-hint{margin:8px 2px 0}.sl-aslist{margin-top:8px}.sl-aslist summary,.sl-pics summary{cursor:pointer}.sl-made{display:flex;align-items:center;gap:6px;margin:0 0 6px}" +
+    ".sl-chat{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft)}.dela .sl-chat-h{margin:0 0 8px;font-size:15px}.sl-msgs{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:10px}.sl-msgs:empty{display:none}" +
+    ".sl-msg{padding:7px 10px;border-radius:10px;font-size:14px;max-width:85%}.sl-msg.you{align-self:flex-end;background:var(--bluebg)}.sl-msg.ai{align-self:flex-start;background:var(--card);border:1px solid var(--line)}.sl-msg.bad{border-color:var(--bad)}.dela .sl-undo-this{margin-left:8px;font-size:12px;padding:2px 8px}" +
+    ".sl-form{display:flex;gap:8px}.sl-form input{flex:1;min-width:0}.sl-cost-line{margin:6px 0 2px}.sl-pics{margin-top:14px}" +
     ".dw-2{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}@container (min-width:820px){.dw-2{grid-template-columns:minmax(0,2.2fr) minmax(250px,1fr)}}.dw-2>.card{margin:0}.dw-chat-card .composer{bottom:8px}.dw-fresh .composer{position:static}.dela.nl .dw-2 .dw-chat-card .composer{background:var(--card);padding-top:10px}" +
     ".dw-review{border:1px solid #e8c97a;background:#fff3d6;color:#4a3200;border-radius:12px;padding:12px 14px;margin-top:10px}.dw-review .hsub{color:inherit}" +
     // Step 74: the member's own tags and private note on a bookmark (blue, so they do not read as the freelancer's own pink tags)
@@ -1458,6 +1478,24 @@ D.openTab = function (getUrl, onFail, opts) {
     ".lib2-srclist{list-style:none;margin:8px 0 0;padding:0}.lib2-srcrow{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.lib2-srcrow:first-child{border-top:0}" +
     ".dela .lib2 summary:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
     ".dela .lib2 button:focus-visible,.dela .lib2 select:focus-visible,.dela .lib2 input:focus-visible,.dela .lib2 a:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
+    // Step 127: headings in the Library (switch library_headings)
+    ".lib2-hsec{margin:0}.lib2-htools{display:flex;flex-wrap:wrap;gap:8px}" +
+    ".lib2-selbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;background:var(--soft);border:1px solid var(--l2-ctl);border-radius:12px;padding:10px 14px;margin:0 0 14px}.lib2-selcount{font-weight:800;margin-right:6px}" +
+    ".dela .lib2 .lib2-btn[disabled]{opacity:.55;cursor:not-allowed}" +
+    ".lib2-hpanel{background:var(--card);border:1px solid var(--l2-ctl);border-radius:12px;padding:16px;margin:0 0 16px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.dela .lib2 h3.lib2-h3:focus{outline:none}.lib2-hpanel .lib2-h3{margin:0}" +
+    ".dela .lib2 .lib2-hin{padding-left:12px;max-width:420px}.lib2-hpick{border:0;margin:0;padding:0;display:flex;flex-direction:column}.lib2-hbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}" +
+    ".lib2-hgroup{margin:0 0 22px;border-radius:12px}.lib2-hhead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 8px}" +
+    ".dela .lib2 h3.lib2-hname{margin:0;font-size:14px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--pink-ink)}.dela .lib2 h3.lib2-hplain{color:var(--muted);padding:12px 0}" +
+    ".dela .lib2 .lib2-hname button{display:inline-flex;gap:6px;align-items:center;background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;min-height:44px;padding:4px 2px;text-align:left}" +
+    ".lib2-hname button svg.ic{transition:transform .15s}.lib2-hname button[aria-expanded=false] svg.ic{transform:rotate(-90deg)}" +
+    ".lib2-hcount{color:var(--muted);font-size:13px}.lib2-hdesc{margin:-4px 0 10px;color:var(--muted)}.lib2-hmore{margin:8px 0 0}" +
+    ".lib2-hli{display:flex;flex-direction:column}.lib2-hrow{display:flex;align-items:center;gap:6px}.dela .lib2 .lib2-hrow>.lib2-row{flex:1 1 auto;min-width:0}" +
+    ".dela .lib2 .lib2-grip{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:44px;padding:0;background:none;border:0;border-radius:8px;color:var(--muted);cursor:grab}.dela .lib2 .lib2-grip:hover{background:var(--soft);color:var(--ink)}" +
+    ".lib2 .lib2-cb{flex:none;width:20px;height:20px;margin:0 6px;accent-color:var(--brand)}" +
+    ".lib2-num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}" +
+    ".lib2-movemenu{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px 42px}.lib2-hmenu{margin:0 0 10px}.lib2-hconfirm{margin:0 0 10px}" +
+    ".lib2-drop-before{box-shadow:0 -3px 0 var(--pink-ink)}.lib2-drop-after{box-shadow:0 3px 0 var(--pink-ink)}.lib2-drop-in{outline:2px dashed var(--pink-ink);outline-offset:4px}.lib2-dragging{opacity:.5}" +
+    ".lib2-stepline{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 16px;align-items:center}" +
     "@container (max-width:650px){.lib2-shell{padding:16px 0}.lib2-body{grid-template-columns:minmax(0,1fr);gap:0}.lib2-rail{display:none}.lib2-areapick{display:block}.lib2-search{flex:1 1 100%}" +
     ".dela .lib2 .lib2-row{flex-wrap:wrap;gap:8px 12px;padding:12px}.lib2-ico,.lib2-chev{display:none}.lib2-rt{flex:1 1 160px}.lib2-tabs{flex:1 1 100%}.lib2-head .lib2-primary{flex:1 1 auto}}" +
     "@media (forced-colors:active){.dela .lib2 .lib2-area[aria-current=true],.dela .lib2 .lib2-chip[aria-pressed=true]{border:2px solid Highlight}.dela .lib2 .lib2-tab[aria-current=page]{border-bottom-color:Highlight}.lib2 .lib2-badge{border:1px solid CanvasText}" +
@@ -1920,19 +1958,18 @@ D.openTab = function (getUrl, onFail, opts) {
       },
       promotions: function () {
         var c = card("Promotions");
-        // The member's own links to the website's Promotion pages (step 112), only while editing their own page
-        if (promoSelf && (o.promotionsWrite || o.promotionsManage)) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" },
-          o.promotionsWrite ? h("a", { class: "btn small blue", id: "tp-promotion-write", href: o.promotionsWrite, target: "_blank", rel: "noopener" }, "Add a promotion on the Lawfecta website") : null,
-          o.promotionsManage ? h("a", { class: "btn small ghost", id: "tp-promotion-manage", href: o.promotionsManage, target: "_blank", rel: "noopener" }, "Manage my promotions") : null,
-          h("span", { class: "small muted", text: "Opens in a new tab. New promotions show here within the hour." })));
-        else if (promoSelf && o.promotionsMinPlan) c.appendChild(h("p", { id: "tp-promotion-plan" }, h("span", { class: "small", text: "Adding promotions on the Lawfecta website comes with the " + o.promotionsMinPlan + " membership or higher on the website. " }),
+        // Step 112b: the member's own promotions are added, changed and removed in DELA, only while editing their own page
+        if (promoSelf && o.promotionAdd) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" },
+          h("button", { class: "blue small", type: "button", id: "tp-promotion-add", onclick: function () { o.promotionAdd(null); } }, "Add a promotion")));
+        else if (promoSelf && o.promotionsMinPlan) c.appendChild(h("p", { id: "tp-promotion-plan" }, h("span", { class: "small", text: "Adding promotions comes with the " + o.promotionsMinPlan + " membership or higher on the Lawfecta website. " }),
           h("a", { class: "btn small ghost", id: "tp-promotion-upgrade", href: o.promotionsUpgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website")));
         if (x.promotions_ok === false && !promos.length) { none(c, "The promotions could not be read from the website just now."); return; }
         if (!promos.length) { none(c, self ? "You have no current promotions. Attorneys do not see this tab until you add one." : x.name + " has no current promotions."); return; }
         c.appendChild(h("p", { class: "small muted", text: "Offers this member posted on Lawfecta. The price and scope of a job are confirmed in the proposal and the agreement." }));
         promos.forEach(function (pr) {
           c.appendChild(h("div", { class: "tp-item" }, h("h3", { style: "margin:0" }, pr.title, pr.example ? " " : null, exMark(pr.example)), D.lineList(pr.text).map(function (l) { return h("p", { class: "small", style: "margin:4px 0 0", text: l }); }),
-            h("p", { class: "small", style: "margin:6px 0 0" }, pr.code ? h("span", null, "Code: ", h("b", { text: pr.code }), pr.ends ? " | " : "") : null, pr.ends ? "Ends " + D.date(pr.ends) : "No end date given")));
+            h("p", { class: "small", style: "margin:6px 0 0" }, pr.code ? h("span", null, "Code: ", h("b", { text: pr.code }), pr.ends ? " | " : "") : null, pr.ends ? "Ends " + D.date(pr.ends) : "No end date given"),
+            promoSelf && pr.id ? h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" }, o.promotionAdd ? h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + pr.title, onclick: function () { o.promotionAdd(pr); } }, "Edit") : null, o.promotionRemove ? o.promotionRemove(pr) : null) : null));
         });
       }
     };
