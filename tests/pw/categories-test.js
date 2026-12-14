@@ -58,9 +58,9 @@ const SEARCH = "Search roles, specialties, tasks and software";
   let s, p, t, before = null;
   try {
     // The suites after this one share the database: remember what this suite changes and put it back at the end
-    before = (await sql("select (select jsonb_object_agg(key, state) from feature_switches where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings')) sw, (select value from settings where key = 'verify.freelancer_linkedin') li"))[0];
+    before = (await sql("select (select jsonb_object_agg(key, state) from feature_switches where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'skills_layout')) sw, (select value from settings where key = 'verify.freelancer_linkedin') li"))[0];
     // Step 18 part 3: the ready-made pictures are offered once the folder's web address is set
-    await sql("update feature_switches set state = 'everyone' where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings'); update settings set value = 'false' where key = 'verify.freelancer_linkedin'; select 1");
+    await sql("update feature_switches set state = 'everyone' where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'skills_layout'); update settings set value = 'false' where key = 'verify.freelancer_linkedin'; select 1");
     await sql(`insert into people (bd_member_id, display_name, email) values (${ATT}, 'Cara Category', '${ATT}@test.invalid'), (${FL}, 'Nia Nurse', '${FL}@test.invalid'),
         (${FL2}, 'Fern Family', '${FL2}@test.invalid'), (${FL3}, 'Pat Picker', '${FL3}@test.invalid'), (${TEAM}, 'Theo Team', '${TEAM}@test.invalid') on conflict (bd_member_id) do nothing;
       select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'attorney', 'att_pro', 'staff_grant');
@@ -163,6 +163,12 @@ const SEARCH = "Search roles, specialties, tasks and software";
     await p.reload();
     t = await waitFor(p, "Picks shown with their full path are outside your main category.", 15000);
     ok(t.includes("Legal Nurse & Medical Records › Medical Malpractice Review › Medical Chronology Creation") && t.includes("2. Specialties in Paralegal Services"), "an older pick outside the main category is kept, named in full, and the main category stays");
+    // With the switch off, members keep the older picker (step 128 is for the Lawfecta Team first)
+    await sql("update feature_switches set state = 'off' where key = 'skills_layout'; select 1");
+    await p.reload();
+    t = await waitFor(p, "Lawfecta categories", 15000);
+    ok(!t.includes("1. Your main category") && t.includes("What you support"), "switch skills_layout off: the older Services & skills layout");
+    await sql("update feature_switches set state = 'everyone' where key = 'skills_layout'; select 1");
     await s.ctx.close();
 
     // ---------- Attorney: Talent ----------
