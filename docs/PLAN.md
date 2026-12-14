@@ -11,7 +11,10 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Earlier (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
 
-## Newest (2026-12-14): step 126, Workflow links, releasing after GitHub Tests pass (switch workflow_links "staff")
+## Newest (2026-12-14): step 126c, a linked document is named only to someone who may open it. READY, not released
+- Commits 27985355, 808371f5 and 073915a0 on claude/zen-knuth-1afyny. GitHub Tests run 49313251675 passed. Brief: docs/briefs/step-126c-hidden-linked-documents.md.
+- Code only (api and model), no migration, no browser change, no help change. Release after step 131 says it is live: merge the site's code_version, pull and seal the code, then deploy the api (this needs Stacey's go-ahead in that chat).
+- Then workflow_links can go to "everyone" once Stacey's ChatGPT check passes.
 
 ## Newest (2026-12-14): step 126, Workflow links, LIVE (code 70dad75c, api 244, release record 34; switch workflow_links "staff")
 - Built and released from claude/zen-knuth-1afyny: "Starts when" (triggers, including another document being finished), "Finished when", "Next after this is done", the line with arrows, links on both documents, exports. Contains steps 125 and 112b.

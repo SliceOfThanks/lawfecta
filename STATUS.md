@@ -28,8 +28,8 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - The check file docs/tests/step-126-swimlane-claude-prompt.md now logs in as stacey+test-attorney@lawfecta.com.
 
 ## Step 112, 2026-12-10: promotions on the Profile and a Promotions tab, BUILT AND TESTED, NOT on the site (branch claude/cool-brown-xl1x9t)
-## Step 126, 2026-12-14: Workflow links ("Starts when" with document triggers, "Finished when", "Next after this is done"). RELEASING to www.lawfecta.co after GitHub Tests pass (switch workflow_links "staff")
-- Site: code_version RELEASE_SHA, api function RELEASE_API, migrations 0440_workflow_links (switch workflow_links, off) and 0441_help_workflow_links (help wave 48, article link-workflows), health "ok", release record RELEASE_REC. GitHub Tests passed on that commit (RELEASE_RUN). It contains steps 125 and 112b (the site's 23ec8a53, merged in 32b57891). ANY LATER RELEASE FROM ANY CHAT MUST CONTAIN STEP 126.
+## Step 126c, 2026-12-14: a linked document is named only to someone who may open it. READY on claude/zen-knuth-1afyny (073915a0, GitHub Tests 49313251675 passed), not released
+- Server code only. On the document page, an older version, every export and what a connector reads, a Related link or trigger to a document the reader may not open shows "A document you cannot open" or "Another document". A save by that reader keeps the saved words. Brief: docs/briefs/step-126c-hidden-linked-documents.md.
 
 ## Step 126, 2026-12-14: Workflow links ("Starts when" with document triggers, "Finished when", "Next after this is done"). LIVE on www.lawfecta.co, switch workflow_links "staff"
 - Site: code_version 70dad75c, api function 244, migrations 0440_workflow_links (switch workflow_links, off) and 0441_help_workflow_links (help wave 48, article link-workflows), health "ok", release record 34. GitHub Tests passed on that commit (run 49192538720). It contains steps 125 and 112b (the site's 23ec8a53, merged in 32b57891) and the swimlane chart (the site's 48e5ca4a, merged in 70dad75c). ANY LATER RELEASE FROM ANY CHAT MUST CONTAIN STEP 126.
