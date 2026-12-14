@@ -63,6 +63,9 @@ PART B: MISTAKES WHEN MAKING A HEADING
 4. Find: the same panel "New heading".
    Do: click in the box "Heading name" and type exactly: TEST 127 this heading name is much too long on purpose so the box has to stop it before the end
    Expect: the box stops taking letters after 80 characters. It holds "TEST 127 this heading name is much too long on purpose so the box has to stop it" and the words " before the end" are not in it.
+   Do: delete all the text in "Heading name" and type exactly this made-up number: TEST 127 Intake for SSN 123-45-6789
+   Click "Create heading".
+   Expect: a red line in the panel says "That looks like sensitive data (an ID number, an account number or a password). Take it out: sensitive data never goes in Dela AI." No heading is made.
    Do: click "Cancel".
    Expect: the panel closes. No heading was made.
 

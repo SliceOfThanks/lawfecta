@@ -50,6 +50,7 @@ Things to know:
 - Putting a playbook under a heading does not change the playbook: no new version, and its area and status stay as they are.
 - If two people change the same heading at the same moment, the second sees "Someone changed this heading a moment ago. The list now shows the saved order. Make your change again if you still want it." Nothing is lost.
 - Freelancer libraries do not have headings.
+- A heading name or description that looks like sensitive data (an ID number, an account number or a password) is refused with the message "That looks like sensitive data (an ID number, an account number or a password). Take it out: sensitive data never goes in Dela AI." Nothing is saved.
 - Never upload sensitive data to the Library: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Link to them in your firm's own storage instead.
 - No plan, limit, fee or price changed.
 
