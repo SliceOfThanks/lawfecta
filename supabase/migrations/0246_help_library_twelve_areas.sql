@@ -209,6 +209,7 @@ You open the right approved playbook, or the file it uses, in one or two clicks,
 - Click the area under **Browse by area** before you click **New playbook**, so the new playbook starts in that area. It saves a step later, because a playbook needs an area before it can be approved.
 - Keep blank forms and examples on the **Files** tab with the same area as the playbook that uses them, so the search shows them side by side.
 - See [Choose your firm''s Library areas](help:choose-your-library-areas) to turn on more areas.
+- When a process takes several playbooks, editors can put them under one heading, numbered in order. See [Group playbooks under a heading](help:group-playbooks-under-a-heading).
 
 ## Rules and common mistakes
 - **An approval needs an area.** A playbook without an area cannot be approved. Dela AI shows "Choose an area for this playbook before it is approved." Choose one in the **Area** box under the title, then approve again. An approved playbook that has no area keeps working; the area is asked for at its next approval.
@@ -231,6 +232,7 @@ You open the right approved playbook, or the file it uses, in one or two clicks,
 - [Record a process](help:record-a-process)
 - [Files](help:files)
 - [Who can see and edit your Library](help:library-roles)
+- [Group playbooks under a heading](help:group-playbooks-under-a-heading)
 ', version = a.version + 1, last_checked = current_date, updated_at = now()
 where a.slug = 'find-your-way-around-the-library' and ((a.title = (select v.snapshot->>'title' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1) and a.summary = (select v.snapshot->>'summary' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1) and a.body = (select v.snapshot->>'body' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1)) or (a.title = 'Find your way around the Library' and a.summary = 'Find the firm''s approved playbook or file in one or two clicks: browse by area, pick a status, search playbooks and files in one box, and start a new playbook three ways.' and md5(a.body) = '9ea21a9cab1e072643ef5034dada5bf0'));
 insert into help_article_versions (slug, version, snapshot, action)
@@ -275,6 +277,7 @@ You open the right approved playbook, or the file it uses, in one or two clicks,
 - Click the area under **Browse by area** before you click **New playbook**, so the new playbook starts in that area. It saves a step later, because a playbook needs an area before it can be approved.
 - Keep blank forms and examples on the **Files** tab with the same area as the playbook that uses them, so the search shows them side by side.
 - See [Choose your firm''s Library areas](help:choose-your-library-areas) to turn on more areas.
+- When a process takes several playbooks, editors can put them under one heading, numbered in order. See [Group playbooks under a heading](help:group-playbooks-under-a-heading).
 
 ## Rules and common mistakes
 - **An approval needs an area.** A playbook without an area cannot be approved. Dela AI shows "Choose an area for this playbook before it is approved." Choose one in the **Area** box under the title, then approve again. An approved playbook that has no area keeps working; the area is asked for at its next approval.
@@ -297,6 +300,7 @@ You open the right approved playbook, or the file it uses, in one or two clicks,
 - [Record a process](help:record-a-process)
 - [Files](help:files)
 - [Who can see and edit your Library](help:library-roles)
+- [Group playbooks under a heading](help:group-playbooks-under-a-heading)
 '
 and not exists (select 1 from help_article_versions v where v.slug = a.slug and v.version = a.version) on conflict do nothing;
 
