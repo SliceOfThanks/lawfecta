@@ -23,7 +23,7 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-14 · Version step 126 (workflow links) · Workflow links: what starts a workflow and what comes next
+## 2026-12-14 · Version step 126 (workflow links, commit 70dad75c) · Workflow links: what starts a workflow and what comes next
 For: attorneys (and agency owners who keep a Library)
 Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team, then for everyone once Stacey has checked it.
 
