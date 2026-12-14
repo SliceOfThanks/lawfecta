@@ -4,11 +4,11 @@ Written 2026-12-13. This document lists every change to make in the outside know
 (the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in Dela AI.
 It stands on its own. Every name, number and step below was checked against the code of step 125.
 Categories and sections are named exactly as the help articles in this project name them.
-The version's commit is filled in at release: TBD.
+Released 2026-12-14 as commit 23ec8a537f806dd11533f550fd84235f0d57ce19 (with step 112b), api function 242, release record 32.
 
 ## 1. What was released
 - Feature: Ask Dela AI beside a document: drafts that change several parts, pictures in the chat, free questions by the month, optional menu paths, folded step info, full width
-- Version: step 125 (commit TBD)
+- Version: step 125 (23ec8a53)
 - Where: Live (www.lawfecta.co)
 - For: attorneys
 - Switch: the chat itself is under guided_document_chat (on for everyone). Pictures in the chat are under doc_chat_pictures, set to "everyone" at the release.

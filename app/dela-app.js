@@ -5551,6 +5551,17 @@
     var navBtns = {};
     var NAV_IC = { basics: "profile", summary: "doc", services: "grid", practice: "projects", experience: "library", work: "clock", contact: "inbox" };
     form.pfSecs.forEach(function (s) { navBtns[s[0]] = h("button", { type: "button", id: "pf-nav-" + s[0], onclick: function () { form.pfGo(s[0], true); } }, icon(NAV_IC[s[0]] || "chev"), h("span", { text: s[1] })); nav.appendChild(navBtns[s[0]]); });
+    // Step 112c (Stacey 2026-12-14: "I cannot find it"): the Articles and Promotions cards sit below the form, so the menu
+    // jumps to them. They follow the same switches as the cards, and are freelancer side only.
+    function navJump(id, label, ic, target) {
+      nav.appendChild(h("button", { type: "button", id: id, "aria-label": "Go to " + label, onclick: function () {
+        var c = app.querySelector("#" + target); if (!c) return;
+        c.scrollIntoView({ block: "start" });
+        var hd = c.querySelector("h2"); if (hd) { hd.setAttribute("tabindex", "-1"); hd.focus({ preventScroll: true }); }
+      } }, icon(ic), h("span", { text: label })));
+    }
+    if (!att && r.articles_on) navJump("pf-nav-articles", "Articles", "book", "sec-articles");
+    if (!att && r.promotions_on) navJump("pf-nav-promotions", "Promotions", "target", "sec-promotions");
     form.pfGo = function (k, focus) {
       if (!navBtns[k]) k = form.pfSecs[0][0];
       prof.sec = k; form.pfShow(k, all);
