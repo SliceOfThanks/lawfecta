@@ -91,6 +91,13 @@ create or replace function dela_lib_owner_role_max() returns int language sql st
   from settings where key = 'library.owner_role_max_chars'
 $$;
 
+-- The most documents under one heading, from Settings (library.heading_max_steps), read the same way: null when it is
+-- missing or not a whole number of 1 or more (AI review of step 131: "50 documents" refuses with settings_missing)
+create or replace function dela_lib_heading_max() returns int language sql stable as $$
+  select case when value #>> '{}' ~ '^[0-9]{1,6}$' and (value #>> '{}')::int >= 1 then (value #>> '{}')::int end
+  from settings where key = 'library.heading_max_steps'
+$$;
+
 -- The five boxes of "How we handle it", always all five, as strings
 create or replace function dela_lib_guidance_json(g jsonb) returns jsonb language sql immutable as $$
   select jsonb_build_object('principles', coalesce(g->>'principles', ''), 'hard_limits', coalesce(g->>'hard_limits', ''),
@@ -141,9 +148,11 @@ begin
   if array_position(v_items, null) is not null or cardinality(v_items) <> (select count(distinct u) from unnest(v_items) u) then
     return jsonb_build_object('ok', false, 'reason', 'bad_request');
   end if;
-  -- The limit is Stacey's setting; without it nothing is saved (no number in code), as 0460 does
-  v_max := (dela_setting('library.heading_max_steps') #>> '{}')::int;
-  if v_max is null then return jsonb_build_object('ok', false, 'reason', 'settings_missing'); end if;
+  -- The limit is Stacey's setting; without it nothing is saved (no number in code). Read the safe way, as
+  -- dela_lib_guidance_max does (AI review of step 131): a value that is not a whole number of 1 or more is missing too,
+  -- never a database error
+  v_max := dela_lib_heading_max();
+  if v_max is null then return jsonb_build_object('ok', false, 'reason', 'settings_missing', 'setting', 'library.heading_max_steps'); end if;
   if cardinality(v_items) > v_max then return jsonb_build_object('ok', false, 'reason', 'too_many_steps', 'max', v_max); end if;
   perform pg_advisory_xact_lock(hashtextextended('library_headings:' || p_org::text, 0));
   select * into x from library_headings where id = p_id and org_id = p_org for update;
@@ -228,14 +237,16 @@ begin
   return jsonb_build_object('ok', true, 'changed', n > 0, 'taken_out', n, 'headings', dela_lib_headings(p_person, p_side, p_org));
 end $$;
 
--- Make or change a playbook (a heading) with the switch on: its title, "What this playbook covers", area (new ones
--- only, as step 127), owner role and "How we handle it". p_guidance null keeps the saved guidance; a box left out of
--- it keeps its text. p_owner_role null keeps the owner role. request_id makes a double click save once; a change is
+-- Make or change a playbook (a heading) with the switch on: its title, "What this playbook covers", area, owner role
+-- and "How we handle it". p_guidance null keeps the saved guidance; a box left out of it keeps its text. p_owner_role
+-- null keeps the owner role. On a change, p_area null keeps the area, '' clears it, and a new area must be turned on
+-- for the firm (area_not_enabled), as for a new playbook (AI review of step 131: "Save details" lost the area).
+-- An area the playbook already has stays even when it was turned off since. request_id makes a double click save once; a change is
 -- guarded by the heading's last change time (p_expected).
 create or replace function dela_lib_container_save(p_person uuid, p_side text, p_org uuid, p_id uuid, p_title text, p_description text, p_area text,
   p_guidance jsonb, p_owner_role text, p_expected timestamptz, p_request_id text) returns jsonb language plpgsql as $$
 declare v_why text; x library_headings; v_title text := btrim(coalesce(p_title, '')); v_desc text := btrim(coalesce(p_description, ''));
-  v_area text := nullif(btrim(coalesce(p_area, '')), ''); v_max int; v_omax int; k text; v_g jsonb; v_owner text; v_changed text[] := '{}';
+  v_area text := nullif(btrim(coalesce(p_area, '')), ''); v_max int; v_omax int; k text; v_g jsonb; v_owner text; v_changed text[] := '{}'; v_new_area text;
 begin
   v_why := dela_lib_heading_gate(p_person, p_side, p_org);
   if v_why is not null then return jsonb_build_object('ok', false, 'reason', v_why); end if;
@@ -292,7 +303,12 @@ begin
     end loop;
   end if;
   v_owner := coalesce(btrim(p_owner_role), x.owner_role);
+  v_new_area := case when p_area is null then x.area_key else v_area end;
+  if v_new_area is distinct from x.area_key and v_new_area is not null and not dela_lib_area_enabled(p_org, v_new_area) then
+    return jsonb_build_object('ok', false, 'reason', 'area_not_enabled');
+  end if;
   if x.title <> v_title then v_changed := v_changed || 'title'::text; end if;
+  if v_new_area is distinct from x.area_key then v_changed := v_changed || 'area_key'::text; end if;
   if x.description <> v_desc then v_changed := v_changed || 'description'::text; end if;
   if x.owner_role <> v_owner then v_changed := v_changed || 'owner_role'::text; end if;
   v_changed := v_changed || coalesce((select array_agg(key order by key) from jsonb_each_text(v_g) n where n.value is distinct from dela_lib_guidance_json(x.guidance)->>n.key), '{}');
@@ -303,7 +319,7 @@ begin
   if p_expected is distinct from x.updated_at then
     return jsonb_build_object('ok', false, 'reason', 'stale', 'heading', dela_lib_heading_one(p_person, p_side, p_org, x.id), 'headings', dela_lib_headings(p_person, p_side, p_org));
   end if;
-  update library_headings set title = v_title, description = v_desc, owner_role = v_owner, guidance = v_g, updated_at = clock_timestamp() where id = x.id returning * into x;
+  update library_headings set title = v_title, description = v_desc, area_key = v_new_area, owner_role = v_owner, guidance = v_g, updated_at = clock_timestamp() where id = x.id returning * into x;
   perform dela_audit('member', p_person, 'library_heading_saved', 'library_heading', x.id::text, jsonb_build_object('title', x.title, 'changed', to_jsonb(v_changed)));
   return jsonb_build_object('ok', true, 'changed', true, 'id', x.id, 'updated_at', x.updated_at, 'heading', dela_lib_heading_one(p_person, p_side, p_org, x.id),
     'headings', dela_lib_headings(p_person, p_side, p_org));
@@ -332,7 +348,12 @@ $$;
 -- boxes. Appended after what the box holds, never over it. The same request again, or the same version of the same
 -- document again, adds nothing (changed false). Nothing happens to the document itself: archiving it is the member's
 -- own next choice.
-create or replace function dela_lib_heading_guidance_from(p_person uuid, p_side text, p_org uuid, p_heading uuid, p_playbook uuid, p_request_id text) returns jsonb language plpgsql as $$
+-- p_body and p_version (AI review of step 131): the document's text with its sensitive data removed by the api
+-- (app.ts libraryGuidanceFrom), copied instead of the stored text, for that version only: when the document has a newer
+-- version by now the copy is refused (stale) and nothing is saved. Only the api calls this function (service role).
+drop function if exists dela_lib_heading_guidance_from(uuid, text, uuid, uuid, uuid, text);
+create or replace function dela_lib_heading_guidance_from(p_person uuid, p_side text, p_org uuid, p_heading uuid, p_playbook uuid, p_request_id text,
+  p_body jsonb default null, p_version int default null) returns jsonb language plpgsql as $$
 declare v_why text; x library_headings; p playbooks; b jsonb; v_req text := left(btrim(coalesce(p_request_id, '')), 80); v_max int; v_add jsonb; v_g jsonb; k text;
   v_principles text; v_fields text[] := '{}';
 begin
@@ -360,7 +381,12 @@ begin
   if exists (select 1 from jsonb_array_elements(x.guidance_from) e where e->>'playbook_id' = p.id::text and (e->>'version')::int = p.current_version) then
     return jsonb_build_object('ok', true, 'changed', false, 'already', true, 'heading', dela_lib_heading_one(p_person, p_side, p_org, x.id));
   end if;
-  select body into b from playbook_versions where playbook_id = p.id and version = p.current_version;
+  if p_body is not null then
+    if p_version is distinct from p.current_version or jsonb_typeof(p_body) <> 'object' then return jsonb_build_object('ok', false, 'reason', 'stale'); end if;
+    b := p_body;
+  else
+    select body into b from playbook_versions where playbook_id = p.id and version = p.current_version;
+  end if;
   b := coalesce(b, '{}');
   v_principles := dela_lib_join(dela_lib_lines(coalesce(b->'situations', '[]') || coalesce(b->'principles', '[]')),
     case when btrim(coalesce(b->>'preferred', '')) <> '' then 'Preferred approach:' || E'\n' || btrim(b->>'preferred') else '' end);
@@ -724,7 +750,7 @@ declare f record;
 begin
   for f in select p.oid::regprocedure as sig, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and (p.proname like 'dela\_pc\_%' or p.proname in ('dela_lib_headings', 'dela_lib_heading_one', 'dela_lib_heading_items_set',
-             'dela_lib_container_save', 'dela_lib_heading_guidance_from', 'dela_lib_heading_take_out', 'dela_lib_guidance_max', 'dela_lib_owner_role_max', 'dela_lib_guidance_json', 'dela_lib_heading_first',
+             'dela_lib_container_save', 'dela_lib_heading_guidance_from', 'dela_lib_heading_take_out', 'dela_lib_guidance_max', 'dela_lib_owner_role_max', 'dela_lib_heading_max', 'dela_lib_guidance_json', 'dela_lib_heading_first',
              'dela_lib_lines', 'dela_lib_paras', 'dela_lib_join', 'dela_ck_link', 'dela_ck_link_get', 'dela_ck_link_snapshot', 'dela_ck_sops_linking',
              'dela_ck_gig_json', 'dela_ck_gig_attach', 'dela_gig_create', 'dela_team_assign', 'dela_pb_status')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);

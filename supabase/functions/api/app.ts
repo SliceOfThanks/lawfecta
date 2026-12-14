@@ -8,7 +8,7 @@ import { areaKey, changeTime } from "./lib/library/areas.ts";
 import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones, type ScopeItem } from "./lib/library/checklists.ts";
 import { areaPrompt, readArea, taskOf, type AreaInfo, type AreaTask } from "./lib/library/classify.ts";
 import { headingNote, headingTitle, idList } from "./lib/library/headings.ts";
-import { GIG_CHECKLIST_SYSTEM, gigChecklistPrompt, guidanceIn, milestonesErrorText, ownerRoleIn, type MilestonesError } from "./lib/library/container.ts";
+import { GIG_CHECKLIST_SYSTEM, gigChecklistPrompt, guidanceIn, milestonesErrorText, ownerRoleIn, scrubDeep, type MilestonesError } from "./lib/library/container.ts";
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
@@ -1402,6 +1402,12 @@ async function library(ctx: Ctx) {
       // under several). The flag is left out while the switch is off, so the answer is as before.
       if (await containerOn(ctx, s.person_id)) {
         list.container = true;
+        // The longest box of "How we handle it" and the longest owner role (Settings), so the page limits the boxes as
+        // the database does (AI review of step 131). Left out when a setting is missing: the save then says so.
+        const gMax = await rpc<number | null>(ctx, "dela_lib_guidance_max", {}).catch(() => null);
+        const oMax = await rpc<number | null>(ctx, "dela_lib_owner_role_max", {}).catch(() => null);
+        if (typeof gMax === "number") list.guidance_max_chars = gMax;
+        if (typeof oMax === "number") list.owner_role_max_chars = oMax;
         // "Always uses a checklist" on SOP and Workflow rows whose link as approved always uses its checklist
         const always = new Set(((await rpc<string[]>(ctx, "dela_pc_always_ids", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? []).map(String));
         for (const p of (list.playbooks ?? []) as Array<Record<string, unknown>>) if (always.has(String(p.id))) p.always_use = true;
@@ -1493,9 +1499,16 @@ async function libraryContainerSave(ctx: Ctx, s: Session, org: string, id: strin
   }
   let owner = ownerRoleIn(ctx.body.owner_role);
   if (owner) { const c = scrubSensitive(owner); if (c.removed) { owner = c.text; if (!notices.length) notices.push(GUIDANCE_SENSITIVE_NOTE); } }
+  // The playbook's name and "What this playbook covers" get the same rule (AI review of step 131): every reader of the
+  // Library sees them
+  const title = scrubSensitive(headingTitle(ctx.body.title)), description = scrubSensitive(headingNote(ctx.body.description));
+  if ((title.removed || description.removed) && !notices.length) notices.push(GUIDANCE_SENSITIVE_NOTE);
+  // On a change, a request without area_key (an older page) keeps the playbook's area; "" clears it (AI review of step
+  // 131: "Save details" lost the area)
   const r = await rpc<Record<string, any>>(ctx, "dela_lib_container_save", {
-    p_person: s.person_id, p_side: s.side, p_org: org, p_id: id, p_title: headingTitle(ctx.body.title), p_description: headingNote(ctx.body.description),
-    p_area: area, p_guidance: guidance, p_owner_role: owner, p_expected: changeTime(ctx.body.expected), p_request_id: id ? null : str(ctx.body.request_id, 80) || null,
+    p_person: s.person_id, p_side: s.side, p_org: org, p_id: id, p_title: title.text, p_description: description.text,
+    p_area: id && ctx.body.area_key === undefined ? null : area, p_guidance: guidance, p_owner_role: owner, p_expected: changeTime(ctx.body.expected),
+    p_request_id: id ? null : str(ctx.body.request_id, 80) || null,
   });
   return json(ctx, r?.ok && notices.length ? { ...r, notices } : r);
 }
@@ -1512,7 +1525,15 @@ async function libraryGuidanceFrom(ctx: Ctx) {
   // org_id is optional: the heading's own firm otherwise (the database checks both against the member's role)
   const org = uuid(ctx.body.org_id) ?? await rpc<string | null>(ctx, "dela_pb_org", { p_id: playbook }).catch(() => null);
   if (!org) return json(ctx, { ok: false, reason: "not_found" });
-  return json(ctx, await rpc(ctx, "dela_lib_heading_guidance_from", { p_person: s.person_id, p_side: s.side, p_org: org, p_heading: heading, p_playbook: playbook, p_request_id: requestId }));
+  // The copied text gets the sensitive data rule of "How we handle it" (AI review of step 131: an older document may
+  // hold some). The document is read as this member may read it; when its text holds sensitive data, the database
+  // copies the cleaned text instead of the stored one, for that version only (stale when it changed in between), so
+  // the sensitive data is never saved in the playbook. The document itself is not changed.
+  const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: playbook }).catch(() => null);
+  const clean = cur?.ok && cur.body && typeof cur.body === "object" ? scrubDeep(cur.body, scrubSensitive) : null;
+  const r = await rpc<Record<string, any>>(ctx, "dela_lib_heading_guidance_from", { p_person: s.person_id, p_side: s.side, p_org: org, p_heading: heading, p_playbook: playbook, p_request_id: requestId,
+    ...(clean?.removed ? { p_body: clean.value, p_version: cur!.playbook.version } : {}) });
+  return json(ctx, r?.ok && r.changed && clean?.removed ? { ...r, notices: [GUIDANCE_SENSITIVE_NOTE] } : r);
 }
 
 // Make a heading (no id) or rename it. request_id makes a double click save once; expected guards a rename.
@@ -5878,6 +5899,13 @@ async function gigsMine(ctx: Ctx) {
   return json(ctx, r);
 }
 
+// What one gig draft costs on Lawfecta's key: the setting ai.credits.chat as a whole number (0 is a real value: nothing
+// is counted), or null when it is missing or not a whole number, a configuration problem that refuses the draft
+async function gigDraftCredits(ctx: Ctx): Promise<number | null> {
+  const v = await rpc<string | null>(ctx, "dela_setting_text", { p_key: "ai.credits.chat", p_default: null });
+  return v !== null && /^\d{1,6}$/.test(v.trim()) ? Number(v.trim()) : null;
+}
+
 // A new gig from an approved playbook: DELA writes the public version (on the member's AI, like Ask DELA), and the attorney edits it before posting
 async function gigDraft(ctx: Ctx) {
   const s = await client(ctx);
@@ -5947,8 +5975,12 @@ async function gigDraft(ctx: Ctx) {
   const aiOn = ctx.body.use_ai !== false && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id });
   if (aiOn) {
     const withCk = ckItems.length > 0;
+    // The charge is the setting ai.credits.chat as it is (AI review of step 131): 0 means the draft is free, and a
+    // setting that is missing or not a whole number refuses the draft before anything is made or charged
+    const cost = await gigDraftCredits(ctx);
+    if (cost === null) return json(ctx, { ok: false, reason: "settings_missing", setting: "ai.credits.chat" });
     const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM + (withCk ? GIG_CHECKLIST_SYSTEM : ""),
-      [{ role: "user", content: gigPrompt(body, extra) + partNote + (withCk ? gigChecklistPrompt(ckItems) : "") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+      [{ role: "user", content: gigPrompt(body, extra) + partNote + (withCk ? gigChecklistPrompt(ckItems) : "") }], cost);
     if (ai.ok) {
       const j = readJson(ai.text);
       if (j && typeof j === "object") { pub = normalizePublic({ ...pub, ...(j as Record<string, unknown>) }); source = "ai"; }

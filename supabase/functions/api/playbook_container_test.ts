@@ -14,7 +14,10 @@ import { GIG_CHECKLIST_MARK, guidanceIn, milestonesErrorText, ownerRoleIn } from
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
 const LAWFECTA = "sk-lawfecta" + "P".repeat(40); // rules-ok: a made-up test key
-const sent: Array<{ system: string; user: string }> = [];
+const OWN_KEY = "sk-proj-member" + "c".repeat(40); // rules-ok: a made-up test key
+const sent: Array<{ system: string; user: string; key: string }> = [];
+// The member's own key answers 401 (a key that stopped working)
+let ownKeyDown = false;
 let gigMode: "ok" | "down" | "junk" = "ok";
 // Runs while Dela AI drafts a gig (between the preview of the always-used checklist and the gig being made), to make
 // the checklist change in the meantime
@@ -26,10 +29,14 @@ const GIG_PUBLIC = { title: "Open new client matters", task: "Open each new clie
 
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const key = (new Headers(init.headers ?? {}).get("authorization") ?? "").replace("Bearer ", "");
+  // The own-key test when a member saves a key
+  if (url.startsWith("https://api.openai.com/v1/models")) return Response.json({ data: [{ id: "gpt-5.4-mini" }] });
   if (!url.startsWith("https://api.openai.com/v1/chat/completions")) throw new Error("unexpected fetch " + url);
   const body = JSON.parse(String(init.body));
   const system = String(body.messages[0].content), user = String(body.messages.at(-1).content);
-  sent.push({ system, user });
+  sent.push({ system, user, key });
+  if (key === OWN_KEY && ownKeyDown) return Response.json({ error: { code: "invalid_api_key" } }, { status: 401 });
   if (system.startsWith(GIG_MARK)) {
     if (onGigAi) await onGigAi();
     if (gigMode === "down") return Response.json({ error: { code: "server_error" } }, { status: 503 });
@@ -198,8 +205,60 @@ Deno.test("switch on: the Library list, How we handle it, the owner role, sensit
   // A reader sees the guidance; another firm's Library is closed
   const rd = (await call("GET", `/library?org=${org}`, vw.token)).body.list.headings.find((x: any) => x.id === h1);
   assertEquals(rd.guidance.scripts, "Thank you for calling.");
-  assert((await call("GET", `/library?org=${org}`, other.token)).body.ok !== true || !JSON.stringify((await call("GET", `/library?org=${org}`, other.token)).body).includes("Thank you for calling."), "another firm sees nothing");
-  assertEquals((await call("GET", `/library?org=${org}`, fl.token)).status >= 400 || !JSON.stringify((await call("GET", `/library?org=${org}`, fl.token)).body).includes("Thank you for calling."), true, "a freelancer never sees the guidance");
+  // Another firm asking for this Library gets its own Library instead (the org it may not see is ignored), never this one
+  const ownOrg = (await one("select dela_side_org($1, 'attorney') o", [other.id])).o;
+  const ot = await call("GET", `/library?org=${org}`, other.token);
+  assertEquals([ot.status, ot.body.ok, ot.body.org_id], [200, true, ownOrg], "another firm gets its own Library: " + JSON.stringify(ot.body).slice(0, 200));
+  assert(ownOrg !== org && !JSON.stringify(ot.body).includes("Thank you for calling."), "another firm sees nothing of this one");
+  // A freelancer is refused at the door
+  assertEquals(await call("GET", `/library?org=${org}`, fl.token), { status: 403, body: { error: "clients_only" } }, "a freelancer never sees the guidance");
+});
+
+Deno.test("switch on: the page learns the limits, sensitive data in the name, description and owner, and Save details keeps the area (review fixes)", async () => {
+  // The longest box and owner role come with the Library list, from Settings
+  const L = (await call("GET", `/library?org=${org}`, own.token)).body.list;
+  const gMax = Number((await one("select value from settings where key = 'library.guidance_max_chars'")).value);
+  const oMax = Number((await one("select value from settings where key = 'library.owner_role_max_chars'")).value);
+  assertEquals([L.guidance_max_chars, L.owner_role_max_chars], [gMax, oMax], "the page limits the boxes as the database does");
+  // A Social Security number typed into the name, "What this playbook covers" and the owner is never saved
+  const ssn = "123-45-6789";
+  const r = (await call("POST", "/library/headings", ed.token, { org_id: org, title: "Intake " + ssn, description: "For the client with SSN " + ssn, owner_role: "Paralegal " + ssn, request_id: "pc-ssn-" + RUN })).body;
+  assertEquals(r.ok, true, JSON.stringify(r));
+  assert(r.notices?.some((n: string) => n.includes("sensitive data")), "the notice says sensitive data was removed: " + JSON.stringify(r.notices));
+  const row = await one("select title, description, owner_role from library_headings where id = $1", [r.id]);
+  assert(![row.title, row.description, row.owner_role].some((t: string) => t.includes(ssn)), "the number is in none of them: " + JSON.stringify(row));
+  assert(row.title.startsWith("Intake ") && row.description.startsWith("For the client") && row.owner_role.startsWith("Paralegal"), JSON.stringify(row));
+  // The same on a change to the details
+  const hd = r.headings.find((x: any) => x.id === r.id);
+  const ch = (await call("POST", "/library/headings", ed.token, { org_id: org, id: r.id, title: "Intake", description: "Password: hunter2secret", expected: hd.updated_at })).body;
+  assertEquals([ch.ok, ch.notices?.length], [true, 1], JSON.stringify(ch));
+  assert(!(await one("select description from library_headings where id = $1", [r.id])).description.includes("hunter2secret"), "the password is never saved");
+  // "Save details" with a new area keeps it after a reload; a request without area_key keeps it too
+  let at = ch.heading.updated_at;
+  const area = (await call("POST", "/library/headings", ed.token, { org_id: org, id: r.id, title: "Intake", description: "", area_key: "billing", expected: at })).body;
+  assertEquals([area.ok, area.changed, area.heading?.area_key], [true, true, "billing"], JSON.stringify(area));
+  assertEquals((await call("GET", `/library?org=${org}`, ed.token)).body.list.headings.find((x: any) => x.id === r.id).area_key, "billing", "the area is there after a reload");
+  at = area.heading.updated_at;
+  const same = (await call("POST", "/library/headings", ed.token, { org_id: org, id: r.id, title: "Intake", description: "", area_key: "billing", expected: at })).body;
+  assertEquals([same.ok, same.changed], [true, false], "the same area again changes nothing");
+  const keep = (await call("POST", "/library/headings", ed.token, { org_id: org, id: r.id, title: "Intake", description: "Kept area", expected: at })).body;
+  assertEquals([keep.ok, keep.heading?.area_key], [true, "billing"], "an older page without area_key keeps the area: " + JSON.stringify(keep));
+  at = keep.heading.updated_at;
+  // An area turned off for the firm is refused; the area already saved stays even when it is turned off later
+  await pool.query("insert into library_org_areas (org_id, area_key, enabled) values ($1, 'marketing', false) on conflict (org_id, area_key) do update set enabled = false", [org]);
+  try {
+    const off = (await call("POST", "/library/headings", ed.token, { org_id: org, id: r.id, title: "Intake", description: "Kept area", area_key: "marketing", expected: at })).body;
+    assertEquals(off.reason, "area_not_enabled", JSON.stringify(off));
+    assertEquals((await one("select area_key from library_headings where id = $1", [r.id])).area_key, "billing", "nothing saved");
+    await pool.query("insert into library_org_areas (org_id, area_key, enabled) values ($1, 'billing', false) on conflict (org_id, area_key) do update set enabled = false", [org]);
+    const still = (await call("POST", "/library/headings", ed.token, { org_id: org, id: r.id, title: "Intake", description: "Area turned off since", area_key: "billing", expected: at })).body;
+    assertEquals([still.ok, still.heading?.area_key], [true, "billing"], "its own area, turned off since, does not block a save: " + JSON.stringify(still));
+    const clear = (await call("POST", "/library/headings", ed.token, { org_id: org, id: r.id, title: "Intake", description: "Area turned off since", area_key: "", expected: still.heading.updated_at })).body;
+    assertEquals([clear.ok, clear.changed, clear.heading?.area_key], [true, true, null], "an empty area clears it: " + JSON.stringify(clear));
+  } finally {
+    await pool.query("delete from library_org_areas where org_id = $1 and area_key in ('marketing', 'billing')", [org]);
+  }
+  await pool.query("update library_headings set removed_at = now() where id = $1", [r.id]);
 });
 
 Deno.test("switch on: one document under several headings, each in its own order", async () => {
@@ -230,6 +289,7 @@ Deno.test("switch on: Move into a playbook copies a judgment document once", asy
   assertEquals((await call("POST", "/library/headings/guidance-from", own.token, { heading_id: h1, playbook_id: sop, request_id: req + "x" })).body.reason, "bad_type", "only a judgment document");
   const r = (await call("POST", "/library/headings/guidance-from", ed.token, { heading_id: h1, playbook_id: pj, request_id: req })).body;
   assertEquals([r.ok, r.changed], [true, true], JSON.stringify(r));
+  assert(!("notices" in r), "nothing removed, no notice");
   const g = (await one("select guidance from library_headings where id = $1", [h1])).guidance;
   assert(g.principles.startsWith("Listen first.\n\n") && g.principles.includes("Preferred approach:\nCall the client the same day.") && g.principles.includes("Acceptable fallbacks:\n- Offer a meeting"), g.principles);
   assertEquals(g.hard_limits.split("\n\n").at(-1), "- Never promise a refund");
@@ -239,6 +299,26 @@ Deno.test("switch on: Move into a playbook copies a judgment document once", asy
   assertEquals(again.changed, false, "the same request again changes nothing");
   assertEquals((await one("select guidance from library_headings where id = $1", [h1])).guidance, g);
   assertEquals((await one("select body->>'title' t from playbook_versions where playbook_id = $1 and version = 1", [pj])).t, "An upset client", "the judgment document itself is not changed");
+});
+
+Deno.test("switch on: Move into a playbook never copies sensitive data (review fix)", async () => {
+  const ssn = "123-45-6789";
+  const pjs = await doc("playbook", "A caller with an old record", { principles: ["Check who is calling"], hard_limits: ["Never read out the SSN " + ssn + " on the phone"],
+    scripts: ["The password: hunter2secret is for the portal"] });
+  const h = (await call("POST", "/library/headings", own.token, { org_id: org, title: "Phone calls", request_id: "pc-hs-" + RUN })).body;
+  assertEquals(h.ok, true, JSON.stringify(h));
+  // A newer version of the document than the one the api read: refused, nothing saved (the database copies only the version read)
+  const st = await pool.query("select dela_lib_heading_guidance_from($1, 'attorney', $2, $3, $4, $5, $6, 0)", [ed.id, org, h.id, pjs, "gfs2-" + RUN, { principles: ["x"] }]);
+  assertEquals(st.rows[0].dela_lib_heading_guidance_from.reason, "stale");
+  assert(Object.values((await one("select guidance from library_headings where id = $1", [h.id])).guidance).every((x) => x === ""), "nothing saved");
+  const r = (await call("POST", "/library/headings/guidance-from", ed.token, { heading_id: h.id, playbook_id: pjs, request_id: "gfs-" + RUN })).body;
+  assertEquals([r.ok, r.changed], [true, true], JSON.stringify(r));
+  assert(r.notices?.some((n: string) => n.includes("sensitive data")), "the usual notice: " + JSON.stringify(r.notices));
+  const g = (await one("select guidance from library_headings where id = $1", [h.id])).guidance;
+  assert(!JSON.stringify(g).includes(ssn) && !JSON.stringify(g).includes("hunter2secret"), "never saved in the playbook: " + JSON.stringify(g));
+  assert(g.hard_limits.startsWith("- Never read out the [removed: Social Security number]") && g.principles === "- Check who is calling", JSON.stringify(g));
+  assertEquals((await call("POST", "/library/headings/guidance-from", ed.token, { heading_id: h.id, playbook_id: pjs, request_id: "gfs-" + RUN })).body.changed, false, "a double click appends once");
+  await pool.query("update library_headings set removed_at = now() where id = $1", [h.id]);
 });
 
 Deno.test("switch on: the Playbook type is not offered for new documents", async () => {
@@ -251,7 +331,16 @@ Deno.test("switch on: the Playbook type is not offered for new documents", async
   assertEquals((await call("POST", "/documents/type", own.token, { id: sop, type: "playbook" })).body.reason, "type_retired");
   assertEquals((await call("POST", "/documents/type", vw.token, { id: sop, type: "playbook" })).body.reason, "not_allowed", "a reader is told no before anything else");
   // An existing judgment document still opens
-  assertEquals((await call("GET", `/playbooks/get?id=${pj}`, own.token)).body.ok, true);
+  const pg = (await call("GET", `/playbooks/get?id=${pj}`, own.token)).body;
+  assertEquals(pg.ok, true);
+  // A save never turns an SOP into the retired type (review fix); a document already of that type saves normally
+  const sg = (await call("GET", `/playbooks/get?id=${sop}`, own.token)).body;
+  const toPj = (await call("POST", "/playbooks/save", own.token, { id: sop, base_version: sg.playbook.version, body: { ...sg.body, type: "playbook" } })).body;
+  assertEquals(toPj.reason, "type_retired", JSON.stringify(toPj).slice(0, 200));
+  assertEquals((await one("select doc_type from playbooks where id = $1", [sop])).doc_type, "sop", "the SOP is still an SOP");
+  const keep = (await call("POST", "/playbooks/save", own.token, { id: pj, base_version: pg.playbook.version, body: { ...pg.body, examples: [...(pg.body.examples ?? []), "A client asked for a call back."] } })).body;
+  assertEquals(keep.ok, true, "a judgment document saves normally: " + JSON.stringify(keep).slice(0, 300));
+  assertEquals((await one("select doc_type from playbooks where id = $1", [pj])).doc_type, "playbook");
 });
 
 Deno.test("switch on: checklists on Workflows, and Always use this checklist", async () => {
@@ -361,6 +450,85 @@ Deno.test("switch on: a checklist that does not come along after all leaves no m
   }
 });
 
+Deno.test("switch on: the gig draft's charge is the setting as it is: 0 is free, missing refuses (review fix)", async () => {
+  const row = await one("select row_to_json(s) r from settings s where key = 'ai.credits.chat'");
+  gigMode = "ok";
+  try {
+    await pool.query("update settings set value = '0' where key = 'ai.credits.chat'");
+    const c0 = await credits(own);
+    const free = await draft(own, "gd-free");
+    assertEquals([free.ok, free.source, free.milestones_from_checklist], [true, "ai", true], JSON.stringify(free).slice(0, 300));
+    assertEquals(await credits(own) - c0, 0, "0 means the draft is free");
+    for (const bad of ["missing", "not a number"]) {
+      await pool.query("delete from settings where key = 'ai.credits.chat'");
+      if (bad === "not a number") await pool.query(`insert into settings select * from json_populate_record(null::settings, $1)`, [{ ...row.r, value: "one" }]);
+      const n0 = gigCalls(), req = "gd-cost-" + bad.replace(/ /g, "");
+      const r = await draft(own, req);
+      assertEquals([r.ok, r.reason, r.setting], [false, "settings_missing", "ai.credits.chat"], bad + ": " + JSON.stringify(r));
+      assertEquals(gigCalls(), n0, "no Dela AI call (" + bad + ")");
+      assertEquals((await one("select count(*)::int n from gigs where request_id = $1", [req + "-" + RUN])).n, 0, "no gig made (" + bad + ")");
+    }
+  } finally {
+    await pool.query("delete from settings where key = 'ai.credits.chat'");
+    await pool.query("insert into settings select * from json_populate_record(null::settings, $1)", [row.r]);
+  }
+});
+
+Deno.test("switch on: the milestones cannot be placed when the checklist changes while Dela AI drafts: plain milestones, ai_failed (review fix)", async () => {
+  const v = await one("select body from playbook_versions where playbook_id = $1 and version = 1", [ck]);
+  gigMode = "ok";
+  // The link as approved with the SOP (the newest row wins; both tables only take new rows) points at another checklist version
+  const relink = (version: number) => pool.query(`insert into playbook_checklist_link_approvals (org_id, sop_id, sop_version, checklist_id, checklist_version, required, approved_by, always_use)
+    select org_id, sop_id, sop_version, checklist_id, $2, required, approved_by, always_use from playbook_checklist_link_approvals where sop_id = $1 order by id desc limit 1`, [sop, version]);
+  // While Dela AI works, the SOP's link takes in a checklist version whose items have new ids: the grouping Dela AI was
+  // given no longer fits the checklist the gig gets, so the milestones cannot be placed (dela_ck_gig_update refuses)
+  onGigAi = async () => {
+    await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 2, $2, $3) on conflict do nothing",
+      [ck, { ...v.body, items: v.body.items.map((x: any) => ({ ...x, id: x.id + "x" })) }, own.id]);
+    await relink(2);
+  };
+  try {
+    const g = await draft(own, "gd-moved");
+    assertEquals(g.ok, true, JSON.stringify(g));
+    assertEquals([g.checklist?.auto_attached, g.milestones_error_code], [true, "ai_failed"], JSON.stringify(g).slice(0, 400));
+    assert(typeof g.milestones_error === "string" && g.milestones_error.length > 20);
+    assert(!g.milestones_from_checklist && !("milestones" in g), "no milestones from the checklist in the answer");
+    assertEquals((await one("select milestones from gigs where id = $1", [g.id])).milestones, [], "the gig goes back to its plain milestones (none asked for)");
+    assert((await one("select items from gig_checklists where gig_id = $1", [g.id])).items.every((x: any) => x.milestone === null), "no item placed");
+  } finally {
+    onGigAi = null;
+    await relink(1);
+  }
+});
+
+Deno.test("switch on: the gig draft's grouping on the member's own key: nothing counted, and never Lawfecta's key when it fails (review fix)", async () => {
+  gigMode = "ok";
+  await setSwitch("byok", "everyone");
+  try {
+    const k = (await call("POST", "/ai/key", own.token, { provider: "openai", key: OWN_KEY, request_id: crypto.randomUUID() })).body;
+    assertEquals(k.ok, true, JSON.stringify(k));
+    let mark = sent.length, c0 = await credits(own);
+    const g = await draft(own, "gd-own");
+    assertEquals([g.ok, g.source, g.milestones_from_checklist, g.checklist?.auto_attached], [true, "ai", true, true], JSON.stringify(g).slice(0, 300));
+    assertEquals(await credits(own) - c0, 0, "no Dela AI actions counted on the member's own key");
+    let used = sent.slice(mark).filter((x) => x.system.startsWith(GIG_MARK)).map((x) => x.key);
+    assertEquals(used, [OWN_KEY], "the one draft call went to the member's key");
+    ownKeyDown = true;
+    mark = sent.length; c0 = await credits(own);
+    const f = await draft(own, "gd-own-down");
+    assertEquals([f.ok, f.checklist?.auto_attached, f.milestones_error_code], [true, true, "ai_failed"], JSON.stringify(f).slice(0, 300));
+    assert(!f.milestones_from_checklist && !("milestones" in f));
+    used = sent.slice(mark).map((x) => x.key);
+    assert(used.length >= 1 && used.every((key) => key === OWN_KEY), "never Lawfecta's key: " + used.map((u) => u.slice(0, 12)).join(","));
+    assertEquals(await credits(own) - c0, 0, "nothing counted");
+  } finally {
+    ownKeyDown = false;
+    await call("POST", "/ai/key/remove", own.token, {});
+    await pool.query("update ai_prefs set mode = 'lawfecta' where person_id = $1", [own.id]);
+    await setSwitch("byok", "off");
+  }
+});
+
 Deno.test("switch on: Team work starts the checklist run at once", async () => {
   const a = (await call("POST", "/team-work/assign", own.token, { playbook_id: sop, assignee: vw.id, request_id: "pc-as-" + RUN })).body;
   assertEquals(a.ok, true, JSON.stringify(a));
@@ -370,7 +538,7 @@ Deno.test("switch on: Team work starts the checklist run at once", async () => {
   const again = (await call("POST", "/team-work/assign", own.token, { playbook_id: sop, assignee: vw.id, request_id: "pc-as-" + RUN })).body;
   assertEquals([again.id, again.duplicate, again.run_id], [a.id, true, a.run_id], "a double click starts one run");
   const t = (await call("GET", `/team-work/one?id=${a.id}`, vw.token)).body;
-  assertEquals(t.checklist?.run?.id ?? t.checklist?.run?.run_id ?? a.run_id, a.run_id, JSON.stringify(t.checklist));
+  assertEquals(t.checklist?.run?.id, a.run_id, "the Team work page shows the run that started: " + JSON.stringify(t.checklist));
 });
 
 Deno.test("switch off again: no reason line, no run started, the old answers", async () => {

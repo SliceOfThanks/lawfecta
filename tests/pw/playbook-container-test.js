@@ -55,6 +55,8 @@ const count = (page, sel) => dela(page).locator(sel).count();
 const inner = (page, sel) => $(page, sel).innerText();
 const btn = (page, name) => dela(page).getByRole("button", { name, exact: true }).first();
 const active = (page) => page.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; return a ? { id: a.id, text: a.textContent, data: a.getAttribute("data-id") } : {}; });
+// Whether the focus is inside the element with this id (in the Dela AI widget)
+const inMenu = (page, id) => page.evaluate((id) => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; return !!(a && a.closest("#" + id)); }, id);
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), fullPage: true });
 // The documents of a playbook card on screen, in order, as "number title"
 const cardDocs = (page, hid) => page.evaluate((hid) => [].map.call(document.querySelector(".dela-host").shadowRoot.querySelectorAll(`.lib2-pbcard[data-heading="${hid}"] .lib2-row`),
@@ -418,8 +420,21 @@ const BODY = {
     // Escape closes the menu
     await $(p, `.lib2-pbpage .lib2-grip[data-id="${wf}"]`).click();
     await waitSel(p, `#lib2-pmove-${wf}`);
+    // The focus is in the menu before Escape is pressed (on GitHub the key once came before the focus moved)
+    ok(await soon(async () => await inMenu(p, `lib2-pmove-${wf}`)), "the menu opens with the focus inside it");
     await p.keyboard.press("Escape");
-    ok(await soon(async () => await count(p, `#lib2-pmove-${wf}`) === 0 && (await active(p)).data === wf), "Escape closes the menu, the focus back on the handle");
+    ok(await soon(async () => await count(p, `#lib2-pmove-${wf}`) === 0), "Escape closes the menu");
+    ok(await soon(async () => (await active(p)).data === wf), "the focus back on the handle");
+    // Fixed stays fixed: the menu opened and Escape pressed in the same moment (no time for a timer in between) closes it
+    const closedAtOnce = await p.evaluate((id) => {
+      const r = document.querySelector(".dela-host").shadowRoot;
+      r.querySelector(`.lib2-pbpage .lib2-grip[data-id="${id}"]`).click();
+      const opened = !!r.querySelector("#lib2-pmove-" + id);
+      (r.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+      return opened && !r.querySelector("#lib2-pmove-" + id);
+    }, wf);
+    ok(closedAtOnce, "Escape right as the menu opens closes it (the focus is in the menu at once)");
+    ok(await soon(async () => (await active(p)).data === wf), "and the focus is back on the handle");
     // "+ Add a document"
     await $(p, "#lib2-pb-add").click();
     await waitSel(p, "#lib2-pb-find");
