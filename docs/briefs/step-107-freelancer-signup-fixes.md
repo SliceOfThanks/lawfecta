@@ -101,3 +101,10 @@ Released as e67e384 (api 211, no migration). No Must fix items. Security and pay
 - Tests: the "Not taking new work right now" badge still shows for a member who chose it; the owner's bar sentence is checked word for word in each case; the test that swaps the AI answer always puts it back.
 - The retest file says where the profile's own "Experience" tab is.
 - A real member's last name and photo address were removed from the handoff note and the brief (they stay in older commits of the file history).
+
+## The welcome email link opened /account/contact (Stacey 2026-12-12)
+- What happened: the website sends a new member from the welcome email link to its own account page /account/contact. DELA-No-Website-Dashboard 1.1.0 only caught /account and /account/home.
+- Fix: version 1.2.0 sends every /account page to /dela. Only the pages DELA links to stay open: the upgrade pages, usage, bookmarks and writing articles. The website connector also sets the page after the email link to /dela, so the fix holds at the source.
+- Questions, answered by Claude (acceleration mode):
+  - Close every /account page, or only /account/contact? Every one. Stacey's rule is "never /account", and the website has many such pages (contact, password, profile, billing, leads, reviews).
+  - Where do members add their photo and About text now? In DELA's "Get started" and Profile pages, which already have "Upload a photo" and "About your work". The retest uses those.

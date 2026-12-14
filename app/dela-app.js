@@ -5548,6 +5548,17 @@
     var navBtns = {};
     var NAV_IC = { basics: "profile", summary: "doc", services: "grid", practice: "projects", experience: "library", work: "clock", contact: "inbox" };
     form.pfSecs.forEach(function (s) { navBtns[s[0]] = h("button", { type: "button", id: "pf-nav-" + s[0], onclick: function () { form.pfGo(s[0], true); } }, icon(NAV_IC[s[0]] || "chev"), h("span", { text: s[1] })); nav.appendChild(navBtns[s[0]]); });
+    // Step 112c (Stacey 2026-12-14: "I cannot find it"): the Articles and Promotions cards sit below the form, so the menu
+    // jumps to them. They follow the same switches as the cards, and are freelancer side only.
+    function navJump(id, label, ic, target) {
+      nav.appendChild(h("button", { type: "button", id: id, "aria-label": "Go to " + label, onclick: function () {
+        var c = app.querySelector("#" + target); if (!c) return;
+        c.scrollIntoView({ block: "start" });
+        var hd = c.querySelector("h2"); if (hd) { hd.setAttribute("tabindex", "-1"); hd.focus({ preventScroll: true }); }
+      } }, icon(ic), h("span", { text: label })));
+    }
+    if (!att && r.articles_on) navJump("pf-nav-articles", "Articles", "book", "sec-articles");
+    if (!att && r.promotions_on) navJump("pf-nav-promotions", "Promotions", "target", "sec-promotions");
     form.pfGo = function (k, focus) {
       if (!navBtns[k]) k = form.pfSecs[0][0];
       prof.sec = k; form.pfShow(k, all);
@@ -7409,11 +7420,28 @@
     // a playbook's Sources answer, a count that grows with every area change (a late DELA answer never replaces it), the search
     np: null, draft: null, srcDone: null, pbSrc: null, pbSrcFor: null, areaGen: 0, sr: null, srSeq: 0, srTimer: null, srOff: false, srDrafts: false,
     // Step 109e: the last "What am I missing?" answer for this visit ({org, loading, suggestions, err})
-    miss: null };
+    miss: null,
+    // Step 127: headings (selection, folded headings, the open "Move to" choices, the open panel, a drag in progress)
+    selecting: false, sel: {}, fold: {}, menu: null, hmenu: null, hpanel: null, hconfirm: null, hErr: null, hBusy: false, drag: null, order: [] };
   var L2_STATES = [["ready", "Ready to use"], ["draft", "Drafts"], ["review", "Needs your review"]];
   var L2_BADGE = { ready: "Ready to use", draft: "Draft", review: "Needs your review" };
   var L2_FILE_TYPE = { pdf: "PDF", docx: "Word", doc: "Word", txt: "Text", md: "Markdown", png: "Image", jpg: "Image", jpeg: "Image" };
   var L2_FILE_ATTN = { checking: "Processing", uploading: "Processing", held: "Held for review", refused: "Failed" };
+  // Step 127: why a heading change was refused, in the member's words
+  var L2_HEAD_WHY = {
+    headings_off: "Headings are not turned on for your account yet.",
+    not_allowed: "Only editors of this Library can change headings.",
+    not_found: "That heading or playbook is no longer here. The list now shows what is saved.",
+    stale: "Someone changed this heading a moment ago. The list now shows the saved order. Make your change again if you still want it.",
+    title_needed: "Give the heading a name.",
+    title_too_long: "Keep the heading name to 80 characters.",
+    description_too_long: "Keep the description to 280 characters.",
+    too_many_steps: "That is more playbooks than one heading can hold. Make a second heading for the rest.",
+    area_not_enabled: "That area is turned off in Library settings. The heading was not made.",
+    bad_request: "That change could not be saved. Try again.",
+    settings_missing: "Headings cannot be saved right now: a Library setting is missing. The Lawfecta Team has been told.",
+    sensitive_data: "That looks like sensitive data (an ID number, an account number or a password). Take it out: sensitive data never goes in Dela AI."
+  };
   function lib2On() { return !!(me && (me.switches || {}).library_areas); }
   // The Files tab: the member's own files, as on the Files page (attorney side, file_uploads)
   function lib2Filed() { return me.side === "attorney" && !!(me.switches || {}).file_uploads; }
@@ -7899,7 +7927,9 @@
         var imports = ar.area === "all" ? (L.imports || []) : [];
         var count = { ready: 0, draft: 0, review: imports.length };
         rows.forEach(function (p) { var s = lib2States(p, L); Object.keys(s).forEach(function (k) { count[k]++; }); });
-        host.appendChild(h("h2", { class: "lib2-h2", id: "lib2-list-h", text: ar.area === "all" ? "All playbooks" : lib2Label(ar.area === "none" ? null : ar.area) }));
+        var listH = h("h2", { class: "lib2-h2", id: "lib2-list-h", text: ar.area === "all" ? "All playbooks" : lib2Label(ar.area === "none" ? null : ar.area) });
+        // Step 127: "Select" and "New heading" beside the list's title, for editors
+        host.appendChild(L.headings_on && editors ? h("div", { class: "lib2-sechead lib2-hsec" }, listH, headTools()) : listH);
         host.appendChild(h("div", { class: "lib2-chips", role: "group", "aria-label": "Status" }, L2_STATES.map(function (c) {
           return h("button", { type: "button", class: "lib2-chip", id: "lib2-st-" + c[0], "aria-pressed": String(ar.st === c[0]), onclick: function () {
             ar.st = c[0]; content(); var el = main.querySelector("#lib2-st-" + c[0]); if (el) el.focus(); lib2Say(showing());
@@ -7913,6 +7943,12 @@
             h("span", { class: "lib2-rt" }, h("span", { class: "lib2-title", text: i.title || "Imported guide" }), h("span", { class: "lib2-meta", text: "Imported guide · " + i.steps + (i.steps === 1 ? " step" : " steps") + " · " + D.date(i.created_at) })),
             h("span", { class: "lib2-badge review", text: L2_BADGE.review }), h("span", { class: "lib2-chev" }, icon("chev")))));
         });
+        if (L.headings_on) {
+          if (list.children.length) host.appendChild(list);
+          if (!headsView(host, rows, shown) && !list.children.length) host.appendChild(emptyState(live, rows));
+          bottom(host);
+          return;
+        }
         shown.forEach(function (p) { list.appendChild(pbRow(p, ar.st, ar.area === "all")); });
         if (list.children.length) host.appendChild(list);
         else host.appendChild(emptyState(live, rows));
@@ -7935,14 +7971,342 @@
         } else box.appendChild(h("p", { text: ar.st === "ready" ? "Nothing here is ready to use yet." : ar.st === "draft" ? "No drafts here." : "Nothing here needs your review." }));
         return box;
       }
-      function pbRow(p, k, showArea) {
+      function pbRow(p, k, showArea, o) {
         // "Needs an area" is the editors' view; a reader sees "No area"
         var meta = [showArea ? (p.area_key || editors ? lib2Label(p.area_key) : "No area") : null, lib2Type(p)].filter(Boolean).join(" · ");
         var go = lib2PbGo(p, k, L);
-        return h("li", null, h("button", { type: "button", class: "lib2-row", "data-id": p.id, onclick: function () { lib2Open(p.id, go); } },
+        var btn = h("button", { type: "button", class: "lib2-row", "data-id": p.id, "aria-label": o && o.num ? "Step " + o.num + ": " + p.title : null, onclick: function () { lib2Open(p.id, go); } },
+          o && o.num ? h("span", { class: "lib2-num", "aria-hidden": "true", text: String(o.num) }) : null,
           h("span", { class: "lib2-ico" }, icon("book")),
           h("span", { class: "lib2-rt" }, h("span", { class: "lib2-title", text: p.title }), h("span", { class: "lib2-meta", text: meta })),
-          h("span", { class: "lib2-badge " + k, text: L2_BADGE[k] }), h("span", { class: "lib2-chev" }, icon("chev"))));
+          h("span", { class: "lib2-badge " + k, text: L2_BADGE[k] }), h("span", { class: "lib2-chev" }, icon("chev")));
+        if (!o || !o.pre || !o.pre.length) return h("li", { "data-id": o ? p.id : null }, btn);
+        return h("li", { class: "lib2-hli", "data-id": p.id }, h("div", { class: "lib2-hrow" }, o.pre, btn), o.after || null);
+      }
+
+      // ---------- Step 127: headings (switch library_headings; docs/briefs/step-127-library-headings.md) ----------
+      // A heading is one process in order: its playbooks are numbered steps. Editors make, rename, order and remove
+      // headings, pick playbooks with checkboxes, and move them by drag and drop or with the "Move to" choices that
+      // open from each row's handle (the same moves without a mouse). Every change goes to the server with the
+      // heading's last change time; the server's list comes back and the page is drawn from it.
+      function headOf(id) { return (L.headings || []).filter(function (x) { return x.id === id; })[0] || null; }
+      function liveIds() { var m = {}; lib2Live(L).forEach(function (p) { m[p.id] = p; }); return m; }
+      function headSteps(H, live) { return H.items.filter(function (id) { return live[id]; }); }
+      function headWhy(reason) { return L2_HEAD_WHY[reason] || D.errorText(reason); }
+      function focusSel(sel) { setTimeout(function () { var el = main.querySelector(sel); if (el) { try { el.focus({ preventScroll: false }); } catch (e) { el.focus(); } } }, 0); }
+      function shownSel() { return ar.order.filter(function (id) { return ar.sel[id]; }); }
+      // Every heading change ends here: the server's headings replace the page's, then the list is drawn again
+      function headDone(r, msg, focus, onOk) {
+        ar.hBusy = false;
+        if (r && Array.isArray(r.headings)) L.headings = r.headings;
+        if (r && r.ok) {
+          ar.hErr = null; ar.menu = null;
+          if (onOk) onOk(r);
+          content(); if (focus) focusSel(focus);
+          lib2Say(typeof msg === "function" ? msg(r) : msg);
+          return true;
+        }
+        ar.hErr = headWhy((r && r.reason) || "server_error");
+        content(); focusSel("#lib2-h-err");
+        return false;
+      }
+      function headFail(e) { ar.hBusy = false; ar.hErr = headWhy(e && e.message); content(); focusSel("#lib2-h-err"); }
+      function headPost(path, body, msg, focus, onOk) {
+        if (ar.hBusy) return Promise.resolve(false);
+        ar.hBusy = true;
+        return api.post(path, Object.assign({ org_id: lib.org }, body)).then(function (r) { return headDone(r, msg, focus, onOk) ? r : null; }).catch(function (e) { headFail(e); return null; });
+      }
+      function saveSteps(H, items, msg, focus, onOk) { return headPost("/library/headings/items", { id: H.id, items: items, expected: H.updated_at }, msg, focus, onOk); }
+      function unselect(ids) { return function () { ids.forEach(function (id) { delete ar.sel[id]; }); }; }
+      function stepWords(id, hid) {
+        return function () { var H = headOf(hid), all = H ? headSteps(H, liveIds()) : []; return H ? "Moved to step " + (all.indexOf(id) + 1) + " of " + all.length + " in " + H.title : ""; };
+      }
+      // Move one playbook: into heading hid before the playbook beforeId (null: at the end), or out of its heading (hid null)
+      function moveTo(id, hid, beforeId) {
+        if (!hid) return takeOut([id], "Taken out of the heading", '.lib2-grip[data-id="' + id + '"]');
+        var H = headOf(hid); if (!H) return;
+        var items = H.items.filter(function (x) { return x !== id; });
+        var at = beforeId ? items.indexOf(beforeId) : -1;
+        items.splice(at < 0 ? items.length : at, 0, id);
+        return saveSteps(H, items, stepWords(id, hid), '.lib2-grip[data-id="' + id + '"]');
+      }
+      function takeOut(ids, msg, focus) {
+        return headPost("/library/headings/take-out", { playbooks: ids }, msg, focus, unselect(ids));
+      }
+      function moveHead(hid, delta) {
+        var ids = (L.headings || []).map(function (x) { return x.id; }), i = ids.indexOf(hid), j = i + delta;
+        if (i < 0 || j < 0 || j >= ids.length) return;
+        ids.splice(i, 1); ids.splice(j, 0, hid);
+        ar.hmenu = null;
+        headPost("/library/headings/order", { ids: ids }, "Heading moved to place " + (j + 1) + " of " + ids.length, '.lib2-hgrip[data-heading="' + hid + '"]');
+      }
+      function headTools() {
+        return h("div", { class: "lib2-htools" },
+          h("button", { type: "button", class: "lib2-btn", id: "lib2-select", "aria-pressed": String(!!ar.selecting), onclick: function () {
+            ar.selecting = !ar.selecting; ar.sel = {}; ar.menu = null; if (ar.hpanel === "add") ar.hpanel = null;
+            content(); focusSel("#lib2-select"); lib2Say(ar.selecting ? "Choose playbooks with the checkboxes" : "Selection closed");
+          } }, ar.selecting ? "Done selecting" : "Select"),
+          h("button", { type: "button", class: "lib2-btn", id: "lib2-new-heading", onclick: function () { openPanel("new"); } }, icon("plus"), "New heading"));
+      }
+      function openPanel(kind, H) {
+        ar.hpanel = kind; ar.hpanelFor = H ? H.id : null; ar.hpick = null; ar.hreq = "hd-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); ar.hpanelErr = null;
+        ar.hmenu = null; content(); focusSel("#lib2-hpanel-h");
+      }
+      function selBar() {
+        var ids = shownSel(), under = {};
+        (L.headings || []).forEach(function (H) { H.items.forEach(function (id) { under[id] = true; }); });
+        var anyUnder = ids.some(function (id) { return under[id]; });
+        return h("div", { class: "lib2-selbar", id: "lib2-selbar", role: "region", "aria-label": "Selected playbooks" },
+          h("span", { class: "lib2-selcount", id: "lib2-selcount", text: ids.length + " selected" }),
+          h("button", { type: "button", class: "lib2-btn", id: "lib2-sel-add", disabled: !ids.length, onclick: function () { openPanel("add"); } }, "Add to a heading"),
+          h("button", { type: "button", class: "lib2-btn", id: "lib2-sel-out", disabled: !anyUnder, onclick: function () {
+            var out = ids.filter(function (id) { return under[id]; });
+            takeOut(out, out.length + (out.length === 1 ? " playbook" : " playbooks") + " taken out of the heading", "#lib2-select");
+          } }, "Take out of heading"),
+          h("button", { type: "button", class: "lib2-link", id: "lib2-sel-clear", onclick: function () { ar.sel = {}; content(); focusSel("#lib2-select"); lib2Say("Selection cleared"); } }, "Clear"));
+      }
+      // The panel above the list: "New heading", "Add to a heading" (the checked playbooks) or "Rename heading"
+      function hPanel() {
+        var kind = ar.hpanel, H = ar.hpanelFor ? headOf(ar.hpanelFor) : null, ids = shownSel(), heads = L.headings || [];
+        if (kind === "rename" && !H) { ar.hpanel = null; return null; }
+        if (kind === "add" && !ids.length) { ar.hpanel = null; return null; }
+        var n = ids.length, many = n + (n === 1 ? " playbook" : " playbooks");
+        var title = kind === "add" ? "Add " + many + " to a heading" : kind === "rename" ? "Rename heading" : "New heading";
+        var box = h("section", { class: "lib2-hpanel", id: "lib2-hpanel", "aria-labelledby": "lib2-hpanel-h" }, h("h3", { class: "lib2-h3", id: "lib2-hpanel-h", tabindex: "-1", text: title }));
+        var pick = kind === "add" ? (ar.hpick && (ar.hpick === "new" || headOf(ar.hpick)) ? ar.hpick : (heads[0] ? heads[0].id : "new")) : "new";
+        if (kind === "add") ar.hpick = pick;
+        var name = h("input", { type: "text", id: "lib2-hname", class: "lib2-q lib2-hin", maxlength: "80", autocomplete: "off", value: kind === "rename" ? H.title : "" });
+        var desc = h("input", { type: "text", id: "lib2-hdesc", class: "lib2-q lib2-hin", maxlength: "280", autocomplete: "off", value: kind === "rename" ? H.description || "" : "" });
+        if (kind === "add") {
+          var fs = h("fieldset", { class: "lib2-hpick" }, h("legend", { class: "lib2-sr", text: "Heading" }));
+          heads.forEach(function (x) {
+            var r = h("input", { type: "radio", name: "lib2-hpick", value: x.id, id: "lib2-hpick-" + x.id, checked: pick === x.id });
+            r.addEventListener("change", function () { ar.hpick = x.id; });
+            fs.appendChild(h("label", { class: "lib2-on", for: "lib2-hpick-" + x.id }, r, x.title));
+          });
+          var rn = h("input", { type: "radio", name: "lib2-hpick", value: "new", id: "lib2-hpick-new", checked: pick === "new" });
+          rn.addEventListener("change", function () { ar.hpick = "new"; });
+          name.addEventListener("input", function () { ar.hpick = "new"; rn.checked = true; });
+          fs.appendChild(h("label", { class: "lib2-on", for: "lib2-hpick-new" }, rn, "A new heading"));
+          box.appendChild(fs);
+          box.appendChild(h("label", { for: "lib2-hname", class: "lib2-k", text: "Name of the new heading" }));
+          box.appendChild(name);
+        } else {
+          box.appendChild(h("label", { for: "lib2-hname", class: "lib2-k", text: "Heading name" }));
+          box.appendChild(name);
+          box.appendChild(h("label", { for: "lib2-hdesc", class: "lib2-k", text: "Short description (optional)" }));
+          box.appendChild(desc);
+        }
+        // The sensitive data notice where people type a heading's name (everyone in the Library sees it)
+        var hn = notice(); hn.id = "lib2-hnotice"; box.appendChild(hn);
+        if (ar.hpanelErr) box.appendChild(h("p", { class: "lib2-err", id: "lib2-hpanel-err", role: "alert", text: ar.hpanelErr }));
+        function fail(reason) { ar.hBusy = false; ar.hpanelErr = headWhy(reason); content(); focusSel("#lib2-hpanel-err"); }
+        function ok() {
+          var t = name.value.replace(/\s+/g, " ").trim(), d = desc.value.replace(/\s+/g, " ").trim();
+          if (ar.hBusy) return;
+          if ((kind !== "add" || ar.hpick === "new") && !t) return fail("title_needed");
+          if (kind === "rename") {
+            ar.hBusy = true;
+            return api.post("/library/headings", { org_id: lib.org, id: H.id, title: t, description: d, expected: H.updated_at }).then(function (r) {
+              if (r && Array.isArray(r.headings)) L.headings = r.headings;
+              if (!r || !r.ok) return fail((r && r.reason) || "server_error");
+              ar.hBusy = false; ar.hpanel = null; ar.hpanelErr = null; content(); focusSel('.lib2-hname button[data-heading="' + H.id + '"]'); lib2Say("Heading renamed");
+            }).catch(function (e) { fail(e.message); });
+          }
+          var add = kind === "add" ? ids.slice() : [];
+          function addTo(target, created) {
+            ar.hpanel = null; ar.hpanelErr = null;
+            if (!add.length) { ar.hBusy = false; content(); focusSel('.lib2-hname button[data-heading="' + target.id + '"]'); lib2Say("Heading \"" + target.title + "\" created"); return; }
+            ar.hBusy = false;
+            var items = target.items.filter(function (x) { return add.indexOf(x) < 0; }).concat(add);
+            saveSteps(target, items, add.length + (add.length === 1 ? " playbook" : " playbooks") + " added to " + target.title, '.lib2-hname button[data-heading="' + target.id + '"]', unselect(add)).then(function (r) {
+              if (!r && created) lib2Say("Heading \"" + target.title + "\" created");
+            });
+          }
+          if (kind === "add" && ar.hpick !== "new") return addTo(headOf(ar.hpick), false);
+          // A new heading goes in the area on screen (when it is one the firm has turned on)
+          var a = lib2Area(ar.area);
+          ar.hBusy = true;
+          api.post("/library/headings", { org_id: lib.org, title: t, description: d, area_key: a && a.enabled ? a.key : "", request_id: ar.hreq }).then(function (r) {
+            if (r && Array.isArray(r.headings)) L.headings = r.headings;
+            if (!r || !r.ok) return fail((r && r.reason) || "server_error");
+            var made = headOf(r.id); if (!made) return fail("not_found");
+            addTo(made, true);
+          }).catch(function (e) { fail(e.message); });
+        }
+        [name, desc].forEach(function (inp) { inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); ok(); } }); });
+        box.appendChild(h("div", { class: "lib2-hbtns" },
+          h("button", { type: "button", class: "lib2-primary", id: "lib2-hpanel-ok", onclick: ok }, kind === "add" ? "Add " + many : kind === "rename" ? "Save heading" : "Create heading"),
+          h("button", { type: "button", class: "lib2-btn", id: "lib2-hpanel-cancel", onclick: function () { ar.hpanel = null; ar.hpanelErr = null; content(); focusSel(kind === "add" ? "#lib2-sel-add" : "#lib2-new-heading"); } }, "Cancel")));
+        return box;
+      }
+      // Drag and drop: rows onto rows (before or after, by which half), rows onto a heading or "Not under a heading"
+      // (at the end), and a heading's handle onto another heading (to reorder headings)
+      function dropMark(el, e) {
+        [].forEach.call(main.querySelectorAll(".lib2-drop-before,.lib2-drop-after,.lib2-drop-in"), function (n) { if (n !== el) n.classList.remove("lib2-drop-before", "lib2-drop-after", "lib2-drop-in"); });
+        if (!el) return null;
+        var r = el.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+        el.classList.toggle("lib2-drop-after", after); el.classList.toggle("lib2-drop-before", !after);
+        return after;
+      }
+      function dragEnd() { ar.drag = null; dropMark(null); [].forEach.call(main.querySelectorAll(".lib2-dragging"), function (n) { n.classList.remove("lib2-dragging"); }); }
+      function grip(p, cls, label, data, onstart, menuOpen, onclick) {
+        var b = h("button", { type: "button", class: cls, draggable: "true", "aria-label": label, "aria-expanded": String(!!menuOpen), title: "Drag to move, or press for the move choices" }, icon("grip"));
+        b.setAttribute(data[0], data[1]);
+        b.addEventListener("dragstart", function (e) {
+          onstart();
+          try { e.dataTransfer.setData("text/plain", data[1]); e.dataTransfer.effectAllowed = "move"; } catch (x) { /* older browsers */ }
+          var li = b.closest("li,section"); if (li) setTimeout(function () { li.classList.add("lib2-dragging"); }, 0);
+        });
+        b.addEventListener("dragend", dragEnd);
+        b.addEventListener("click", onclick);
+        return b;
+      }
+      function rowDrop(li, p, H) {
+        li.addEventListener("dragover", function (e) { if (!ar.drag || ar.drag.kind !== "pb" || ar.drag.id === p.id) return; e.preventDefault(); e.stopPropagation(); dropMark(li, e); });
+        li.addEventListener("dragleave", function (e) { if (!li.contains(e.relatedTarget)) li.classList.remove("lib2-drop-before", "lib2-drop-after"); });
+        li.addEventListener("drop", function (e) {
+          if (!ar.drag || ar.drag.kind !== "pb") return;
+          e.preventDefault(); e.stopPropagation();
+          var id = ar.drag.id, after = dropMark(li, e); dragEnd();
+          if (id === p.id) return;
+          // A loose playbook dropped among the loose ones: the loose list is in title order, so nothing changes
+          if (!H) return (L.headings || []).some(function (x) { return x.items.indexOf(id) >= 0; }) ? moveTo(id, null) : undefined;
+          var items = H.items.filter(function (x) { return x !== id; }), i = items.indexOf(p.id);
+          moveTo(id, H.id, after ? (items[i + 1] || null) : p.id);
+        });
+      }
+      function zoneDrop(el, hid) {
+        el.addEventListener("dragover", function (e) {
+          if (!ar.drag) return;
+          if (ar.drag.kind === "head" && (!hid || ar.drag.id === hid)) return;
+          e.preventDefault();
+          if (ar.drag.kind === "head") dropMark(el, e);
+          else { dropMark(null); el.classList.add("lib2-drop-in"); }
+        });
+        el.addEventListener("dragleave", function (e) { if (!el.contains(e.relatedTarget)) el.classList.remove("lib2-drop-in", "lib2-drop-before", "lib2-drop-after"); });
+        el.addEventListener("drop", function (e) {
+          if (!ar.drag) return;
+          e.preventDefault();
+          var d = ar.drag, after = d.kind === "head" ? dropMark(el, e) : false; dragEnd();
+          if (d.kind === "pb") return moveTo(d.id, hid, null);
+          if (!hid || d.id === hid) return;
+          var ids = (L.headings || []).map(function (x) { return x.id; }).filter(function (x) { return x !== d.id; }), at = ids.indexOf(hid) + (after ? 1 : 0);
+          ids.splice(at, 0, d.id);
+          headPost("/library/headings/order", { ids: ids }, "Heading moved to place " + (at + 1) + " of " + ids.length, '.lib2-hgrip[data-heading="' + d.id + '"]');
+        });
+      }
+      // One playbook row with its checkbox, handle and (open) "Move to" choices. H is its heading, or null.
+      function stepRow(p, H, all, num) {
+        var pre = [];
+        if (editors && ar.selecting) {
+          var cb = h("input", { type: "checkbox", class: "lib2-cb", id: "lib2-sel-" + p.id, "aria-label": "Select " + p.title, checked: !!ar.sel[p.id] });
+          cb.addEventListener("change", function () { ar.sel[p.id] = cb.checked; content(); focusSel("#lib2-sel-" + p.id); lib2Say(shownSel().length + " selected"); });
+          pre.push(cb);
+        }
+        var open = editors && ar.menu === p.id;
+        if (editors) pre.push(grip(p, "lib2-grip", "Move " + p.title, ["data-id", p.id], function () { ar.drag = { kind: "pb", id: p.id }; }, open, function () {
+          ar.menu = open ? null : p.id; content(); focusSel(open ? '.lib2-grip[data-id="' + p.id + '"]' : "#lib2-move-" + p.id + " button");
+        }));
+        var after = null;
+        if (open) {
+          var i = H ? all.indexOf(p.id) : -1, acts = [];
+          if (H && i > 0) acts.push(["Move up", function () { moveTo(p.id, H.id, all[i - 1]); }]);
+          if (H && i >= 0 && i < all.length - 1) acts.push(["Move down", function () { moveTo(p.id, H.id, all[i + 2] || null); }]);
+          (L.headings || []).forEach(function (G) { if (!H || G.id !== H.id) acts.push(["Move to " + G.title, function () { moveTo(p.id, G.id, null); }]); });
+          if (H) acts.push(["Take out of heading", function () { moveTo(p.id, null); }]);
+          if (!(L.headings || []).length) acts.push(["Make a heading first: click \"New heading\"", function () { openPanel("new"); }]);
+          acts.push(["Close", function () { ar.menu = null; content(); focusSel('.lib2-grip[data-id="' + p.id + '"]'); }]);
+          after = h("div", { class: "lib2-movemenu", id: "lib2-move-" + p.id, role: "group", "aria-label": "Move " + p.title }, acts.map(function (a) {
+            return h("button", { type: "button", class: "lib2-btn", onclick: a[1] }, a[0]);
+          }));
+          after.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); ar.menu = null; content(); focusSel('.lib2-grip[data-id="' + p.id + '"]'); } });
+        }
+        var li = pbRow(p, ar.st, ar.area === "all", { num: num, pre: pre, after: after });
+        if (editors) rowDrop(li, p, H);
+        return li;
+      }
+      function headBlock(H, all, vis, rowsById) {
+        var folded = !!ar.fold[H.id];
+        var sec = h("section", { class: "lib2-hgroup", "data-heading": H.id, "aria-label": H.title });
+        var head = h("div", { class: "lib2-hhead" });
+        sec.appendChild(head);
+        if (ar.selecting && vis.length) {
+          var allOn = vis.every(function (id) { return ar.sel[id]; });
+          var hc = h("input", { type: "checkbox", class: "lib2-cb", id: "lib2-hsel-" + H.id, "aria-label": "Select every step in " + H.title, checked: allOn });
+          hc.addEventListener("change", function () { vis.forEach(function (id) { ar.sel[id] = hc.checked; }); content(); focusSel("#lib2-hsel-" + H.id); lib2Say(shownSel().length + " selected"); });
+          head.appendChild(hc);
+        }
+        if (editors) head.appendChild(grip(null, "lib2-grip lib2-hgrip", "Move heading " + H.title, ["data-heading", H.id], function () { ar.drag = { kind: "head", id: H.id }; }, ar.hmenu === H.id, function () {
+          ar.hmenu = ar.hmenu === H.id ? null : H.id; ar.hconfirm = null; content(); focusSel(ar.hmenu ? "#lib2-hmenu-" + H.id + " button" : '.lib2-hgrip[data-heading="' + H.id + '"]');
+        }));
+        head.appendChild(h("h3", { class: "lib2-hname" }, h("button", { type: "button", "data-heading": H.id, "aria-expanded": String(!folded), onclick: function () {
+          ar.fold[H.id] = !folded; content(); focusSel('.lib2-hname button[data-heading="' + H.id + '"]');
+        } }, icon("down"), h("span", { text: H.title }))));
+        head.appendChild(h("span", { class: "lib2-hcount", text: all.length + (all.length === 1 ? " step" : " steps") }));
+        if (H.description) sec.appendChild(h("p", { class: "lib2-hdesc", text: H.description }));
+        if (editors && ar.hmenu === H.id) {
+          var hs = L.headings || [], at = hs.indexOf(H);
+          sec.appendChild(h("div", { class: "lib2-movemenu lib2-hmenu", id: "lib2-hmenu-" + H.id, role: "group", "aria-label": "Heading options for " + H.title },
+            h("button", { type: "button", class: "lib2-btn", onclick: function () { openPanel("rename", H); } }, "Rename heading"),
+            at > 0 ? h("button", { type: "button", class: "lib2-btn", onclick: function () { moveHead(H.id, -1); } }, "Move heading up") : null,
+            at < hs.length - 1 ? h("button", { type: "button", class: "lib2-btn", onclick: function () { moveHead(H.id, 1); } }, "Move heading down") : null,
+            h("button", { type: "button", class: "lib2-btn", id: "lib2-hremove-" + H.id, onclick: function () { ar.hconfirm = H.id; ar.hmenu = null; content(); focusSel("#lib2-hconfirm-" + H.id + " p"); } }, "Remove heading"),
+            h("button", { type: "button", class: "lib2-link", onclick: function () { ar.hmenu = null; content(); focusSel('.lib2-hgrip[data-heading="' + H.id + '"]'); } }, "Close")));
+        }
+        if (editors && ar.hconfirm === H.id) {
+          sec.appendChild(h("div", { class: "lib2-empty lib2-hconfirm", id: "lib2-hconfirm-" + H.id, role: "group", "aria-label": "Remove heading" },
+            h("p", { tabindex: "-1", text: "Remove the heading \"" + H.title + "\"? Its playbooks stay in the Library, no longer under a heading." }),
+            h("div", { class: "lib2-hbtns" },
+              h("button", { type: "button", class: "lib2-primary", id: "lib2-hconfirm-yes", onclick: function () {
+                ar.hconfirm = null;
+                headPost("/library/headings/remove", { id: H.id, expected: H.updated_at }, "Heading \"" + H.title + "\" removed. Its playbooks are still in the Library.", "#lib2-new-heading");
+              } }, "Remove heading"),
+              h("button", { type: "button", class: "lib2-btn", onclick: function () { ar.hconfirm = null; content(); focusSel('.lib2-hgrip[data-heading="' + H.id + '"]'); } }, "Keep it"))));
+        }
+        if (folded) return sec;
+        if (vis.length) sec.appendChild(h("ul", { class: "lib2-list" }, vis.map(function (id) { return stepRow(rowsById[id], H, all, all.indexOf(id) + 1); })));
+        else sec.appendChild(h("p", { class: "lib2-empty lib2-hzone", text: editors ? (all.length ? "No steps of this heading in this view." : "No playbooks under this heading yet. Drag one here, or click \"Select\", tick playbooks and click \"Add to a heading\".") : "No steps of this heading in this view." }));
+        if (vis.length && vis.length < all.length) sec.appendChild(h("p", { class: "lib2-meta lib2-hmore", text: "Showing " + vis.length + " of " + all.length + " steps. The others are in another status or area." }));
+        if (editors) zoneDrop(sec, H.id);
+        return sec;
+      }
+      // The list with headings: each heading the firm made (with the steps in this view), then "Not under a heading".
+      // Returns false when nothing at all is shown, so the page can show its empty state.
+      function headsView(host, rows, shown) {
+        var live = liveIds(), rowsById = {}, shownIds = {}, under = {};
+        rows.forEach(function (p) { rowsById[p.id] = p; });
+        shown.forEach(function (p) { shownIds[p.id] = true; });
+        (L.headings || []).forEach(function (H) { H.items.forEach(function (id) { if (live[id]) under[id] = H; }); });
+        ar.order = [];
+        if (ar.menu && !shownIds[ar.menu]) ar.menu = null;
+        // First which headings and rows are on screen (the selection counts only those), then the page
+        var blocks = [];
+        (L.headings || []).forEach(function (H) {
+          var all = headSteps(H, live), vis = all.filter(function (id) { return shownIds[id]; });
+          var here = ar.area === "all" || H.area_key === ar.area;
+          if (!vis.length && !(editors && here && ar.area !== "none")) return;
+          vis.forEach(function (id) { ar.order.push(id); });
+          blocks.push([H, all, vis]);
+        });
+        var loose = shown.filter(function (p) { return !under[p.id]; });
+        loose.forEach(function (p) { ar.order.push(p.id); });
+        if (ar.hErr) host.appendChild(h("p", { class: "lib2-err", id: "lib2-h-err", role: "alert", tabindex: "-1", text: ar.hErr }));
+        if (editors && ar.selecting) host.appendChild(selBar());
+        if (editors && ar.hpanel) { var pn = hPanel(); if (pn) host.appendChild(pn); }
+        var groups = blocks.length;
+        blocks.forEach(function (b) { host.appendChild(headBlock(b[0], b[1], b[2], rowsById)); });
+        if (!groups) {
+          if (!loose.length) return false;
+          host.appendChild(h("ul", { class: "lib2-list" }, loose.map(function (p) { return editors ? stepRow(p, null, [], null) : pbRow(p, ar.st, ar.area === "all"); })));
+          return true;
+        }
+        var sec = h("section", { class: "lib2-hgroup lib2-loose", "aria-labelledby": "lib2-loose-h" }, h("div", { class: "lib2-hhead" }, h("h3", { class: "lib2-hname lib2-hplain", id: "lib2-loose-h", text: "Not under a heading" })));
+        if (loose.length) sec.appendChild(h("ul", { class: "lib2-list" }, loose.map(function (p) { return editors ? stepRow(p, null, [], null) : pbRow(p, ar.st, ar.area === "all"); })));
+        else if (editors) sec.appendChild(h("p", { class: "lib2-empty lib2-hzone", text: "Every playbook in this view is under a heading. Drag one here to take it out." }));
+        if (loose.length || editors) host.appendChild(sec);
+        if (editors) zoneDrop(sec, null);
+        return true;
       }
       // Under the list: the links the old page had, kept one click away
       function bottom(host) {
@@ -8339,6 +8703,9 @@
       if (o.say) setTimeout(function () { say.textContent = o.say; }, 80);
     }
     if (!edit && whyBox) line.appendChild(whyBox);
+    // Step 127: the playbook's place in its heading, with the steps before and after it
+    var stepLine = lib2StepLine(P.id);
+    if (stepLine) line.appendChild(stepLine);
     var h1 = libEl.querySelector("h1"), top = libEl.querySelector(".dp-top");
     var after = h1 && !h1.closest(".dp-page") ? (h1.parentNode === libEl ? h1 : h1.parentNode) : top || crumb;
     after.parentNode.insertBefore(line, after.nextSibling);
@@ -8367,6 +8734,24 @@
         var meta = ["Version " + x.version, "Used " + D.date(x.used_at), x.area_at_use ? "Chosen in " + lib2Label(x.area_at_use) : null].filter(Boolean).join(" · ");
         return h("li", { class: "lib2-srcrow" }, name, h("span", { class: "lib2-meta", text: meta }), x.available ? null : h("span", { class: "lib2-badge review", text: "No longer available" }));
       })));
+  }
+  // Step 127: "Step 2 of 3 in New client intake", with "Previous step" and "Next step" (playbooks this person may open)
+  function lib2StepLine(id) {
+    var L = lib.data && lib.data.list;
+    if (!L || !L.headings_on) return null;
+    var H = (L.headings || []).filter(function (x) { return x.items.indexOf(id) >= 0; })[0];
+    if (!H) return null;
+    var live = {}; lib2Live(L).forEach(function (p) { live[p.id] = p; });
+    var all = H.items.filter(function (x) { return live[x]; }), i = all.indexOf(id);
+    if (i < 0) return null;
+    function go(x, word) {
+      var p = live[x];
+      return h("button", { type: "button", class: "lib2-link", id: "lib2-step-" + word, onclick: function () { lib2Open(p.id, lib2PbGo(p, lib2Main(p, L), L)); window.scrollTo(0, 0); } },
+        (word === "prev" ? "Previous step: " : "Next step: ") + p.title);
+    }
+    return h("div", { class: "lib2-stepline", id: "lib2-stepline" },
+      h("span", null, "Step " + (i + 1) + " of " + all.length + " in ", h("b", { text: H.title })),
+      i > 0 ? go(all[i - 1], "prev") : null, i < all.length - 1 ? go(all[i + 1], "next") : null);
   }
   // Approval refused because the playbook has no area: the message at the approve button, and the focus on Area
   function lib2NeedsArea() {
