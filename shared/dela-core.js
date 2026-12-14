@@ -1493,6 +1493,15 @@ D.openTab = function (getUrl, onFail, opts) {
     ".lib2-movemenu{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px 42px}.lib2-hmenu{margin:0 0 10px}.lib2-hconfirm{margin:0 0 10px}" +
     ".lib2-drop-before{box-shadow:0 -3px 0 var(--pink-ink)}.lib2-drop-after{box-shadow:0 3px 0 var(--pink-ink)}.lib2-drop-in{outline:2px dashed var(--pink-ink);outline-offset:4px}.lib2-dragging{opacity:.5}" +
     ".lib2-stepline{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 16px;align-items:center}" +
+    // Step 131: playbooks as containers (switch playbook_container): the cards, a playbook's page, "How we handle it"
+    ".lib2-headbtns{display:flex;flex-wrap:wrap;gap:8px}.lib2 .lib2-tag{align-self:flex-start;display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--ink);border:1px solid var(--line);margin-top:2px}" +
+    ".lib2-pbcard{background:var(--card);border:1px solid var(--line);padding:12px 16px 14px}.lib2-pbcard .lib2-pbmeta{margin:-4px 0 8px}.lib2-pbfoot{margin-top:10px}" +
+    ".lib2-pbinfo,.lib2-pbsec{margin:14px 0 20px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.lib2-pbinfo .lib2-field,.lib2-pbguide .lib2-field{width:100%;max-width:640px}.lib2-pbsec .lib2-hhead{width:100%}.lib2-pbsec>.lib2-list{width:100%}" +
+    ".lib2-pbtext,.lib2-gtext{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.lib2-pbdl{display:flex;flex-wrap:wrap;gap:4px 28px;margin:0}.lib2-pbdl dt{font-weight:700}.lib2-pbdl dd{margin:0}" +
+    ".lib2-pbadd{margin-top:4px}.lib2-pbsec .lib2-hpanel{width:100%;box-sizing:border-box}.lib2-moveto{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}.lib2-moveto label{font-weight:700}" +
+    ".lib2-pbguide{margin:10px 0 22px;display:flex;flex-direction:column;gap:10px}.dela .lib2 .lib2-gbox{min-height:80px;resize:vertical;font:inherit}.dela .lib2 h4.lib2-gh{margin:6px 0 0;font-size:15px}" +
+    ".lib2-also{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 4px}.dela .lib2 .lib2-link.lib2-inline{min-height:24px;padding:2px}.lib2-gfcard{margin:10px 0}.lib2-pcjudge{margin:10px 0 0}" +
+    ".ck-always{margin:6px 0}.ck-always .ck-meta{margin:2px 0 0 28px}.ck-ask{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0;background:var(--soft)}.ck-ask p{margin:0 0 8px}" +
     "@container (max-width:650px){.lib2-shell{padding:16px 0}.lib2-body{grid-template-columns:minmax(0,1fr);gap:0}.lib2-rail{display:none}.lib2-areapick{display:block}.lib2-search{flex:1 1 100%}" +
     ".dela .lib2 .lib2-row{flex-wrap:wrap;gap:8px 12px;padding:12px}.lib2-ico,.lib2-chev{display:none}.lib2-rt{flex:1 1 160px}.lib2-tabs{flex:1 1 100%}.lib2-head .lib2-primary{flex:1 1 auto}}" +
     "@media (forced-colors:active){.dela .lib2 .lib2-area[aria-current=true],.dela .lib2 .lib2-chip[aria-pressed=true]{border:2px solid Highlight}.dela .lib2 .lib2-tab[aria-current=page]{border-bottom-color:Highlight}.lib2 .lib2-badge{border:1px solid CanvasText}" +

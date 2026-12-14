@@ -649,7 +649,7 @@
       var wsWant = dwOnAsk() && v2() && dw.page !== "chat" ? dw.page : "", wsKeep = dwOnAsk() && !chat.ws;
       var docWant = wsWant === "opportunities" && dw.pb ? dw.pb : wsWant === "changes" && dw.chg ? dw.chg : "", handWant = wsWant === "handoff" && dw.hand ? dw.hand : "", draftWant = (wsWant === "gig" || wsWant === "preview") && dw.gig ? dw.gig : "";
       if (u.searchParams.get("tab") === tab && (wsKeep || ((u.searchParams.get("ws") || "") === wsWant && (u.searchParams.get("doc") || "") === docWant && (u.searchParams.get("handoff") || "") === handWant && (u.searchParams.get("draft") || "") === draftWant))) return;
-      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article", "write"].forEach(function (k) { u.searchParams.delete(k); });
+      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article", "write", "playbook", "in", "lib"].forEach(function (k) { u.searchParams.delete(k); });
       u.searchParams.set("tab", tab);
       if (!wsKeep) [["ws", wsWant], ["doc", docWant], ["handoff", handWant], ["draft", draftWant]].forEach(function (kv) { if (kv[1]) u.searchParams.set(kv[0], kv[1]); else u.searchParams.delete(kv[0]); });
       history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -7411,7 +7411,10 @@
     // Step 109e: the last "What am I missing?" answer for this visit ({org, loading, suggestions, err})
     miss: null,
     // Step 127: headings (selection, folded headings, the open "Move to" choices, the open panel, a drag in progress)
-    selecting: false, sel: {}, fold: {}, menu: null, hmenu: null, hpanel: null, hconfirm: null, hErr: null, hBusy: false, drag: null, order: [] };
+    selecting: false, sel: {}, fold: {}, menu: null, hmenu: null, hpanel: null, hconfirm: null, hErr: null, hBusy: false, drag: null, order: [],
+    // Step 131: the playbook page open (pbk), the playbook a document was opened from (inPb), the page's open panels,
+    // what was typed under "How we handle it" and not saved yet (pcDraft), and a judgment document's "Move into a playbook" (gf)
+    pbk: null, inPb: null, pcEdit: false, pcAdd: false, pcAddQ: "", pcErr: null, pcMenu: null, pcDraft: null, gf: null };
   var L2_STATES = [["ready", "Ready to use"], ["draft", "Drafts"], ["review", "Needs your review"]];
   var L2_BADGE = { ready: "Ready to use", draft: "Draft", review: "Needs your review" };
   var L2_FILE_TYPE = { pdf: "PDF", docx: "Word", doc: "Word", txt: "Text", md: "Markdown", png: "Image", jpg: "Image", jpeg: "Image" };
@@ -7430,6 +7433,76 @@
     bad_request: "That change could not be saved. Try again.",
     settings_missing: "Headings cannot be saved right now: a Library setting is missing. The Lawfecta Team has been told."
   };
+  // ---------- Step 131: the playbook holds the whole process (switch playbook_container; docs/briefs/step-131-playbook-container.md) ----------
+  // Step 127's heading becomes the Playbook: a title, "What this playbook covers", an owner, an area, its documents in
+  // order (one document may sit in several playbooks) and "How we handle it". pcSw() reads the switch the way the other
+  // Library switches are read (me.switches); pcOn() also needs the Library list to say so (container: true). With the
+  // switch off nothing here runs and the step 127 screens stay as they are.
+  function pcSw() { return lib2On() && !!(me.switches || {}).playbook_container; }
+  function pcOn() { var R = lib.data || {}, L = R.list; return pcSw() && !!(R.container || (L && L.container)); }
+  // Why a playbook change was refused, in the member's words (the step 127 words, said for playbooks)
+  var PC_WHY = {
+    container_off: "Playbooks are not turned on for your account yet.",
+    headings_off: "Playbooks are not turned on for your account yet.",
+    not_allowed: "Only editors of this Library can change playbooks.",
+    not_found: "That playbook or document is no longer here. The page now shows what is saved.",
+    stale: "Someone changed this playbook a moment ago. The page now shows what is saved. Make your change again if you still want it.",
+    title_needed: "Give the playbook a name.",
+    title_too_long: "Keep the playbook name to 80 characters.",
+    description_too_long: "Keep \"What this playbook covers\" to 280 characters.",
+    owner_too_long: "That owner is too long. Use a short role name.",
+    owner_role_too_long: "That owner is too long. Use a short role name.",
+    no_freelancer_items: "This checklist has no item a freelancer can do, so it cannot come along with gigs by itself. Change who does an item on the checklist first.",
+    request_reused: "That move was already sent once. Reload the page and try again.",
+    nothing_to_copy: "This document has no guidance to move: its sections are empty.",
+    checklist_archived: "That checklist is archived. Link an approved checklist first.",
+    checklist_not_approved: "Approve the checklist first. Then you can tick \"Always use this checklist\".",
+    too_many_steps: "That is more documents than one playbook can hold. Make a second playbook for the rest.",
+    area_not_enabled: "That area is turned off in Library settings. The playbook was not saved.",
+    type_retired: "This type is no longer used for new documents. Put guidance for judgment calls in a playbook, under \"How we handle it\".",
+    no_link: "Link a checklist first. Then tick \"Always use this checklist\".",
+    bad_type: "Only an SOP or a Workflow can do this.",
+    settings_missing: "Playbooks cannot be saved right now: a Library setting is missing. The Lawfecta Team has been told.",
+    bad_request: "That change could not be saved. Try again."
+  };
+  // The five boxes of "How we handle it", in the order the page shows them
+  var PC_GUIDE = [["principles", "Guiding principles"], ["hard_limits", "Hard limits"], ["escalation", "Escalation"], ["scripts", "Scripts and templates"], ["examples", "Examples"]];
+  function pcWhy(r) {
+    var reason = (r && typeof r === "object" ? r.reason || r.message : r) || "server_error";
+    if (reason === "guidance_too_long") {
+      var n = Number(r && r.max) || Number(lib.data && lib.data.list && lib.data.list.guidance_max_chars) || 0;
+      var box = r && r.field ? PC_GUIDE.filter(function (k) { return k[0] === r.field; })[0] : null;
+      return (box ? "\"" + box[1] + "\" is too long." : "A box under \"How we handle it\" is too long.") + (n ? " Keep each box to " + n + " characters." : " Shorten it and save again.");
+    }
+    if (reason === "owner_role_too_long" && r && r.max) return "Keep the owner to " + r.max + " characters.";
+    if ((reason === "sensitive_data" || reason === "type_retired") && r && r.message) return String(r.message);
+    return PC_WHY[reason] || L2_HEAD_WHY[reason] || D.errorText(reason);
+  }
+  function pcHeads() { return (lib.data && lib.data.list && lib.data.list.headings) || []; }
+  function pcHead(id) { return pcHeads().filter(function (x) { return x.id === id; })[0] || null; }
+  function pcGuide(H) { var g = (H && H.guidance) || {}, o = {}; PC_GUIDE.forEach(function (k) { o[k[0]] = String(g[k[0]] || ""); }); return o; }
+  function pcDocs(n) { return n + (n === 1 ? " document" : " documents"); }
+  // A document row's "Always uses a checklist" tag: an SOP or Workflow whose checklist link is "always use"
+  function pcAlways(p) { return !!p && (p.doc_type === "sop" || p.doc_type === "workflow") && !!(p.always_use || p.checklist_always_use); }
+  // The address names the playbook page (?tab=library&playbook=ID) or the document and the playbook it was opened from
+  // (&pb=ID&in=ID), so a reload or a shared link opens the same place
+  function pcAddress(set) {
+    try {
+      var u = new URL(location.href);
+      // &lib=ID: the Library the playbook is in, so a link opens it for someone who works in more than one
+      if (set && set.playbook && !set.lib && lib.org) set = Object.assign({ lib: lib.org }, set);
+      ["playbook", "pb", "in", "lib"].forEach(function (k) { if (set && set[k]) u.searchParams.set(k, set[k]); else u.searchParams.delete(k); });
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* the address stays */ }
+  }
+  // Open a playbook's own page, from the Library list or from a document's page
+  function pcOpen(hid) {
+    var ar = lib.ar;
+    ar.page = "playbook"; ar.pbk = hid; ar.tab = "playbooks"; ar.q = ""; ar.pcEdit = false; ar.pcAdd = false; ar.pcAddQ = ""; ar.pcErr = null; ar.pcNote = null; ar.pcMenu = null; ar.hErr = null; ar.menu = null; ar.hmenu = null; ar.hconfirm = null;
+    pcAddress({ playbook: hid });
+    if (lib.pb) { lib2Back(); setTimeout(function () { window.scrollTo(0, 0); }, 0); return; }
+    lib2Redraw("#lib2-page-h"); window.scrollTo(0, 0);
+  }
   function lib2On() { return !!(me && (me.switches || {}).library_areas); }
   // The Files tab: the member's own files, as on the Files page (attorney side, file_uploads)
   function lib2Filed() { return me.side === "attorney" && !!(me.switches || {}).file_uploads; }
@@ -7811,25 +7884,37 @@
 
   function drawLibraryAreas() {
     D.clear(libEl);
-    var d = lib.data, L = d.list, ar = lib.ar, editors = can(3);
+    var d = lib.data, L = d.list, ar = lib.ar, editors = can(3), pc = pcOn();
     lib2Forget(); ar.fetchFor = null; ar.srcDone = null; ar.pbSrc = null; ar.pbSrcFor = null;
     if (ar.tab === "files" && !lib2Filed()) ar.tab = "playbooks";
+    // Step 131: the tabs are Playbooks, Documents and Files; the sub menu's "Documents" opens the Documents tab
+    if (pc && ar.tab !== "playbooks" && ar.tab !== "files") ar.tab = "documents";
+    if (!pc && ar.tab === "documents") ar.tab = "playbooks";
+    if (!pc && ar.page === "playbook") ar.page = "list";
     if (!fileState.data && lib2Filed() && (ar.tab === "files" || ar.q.trim())) lib2LoadFiles();
     var shell = h("div", { class: "lib2-shell" });
     libEl.appendChild(h("div", { class: "lib2", id: "lib2" }, shell));
+    var newDoc = editors ? h("button", { class: pc ? "lib2-btn" : "lib2-primary", type: "button", id: "lib2-new", onclick: function () { ar.page = "new"; pcAddress({}); lib2NpStart(); lib2Redraw("#lib2-page-h"); } }, icon("plus"), pc ? "New document" : "New playbook") : null;
+    // Step 131: "New playbook" makes the container (the panel on the Playbooks tab); "New document" is the chooser
+    var newPb = editors && pc ? h("button", { class: "lib2-primary", type: "button", id: "lib2-new-pb", onclick: function () {
+      ar.tab = "playbooks"; ar.page = "list"; ar.q = ""; ar.selecting = false; ar.sel = {};
+      ar.hpanel = "new"; ar.hpanelFor = null; ar.hpick = null; ar.hpanelErr = null; ar.hmenu = null; ar.hreq = "hd-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      pcAddress({}); lib2Redraw("#lib2-hpanel-h");
+    } }, icon("plus"), "New playbook") : null;
     shell.appendChild(h("div", { class: "lib2-head" },
-      h("div", { class: "lib2-titles" }, h("h1", { class: "lib2-h1", text: "Library" }), h("p", { class: "lib2-sub", text: "Firm playbooks and their supporting files" })),
-      editors ? h("button", { class: "lib2-primary", type: "button", id: "lib2-new", onclick: function () { ar.page = "new"; lib2NpStart(); lib2Redraw("#lib2-page-h"); } }, icon("plus"), "New playbook") : null));
-    var tabs = [["playbooks", "Playbooks"]].concat(lib2Filed() ? [["files", "Files"]] : []);
-    var q = h("input", { type: "search", id: "lib2-q", class: "lib2-q", placeholder: "Search playbooks and files", value: ar.q, autocomplete: "off" });
+      h("div", { class: "lib2-titles" }, h("h1", { class: "lib2-h1", text: "Library" }), h("p", { class: "lib2-sub", text: pc ? "Firm playbooks and the documents inside them" : "Firm playbooks and their supporting files" })),
+      pc && editors ? h("div", { class: "lib2-headbtns" }, newPb, newDoc) : newDoc));
+    var tabs = (pc ? [["playbooks", "Playbooks"], ["documents", "Documents"]] : [["playbooks", "Playbooks"]]).concat(lib2Filed() ? [["files", "Files"]] : []);
+    var q = h("input", { type: "search", id: "lib2-q", class: "lib2-q", placeholder: pc ? "Search documents and files" : "Search playbooks and files", value: ar.q, autocomplete: "off" });
     shell.appendChild(h("div", { class: "lib2-bar" },
       h("nav", { class: "lib2-tabs", "aria-label": "Library sections" }, tabs.map(function (t) {
-        return h("button", { type: "button", class: "lib2-tab", id: "lib2-tab-" + t[0], "aria-current": ar.tab === t[0] ? "page" : null, onclick: function () {
+        return h("button", { type: "button", class: "lib2-tab", id: "lib2-tab-" + t[0], "aria-current": ar.tab === t[0] && ar.page !== "playbook" ? "page" : null, onclick: function () {
           ar.tab = t[0]; ar.page = "list"; ar.upload = false; ar.more = null;
+          if (pc) pcAddress({});
           lib2Redraw("#lib2-tab-" + t[0]);
         } }, t[1]);
       })),
-      h("div", { class: "lib2-search", role: "search" }, h("label", { for: "lib2-q", class: "lib2-sr", text: "Search playbooks and files" }), icon("talent"), q)));
+      h("div", { class: "lib2-search", role: "search" }, h("label", { for: "lib2-q", class: "lib2-sr", text: pc ? "Search documents and files" : "Search playbooks and files" }), icon("talent"), q)));
     shell.appendChild(h("p", { class: "lib2-sr", id: "lib2-say", role: "status", "aria-live": "polite" }));
     var main = h("div", { class: "lib2-main", id: "lib2-main" });
     shell.appendChild(main);
@@ -7876,6 +7961,8 @@
       if (ar.page === "import" && editors) return importPage();
       if (ar.page === "checklist" && editors && ckLibOn()) return ckNewPage(main, backTo, ar, L);
       if (ar.page === "file" && ar.tab === "files") return filePage();
+      // Step 131: a playbook's own page (?tab=library&playbook=ID)
+      if (ar.page === "playbook" && pc && ar.pbk) return playbookPage();
       ar.page = "list";
       if (ar.q.trim()) return results();
       var live = lib2Live(L), files = lib2Files();
@@ -7887,6 +7974,7 @@
       // stays, and so does the area the person is in. The Area boxes and Library settings still offer every area the firm has on.
       var used = {};
       (ar.tab === "files" ? files : live).forEach(function (x) { if (x.area_key) used[x.area_key] = true; });
+      if (pc && ar.tab === "playbooks") (L.headings || []).forEach(function (x) { if (x.area_key) used[x.area_key] = true; });
       areas = areas.filter(function (a) { return used[a.key] || !a.enabled || a.key === ar.area; });
       var noArea = editors && live.some(function (p) { return !p.area_key; });
       if (ar.area === "none" ? !noArea : ar.area !== "all" && !areas.some(function (a) { return a.key === ar.area; })) ar.area = "all";
@@ -7902,12 +7990,13 @@
       pick.addEventListener("change", function () { pickArea(pick.value, "#lib2-area-pick"); });
       var sec = h("section", { class: "lib2-sec", "aria-labelledby": "lib2-list-h" });
       main.appendChild(h("div", { class: "lib2-body" }, rail, h("div", { class: "lib2-col" }, h("div", { class: "lib2-areapick" }, h("label", { for: "lib2-area-pick", text: "Area" }), pick), sec)));
-      if (ar.tab === "files") filesTab(sec, files); else playbooksTab(sec, live);
+      if (ar.tab === "files") filesTab(sec, files); else if (pc && ar.tab === "playbooks") containerTab(sec, live); else playbooksTab(sec, live);
       function inArea(k) { return ar.area === "all" || (ar.area === "none" ? !k : k === ar.area); }
       function showing() {
         var where = ar.area === "all" ? "all areas" : ar.area === "none" ? "Needs an area" : lib2Label(ar.area);
+        if (pc && ar.tab === "playbooks") { var m = main.querySelectorAll(".lib2-pbcard").length; return "Showing " + m + (m === 1 ? " playbook" : " playbooks") + " in " + where; }
         var n = main.querySelectorAll(".lib2-list > li").length;
-        return "Showing " + n + (ar.tab === "files" ? (n === 1 ? " file" : " files") : (n === 1 ? " playbook" : " playbooks")) + " in " + where;
+        return "Showing " + n + (ar.tab === "files" ? (n === 1 ? " file" : " files") : pc ? (n === 1 ? " document" : " documents") : (n === 1 ? " playbook" : " playbooks")) + " in " + where;
       }
 
       function playbooksTab(host, live) {
@@ -7915,9 +8004,9 @@
         var imports = ar.area === "all" ? (L.imports || []) : [];
         var count = { ready: 0, draft: 0, review: imports.length };
         rows.forEach(function (p) { var s = lib2States(p, L); Object.keys(s).forEach(function (k) { count[k]++; }); });
-        var listH = h("h2", { class: "lib2-h2", id: "lib2-list-h", text: ar.area === "all" ? "All playbooks" : lib2Label(ar.area === "none" ? null : ar.area) });
-        // Step 127: "Select" and "New heading" beside the list's title, for editors
-        host.appendChild(L.headings_on && editors ? h("div", { class: "lib2-sechead lib2-hsec" }, listH, headTools()) : listH);
+        var listH = h("h2", { class: "lib2-h2", id: "lib2-list-h", text: ar.area === "all" ? (pc ? "All documents" : "All playbooks") : lib2Label(ar.area === "none" ? null : ar.area) });
+        // Step 127: "Select" and "New heading" beside the list's title, for editors (step 131: on the Playbooks tab instead)
+        host.appendChild(L.headings_on && editors && !pc ? h("div", { class: "lib2-sechead lib2-hsec" }, listH, headTools()) : listH);
         host.appendChild(h("div", { class: "lib2-chips", role: "group", "aria-label": "Status" }, L2_STATES.map(function (c) {
           return h("button", { type: "button", class: "lib2-chip", id: "lib2-st-" + c[0], "aria-pressed": String(ar.st === c[0]), onclick: function () {
             ar.st = c[0]; content(); var el = main.querySelector("#lib2-st-" + c[0]); if (el) el.focus(); lib2Say(showing());
@@ -7931,7 +8020,7 @@
             h("span", { class: "lib2-rt" }, h("span", { class: "lib2-title", text: i.title || "Imported guide" }), h("span", { class: "lib2-meta", text: "Imported guide · " + i.steps + (i.steps === 1 ? " step" : " steps") + " · " + D.date(i.created_at) })),
             h("span", { class: "lib2-badge review", text: L2_BADGE.review }), h("span", { class: "lib2-chev" }, icon("chev")))));
         });
-        if (L.headings_on) {
+        if (L.headings_on && !pc) {
           if (list.children.length) host.appendChild(list);
           if (!headsView(host, rows, shown) && !list.children.length) host.appendChild(emptyState(live, rows));
           bottom(host);
@@ -7954,8 +8043,8 @@
           box.appendChild(h("p", { text: "Nothing in this area." }));
           box.appendChild(h("button", { type: "button", class: "lib2-btn", id: "lib2-change-area", onclick: function () { pickArea("all", '.lib2-area[data-area="all"]'); } }, "Change area"));
         } else if (!live.length && !rows.length) {
-          box.appendChild(h("p", { text: "No playbooks yet." }));
-          if (editors) box.appendChild(h("button", { type: "button", class: "lib2-btn", onclick: function () { ar.page = "new"; lib2NpStart(); lib2Redraw("#lib2-page-h"); } }, "New playbook"));
+          box.appendChild(h("p", { text: pc ? "No documents yet." : "No playbooks yet." }));
+          if (editors) box.appendChild(h("button", { type: "button", class: "lib2-btn", onclick: function () { ar.page = "new"; lib2NpStart(); lib2Redraw("#lib2-page-h"); } }, pc ? "New document" : "New playbook"));
         } else box.appendChild(h("p", { text: ar.st === "ready" ? "Nothing here is ready to use yet." : ar.st === "draft" ? "No drafts here." : "Nothing here needs your review." }));
         return box;
       }
@@ -7963,10 +8052,12 @@
         // "Needs an area" is the editors' view; a reader sees "No area"
         var meta = [showArea ? (p.area_key || editors ? lib2Label(p.area_key) : "No area") : null, lib2Type(p)].filter(Boolean).join(" · ");
         var go = lib2PbGo(p, k, L);
-        var btn = h("button", { type: "button", class: "lib2-row", "data-id": p.id, "aria-label": o && o.num ? "Step " + o.num + ": " + p.title : null, onclick: function () { lib2Open(p.id, go); } },
+        // Step 131: a document opened from a playbook carries it, so its page says "Step N of M" in that playbook
+        var btn = h("button", { type: "button", class: "lib2-row", "data-id": p.id, "aria-label": o && o.num ? "Step " + o.num + ": " + p.title : null, onclick: function () { ar.inPb = (o && o.inPb) || null; lib2Open(p.id, go); } },
           o && o.num ? h("span", { class: "lib2-num", "aria-hidden": "true", text: String(o.num) }) : null,
           h("span", { class: "lib2-ico" }, icon("book")),
-          h("span", { class: "lib2-rt" }, h("span", { class: "lib2-title", text: p.title }), h("span", { class: "lib2-meta", text: meta })),
+          h("span", { class: "lib2-rt" }, h("span", { class: "lib2-title", text: p.title }), h("span", { class: "lib2-meta", text: meta }),
+            pc && pcAlways(p) ? h("span", { class: "lib2-tag", text: "Always uses a checklist" }) : null),
           h("span", { class: "lib2-badge " + k, text: L2_BADGE[k] }), h("span", { class: "lib2-chev" }, icon("chev")));
         if (!o || !o.pre || !o.pre.length) return h("li", { "data-id": o ? p.id : null }, btn);
         return h("li", { class: "lib2-hli", "data-id": p.id }, h("div", { class: "lib2-hrow" }, o.pre, btn), o.after || null);
@@ -7980,8 +8071,8 @@
       function headOf(id) { return (L.headings || []).filter(function (x) { return x.id === id; })[0] || null; }
       function liveIds() { var m = {}; lib2Live(L).forEach(function (p) { m[p.id] = p; }); return m; }
       function headSteps(H, live) { return H.items.filter(function (id) { return live[id]; }); }
-      function headWhy(reason) { return L2_HEAD_WHY[reason] || D.errorText(reason); }
-      function focusSel(sel) { setTimeout(function () { var el = main.querySelector(sel); if (el) { try { el.focus({ preventScroll: false }); } catch (e) { el.focus(); } } }, 0); }
+      function headWhy(reason) { return pc ? pcWhy(reason) : L2_HEAD_WHY[reason] || D.errorText(reason); }
+      function focusSel(sel) { setTimeout(function () { var el = main.querySelector(sel) || libEl.querySelector(sel); if (el) { try { el.focus({ preventScroll: false }); } catch (e) { el.focus(); } } }, 0); }
       function shownSel() { return ar.order.filter(function (id) { return ar.sel[id]; }); }
       // Every heading change ends here: the server's headings replace the page's, then the list is drawn again
       function headDone(r, msg, focus, onOk) {
@@ -8032,9 +8123,10 @@
         return h("div", { class: "lib2-htools" },
           h("button", { type: "button", class: "lib2-btn", id: "lib2-select", "aria-pressed": String(!!ar.selecting), onclick: function () {
             ar.selecting = !ar.selecting; ar.sel = {}; ar.menu = null; if (ar.hpanel === "add") ar.hpanel = null;
-            content(); focusSel("#lib2-select"); lib2Say(ar.selecting ? "Choose playbooks with the checkboxes" : "Selection closed");
+            content(); focusSel("#lib2-select"); lib2Say(ar.selecting ? (pc ? "Choose documents with the checkboxes" : "Choose playbooks with the checkboxes") : "Selection closed");
           } }, ar.selecting ? "Done selecting" : "Select"),
-          h("button", { type: "button", class: "lib2-btn", id: "lib2-new-heading", onclick: function () { openPanel("new"); } }, icon("plus"), "New heading"));
+          // Step 131: "New playbook" is at the top of the page
+          pc ? null : h("button", { type: "button", class: "lib2-btn", id: "lib2-new-heading", onclick: function () { openPanel("new"); } }, icon("plus"), "New heading"));
       }
       function openPanel(kind, H) {
         ar.hpanel = kind; ar.hpanelFor = H ? H.id : null; ar.hpick = null; ar.hreq = "hd-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); ar.hpanelErr = null;
@@ -8044,13 +8136,13 @@
         var ids = shownSel(), under = {};
         (L.headings || []).forEach(function (H) { H.items.forEach(function (id) { under[id] = true; }); });
         var anyUnder = ids.some(function (id) { return under[id]; });
-        return h("div", { class: "lib2-selbar", id: "lib2-selbar", role: "region", "aria-label": "Selected playbooks" },
+        return h("div", { class: "lib2-selbar", id: "lib2-selbar", role: "region", "aria-label": pc ? "Selected documents" : "Selected playbooks" },
           h("span", { class: "lib2-selcount", id: "lib2-selcount", text: ids.length + " selected" }),
-          h("button", { type: "button", class: "lib2-btn", id: "lib2-sel-add", disabled: !ids.length, onclick: function () { openPanel("add"); } }, "Add to a heading"),
+          h("button", { type: "button", class: "lib2-btn", id: "lib2-sel-add", disabled: !ids.length, onclick: function () { openPanel("add"); } }, pc ? "Add to a playbook" : "Add to a heading"),
           h("button", { type: "button", class: "lib2-btn", id: "lib2-sel-out", disabled: !anyUnder, onclick: function () {
             var out = ids.filter(function (id) { return under[id]; });
-            takeOut(out, out.length + (out.length === 1 ? " playbook" : " playbooks") + " taken out of the heading", "#lib2-select");
-          } }, "Take out of heading"),
+            takeOut(out, pc ? pcDocs(out.length) + " taken out of every playbook" : out.length + (out.length === 1 ? " playbook" : " playbooks") + " taken out of the heading", "#lib2-select");
+          } }, pc ? "Take out of every playbook" : "Take out of heading"),
           h("button", { type: "button", class: "lib2-link", id: "lib2-sel-clear", onclick: function () { ar.sel = {}; content(); focusSel("#lib2-select"); lib2Say("Selection cleared"); } }, "Clear"));
       }
       // The panel above the list: "New heading", "Add to a heading" (the checked playbooks) or "Rename heading"
@@ -8058,15 +8150,16 @@
         var kind = ar.hpanel, H = ar.hpanelFor ? headOf(ar.hpanelFor) : null, ids = shownSel(), heads = L.headings || [];
         if (kind === "rename" && !H) { ar.hpanel = null; return null; }
         if (kind === "add" && !ids.length) { ar.hpanel = null; return null; }
-        var n = ids.length, many = n + (n === 1 ? " playbook" : " playbooks");
-        var title = kind === "add" ? "Add " + many + " to a heading" : kind === "rename" ? "Rename heading" : "New heading";
+        var n = ids.length, many = pc ? pcDocs(n) : n + (n === 1 ? " playbook" : " playbooks");
+        var W = pc ? "playbook" : "heading";
+        var title = kind === "add" ? "Add " + many + " to a " + W : kind === "rename" ? "Rename " + W : pc ? "New playbook" : "New heading";
         var box = h("section", { class: "lib2-hpanel", id: "lib2-hpanel", "aria-labelledby": "lib2-hpanel-h" }, h("h3", { class: "lib2-h3", id: "lib2-hpanel-h", tabindex: "-1", text: title }));
         var pick = kind === "add" ? (ar.hpick && (ar.hpick === "new" || headOf(ar.hpick)) ? ar.hpick : (heads[0] ? heads[0].id : "new")) : "new";
         if (kind === "add") ar.hpick = pick;
         var name = h("input", { type: "text", id: "lib2-hname", class: "lib2-q lib2-hin", maxlength: "80", autocomplete: "off", value: kind === "rename" ? H.title : "" });
         var desc = h("input", { type: "text", id: "lib2-hdesc", class: "lib2-q lib2-hin", maxlength: "280", autocomplete: "off", value: kind === "rename" ? H.description || "" : "" });
         if (kind === "add") {
-          var fs = h("fieldset", { class: "lib2-hpick" }, h("legend", { class: "lib2-sr", text: "Heading" }));
+          var fs = h("fieldset", { class: "lib2-hpick" }, h("legend", { class: "lib2-sr", text: pc ? "Playbook" : "Heading" }));
           heads.forEach(function (x) {
             var r = h("input", { type: "radio", name: "lib2-hpick", value: x.id, id: "lib2-hpick-" + x.id, checked: pick === x.id });
             r.addEventListener("change", function () { ar.hpick = x.id; });
@@ -8075,14 +8168,14 @@
           var rn = h("input", { type: "radio", name: "lib2-hpick", value: "new", id: "lib2-hpick-new", checked: pick === "new" });
           rn.addEventListener("change", function () { ar.hpick = "new"; });
           name.addEventListener("input", function () { ar.hpick = "new"; rn.checked = true; });
-          fs.appendChild(h("label", { class: "lib2-on", for: "lib2-hpick-new" }, rn, "A new heading"));
+          fs.appendChild(h("label", { class: "lib2-on", for: "lib2-hpick-new" }, rn, "A new " + W));
           box.appendChild(fs);
-          box.appendChild(h("label", { for: "lib2-hname", class: "lib2-k", text: "Name of the new heading" }));
+          box.appendChild(h("label", { for: "lib2-hname", class: "lib2-k", text: "Name of the new " + W }));
           box.appendChild(name);
         } else {
-          box.appendChild(h("label", { for: "lib2-hname", class: "lib2-k", text: "Heading name" }));
+          box.appendChild(h("label", { for: "lib2-hname", class: "lib2-k", text: pc ? "Playbook name" : "Heading name" }));
           box.appendChild(name);
-          box.appendChild(h("label", { for: "lib2-hdesc", class: "lib2-k", text: "Short description (optional)" }));
+          box.appendChild(h("label", { for: "lib2-hdesc", class: "lib2-k", text: pc ? "What this playbook covers (optional)" : "Short description (optional)" }));
           box.appendChild(desc);
         }
         // The sensitive data notice where people type a heading's name (everyone in the Library sees it)
@@ -8095,20 +8188,23 @@
           if ((kind !== "add" || ar.hpick === "new") && !t) return fail("title_needed");
           if (kind === "rename") {
             ar.hBusy = true;
-            return api.post("/library/headings", { org_id: lib.org, id: H.id, title: t, description: d, expected: H.updated_at }).then(function (r) {
+            // Step 131: a playbook's other details go along unchanged, so renaming it never clears them
+            return api.post("/library/headings", Object.assign({ org_id: lib.org, id: H.id, title: t, description: d, expected: H.updated_at }, pc ? { area_key: H.area_key || "", owner_role: H.owner_role || "", guidance: pcGuide(H) } : {})).then(function (r) {
               if (r && Array.isArray(r.headings)) L.headings = r.headings;
               if (!r || !r.ok) return fail((r && r.reason) || "server_error");
-              ar.hBusy = false; ar.hpanel = null; ar.hpanelErr = null; content(); focusSel('.lib2-hname button[data-heading="' + H.id + '"]'); lib2Say("Heading renamed");
+              ar.hBusy = false; ar.hpanel = null; ar.hpanelErr = null; content(); focusSel('.lib2-hname button[data-heading="' + H.id + '"]'); lib2Say(pc ? "Playbook renamed" : "Heading renamed");
             }).catch(function (e) { fail(e.message); });
           }
           var add = kind === "add" ? ids.slice() : [];
           function addTo(target, created) {
             ar.hpanel = null; ar.hpanelErr = null;
+            // Step 131: a new playbook made with nothing to add opens its own page, where its documents are added
+            if (!add.length && pc) { ar.hBusy = false; pcOpen(target.id); lib2Say("Playbook \"" + target.title + "\" created. Add its documents with \"+ Add a document\"."); return; }
             if (!add.length) { ar.hBusy = false; content(); focusSel('.lib2-hname button[data-heading="' + target.id + '"]'); lib2Say("Heading \"" + target.title + "\" created"); return; }
             ar.hBusy = false;
             var items = target.items.filter(function (x) { return add.indexOf(x) < 0; }).concat(add);
-            saveSteps(target, items, add.length + (add.length === 1 ? " playbook" : " playbooks") + " added to " + target.title, '.lib2-hname button[data-heading="' + target.id + '"]', unselect(add)).then(function (r) {
-              if (!r && created) lib2Say("Heading \"" + target.title + "\" created");
+            saveSteps(target, items, (pc ? pcDocs(add.length) : add.length + (add.length === 1 ? " playbook" : " playbooks")) + " added to " + target.title, '.lib2-hname button[data-heading="' + target.id + '"]', unselect(add)).then(function (r) {
+              if (!r && created) lib2Say((pc ? "Playbook \"" : "Heading \"") + target.title + "\" created");
             });
           }
           if (kind === "add" && ar.hpick !== "new") return addTo(headOf(ar.hpick), false);
@@ -8124,8 +8220,8 @@
         }
         [name, desc].forEach(function (inp) { inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); ok(); } }); });
         box.appendChild(h("div", { class: "lib2-hbtns" },
-          h("button", { type: "button", class: "lib2-primary", id: "lib2-hpanel-ok", onclick: ok }, kind === "add" ? "Add " + many : kind === "rename" ? "Save heading" : "Create heading"),
-          h("button", { type: "button", class: "lib2-btn", id: "lib2-hpanel-cancel", onclick: function () { ar.hpanel = null; ar.hpanelErr = null; content(); focusSel(kind === "add" ? "#lib2-sel-add" : "#lib2-new-heading"); } }, "Cancel")));
+          h("button", { type: "button", class: "lib2-primary", id: "lib2-hpanel-ok", onclick: ok }, kind === "add" ? "Add " + many : kind === "rename" ? "Save " + W : "Create " + W),
+          h("button", { type: "button", class: "lib2-btn", id: "lib2-hpanel-cancel", onclick: function () { ar.hpanel = null; ar.hpanelErr = null; content(); focusSel(kind === "add" ? "#lib2-sel-add" : pc ? "#lib2-new-pb" : "#lib2-new-heading"); } }, "Cancel")));
         return box;
       }
       // Drag and drop: rows onto rows (before or after, by which half), rows onto a heading or "Not under a heading"
@@ -8296,6 +8392,378 @@
         if (editors) zoneDrop(sec, null);
         return true;
       }
+      // ---------- Step 131: the Playbooks tab and a playbook's own page (switch playbook_container) ----------
+      // Each playbook is a card: its title, area, owner, "N documents" and its documents numbered in order, with their type
+      // and status. One document may sit in several playbooks, so a row is known by its playbook and its id. Adding a
+      // document to a playbook never takes it out of another one; "Move to" a playbook moves it there (added to that one
+      // first, then taken out of the one it was in). Every change goes to the server with the playbook's last change time.
+      function containerTab(host, live) {
+        var rows = live.filter(function (p) { return inArea(p.area_key); });
+        var listH = h("h2", { class: "lib2-h2", id: "lib2-list-h", text: ar.area === "all" ? "All playbooks" : lib2Label(ar.area === "none" ? null : ar.area) });
+        host.appendChild(editors ? h("div", { class: "lib2-sechead lib2-hsec" }, listH, headTools()) : listH);
+        if (!pcView(host, rows)) {
+          var box = h("div", { class: "lib2-empty", id: "lib2-empty" });
+          var some = (L.headings || []).length || live.length;
+          box.appendChild(h("p", { text: some ? "Nothing in this area." : "No playbooks yet." }));
+          if (some && ar.area !== "all") box.appendChild(h("button", { type: "button", class: "lib2-btn", id: "lib2-change-area", onclick: function () { pickArea("all", '.lib2-area[data-area="all"]'); } }, "Change area"));
+          else if (editors) box.appendChild(h("button", { type: "button", class: "lib2-btn", onclick: function () { var b = libEl.querySelector("#lib2-new-pb"); if (b) b.click(); } }, "New playbook"));
+          host.appendChild(box);
+        }
+        bottom(host);
+      }
+      function pcGrip(id, hid) { return '.lib2-grip[data-id="' + id + '"][data-in="' + (hid || "") + '"]'; }
+      // One document moved: from playbook fromId (null: not in that one) to playbook toId (null: taken out of fromId),
+      // before the document beforeId (null: at the end)
+      function pcMove(id, fromId, toId, beforeId) {
+        var from = fromId ? headOf(fromId) : null, to = toId ? headOf(toId) : null;
+        if (!to) return from ? saveSteps(from, from.items.filter(function (x) { return x !== id; }), "Taken out of " + from.title, "#lib2-list-h") : null;
+        var items = to.items.filter(function (x) { return x !== id; }), at = beforeId ? items.indexOf(beforeId) : -1;
+        items.splice(at < 0 ? items.length : at, 0, id);
+        var words = function () {
+          var T = headOf(to.id), all = T ? headSteps(T, liveIds()) : [];
+          return T ? (from && from.id === to.id ? "Moved to step " : "Now step ") + (all.indexOf(id) + 1) + " of " + all.length + " in " + T.title : "";
+        };
+        if (!from || from.id === to.id) return saveSteps(to, items, words, pcGrip(id, to.id));
+        return saveSteps(to, items, words, pcGrip(id, to.id)).then(function (r) {
+          var F = r ? headOf(from.id) : null;
+          if (F && F.items.indexOf(id) >= 0) return saveSteps(F, F.items.filter(function (x) { return x !== id; }), words, pcGrip(id, to.id));
+        });
+      }
+      function pcRowDrop(li, p, H) {
+        li.addEventListener("dragover", function (e) { if (!ar.drag || ar.drag.kind !== "pb" || ar.drag.id === p.id) return; e.preventDefault(); e.stopPropagation(); dropMark(li, e); });
+        li.addEventListener("dragleave", function (e) { if (!li.contains(e.relatedTarget)) li.classList.remove("lib2-drop-before", "lib2-drop-after"); });
+        li.addEventListener("drop", function (e) {
+          if (!ar.drag || ar.drag.kind !== "pb") return;
+          e.preventDefault(); e.stopPropagation();
+          var d = ar.drag, after = dropMark(li, e); dragEnd();
+          if (d.id === p.id) return;
+          // Dropped among the documents not in a playbook: taken out of the playbook it came from
+          if (!H) return d.from ? pcMove(d.id, d.from, null) : undefined;
+          var items = H.items.filter(function (x) { return x !== d.id; }), i = items.indexOf(p.id);
+          pcMove(d.id, d.from, H.id, after ? (items[i + 1] || null) : p.id);
+        });
+      }
+      function pcZoneDrop(el, hid) {
+        el.addEventListener("dragover", function (e) {
+          if (!ar.drag) return;
+          if (ar.drag.kind === "head" && (!hid || ar.drag.id === hid)) return;
+          if (ar.drag.kind === "pb" && (ar.drag.from || null) === hid) return;
+          e.preventDefault();
+          if (ar.drag.kind === "head") dropMark(el, e);
+          else { dropMark(null); el.classList.add("lib2-drop-in"); }
+        });
+        el.addEventListener("dragleave", function (e) { if (!el.contains(e.relatedTarget)) el.classList.remove("lib2-drop-in", "lib2-drop-before", "lib2-drop-after"); });
+        el.addEventListener("drop", function (e) {
+          if (!ar.drag) return;
+          e.preventDefault();
+          var d = ar.drag, after = d.kind === "head" ? dropMark(el, e) : false; dragEnd();
+          if (d.kind === "pb") return pcMove(d.id, d.from || null, hid, null);
+          if (!hid || d.id === hid) return;
+          var ids = (L.headings || []).map(function (x) { return x.id; }).filter(function (x) { return x !== d.id; }), at = ids.indexOf(hid) + (after ? 1 : 0);
+          ids.splice(at, 0, d.id);
+          headPost("/library/headings/order", { ids: ids }, "Playbook moved to place " + (at + 1) + " of " + ids.length, '.lib2-hgrip[data-heading="' + d.id + '"]');
+        });
+      }
+      // One document row on a playbook card (H) or under "Not in a playbook" (H null), with its checkbox, handle and the
+      // "Move to" choices that open from the handle
+      function pcRow(p, H, all, num) {
+        var key = (H ? H.id : "none") + "-" + p.id, pre = [];
+        if (editors && ar.selecting) {
+          var cb = h("input", { type: "checkbox", class: "lib2-cb", id: "lib2-sel-" + key, "aria-label": "Select " + p.title, checked: !!ar.sel[p.id] });
+          cb.addEventListener("change", function () { ar.sel[p.id] = cb.checked; content(); focusSel("#lib2-sel-" + key); lib2Say(shownSel().length + " selected"); });
+          pre.push(cb);
+        }
+        var open = editors && ar.menu === key;
+        if (editors) {
+          var g = grip(p, "lib2-grip", "Move " + p.title, ["data-id", p.id], function () { ar.drag = { kind: "pb", id: p.id, from: H ? H.id : null }; }, open, function () {
+            ar.menu = open ? null : key; content(); focusSel(open ? pcGrip(p.id, H && H.id) : "#lib2-move-" + key + " button");
+          });
+          g.setAttribute("data-in", H ? H.id : "");
+          pre.push(g);
+        }
+        var after = null;
+        if (open) {
+          var i = H ? all.indexOf(p.id) : -1, acts = [];
+          if (H && i > 0) acts.push(["Move up", function () { pcMove(p.id, H.id, H.id, all[i - 1]); }]);
+          if (H && i >= 0 && i < all.length - 1) acts.push(["Move down", function () { pcMove(p.id, H.id, H.id, all[i + 2] || null); }]);
+          (L.headings || []).forEach(function (G) {
+            if ((H && G.id === H.id) || G.items.indexOf(p.id) >= 0) return;
+            acts.push([(H ? "Move to " : "Add to ") + G.title, function () { pcMove(p.id, H ? H.id : null, G.id, null); }]);
+          });
+          if (H) acts.push(["Take out of playbook", function () { pcMove(p.id, H.id, null); }]);
+          if (!(L.headings || []).length) acts.push(["Make a playbook first: click \"New playbook\"", function () { var b = libEl.querySelector("#lib2-new-pb"); if (b) b.click(); }]);
+          acts.push(["Close", function () { ar.menu = null; content(); focusSel(pcGrip(p.id, H && H.id)); }]);
+          after = h("div", { class: "lib2-movemenu", id: "lib2-move-" + key, role: "group", "aria-label": "Move " + p.title }, acts.map(function (a) {
+            return h("button", { type: "button", class: "lib2-btn", onclick: a[1] }, a[0]);
+          }));
+          after.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); ar.menu = null; content(); focusSel(pcGrip(p.id, H && H.id)); } });
+        }
+        var li = pbRow(p, lib2Main(p, L), true, { num: num, pre: pre, after: after, inPb: H ? H.id : null });
+        if (editors) pcRowDrop(li, p, H);
+        return li;
+      }
+      function pcCard(H, all) {
+        var folded = !!ar.fold[H.id], byId = liveIds();
+        var sec = h("section", { class: "lib2-hgroup lib2-pbcard", "data-heading": H.id, "aria-labelledby": "lib2-pbt-" + H.id });
+        var head = h("div", { class: "lib2-hhead" });
+        sec.appendChild(head);
+        if (editors && ar.selecting && all.length) {
+          var allOn = all.every(function (id) { return ar.sel[id]; });
+          var hc = h("input", { type: "checkbox", class: "lib2-cb", id: "lib2-hsel-" + H.id, "aria-label": "Select every document in " + H.title, checked: allOn });
+          hc.addEventListener("change", function () { all.forEach(function (id) { ar.sel[id] = hc.checked; }); content(); focusSel("#lib2-hsel-" + H.id); lib2Say(shownSel().length + " selected"); });
+          head.appendChild(hc);
+        }
+        if (editors) head.appendChild(grip(null, "lib2-grip lib2-hgrip", "Move playbook " + H.title, ["data-heading", H.id], function () { ar.drag = { kind: "head", id: H.id }; }, ar.hmenu === H.id, function () {
+          ar.hmenu = ar.hmenu === H.id ? null : H.id; ar.hconfirm = null; content(); focusSel(ar.hmenu ? "#lib2-hmenu-" + H.id + " button" : '.lib2-hgrip[data-heading="' + H.id + '"]');
+        }));
+        head.appendChild(h("h3", { class: "lib2-hname" }, h("button", { type: "button", "data-heading": H.id, "aria-expanded": String(!folded), onclick: function () {
+          ar.fold[H.id] = !folded; content(); focusSel('.lib2-hname button[data-heading="' + H.id + '"]');
+        } }, icon("down"), h("span", { id: "lib2-pbt-" + H.id, text: H.title }))));
+        head.appendChild(h("span", { class: "lib2-hcount", text: pcDocs(all.length) }));
+        var meta = [H.area_key ? lib2Label(H.area_key) : null, H.owner_role ? "Owner: " + H.owner_role : null].filter(Boolean).join(" · ");
+        if (meta) sec.appendChild(h("p", { class: "lib2-meta lib2-pbmeta", text: meta }));
+        if (H.description) sec.appendChild(h("p", { class: "lib2-hdesc", text: H.description }));
+        if (editors && ar.hmenu === H.id) {
+          var hs = L.headings || [], at = hs.indexOf(H);
+          sec.appendChild(h("div", { class: "lib2-movemenu lib2-hmenu", id: "lib2-hmenu-" + H.id, role: "group", "aria-label": "Playbook options for " + H.title },
+            h("button", { type: "button", class: "lib2-btn", onclick: function () { pcOpen(H.id); } }, "Open playbook"),
+            h("button", { type: "button", class: "lib2-btn", onclick: function () { openPanel("rename", H); } }, "Rename playbook"),
+            at > 0 ? h("button", { type: "button", class: "lib2-btn", onclick: function () { moveHead(H.id, -1); } }, "Move playbook up") : null,
+            at < hs.length - 1 ? h("button", { type: "button", class: "lib2-btn", onclick: function () { moveHead(H.id, 1); } }, "Move playbook down") : null,
+            h("button", { type: "button", class: "lib2-btn", id: "lib2-hremove-" + H.id, onclick: function () { ar.hconfirm = H.id; ar.hmenu = null; content(); focusSel("#lib2-hconfirm-" + H.id + " p"); } }, "Remove playbook"),
+            h("button", { type: "button", class: "lib2-link", onclick: function () { ar.hmenu = null; content(); focusSel('.lib2-hgrip[data-heading="' + H.id + '"]'); } }, "Close")));
+        }
+        if (editors && ar.hconfirm === H.id) {
+          sec.appendChild(h("div", { class: "lib2-empty lib2-hconfirm", id: "lib2-hconfirm-" + H.id, role: "group", "aria-label": "Remove playbook" },
+            h("p", { tabindex: "-1", text: "Remove the playbook \"" + H.title + "\"? Its documents stay in the Library, and \"How we handle it\" is removed with the playbook." }),
+            h("div", { class: "lib2-hbtns" },
+              h("button", { type: "button", class: "lib2-primary", id: "lib2-hconfirm-yes", onclick: function () {
+                ar.hconfirm = null;
+                headPost("/library/headings/remove", { id: H.id, expected: H.updated_at }, "Playbook \"" + H.title + "\" removed. Its documents are still in the Library.", "#lib2-new-pb");
+              } }, "Remove playbook"),
+              h("button", { type: "button", class: "lib2-btn", onclick: function () { ar.hconfirm = null; content(); focusSel('.lib2-hgrip[data-heading="' + H.id + '"]'); } }, "Keep it"))));
+        }
+        if (!folded) {
+          if (all.length) sec.appendChild(h("ul", { class: "lib2-list lib2-pbdocs" }, all.map(function (id, i) { return pcRow(byId[id], H, all, i + 1); })));
+          else sec.appendChild(h("p", { class: "lib2-empty lib2-hzone", text: editors ? "No documents in this playbook yet. Drag one here, or click \"Open playbook\" and then \"+ Add a document\"." : "No documents in this playbook yet." }));
+        }
+        sec.appendChild(h("div", { class: "lib2-pbfoot" }, h("button", { type: "button", class: "lib2-btn", id: "lib2-open-pb-" + H.id, "aria-label": "Open playbook " + H.title, onclick: function () { pcOpen(H.id); } }, "Open playbook")));
+        if (editors) pcZoneDrop(sec, H.id);
+        return sec;
+      }
+      // The Playbooks tab's list: each playbook with a document in this area (or made in it), then "Not in a playbook (N)".
+      // Returns false when nothing at all is shown, so the page can show its empty state.
+      function pcView(host, rows) {
+        var live = liveIds(), inRows = {}, heads = L.headings || [], anyIn = {};
+        rows.forEach(function (p) { inRows[p.id] = true; });
+        heads.forEach(function (H) { H.items.forEach(function (id) { if (live[id]) anyIn[id] = true; }); });
+        ar.order = [];
+        var push = function (id) { if (ar.order.indexOf(id) < 0) ar.order.push(id); };
+        var blocks = heads.filter(function (H) {
+          if (ar.area === "all" || (ar.area !== "none" && H.area_key === ar.area)) return true;
+          return headSteps(H, live).some(function (id) { return inRows[id]; });
+        });
+        blocks.forEach(function (H) { headSteps(H, live).forEach(push); });
+        var loose = rows.filter(function (p) { return !anyIn[p.id]; }).sort(function (a, b) { return a.title.localeCompare(b.title); });
+        loose.forEach(function (p) { push(p.id); });
+        // A row's key ends with the document's id: its open "Move to" choices close when that document left the view
+        if (ar.menu && ar.order.indexOf(String(ar.menu).slice(-36)) < 0) ar.menu = null;
+        if (ar.hErr) host.appendChild(h("p", { class: "lib2-err", id: "lib2-h-err", role: "alert", tabindex: "-1", text: ar.hErr }));
+        if (editors && ar.selecting) host.appendChild(selBar());
+        var pn = editors && ar.hpanel ? hPanel() : null;
+        if (pn) host.appendChild(pn);
+        if (!blocks.length && !loose.length) return !!pn;
+        if (!blocks.length) host.appendChild(h("p", { class: "lib2-meta", id: "lib2-pb-none", text: editors ? "No playbooks yet. Click \"New playbook\" to make one, then add its documents in order." : "No playbooks yet." }));
+        blocks.forEach(function (H) { host.appendChild(pcCard(H, headSteps(H, live))); });
+        var sec = h("section", { class: "lib2-hgroup lib2-loose", "aria-labelledby": "lib2-loose-h" }, h("div", { class: "lib2-hhead" }, h("h3", { class: "lib2-hname lib2-hplain", id: "lib2-loose-h", text: "Not in a playbook (" + loose.length + ")" })));
+        if (loose.length) sec.appendChild(h("ul", { class: "lib2-list" }, loose.map(function (p) { return pcRow(p, null, [], null); })));
+        else if (editors) sec.appendChild(h("p", { class: "lib2-empty lib2-hzone", text: "Every document here is in a playbook. Drag one here to take it out of its playbook." }));
+        if (loose.length || editors) host.appendChild(sec);
+        if (editors) pcZoneDrop(sec, null);
+        return true;
+      }
+      // A playbook's own page (?tab=library&playbook=ID): what it covers, its owner and area, its documents in order (drag,
+      // or the "Move to" choices on each handle), "+ Add a document", and "How we handle it". Readers see it all as text.
+      function playbookPage() {
+        var H = headOf(ar.pbk), live = liveIds();
+        var back = function (focus) { ar.page = "list"; ar.tab = "playbooks"; ar.pcEdit = false; ar.pcAdd = false; ar.pcMenu = null; ar.pcErr = null; pcAddress({}); lib2Redraw(focus); };
+        var cardSel = H ? '.lib2-hname button[data-heading="' + H.id + '"]' : "#lib2-tab-playbooks";
+        main.appendChild(h("nav", { class: "lib2-crumb", "aria-label": "Breadcrumb" }, h("ol", null,
+          h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-lib", onclick: function () { back(cardSel); } }, "Library")),
+          H && H.area_key ? h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-area", onclick: function () { ar.area = H.area_key; back(cardSel); } }, lib2Label(H.area_key))) : null,
+          h("li", null, h("span", { "aria-current": "page", text: H ? H.title : "Playbook" })))));
+        if (!H) {
+          main.appendChild(h("h2", { class: "lib2-h2 lib2-page", id: "lib2-page-h", tabindex: "-1", text: "Playbook" }));
+          main.appendChild(h("div", { class: "lib2-empty", id: "lib2-pb-gone" }, h("p", { text: "This playbook is not here any more. Someone may have removed it." }),
+            h("button", { type: "button", class: "lib2-btn", onclick: function () { back("#lib2-tab-playbooks"); } }, "Back to Library")));
+          return;
+        }
+        var all = headSteps(H, live), G = pcGuide(H);
+        main.appendChild(h("h2", { class: "lib2-h2 lib2-page", id: "lib2-page-h", tabindex: "-1", text: H.title }));
+        if (ar.hErr) main.appendChild(h("p", { class: "lib2-err", id: "lib2-h-err", role: "alert", tabindex: "-1", text: ar.hErr }));
+        if (ar.pcErr) main.appendChild(h("p", { class: "lib2-err", id: "lib2-pb-err", role: "alert", tabindex: "-1", text: ar.pcErr }));
+        // What the server changed on saving (sensitive data removed), said where the person is working
+        if (ar.pcNote && !ar.pcErr) main.appendChild(h("p", { class: "lib2-meta", id: "lib2-pb-note", text: ar.pcNote }));
+        // Every save of the playbook's details or guidance sends all of them, with the last change time it was drawn from
+        function pcSave(patch, msg, focus, done) {
+          if (ar.hBusy) return;
+          ar.hBusy = true; ar.pcErr = null;
+          var body = Object.assign({ org_id: lib.org, id: H.id, title: H.title, description: H.description || "", area_key: H.area_key || "", owner_role: H.owner_role || "", guidance: pcGuide(H), expected: H.updated_at }, patch);
+          api.post("/library/headings", body).then(function (r) {
+            ar.hBusy = false;
+            var fresh = r && Array.isArray(r.headings);
+            if (fresh) L.headings = r.headings;
+            if (r && r.ok) { ar.hErr = null; ar.pcNote = (r.notices || []).join(" ") || null; if (done) done(r); content(); focusSel(focus); lib2Say(msg + (ar.pcNote ? ". " + ar.pcNote : "")); return; }
+            var reason = (r && r.reason) || "server_error";
+            ar.pcErr = pcWhy(r);
+            // Someone else changed it: the saved playbook is shown, and what was typed here is let go
+            if (reason === "stale") { ar.pcEdit = false; ar.pcDraft = null; if (!fresh) return lib2Fetch(lib.org, function () { lib2Redraw("#lib2-pb-err"); }); }
+            content(); focusSel("#lib2-pb-err");
+          }).catch(function (e) { ar.hBusy = false; ar.pcErr = pcWhy(e && e.message); content(); focusSel("#lib2-pb-err"); });
+        }
+        // What it covers, the owner and the area
+        var info = h("section", { class: "lib2-pbinfo", id: "lib2-pb-info", "aria-labelledby": "lib2-pb-covers-h" });
+        if (editors && ar.pcEdit) {
+          var tIn = h("input", { type: "text", id: "lib2-pb-title", class: "lib2-in", maxlength: "80", autocomplete: "off", value: H.title });
+          var dIn = h("textarea", { id: "lib2-pb-desc", class: "lib2-in", rows: "3", maxlength: "280" }); dIn.value = H.description || "";
+          var oMax = Number(L.owner_role_max_chars) || 0;
+          var oIn = h("input", { type: "text", id: "lib2-pb-owner", class: "lib2-in", maxlength: oMax ? String(oMax) : null, autocomplete: "off", value: H.owner_role || "", "aria-describedby": "lib2-pb-owner-hint" });
+          var aSel = h("select", { id: "lib2-pb-area", class: "lib2-sel" }, h("option", { value: "", text: "No area", selected: !H.area_key }),
+            (L.areas || []).filter(function (a) { return a.enabled || a.key === H.area_key; }).map(function (a) { return h("option", { value: a.key, selected: a.key === H.area_key, text: a.label + (a.enabled ? "" : " (turned off)") }); }));
+          info.appendChild(h("h3", { class: "lib2-h3", id: "lib2-pb-covers-h", text: "Playbook details" }));
+          info.appendChild(notice());
+          info.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-pb-title", text: "Playbook name" }), tIn));
+          info.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-pb-desc", text: "What this playbook covers" }), dIn));
+          info.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-pb-owner", text: "Owner" }), oIn, h("p", { class: "lib2-meta", id: "lib2-pb-owner-hint", text: "A role, not a person's name. For example: Intake paralegal." })));
+          info.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-pb-area", text: "Area" }), aSel));
+          info.appendChild(h("div", { class: "lib2-hbtns" },
+            h("button", { type: "button", class: "lib2-primary", id: "lib2-pb-save", onclick: function () {
+              var t = tIn.value.replace(/\s+/g, " ").trim();
+              if (!t) { ar.pcErr = pcWhy("title_needed"); content(); focusSel("#lib2-pb-title"); return; }
+              pcSave({ title: t, description: dIn.value.replace(/\s+/g, " ").trim(), owner_role: oIn.value.replace(/\s+/g, " ").trim(), area_key: aSel.value }, "Playbook details saved", "#lib2-pb-edit", function () { ar.pcEdit = false; });
+            } }, "Save details"),
+            h("button", { type: "button", class: "lib2-btn", id: "lib2-pb-cancel", onclick: function () { ar.pcEdit = false; ar.pcErr = null; content(); focusSel("#lib2-pb-edit"); } }, "Cancel")));
+        } else {
+          info.appendChild(h("h3", { class: "lib2-h3", id: "lib2-pb-covers-h", text: "What this playbook covers" }));
+          info.appendChild(h("p", { id: "lib2-pb-covers", class: H.description ? "lib2-pbtext" : "lib2-meta", text: H.description || "Not written yet." }));
+          info.appendChild(h("dl", { class: "lib2-pbdl" },
+            h("div", null, h("dt", { text: "Owner" }), h("dd", { id: "lib2-pb-owner-v", text: H.owner_role || "Not set" })),
+            h("div", null, h("dt", { text: "Area" }), h("dd", { id: "lib2-pb-area-v", text: H.area_key ? lib2Label(H.area_key) : "No area" }))));
+          if (editors) info.appendChild(h("button", { type: "button", class: "lib2-btn", id: "lib2-pb-edit", onclick: function () { ar.pcEdit = true; ar.pcErr = null; content(); focusSel("#lib2-pb-title"); } }, "Edit details"));
+        }
+        main.appendChild(info);
+        // "Documents, in order"
+        var gsel = function (id) { return '.lib2-pbpage .lib2-grip[data-id="' + id + '"]'; };
+        // Move a document to place "to" (0 is the first) among the documents this person sees
+        function pageMove(id, to) {
+          var from = all.indexOf(id);
+          if (from < 0 || to === from || to < 0 || to >= all.length) return;
+          var before = to > from ? all[to + 1] || null : all[to];
+          var items = H.items.filter(function (x) { return x !== id; }), at = before ? items.indexOf(before) : -1;
+          items.splice(at < 0 ? items.length : at, 0, id);
+          ar.pcMenu = null;
+          saveSteps(H, items, stepWords(id, H.id), gsel(id));
+        }
+        function pageRow(p, i) {
+          var pre = [], open = editors && ar.pcMenu === p.id;
+          if (editors) {
+            var g = grip(p, "lib2-grip", "Move " + p.title, ["data-id", p.id], function () { ar.drag = { kind: "pb", id: p.id, from: H.id, page: true }; }, open, function () {
+              ar.pcMenu = open ? null : p.id; content(); focusSel(open ? gsel(p.id) : "#lib2-pmove-" + p.id + " button");
+            });
+            g.setAttribute("data-in", H.id);
+            pre.push(g);
+          }
+          var after = null;
+          if (open) {
+            after = h("div", { class: "lib2-movemenu", id: "lib2-pmove-" + p.id, role: "group", "aria-label": "Move " + p.title });
+            if (i > 0) after.appendChild(h("button", { type: "button", class: "lib2-btn", onclick: function () { pageMove(p.id, i - 1); } }, "Move up"));
+            if (i < all.length - 1) after.appendChild(h("button", { type: "button", class: "lib2-btn", onclick: function () { pageMove(p.id, i + 1); } }, "Move down"));
+            if (all.length > 2) {
+              var pos = h("select", { id: "lib2-pmove-to-" + p.id, class: "lib2-sel" }, all.map(function (x, j) { return h("option", { value: String(j), selected: j === i, text: "Step " + (j + 1) }); }));
+              after.appendChild(h("span", { class: "lib2-moveto" }, h("label", { for: "lib2-pmove-to-" + p.id, text: "Move to" }), pos,
+                h("button", { type: "button", class: "lib2-btn", id: "lib2-pmove-go-" + p.id, onclick: function () { pageMove(p.id, Number(pos.value)); } }, "Move")));
+            }
+            after.appendChild(h("button", { type: "button", class: "lib2-btn", onclick: function () { ar.pcMenu = null; saveSteps(H, H.items.filter(function (x) { return x !== p.id; }), "Taken out of " + H.title + ". It is still in the Library.", "#lib2-pb-docs-h"); } }, "Take out of playbook"));
+            after.appendChild(h("button", { type: "button", class: "lib2-link", onclick: function () { ar.pcMenu = null; content(); focusSel(gsel(p.id)); } }, "Close"));
+            after.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); ar.pcMenu = null; content(); focusSel(gsel(p.id)); } });
+          }
+          var li = pbRow(p, lib2Main(p, L), true, { num: i + 1, pre: pre, after: after, inPb: H.id });
+          if (editors) {
+            li.addEventListener("dragover", function (e) { if (!ar.drag || !ar.drag.page || ar.drag.id === p.id) return; e.preventDefault(); dropMark(li, e); });
+            li.addEventListener("dragleave", function (e) { if (!li.contains(e.relatedTarget)) li.classList.remove("lib2-drop-before", "lib2-drop-after"); });
+            li.addEventListener("drop", function (e) {
+              if (!ar.drag || !ar.drag.page) return;
+              e.preventDefault();
+              var id = ar.drag.id, after2 = dropMark(li, e); dragEnd();
+              if (id === p.id) return;
+              var from = all.indexOf(id), to = i + (after2 ? 1 : 0) - (from < i ? 1 : 0);
+              pageMove(id, Math.max(0, Math.min(all.length - 1, to)));
+            });
+          }
+          return li;
+        }
+        var docs = h("section", { class: "lib2-pbsec lib2-pbpage", id: "lib2-pb-docs", "aria-labelledby": "lib2-pb-docs-h" },
+          h("div", { class: "lib2-hhead" }, h("h3", { class: "lib2-h3", id: "lib2-pb-docs-h", tabindex: "-1", text: "Documents, in order" }), h("span", { class: "lib2-hcount", text: pcDocs(all.length) })));
+        if (all.length) docs.appendChild(h("ul", { class: "lib2-list lib2-pbdocs" }, all.map(function (id, i) { return pageRow(live[id], i); })));
+        else docs.appendChild(h("p", { class: "lib2-empty", id: "lib2-pb-nodocs", text: "No documents in this playbook yet." + (editors ? " Click \"+ Add a document\" to add the first one." : "") }));
+        if (editors) {
+          docs.appendChild(h("p", { class: "lib2-meta", text: "Drag a document by its handle to change the order, or press the handle for the move choices. A document can be in more than one playbook." }));
+          var tgl = h("button", { type: "button", class: "lib2-btn", id: "lib2-pb-add", "aria-expanded": String(!!ar.pcAdd), onclick: function () { ar.pcAdd = !ar.pcAdd; ar.pcAddQ = ""; content(); focusSel(ar.pcAdd ? "#lib2-pb-find" : "#lib2-pb-add"); } }, "+ Add a document");
+          docs.appendChild(h("div", { class: "lib2-pbadd" }, tgl));
+          if (ar.pcAdd) {
+            tgl.setAttribute("aria-controls", "lib2-pb-addbox");
+            var inp = h("input", { type: "search", id: "lib2-pb-find", class: "lib2-q lib2-hin", autocomplete: "off", value: ar.pcAddQ, "aria-describedby": "lib2-pb-find-n" });
+            var say = h("p", { class: "lib2-meta", id: "lib2-pb-find-n", role: "status", "aria-live": "polite" });
+            var found = h("ul", { class: "lib2-pick", id: "lib2-pb-found" });
+            var paint = function () {
+              D.clear(found);
+              var words = inp.value.trim().toLowerCase();
+              var list = lib2Live(L).filter(function (p) {
+                return H.items.indexOf(p.id) < 0 && (!words || [p.title, lib2Type(p), p.doc_id || "", lib2Label(p.area_key)].join(" ").toLowerCase().indexOf(words) >= 0);
+              }).sort(function (a, b) { return a.title.localeCompare(b.title); });
+              say.textContent = list.length ? pcDocs(list.length) + " you can add" : words ? "No document matches." : "Every document in the Library is already in this playbook.";
+              list.forEach(function (p) {
+                found.appendChild(h("li", { class: "lib2-pickrow" }, h("span", { class: "lib2-pickl" }, h("span", { class: "lib2-title", text: p.title }), h("span", { class: "lib2-meta", text: [lib2Type(p), lib2Label(p.area_key), L2_BADGE[lib2Main(p, L)]].join(" · ") })),
+                  h("button", { type: "button", class: "lib2-btn", "data-add": p.id, "aria-label": "Add " + p.title, onclick: function () {
+                    ar.pcAddQ = inp.value;
+                    saveSteps(H, H.items.filter(function (x) { return x !== p.id; }).concat([p.id]), function () { var T = headOf(H.id), n = T ? headSteps(T, liveIds()).length : 0; return "\"" + p.title + "\" added as step " + n + " of " + n; }, "#lib2-pb-find");
+                  } }, "Add")));
+              });
+            };
+            inp.addEventListener("input", function () { ar.pcAddQ = inp.value; paint(); });
+            paint();
+            docs.appendChild(h("div", { class: "lib2-hpanel", id: "lib2-pb-addbox", role: "group", "aria-labelledby": "lib2-pb-find-l" },
+              h("label", { for: "lib2-pb-find", id: "lib2-pb-find-l", class: "lib2-k", text: "Find a document in the Library" }), inp, say, found,
+              h("div", { class: "lib2-hbtns" }, h("button", { type: "button", class: "lib2-btn", id: "lib2-pb-add-done", onclick: function () { ar.pcAdd = false; content(); focusSel("#lib2-pb-add"); } }, "Done"))));
+          }
+        }
+        main.appendChild(docs);
+        // "How we handle it (optional)": guidance for judgment calls across the whole process
+        var gd = ar.pcDraft && ar.pcDraft.id === H.id ? ar.pcDraft.v : G;
+        var card = h("section", { class: "card lib2-pbguide", id: "lib2-pb-guide", "aria-labelledby": "lib2-pb-guide-h" },
+          h("h3", { class: "lib2-h3", id: "lib2-pb-guide-h", tabindex: "-1", text: "How we handle it (optional)" }),
+          h("p", { class: "lib2-meta", text: "Guidance for the judgment calls across this whole process. Everyone who can open this playbook reads it here. Freelancers never see it." }));
+        if (editors) {
+          var max = Number(L.guidance_max_chars) || 0, boxes = {};
+          card.appendChild(notice());
+          PC_GUIDE.forEach(function (k) {
+            var ta = h("textarea", { id: "lib2-g-" + k[0], class: "lib2-in lib2-gbox", rows: "3", maxlength: max ? String(max) : null });
+            ta.value = gd[k[0]] || "";
+            ta.addEventListener("input", function () { var v = {}; PC_GUIDE.forEach(function (x) { v[x[0]] = boxes[x[0]].value; }); ar.pcDraft = { id: H.id, v: v }; });
+            boxes[k[0]] = ta;
+            card.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-g-" + k[0], text: k[1] }), ta));
+          });
+          card.appendChild(h("div", { class: "lib2-hbtns" }, h("button", { type: "button", class: "lib2-primary", id: "lib2-pb-guide-save", onclick: function () {
+            var v = {}; PC_GUIDE.forEach(function (x) { v[x[0]] = boxes[x[0]].value.trim(); });
+            pcSave({ guidance: v }, "\"How we handle it\" saved", "#lib2-pb-guide-save", function () { ar.pcDraft = null; });
+          } }, "Save")));
+        } else {
+          var any = PC_GUIDE.filter(function (k) { return G[k[0]].trim(); });
+          if (!any.length) card.appendChild(h("p", { class: "lib2-meta", id: "lib2-pb-guide-none", text: "Nothing written here yet." }));
+          any.forEach(function (k) { card.appendChild(h("h4", { class: "lib2-gh", text: k[1] })); card.appendChild(h("p", { class: "lib2-gtext", text: G[k[0]] })); });
+        }
+        main.appendChild(card);
+      }
       // Under the list: the links the old page had, kept one click away
       function bottom(host) {
         var gone = (L.playbooks || []).filter(function (p) { return p.status === "archived" || p.status === "trash"; });
@@ -8307,7 +8775,7 @@
           editors ? h("button", { type: "button", class: "lib2-link", id: "lib2-miss", "aria-expanded": String(ar.more === "miss"), onclick: function () { ar.more = ar.more === "miss" ? null : "miss"; content(); var el = main.querySelector("#lib2-miss"); if (el) el.focus(); } }, "What am I missing?") : null,
           L.role === "administrator" ? h("button", { type: "button", class: "lib2-link", id: "lib2-settings", onclick: openTeam }, "Library settings") : null));
         if (ar.more === "gone" && gone.length) foot.appendChild(h("div", { class: "card", id: "recently-deleted" }, h("h3", { text: "Recently deleted" }),
-          h("p", { class: "small muted", text: "Archived playbooks and playbooks in the trash. Open one to restore it." }),
+          h("p", { class: "small muted", text: pc ? "Archived documents and documents in the trash. Open one to restore it." : "Archived playbooks and playbooks in the trash. Open one to restore it." }),
           h("ul", { class: "list" }, gone.map(function (p) {
             return h("li", { class: "row" }, h("span", { class: "grow" }, h("b", { text: p.title }), h("span", { class: "small muted", text: " " + PB_STATUS[p.status] })),
               h("button", { class: "ghost small", type: "button", "data-id": p.id, onclick: function () { lib2Open(p.id, function () { openPlaybook(p.id, "read"); }); } }, "Open"));
@@ -8323,7 +8791,7 @@
           lp.addEventListener("change", function () { lib.org = lp.value; ar.area = "all"; loadLibrary(); });
           foot.appendChild(h("div", { class: "lib2-libpick" }, h("label", { for: "lib2-lib", text: "Library" }), lp));
         }
-        foot.appendChild(h("p", { class: "lib2-meta", text: (function (x) { return x + (x.slice(-1) === "." ? "" : "."); })(libLimitText(L).replace(" documents", " playbooks").replace(" document", " playbook")) + " Your access to this Library: " + ROLE_WORDS[L.role] + "." }));
+        foot.appendChild(h("p", { class: "lib2-meta", text: (function (x) { return x + (x.slice(-1) === "." ? "" : "."); })(pc ? libLimitText(L) : libLimitText(L).replace(" documents", " playbooks").replace(" document", " playbook")) + " Your access to this Library: " + ROLE_WORDS[L.role] + "." }));
       }
 
       function filesTab(host, files) {
@@ -8462,7 +8930,7 @@
       function newPage() {
         var a = lib2Area(ar.area);
         main.appendChild(backTo("Back to Library", function () { ar.page = "list"; lib2Redraw("#lib2-new"); }));
-        main.appendChild(h("h2", { class: "lib2-h2 lib2-page", id: "lib2-page-h", tabindex: "-1", text: "New playbook" }));
+        main.appendChild(h("h2", { class: "lib2-h2 lib2-page", id: "lib2-page-h", tabindex: "-1", text: pc ? "New document" : "New playbook" }));
         // Step 109b: Area first, then "Source files (optional)" for Draft with DELA. With no area chosen DELA suggests one.
         if (lib2SrcOn()) { if (!ar.np) lib2NpStart(); main.appendChild(lib2SourcesForm()); }
         else if (a && a.enabled) main.appendChild(h("p", { class: "lib2-sub", text: "It goes in " + a.label + ". You can change the area on the playbook." }));
@@ -8471,7 +8939,9 @@
           choice("lib2-import", "upload", "Import a guide", "Start with an existing document or Scribe guide.", function () { ar.page = "import"; lib2Redraw("#lib2-page-h"); }),
           choice("lib2-record", "video", "Record a process", "Walk through the task on screen.", function () { lib2Start(recordView); }),
           // Step 109c: a checklist written by hand (switch library_checklists)
-          ckLibOn() ? choice("lib2-checklist", "check", "Checklist", "Short items to tick off each time the work is done.", function () { ar.ckNew = ckFresh(ar.area && ar.area !== "all" && ar.area !== "none" ? ar.area : ""); ar.page = "checklist"; lib2Redraw("#lib2-page-h"); }) : null));
+          ckLibOn() ? choice("lib2-checklist", "check", "Checklist", pc ? "Items to tick each time an SOP or Workflow is used." : "Short items to tick off each time the work is done.", function () { ar.ckNew = ckFresh(ar.area && ar.area !== "all" && ar.area !== "none" ? ar.area : ""); ar.page = "checklist"; lib2Redraw("#lib2-page-h"); }) : null));
+        // Step 131: guidance for judgment calls goes in a playbook, not in a document of its own
+        if (pc) main.appendChild(h("p", { class: "lib2-meta lib2-pcjudge", id: "lib2-new-judgment", text: "Looking for guidance on judgment calls? Add it to a playbook under \"How we handle it\"." }));
       }
       function importPage() {
         main.appendChild(backTo("Other ways to start", function () { ar.page = "new"; lib2Redraw("#lib2-import"); }));
@@ -8567,15 +9037,22 @@
     if (row) ar.fetchFor = null;
     // Opened from a Delegate page after approval was refused for want of an area: the message, and the focus on Area
     if (row && ar.needArea === P.id) { ar.needArea = null; if (can(3) && P.status !== "trash") { o = Object.assign({}, o, { err: D.errorText("needs_area"), focus: true }); } }
+    // Step 131: opened from a playbook's page, the line of links names that playbook too, and "Library" goes to the list
+    var pcx = pcOn(), fromBook = pcx && ar.page === "playbook" ? pcHead(ar.pbk) : null;
+    if (fromBook && fromBook.items.indexOf(P.id) < 0) fromBook = null;
+    if (pcx) pcAddress({ pb: P.id, "in": ar.inPb && pcHead(ar.inPb) && pcHead(ar.inPb).items.indexOf(P.id) >= 0 ? ar.inPb : "" });
     var crumb = h("nav", { class: "lib2 lib2-crumb", "aria-label": "Breadcrumb" }, h("ol", null,
-      h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-lib", onclick: lib2Back }, "Library")),
+      h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-lib", onclick: function () { if (pcx && ar.page === "playbook") { ar.page = "list"; pcAddress({}); } lib2Back(); } }, "Library")),
       // The area, as a link back to it; "Needs an area" is a view for editors only, so a reader sees no area part
-      row && (row.area_key || can(3)) ? h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-area", onclick: function () { ar.tab = "playbooks"; ar.area = row.area_key || "none"; ar.q = ""; ar.focusId = P.id; lib2Back(); } }, lib2Label(row.area_key))) : null,
+      row && (row.area_key || can(3)) ? h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-area", onclick: function () { ar.tab = pcx ? "documents" : "playbooks"; if (pcx) { ar.page = "list"; pcAddress({}); } ar.area = row.area_key || "none"; ar.q = ""; ar.focusId = P.id; lib2Back(); } }, lib2Label(row.area_key))) : null,
+      fromBook ? h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-pb", onclick: function () { pcOpen(fromBook.id); } }, fromBook.title)) : null,
       h("li", null, h("span", { "aria-current": "page", text: P.title }))));
     if (ew9) crumb.classList.add("ew-hide");
     libEl.insertBefore(crumb, libEl.firstChild);
-    // Step 109c: an SOP's "Linked checklist"
+    // Step 109c: an SOP's "Linked checklist" (step 131: a Workflow's too)
     ckSopDecorate();
+    // Step 131: an older judgment document's "Move into a playbook"
+    pcGuideFrom();
     if (!row) return;
     var L = lib.data.list, edit = can(3) && P.status !== "trash", src = lib2SrcOn();
     // Step 109b: the Sources answer, with DELA's reason and question for the area, read once for this playbook
@@ -8723,23 +9200,124 @@
         return h("li", { class: "lib2-srcrow" }, name, h("span", { class: "lib2-meta", text: meta }), x.available ? null : h("span", { class: "lib2-badge review", text: "No longer available" }));
       })));
   }
-  // Step 127: "Step 2 of 3 in New client intake", with "Previous step" and "Next step" (playbooks this person may open)
+  // Step 127: "Step 2 of 3 in New client intake", with "Previous step" and "Next step" (playbooks this person may open).
+  // Step 131 (switch playbook_container): a document may be in several playbooks. The line uses the playbook the page was
+  // opened from (ar.inPb, or &in= in the address), else the first one, and names the others under "Also in" as links.
   function lib2StepLine(id) {
-    var L = lib.data && lib.data.list;
-    if (!L || !L.headings_on) return null;
-    var H = (L.headings || []).filter(function (x) { return x.items.indexOf(id) >= 0; })[0];
-    if (!H) return null;
+    var L = lib.data && lib.data.list, pcx = pcOn();
+    if (!L || !(L.headings_on || pcx)) return null;
     var live = {}; lib2Live(L).forEach(function (p) { live[p.id] = p; });
+    var heads = (L.headings || []).filter(function (x) { return x.items.indexOf(id) >= 0 && (!pcx || x.items.some(function (y) { return live[y]; })); });
+    var H = (pcx && lib.ar.inPb && heads.filter(function (x) { return x.id === lib.ar.inPb; })[0]) || heads[0];
+    if (!H) return null;
     var all = H.items.filter(function (x) { return live[x]; }), i = all.indexOf(id);
     if (i < 0) return null;
     function go(x, word) {
       var p = live[x];
-      return h("button", { type: "button", class: "lib2-link", id: "lib2-step-" + word, onclick: function () { lib2Open(p.id, lib2PbGo(p, lib2Main(p, L), L)); window.scrollTo(0, 0); } },
+      return h("button", { type: "button", class: "lib2-link", id: "lib2-step-" + word, onclick: function () { lib.ar.inPb = pcx ? H.id : null; lib2Open(p.id, lib2PbGo(p, lib2Main(p, L), L)); window.scrollTo(0, 0); } },
         (word === "prev" ? "Previous step: " : "Next step: ") + p.title);
     }
+    var others = pcx ? heads.filter(function (x) { return x.id !== H.id; }) : [];
     return h("div", { class: "lib2-stepline", id: "lib2-stepline" },
-      h("span", null, "Step " + (i + 1) + " of " + all.length + " in ", h("b", { text: H.title })),
-      i > 0 ? go(all[i - 1], "prev") : null, i < all.length - 1 ? go(all[i + 1], "next") : null);
+      h("span", null, "Step " + (i + 1) + " of " + all.length + " in ", pcx ? h("button", { type: "button", class: "lib2-link lib2-inline", id: "lib2-step-pb", onclick: function () { pcOpen(H.id); } }, H.title) : h("b", { text: H.title })),
+      i > 0 ? go(all[i - 1], "prev") : null, i < all.length - 1 ? go(all[i + 1], "next") : null,
+      others.length ? h("span", { class: "lib2-also", id: "lib2-also" }, "Also in: ", others.map(function (x, j) {
+        return [j ? ", " : null, h("button", { type: "button", class: "lib2-link lib2-inline", "data-heading": x.id, onclick: function () { pcOpen(x.id); } }, x.title)];
+      })) : null);
+  }
+  // Step 131: an older judgment document (the type "Playbook") is no longer offered for new documents. For an editor its
+  // page offers "Move into a playbook": its sections are added to a playbook's "How we handle it" (after what is there,
+  // never over it), then the page asks "Archive the old document?" with "Archive it" or "Keep it". No browser pop-up.
+  function pcGuideFrom() {
+    var P = lib.pb && lib.pb.playbook, bd = lib.pb && lib.pb.body, ar = lib.ar;
+    var old = libEl.querySelector("#pc-move");
+    var row = P ? lib2Row(P.id) : null;
+    var show = pcOn() && can(3) && !!P && !!bd && bd.schema === 2 && bd.type === "playbook" && P.status !== "trash" && P.status !== "deleted" && lib.org === P.org_id && !!row;
+    if (!show) { if (old) old.remove(); return; }
+    if (!ar.gf || ar.gf.doc !== P.id) ar.gf = { doc: P.id, pick: "", making: false, done: null, kept: false, err: null, busy: false, req: newId() };
+    var gf = ar.gf, heads = pcHeads();
+    if (gf.pick && !pcHead(gf.pick)) gf.pick = "";
+    var key = JSON.stringify([gf.pick, gf.making, gf.done, gf.kept, gf.err, gf.busy, P.status, heads.map(function (x) { return x.id + ":" + x.title; })]);
+    if (old && old.getAttribute("data-key") === key) return;
+    var card = h("section", { class: "card lib2 lib2-gfcard", id: "pc-move", "data-key": key, "aria-labelledby": "pc-move-h" });
+    var say = h("p", { class: "lib2-sr", id: "pc-move-say", role: "status", "aria-live": "polite" });
+    function repaint(focus, msg) {
+      pcGuideFrom();
+      var c = libEl.querySelector("#pc-move");
+      if (focus && c) ckFocus(c.querySelector(focus));
+      if (msg && c) ckSay(c.querySelector("#pc-move-say"), msg);
+    }
+    if (gf.done) {
+      card.appendChild(h("h2", { id: "pc-move-h", text: "Moved into a playbook" }));
+      card.appendChild(h("p", { class: "ck-okline", id: "pc-move-done", text: "Added to \"" + gf.done.title + "\" under \"How we handle it\"." }));
+      card.appendChild(h("p", null, h("button", { type: "button", class: "lib2-link", id: "pc-move-open", onclick: function () { pcOpen(gf.done.id); } }, "Open the playbook")));
+      if (P.status !== "archived" && !gf.kept) {
+        card.appendChild(h("div", { class: "lib2-empty lib2-hconfirm", id: "pc-move-ask", role: "group", "aria-labelledby": "pc-move-ask-q" },
+          h("p", { id: "pc-move-ask-q", tabindex: "-1", text: "Archive the old document?" }),
+          h("p", { class: "lib2-meta", text: "The guidance is in the playbook now. An archived document stays under \"Recently deleted\" in the Library, where you can bring it back." }),
+          h("div", { class: "lib2-hbtns" },
+            h("button", { type: "button", class: "lib2-primary", id: "pc-move-archive", onclick: function (e) {
+              e.currentTarget.disabled = true;
+              api.post("/playbooks/status", { id: P.id, action: "archive" }).then(okOr).then(function () {
+                D.toast(app, "Archived");
+                lib.doc = dpOn() ? null : lib.doc; if (dpOn()) lib.dp = null;
+                openPlaybook(P.id);
+              }).catch(function (x) { gf.err = pcWhy(x); repaint("#pc-move-err"); });
+            } }, "Archive it"),
+            h("button", { type: "button", class: "lib2-btn", id: "pc-move-keep", onclick: function () { gf.kept = true; repaint("#pc-move-open", "The old document stays in the Library."); } }, "Keep it"))));
+      }
+    } else {
+      card.appendChild(h("h2", { id: "pc-move-h", text: "Move into a playbook" }));
+      card.appendChild(h("p", { id: "pc-move-line", text: "This type is no longer used for new documents. Move its guidance into a playbook." }));
+      card.appendChild(h("p", { class: "lib2-meta", text: "Its sections are added to the playbook's \"How we handle it\", after anything already written there. Nothing there is replaced." }));
+      var pick = h("select", { id: "pc-move-pick", class: "lib2-sel", "aria-describedby": gf.err ? "pc-move-err" : null }, h("option", { value: "", text: heads.length ? "Choose a playbook" : "No playbook yet", selected: !gf.pick }),
+        heads.map(function (x) { return h("option", { value: x.id, selected: x.id === gf.pick, text: x.title }); }));
+      pick.addEventListener("change", function () { gf.pick = pick.value; gf.err = null; gf.req = newId(); });
+      card.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "pc-move-pick", text: "Playbook" }), h("div", { class: "lib2-hbtns" }, pick,
+        h("button", { type: "button", class: "lib2-btn", id: "pc-move-new", "aria-expanded": String(!!gf.making), onclick: function () { gf.making = !gf.making; gf.err = null; repaint(gf.making ? "#pc-move-name" : "#pc-move-new"); } }, "Create a playbook"))));
+      if (gf.making) {
+        var name = h("input", { type: "text", id: "pc-move-name", class: "lib2-in", maxlength: "80", autocomplete: "off", value: P.title });
+        var make = function () {
+          var t = name.value.replace(/\s+/g, " ").trim();
+          if (!t) { gf.err = pcWhy("title_needed"); repaint("#pc-move-name"); return; }
+          if (gf.busy) return;
+          gf.busy = true;
+          if (!gf.mreq) gf.mreq = "hd-" + newId();
+          api.post("/library/headings", { org_id: lib.org, title: t, description: "", area_key: row.area_key || "", request_id: gf.mreq }).then(function (r) {
+            gf.busy = false;
+            if (r && Array.isArray(r.headings) && lib.data && lib.data.list) lib.data.list.headings = r.headings;
+            if (!r || !r.ok) { gf.err = pcWhy(r); repaint("#pc-move-name"); return; }
+            gf.mreq = null; gf.making = false; gf.err = null; gf.pick = r.id || ""; gf.req = newId();
+            repaint("#pc-move-pick", "Playbook \"" + t + "\" created and chosen.");
+          }).catch(function (e) { gf.busy = false; gf.err = pcWhy(e && e.message); repaint("#pc-move-name"); });
+        };
+        name.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); make(); } });
+        card.appendChild(h("div", { class: "lib2-hpanel", id: "pc-move-make" }, h("label", { for: "pc-move-name", class: "lib2-k", text: "Name of the new playbook" }), name,
+          h("div", { class: "lib2-hbtns" }, h("button", { type: "button", class: "lib2-primary", id: "pc-move-create", onclick: make }, "Create playbook"),
+            h("button", { type: "button", class: "lib2-btn", id: "pc-move-cancel", onclick: function () { gf.making = false; gf.err = null; repaint("#pc-move-new"); } }, "Cancel"))));
+      }
+      card.appendChild(h("div", { class: "lib2-hbtns" }, h("button", { type: "button", class: "lib2-primary", id: "pc-move-go", disabled: gf.busy, onclick: function () {
+        if (!gf.pick) { gf.err = "Choose a playbook first, or click \"Create a playbook\"."; repaint("#pc-move-pick"); return; }
+        if (gf.busy) return;
+        var target = pcHead(gf.pick);
+        gf.busy = true; gf.err = null;
+        api.post("/library/headings/guidance-from", { org_id: lib.org, heading_id: gf.pick, playbook_id: P.id, request_id: gf.req }).then(function (r) {
+          gf.busy = false;
+          if (!r || !r.ok) { gf.err = r && r.reason === "bad_type" ? "Only a document of the older Playbook type can be moved into a playbook." : pcWhy(r); repaint("#pc-move-err"); return; }
+          var H2 = r.heading || target || {};
+          var list = lib.data && lib.data.list;
+          if (list && Array.isArray(r.headings)) list.headings = r.headings;
+          else if (r.heading && list && Array.isArray(list.headings)) list.headings = list.headings.map(function (x) { return x.id === r.heading.id ? r.heading : x; });
+          gf.done = { id: H2.id || gf.pick, title: H2.title || (target && target.title) || "the playbook" };
+          repaint("#pc-move-ask-q", "Added to \"" + gf.done.title + "\" under \"How we handle it\".");
+        }).catch(function (e) { gf.busy = false; gf.err = pcWhy(e && e.message); repaint("#pc-move-err"); });
+      } }, gf.busy ? "Moving..." : "Move into a playbook")));
+    }
+    if (gf.err) card.appendChild(h("p", { class: "lib2-err", id: "pc-move-err", role: "alert", tabindex: "-1", text: gf.err }));
+    card.appendChild(say);
+    if (old) { old.replaceWith(card); return; }
+    var crumb = libEl.querySelector(".lib2-crumb");
+    if (crumb && crumb.parentNode === libEl) libEl.insertBefore(card, crumb.nextSibling); else libEl.insertBefore(card, libEl.firstChild);
   }
   // Approval refused because the playbook has no area: the message at the approve button, and the focus on Area
   function lib2NeedsArea() {
@@ -9144,7 +9722,7 @@
   // own (started from the checklist, from Team work, or a job's copy made when both sign). With the switch off nothing
   // here shows: every hook checks ckOn() first, and the server answers checklists_off. Limits come from the server
   // (the settings library.checklist_max_items and library.checklist_item_max_chars).
-  var CKS = { sop: null, page: null, gigSugg: null, gigFlash: null, twOpen: null };
+  var CKS = { sop: null, page: null, gigSugg: null, gigFlash: null, twOpen: null, gigAsk: null };
   function ckOn() { return lib2On() && !!(me.switches || {}).library_checklists; }
   function ckLibOn() { return ckOn() && !!(lib.data && lib.data.list && lib.data.list.checklists_on); }
   function ckIsDoc() { return !!(lib.pb && lib.pb.body && lib.pb.body.schema === 2 && lib.pb.body.type === "checklist"); }
@@ -9164,7 +9742,8 @@
     if (!/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(el.tagName) && !el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
     try { el.focus({ preventScroll: false }); } catch (e) { el.focus(); }
   }
-  function ckErr(e) { return D.errorText((e && (e.reason || e.message)) || "server_error"); }
+  // Step 131: the new refusals (type_retired, no_link, bad_type) in plain words; every other reason as before
+  function ckErr(e) { var r = (e && (e.reason || e.message)) || "server_error"; return ({ type_retired: PC_WHY.type_retired, no_link: PC_WHY.no_link, bad_type: PC_WHY.bad_type, no_freelancer_items: PC_WHY.no_freelancer_items })[r] || D.errorText(r); }
   function ckOk(r) { if (!r || r.ok === false) throw r || { reason: "server_error" }; return r; }
   function ckErrBox(id) { return h("p", { class: "ck-err", id: id, role: "alert", hidden: true }); }
   function ckShow(box, text) { box.textContent = text; box.hidden = !text; }
@@ -9562,7 +10141,10 @@
   function ckSopDecorate() {
     var P = lib.pb && lib.pb.playbook, bd = lib.pb && lib.pb.body;
     [].forEach.call(libEl.querySelectorAll("#ck-sop,#ck-sop-jump"), function (n) { n.remove(); });
-    if (!ckOn() || !P || !bd || bd.schema !== 2 || bd.type !== "sop" || (lib.view !== "read" && lib.view !== "approved")) return;
+    // Step 131 (switch playbook_container): Workflows have a "Linked checklist" too
+    var pcx = pcSw(), wf = bd && bd.type === "workflow";
+    if (!ckOn() || !P || !bd || bd.schema !== 2 || !(bd.type === "sop" || (pcx && wf)) || (lib.view !== "read" && lib.view !== "approved")) return;
+    var TW = wf ? "Workflow" : "SOP";
     var tl = libEl.querySelector("[role=tablist]");
     if (tl && !tl.getAttribute("data-ck")) {
       tl.setAttribute("data-ck", "1");
@@ -9579,6 +10161,9 @@
     if (!x || !x.ok) return;
     var link = x.link, ap = x.approved, edit = !!x.may_edit;
     if (!edit && !ap && !link) return;
+    // Step 131: the answer may carry always_use beside the link rather than inside it (the brief's API contract)
+    if (pcx && link && link.always_use === undefined && typeof x.always_use === "boolean") link.always_use = x.always_use;
+    if (pcx && ap && ap.always_use === undefined && typeof x.approved_always_use === "boolean") ap.always_use = x.approved_always_use;
     var sec = h("section", { class: "card ck", id: "ck-sop", "aria-labelledby": "ck-sop-h" }, h("h2", { id: "ck-sop-h", tabindex: "-1", text: "Linked checklist" }));
     var err = ckErrBox("ck-sop-err"), say = h("p", { class: "ck-sr", id: "ck-sop-say", role: "status", "aria-live": "polite" });
     var open = function (id) { return function () { dpThen(function () { lib.doc = null; lib.dp = null; openPlaybook(id); window.scrollTo(0, 0); }); }; };
@@ -9586,6 +10171,8 @@
       var show = ap || link;
       sec.appendChild(h("p", null, h("button", { class: "linkish", type: "button", id: "ck-sop-open", onclick: open(show.checklist_id) }, show.title)));
       sec.appendChild(h("p", { class: "ck-meta", text: (show.required ? "Required before the work is marked done" : "Optional") + (ap && ap.checklist_version ? " · version " + ap.checklist_version : "") }));
+      // Step 131: readers see whether the checklist always comes along, without changing it
+      if (pcx) sec.appendChild(ckAlwaysBox(show, false, null));
     } else {
       var act = function (body, said) {
         err.hidden = true;
@@ -9594,13 +10181,15 @@
           x.link = r.link || null;
           if (r.changed && r.status && r.status !== P.status) {
             CKS.sop = null;
-            lib.docNotices = [said + " The SOP went back to draft, so approve it again to use the change."];
+            // Step 131: after the page is drawn again the focus goes back to the control that was used
+            CKS.focusAfter = { id: P.id, sel: body.action === "required" ? "#ck-required" : body.action === "always" ? "#ck-always" : "#ck-sop-h" };
+            lib.docNotices = [said + " The " + TW + " went back to draft, so approve it again to use the change."];
             dpThen(function () { lib.doc = null; lib.dp = null; openPlaybook(P.id); });
             return;
           }
           ckSopDecorate();
           var s2 = libEl.querySelector("#ck-sop-say"); ckSay(s2, r.changed ? said : "Nothing changed.");
-          var f = libEl.querySelector(body.action === "required" ? "#ck-required" : "#ck-sop-h"); ckFocus(f);
+          var f = libEl.querySelector(body.action === "required" ? "#ck-required" : body.action === "always" ? "#ck-always" : "#ck-sop-h"); ckFocus(f);
         }).catch(function (e) {
           ckSopDecorate();
           var e2 = libEl.querySelector("#ck-sop-err"); if (e2) { ckShow(e2, ckErr(e)); ckFocus(libEl.querySelector("#ck-sop-h")); }
@@ -9609,16 +10198,20 @@
       if (link) {
         sec.appendChild(h("p", null, h("b", { text: "Checklist: " }), h("button", { class: "linkish", type: "button", id: "ck-sop-open", onclick: open(link.checklist_id) }, link.title)));
         sec.appendChild(h("p", { class: "ck-meta", id: "ck-sop-ver", text: link.pending ? "Not approved yet" : "Version " + link.checklist_version + " · " + plural(link.items, "item") }));
-        if (link.pending || link.checklist_status === "archived" || link.checklist_status === "trash") sec.appendChild(h("p", { class: "ck-warn", id: "ck-sop-pending", text: link.pending ? "This checklist is not approved yet. Approve it before you approve this SOP." : D.errorText("checklist_archived") }));
+        if (link.pending || link.checklist_status === "archived" || link.checklist_status === "trash") sec.appendChild(h("p", { class: "ck-warn", id: "ck-sop-pending", text: link.pending ? "This checklist is not approved yet. Approve it before you approve this " + TW + "." : D.errorText("checklist_archived") }));
         if (link.newer) sec.appendChild(h("p", { class: "ck-meta" }, "Version " + link.latest_approved + " of this checklist is approved. ",
           h("button", { class: "ghost small", type: "button", id: "ck-newer", onclick: function () { act({ action: "newer" }, "The SOP now uses version " + link.latest_approved + " of the checklist."); } }, "Use the newer version")));
-      } else sec.appendChild(h("p", { class: "ck-meta", id: "ck-sop-none", text: "No checklist is linked. Link one that people tick off each time they follow this SOP." }));
+      } else sec.appendChild(h("p", { class: "ck-meta", id: "ck-sop-none", text: "No checklist is linked. Link one that people tick off each time they follow this " + TW + "." }));
       var reqBox = h("input", { type: "checkbox", id: "ck-required", checked: !!(link && link.required) });
       reqBox.addEventListener("change", function () {
         if (!x.link) { ckSay(say, reqBox.checked ? "The checklist you link will be required." : "The checklist you link will be optional."); return; }
         act({ action: "required", required: reqBox.checked }, reqBox.checked ? "The checklist is now required before the work is marked done." : "The checklist is now optional.");
       });
       sec.appendChild(h("label", { class: "ck-tick", for: "ck-required" }, reqBox, h("span", { text: "Required before the work is marked done" })));
+      // Step 131: "Always use this checklist" (on the document's current link; it takes effect with its next approved version)
+      if (pcx) sec.appendChild(ckAlwaysBox(link, true, function (on) {
+        act({ action: "always", on: on }, on ? "The checklist is now attached by itself to every gig and Team work assignment made from this " + TW + "." : "The checklist is no longer attached by itself.");
+      }, P.approved_version ? ap : undefined));
       var choices = (st.choices || []).filter(function (c) { return !link || c.id !== link.checklist_id; });
       if (choices.length) {
         var pick = h("select", { id: "ck-choose", class: "ck-sel" }, h("option", { value: "", text: "Choose..." }), choices.map(function (c) {
@@ -9642,7 +10235,7 @@
           });
         } }, "Create a checklist"),
         link ? h("button", { class: "ghost small", type: "button", id: "ck-remove", onclick: function () { act({ action: "remove" }, "The checklist is no longer linked."); } }, "Remove link") : null));
-      if (P.approved_version) sec.appendChild(h("p", { class: "ck-meta", text: "A change here sends an approved SOP back to draft. People keep the approved version until you approve again." }));
+      if (P.approved_version) sec.appendChild(h("p", { class: "ck-meta", text: "A change here sends an approved " + TW + " back to draft. People keep the approved version until you approve again." }));
     }
     sec.appendChild(err); sec.appendChild(say);
     // Wide: in the column beside the document. Narrow: that column comes after the document, so a jump link goes on top.
@@ -9654,6 +10247,24 @@
     } else if (right) right.insertBefore(sec, right.firstChild);
     else if (apv) apv.parentNode.insertBefore(sec, apv.nextSibling);
     else { var tabs2 = libEl.querySelector("[role=tablist]"); if (tabs2 && tabs2.nextSibling) tabs2.parentNode.insertBefore(sec, tabs2.nextSibling.nextSibling); else libEl.appendChild(sec); }
+    if (CKS.focusAfter && CKS.focusAfter.id === P.id) { var fa = sec.querySelector(CKS.focusAfter.sel); CKS.focusAfter = null; if (fa) ckFocus(fa); }
+  }
+
+  // Step 131: the "Always use this checklist" tick box on the "Linked checklist" card. link: the document's current link
+  // (null: none yet). edit: an editor may change it (onChange(on) saves it). ap: the approved version's link, when the
+  // document has an approved version: a tick that differs from it is said to take effect with the next approved version.
+  function ckAlwaysBox(link, edit, onChange, ap) {
+    var on = !!(link && link.always_use);
+    // Said only when the approved version's choice is known (no approved link, or its always_use) and differs
+    var next = ap !== undefined && !!link && (!ap || typeof ap.always_use === "boolean") && on !== !!(ap && ap.always_use);
+    var box = h("input", { type: "checkbox", id: "ck-always", checked: on, disabled: !edit || !link, "aria-describedby": "ck-always-line" + (next ? " ck-always-next" : "") });
+    if (edit && onChange) box.addEventListener("change", function () { onChange(box.checked); });
+    var wrap = h("div", { class: "ck-always", id: "ck-always-wrap" },
+      h("label", { class: "ck-tick", for: "ck-always" }, box, h("span", { text: "Always use this checklist" })),
+      h("p", { class: "ck-meta", id: "ck-always-line", text: "Attached by itself to every gig and Team work assignment made from this document. You can still remove it from one gig." }));
+    if (edit && !link) wrap.appendChild(h("p", { class: "ck-meta", id: "ck-always-nolink", text: "Link a checklist first. Then you can tick this." }));
+    if (next) wrap.appendChild(h("p", { class: "ck-meta", id: "ck-always-next", text: "This takes effect with the next approved version. Until then, gigs and Team work use the approved version's choice." }));
+    return wrap;
   }
 
   // Approval of an SOP refused because its linked checklist is not approved: said at the Approve button, with a way there
@@ -9711,6 +10322,12 @@
 
   // The gig draft: "Checklist for this gig". Attach one from the Library or the one linked to the gig's SOP, choose who
   // does each item, let DELA group the freelancer's items into milestones, move items, and use them. Fixed once signed.
+  // Step 131: the gig draft's answer says whether Dela AI grouped the always-used checklist into milestones (or why not);
+  // the gig's page that opens next shows it on "Checklist for this gig"
+  function ckDraftKeep(x) {
+    var id = x && (x.id || x.gig_id);
+    CKS.gigDraft = id && x.checklist && x.checklist.auto_attached ? { gig: id, from: !!x.milestones_from_checklist, err: x.milestones_error || null, code: x.milestones_error_code || null } : null;
+  }
   function ckGigCard(r, g, f) {
     var card = h("section", { class: "card ck", id: "ck-gig", "aria-labelledby": "ck-gig-h" });
     var say = h("p", { class: "ck-sr", id: "ck-gig-say", role: "status", "aria-live": "polite" });
@@ -9782,6 +10399,13 @@
         card.appendChild(row); card.appendChild(picker);
       } else {
         card.appendChild(h("p", null, h("b", { id: "ck-gig-title", text: c.title }), h("span", { class: "ck-meta", text: " · version " + c.checklist_version + (c.from_sop ? " · linked to this playbook" : "") })));
+        // Step 131: attached by itself because the document always uses this checklist; Dela AI's milestones, or why not
+        var auto = !!(c.auto_attached || d.auto_attached), why = c.reason || d.reason || {};
+        if (auto) card.appendChild(h("p", { class: "ck-okline", id: "ck-gig-auto", text: "Attached because \"" + (why.document_title || "this document") + "\" always uses \"" + (why.checklist_title || c.title) + "\"." }));
+        var kept = CKS.gigDraft && CKS.gigDraft.gig === g.id ? CKS.gigDraft : {};
+        if (auto && (c.milestones_from_checklist || d.milestones_from_checklist || kept.from)) card.appendChild(h("p", { class: "ck-meta", id: "ck-gig-auto-ms", text: "Dela AI grouped the freelancer's items into milestones. Change anything before you post." }));
+        var msErr = c.milestones_error || d.milestones_error || (kept.err ? { reason: kept.code, message: kept.err } : null);
+        if (msErr) card.appendChild(h("p", { class: "ck-warn", id: "ck-gig-ms-err", text: ckMsErr(msErr) }));
         card.appendChild(h("p", { class: "ck-prog", id: "ck-gig-count", text: c.freelancer_items + " of " + c.items.length + " items for the freelancer" }));
         if (c.newer) card.appendChild(h("p", { class: "ck-meta" }, "A newer approved version of this checklist exists. Using it starts the choices below again. ",
           h("button", { class: "ghost small", type: "button", id: "ck-gig-newer", onclick: function () { attach({ checklist_id: c.checklist_id }, "The newer version is attached. Check who does each item again."); } }, "Use the newer version")));
@@ -9806,7 +10430,7 @@
           sg.addEventListener("click", function () {
             err.hidden = true; busy(true); sg.textContent = "Dela AI is grouping the items...";
             api.post("/gigs/checklist/suggest-milestones", { gig_id: g.id, request_id: newId(), expected: c.updated_at }).then(ckOk).then(function (x) {
-              data().checklist = x.checklist;
+              data().checklist = x.checklist; CKS.gigDraft = null;
               CKS.gigSugg = { gig: g.id, ms: x.milestones.map(function (m) { return { title: m.title, deliverables: m.deliverables || "", ids: m.item_ids.slice() }; }) };
               // Someone changed the checklist while DELA worked: the grouping came back but is not saved yet; the panel's
               // "Use these milestones" saves it against the checklist as it is now
@@ -9817,12 +10441,19 @@
           acts.appendChild(sg);
           acts.appendChild(h("span", { class: "ck-meta", text: "Uses Dela AI actions on Lawfecta's AI, the same as Dela AI's gig draft (none on your own AI key). Only the freelancer's items are sent." }));
         }
-        acts.appendChild(h("button", { class: "ghost small", type: "button", id: "ck-gig-remove", onclick: function () {
-          if (!confirm("Remove the checklist from this gig? The checklist stays in your Library.")) return;
-          err.hidden = true; busy(true);
-          api.post("/gigs/checklist/remove", { gig_id: g.id }).then(ckOk).then(function () { data().checklist = null; CKS.gigSugg = null; paint("#ck-gig-h", "The checklist is removed from this gig."); }).catch(function (e) { fail(e); });
+        // Step 131: "Remove checklist" asks on the page, never in a browser pop-up (with the switch on and off)
+        acts.appendChild(h("button", { class: "ghost small", type: "button", id: "ck-gig-remove", "aria-expanded": String(CKS.gigAsk === g.id), onclick: function () {
+          CKS.gigAsk = CKS.gigAsk === g.id ? null : g.id; paint(CKS.gigAsk ? "#ck-gig-ask-q" : "#ck-gig-remove");
         } }, "Remove checklist"));
         card.appendChild(acts);
+        if (CKS.gigAsk === g.id) card.appendChild(h("div", { class: "ck-ask", id: "ck-gig-ask", role: "group", "aria-labelledby": "ck-gig-ask-q" },
+          h("p", { id: "ck-gig-ask-q", tabindex: "-1", text: "Remove the checklist from this gig? The checklist stays in your Library." }),
+          h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" },
+            h("button", { class: "danger small", type: "button", id: "ck-gig-remove-yes", onclick: function () {
+              CKS.gigAsk = null; err.hidden = true; busy(true);
+              api.post("/gigs/checklist/remove", { gig_id: g.id }).then(ckOk).then(function () { data().checklist = null; CKS.gigSugg = null; CKS.gigDraft = null; paint("#ck-gig-h", "The checklist is removed from this gig."); }).catch(function (e) { fail(e); });
+            } }, "Remove it"),
+            h("button", { class: "ghost small", type: "button", id: "ck-gig-remove-no", onclick: function () { CKS.gigAsk = null; paint("#ck-gig-remove", "The checklist stays on this gig."); } }, "Keep it"))));
         if (!f.miles.disabled) card.appendChild(aiNotice());
         if (CKS.gigSugg && CKS.gigSugg.gig === g.id) card.appendChild(suggPanel(c));
       }
@@ -9881,6 +10512,17 @@
     paint();
     if (flash) { card.appendChild(h("p", { class: "ck-okline", id: "ck-gig-flash", role: "status", text: flash })); }
     return { el: card, refuseNoScope: function () { paint(); var w = card.querySelector("#ck-gig-noscope"); ckFocus(w ? (card.querySelector("input[type=radio]:not([disabled])") || card.querySelector("#ck-gig-h")) : card.querySelector("#ck-gig-h")); } };
+  }
+
+  // Step 131: why Dela AI did not group an always-used checklist into milestones, in plain words. The server sends a reason
+  // (or a sentence, or {reason, message}); the checklist stays attached either way.
+  function ckMsErr(x) {
+    var reason = typeof x === "object" && x ? x.reason : x, msg = typeof x === "object" && x ? x.message : "";
+    // Step 131: the reasons the gig draft gives in milestones_error_code, in plain words, when it sends no message
+    var MS = { ai_failed: "Dela AI could not group the items just now.", bad_answer: "Dela AI's answer could not be used.", no_ai: "Dela AI actions are not available for this draft.",
+      ai_off: "Dela AI drafting is turned off.", no_freelancer_items: "No item on the checklist is for the freelancer.", not_attached: "The checklist could not be attached when the draft was made." };
+    var plain = msg || (typeof reason === "string" && reason.indexOf(" ") > 0 ? reason : MS[reason] || (reason ? D.errorText(reason) : ""));
+    return "Dela AI did not make milestones from the checklist. " + (plain ? plain + (plain.slice(-1) === "." ? " " : ". ") : "") + "The checklist is attached. Click \"✦ Suggest milestones from the checklist\" to try again, or write the milestones yourself.";
   }
 
   // The job's "Checklist" card: the freelancer ticks their items, grouped by milestone; the attorney sees the same with
@@ -11939,6 +12581,7 @@
           go.disabled = true; go.textContent = "Dela AI is writing the public version...";
           var dg0 = gigs.dg && gigs.dg.doc === pick.value ? gigs.dg : null;
           api.post("/gigs/draft", { steps: dg0 && dg0.nos ? dg0.nos : undefined, suggest_milestones: dg0 ? true : undefined, playbook_id: pick.value, request_id: req, notes: notes.value, budget_min: bmin.value, budget_max: bmax.value, linked_agreement: gigs.linkTo ? gigs.linkTo.id : undefined, kind: kMon.checked ? "monthly" : "one_off" }).then(gigOk).then(function (x) {
+            ckDraftKeep(x);
             gigs.newFrom = null; gigs.linkTo = null; gigs.dg = null; gigLink(x.id, "projects");
           }).catch(function (x) { go.disabled = false; go.textContent = "Draft the gig with Dela AI"; gigFail(x); });
         }, function () { tab = "library"; lib.pb = null; draw(); setTimeout(function () { openPlaybook(chosen.id, "read"); }, 50); });
@@ -12196,6 +12839,7 @@
           var dg0 = dgFor(pick.value), dgIds = dg0 && stepNos ? stepNos.map(function (no) { return stepIds[no]; }).filter(Boolean) : null;
           api.post("/gigs/draft", { step_ids: dgIds && dgIds.length === stepNos.length ? dgIds : undefined, suggest_milestones: dg0 ? true : undefined, steps: stepNos && (stepNos.length < stepPick.all() || dg0) ? stepNos : undefined, playbook_id: pick.value, request_id: req, notes: notes.value, budget_min: bmin.value, budget_max: bmax.value || bmin.value, deadline: kMon.checked ? undefined : deadline.value || undefined, linked_agreement: gigs.linkTo ? gigs.linkTo.id : undefined, kind: kMon.checked ? "monthly" : "one_off" }).then(function (x) {
             if (!x || !x.ok) throw x || {};
+            ckDraftKeep(x);
             gigs.newFrom = null; gigs.linkTo = null; gigs.wiz = null; gigs.wizKept = null; gigs.wstep = 2; gigs.wtop = true; gigs.wnew = x.source === "ai" ? "ai" : "doc"; gigs.dg = null;
             if (x.notice) D.toast(app, x.notice);
             // Step 75c: a draft started from the Ask DELA workspace opens on its page there
@@ -19377,16 +20021,19 @@
         if (!sg.ok) throw sg;
         D.clear(out);
         var starter = sg.starter ? (st.starters || []).filter(function (x) { return x.id === sg.starter.id; })[0] : null;
-        var others = h("div", { class: "row", style: "flex-wrap:wrap;margin-top:8px", hidden: true }, ["sop", "workflow", "playbook", "policy"].filter(function (t) { return t !== sg.type; }).map(function (t) {
+        // Step 131: with playbooks as containers, the judgment type is not offered; its suggestion points to "How we handle it"
+        var retired = pcSw() && sg.type === "playbook";
+        var others = h("div", { class: "row", style: "flex-wrap:wrap;margin-top:8px", hidden: !retired }, pcTypes(null).filter(function (t) { return t !== sg.type && st.types[t]; }).map(function (t) {
           return h("button", { class: "ghost small", type: "button", title: st.types[t].line, onclick: function () { use(t, null, sg); } }, st.types[t].label);
         }));
         out.appendChild(h("div", { class: "card soft", id: "lib-suggest" }, h("h3", { style: "margin-top:0", text: "Dela AI suggests: " + sg.label }),
           h("p", { text: sg.reason }),
           starter ? h("p", { class: "small", text: "It matches a common process, \"" + starter.title + "\", so Dela AI starts from it." }) : null,
           h("p", { class: "small muted", text: "Category: " + sg.group + "." }),
+          retired ? h("p", { class: "small", id: "lib-suggest-judgment", text: "Looking for guidance on judgment calls? Add it to a playbook under \"How we handle it\". Or choose a type below." }) : null,
           h("div", { class: "row", style: "flex-wrap:wrap" },
-            h("button", { class: "blue", type: "button", onclick: function () { use(sg.type, starter, sg); } }, "Use this"),
-            h("button", { class: "ghost", type: "button", "aria-expanded": "false", onclick: function (e) { others.hidden = !others.hidden; e.currentTarget.setAttribute("aria-expanded", String(!others.hidden)); } }, "Choose another type")),
+            retired ? null : h("button", { class: "blue", type: "button", onclick: function () { use(sg.type, starter, sg); } }, "Use this"),
+            h("button", { class: "ghost", type: "button", "aria-expanded": String(retired), onclick: function (e) { others.hidden = !others.hidden; e.currentTarget.setAttribute("aria-expanded", String(!others.hidden)); } }, "Choose another type")),
           others));
       }).catch(function (e) { next.disabled = false; pbFail(e); });
     });
@@ -19400,13 +20047,33 @@
     if (flow.what && !flow.wait) next.click();
   }
 
+  // The document types a person may choose. Step 131 (switch playbook_container): Policy, Workflow, SOP and Checklist,
+  // without the judgment type "Playbook" (kept only on a document that already has it). docOnly: the four document types.
+  function pcTypes(cur, docOnly) {
+    if (!pcSw()) return ["sop", "workflow", "playbook", "policy"];
+    var list = docOnly ? ["policy", "workflow", "sop"] : ["policy", "workflow", "sop"].concat(ckOn() ? ["checklist"] : []);
+    if (cur === "playbook") list.push("playbook");
+    return list;
+  }
+
   function pickWhat(host, st) {
-    host.appendChild(h("p", { class: "muted", text: "Pick what to build. Each type has its own job: the policy sets the rules, the workflow shows the map, each box on the map gets an SOP, and the playbook covers the forks in the road." }));
-    host.appendChild(h("div", { class: "kv" }, ["sop", "workflow", "playbook", "policy"].map(function (t) {
-      var info = st.types[t];
-      return h("div", { role: "button", tabindex: "0", style: "cursor:pointer", onclick: function () { DOC.flow = { type: t }; newDocument(); } },
-        h("b", { text: info.label }), h("div", { class: "small", text: info.line }), h("div", { class: "small muted", text: "For example: " + info.example }));
+    var pcx = pcSw();
+    host.appendChild(h("p", { class: "muted", text: pcx ? "Pick what to build. Each type has its own job: the policy sets the rules, the workflow shows the map, each box on the map gets an SOP, and a checklist is ticked each time an SOP or Workflow is used." :
+      "Pick what to build. Each type has its own job: the policy sets the rules, the workflow shows the map, each box on the map gets an SOP, and the playbook covers the forks in the road." }));
+    // Step 131: Policy, Workflow, SOP and Checklist; the judgment type is not offered for new documents
+    host.appendChild(h("div", { class: "kv", id: "doc-types" }, pcTypes(null).map(function (t) {
+      var info = t === "checklist" ? { label: "Checklist", line: "Items to tick each time an SOP or Workflow is used.", example: "" } : st.types[t];
+      if (!info) return null;
+      var go = t === "checklist" ? function () {
+        var a = lib.ar.area && lib.ar.area !== "all" && lib.ar.area !== "none" ? lib.ar.area : "";
+        DOC.flow = null; lib.ar.ckNew = ckFresh(a); lib.ar.page = "checklist"; lib.ar.tab = "playbooks"; lib.ar.q = ""; loadLibrary(); window.scrollTo(0, 0);
+      } : function () { DOC.flow = { type: t }; newDocument(); };
+      var card = h("div", { role: "button", tabindex: "0", style: "cursor:pointer", "data-type": t, onclick: go },
+        h("b", { text: info.label }), h("div", { class: "small", text: info.line }), info.example ? h("div", { class: "small muted", text: "For example: " + info.example }) : null);
+      if (pcx) card.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+      return card;
     })));
+    if (pcx) host.appendChild(h("p", { class: "small muted", id: "doc-types-judgment", text: "Looking for guidance on judgment calls? Add it to a playbook under \"How we handle it\"." }));
     host.appendChild(h("h2", { text: "Or start from a common process" }));
     st.lifecycle.forEach(function (g) {
       var list = st.starters.filter(function (s) { return s.lifecycle === g.prefix; });
@@ -23834,7 +24501,7 @@
       if (d.type === "workflow") pd.appendChild(kpiCards(d, edit));
       pd.appendChild(changeLogCard());
       if (edit) {
-        var tsel = h("select", { "aria-label": "Change the type" }, ["sop", "workflow", "playbook", "policy"].map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
+        var tsel = h("select", { "aria-label": "Change the type" }, pcTypes(d.type, true).map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
         var tg1 = typeGuide(tsel, d.type);
         pd.appendChild(h("div", { class: "card", id: "doc-type-card" }, h("h3", { style: "margin-top:0;display:flex;gap:8px;align-items:center" }, "Type", tg1.tip), P.converted ? h("p", { class: "small", text: "Dela AI moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }) : null,
           h("div", { class: "row" }, tsel, h("button", { class: "ghost small", type: "button", onclick: function () { if (tsel.value !== d.type) dpThen(function () { changeType(tsel.value); }); } }, "Change type"),
@@ -23951,7 +24618,7 @@
       AV ? h("span", null, " ", h("button", { class: "ghost small", type: "button", onclick: function () { lib.view = "approved"; drawDocument(); } }, "View the approved version")) : null));
     else if (AV && lib.editDraft === P.id) libEl.appendChild(h("div", { class: "notice", role: "note", text: "New draft. Your first save makes version " + (P.version + 1) + " as a draft; the approved version " + P.approved_version + " stays in use until the draft is approved." }));
     if (P.converted) {
-      var tsel = h("select", { "aria-label": "Change the type" }, ["sop", "workflow", "playbook", "policy"].map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
+      var tsel = h("select", { "aria-label": "Change the type" }, pcTypes(d.type, true).map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
       libEl.appendChild(h("div", { class: "notice ok" }, h("p", { style: "margin:0 0 6px", text: "Dela AI moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }),
         h("div", { class: "row" }, tsel, h("button", { class: "blue small", type: "button", onclick: function () { changeType(tsel.value); } }, "Change type"),
           h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/documents/conversion-seen", { id: P.id }).then(function () { openPlaybook(P.id); }).catch(pbFail); } }, "The type is right")), typeGuide(tsel, d.type).below));
@@ -24054,7 +24721,7 @@
       + "The version you have now stays under \"Versions\".";
   }
   function typeGuide(tsel, cur) {
-    var tipText = "The type decides which sections a document has. SOP: the steps of one task. Workflow: the stages of a process across several people. Playbook: guidance for a situation that needs judgment. Policy: a rule everyone follows."
+    var tipText = "The type decides which sections a document has. SOP: the steps of one task. Workflow: the stages of a process across several people. " + (pcSw() ? "" : "Playbook: guidance for a situation that needs judgment. ") + "Policy: a rule everyone follows."
       + ((me.switches || {}).flex_gigs ? " Only SOPs and Workflows can become a Flex Gig." : "");
     var tip = h("span", { class: "rv-tip", id: "doc-type-tip", tabindex: "0", role: "img", "aria-label": "About the types: " + tipText, title: tipText, text: "i" });
     var line = h("p", { class: "small", id: "doc-type-line", style: "margin:8px 0 0" }), warn = h("p", { class: "small muted", id: "doc-type-warn", role: "status", style: "margin:6px 0 0" });
@@ -24067,7 +24734,8 @@
     tsel.addEventListener("change", show);
     show();
     var below = h("div", { id: "doc-type-guide" }, line, warn,
-      ckOn() ? h("p", { class: "small muted", id: "doc-type-ck", style: "margin:6px 0 0", text: "Looking for a checklist? A checklist is its own document in the Library, linked to an SOP. Open the SOP, go to the \"Linked checklist\" card and click \"Link checklist\" or \"Create a checklist\"." }) : null,
+      ckOn() ? h("p", { class: "small muted", id: "doc-type-ck", style: "margin:6px 0 0", text: pcSw() ? "Looking for a checklist? A checklist is its own document in the Library, linked to an SOP or a Workflow. Open the SOP or Workflow, go to the \"Linked checklist\" card and click \"Link checklist\" or \"Create a checklist\"." : "Looking for a checklist? A checklist is its own document in the Library, linked to an SOP. Open the SOP, go to the \"Linked checklist\" card and click \"Link checklist\" or \"Create a checklist\"." }) : null,
+      pcSw() ? h("p", { class: "small muted", id: "doc-type-judgment", style: "margin:6px 0 0", text: "Looking for guidance on judgment calls? Add it to a playbook under \"How we handle it\"." }) : null,
       helpOn() ? h("p", { class: "small", style: "margin:6px 0 0" }, h("a", { id: "doc-type-help", href: location.pathname + "?tab=help&article=which-document-type", target: "_blank", rel: "noopener", text: "Which type should I use?" })) : null);
     return { tip: tip, below: below };
   }
@@ -28697,6 +29365,14 @@
     if (tab === "home" && wantNext && /^[a-z0-9_-]{2,40}$/.test(wantNext)) { nudge.want = wantNext; nudge.side = wantSide === "attorney" || wantSide === "freelancer" ? wantSide : ""; }
     var wantPb = new URLSearchParams(location.search).get("pb");
     if (tab === "library" && wantPb && /^[0-9a-f-]{36}$/.test(wantPb)) { lib.pb = { playbook: { id: wantPb } }; lib.view = "read"; }
+    // Step 131: a playbook's own page (dela?tab=library&playbook=ID), and the playbook a document was opened from (&in=ID)
+    var wantBook = new URLSearchParams(location.search).get("playbook"), wantIn = new URLSearchParams(location.search).get("in");
+    if (tab === "library" && !lib.pb && wantBook && /^[0-9a-f-]{36}$/.test(wantBook)) {
+      lib.ar.page = "playbook"; lib.ar.pbk = wantBook; lib.ar.tab = "playbooks";
+      var wantLib = new URLSearchParams(location.search).get("lib");
+      if (wantLib && /^[0-9a-f-]{36}$/.test(wantLib)) lib.org = wantLib;
+    }
+    if (tab === "library" && lib.pb && wantIn && /^[0-9a-f-]{36}$/.test(wantIn)) lib.ar.inPb = wantIn;
   } catch (e) { /* older browsers open Home */ }
 
   // Step 109e: a Library invitation link. Kept in this browser tab, so it is still there after a log in.

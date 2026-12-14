@@ -110,6 +110,7 @@ jobs:
           SHOTS=shots node tests/pw/library-sources-test.js
           SHOTS=shots node tests/pw/library-checklists-test.js
           SHOTS=shots node tests/pw/library-headings-test.js
+          SHOTS=shots node tests/pw/playbook-container-test.js
           SHOTS=shots node tests/pw/disputes-test.js
           SHOTS=shots node tests/pw/guide-test.js
           SHOTS=shots node tests/pw/help-test.js
