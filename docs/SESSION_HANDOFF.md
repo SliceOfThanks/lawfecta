@@ -126,7 +126,7 @@ DELA is LIVE on https://www.lawfecta.co (one site, one database, the pilot). The
 ## 5. How to release to the site
 One order, check first (step 132; AI review issues 101 to 103). Nothing reaches the database or the server before step 3 says ok.
 1. Run the tests (section 6), `tools/rules_check.py`, `tools/decisions.py --check`. Commit and push.
-2. Copy the version into Dela AI's own store: `select dela_code_pull('<sha>', array['<migration file, if any>'])`, then wait until `select status, problem from code_versions where commit = '<sha>'` says `ready`. The pull also asks GitHub whether `<sha>` contains the commit live now (job `code_check`; the answer is kept in `code_ancestry`).
+2. Copy the version into Dela AI's own store: `select dela_code_pull('<sha>', array['<migration file name, if any>'])`, with the file name only (`0531_release_contains_live.sql`, never `supabase/migrations/...`: a name with its path is skipped, and a version already ready is not copied again), then wait until `select status, problem from code_versions where commit = '<sha>'` says `ready`. The pull also asks GitHub whether `<sha>` contains the commit live now (job `code_check`; the answer is kept in `code_ancestry`).
 3. Check: `select dela_code_ready('<sha>')` until it says ok. It changes nothing. Its answers:
    - `checking`: ask again in a minute (or run `select dela_code_check('<sha>')` first).
    - `drops_live`: the branch is missing the live commit. Apply nothing, deploy nothing. Merge it (`git fetch origin <live sha> && git merge <live sha>`), push, wait for Tests, then start again at step 2 with the merge.

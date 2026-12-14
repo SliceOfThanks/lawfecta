@@ -8,7 +8,21 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - No change log entry, no hand-off document and no Help Center article (Stacey 2026-12-14).
 - Needs real use: PILOT_CHECKS 132-1 to 132-6.
 - Left out on purpose (Stacey 2026-12-14, the simpler version): a lock on hand edits of code_version, and the ancestry check in tools/promote.mjs.
-- Order: step 132 goes out before step 124 (Stacey 2026-12-14).
+- Order (Stacey 2026-12-14, later the same day): step 132 no longer goes first. When the GitHub Tests run passes, merge whatever is live at that moment, then ask Stacey for the go. Only "must fix" review items change the code now; "should fix" items wait here.
+- For later (AI review issue 104 had no must-fix; Claude's own review of e5b5310 found one must-fix, in the written release notes, fixed: the pull takes the migration's file name only, never its path). Should fix:
+  - The undo after a refused switch keeps only functions the migration file writes as `create or replace function <name>(`. A function changed with the 0099 pattern (pg_get_functiondef, replace, execute), with dela_patch or with plain `create function` is not kept, and the undo reports nothing missed. Fix: dela_code_migrate snapshots every public function before the migration and keeps those that changed or disappeared (AI review 104: Security 2, Data and privacy 1, Tests 1; own review).
+  - The undo and a function dropped and made again with new arguments or a new return type: the old one comes back next to the new one (calls become ambiguous, its revoke is lost), or the whole undo fails. Fix: drop what the migration made, put each function back in its own savepoint, keep its privileges (own review).
+  - dela_code_migrate notes "as the migration left it" for every function kept for the commit at each file, so in a release with two migration files a function another release changed in between looks untouched (own review).
+  - The undo runs even when the live version contains the refused commit (another release merged it) or when the release goes through later. Fix: allow it only when GitHub's answer for that pair is "diverged", and only once; section 5 step 6 says on "checking" ask again, on "behind" do not undo (own review).
+  - Section 5 and the runbook should say plainly what the undo does not touch: rows, views and triggers a migration changes (AI review 104, Data and privacy 1).
+  - A check by hand does not say which live version it was compared against: a chat could record an answer about version A after version B went live. Fix: the live commit compared against becomes a required input, refused when it no longer matches (AI review 104, Security 1).
+  - The server's self check goes quiet after an unusable answer or a check that gave up: it never asks again. Fix: ask again after release.check_minutes and alert when it still gets no answer (AI review 104: Security 4, Tests 2; own review).
+- Worth knowing, for later:
+  - The self check does not notice a server moved back to an older commit ("behind"): remember the last server commit seen and alert on a move back (AI review 104, Security 3).
+  - A server deployed with tools/deploy_function.sh does not know its commit (api_commit empty), so step 7 of section 5 cannot pass and the self check is off for it. Fix: the script records the commit it deployed; DELA_API_COMMIT is read only in tests (AI review 104, Security 4; own review).
+  - Reading the commit from the server's address has no test of its own: move it into a small function tested with a jsDelivr address and a file address (AI review 104, Tests 3).
+  - A server deployed ahead of the pages and never switched (a release abandoned after step 5) is never reported: alert after an hour (AI review 104, Tests 4).
+  - The rules check release-order catches only some wordings of a hand switch, and reads only the first migration line of section 5: add "set" and "change" wordings and tests (AI review 104, Tests 5; own review).
 
 ## Newest (2026-12-14): step 129, freelancer Profile page in tabs (switch profile_tabs)
 Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and reviews are tabs next to "Meeting schedule"; "Profile documents" is the last item of the left menu. Release for admin testing (switch on "Lawfecta Team only"). Waiting on Stacey: the check file docs/tests/step-129-profile-tabs-chatgpt-prompt.md, then the switch to "Everyone" and, at the same moment, help wave 70 (migration 0545) applied by Claude. Needs real use: PILOT_CHECKS 129-1 and 129-2.
