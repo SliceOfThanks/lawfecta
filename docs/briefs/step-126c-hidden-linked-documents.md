@@ -1,5 +1,13 @@
 # Feature brief: step 126c, a linked document is named only to someone who may open it
 
+## Decision (Stacey 2026-12-14): dropped
+Stacey chose to drop 126c after the review. Nothing of it is on the site, and the code is out of the branch (revert d4a5768e).
+- Why: a role covers the whole Library, so the only firm reader who can open a document but not one it links to is a non-administrator, and only when that linked document is in the trash. That person could read the title before it went to the trash. Freelancers already see no Library link of a Workflow, and another firm's document is taken off on save.
+- What the review found in the built change: a suggested edit made from the hidden view would write "A document you cannot open" over the saved name for good; administrators would lose the names of trashed documents; and the name would still reach the reader in about eight other places (working copy, chat cards and answers, open suggestions, the approved view, Library search, the firm's gig page).
+- If it comes back: it must be one rule applied to every way a document leaves the api, with the save keeping the stored words, as new commits (never by merging 55c643c9 again).
+
+The brief as it was written before the build follows.
+
 ## Who
 Firm members who read, export or save a Workflow or SOP that links to another Library document they may not open. For example, an editor reads a Workflow whose next document went to the trash, which only the administrator may open. Freelancers are covered already: their copy and the gig page leave out every Library link of a Workflow (step 126 fixes).
 
