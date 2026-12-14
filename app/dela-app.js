@@ -9799,7 +9799,8 @@
     var P = lib.pb && lib.pb.playbook, bd = lib.pb && lib.pb.body;
     [].forEach.call(libEl.querySelectorAll("#ck-sop,#ck-sop-jump"), function (n) { n.remove(); });
     if (!ckOn() || !P || !bd || bd.schema !== 2 || bd.type !== "sop" || (lib.view !== "read" && lib.view !== "approved")) return;
-    var tl = libEl.querySelector("[role=tablist]");
+    // The mark sits on a part every drawing of the page makes anew. The phone layout has no tab list (fix 124c).
+    var tl = libEl.querySelector("[role=tablist]") || libEl.querySelector(".dp-main") || libEl.firstElementChild;
     if (tl && !tl.getAttribute("data-ck")) {
       tl.setAttribute("data-ck", "1");
       var my = P.id + ":" + Date.now();

@@ -46,6 +46,7 @@ Things to know:
 - A checklist has a most number of items, set by Lawfecta. If Dela AI has more, the extra ones are left out and the page says how many. Headings do not count as items.
 - Headings go one level deep, and a heading with no items under it is not saved.
 - A checklist run already in progress keeps the items and headings it started with.
+- Saving a checklist counts as one saved document on your plan, the same as any other document in your Library.
 - Never put sensitive data in a checklist: no Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
 
 Help Center: "Have Dela AI write a checklist from an SOP, and group items under headings" (in Dela AI, Help). https://www.lawfecta.co/dela?tab=help

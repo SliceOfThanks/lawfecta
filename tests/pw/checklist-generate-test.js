@@ -227,6 +227,21 @@ const GEN = ["H:Before closing", "Confirm the final invoice is paid", "Approve t
     await shot(p, "checklist-headings-run.png");
     await s.ctx.close();
 
+    // ---------- Fix 124c: on a phone the SOP's page still has its "Linked checklist" card ----------
+    // The phone layout of the document page has no tab list, and the card's first request hung on one. Seen on the
+    // site 2026-12-14 with the switches as they are there, so this part turns the same ones on and puts them back.
+    const LIVE = ["agency_bench", "ai_generation", "approved_view", "dela_conversation", "doc_chat_pictures", "document_conversion", "document_editor_tools", "document_editor_v2", "document_images", "document_standard", "editor_workspace", "file_uploads", "guided_document_chat", "guided_onboarding", "hide_last_names", "independent_review", "independent_review_score", "library_areas", "library_checklists", "library_sources", "library_workspace", "new_layout", "playbook_library", "profiles", "tool_picker", "tool_reading", "usage_sidebar", "ask_dela_workspace", "dela_workspace_v2", "help_center", "library_headings", "checklist_generate", "swimlane_editor", "workflow_links"];
+    const was = await sql(`select key, state from feature_switches where key in (${LIVE.map((k) => "'" + k + "'").join(", ")})`);
+    try {
+      await sw(LIVE, "everyone");
+      s = await open(browser, "DELA-App", ATT, "&tab=library&pb=" + sop, { viewport: { width: 400, height: 850 } }); p = s.page;
+      ok(await soon(async () => await count(p, "#ck-sop") === 1 && await count(p, "#ck-create") === 1, 15000), "phone width: the SOP's page shows the \"Linked checklist\" card with \"Create a checklist\"");
+      await $(p, "#ck-create").click();
+      await waitSel(p, "#ck-title");
+      ok(await count(p, "#ck-gen-go") === 1, "phone width: \"Create a checklist\" opens \"New checklist\" with the Generate button");
+      await s.ctx.close();
+    } finally { for (const r of was) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`).catch(() => {}); }
+
     // ---------- Switch off again: the saved headings still show, the controls are gone ----------
     await sw(["checklist_generate"], "off");
     s = await open(browser, "DELA-App", ATT, "&tab=library&pb=" + ck); p = s.page;
