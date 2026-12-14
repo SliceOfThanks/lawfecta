@@ -5,7 +5,7 @@ Run this check alone. Do not log in to www.lawfecta.co in another tab, in anothe
 Login (I log in for you; ask me when the group starts):
 - the owner: stacey@lawfecta.com
 
-What was prepared: the SOP "Closing a matter" is in the owner's Library as a draft with 4 steps and no linked checklist. Everything this check makes has a name that starts with "TEST 124".
+What was prepared: the SOP "Closing a matter" is in the owner's Library as a draft with 4 steps and no linked checklist. The owner's Attorney workspace has room to save two more documents. Everything this check makes has a name that starts with "TEST 124".
 
 HOW TO WORK (read this first; it saves time and credits)
 1. Do only the numbered steps below, in order. Do not explore, do not open other menus, and do not look for other features.
@@ -62,10 +62,10 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
    Expect: the question closes. The list is unchanged: the first item still ends "(checked)" and the item "TEST 124 Tell the client the file is closed" is still there.
 
 7. Find: the two outlined buttons at the bottom of the list, "Add item" and "Add heading".
-   Do: click "Add heading". Leave the new heading box empty. Then click "Save draft", the dark red button at the bottom of the card.
+   Do: click "Add heading". Leave the new heading box empty. Click "Add item here" under that empty heading and type TEST 124 Last look in the new item box. Then click "Save draft", the dark red button at the bottom of the card.
    Expect: nothing is saved. A red message reads "Heading" followed by its number and "has no name. Type a name, or click "Remove heading" (its items stay)."
    Do: click "Remove heading" under that empty heading box.
-   Expect: the empty heading is gone. The items are all still there.
+   Expect: the empty heading is gone. The item "TEST 124 Last look" is still there, now under the heading above it.
 
 8. Find: "Save draft", the dark red button at the bottom of the card.
    Do: click it.
