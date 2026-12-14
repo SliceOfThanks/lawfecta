@@ -116,25 +116,32 @@ const SEARCH = "Search roles, specialties, tasks and software";
     ok(t.includes("Your picks\n1 of 25") || (await dela(p).locator("#cat-picks-n").innerText()) === "1 of 25", "Enter picks it; the count shows the limit");
     // AI review 89: the marks change while the member works
     const markOf = (id) => dela(p).evaluate((host, id) => { const d = host.shadowRoot.querySelector("#" + id); return (d.open ? "open" : "closed") + ":" + (d.querySelector(".fold-ic").textContent || "-") + ":" + d.querySelector(".fold-sum").textContent; }, id);
+    // AI review 97: wait for the mark itself to change, not a fixed time
+    const markBecomes = async (id, want) => { for (let i = 0; i < 60; i++) { const m = await markOf(id); if (want(m)) return m; await p.waitForTimeout(50); } return await markOf(id); };
     ok(await markOf("cat-tasks") === "open:✓:Discovery Support" && (await markOf("cat-specs")).startsWith("open:✓:Family Law"), "a task picked by search opens 3. Tasks, and both boxes turn to a tick with what is picked: " + await markOf("cat-tasks"));
     await dela(p).locator("#prof-areas > summary").click();
     await dela(p).locator("#prof-areas").getByRole("button", { name: "Family law", exact: true }).click();
-    await p.waitForTimeout(100);
+    await markBecomes("prof-areas", (m) => m === "open:✓:Family law");
     ok(await markOf("prof-areas") === "open:✓:Family law" && (await dela(p).locator("#prof-areas-n").innerText()) === "1 picked" && !(await dela(p).locator("#prof-areas").evaluate((d) => d.classList.contains("needs"))), "picking a first practice area turns its red ! into a tick, with the count and the name");
     await dela(p).locator("#prof-areas").getByRole("button", { name: "Family law", exact: true }).click();
-    await p.waitForTimeout(100);
+    await markBecomes("prof-areas", (m) => m.startsWith("open:!:"));
     ok((await markOf("prof-areas")).startsWith("open:!:") && await dela(p).locator("#prof-areas").evaluate((d) => d.classList.contains("needs")), "removing it brings the red ! back");
     await dela(p).locator("#pf-tools > summary").click();
     await dela(p).getByLabel("I do not use specific legal tech tools").check();
-    await p.waitForTimeout(100);
+    await markBecomes("pf-tools", (m) => m.startsWith("open:✓:"));
     ok(await markOf("pf-tools") === "open:✓:You do not use specific legal tech tools", "ticking I do not use specific legal tech tools turns the red ! into a tick: " + await markOf("pf-tools"));
     await dela(p).getByLabel("I do not use specific legal tech tools").uncheck();
     await dela(p).locator("#prof-areas > summary").click();
     await dela(p).locator("#pf-tools > summary").click();
     ok(await dela(p).getByRole("group", { name: "Tasks in Family Law", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "Family Law", exact: true }).getAttribute("aria-pressed") === "true", "the task's specialty shows as picked, with its tasks in a group of their own");
+    // AI review 97: first prove the list shows for a word inside the main category, then that it goes for one outside it
+    await label(p, "Find a specialty or task").fill("civil");
+    await dela(p).locator(".cat-suggest li").first().waitFor({ state: "visible", timeout: 5000 });
     await label(p, "Find a specialty or task").fill("chronology");
-    await p.waitForTimeout(300);
-    ok(await dela(p).locator(".cat-suggest li").count() === 0 || await dela(p).locator(".cat-suggest").isHidden(), "the search offers nothing outside the main category");
+    const gone = async () => await dela(p).locator(".cat-suggest li").count() === 0 || await dela(p).locator(".cat-suggest").isHidden();
+    for (let i = 0; i < 60 && !(await gone()); i++) await p.waitForTimeout(50);
+    await p.waitForTimeout(400);
+    ok(await gone(), "the search offers nothing outside the main category");
     await label(p, "Find a specialty or task").fill("");
     await click(p, "Clio");
     await waitFor(p, "2 of 2 picked");

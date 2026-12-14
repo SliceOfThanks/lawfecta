@@ -1029,7 +1029,7 @@ Deno.test("step 128: the main category follows the public page both ways, only w
     bdEdits.profession_id = "910"; bdEdits.services = "9101";
     let cur = (await call("GET", "/profile", fl.token)).body;
     assertEquals([cur.body.category_top, cur.body.categories], ["p910", ["s9101"]]);
-    assert(cur.listing_pulled.includes("Main category"), String(cur.listing_pulled));
+    assert(!cur.listing_pulled.includes("Main category"), "filled in quietly: nobody changed the website: " + String(cur.listing_pulled));
     // A main category chosen in DELA goes to the page as its profession, with the picks as they are
     let r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, category_top: "p911" }, version: cur.version })).body;
     assertEquals(r.ok, true, JSON.stringify(r));
@@ -1060,10 +1060,13 @@ Deno.test("step 128: the main category follows the public page both ways, only w
     assertEquals(saved.t, "", "the save keeps no main category with the switch off");
     assert(!cur.listing_pulled.includes("Main category"), String(cur.listing_pulled));
     assertEquals(cur.body.category_top, "", "the page's profession (910, not the first pick's 911) is not taken in");
-    // The switch on again: a main category remembered as "" is no match, so an empty main category is filled from the page
+    // The switch on again, with a snapshot that holds categories but no main category (every synced freelancer on day
+    // one): the empty main category is filled from the page, without the "Updated from your public page" note
     await pool.query("update feature_switches set state = 'everyone' where key = 'skills_layout'");
+    const before = (await pool.query("select bd_snapshot s from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0].s;
+    assert(Array.isArray(before.categories) && !("category_top" in before), JSON.stringify(before));
     cur = (await call("GET", "/profile", fl.token)).body;
-    assertEquals([cur.body.category_top, cur.listing_pulled], ["p910", ["Main category"]]);
+    assertEquals([cur.body.category_top, cur.listing_pulled], ["p910", []]);
   } finally {
     if (matchWas !== undefined) await pool.query("update settings set value = $1 where key = 'bd.categories_match'", [matchWas]);
     for (const k of Object.keys(bdEdits)) delete bdEdits[k];

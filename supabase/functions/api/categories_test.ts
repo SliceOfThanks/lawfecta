@@ -723,6 +723,19 @@ Deno.test("step 128: a save keeps a real main category, cleans a wrong one, fill
     const put4 = await listingPut(fMain);
     assert(put4, "the save is sent");
     assert(!("profession_id" in put4) && !("services" in put4), "nothing about categories goes to the listing: " + JSON.stringify(put4));
+    // AI review 97: the push checks the main category again: one the list does not hold is never sent as the profession
+    await pool.query("update settings set value = 'true' where key = 'bd.push_categories'");
+    await pool.query("update member_profiles set body = body || '{\"category_top\": \"p49\"}' where person_id = $1 and side = 'freelancer'", [fMain.id]);
+    const cur5 = (await call("GET", "/profile", fMain.token)).body;
+    await pool.query("alter function dela_categories() rename to dela_categories_gone");
+    try {
+      const r5 = (await call("POST", "/profile/save", fMain.token, { body: { ...cur5.body, categories: [], city: "Ogden" }, version: cur5.version, directory: true })).body;
+      assertEquals(r5.ok, true, JSON.stringify(r5));
+    } finally { await pool.query("alter function dela_categories_gone() rename to dela_categories"); }
+    assertEquals((await savedOf(fMain)).t, "p49", "kept while the list could not be read");
+    const put5 = await listingPut(fMain);
+    assert(put5, "the save is sent");
+    assert(!("profession_id" in put5), "a main category the list does not hold is not sent: " + JSON.stringify(put5));
   } finally {
     await restore();
     await pool.query("update settings set value = $1 where key = 'bd.push_categories'", [pushWas ?? "false"]);

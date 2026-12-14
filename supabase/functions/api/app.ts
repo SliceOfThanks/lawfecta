@@ -4415,6 +4415,9 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
   const changes: Record<string, unknown> = {};
   const boxes = Object.keys(now);
   let catsCut = 0;
+  // AI review 97: a main category filled from the page because DELA had none is not a change on the website, so the
+  // member is not told "Updated from your public page" for it (every synced freelancer would see it on day one)
+  const quiet = new Set<string>();
   for (const k of boxes) {
     const mine = asListing(cur, k);
     if (sameBox(k, now[k], mine)) continue;
@@ -4435,7 +4438,7 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
       if (!sameBox(k, all, mine)) changes[k] = all;
       continue;
     }
-    if (matched ? !sameBox(k, now[k], snap![k]) : sameBox(k, mine, "")) changes[k] = now[k];
+    if (matched ? !sameBox(k, now[k], snap![k]) : sameBox(k, mine, "")) { changes[k] = now[k]; if (k === "category_top" && !matched) quiet.add(k); }
   }
   if (!Object.keys(changes).length && snap && boxes.every((k) => sameBox(k, now[k], snap[k]))) return same;
   // Words typed on the website never passed DELA's notice: text that looks like sensitive or client information is
@@ -4455,7 +4458,7 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
   if (!u?.ok || !u.changed) return same;
   r.version = u.version; r.missing = rd.missing; r.score = rd.score;
   if (u.state) r.state = u.state;
-  return { body: next, pulled: Object.keys(picked).map((k) => k === "firm_name" && s.side !== "attorney" ? "Company or agency" : k === "category_top" ? "Main category" : k === "categories" ? (catsCut ? "Categories (" + catsCut + " more on your public page did not fit and will leave it on your next save)" : "Categories") : (LABELS[k] ?? k).replace(" (or tick none)", "")) };
+  return { body: next, pulled: Object.keys(picked).filter((k) => !quiet.has(k)).map((k) => k === "firm_name" && s.side !== "attorney" ? "Company or agency" : k === "category_top" ? "Main category" : k === "categories" ? (catsCut ? "Categories (" + catsCut + " more on your public page did not fit and will leave it on your next save)" : "Categories") : (LABELS[k] ?? k).replace(" (or tick none)", "")) };
 }
 
 async function profileGet(ctx: Ctx) {
@@ -4642,6 +4645,11 @@ function mainCategory(c: CategoryTops, top: string, picks: string[]): { category
   if (!main) { const first = picks.map((k) => c.topOf.get(k) ?? "").find((t) => c.tops.has(t)); main = first ?? ""; }
   if (!main) return { category_top: "", categories: picks };
   return { category_top: main, categories: [...picks.filter((k) => c.topOf.get(k) === main), ...picks.filter((k) => c.topOf.get(k) !== main)] };
+}
+async function mainTopToSend(ctx: Ctx, top: string): Promise<string> {
+  if (!/^p[0-9]{1,9}$/.test(top)) return "";
+  const c = await categoryTops(ctx);
+  return c.ok && c.tops.has(top) ? top : "";
 }
 // What the website said about a member's listing profession, kept a short while so opening the Profile again does not
 // ask the website each time (AI review 86): the member number, the main category found ("" for none) and when
@@ -5769,6 +5777,9 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
   const twMap = twoWay ? await twoWayMap(ctx, person, side, (x.map ?? {}) as BdMap) : {};
   // Step 128 (AI review 94): the main category reaches the listing only with the switch skills_layout on
   const layout = side === "freelancer" && await skillsLayoutOn(ctx, person);
+  // AI review 97: the main category is checked against DELA's list again just before it is sent; one the list does not
+  // hold, or any when the list cannot be read, is never sent as the listing's profession
+  const sendTop = layout ? await mainTopToSend(ctx, pb.category_top) : "";
   let catsHold = false;
   if (twoWay) {
     const st = await rpc<Record<string, any>>(ctx, "dela_profile_sync_state", { p_person: person, p_side: side }).catch(() => null);
@@ -5791,8 +5802,7 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
     const c = await rpc<Record<string, any>>(ctx, "dela_categories_bd", { p_keys: pb.categories });
     // Step 128 (AI review 86): the listing shows the main category, even when every pick sits under another one; only
     // with the switch skills_layout on for the member (AI review 94)
-    const mainTop = layout ? pb.category_top : "";
-    if (c && /^p[0-9]{1,9}$/.test(mainTop)) c.profession_id = mainTop.slice(1);
+    if (c && sendTop) c.profession_id = sendTop.slice(1);
     const match = twoWay && await setting(ctx, "bd.categories_match", "false") === "true";
     if (match && c?.profession_id) {
       const m = await bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), Number(x.bd_member_id));
@@ -5807,9 +5817,9 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
   }
   // Step 128 (AI review 89): a main category saved with no picks yet still becomes the listing's profession, when the
   // categories may go to the listing at all. The listing's services are not sent, so the website keeps them as they are.
-  if (layout && !pb.categories.length && /^p[0-9]{1,9}$/.test(pb.category_top)) {
+  if (sendTop && !pb.categories.length) {
     const may = await setting(ctx, "bd.push_categories", "false") === "true" || (twoWay && await setting(ctx, "bd.categories_match", "false") === "true");
-    if (may) fields.profession_id = pb.category_top.slice(1);
+    if (may) fields.profession_id = sendTop.slice(1);
   }
   // A photo changed on the DELA page goes to the listing only once the BD photo field is confirmed (setting bd.photo_push)
   if (pb.photo_file && await setting(ctx, "bd.photo_push", "false") === "true") {
