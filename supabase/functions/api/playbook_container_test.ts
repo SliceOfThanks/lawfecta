@@ -16,6 +16,9 @@ import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 const LAWFECTA = "sk-lawfecta" + "P".repeat(40); // rules-ok: a made-up test key
 const sent: Array<{ system: string; user: string }> = [];
 let gigMode: "ok" | "down" | "junk" = "ok";
+// Runs while Dela AI drafts a gig (between the preview of the always-used checklist and the gig being made), to make
+// the checklist change in the meantime
+let onGigAi: (() => Promise<unknown>) | null = null;
 const answer = (content: string) => Response.json({ model: "gpt-test", choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } });
 const GIG_MARK = GIG_SYSTEM.slice(0, 60);
 const GIG_PUBLIC = { title: "Open new client matters", task: "Open each new client matter in the firm's system.", outcome: "Matters open and organized", steps: ["Create", "Organize"],
@@ -28,6 +31,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   const system = String(body.messages[0].content), user = String(body.messages.at(-1).content);
   sent.push({ system, user });
   if (system.startsWith(GIG_MARK)) {
+    if (onGigAi) await onGigAi();
     if (gigMode === "down") return Response.json({ error: { code: "server_error" } }, { status: 503 });
     if (gigMode === "junk") return answer("Here is a lovely gig, I hope it helps.");
     if (!system.includes(GIG_CHECKLIST_MARK)) return answer(JSON.stringify(GIG_PUBLIC));
@@ -163,7 +167,9 @@ Deno.test("switch on: the Library list, How we handle it, the owner role, sensit
   assertEquals((await call("POST", "/library/headings", other.token, { org_id: org, title: "Other", request_id: "pc-o" })).body.reason, "not_found");
   assertEquals((await call("POST", "/library/headings", own.token, { org_id: org, title: "Bad", request_id: "pc-b", guidance: { secret: "x" } })).body.reason, "bad_request");
   assertEquals((await call("POST", "/library/headings", own.token, { org_id: org, title: "Bad", request_id: "pc-b", guidance: "text" })).body.reason, "bad_request");
-  assertEquals((await call("POST", "/library/headings", own.token, { org_id: org, title: "Bad", request_id: "pc-b", owner_role: "r".repeat(61) })).body.reason, "owner_role_too_long");
+  const ownerMax = Number((await one("select value from settings where key = 'library.owner_role_max_chars'")).value);
+  const tooLong = (await call("POST", "/library/headings", own.token, { org_id: org, title: "Bad", request_id: "pc-b", owner_role: "r".repeat(ownerMax + 1) })).body;
+  assertEquals([tooLong.reason, tooLong.max], ["owner_role_too_long", ownerMax], "the limit comes from Settings");
   const max = Number((await one("select value from settings where key = 'library.guidance_max_chars'")).value);
   const long = (await call("POST", "/library/headings", own.token, { org_id: org, title: "Long", request_id: "pc-l", guidance: { examples: "x".repeat(max + 1) } })).body;
   assertEquals([long.reason, long.field, long.max], ["guidance_too_long", "examples", max], "the limit comes from Settings");
@@ -208,6 +214,13 @@ Deno.test("switch on: one document under several headings, each in its own order
   assertEquals(r.ok, true, JSON.stringify(r));
   assertEquals([r.headings.find((x: any) => x.id === h1).items, r.headings.find((x: any) => x.id === h2).items], [[sop, wf], [wf, sop]], "both keep the documents, each in its own order");
   assertEquals((await call("POST", "/library/headings/items", vw.token, { org_id: org, id: h1, items: [sop], expected: at(h1) })).body.reason, "not_allowed");
+  // "Take out of heading" from one playbook leaves the document in the other (review fix: heading_id)
+  const out = (await call("POST", "/library/headings/take-out", ed.token, { org_id: org, playbooks: [wf], heading_id: h2 })).body;
+  assertEquals([out.ok, out.taken_out], [true, 1], JSON.stringify(out));
+  assertEquals([out.headings.find((x: any) => x.id === h1).items, out.headings.find((x: any) => x.id === h2).items], [[sop, wf], [sop]], "out of the second playbook only");
+  assertEquals((await call("POST", "/library/headings/take-out", ed.token, { org_id: org, playbooks: [wf], heading_id: "nope" })).status, 400, "heading_id is an id");
+  const back = (await call("POST", "/library/headings/items", ed.token, { org_id: org, id: h2, items: [wf, sop], expected: out.headings.find((x: any) => x.id === h2).updated_at })).body;
+  assertEquals(back.ok, true, JSON.stringify(back));
 });
 
 Deno.test("switch on: Move into a playbook copies a judgment document once", async () => {
@@ -313,6 +326,31 @@ Deno.test("switch on: Dela AI down or a junk answer keeps the checklist, invents
   const noAi = await draft(own, "gd-noai", { use_ai: false });
   assertEquals([noAi.ok, noAi.checklist?.auto_attached, noAi.milestones_error_code], [true, true, "no_ai"], JSON.stringify(noAi));
   assertEquals(gigCalls(), n0, "no Dela AI call without Dela AI");
+});
+
+Deno.test("switch on: a checklist that does not come along after all leaves no milestones from it (review fix)", async () => {
+  // The checklist is archived while Dela AI drafts: the preview said it comes along, the gig is made without it
+  const was = (await one("select status from playbooks where id = $1", [ck])).status;
+  gigMode = "ok";
+  onGigAi = () => pool.query("update playbooks set status = 'archived' where id = $1", [ck]);
+  try {
+    const g = await draft(own, "gd-race");
+    assertEquals(g.ok, true, JSON.stringify(g));
+    assertEquals(g.milestones_error_code, "not_attached", JSON.stringify(g));
+    assert(typeof g.milestones_error === "string" && g.milestones_error.length > 20 && !g.milestones_error.includes("—"));
+    assert(!("checklist" in g) && !g.milestones_from_checklist && !("milestones" in g), JSON.stringify(g));
+    assertEquals((await one("select count(*)::int n from gig_checklists where gig_id = $1", [g.id])).n, 0, "no checklist attached");
+    assertEquals((await one("select milestones from gigs where id = $1", [g.id])).milestones, [], "the gig keeps no milestone from the checklist it does not have");
+    // With suggested milestones asked for, the gig keeps the suggestions instead
+    await pool.query("update playbooks set status = $1 where id = $2", [was, ck]);
+    const s2 = await draft(own, "gd-race2", { suggest_milestones: true });
+    assertEquals(s2.milestones_error_code, "not_attached", JSON.stringify(s2));
+    const kept = (await one("select milestones from gigs where id = $1", [s2.id])).milestones.map((m: any) => m.title);
+    assertEquals(kept, (s2.milestone_ideas ?? []).map((m: any) => m.title), "the suggested milestones, not the checklist's");
+  } finally {
+    onGigAi = null;
+    await pool.query("update playbooks set status = $1 where id = $2", [was, ck]);
+  }
 });
 
 Deno.test("switch on: Team work starts the checklist run at once", async () => {

@@ -116,7 +116,8 @@ begin
     perform t_ok(r->>'reason' = 'guidance_too_long' and r->>'field' = 'principles' and (r->>'max')::int = v_max, 'a box longer than the setting is refused: ' || r::text);
     perform t_ok(dela_lib_container_save(ed, 'attorney', org, h1, 'New client intake', '', null, '{"secret":"x"}', null, t1, null)->>'reason' = 'bad_request', 'an unknown box is refused');
     perform t_ok(dela_lib_container_save(ed, 'attorney', org, h1, 'New client intake', '', null, '{"principles":5}', null, t1, null)->>'reason' = 'bad_request', 'a box is text');
-    perform t_ok(dela_lib_container_save(ed, 'attorney', org, h1, 'New client intake', '', null, null, repeat('r', 61), t1, null)->>'reason' = 'owner_role_too_long', 'an owner role of at most 60');
+    perform t_ok(dela_lib_container_save(ed, 'attorney', org, h1, 'New client intake', '', null, null, repeat('r', dela_lib_owner_role_max() + 1), t1, null)->>'reason' = 'owner_role_too_long',
+      'an owner role of at most the setting');
     r := dela_lib_container_save(ed, 'attorney', org, h1, 'New client intake', 'From inquiry to open matter', null,
       '{"principles":"  Answer every inquiry the same day  ","hard_limits":"No advice before the conflict check"}', 'Intake Manager', t1, null);
     perform t_ok((r->>'changed')::boolean and r->'heading'->'guidance'->>'principles' = 'Answer every inquiry the same day' and r->'heading'->>'owner_role' = 'Intake Manager',
@@ -272,7 +273,7 @@ begin
     perform t_ok(not (r ? 'run_id') and not exists (select 1 from checklist_runs where assignment_id = a2), 'switch off: the assign answer is as before and no run starts');
     perform t_ok(dela_pc_always_preview(own, 'attorney', sop) is null, 'switch off: no preview');
     perform t_ok(not (dela_ck_link_get(vw, 'attorney', sop) ? 'always_use') and not (dela_ck_link_get(vw, 'attorney', sop)->'approved' ? 'always_use'), 'switch off: the link answer is as before');
-    perform t_ok(dela_ck_link(ed, 'attorney', wf, 'remove', null, null)->>'reason' = 'sop_only', 'switch off: a Workflow''s link is not changed from here');
+    perform t_ok(dela_ck_link(ed, 'attorney', wf, 'set', ck2, null)->>'reason' = 'sop_only', 'switch off: a Workflow''s link is not changed from here');
     perform t_ok(not exists (select 1 from jsonb_array_elements(dela_ck_sops_linking(ed, 'attorney', ck)) x where x->>'id' = wf::text or x ? 'doc_type'), 'switch off: SOPs only, as before');
 
     raise exception using errcode = 'PC001', message = 'roll back';
@@ -281,5 +282,191 @@ begin
   perform t_ok((select state from feature_switches where key = 'playbook_container') = 'off', 'the switch is as it was found');
   perform t_ok(not exists (select 1 from people where bd_member_id between 1280901 and 1280905), 'nothing left behind');
 end $$;
+
+-- ---------- Fixes from the step 131 review ----------
+-- A firm with an owner (Library administrator) and an editor, the switches the Library needs, and the playbook
+-- container switch left as each block sets it. Each block is rolled back.
+create or replace function t_pcfirm(p_bd int) returns uuid[] language plpgsql as $$
+declare own uuid; ed uuid; org uuid;
+begin
+  update feature_switches set state = 'everyone' where key in ('playbook_library', 'library_areas', 'library_headings', 'library_checklists', 'team_assignments', 'flex_gigs');
+  insert into people (bd_member_id, display_name) values (p_bd, 'Rae Admin') returning id into own;
+  insert into people (bd_member_id, display_name) values (p_bd + 1, 'Rex Editor') returning id into ed;
+  perform dela_ensure_side(own, 'attorney', 'att_pro', 'staff_grant');
+  perform dela_ensure_side(ed, 'attorney', 'att_pro', 'staff_grant');
+  org := dela_side_org(own, 'attorney');
+  insert into org_members (org_id, person_id, member_role) values (org, ed, 'member') on conflict do nothing;
+  insert into library_roles (org_id, person_id, role, added_by) values (org, ed, 'editor', own);
+  return array[own, ed, org];
+end $$;
+
+-- Review 1 and 4: a Workflow linked while the switch was on, once it is off. Its link neither stops nor rides on its
+-- approval and "Remove" still clears it; an editor with the switch off who changes the checklist does not carry
+-- "Always use" over unseen. SOPs as before.
+do $$
+declare f uuid[]; own uuid; ed uuid; org uuid; ck uuid; ckd uuid; ck2 uuid; wf2 uuid; wf3 uuid; sop2 uuid; sop5 uuid; sop6 uuid; r jsonb;
+begin
+  begin
+    f := t_pcfirm(1280911); own := f[1]; ed := f[2]; org := f[3];
+    ck := t_pcdoc(org, own, 'checklist', 'Intake list', '{"items":[{"id":"i1","text":"Create the matter record","required":true,"role":""}]}');
+    ck2 := t_pcdoc(org, own, 'checklist', 'Second list', '{"items":[{"id":"s1","text":"Second item","required":true,"role":""}]}');
+    ckd := t_pcdoc(org, own, 'checklist', 'Draft list', '{"items":[{"id":"d1","text":"Draft item","required":true,"role":""}]}');
+    perform dela_pb_status(own, ck, 'approve');
+    perform dela_pb_status(own, ck2, 'approve');
+    update feature_switches set state = 'everyone' where key = 'playbook_container';
+    wf2 := t_pcdoc(org, own, 'workflow', 'Workflow waiting on a draft list', '{}');
+    wf3 := t_pcdoc(org, own, 'workflow', 'Workflow with an approved list', '{}');
+    sop2 := t_pcdoc(org, own, 'sop', 'SOP waiting on a draft list', '{"steps":[]}');
+    sop5 := t_pcdoc(org, own, 'sop', 'SOP always used', '{"steps":[]}');
+    sop6 := t_pcdoc(org, own, 'sop', 'SOP always used, switch on', '{"steps":[]}');
+    perform t_ok((dela_ck_link(ed, 'attorney', wf2, 'set', ckd, false)->>'ok')::boolean and (dela_ck_link(ed, 'attorney', wf3, 'set', ck, true)->>'ok')::boolean
+      and (dela_ck_link(ed, 'attorney', sop2, 'set', ckd, false)->>'ok')::boolean, 'links made while the switch is on');
+    perform t_ok((dela_ck_link(ed, 'attorney', sop5, 'set', ck, false)->>'ok')::boolean and (dela_ck_link(ed, 'attorney', sop5, 'always', null, true)->>'changed')::boolean
+      and (dela_ck_link(ed, 'attorney', sop6, 'set', ck, false)->>'ok')::boolean and (dela_ck_link(ed, 'attorney', sop6, 'always', null, true)->>'changed')::boolean, 'two SOPs always use it');
+    -- With the switch on a Workflow waits for its checklist, as an SOP does
+    perform t_ok(dela_pb_status(own, wf2, 'approve')->>'reason' = 'checklist_not_approved', 'switch on: a Workflow waits for its draft checklist');
+    -- With the switch on, a changed checklist keeps "Always use" (the editor sees the tick)
+    perform t_ok((dela_ck_link(ed, 'attorney', sop6, 'set', ck2, null)->>'changed')::boolean, 'switch on: the checklist changed');
+    perform t_ok((select always_use and checklist_id = ck2 from playbook_checklist_links where sop_id = sop6 and removed_at is null), 'switch on: "Always use" goes with the new checklist');
+
+    update feature_switches set state = 'off' where key = 'playbook_container';
+    r := dela_pb_status(own, wf2, 'approve');
+    perform t_ok((r->>'ok')::boolean, 'switch off: a Workflow linked while it was on is approved as before step 131: ' || r::text);
+    r := dela_pb_status(own, wf3, 'approve');
+    perform t_ok((r->>'ok')::boolean and not exists (select 1 from playbook_checklist_link_approvals where sop_id in (wf2, wf3)),
+      'switch off: its link is not recorded with the approval: ' || r::text);
+    perform t_ok(dela_pb_status(own, sop2, 'approve')->>'reason' = 'checklist_not_approved', 'switch off: an SOP still waits for its draft checklist (step 109c)');
+    r := dela_ck_link(ed, 'attorney', wf2, 'remove', null, null);
+    perform t_ok((r->>'ok')::boolean and (r->>'changed')::boolean and not exists (select 1 from playbook_checklist_links where sop_id = wf2 and removed_at is null),
+      'switch off: Remove clears a Workflow''s link: ' || r::text);
+    perform t_ok(dela_ck_link(ed, 'attorney', wf2, 'remove', null, null)->>'reason' = 'sop_only', 'switch off: a Workflow without a link answers as before');
+    perform t_ok(dela_ck_link(ed, 'attorney', wf3, 'required', null, false)->>'reason' = 'sop_only', 'switch off: nothing else changes a Workflow''s link');
+    r := dela_ck_link(ed, 'attorney', sop5, 'set', ck2, null);
+    perform t_ok((r->>'changed')::boolean and not (select always_use from playbook_checklist_links where sop_id = sop5 and removed_at is null),
+      'switch off: a changed checklist starts without "Always use": ' || r::text);
+    raise exception using errcode = 'PC001', message = 'roll back';
+  exception when sqlstate 'PC001' then null;
+  end;
+end $$;
+
+-- Review 2: a checklist whose items are all "Attorney only" is never always used, and a newer version taken in after
+-- the tick is not attached to a gig (it could never be posted)
+do $$
+declare f uuid[]; own uuid; ed uuid; org uuid; cka uuid; ckb uuid; sopa uuid; sopb uuid; g uuid; r jsonb;
+begin
+  begin
+    f := t_pcfirm(1280913); own := f[1]; ed := f[2]; org := f[3];
+    update feature_switches set state = 'everyone' where key = 'playbook_container';
+    cka := t_pcdoc(org, own, 'checklist', 'Attorney list', '{"items":[{"id":"a1","text":"Sign the engagement","required":true,"role":"attorney_only"}]}');
+    ckb := t_pcdoc(org, own, 'checklist', 'Mixed list', '{"items":[{"id":"b1","text":"Create the matter record","required":true,"role":""},{"id":"b2","text":"Sign","required":true,"role":"attorney_only"}]}');
+    perform dela_pb_status(own, cka, 'approve');
+    perform dela_pb_status(own, ckb, 'approve');
+    sopa := t_pcdoc(org, own, 'sop', 'SOP with the attorney list', '{"steps":[]}');
+    sopb := t_pcdoc(org, own, 'sop', 'SOP with the mixed list', '{"steps":[]}');
+    perform dela_ck_link(ed, 'attorney', sopa, 'set', cka, false);
+    r := dela_ck_link(ed, 'attorney', sopa, 'always', null, true);
+    perform t_ok(r->>'reason' = 'no_freelancer_items' and not (select always_use from playbook_checklist_links where sopa = sop_id and removed_at is null),
+      'a checklist with nothing for the freelancer is not always used: ' || r::text);
+    perform t_ok((dela_ck_link(ed, 'attorney', sopb, 'set', ckb, false)->>'ok')::boolean and (dela_ck_link(ed, 'attorney', sopb, 'always', null, true)->>'changed')::boolean,
+      'one with an item for the freelancer is');
+    -- After the tick the checklist gets a version where everything stays with the firm, and the SOP takes it in
+    insert into playbook_versions (playbook_id, version, body, created_by)
+    values (ckb, 2, '{"schema":2,"type":"checklist","title":"Mixed list","items":[{"id":"b2","text":"Sign","required":true,"role":"attorney_only"}]}', own);
+    update playbooks set current_version = 2, status = 'draft' where id = ckb;
+    perform t_ok((dela_pb_status(own, ckb, 'approve')->>'ok')::boolean, 'the checklist''s second version is approved');
+    perform t_ok((select approved_version from playbooks where id = ckb) = 2, 'it is version 2');
+    perform t_ok((dela_ck_link(ed, 'attorney', sopb, 'newer', null, null)->>'changed')::boolean, 'the SOP takes the newer version');
+    perform t_ok((dela_pb_status(own, sopb, 'approve')->>'ok')::boolean, 'the SOP is approved');
+    perform t_ok((dela_ck_link_for(sopb, 1)).always_use and (dela_ck_link_for(sopb, 1)).checklist_version = 2, 'always using version 2');
+    r := dela_gig_create(own, jsonb_build_object('playbook_id', sopb, 'request_id', 'pcr-g1', 'public', '{"title":"Intake help"}'));
+    g := (r->>'id')::uuid;
+    perform t_ok(g is not null and not exists (select 1 from gig_checklists where gig_id = g), 'no checklist with nothing for the freelancer is attached by itself: ' || r::text);
+    perform t_ok(dela_pc_always_preview(own, 'attorney', sopb) is null, 'and the gig draft is not told one comes along');
+    raise exception using errcode = 'PC001', message = 'roll back';
+  exception when sqlstate 'PC001' then null;
+  end;
+end $$;
+
+-- Review 3: with the switch on, "Take out of heading" from one playbook leaves the document in its other playbooks
+do $$
+declare f uuid[]; own uuid; ed uuid; org uuid; h1 uuid; h2 uuid; p1 uuid; p2 uuid; p3 uuid; pt uuid; t2 timestamptz; r jsonb;
+begin
+  begin
+    f := t_pcfirm(1280915); own := f[1]; ed := f[2]; org := f[3];
+    update feature_switches set state = 'everyone' where key = 'playbook_container';
+    p1 := t_pcdoc(org, own, 'policy', 'Policy one', '{}');
+    p2 := t_pcdoc(org, own, 'sop', 'SOP two', '{}');
+    p3 := t_pcdoc(org, own, 'sop', 'SOP three', '{}');
+    pt := t_pcdoc(org, own, 'sop', 'SOP in the Trash', '{}');
+    h1 := (dela_lib_heading_save(own, 'attorney', org, null, 'First playbook', '', null, null, 'pcr-h1')->>'id')::uuid;
+    h2 := (dela_lib_heading_save(own, 'attorney', org, null, 'Second playbook', '', null, null, 'pcr-h2')->>'id')::uuid;
+    perform t_ok((dela_lib_heading_items_set(own, 'attorney', org, h1, array[p1, p2, p3, pt], (select updated_at from library_headings where id = h1))->>'ok')::boolean
+      and (dela_lib_heading_items_set(own, 'attorney', org, h2, array[p2, p3], (select updated_at from library_headings where id = h2))->>'ok')::boolean, 'two playbooks share two documents');
+    update playbooks set status = 'trash' where id = pt;
+    t2 := (select updated_at from library_headings where id = h2);
+    r := dela_lib_heading_take_out(ed, 'attorney', org, array[p2, pt], h1);
+    perform t_ok((r->>'taken_out')::int = 1, 'one document taken out of the first playbook (the trashed one stays for an editor): ' || r::text);
+    perform t_ok((select array_agg(playbook_id order by position) from library_heading_items where heading_id = h1) = array[p1, p3, pt]
+      and (select array_agg(position order by position) from library_heading_items where heading_id = h1) = array[1, 2, 3], 'the first playbook is numbered again');
+    perform t_ok((select array_agg(playbook_id order by position) from library_heading_items where heading_id = h2) = array[p2, p3]
+      and (select updated_at from library_headings where id = h2) = t2, 'the second playbook keeps it and is not touched');
+    perform t_ok((select count(*) from audit_log where action = 'library_heading_steps_taken_out' and object_id = h1::text) = 1
+      and not exists (select 1 from audit_log where action = 'library_heading_steps_taken_out' and object_id = h2::text), 'one audit line, for the first playbook');
+    perform t_ok(dela_lib_heading_take_out(ed, 'attorney', org, array[p3], gen_random_uuid())->>'reason' = 'not_found', 'an unknown playbook is refused');
+    perform t_ok(dela_lib_heading_take_out(own, 'attorney', org, array[pt], h1)->>'taken_out' = '1', 'the Library administrator takes the trashed one out');
+    -- Without a playbook named: out of every playbook, as before (the old call with four arguments)
+    r := dela_lib_heading_take_out(ed, 'attorney', org, array[p3]);
+    perform t_ok((r->>'taken_out')::int = 2 and not exists (select 1 from library_heading_items where playbook_id = p3), 'without heading_id: out of every playbook: ' || r::text);
+    -- Switch off: the heading named is ignored, as before step 131 (out of every heading)
+    update feature_switches set state = 'off' where key = 'playbook_container';
+    perform t_ok((dela_lib_heading_items_set(own, 'attorney', org, h1, array[p1, p3], (select updated_at from library_headings where id = h1))->>'ok')::boolean, 'switch off: p3 back under one heading');
+    insert into library_heading_items (heading_id, playbook_id, position, added_by) values (h2, p1, 2, own);
+    r := dela_lib_heading_take_out(ed, 'attorney', org, array[p1], h2);
+    perform t_ok((r->>'taken_out')::int = 2 and not exists (select 1 from library_heading_items where playbook_id = p1), 'switch off: out of every heading, as before: ' || r::text);
+    perform t_ok(not has_function_privilege('anon', 'dela_lib_heading_take_out(uuid,text,uuid,uuid[],uuid)', 'execute')
+      and has_function_privilege('service_role', 'dela_lib_heading_take_out(uuid,text,uuid,uuid[],uuid)', 'execute')
+      and exists (select 1 from pg_proc p, unnest(p.proconfig) c where p.oid = 'dela_lib_heading_take_out(uuid,text,uuid,uuid[],uuid)'::regprocedure and c like 'search_path=%')
+      and (select count(*) from pg_proc where proname = 'dela_lib_heading_take_out') = 1, 'one function, for the server only, with its search path');
+    raise exception using errcode = 'PC001', message = 'roll back';
+  exception when sqlstate 'PC001' then null;
+  end;
+end $$;
+
+-- Review 6: the longest owner role is a setting (refused plainly without it), and a request id used for another
+-- judgment document is refused
+do $$
+declare f uuid[]; own uuid; ed uuid; org uuid; h uuid; pj1 uuid; pj2 uuid; r jsonb;
+begin
+  begin
+    f := t_pcfirm(1280917); own := f[1]; ed := f[2]; org := f[3];
+    update feature_switches set state = 'everyone' where key = 'playbook_container';
+    perform t_ok(dela_lib_owner_role_max() = 60 and (select status from settings where key = 'library.owner_role_max_chars') = 'O', 'the owner role limit is a setting, proposed');
+    h := (dela_lib_container_save(own, 'attorney', org, null, 'Intake', '', null, null, null, null, 'pcr-o1')->>'id')::uuid;
+    update settings set value = '80' where key = 'library.owner_role_max_chars';
+    r := dela_lib_container_save(own, 'attorney', org, h, 'Intake', '', null, null, repeat('r', 70), (select updated_at from library_headings where id = h), null);
+    perform t_ok((r->>'changed')::boolean and length((select owner_role from library_headings where id = h)) = 70, 'a longer setting allows a longer owner role: ' || r::text);
+    update settings set value = '10' where key = 'library.owner_role_max_chars';
+    r := dela_lib_container_save(own, 'attorney', org, h, 'Intake', '', null, null, repeat('r', 11), (select updated_at from library_headings where id = h), null);
+    perform t_ok(r->>'reason' = 'owner_role_too_long' and (r->>'max')::int = 10, 'the setting is the limit: ' || r::text);
+    delete from settings where key = 'library.owner_role_max_chars';
+    r := dela_lib_container_save(own, 'attorney', org, h, 'Intake', '', null, null, 'Paralegal', (select updated_at from library_headings where id = h), null);
+    perform t_ok(r->>'reason' = 'settings_missing' and r->>'setting' = 'library.owner_role_max_chars', 'without the setting nothing is saved: ' || r::text);
+    perform t_ok((dela_lib_container_save(own, 'attorney', org, h, 'Intake renamed', '', null, null, null, (select updated_at from library_headings where id = h), null)->>'changed')::boolean,
+      'a save that leaves the owner role alone still works');
+    pj1 := t_pcdoc(org, own, 'playbook', 'First judgment', '{"principles":["Listen first"]}');
+    pj2 := t_pcdoc(org, own, 'playbook', 'Second judgment', '{"principles":["Write it down"]}');
+    perform t_ok((dela_lib_heading_guidance_from(ed, 'attorney', org, h, pj1, 'pcr-gf')->>'changed')::boolean, 'the first document moved in');
+    r := dela_lib_heading_guidance_from(ed, 'attorney', org, h, pj2, 'pcr-gf');
+    perform t_ok(r->>'reason' = 'request_reused' and position('Write it down' in (select guidance->>'principles' from library_headings where id = h)) = 0,
+      'the same request id for another document is refused, nothing added: ' || r::text);
+    r := dela_lib_heading_guidance_from(ed, 'attorney', org, h, pj1, 'pcr-gf');
+    perform t_ok((r->>'ok')::boolean and not (r->>'changed')::boolean, 'the same request for the same document answers as before');
+    raise exception using errcode = 'PC001', message = 'roll back';
+  exception when sqlstate 'PC001' then null;
+  end;
+  perform t_ok((select state from feature_switches where key = 'playbook_container') = 'off', 'the switch is as it was found');
+  perform t_ok(not exists (select 1 from people where bd_member_id between 1280911 and 1280918), 'nothing left behind');
+end $$;
+drop function t_pcfirm(int);
 drop function t_pcdoc(uuid, uuid, text, text, jsonb);
 select 'playbook container tests passed' as result;
