@@ -220,6 +220,28 @@ const SOP = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: "
     ok(f.triggers.length === 1 && f.addTrigger && !(await inShadow(p, (r) => !!r.querySelector("#dp-triggers .tg-full"))), "with one removed, \"+ Add a trigger\" is back");
     await sql(`update settings set value = '${tgMaxBefore}'::jsonb where key = 'documents.triggers.max'; select 1`); tgMaxBefore = null;
 
+    // ---------- A trigger whose step was taken out of the other document ----------
+    const lostBody = WF(A.title, { start_point: "", triggers: [{ id: "g1", kind: "document", doc: C.id, step: "s-gone", title: C.title, code: C.code, step_no: 9, step_text: "A step that was removed." }] });
+    const lv = (await saved(A.id)).version + 1;
+    await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${A.id}', ${lv}, '${JSON.stringify(lostBody).replace(/'/g, "''")}', '${me.att}'); update playbooks set current_version = ${lv} where id = '${A.id}'; select 1`);
+    await reopen(A);
+    await p.waitForTimeout(800);
+    f = await flow(p);
+    const lost = await inShadow(p, (r) => { const c = r.querySelector("#dp-triggers .tg-card[data-kind=document]"); return c ? { bad: c.classList.contains("bad"), warn: (c.querySelector(".tg-warn") || {}).textContent || "", pick: c.querySelector("select") ? c.querySelector("select").selectedOptions[0].textContent : "" } : null; });
+    ok(lost && lost.bad && lost.warn === "This step no longer exists. Pick another." && lost.pick === "Pick another step" && f.triggers[0].text.startsWith("When a step of " + C.title), "a trigger whose step was removed says so and asks for another: " + JSON.stringify(lost) + " " + f.triggers[0].text);
+
+    // ---------- "Create" from the next-document search ----------
+    const newTitle = "Fee schedule " + tag;
+    await btn(p, "+ Add the next document").click();
+    await dela(p).locator(".dk .dk-in").waitFor();
+    op = await search(p, newTitle, (o) => o.some((x) => x.text === "Create \"" + newTitle + "\" as a new draft"));
+    ok(op.some((x) => x.text === "Create \"" + newTitle + "\" as a new draft"), "a title not in the Library offers to create it: " + JSON.stringify(op));
+    await dela(p).locator(".dk .dk-new").evaluate((el) => el.click());
+    await waitFor(p, "Draft created and linked. Open it to fill it in.");
+    const drafted = (await sql(`select id, status from playbooks where title = '${newTitle.replace(/'/g, "''")}'`))[0];
+    f = await flow(p);
+    ok(drafted && f.next.some((x) => x.doc === drafted.id && x.text.includes(newTitle)), "the new draft is drafted and listed under \"Next after this is done\": " + JSON.stringify(f.next));
+
     // ---------- The reading view ----------
     await sql(`update playbooks set status = 'archived' where id = '${D.id}'; select 1`);
     await sql(`update playbooks set status = 'archived' where id = '${A.id}'; select 1`);

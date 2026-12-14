@@ -16,7 +16,7 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 
 ## Newest (2026-12-14): step 126d, the trigger limit on the page, BUILT, waiting for Stacey's release approval
 - Bug: the page let you add more triggers than documents.triggers.max (20) and the save silently kept only the first 20. Now the api sends max_triggers with the document (pbGet) and the page shows "This workflow has the most triggers it can have (20). Remove one to add another." in place of "+ Add a trigger".
-- Browser checks added to tests/pw/workflow-links-test.js (32 checks): the limit (fails before the fix), and an archived next document reading "No longer available" with no link. Still to add: a removed stage in a trigger and "Create" from the next-document search.
+- Browser checks added to tests/pw/workflow-links-test.js (32 checks): the limit (fails before the fix), and an archived next document reading "No longer available" with no link. Also added: a trigger whose step was removed ("This step no longer exists. Pick another.") and "Create" from the next-document search (35 checks in all).
 - Release needs code plus an api deploy (no migration). The api deploy waits for Stacey's word.
 
 ## Newest (2026-12-14): step 126c DROPPED by Stacey, never released (see STATUS.md)
@@ -26,7 +26,7 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 ## Newest (2026-12-14): step 126, Workflow links, LIVE (code 70dad75c, api 244, release record 34; switch workflow_links "staff")
 - Built and released from claude/zen-knuth-1afyny: "Starts when" (triggers, including another document being finished), "Finished when", "Next after this is done", the line with arrows, links on both documents, exports. Contains steps 125 and 112b.
 - Testing: Stacey's check file docs/tests/step-126-workflow-links-chatgpt-prompt.md (owner login, CLS-01 to CLS-03). Then she sets workflow_links to "everyone" in the admin area (PLANS AND SETTINGS, Switches).
-- Before "everyone" (AI review 83): the hidden-title change was dropped (126c). The trigger limit is 126d. Browser tests still to add: a removed stage and "Create" from the next search.
+- Before "everyone" (AI review 83): the hidden-title change was dropped (126c). The trigger limit is 126d. The browser tests for a removed stage and "Create" from the next search are in (126d).
 - Needs real use: PILOT_CHECKS 126-1 to 126-4.
 
 ## Newest (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
