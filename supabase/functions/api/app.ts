@@ -393,6 +393,9 @@ async function me(ctx: Ctx) {
   const toolReading = s.side === "attorney" ? await readingOn(ctx, s.person_id) : false;
   // Step 101: a trial that came with claiming a listing, so Home and Subscription can say when it ends
   const claimTrial = s.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: s.person_id, p_side: s.side }).catch(() => null) : null;
+  // Step 126: the page shows the swimlane editor by switches.swimlane_editor; at "staff" it reaches the test accounts too
+  const sw = m?.switches as Record<string, boolean> | undefined;
+  if (s.side && sw && !sw.swimlane_editor && await swimOn(ctx, s)) sw.swimlane_editor = true;
   return json(ctx, { me: { ...m, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
@@ -3643,7 +3646,8 @@ async function swimSettings(ctx: Ctx) {
   for (const [k, key, dflt] of SWIM_LIMIT_KEYS) limits[k] = await num(key, dflt, false);
   return { credits: { create: await num("ai.credits.swimlane_create", "2", true), change: await num("ai.credits.swimlane_change", "1", true) }, limits };
 }
-const swimOn = async (ctx: Ctx, s: Session) => await rpc<boolean>(ctx, "dela_switch_on", { p_key: "swimlane_editor", p_person: s.person_id }).catch(() => false) === true;
+// Who the editor reaches: the switch, and while it is at "staff" the listed test accounts too (dela_swimlane_on, 0392)
+const swimOn = async (ctx: Ctx, s: Session) => await rpc<boolean>(ctx, "dela_swimlane_on", { p_person: s.person_id }).catch(() => false) === true;
 // A member's save of a Workflow (POST /playbooks/save and /playbooks/working), for its chart. Fixes from the AI review of
 // step 126: a body with no "swimlane" key (an older page, a rollback) keeps the chart the document has, and null removes
 // it (the page's Delete); a new or changed chart is kept only when swimlane_editor reaches the person saving (else the
