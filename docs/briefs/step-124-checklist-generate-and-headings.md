@@ -69,7 +69,7 @@ An attorney who just wrote an SOP has already said what the work is. Typing it a
 12. The button's words? Answer: "✦ Generate with Dela AI", the product's name since step 120.
 
 ## Going back
-Additive. Turn the switch checklist_generate off first. Older code ignores headings. Migration 0640 only adds a field to what two functions read.
+Additive. Turn the switch checklist_generate off first. Older code ignores headings. Migration 0640 only adds a field to what two functions read. One thing to know (AI review, issue 93): while older code is in use, a member who edits and saves a checklist that has headings saves it as a flat list, so that newest version loses its headings (earlier versions keep them). After going back, tell members not to edit checklists with headings until the new version returns.
 
 ## Success looks like
 Attorney (owner login, Attorney workspace):
