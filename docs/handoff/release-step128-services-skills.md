@@ -111,7 +111,7 @@ None.
 None.
 
 ## 7. Annotated screenshots
-None in this version. Pictures for "Choose your main category, specialties and tasks" will be taken with tools/help_shots.mjs once the switch is on for everyone. Two screenshots of the layout are in the project for reference only, not for the Help Center: docs/images/step-128/services-skills-folded.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/sleepy-mayer-rfbgji/docs/images/step-128/services-skills-folded.png) and docs/images/step-128/services-skills-one-open.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/sleepy-mayer-rfbgji/docs/images/step-128/services-skills-one-open.png).
+None in this version. Pictures for "Choose your main category, specialties and tasks" will be taken with tools/help_shots.mjs once the switch is on for everyone.
 
 How to add them in HelpCrunch: follow exports/helpcrunch/HOW-TO-IMPORT.md.
 
