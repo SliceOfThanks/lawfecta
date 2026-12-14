@@ -140,6 +140,8 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
 
     // ---------- The keyboard path: the handle opens the move choices ----------
     await btn(p, "Done selecting").click();
+    // The list redraws without checkboxes; wait for it, so the key goes to the new handle (it failed once in 4 runs)
+    await until(async () => await dela(p).locator(".lib2-cb").count() === 0);
     await $(p, `.lib2-grip[data-id="${conflict}"]`).focus();
     await p.keyboard.press("Enter");
     await waitSel(p, `#lib2-move-${conflict}`);
