@@ -7,8 +7,9 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-## Step 126d, 2026-12-14: fix, the sign-in answer carries the swimlane rule for the test accounts (first called 126c; renamed because the Workflow linking chat's dropped fix was also "126c"). Built on the live step 124 (dd033c47). Waiting for GitHub Tests and Stacey's Go (release train: step 124, then 126d, then the AI models chat)
+## Step 126d, 2026-12-14: fix, the sign-in answer carries the swimlane rule for the test accounts (first called 126c; renamed because the Workflow linking chat's dropped fix was also "126c"). LIVE on www.lawfecta.co since 2026-12-14 23:09 UTC on Stacey's go: code 3b87c3db (built directly on step 124, dd033c47), api 249, release record 41, sealed 23:10, health 200. Next in the release train: the AI models chat
 - Why: Stacey's second Claude check (release record 36, test attorney) failed at step 6: the old picture-only section showed. The page reads its switches from the sign-in answer (POST /bootstrap, boot.me), and step 126b had added the test-account rule only to GET /me.
+- Checked after the release: dela_swimlane_on is true for the test attorney and false for an ordinary member; the function logs show no errors. GitHub Tests run 49399877866 passed; AI review issue 105 has no Must fix (four test suggestions are in PLAN.md).
 - What changed: app.ts has one helper, swimFlag, used by both the sign-in answer and /me. No migration. swimlane_test.ts signs in through /bootstrap and checks the flag (it failed before the fix).
 - The check file now reuses the leftover draft "TEST 126 Intake to signed engagement" (INT-05) if it is there, asks the test attorney to sign out and in again, and says Stacey allows deleting that one draft.
 

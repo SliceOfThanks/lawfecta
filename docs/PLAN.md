@@ -28,7 +28,9 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 - Her second run (2026-12-14, test attorney) failed at step 6: the sign-in answer did not carry the test-account rule. Fixed in step 126d (first called 126c); the check runs again.
 - Later fixes seen in the second run: the heading "Stages, handoffs, target times and linked SOPs" overlaps "Ask Dela AI" at 1400 px wide; the address bar keeps the Library link while a document is open.
 - Later fix (seen in that run): the Library shows "3 of 3" but still opens the draft form and lets the member submit, then shows the limit. It should say so before the form.
-- Needs real use: PILOT_CHECKS 126-1 to 126-6 (the real AI's chart and chat changes, PDF and Word exports, the PNG, own-key charges).
+- Step 126d is LIVE (code 3b87c3db, api 249, release record 41). Stacey runs the check again as the test attorney, after signing out and in.
+- Later (AI review issue 105, tests only, none blocks): sign in through /bootstrap with the switch "off" and check the editor stays off; in the viewer's sign-in check, assert the person id and switches.swimlane_editor === false; a save after access ends mid-session should get a clear refusal, not a quiet save that drops the chart; sign-in still answers when dela_swimlane_on fails.
+- Needs real use: PILOT_CHECKS 126-1 to 126-7 (the real AI's chart and chat changes, PDF and Word exports, the PNG, own-key charges, the test accounts at sign-in).
 - Next: Stacey's check results; then open swimlane_editor to members when she says; later, pin the lane column on narrow screens.
 
 ## Newest (2026-12-14): step 125 is LIVE (code 23ec8a53 with step 112b, api 242, release record 32; doc_chat_pictures on for everyone)
