@@ -1013,6 +1013,87 @@ Deno.test("step 117: a freelancer's categories match between the form and the pu
   }
 });
 
+// Step 128 (AI review 94): the main category on the two-way path, and nothing of it with the switch skills_layout off
+Deno.test("step 128: the main category follows the public page both ways, only with the switch on", async () => {
+  const was = (await pool.query("select key, state from feature_switches where key in ('bd_profile_sync', 'profile_two_way', 'skills_layout')")).rows;
+  const matchWas = (await pool.query("select value from settings where key = 'bd.categories_match'")).rows[0]?.value;
+  await pool.query("update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_two_way', 'skills_layout')");
+  const made = (await pool.query("insert into bd_categories (key, kind, bd_id, top_key, parent_key, name, slug, sort, active) values ('p910', 'top', 910, 'p910', null, 'Paralegal Services', 'paralegal-services-128', 1, true), ('s9101', 'sub', 9101, 'p910', null, 'Family Law', 'family-law-128', 1, true), ('p911', 'top', 911, 'p911', null, 'Virtual Assistant', 'virtual-assistant-128', 2, true), ('s9111', 'sub', 9111, 'p911', null, 'Inbox Management', 'inbox-128', 1, true) on conflict (key) do nothing returning key")).rows.map((r: { key: string }) => r.key);
+  await pool.query("update settings set value = 'true' where key = 'bd.categories_match'");
+  bdMode = "ok"; bdKeeps = true;
+  for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+  const sentOf = async () => { bdCalls.length = 0; await worker(1); const put = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update")); assert(put, "the save is sent"); return new URLSearchParams(put.body); };
+  try {
+    // Never matched, nothing chosen in DELA: the form opens with the page's profession as the main category
+    await pool.query("update member_profiles set body = (body - 'categories') - 'category_top', bd_snapshot = null, bd_state = 'none' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    bdEdits.profession_id = "910"; bdEdits.services = "9101";
+    let cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.category_top, cur.body.categories], ["p910", ["s9101"]]);
+    assert(!cur.listing_pulled.includes("Main category"), "filled in quietly: nobody changed the website: " + String(cur.listing_pulled));
+    // A main category chosen in DELA goes to the page as its profession, with the picks as they are
+    let r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, category_top: "p911" }, version: cur.version })).body;
+    assertEquals(r.ok, true, JSON.stringify(r));
+    let sent = await sentOf();
+    assertEquals([sent.get("profession_id"), sent.get("services")], ["911", "9101"], "the main category is the page's profession");
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.category_top, cur.listing_pulled], ["p911", []], "nothing changed, nothing taken");
+    // The profession is changed on the public page: the form's main category follows it
+    bdEdits.profession_id = "910";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.category_top, cur.listing_pulled], ["p910", ["Main category"]]);
+    // A page profession that is not a main category never empties the one chosen
+    bdEdits.profession_id = "77777";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.category_top, cur.listing_pulled], ["p910", []]);
+    // AI review 100: DELA's own list cannot be read while the page is read: no note, nothing taken, the snapshot keeps its main category
+    const snapTop = async () => (await pool.query("select bd_snapshot->>'category_top' t from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0].t;
+    const topBefore = await snapTop();
+    bdEdits.profession_id = "911";
+    await pool.query("alter function dela_categories() rename to dela_categories_gone");
+    try { cur = (await call("GET", "/profile", fl.token)).body; } finally { await pool.query("alter function dela_categories_gone() rename to dela_categories"); }
+    assertEquals([cur.body.category_top, cur.listing_pulled], ["p910", []]);
+    assertEquals(await snapTop(), topBefore, "a short failure is not remembered as the page's main category");
+    bdEdits.profession_id = "910";
+    // AI review 100: the two-way match path (bd.push_categories off): a main category with no picks goes to the page alone
+    cur = (await call("GET", "/profile", fl.token)).body;
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, category_top: "p911", categories: [] }, version: cur.version })).body;
+    assertEquals(r.ok, true, JSON.stringify(r));
+    sent = await sentOf();
+    assertEquals([sent.get("profession_id"), sent.get("services")], ["911", null], "the profession alone, the page's services left as they are");
+    bdEdits.profession_id = "910"; bdEdits.services = "9101";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    // Switch off (the older picker): the profession comes from the first pick, as before step 128, whatever the main category says
+    await pool.query("update feature_switches set state = 'off' where key = 'skills_layout'");
+    cur = (await call("GET", "/profile", fl.token)).body;
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, categories: ["s9111", "s9101"] }, version: cur.version })).body;
+    assertEquals(r.ok, true, JSON.stringify(r));
+    const saved = (await pool.query("select body->'categories' c, body->>'category_top' t from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0];
+    assertEquals(saved.c, ["s9111", "s9101"], "the picks keep their order");
+    sent = await sentOf();
+    assertEquals(sent.get("profession_id"), "911", "the first pick's top, not the main category");
+    // and the page's profession is not taken into a main category the older picker cannot show
+    bdEdits.profession_id = "910";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals(saved.t, "", "the save keeps no main category with the switch off");
+    assert(!cur.listing_pulled.includes("Main category"), String(cur.listing_pulled));
+    assertEquals(cur.body.category_top, "", "the page's profession (910, not the first pick's 911) is not taken in");
+    // The switch on again, with a snapshot that holds categories but no main category (every synced freelancer on day
+    // one): the empty main category is filled from the page, without the "Updated from your public page" note
+    await pool.query("update feature_switches set state = 'everyone' where key = 'skills_layout'");
+    const before = (await pool.query("select bd_snapshot s from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0].s;
+    assert(Array.isArray(before.categories) && !("category_top" in before), JSON.stringify(before));
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.category_top, cur.listing_pulled], ["p910", []]);
+  } finally {
+    if (matchWas !== undefined) await pool.query("update settings set value = $1 where key = 'bd.categories_match'", [matchWas]);
+    for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+    bdKeeps = false;
+    for (const w of was) await pool.query("update feature_switches set state = $2 where key = $1", [w.key, w.state]);
+    await pool.query("update member_profiles set body = (body - 'categories') - 'category_top' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    if (made.length) await pool.query("delete from bd_categories where key = any($1)", [made]);
+  }
+});
+
 Deno.test("teardown", async () => {
   await pool.end();
 });
