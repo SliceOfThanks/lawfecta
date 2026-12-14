@@ -141,7 +141,7 @@ Deno.test("going back on purpose needs a written reason, writes an override line
   await pool.query("update settings set value = '\"storage\"' where key = 'code.source'");
   assertEquals((await goBack(OLD, "the release broke sign in")).reason, "not_copied");
   await pool.query("update settings set value = '\"jsdelivr\"' where key = 'code.source'");
-  const owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Guard Owner', $2) returning id", [8_960_000 + (Date.now() % 30000), "go" + RUN + "@test.invalid"])).id;
+  const owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Guard Owner', $2) returning id", [3_200_000_000 + (Date.now() % 1_000_000), "go" + RUN + "@test.invalid"])).id;
   await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [owner]);
   const r = await goBack(OLD, "the release broke sign in, back to the version before");
   assertEquals([r.ok, r.code_version, r.override], [true, OLD, true], JSON.stringify(r));
