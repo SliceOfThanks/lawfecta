@@ -134,7 +134,8 @@ Things to know:
 - On a phone, the Inbox shows as an envelope icon without the word "Inbox". That is on purpose, to save space.
 
 Help Center: "Get started in five short screens" and "Your profile and how attorneys see it" (freelancer articles). Both already describe the screens as they now work.
-## 2026-12-14 · Version step 126 (workflow links) · Workflow links: what starts a workflow and what comes next
+
+## 2026-12-14 · Version step 126 (workflow links, commit 70dad75c) · Workflow links: what starts a workflow and what comes next
 For: attorneys (and agency owners who keep a Library)
 Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team, then for everyone once Stacey has checked it.
 
