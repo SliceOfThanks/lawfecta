@@ -64,6 +64,13 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     ok(t.includes("Post an offer for attorneys"), "the editor has the Your promotions card with what it is for");
     await shot(p, "#sec-promotions", "promotions-card-pro.png");
     ok(await has(p, "#pf-promotions-add") && !(await has(p, "#pf-promotions-write")) && !(await has(p, "#pf-promotions-manage")), "Pro: an Add a promotion button, and no website links");
+    // Step 112c (Stacey 2026-12-14: "I cannot find it"): Profile sections on the left has a Promotions item that moves to the card.
+    ok(await has(p, "#pf-nav-promotions"), "step 112c: Profile sections has a Promotions item");
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await dela(p).locator("#pf-nav-promotions").click();
+    await p.waitForTimeout(400);
+    ok(await p.evaluate(() => { const c = document.querySelector(".dela-host").shadowRoot.querySelector("#sec-promotions"); const r = c.getBoundingClientRect(); return r.top < window.innerHeight && r.bottom > 0; }), "step 112c: clicking Promotions brings the Your promotions card into view");
+    ok(await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; const a = r.activeElement; return !!a && a.tagName === "H2" && a.textContent.includes("Your promotions"); }), "step 112c: the card's heading has the focus, for keyboard and screen reader users");
     t = await waitFor(p, "My promotions");
     ok(t.includes("New client discount") && t.includes("Current") && t.includes("Code FIRST10"), "the card lists the member's own promotion");
     ok(!(await p.evaluate(() => [...document.querySelector(".dela-host").shadowRoot.querySelectorAll("a[href]")].some((a) => a.getAttribute("href").includes("/account/promotions")))), "no link anywhere to the website's promotion pages");
@@ -170,6 +177,7 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     p = s.page;
     t = await waitFor(p, "Your profile");
     ok(!t.includes("Your promotions") && !(await has(p, "#sec-promotions")), "attorneys have no promotions card");
+    ok(!(await has(p, "#pf-nav-promotions")) && !(await has(p, "#pf-nav-articles")), "step 112c: attorneys have no Promotions or Articles item in Profile sections");
     await s.ctx.close();
 
     // ---------- Switch off: no card, and no empty tab ----------
@@ -183,6 +191,7 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     p = s.page;
     await waitFor(p, "Your profile");
     ok(!(await has(p, "#sec-promotions")), "switch off: no card for a Pro member either");
+    ok(!(await has(p, "#pf-nav-promotions")), "step 112c: switch off: no Promotions item in Profile sections");
     await dela(p).locator("#prof-live").click();
     t = await waitFor(p, "At a glance");
     ok(!(await has(p, "#tp-tab-promotions")), "switch off: the profile page has no Promotions tab, even with a promotion");

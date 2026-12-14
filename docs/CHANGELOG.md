@@ -55,6 +55,24 @@ Things to know:
 
 Help Center: "Group playbooks under a heading" (new; open Help at https://www.lawfecta.co/dela?tab=help and search for the title). "Find your way around the Library" now links to it.
 
+## 2026-12-14 · Version step 112c · Jump to your promotions and articles from the profile menu
+For: freelancers and agencies
+Where: Live (www.lawfecta.co), on for everyone.
+
+Summary: Your promotions and articles were easy to miss at the very bottom of the Profile page. "Profile sections", the menu on the left of your Profile page, now ends with "Articles" and "Promotions". One click takes you straight to the card.
+
+What is new:
+- On your Profile page (https://www.lawfecta.co/dela?tab=profile), on the "Public profile" tab, look at "Profile sections" on the left. Below "Contact details (optional)" are two new lines: "Articles" and "Promotions".
+- Click "Promotions" to go to the "Your promotions" card, where you add a promotion and edit or remove the ones you have.
+- Click "Articles" to go to the "Your articles" card.
+- Nothing else on the page moves, and the profile form stays on the section you had open.
+
+Things to know:
+- "Promotions" shows on the freelancer side only. Adding promotions comes with the Pro membership or higher on the Lawfecta website; on Free or Plus the card shows how to upgrade.
+- Attorneys do not see these lines.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
 ## 2026-12-14 · Version step 107b · A smoother sign-up for new freelancers
 For: freelancers
 Where: Live (www.lawfecta.co), for every freelancer. No switch.
