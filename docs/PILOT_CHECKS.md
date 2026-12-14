@@ -494,3 +494,12 @@ How to read the "State" column:
 | 126-4 | The Word export has a readable "Swimlane chart" table: one row for each lane, one column for each stage, each cell listing its boxes, "(attorney decides)" on the attorney's boxes | Stacey opens the downloaded .docx in Word and in Google Docs | Not yet | The agent check can only see that the file downloads |
 | 126-5 | "⤓ Download picture" gives a clear PNG that pastes well into an email or a slide | Stacey downloads one and pastes it into an email | Not yet | |
 | 126-6 | On a member's own OpenAI or Anthropic key, drawing and chat changes use no Dela AI actions | A member with their own key draws a chart; the meter does not move | Not yet | Needs a real key; cannot be in the check file |
+
+## Step 130: the freelancer Profile header and status banner (switch profile_header on "Access list" for the admin test; check file docs/tests/step-130-profile-header-chatgpt-prompt.md)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 130-1 | On a real freelancer account the banner's title, sentence, count and main button agree with the "Matching & verification" card (same "N of M" and the same reason) | Stacey's check file with the owner's Freelancer workspace, then a real freelancer once the switch is on for everyone | Not yet | The owner's Freelancer workspace had 2 of 14 complete on 2026-12-14 (10 profile items, LinkedIn check not started, availability never confirmed). |
+| 130-2 | After a real member confirms availability or the Lawfecta Team passes a LinkedIn check, the banner changes to the next step (and to "Visible in Talent" when everything is done) without the member doing anything else | A freelancer confirms availability; the banner updates on the same page | Not yet | The page reads the profile again after every availability choice; a check passed by the Team shows on the next page load. |
+| 130-3 | "Help" opens the article "Your Profile status banner" for a member with the Help Center on | Step 12 of the check file | Not yet | The Help Center is on "Access list" too. |
+| 130-4 | A paused freelancer sees "Matching paused" and "Contact support" opens the support chat | The first real pause by the Lawfecta Team | Not yet | Covered by the browser test only. |

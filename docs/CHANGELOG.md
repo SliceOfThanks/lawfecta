@@ -23,6 +23,28 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-14 · Version step 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
+For: freelancers (and agency owners, on their own freelancer profile)
+Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+
+Summary: The top of the Profile page, where freelancers edit their profile, now says in one place whether attorneys can find you in Talent, how many steps you have done, and the one thing to do next. A checklist inside the same banner shows every step, with a link to fix each one. Before, the page showed a short line of three states and sent you to another tab to see what was missing.
+
+What is new:
+- A new heading. Open Profile (https://www.lawfecta.co/dela?tab=profile) in your Freelancer workspace. At the top are the words "Account / Profile" ("Account" opens Settings), the title "Edit profile", and two buttons on the right: "Preview profile", which shows your profile the way attorneys see it, and "Help", which opens the guide to this page in a new tab.
+- One status banner. Right under the title, a card says "Hidden from Talent" or "Visible in Talent", with one sentence on what is needed (for example "Finish your profile so attorneys can find you." or "Confirm you're taking new work."), a progress bar with how many steps are complete (for example "9 of 14 complete") and one dark red button for the next step: "Continue setup" (or "Add services" when your services are missing), "Start the LinkedIn check", "Review details" (when your LinkedIn check needs a correction or is out of date), "Confirm availability", "Update availability" (when you chose "Not taking new work"), "View status" (while the Lawfecta Team checks your LinkedIn profile), or "Preview profile" once attorneys can find you. If the Lawfecta Team has paused matching on your account, the banner says "Matching paused" with "Contact support".
+- The checklist inside the banner. Click "View checklist" to open every step: each required profile item, "LinkedIn check passed by the Lawfecta Team" and "Availability confirmed in the last 14 days". Steps still to do come first, and the one that needs you now is highlighted. Each row has its own link: "Edit" opens that part of the form with the cursor in its box, "Start the LinkedIn check", "View status" or "Review details" opens the LinkedIn check, and "Update availability" opens "Your availability". "Hide checklist" folds it again. "How matching works", at the bottom, explains what match-ready means.
+- Nothing is lost while you look. Opening and closing the checklist does not reload the page, so whatever you have typed in the form stays.
+- No surprise confirmations. "Confirm availability" and "Update availability" only take you to the three availability buttons. Your availability is saved only when you click "Available for new work", "Some hours only" or "Not taking new work".
+
+Things to know:
+- The checklist opens by itself on your first visit while steps are left, and starts folded once attorneys can find you. After that it stays open or folded the way you last left it, in that browser.
+- The number of steps is your own account's list, so it can differ between freelancers.
+- The "Matching & verification" tab still has the full card with the same steps.
+- Attorneys' "Profile and verification" page did not change. The page attorneys see when they open your profile did not change.
+- If Dela AI cannot load your status, the banner says "Checking status" with "Retry". It never guesses.
+
+Help Center: "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help&article=profile-status-banner)
+
 ## 2026-12-13 · Version step 126 · Swimlane charts on Workflow documents: Dela AI draws them, you change them by chat or by hand
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
