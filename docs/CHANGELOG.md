@@ -23,6 +23,21 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-14 · Version step 112b fix · The "Add a promotion" help article now matches the screen
+For: freelancers and agencies
+Where: Live (www.lawfecta.co).
+
+Summary: The Help Center article "Add a promotion to your profile" still described the old way, adding promotions on the Lawfecta website in a new tab. It now gives the steps inside Dela AI.
+
+What is new:
+- The article tells you to open your Profile page (https://www.lawfecta.co/dela?tab=profile), click "Promotions" in "Profile sections" on the left, and use "Add a promotion", "Save promotion", "Edit" and "Remove" in the "Your promotions" card.
+- It lists the limits (an end date up to 365 days ahead, up to 5 current promotions) and what to do if something goes wrong.
+
+Things to know:
+- Nothing else changed. Promotions already worked inside Dela AI; only the help text was out of date.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
 ## 2026-12-14 · Version step 112c · Jump to your promotions and articles from the profile menu
 For: freelancers and agencies
 Where: Live (www.lawfecta.co), on for everyone.

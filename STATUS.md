@@ -57,6 +57,10 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Not proven by a test: lines 122d-1 to 122d-4 in docs/PILOT_CHECKS.md.
 
 
+## Step 112b fix, 2026-12-14: the "Add a promotion" help article on the site (migration 0630)
+- Stacey's ChatGPT check of step 112b: 19 of 20 passed. Step 15 failed: the Help Center article still described the website flow. Cause: 0291 changed the article after creating it, so 0396 and 0525 (which only replace an article that still has its first text) skipped it on the site. 0630 replaces it where it still has the old website wording and the Team has not edited it. Test supabase/tests/help_add_a_promotion_fix_test.sql.
+- Other notes from the report, no change needed: the test accounts show "Test account (hidden)" as their plan label; phone and email are shown as "[removed]"; the website's own member area counts removed promotions.
+
 ## Step 112c, 2026-12-14: "Articles" and "Promotions" in Profile sections, RELEASED 2026-12-14 to everyone on the site as commit 2b105747 (with step 126b; api unchanged at 246; migration 0525 checked by hash; release record 37; health ok) (branch claude/cool-brown-xl1x9t)
 - Stacey 2026-12-14 could not find the promotions card at the bottom of the Profile page; she approved the plan after the mock-up https://github.com/SliceOfThanks/lawfecta/blob/4761b2ef577f9a1940717c1d16dbe29fc31258cf/docs/images/mockups/step-112b-4-proposal-promotions-in-the-menu.png.
 - app/dela-app.js: Profile sections ends with "Articles" (articles card on) and "Promotions" (fl_promotions on), freelancer side only; a click scrolls to the card and focuses its heading. No server change, no new switch.
