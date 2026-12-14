@@ -8802,20 +8802,24 @@ async function codePull(ctx: Ctx, payload: Record<string, any>): Promise<{ ok: b
   return { ok: true };
 }
 // Step 132: the job "code_check" asks GitHub whether a version contains the version that was live when the check was
-// asked for, and keeps the answer. dela_code_release reads it. A busy GitHub is tried again; one that does not know the
-// commit gives "unknown", which the release refuses (docs/briefs/step-132-release-guard.md).
+// asked for, and keeps the answer. dela_code_release reads it. A busy GitHub (no answer, 403 or 429 for too many asks,
+// 5xx) is tried again; an answer that cannot be used is kept as "unknown" with the reason in plain words, which the
+// release refuses (docs/briefs/step-132-release-guard.md).
 async function codeCheck(ctx: Ctx, payload: Record<string, any>): Promise<{ ok: boolean; retry?: boolean; error?: string }> {
   const commit = String(payload?.commit ?? ""), live = String(payload?.live ?? "");
   if (!/^[0-9a-f]{40}$/.test(commit) || !/^[0-9a-f]{40}$/.test(live)) return { ok: true };
+  const unknown = async (problem: string) => { await rpc(ctx, "dela_code_ancestry", { p_commit: commit, p_live: live, p_status: "unknown", p_ahead: 0, p_behind: 0, p_problem: problem }); return { ok: true }; };
   const repo = await setting(ctx, "code.repo", "");
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return { ok: false, error: "code.repo is not a GitHub repository" };
-  const c = await ghCompare(f(ctx), repo, live, commit, ctx.deps.env("GITHUB_CODE_TOKEN"));
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return await unknown("the setting code.repo is not the name of a GitHub repository");
+  const token = ctx.deps.env("GITHUB_CODE_TOKEN");
+  const c = await ghCompare(f(ctx), repo, live, commit, token);
   if (!c.ok) {
-    if (c.status === 0 || c.status === 429 || c.status >= 500 || (c.status === 403 && !ctx.deps.env("GITHUB_CODE_TOKEN"))) return { ok: false, retry: true, error: c.error };
-    await rpc(ctx, "dela_code_ancestry", { p_commit: commit, p_live: live, p_status: "unknown", p_ahead: 0, p_behind: 0 });
-    return { ok: true };
+    if (c.status === 0 || c.status === 403 || c.status === 429 || c.status >= 500) return { ok: false, retry: true, error: c.error };
+    if (c.status === 401) return await unknown("GitHub refused the key in the Supabase secret GITHUB_CODE_TOKEN");
+    if (c.status === 404) return await unknown(token ? "GitHub does not know one of the two commits (is it pushed?)" : "GitHub does not know one of the two commits (is it pushed? a private repository also needs the Supabase secret GITHUB_CODE_TOKEN)");
+    return await unknown(c.error);
   }
-  await rpc(ctx, "dela_code_ancestry", { p_commit: commit, p_live: live, p_status: c.status, p_ahead: c.ahead_by, p_behind: c.behind_by });
+  await rpc(ctx, "dela_code_ancestry", { p_commit: commit, p_live: live, p_status: c.status, p_ahead: c.ahead_by, p_behind: c.behind_by, p_problem: "" });
   return { ok: true };
 }
 async function codeSeal(ctx: Ctx, payload: Record<string, any>): Promise<{ ok: boolean; retry?: boolean; error?: string }> {

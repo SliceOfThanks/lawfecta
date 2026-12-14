@@ -2,7 +2,9 @@
 // On 2026-12-13 a release from an older copy of the code (2c500088) took step 125 off the site ten minutes after it went
 // live (163f1831): GitHub's compare said "diverged". From step 132 dela_code_release refuses such a version. The answer
 // comes from GitHub's compare page, asked by the worker (job code_check) and kept in code_ancestry for the live commit
-// of that moment. dela_code_go_back is the deliberate way back, with a written reason, an Activity line and an alert.
+// of that moment. dela_code_go_back is the deliberate way back to an older version, with a written reason, an Activity
+// line and an alert. The AI review of step 132 (issue 88) added: one release at a time, the go back only to an older
+// version, a plain reason when GitHub never answers, and the GitHub answers that are tried again.
 // Run after tools/dbtest.sh:   deno test -A supabase/functions/api/release_guard_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
@@ -12,16 +14,23 @@ const RUN = (Date.now() % 1000000).toString(16).padStart(6, "0");
 const WORKER = "test-worker-secret-guard-0123456789abcdef";
 const sha = (c: string) => (RUN + c.repeat(40)).slice(0, 40);
 const LIVE = sha("1"), AHEAD = sha("2"), BEHIND = sha("3"), DIVERGED = sha("4"), SAME = sha("5"), GONE = sha("6"), NEXT = sha("7"), OLD = sha("8");
-// What the stand-in GitHub answers for compare <base>...<head>, by head
-const ANSWER: Record<string, { status: string; ahead_by: number; behind_by: number }> = {
+const RACE1 = sha("9"), RACE2 = sha("a"), ODD = sha("b"), NEVER = sha("c"), WAS = sha("d"), SPLIT = sha("0");
+type Answer = { status: string; ahead_by: number; behind_by: number } | number | "empty";
+// What the stand-in GitHub answers for compare <base>...<head>, by head: a compare, an error status, or an empty 200
+const ANSWER: Record<string, Answer> = {
   [AHEAD]: { status: "ahead", ahead_by: 3, behind_by: 0 },
   [BEHIND]: { status: "behind", ahead_by: 0, behind_by: 4 },
   [DIVERGED]: { status: "diverged", ahead_by: 13, behind_by: 20 },
   [SAME]: { status: "identical", ahead_by: 0, behind_by: 0 },
   [NEXT]: { status: "ahead", ahead_by: 1, behind_by: 0 },
   [OLD]: { status: "behind", ahead_by: 0, behind_by: 9 },
+  [RACE1]: { status: "ahead", ahead_by: 2, behind_by: 0 },
+  [RACE2]: { status: "ahead", ahead_by: 2, behind_by: 0 },
+  [NEVER]: { status: "diverged", ahead_by: 1, behind_by: 2 },
+  [WAS]: { status: "diverged", ahead_by: 5, behind_by: 6 },
+  [SPLIT]: { status: "diverged", ahead_by: 4, behind_by: 3 },
 };
-let githubDown = false;
+let githubDown = false, token = "";
 const asked: string[] = [];
 const fakeFetch = (async (input: string | URL | Request) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
@@ -31,25 +40,30 @@ const fakeFetch = (async (input: string | URL | Request) => {
   if (!m) return new Response("{}", { status: 404 });
   asked.push(m[1].slice(0, 7) + "..." + m[2].slice(0, 7));
   const a = ANSWER[m[2]];
-  return a ? Response.json({ ...a, commits: [], files: [] }) : new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
+  if (a === undefined) return new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
+  if (a === "empty") return Response.json({});
+  if (typeof a === "number") return new Response(JSON.stringify({ message: "no" }), { status: a });
+  return Response.json({ ...a, commits: [], files: [] });
 }) as typeof fetch;
-const deps: Deps = { rpc, env: (k) => ({ DELA_WORKER_SECRET: WORKER, DELA_ORIGINS: "https://lawfecta.com" } as Record<string, string>)[k] ?? "", fetch: fakeFetch };
+const deps: Deps = { rpc, env: (k) => ({ DELA_WORKER_SECRET: WORKER, DELA_ORIGINS: "https://lawfecta.com", GITHUB_CODE_TOKEN: token } as Record<string, string>)[k] ?? "", fetch: fakeFetch };
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const live = async () => (await one("select value #>> '{}' v from settings where key = 'code_version'")).v as string;
 // Releases and the go back are called the way a chat calls them: plain SQL
 const release = async (c: string, note = "a test release") => (await one("select dela_code_release($1, $2) r", [c, note])).r as Record<string, any>;
 const goBack = async (c: string, note: string) => (await one("select dela_code_go_back($1, $2) r", [c, note])).r as Record<string, any>;
+const check = async (c: string) => (await one("select dela_code_check($1) r", [c])).r as Record<string, any>;
+const kept = async (c: string, l: string) => await one("select status, ahead_by, behind_by, problem from code_ancestry where commit = $1 and live = $2", [c, l]);
 async function work(times = 2) {
   for (let i = 0; i < times; i++) {
     await pool.query("update jobs set run_at = now() where status in ('queued', 'delayed') and kind = 'code_check'");
     await handle(new Request("http://localhost/functions/v1/api/worker", { method: "POST", headers: { "x-dela-worker": WORKER } }), deps);
   }
 }
-const setLive = async (c: string) => {
-  // The test puts the site on a known commit by hand (the setting allows it; the Activity list notes it)
-  await pool.query("update settings set value = to_jsonb($1::text) where key = 'code_version'", [c]);
-};
+// The test puts the site on a known commit by hand (the setting allows it; the Activity list notes it)
+const setLive = async (c: string) => { await pool.query("update settings set value = to_jsonb($1::text) where key = 'code_version'", [c]); };
+const lastLine = async () => (await one("select detail from audit_log where action = 'release_version' and object_id = 'code_version' order by id desc limit 1")).detail;
 let was: Array<{ key: string; value: unknown }> = [];
+let owner = "";
 
 Deno.test("setup", async () => {
   await pool.query(`create or replace function dela_worker_ok(p_secret text) returns boolean language sql as $$ select p_secret = '${WORKER}' $$`);
@@ -58,6 +72,8 @@ Deno.test("setup", async () => {
   // The guard holds whichever way the pages load their code; the copy rule is tested in code_store_test.ts
   await pool.query("update settings set value = '\"jsdelivr\"' where key = 'code.source'");
   await pool.query("update jobs set status = 'canceled' where kind = 'code_check' and status in ('queued', 'delayed')");
+  owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Guard Owner', $2) returning id", [3_200_000_000 + (Date.now() % 1_000_000), "go" + RUN + "@test.invalid"])).id;
+  await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [owner]);
   await setLive(LIVE);
 });
 
@@ -67,12 +83,13 @@ Deno.test("the 2026-12-13 case: a version that does not contain the live one is 
   await work();
   r = await release(DIVERGED);
   assertEquals([r.ok, r.reason, r.live, r.behind_by], [false, "drops_live", LIVE, 20], JSON.stringify(r));
+  assert(r.say.includes("Merge " + LIVE.slice(0, 7)) && !r.say.includes("go_back"), "the way out is a merge, never the go back: " + r.say);
   assertEquals(await live(), LIVE, "the site did not move");
-  const kept = await one("select status, ahead_by, behind_by from code_ancestry where commit = $1 and live = $2", [DIVERGED, LIVE]);
-  assertEquals([kept.status, kept.ahead_by, kept.behind_by], ["diverged", 13, 20]);
+  const k = await kept(DIVERGED, LIVE);
+  assertEquals([k.status, k.ahead_by, k.behind_by], ["diverged", 13, 20]);
   assert(asked.includes(LIVE.slice(0, 7) + "..." + DIVERGED.slice(0, 7)), "GitHub was asked to compare the live commit with the new one, in that order");
   // An older version is refused the same way
-  await one("select dela_code_check($1)", [BEHIND]);
+  await check(BEHIND);
   await work();
   r = await release(BEHIND);
   assertEquals([r.ok, r.reason], [false, "drops_live"]);
@@ -83,13 +100,13 @@ Deno.test("a version that holds everything live, or the same code, is released",
   // The pull asks for the check itself, so a release after the copy needs nothing more
   await one("select dela_code_pull($1) r", [SAME]);
   await work();
-  assertEquals((await one("select status from code_ancestry where commit = $1 and live = $2", [SAME, LIVE])).status, "identical");
-  await one("select dela_code_check($1)", [AHEAD]);
+  assertEquals((await kept(SAME, LIVE)).status, "identical");
+  await check(AHEAD);
   await work();
   let r = await release(AHEAD, "step 132: the release guard");
   assertEquals([r.ok, r.code_version], [true, AHEAD], JSON.stringify(r));
   assertEquals(await live(), AHEAD);
-  const line = (await one("select detail from audit_log where action = 'release_version' and object_id = 'code_version' order by id desc limit 1")).detail;
+  const line = await lastLine();
   assertEquals([line.from, line.to, line.note, line.override], [LIVE, AHEAD, "step 132: the release guard", undefined]);
   // The live version again: a quiet ok, nothing written
   const n = (await one("select count(*)::int n from audit_log where action = 'release_version'")).n;
@@ -103,58 +120,168 @@ Deno.test("an answer counts only for the live commit it was made against: after 
   let r = await release(SAME);
   assertEquals([r.ok, r.reason], [false, "checking"], "the old answer was about LIVE, not about AHEAD");
   assertEquals(await live(), AHEAD);
-  // The stand-in says SAME is "identical" whatever the base; a real check against AHEAD is made and recorded
   await work();
-  assertEquals((await one("select status from code_ancestry where commit = $1 and live = $2", [SAME, AHEAD])).status, "identical");
+  assertEquals((await kept(SAME, AHEAD)).status, "identical");
   r = await release(SAME);
   assertEquals(r.ok, true);
   await setLive(AHEAD);
 });
 
-Deno.test("GitHub down is tried again; a commit GitHub does not know is refused with a plain reason", async () => {
+Deno.test("two releases at the same moment: the second waits, then is checked against the version the first put live", async () => {
+  await check(RACE1); await check(RACE2);
+  await work();
+  assertEquals([(await kept(RACE1, AHEAD)).status, (await kept(RACE2, AHEAD)).status], ["ahead", "ahead"], "both hold AHEAD, but not each other");
+  const a = await pool.connect(), b = await pool.connect();
+  try {
+    await a.query("begin");
+    const first = (await a.query("select dela_code_release($1, 'race one') r", [RACE1])).rows[0].r;
+    assertEquals(first.ok, true);
+    // The second release starts while the first is not finished; it must wait for it
+    let done = false;
+    const second = b.query("select dela_code_release($1, 'race two') r", [RACE2]).then((x: { rows: Array<{ r: Record<string, any> }> }) => { done = true; return x.rows[0].r; });
+    await new Promise((res) => setTimeout(res, 300));
+    assertEquals(done, false, "the second release waits for the first");
+    await a.query("commit");
+    const r2 = await second;
+    assertEquals([r2.ok, r2.reason, r2.live], [false, "checking", RACE1], "it is checked against RACE1, which it may not contain");
+  } finally { a.release(); b.release(); }
+  assertEquals(await live(), RACE1);
+  const line = await lastLine();
+  assertEquals([line.from, line.to], [AHEAD, RACE1]);
+  await setLive(AHEAD);
+});
+
+Deno.test("GitHub busy is tried again; an answer that cannot be used is refused with its reason", async () => {
   githubDown = true;
-  await one("select dela_code_check($1)", [NEXT]);
+  await check(NEXT);
   await work(1);
-  assertEquals(await one("select status from code_ancestry where commit = $1 and live = $2", [NEXT, AHEAD]), undefined, "nothing recorded while GitHub is down");
+  assertEquals(await kept(NEXT, AHEAD), undefined, "nothing recorded while GitHub is down");
   assertEquals((await release(NEXT)).reason, "checking");
   githubDown = false;
   await work();
-  assertEquals((await one("select status from code_ancestry where commit = $1 and live = $2", [NEXT, AHEAD])).status, "ahead");
-  // GONE: GitHub answers 404
-  await one("select dela_code_check($1)", [GONE]);
+  assertEquals((await kept(NEXT, AHEAD)).status, "ahead");
+  // Too many asks (403 or 429, with or without a key) is tried again, never recorded as unknown
+  for (const [code, key] of [[403, ""], [403, "good-token"], [429, ""]] as const) {
+    ANSWER[ODD] = code; token = key;
+    await pool.query("delete from code_ancestry where commit = $1", [ODD]);
+    await check(ODD);
+    await work(1);
+    assertEquals(await kept(ODD, AHEAD), undefined, `GitHub ${code} ${key ? "with" : "without"} a key is tried again`);
+    await pool.query("update jobs set status = 'canceled' where kind = 'code_check' and payload->>'commit' = $1 and status in ('queued', 'delayed')", [ODD]);
+  }
+  // A refused key and an empty answer: unknown, with the reason
+  for (const [answer, key, words] of [[401, "bad-token", "GITHUB_CODE_TOKEN"], ["empty", "", "no compare status"]] as const) {
+    ANSWER[ODD] = answer; token = key;
+    await check(ODD);
+    await work(1);
+    const k = await kept(ODD, AHEAD);
+    assertEquals(k.status, "unknown");
+    assert(k.problem.includes(words), k.problem);
+    const r = await release(ODD);
+    assertEquals(r.reason, "could_not_check");
+    assert(r.say.includes(words), r.say);
+  }
+  token = "";
+  // A wrong repository setting: unknown, naming the setting
+  await pool.query("update settings set value = '\"not a repository\"' where key = 'code.repo'");
+  await check(ODD);
+  await work(1);
+  assert((await kept(ODD, AHEAD)).problem.includes("code.repo"));
+  await pool.query("update settings set value = '\"owner/repo\"' where key = 'code.repo'");
+  // GONE: GitHub answers 404; once it is pushed, a new check replaces the answer, even in the same minute
+  await check(GONE);
   await work();
-  const r = await release(GONE);
+  let r = await release(GONE);
   assertEquals([r.ok, r.reason], [false, "could_not_check"], JSON.stringify(r));
+  assert(r.say.includes("pushed"), r.say);
   assertEquals(await live(), AHEAD);
-  assertEquals((await one("select dela_code_check('not-a-commit') r")).r.reason, "bad_commit");
+  ANSWER[GONE] = { status: "ahead", ahead_by: 1, behind_by: 0 };
+  await check(GONE);
+  await work();
+  r = await release(GONE);
+  assertEquals(r.ok, true, JSON.stringify(r));
+  await setLive(AHEAD);
+  assertEquals((await check("not-a-commit")).reason, "bad_commit");
 });
 
-Deno.test("going back on purpose needs a written reason, writes an override line in Activity and alerts the owner", async () => {
-  await one("select dela_code_check($1)", [OLD]);
+Deno.test("a check that never gets an answer ends in a plain refusal after release.check_minutes", async () => {
+  const STUCK = sha("e");
+  await check(STUCK);
+  assertEquals((await release(STUCK)).reason, "checking");
+  // Nobody runs the job (a server function older than step 132): after the wait, the release says why
+  await pool.query("update jobs set created_at = now() - interval '11 minutes' where kind = 'code_check' and payload->>'commit' = $1", [STUCK]);
+  const r = await release(STUCK);
+  assertEquals(r.reason, "could_not_check");
+  assert(r.say.includes("10 minutes") && r.say.includes("code.repo"), r.say);
+  // A job that gave up says so at once
+  const DEAD = sha("f");
+  await check(DEAD);
+  await pool.query("update jobs set status = 'dead' where kind = 'code_check' and payload->>'commit' = $1", [DEAD]);
+  assertEquals((await release(DEAD)).reason, "could_not_check");
+  await pool.query("update jobs set status = 'canceled' where kind = 'code_check' and payload->>'commit' = $1 and status in ('queued', 'delayed')", [STUCK]);
+});
+
+Deno.test("with no exact commit live (a fresh copy says main), there is nothing to protect", async () => {
+  await setLive("main");
+  assertEquals((await check(NEVER)).status, "nothing_to_check");
+  const before = (await one("select count(*)::int n from code_ancestry where commit = $1", [NEVER])).n;
+  const r = await release(NEVER);
+  assertEquals(r.ok, true);
+  assertEquals((await one("select count(*)::int n from code_ancestry where commit = $1", [NEVER])).n, before);
+  await setLive(AHEAD);
+  // With a real commit live, the guard applies again to the same version
+  assertEquals((await release(NEVER)).reason, "checking");
+});
+
+Deno.test("going back on purpose: only to an older version, with a written reason, an override line in Activity and an alert", async () => {
+  await check(OLD); await check(SPLIT);
   await work();
   assertEquals((await release(OLD)).reason, "drops_live");
   assertEquals((await goBack(OLD, "")).reason, "note_needed");
   assertEquals((await goBack(OLD, "  oops  ")).reason, "note_needed", "a reason is a sentence, not a word");
   assertEquals((await goBack("nope", "the release broke sign in")).reason, "bad_commit");
+  // A version that splits off from the live one and was never live: no way round the merge
+  let r = await goBack(SPLIT, "the release broke sign in, back to the version before");
+  assertEquals([r.ok, r.reason], [false, "not_older"], JSON.stringify(r));
+  // A newer version is released the normal way
+  await check(NEXT); await work();
+  r = await goBack(NEXT, "the release broke sign in, back to the version before");
+  assertEquals(r.reason, "not_older");
+  assert(r.say.includes("dela_code_release"), r.say);
   assertEquals(await live(), AHEAD);
   // With Dela AI's own copy in use, a version that was not copied cannot be gone back to either
   await pool.query("update settings set value = '\"storage\"' where key = 'code.source'");
   assertEquals((await goBack(OLD, "the release broke sign in")).reason, "not_copied");
   await pool.query("update settings set value = '\"jsdelivr\"' where key = 'code.source'");
-  const owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Guard Owner', $2) returning id", [3_200_000_000 + (Date.now() % 1_000_000), "go" + RUN + "@test.invalid"])).id;
-  await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [owner]);
-  const r = await goBack(OLD, "the release broke sign in, back to the version before");
+  // An older copy of the live version ("behind")
+  r = await goBack(OLD, "the release broke sign in, back to the version before");
   assertEquals([r.ok, r.code_version, r.override], [true, OLD, true], JSON.stringify(r));
   assertEquals(await live(), OLD);
-  const line = (await one("select detail from audit_log where action = 'release_version' and object_id = 'code_version' order by id desc limit 1")).detail;
+  const line = await lastLine();
   assertEquals([line.from, line.to, line.override, line.note, line.drops], [AHEAD, OLD, true, "the release broke sign in, back to the version before", "behind"]);
   const alert = await one("select title, body from notifications where person_id = $1 order by created_at desc limit 1", [owner]);
   assert(alert && alert.title.includes("older version") && alert.body.includes(OLD.slice(0, 7)) && alert.body.includes("the release broke sign in"), JSON.stringify(alert));
-  await pool.query("update staff_roles set revoked_at = now() where person_id = $1", [owner]);
+  // Back to the version already live: a quiet ok, no line, no alert
+  const lines = (await one("select count(*)::int n from audit_log where action = 'release_version'")).n;
+  const alerts = (await one("select count(*)::int n from notifications where person_id = $1", [owner])).n;
+  assertEquals((await goBack(OLD, "the release broke sign in, back to the version before")).ok, true);
+  assertEquals([(await one("select count(*)::int n from audit_log where action = 'release_version'")).n, (await one("select count(*)::int n from notifications where person_id = $1", [owner])).n], [lines, alerts]);
+});
+
+Deno.test("an emergency go back with no check made: allowed to a version that was live before, and the line says not checked", async () => {
+  // WAS was live once (a short commit in a line added afterwards, as migration 0172 wrote them), then the site moved on
+  await pool.query("insert into audit_log (actor_type, action, object_type, object_id, detail) values ('system', 'release_version', 'setting', 'code_version', jsonb_build_object('to', $1::text, 'added_afterwards', true))", [WAS.slice(0, 7)]);
+  await setLive(AHEAD);
+  assertEquals(await kept(WAS, AHEAD), undefined, "no check was made");
+  const r = await goBack(WAS, "step 133 broke the sign in page, back to the version before it");
+  assertEquals([r.ok, r.code_version], [true, WAS], JSON.stringify(r));
+  const line = await lastLine();
+  assertEquals([line.from, line.to, line.override, line.drops], [AHEAD, WAS, true, "not checked"]);
 });
 
 Deno.test("teardown", async () => {
   for (const w of was) await pool.query("update settings set value = $1::jsonb where key = $2", [JSON.stringify(w.value), w.key]);
+  await pool.query("update staff_roles set revoked_at = now() where person_id = $1", [owner]);
   await pool.query("update jobs set status = 'canceled' where kind = 'code_check' and status in ('queued', 'delayed')");
   await pool.end();
 });

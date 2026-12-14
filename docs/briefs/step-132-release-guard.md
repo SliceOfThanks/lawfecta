@@ -25,8 +25,10 @@ On 2026-12-13 the step 112b chat released 2c500088 ten minutes after step 125 re
 
 ## How it could go wrong
 - GitHub does not answer (down, rate limit): the job is tried again. A 404 (unknown commit, private repository without a key) is recorded as "unknown" and the release is refused with "could_not_check". The way out is `dela_code_go_back` with a reason. Refusing is the safe side.
-- Two chats release at once: each check is tied to the live commit it was made against, so a check made before the other release does not count after it.
-- A deliberate rollback is blocked: that is what `dela_code_go_back` is for. A short or empty reason is refused.
+- Two chats release at once: each check is tied to the live commit it was made against, so a check made before the other release does not count after it. Two releases in the same second: the release locks the `code_version` row, so the second one waits, then is checked against the version the first one put live (AI review, issue 88).
+- A deliberate rollback is blocked: that is what `dela_code_go_back` is for. A short or empty reason is refused. It goes back only to a version that was live before (the Activity list) or one GitHub calls "behind" (an older copy of the live code). A newer or split-off version is refused with "not_older", so the go back is never a way round the merge (AI review, issue 88).
+- GitHub never answers (busy for a long time, a wrong `code.repo`, or a server function older than step 132 that does not know the job): after `release.check_minutes` (10) the release is refused with "could_not_check" and a plain reason, never "checking" forever. GitHub's 403 and 429 ("too many asks") are tried again; a refused key (401) and an answer with no status are kept as "unknown" with the reason.
+- The "Go back to this version" button in Release Control and the automatic go back after three bad health checks run through tools/promote.mjs, which writes the setting directly. They do not call `dela_code_release`, so the guard does not block them.
 - The live value is not a commit (a fresh database says "main"): there is nothing to protect, so no check.
 - Releasing the commit that is already live: still answers ok and changes nothing.
 - Someone edits the `code_version` setting by hand. This bypasses the guard. Stacey chose the simpler version, so there is no lock on hand edits. The trigger from step 94b still writes an Activity line for every hand edit, and docs/SESSION_HANDOFF.md section 5 no longer tells anyone to edit it by hand.
@@ -36,7 +38,7 @@ On 2026-12-13 the step 112b chat released 2c500088 ten minutes after step 125 re
 None for members: nothing they see changes. The release steps for Claude chats are in docs/SESSION_HANDOFF.md section 5 and docs/RUNBOOK.md. No agent test prompt: there is no screen to check.
 
 ## Settings and switches it uses
-- `code_version` (read), `code.repo` (the GitHub repository), the Supabase secret `GITHUB_CODE_TOKEN` when the repository is private.
+- `release.check_minutes` (10, new), `code_version` (read), `code.repo` (the GitHub repository), the Supabase secret `GITHUB_CODE_TOKEN` when the repository is private.
 - No switch: the guard is the fix for a security finding, and `dela_code_go_back` is the way past it. No business number.
 
 ## Questions to make it better
@@ -46,6 +48,7 @@ Answered by Claude in acceleration mode, with Stacey's choice of 2026-12-14 ("Bu
 3. Should a release that only adds to the live code (status "ahead") or is the same code ("identical") pass? Yes, both.
 4. Should the check also run inside the release itself? It cannot: the database's web calls answer later, not inside the same call. So the answer is recorded by the worker, and the release reads it.
 5. Lock hand edits of `code_version`? Not in this version (Stacey's choice). The Activity line for every hand edit stays.
+6. (AI review, issue 88) How long to wait for GitHub before refusing? 10 minutes, the setting `release.check_minutes` (section Releases). It is a release safety number, not a business number.
 
 ## Success looks like
 - supabase/functions/api/release_guard_test.ts passes. It covers: the 2026-12-13 case (diverged) refused and the site unchanged; "behind" refused; "ahead" and "identical" released; the site moving on after the check gives "checking" and then the real answer; GitHub down tried again; 404 refused as "could_not_check"; `dela_code_go_back` without a reason refused, with a reason it switches, writes the override line and alerts the owner; releasing the live commit again is a quiet ok.
