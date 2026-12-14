@@ -7,13 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-## Step 127, 2026-12-14: freelancer Profile page in tabs (Services, Articles, Promotions, Reviews) and Profile documents in the menu, branch claude/eloquent-dijkstra-aofxkv
-- Stacey 2026-12-14 (two screenshots): "community articles, services, promotions, and reviews should not be their own boxes at the bottom of this page. It should be their own tabs next to meeting schedule. Profile documents should be on the menu bar under contact details." Her answer: the services with prices move to their own "Services" tab with their own Save; the menu item "Services & skills" becomes "Skills & tools". Brief docs/briefs/step-127-profile-tabs.md.
-- Built on the site's 48e5ca4a (step 126 with 125 and 112b). Browser code (app/dela-app.js drawProfile, formCard, secFor; admin/dela-admin.js switch group) and migration 0470_profile_tabs (switch profile_tabs, off by default). No api change.
+## Step 129, 2026-12-14: freelancer Profile page in tabs (Services, Articles, Promotions, Reviews) and Profile documents in the menu, branch claude/eloquent-dijkstra-aofxkv
+- Stacey 2026-12-14 (two screenshots): "community articles, services, promotions, and reviews should not be their own boxes at the bottom of this page. It should be their own tabs next to meeting schedule. Profile documents should be on the menu bar under contact details." Her answer: the services with prices move to their own "Services" tab with their own Save; the menu item "Services & skills" becomes "Skills & tools". Brief docs/briefs/step-129-profile-tabs.md.
+- Built on the site's 48e5ca4a (step 126 with 125 and 112b). Browser code (app/dela-app.js drawProfile, formCard, secFor; admin/dela-admin.js switch group) and migration 0500_profile_tabs (switch profile_tabs, off by default). No api change.
 - Freelancer and agency side only, behind switch profile_tabs. Off: the old layout, unchanged. On: tabs "Public profile", "Matching & verification", "Meeting schedule", "Services" (card "Your services", "Save services" saves the whole profile), "Articles", "Promotions" (each with its half of "Prepared for your listing"), "Reviews" (only with the reviews switch); "Profile documents" is the last "Profile sections" item, without the form's Save row.
-- Help wave 55 (migration 0471_help_profile_tabs, ten freelancer articles) describes the new layout: apply it only when profile_tabs goes to "everyone", not before.
-- Migrations reserved by this step: 0470 to 0479, help wave 55.
-- Tests: tests/pw/profile-tabs-test.js (new). Check file docs/tests/step-127-profile-tabs-chatgpt-prompt.md (owner login, Freelancer then Attorney then the admin area).
+- Help wave 60 (migration 0501_help_profile_tabs, ten freelancer articles) describes the new layout: apply it only when profile_tabs goes to "everyone", not before.
+- Migrations reserved by this step: 0500 to 0509, help wave 60.
+- Tests: tests/pw/profile-tabs-test.js (new). Check file docs/tests/step-129-profile-tabs-chatgpt-prompt.md (owner login, Freelancer then Attorney then the admin area).
 
 ## Step 125, 2026-12-13/14: Ask Dela AI beside a document, seven fixes from Stacey's review. LIVE on www.lawfecta.co (Stacey: "release it as soon as tests pass")
 - THE SITE NOW RUNS 23ec8a537f806dd11533f550fd84235f0d57ce19: step 125 plus step 112b (promotions, 2c500088) plus step 122d (45c67cda, ae488430). api function 242, release record 32 ('step-125'), health ok, GitHub Tests run 49180122380 passed. Switch doc_chat_pictures is "everyone" (decision_log step-125). ANY LATER RELEASE MUST CONTAIN 23ec8a53.

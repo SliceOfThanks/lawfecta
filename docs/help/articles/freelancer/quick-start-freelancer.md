@@ -3,7 +3,7 @@ slug: quick-start-freelancer
 title: Freelancer quick start: your first week
 audience: freelancer
 wave: 2
-revised: 55
+revised: 60
 kind: quick_start
 screen: work
 sort: 0

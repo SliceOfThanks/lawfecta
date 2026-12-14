@@ -3,7 +3,7 @@ slug: add-a-promotion
 title: Add a promotion to your profile
 audience: freelancer
 wave: 22
-revised: 30, 55
+revised: 30, 60
 kind: article
 switch: fl_promotions
 screen: ""

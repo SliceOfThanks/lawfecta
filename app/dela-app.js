@@ -783,7 +783,7 @@
   // work, and Ask DELA as one line. Every number comes from me.home (dela_home_counts); nothing is estimated.
   var profileJump = null;
   var SECTION_FOR = { practice_areas: "prof-areas", summary: "pf-sec-summary", experience: "pf-sec-experience", education: "pf-sec-experience", services: "pf-sec-services", software: "pf-sec-services", timezone: "pf-sec-work", capacity: "pf-sec-work", acknowledged: "pf-sec-work", city: "pf-sec-contact", state: "pf-sec-contact", phone: "pf-sec-contact", website: "pf-sec-contact", jurisdictions: "pf-sec-practice" };
-  // Step 127: with the profile tabs on, the services have their own "Services" tab
+  // Step 129: with the profile tabs on, the services have their own "Services" tab
   function secFor(k) { return k === "services" && me && (me.switches || {}).profile_tabs ? "pf-svc" : SECTION_FOR[k]; }
   function goProfile(section) { profileJump = section || null; tab = "profile"; draw(); }
   function openGig(id, view) { tab = me.side === "attorney" ? "projects" : "work"; gigs.id = id; gigs.view = view || "agreement"; draw(); window.scrollTo(0, 0); }
@@ -5523,7 +5523,7 @@
       h("button", { class: "linkish", type: "button", id: "pf-reqs", onclick: function () { var c = profEl.querySelector("#ready-card"); if (c) { prof.reveal(c); var sb = c.querySelector("#ready-steps"); if (sb) sb.open = true; c.scrollIntoView({ behavior: "smooth", block: "start" }); var b = c.querySelector("button, summary"); if (b) b.focus({ preventScroll: true }); } } }, "View requirements")));
     // For an attorney the firm essentials and the license come first (step 8b, answer 7), so that tab leads
     if (!att) profEl.appendChild(availabilityCard(st)).id = "sec-availability";
-    // Step 127 (Stacey 2026-12-14): services, articles, promotions and reviews are tabs next to "Meeting schedule",
+    // Step 129 (Stacey 2026-12-14): services, articles, promotions and reviews are tabs next to "Meeting schedule",
     // not cards at the bottom of the public profile
     // not cards at the bottom of the public profile (switch profile_tabs; off keeps the older layout)
     var pt = !att && !!(me.switches || {}).profile_tabs;
@@ -5583,7 +5583,7 @@
       if (r.promotions_on) panels["public"].appendChild(section(promotionsEditCard(r), "sec-promotions"));
     }
     if (pt) {
-      // Step 127: "Profile documents" is a section of the form, chosen from the menu; it keeps its own upload and buttons
+      // Step 129: "Profile documents" is a section of the form, chosen from the menu; it keeps its own upload and buttons
       var docSec = form.querySelector("#pf-sec-docs");
       if (docSec) { var dc = section(docsCard(), "sec-docs"); dc.className = "pf-docs"; var dh = dc.querySelector("h2"); if (dh) dh.remove(); docSec.appendChild(dc); }
       if (form.pfSvc) {
@@ -5931,7 +5931,7 @@
     // chosen from the menu at its left; the whole profile is still saved by the one Save button.
     var SEC = side === "attorney" ? [["basics", "Basics", true], ["summary", "Summary", true], ["practice", "Your practice", true], ["experience", "Experience & education", true], ["contact", "Contact details", true]]
       : [["basics", "Basics", true], ["summary", "Summary", true], ["services", "Skills & tools", true], ["experience", "Experience & education", true], ["work", "Work hours & agreement", true], ["contact", "Contact details (optional)", false]];
-    // Step 127 (Stacey 2026-12-14): "Profile documents" is the last item of the menu, under "Contact details"
+    // Step 129 (Stacey 2026-12-14): "Profile documents" is the last item of the menu, under "Contact details"
     var pt = side !== "attorney" && !!(me.switches || {}).profile_tabs;
     if (!pt) SEC = SEC.map(function (s) { return s[0] === "services" ? ["services", "Services & skills", true] : s; });
     if (pt && r.settings && r.settings.documents_on) SEC = SEC.concat([["docs", "Profile documents", false]]);
@@ -6064,7 +6064,7 @@
     card.appendChild(h("label", { style: "font-weight:400;display:flex;gap:8px" }, none, h("span", { text: "I do not use specific legal tech tools" })));
     if (side === "freelancer") {
       card.appendChild(textIn("skills", "Task skills", { list: true, help: "The tasks you do well, separated by commas.", placeholder: "E-filing, discovery requests, client intake", hint: "Separate them with commas." }));
-      // Step 127: the services with prices have their own "Services" tab (drawProfile puts wrap.pfSvc there)
+      // Step 129: the services with prices have their own "Services" tab (drawProfile puts wrap.pfSvc there)
       if (pt) wrap.pfSvc = servicesEditor(need("services")); else card.appendChild(servicesEditor(need("services")));
       sec("work");
       card.appendChild(h("h3", { text: "How you work" }));

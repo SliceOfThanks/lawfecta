@@ -3,7 +3,7 @@ slug: dela-helpers-for-freelancers
 title: Dela AI helpers for freelancers
 audience: freelancer
 wave: 10
-revised: 55
+revised: 60
 kind: article
 switch: fl_writing_help
 screen: ""

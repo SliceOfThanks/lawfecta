@@ -1,4 +1,4 @@
-You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This check covers one release, step 127: the Profile page of the Freelancer workspace. Services, articles, promotions and reviews are now tabs next to "Meeting schedule", and "Profile documents" is the last item of the "Profile sections" menu on the left. It also checks mistakes and misuse, that nothing is saved by accident, and that the Attorney workspace's Profile page did not change.
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This check covers one release, step 129: the Profile page of the Freelancer workspace. Services, articles, promotions and reviews are now tabs next to "Meeting schedule", and "Profile documents" is the last item of the "Profile sections" menu on the left. It also checks mistakes and misuse, that nothing is saved by accident, and that the Attorney workspace's Profile page did not change.
 
 Run this check alone. While it runs, nobody else uses www.lawfecta.co with the owner account, in any other tab or browser.
 
@@ -109,5 +109,5 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 18. Go to: https://www.lawfecta.co/dela-admin
     Find: the left menu. Click the heading "PLANS AND SETTINGS" if its lines are not showing, then click "Switches".
     Do: click in the box "Find a switch" at the top of the page and type: Profile page
-    Expect: a line under the section "Accounts, profiles and plans" that reads "Freelancer Profile page: Services, Articles, Promotions and Reviews tabs, Profile documents in the menu (step 127)", and its setting reads "Lawfecta Team only". Do NOT change it.
+    Expect: a line under the section "Accounts, profiles and plans" that reads "Freelancer Profile page: Services, Articles, Promotions and Reviews tabs, Profile documents in the menu (step 129)", and its setting reads "Lawfecta Team only". Do NOT change it.
     Do: sign out of the admin area (the button with the owner's name at the top right, then "Sign out").

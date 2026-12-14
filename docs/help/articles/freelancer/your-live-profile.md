@@ -3,7 +3,7 @@ slug: your-live-profile
 title: Your profile and how attorneys see it
 audience: freelancer
 wave: 4
-revised: 55
+revised: 60
 kind: article
 switch: profiles
 screen: ""

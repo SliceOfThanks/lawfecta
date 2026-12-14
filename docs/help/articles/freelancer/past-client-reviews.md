@@ -3,7 +3,7 @@ slug: past-client-reviews
 title: Ask past clients for reviews
 audience: freelancer
 wave: 4
-revised: 55
+revised: 60
 kind: article
 switch: past_client_reviews
 screen: ""
