@@ -48,7 +48,7 @@ The Lawfecta Team approves your article, and it is published on the Lawfecta web
 - No client names, client details or sensitive data. Attorneys and anyone on the Lawfecta website can read the article.
 - Contact details (email addresses, phone numbers, websites, booking links, social media names) are removed when you save, as on your profile. Contact details are against the Terms of Service.
 - Links in the text are not offered. Videos come from YouTube, Vimeo or Loom only.
-- An article can have up to {num:articles.max_pictures} pictures and {num:articles.max_videos} videos, and be up to {num:articles.max_chars} characters long. It needs at least {num:articles.min_chars} characters before you can publish it. Each picture can be up to {num:articles.picture_max_kb} KB, and you can upload up to {num:articles.uploads_daily} article pictures a day.
+- An article can have up to 10 pictures and 5 videos, and be up to 20,000 characters long. It needs at least 40 characters before you can publish it. Each picture can be up to 5 MB, and you can upload up to 30 article pictures a day.
 - Pictures in a published article are public, because the article is public. While an article is a draft or taken down, only you see its pictures. Dela AI removes hidden details from each picture when you add it, such as the place where a phone photo was taken.
 - The description you type for a picture is public too, so it follows the same rules as the text.
 - **Delete** takes the article off the website and off your list, and removes its pictures. Lawfecta keeps a copy of the words, so the Lawfecta Team can bring it back if you deleted it by mistake. Ask the Lawfecta Team if you want the copy erased.
