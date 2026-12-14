@@ -13,7 +13,7 @@ that same day, so all three say the same thing as the screen members see.
 
 ## 1. What was released
 - Feature: the freelancer and agency Profile page in tabs. Services, articles, promotions and reviews each have their own tab, and "Profile documents" is the last item of the "Profile sections" menu.
-- Version: step-129 (commit <COMMIT>)
+- Version: step-129 (commit 1cd34495ea9a42e8b673851199f11f5d436316ca), released 2026-12-14, release record 39
 - Where: Live, Lawfecta (www.lawfecta.co), for admin testing only
 - For: freelancers and agency owners (agency members with a freelancer profile see the same page). The attorney Profile page is unchanged.
 - Switch: profile_tabs, set to "Lawfecta Team only". Its label on the admin Switches page is "Freelancer Profile page: Services, Articles, Promotions and Reviews tabs, Profile documents in the menu (step 129)". If the Switches page shows the same label ending in "(step 127)", it is the same switch: the step was renumbered from 127 to 129 before release.

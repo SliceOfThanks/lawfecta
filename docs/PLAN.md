@@ -2,10 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-14): step 129, freelancer Profile page in tabs (switch profile_tabs)
+## Newest (2026-12-14): step 129, freelancer Profile page in tabs (switch profile_tabs), released 1cd34495 (record 39), on for the Lawfecta Team only
 Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and reviews are tabs next to "Meeting schedule"; "Profile documents" is the last item of the left menu. Release for admin testing (switch on "Lawfecta Team only"). Waiting on Stacey: the check file docs/tests/step-129-profile-tabs-chatgpt-prompt.md, then the switch to "Everyone" and, at the same moment, help wave 70 (migration 0545) applied by Claude. Needs real use: PILOT_CHECKS 129-1 and 129-2.
 
-## Newest (2026-12-14): step 127, headings in the Library (released RELEASE_SHA; on for the Lawfecta Team and the test accounts)
+## Newest (2026-12-14): step 127, headings in the Library (released 8baffcba; on for the Lawfecta Team and the test accounts)
 - Done: editors group playbooks under a heading as one ordered process (checkboxes to choose, drag and drop or the handle's "Move to" choices to arrange, rename, fold, move and remove headings; "Step N of M" with previous and next links on the playbook page). Switch library_headings, setting library.heading_max_steps 50. Migrations 0460 and 0461 (help wave 49).
 - Testing: waiting on Stacey's check. One ChatGPT check, docs/tests/step-127-library-headings-chatgpt-prompt.md (test attorney login only), and four drag checks by hand, docs/tests/step-127-library-headings-by-hand.md. Save her report with dela_release_attach_report.
 - Waiting on Stacey: the check, then her word to open library_headings to every attorney; her view on the limit of 50 playbooks under one heading.
