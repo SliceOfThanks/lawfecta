@@ -1393,7 +1393,8 @@ async function library(ctx: Ctx) {
       list.agency = await isAgencyLib(ctx, org);
     }
     // Step 127: with library_headings on as well, the firm's headings, each with its steps in order
-    if (await headingsOn(ctx, s.person_id)) {
+    // Only where this side may hold this Library (attorney firms, and agencies that hire); never a freelancer's own Library
+    if (await headingsOn(ctx, s.person_id) && await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false) === true) {
       list.headings_on = true;
       list.headings = (await rpc(ctx, "dela_lib_headings", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
     }

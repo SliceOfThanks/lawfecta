@@ -11,7 +11,7 @@ end $$;
 do $$
 declare
   own uuid; ed uuid; vw uuid; other uuid; org uuid; org2 uuid; r jsonb; h1 uuid; h2 uuid; t1 timestamptz; t2 timestamptz;
-  p1 uuid; p2 uuid; p3 uuid; p4 uuid; p5 uuid; px uuid; pdel uuid; ag uuid; org3 uuid; n int;
+  p1 uuid; p2 uuid; p3 uuid; p4 uuid; p5 uuid; fl uuid; org4 uuid; v_body text; v_ver int; px uuid; pdel uuid; ag uuid; org3 uuid; n int;
 begin
   begin
     perform t_ok((select state from feature_switches where key = 'library_headings') = 'off', 'the switch starts off');
@@ -39,7 +39,7 @@ begin
 
     -- ---------- Switch off: nothing can be made ----------
     perform t_ok(dela_lib_heading_save(own, 'attorney', org, null, 'Intake', '', 'client_intake', null, 'rq-0')->>'reason' = 'headings_off', 'switch off: no heading can be made');
-    update feature_switches set state = 'everyone' where key = 'library_headings';
+    update feature_switches set state = 'everyone' where key in ('library_headings', 'library_areas');
 
     -- ---------- Who may make one ----------
     perform t_ok(dela_lib_heading_save(vw, 'attorney', org, null, 'Intake', '', null, null, 'rq-v')->>'reason' = 'not_allowed', 'a reader cannot make a heading');
@@ -136,6 +136,9 @@ begin
     t2 := (select updated_at from library_headings where id = h2);
     perform t_ok(not (dela_lib_heading_items_set(ed, 'attorney', org, h2, '{}'::uuid[], t2)->>'changed')::boolean, 'an editor''s save keeps the trashed step');
     perform t_ok(exists (select 1 from library_heading_items where heading_id = h2 and playbook_id = p3), 'it is still under its heading');
+    -- "Take out of heading" leaves a trashed step for anyone below administrator (AI review 2026-12-14)
+    perform t_ok((dela_lib_heading_take_out(ed, 'attorney', org, array[p3])->>'taken_out')::int = 0, 'an editor cannot take a trashed step out');
+    perform t_ok(exists (select 1 from library_heading_items where heading_id = h2 and playbook_id = p3), 'the trashed step stays under its heading');
     perform t_ok(dela_lib_heading_items_set(ed, 'attorney', org, h1, array[p1, p3], (select updated_at from library_headings where id = h1))->>'reason' = 'not_found', 'an editor cannot place a playbook from the Trash');
     update playbooks set status = 'draft' where id = p3;
 
@@ -144,6 +147,10 @@ begin
     t1 := (select updated_at from library_headings where id = h1);
     perform t_ok(dela_lib_heading_items_set(own, 'attorney', org, h1, array[p1, p2], t1)->>'reason' = 'too_many_steps', 'more steps than the setting allows is refused');
     update settings set value = '50' where key = 'library.heading_max_steps';
+    -- Without the setting nothing is saved (no number in code)
+    delete from settings where key = 'library.heading_max_steps';
+    perform t_ok(dela_lib_heading_items_set(own, 'attorney', org, h1, array[p1, p2], (select updated_at from library_headings where id = h1))->>'reason' = 'settings_missing', 'with the setting missing nothing is saved');
+    insert into settings (key, value, label, section, unit, status, source, note) values ('library.heading_max_steps', '50', 'Most documents under one Library heading', 'Library', 'documents', 'O', 'test', '');
 
     -- ---------- A draft under a heading can still be deleted for good (review 2026-12-14) ----------
     insert into playbooks (org_id, title, request_id, created_by, area_key) values (org, 'Short draft', 'lh-5', own, 'client_intake') returning id into p5;
@@ -159,6 +166,7 @@ begin
     r := dela_lib_heading_remove(ed, 'attorney', org, h2, t2);
     perform t_ok((r->>'changed')::boolean and jsonb_array_length(r->'headings') = 1, 'removed');
     perform t_ok(not exists (select 1 from library_heading_items where heading_id = h2), 'its playbooks are no longer under it');
+    perform t_ok((select jsonb_array_length(detail->'order') from audit_log where action = 'library_heading_removed' and object_id = h2::text order by at desc limit 1) >= 1, 'the log keeps the removed steps in order');
     perform t_ok((select count(*) from playbooks where id in (p3, p4) and status <> 'deleted') = 2, 'and nothing was deleted');
     perform t_ok(not (dela_lib_heading_remove(ed, 'attorney', org, h2, t2)->>'changed')::boolean, 'a second click changes nothing');
     perform t_ok(dela_lib_heading_items_set(own, 'attorney', org, h2, array[p3], t2)->>'reason' = 'not_found', 'a removed heading takes no steps');
@@ -171,10 +179,30 @@ begin
     r := dela_lib_heading_save(ag, 'freelancer', org3, null, 'Onboarding', '', null, null, 'rq-ag'); perform t_ok((r->>'ok')::boolean, 'an agency owner makes a heading in the agency''s Library');
     perform t_ok(dela_lib_heading_save(ag, 'attorney', org3, null, 'Onboarding', '', null, null, 'rq-ag2')->>'reason' = 'not_found', 'not from the attorney side');
 
+    -- A freelancer's own Library has no headings
+    insert into people (bd_member_id, display_name) values (1120906, 'Hank Freelancer') returning id into fl;
+    perform dela_ensure_side(fl, 'freelancer', 'fl_pro', 'staff_grant');
+    org4 := dela_side_org(fl, 'freelancer');
+    perform t_ok(dela_lib_heading_save(fl, 'freelancer', org4, null, 'My steps', '', null, null, 'rq-fl')->>'reason' = 'not_found', 'a freelancer''s own Library is refused');
+    perform t_ok(dela_lib_headings(fl, 'freelancer', org4) = '[]'::jsonb, 'and shows no headings');
+
+    -- With the new Library off, nothing about headings can be changed either
+    update feature_switches set state = 'off' where key = 'library_areas';
+    perform t_ok(dela_lib_heading_save(own, 'attorney', org, null, 'Later', '', null, null, 'rq-off2')->>'reason' = 'headings_off', 'headings need the new Library');
+    update feature_switches set state = 'everyone' where key = 'library_areas';
+
+    -- The guide update the site runs: on the old wording it adds the link once, and a second run changes nothing
+    select body, version into v_body, v_ver from help_articles where slug = 'find-your-way-around-the-library';
+    update help_articles set body = replace(replace(body, E'\n- When a process takes several playbooks, editors can put them under one heading, numbered in order. See [Group playbooks under a heading](help:group-playbooks-under-a-heading).', ''),
+      E'\n- [Group playbooks under a heading](help:group-playbooks-under-a-heading)', '') where slug = 'find-your-way-around-the-library';
+    perform t_ok(dela_help_127_library_link(), 'the guide gets the link on its old wording');
+    perform t_ok((select body = v_body and version = v_ver + 1 from help_articles where slug = 'find-your-way-around-the-library'), 'the guide then reads exactly as the article file, one version later');
+    perform t_ok(not dela_help_127_library_link(), 'a second run changes nothing');
+
     raise exception using errcode = 'LH001', message = 'roll back';
   exception when sqlstate 'LH001' then null;
   end;
   perform t_ok((select state from feature_switches where key = 'library_headings') = 'off', 'the switch is as it was found');
-  perform t_ok(not exists (select 1 from people where bd_member_id between 1120901 and 1120905), 'nothing left behind');
+  perform t_ok(not exists (select 1 from people where bd_member_id between 1120901 and 1120906), 'nothing left behind');
 end $$;
 select 'library headings tests passed' as result;

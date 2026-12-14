@@ -10,7 +10,7 @@ insert into feature_switches (key, label, gate) values
 on conflict (key) do nothing;
 
 insert into settings (key, value, label, section, unit, status, source, note) values
-  ('library.heading_max_steps', '50', 'Most documents under one Library heading', 'Exports and documents', 'documents', 'O', 'Claude (step 127, acceleration mode)',
+  ('library.heading_max_steps', '50', 'Most documents under one Library heading', 'Library', 'documents', 'O', 'Claude 2026-12-14 (step 127 brief, acceleration mode)',
    'A heading is one process in order. A longer list is refused with a plain message.')
 on conflict (key) do nothing;
 
@@ -69,7 +69,8 @@ end $$;
 create or replace function dela_lib_heading_gate(p_person uuid, p_side text, p_org uuid) returns text language plpgsql stable as $$
 declare v_role text;
 begin
-  if not dela_switch_on('library_headings', p_person) then return 'headings_off'; end if;
+  -- Headings live inside the new Library (library_areas): with it off, nothing about them can be changed either
+  if not dela_switch_on('library_headings', p_person) or not dela_switch_on('library_areas', p_person) then return 'headings_off'; end if;
   v_role := dela_pb_role(p_person, p_org);
   if v_role is null or not dela_lib_side_ok(p_side, p_org) then return 'not_found'; end if;
   if dela_pb_rank(v_role) < 3 then return 'not_allowed'; end if;
@@ -122,7 +123,7 @@ end $$;
 
 -- Remove a heading. Its playbooks stay, no longer under a heading. Nothing is deleted. A second click changes nothing.
 create or replace function dela_lib_heading_remove(p_person uuid, p_side text, p_org uuid, p_id uuid, p_expected timestamptz) returns jsonb language plpgsql as $$
-declare v_why text; x library_headings; n int;
+declare v_why text; x library_headings; n int; v_order uuid[];
 begin
   v_why := dela_lib_heading_gate(p_person, p_side, p_org);
   if v_why is not null then return jsonb_build_object('ok', false, 'reason', v_why); end if;
@@ -133,10 +134,12 @@ begin
   if p_expected is distinct from x.updated_at then
     return jsonb_build_object('ok', false, 'reason', 'stale', 'headings', dela_lib_headings(p_person, p_side, p_org));
   end if;
+  -- The log keeps the steps in order, so a heading removed by mistake can be made again
+  select coalesce(array_agg(playbook_id order by position), '{}') into v_order from library_heading_items where heading_id = x.id;
   delete from library_heading_items where heading_id = x.id;
   get diagnostics n = row_count;
   update library_headings set removed_at = clock_timestamp(), updated_at = clock_timestamp() where id = x.id;
-  perform dela_audit('member', p_person, 'library_heading_removed', 'library_heading', x.id::text, jsonb_build_object('title', x.title, 'steps', n));
+  perform dela_audit('member', p_person, 'library_heading_removed', 'library_heading', x.id::text, jsonb_build_object('title', x.title, 'steps', n, 'order', to_jsonb(v_order)));
   return jsonb_build_object('ok', true, 'changed', true, 'headings', dela_lib_headings(p_person, p_side, p_org));
 end $$;
 
@@ -152,7 +155,9 @@ begin
   if array_position(v_items, null) is not null or cardinality(v_items) <> (select count(distinct u) from unnest(v_items) u) then
     return jsonb_build_object('ok', false, 'reason', 'bad_request');
   end if;
-  v_max := coalesce((dela_setting('library.heading_max_steps') #>> '{}')::int, 50);
+  -- The limit is Stacey's setting; without it nothing is saved (no number in code)
+  v_max := (dela_setting('library.heading_max_steps') #>> '{}')::int;
+  if v_max is null then return jsonb_build_object('ok', false, 'reason', 'settings_missing'); end if;
   if cardinality(v_items) > v_max then return jsonb_build_object('ok', false, 'reason', 'too_many_steps', 'max', v_max); end if;
   perform pg_advisory_xact_lock(hashtextextended('library_headings:' || p_org::text, 0));
   select * into x from library_headings where id = p_id and org_id = p_org for update;
@@ -195,13 +200,16 @@ end $$;
 
 -- "Take out of heading" for playbooks that may sit under different headings. A playbook under no heading is left alone.
 create or replace function dela_lib_heading_take_out(p_person uuid, p_side text, p_org uuid, p_playbooks uuid[]) returns jsonb language plpgsql as $$
-declare v_why text; r record; n int := 0;
+declare v_why text; r record; n int := 0; v_admin boolean;
 begin
   v_why := dela_lib_heading_gate(p_person, p_side, p_org);
   if v_why is not null then return jsonb_build_object('ok', false, 'reason', v_why); end if;
+  v_admin := dela_pb_rank(dela_pb_role(p_person, p_org)) >= 4;
   perform pg_advisory_xact_lock(hashtextextended('library_headings:' || p_org::text, 0));
+  -- A playbook in the Trash stays under its heading unless the Library administrator takes it out
   for r in select i.heading_id, array_agg(i.playbook_id) as ids from library_heading_items i join library_headings h on h.id = i.heading_id
-           where h.org_id = p_org and i.playbook_id = any(coalesce(p_playbooks, '{}')) group by i.heading_id loop
+           join playbooks p on p.id = i.playbook_id
+           where h.org_id = p_org and i.playbook_id = any(coalesce(p_playbooks, '{}')) and (p.status <> 'trash' or v_admin) group by i.heading_id loop
     delete from library_heading_items where heading_id = r.heading_id and playbook_id = any(r.ids);
     -- Close the gaps so the steps stay numbered 1, 2, 3
     update library_heading_items i set position = s.rn from
@@ -255,9 +263,8 @@ end $$;
 
 -- The Library guide points to the new guide (the seed file 0234 carries the same wording for a new database;
 -- an article the Team already changed keeps its own words wherever the old sentence is gone).
-do $help127$
+create or replace function dela_help_127_library_link() returns boolean language plpgsql set search_path = public, extensions, pg_temp as $help127$
 begin
-  if to_regclass('public.help_articles') is null then return; end if;
   update help_articles set body = replace(replace(body,
       E'- See [Choose your firm''s Library areas](help:choose-your-library-areas) to turn on more areas.\n',
       E'- See [Choose your firm''s Library areas](help:choose-your-library-areas) to turn on more areas.\n- When a process takes several playbooks, editors can put them under one heading, numbered in order. See [Group playbooks under a heading](help:group-playbooks-under-a-heading).\n'),
@@ -267,8 +274,10 @@ begin
   where slug = 'find-your-way-around-the-library'
     and position('help:group-playbooks-under-a-heading' in body) = 0
     and position('](help:choose-your-library-areas) to turn on more areas.' in body) > 0;
-  if found then
-    insert into help_article_versions (slug, version, snapshot, action)
-    select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = 'find-your-way-around-the-library' on conflict do nothing;
-  end if;
+  if not found then return false; end if;
+  insert into help_article_versions (slug, version, snapshot, action)
+  select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = 'find-your-way-around-the-library' on conflict do nothing;
+  return true;
 end $help127$;
+revoke all on function dela_help_127_library_link() from public, anon, authenticated;
+select dela_help_127_library_link();
