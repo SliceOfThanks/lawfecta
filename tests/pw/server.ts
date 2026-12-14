@@ -320,15 +320,6 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
         { name: "Intake packet ready for review", deliverable: "The intake packet for attorney review.", item_ids: ids.slice(2) }].filter((g) => g.item_ids.length);
       return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ milestones: groups }) } }], usage: { prompt_tokens: 60, completion_tokens: 30 } });
     }
-    // Step 124: "Generate with Dela AI" on a new checklist. POST /test/ckmode "gendown" makes Dela AI fail; otherwise two
-    // headings with two items each (one for the attorney only, one with a role the firm does not have, one said twice)
-    if (system.startsWith("You are Dela AI, helping a law firm turn one of its SOPs into a checklist")) {
-      if (ckMode === "gendown") return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
-      const title = (String(body.messages.at(-1).content).match(/Title: (.*)/) ?? ["", "The SOP"])[1];
-      return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ title: title + " checklist", sections: [
-        { heading: "Before closing", items: [{ text: "Confirm the final invoice is paid", required: true, role: "Paralegal" }, { text: "Approve the closing", required: true, role: "Attorney", attorney_only: true }] },
-        { heading: "Closing the file", items: [{ text: "Send the closing letter", required: true, role: "Receptionist" }, { text: "Archive the file", required: false }, { text: "Archive the file" }] }] }) } }], usage: { prompt_tokens: 60, completion_tokens: 30 } });
-    }
     // Step 126: the swimlane chart. Create draws two lanes and two stages; a change renames the chart's first box
     if (system.startsWith("You draw the swimlane chart of a law firm workflow")) {
       const said = String(body?.messages?.at(-1)?.content ?? ""), at = said.indexOf("The chart now:\n");

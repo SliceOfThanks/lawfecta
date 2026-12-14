@@ -9,7 +9,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
 import { handle, type Deps } from "./app.ts";
-import { b64url, hmacHex, sessionHash } from "./lib/crypto.ts";
+import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 import { aiEdited, blocks, carryPeople, docText, docToHtml, docToMarkdown, eachText, namesToRoles, normalizeDoc, withoutMirrors, type DocMeta } from "./lib/documents/model.ts";
 import { normalizeSwimlane, readSwimlaneAnswer, SWIM_CEILING, swimlanePrompt, swimlaneSvg, swimlaneTable, SWIMLANE_SYSTEM, type Swimlane } from "./lib/documents/swimlane.ts";
@@ -179,20 +179,12 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
 const lockedIds = new Set<string>();
 const deps: Deps = {
   rpc: (fn, args) => (fn === "dela_pb_locked" && lockedIds.has(String(args.p_pb)) ? Promise.resolve(true) : rpc(fn, args)),
-  env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com", AI_KEY_ENCRYPTION_SECRET: "swimlane-test-secret-0123456789abcdef", BD_SHARED_SECRET: PASS_SECRET } as Record<string, string>)[k] ?? "", fetch: fakeFetch,
+  env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com", AI_KEY_ENCRYPTION_SECRET: "swimlane-test-secret-0123456789abcdef" } as Record<string, string>)[k] ?? "", fetch: fakeFetch,
 };
 async function call(method: string, path: string, session: string, body?: unknown) {
   const res = await handle(new Request("http://localhost/functions/v1/api" + path, {
     method, headers: { origin: "https://lawfecta.com", "x-dela-session": session, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }), deps);
   return { status: res.status, body: await res.json() };
-}
-// A website sign-in pass, as DELA-Auth makes it, for the sign-in answer (POST /bootstrap)
-const PASS_SECRET = "swimlane-pass-secret-0123456789abcdefghijklmn";
-async function makePass(p: Record<string, unknown>) {
-  const now = Math.floor(Date.now() / 1000);
-  const payload = { aud: "dela", sub: "", name: "Test", email: "t@test.invalid", jti: crypto.randomUUID(), iat: now, exp: now + 300, ...p };
-  const body = b64url(new TextEncoder().encode(JSON.stringify(payload)));
-  return body + "." + await hmacHex(PASS_SECRET, body);
 }
 // deno-lint-ignore no-explicit-any
 const one = async (q: string, a: unknown[] = []): Promise<any> => (await pool.query(q, a)).rows[0];
@@ -288,11 +280,6 @@ Deno.test("api: at \"staff\" the editor, its switch on the page and its Help Cen
     assertEquals([info.ok, info.on], [true, true], JSON.stringify(info));
     const me = (await call("GET", "/me", att.token)).body.me;
     assertEquals(me.switches.swimlane_editor, true, "the page shows the editor to a test account");
-    // Fix (Stacey's check of 2026-12-14): the page reads its switches from the sign-in answer, not from /me, so the
-    // sign-in answer must carry the same rule, or the test attorney sees the old picture-only section
-    const boot = (await call("POST", "/bootstrap", "", { pass: await makePass({ uid: att.bd, email: `swim${att.bd}@test.invalid`, name: "Ada Owner" }), side: "attorney" })).body;
-    assertEquals(boot.route, "here", JSON.stringify(boot).slice(0, 200));
-    assertEquals(boot.me?.switches?.swimlane_editor, true, "the sign-in answer shows the editor to a test account");
     swimAnswer = JSON.stringify({ reply: "I added a lane.", chart: AI_CHART });
     const r = (await swim(att, { id: WF, mode: "change", chart: CHART, message: "Add a lane for the test account check" })).body;
     assertEquals([r.ok, r.chart?.lanes?.length], [true, 3], JSON.stringify(r).slice(0, 300));
@@ -303,9 +290,6 @@ Deno.test("api: at \"staff\" the editor, its switch on the page and its Help Cen
     assertEquals([vInfo.ok, vInfo.on], [true, false]);
     assertEquals((await swim(viewer, { id: WF, mode: "create" })).body.reason, "swimlane_off");
     assert((await call("GET", "/me", viewer.token)).body.me.switches.swimlane_editor !== true);
-    const vBoot = (await call("POST", "/bootstrap", "", { pass: await makePass({ uid: viewer.bd, email: `swim${viewer.bd}@test.invalid`, name: "Vic Viewer" }), side: "attorney" })).body;
-    assertEquals(vBoot.route, "here");
-    assert(vBoot.me?.switches?.swimlane_editor !== true, "not for an ordinary member at sign-in either");
     const vGuide = (await call("GET", "/help/article?slug=swimlane-chart", viewer.token)).body;
     assertEquals([vGuide.ok, vGuide.reason], [false, "not_found"], "the guide stays hidden");
     // Off reaches nobody, the test accounts included

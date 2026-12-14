@@ -43,20 +43,6 @@ Things to know:
 - Plans, prices, Dela AI actions per month and the 5% platform fee did not change.
 
 Help Center: no new article. "Use your own AI key (OpenAI or Claude)" (https://www.lawfecta.co/dela?tab=help) stays correct as written.
-## 2026-12-14 · Version step 126c · Fix: swimlane charts now show for Lawfecta's test accounts from the moment they sign in
-For: attorneys
-Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now.
-
-Summary: Step 126b opened the swimlane chart to Lawfecta's test accounts, but a test account that had just signed in still saw the old picture-only "Swimlane chart" section on a Workflow document. This fix makes the page show the new chart as soon as the account signs in. Members see no change.
-
-What is new:
-- A test account that signs in at https://www.lawfecta.co/dela and opens a Workflow document in the Library (https://www.lawfecta.co/dela?tab=library) sees the full "Swimlane chart" section: "✦ Draw it with Dela AI", "Use my stages", "Change the chart with Dela AI" and the editor on the page.
-
-Things to know:
-- Members do not see the chart until Lawfecta opens the feature to them.
-- A test account that was already signed in sees the chart after it signs out and in again.
-
-Help Center: "Draw and change a swimlane chart" (shown only where the chart is on).
 
 ## 2026-12-14 · Version step 129 · Freelancer and agency Profile page: Services, Articles, Promotions and Reviews in their own tabs
 For: freelancers (and agency owners)

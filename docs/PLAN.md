@@ -33,8 +33,6 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 ## Newest (2026-12-14): step 126, the swimlane chart, is LIVE for the Lawfecta Team (code 48e5ca4a, api 243, release record 33; swimlane_editor on "staff")
 - Built on claude/sweet-lamport-qdu7n9: Dela AI draws the chart of a Workflow, the attorney changes it by chat or by hand, it folds, exports and downloads.
 - Testing: Stacey's one Claude check, docs/tests/step-126-swimlane-claude-prompt.md. Her first run (2026-12-13, owner login) stopped at step 5: the owner's Attorney workspace is Free at 3 of 3 documents. Step 126b lets swimlane_editor at "staff" reach the test accounts (migration 0392), and the check now runs as the test attorney (Attorney Pro).
-- Her second run (2026-12-14, test attorney) failed at step 6: the sign-in answer did not carry the test-account rule. Fixed in step 126c; the check runs again.
-- Later fixes seen in the second run: the heading "Stages, handoffs, target times and linked SOPs" overlaps "Ask Dela AI" at 1400 px wide; the address bar keeps the Library link while a document is open.
 - Later fix (seen in that run): the Library shows "3 of 3" but still opens the draft form and lets the member submit, then shows the limit. It should say so before the form.
 - Needs real use: PILOT_CHECKS 126-1 to 126-6 (the real AI's chart and chat changes, PDF and Word exports, the PNG, own-key charges).
 - Next: Stacey's check results; then open swimlane_editor to members when she says; later, pin the lane column on narrow screens.
@@ -45,10 +43,6 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 - Needs real use: PILOT_CHECKS 125-1 to 125-3 (the real AI writing a several-part draft, reading a picture on both providers, the Helpwise path).
 - Next: whatever Stacey's check finds; then the open items of step 122d and 124.
 
-## Newest (2026-12-13, later): step 124 built and held
-- Done, not released: "Generate with Dela AI" on a new checklist opened from an SOP, and headings inside a checklist (switch checklist_generate). On branch claude/relaxed-curie-jhwpun.
-- Waiting on Stacey: her word that it is okay to release (other chats are releasing). Then: merge what went live, AI review, release, switch to "staff", check file.
-- Next after the release: Stacey runs the check file; on a pass, the switch goes to "everyone" by her word.
 ## Newest (2026-12-13, late): step 122d, the tools card, is LIVE (code 45c67cda, api 240, release record 30; tool_picker on for everyone)
 - Waiting on real use: lines 122d-1 to 122d-4 in docs/PILOT_CHECKS.md.
 - Waiting on Stacey's words: opening dela_training and tool_web_search to members.

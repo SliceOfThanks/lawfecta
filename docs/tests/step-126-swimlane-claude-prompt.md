@@ -25,7 +25,7 @@ Run this check alone. Do not open www.lawfecta.co in another tab or window of th
 Login (I log in for you; ask me when the group starts):
 - the test attorney: stacey+test-attorney@lawfecta.com (an Attorney Pro account, with room for more documents)
 
-What was prepared: nothing. This check uses one Workflow document of its own, "TEST 126 Intake to signed engagement". The last check left one in the Library: step 2 opens it if it is there, or makes a new one if not. Step 36 deletes it at the end; I allow that delete, because it is test data. It touches no other document.
+What was prepared: nothing. This check makes its own new Workflow document, "TEST 126 Intake to signed engagement", and deletes it at the end (step 36). It touches no other document.
 
 FOR CLAUDE IN CHROME (read this too)
 A. A step marked (POP-UP) clicks a button that opens a browser "OK / Cancel" pop-up, which your browser cancels by itself. Just before you click it, run this in the page so the page answers OK on its own: window.confirm = () => true; window.prompt = () => "Test"
@@ -42,7 +42,7 @@ Rules for this check:
 Before step 1: make the browser window as wide as the screen, at least 1300 pixels wide. The Dela AI menu must run down the left side of the page. If the menu is a row at the bottom of the page, the window is too narrow: widen it before you go on, and keep it wide for the whole check.
 
 GROUP 1: THE TEST ATTORNEY
-Log in as the test attorney (stacey+test-attorney@lawfecta.com). Ask me to log in. If the page already shows that account signed in from before, sign out first (rule 7 of HOW TO WORK), then ask me to log in again: the new chart reaches the page when the account signs in.
+Log in as the test attorney (stacey+test-attorney@lawfecta.com). Ask me to log in.
 
 PART A: MAKE THE TEST WORKFLOW
 
@@ -51,8 +51,6 @@ PART A: MAKE THE TEST WORKFLOW
    Expect: a page with the heading "Ask Dela AI".
 
 2. Go to: https://www.lawfecta.co/dela?tab=library
-   Find: the button "Drafts" above the list of playbooks (if there is one), and click it.
-   If "TEST 126 Intake to signed engagement" is in the list: click its title to open it, write down the link in the address bar, and go straight to step 6 (skip the rest of steps 2 to 5). If it is not in the list, go on with this step.
    Find: the dark red button "New playbook" at the top right of the page. (If the top right has a dark red button "Create a document" instead, click that one and go straight to step 3's second "Expect".)
    Do: click "New playbook".
    Expect: a page with the heading "New playbook" and a list of choices that starts with "Draft with Dela AI", then "Import a guide" and "Record a process".
@@ -242,7 +240,7 @@ PART H: CLEAN UP
 36. Do: click "More options", then click "Details" in the menu (the line just above the heading "Export").
     Expect: a panel headed "Details" opens beside or under the document.
     Find: the bottom of that panel: two buttons, "Archive" and a red "Delete draft".
-    Do: (POP-UP) click "Delete draft". You have my permission to delete this one draft: it is test data made for this check. The page asks "Delete this draft for good? It was never approved, so it is removed at once with its versions and comments. This cannot be undone." and answers OK.
+    Do: (POP-UP) click "Delete draft". The page asks "Delete this draft for good? It was never approved, so it is removed at once with its versions and comments. This cannot be undone." and answers OK.
     Expect: a small box at the bottom of the screen says "Draft deleted", and the Library opens.
 
 37. Go to: https://www.lawfecta.co/dela?tab=library
