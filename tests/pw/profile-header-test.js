@@ -24,6 +24,8 @@ async function sql(q) {
   return j.rows;
 }
 const PID = `(select id from people where bd_member_id = ${FL})`;
+// The days a confirmation of availability lasts, read from settings at the start (never assumed)
+let DAYS = null;
 const REQUIRED = ["first_name", "last_name", "headline", "summary", "practice_areas", "services", "experience", "software", "timezone", "capacity", "linkedin", "acknowledged"];
 
 // One state of the freelancer's profile, written straight into the tables GET /profile reads (dela_profile_state)
@@ -41,6 +43,7 @@ async function setState(o) {
 async function open(browser, uid, opts) {
   opts = opts || {};
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  if (opts.init) await ctx.addInitScript(opts.init);
   if (opts.storage) await ctx.addInitScript((kv) => { try { if (!sessionStorage.getItem("pfh-seeded")) { sessionStorage.setItem("pfh-seeded", "1"); Object.keys(kv).forEach((k) => localStorage.setItem(k, kv[k])); } } catch (e) { /* no storage */ } }, opts.storage);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
@@ -97,18 +100,23 @@ async function readBanner(page) {
 // The count the banner must show: every required item, the LinkedIn check and availability count the same
 function expectCount(o) {
   const miss = o.missing || [];
-  const fresh = o.confirmedDaysAgo !== null && (o.confirmedDaysAgo === undefined ? 1 : o.confirmedDaysAgo) < 14;
+  const fresh = o.confirmedDaysAgo !== null && (o.confirmedDaysAgo === undefined ? 1 : o.confirmedDaysAgo) < DAYS;
   const done = REQUIRED.filter((k) => miss.indexOf(k) < 0).length + (o.check === "verified" ? 1 : 0) + (fresh && (o.avail || "available") !== "unavailable" ? 1 : 0);
   return done + " of " + (REQUIRED.length + 2) + " complete";
 }
 const activeInfo = (page) => page.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; if (!a) return null;
-  const sec = (id) => !!a.closest("#" + id); return { tag: a.tagName, id: a.id, label: a.getAttribute("aria-label") || "", text: (a.textContent || "").trim().slice(0, 60), inAvail: sec("sec-availability"), inServices: sec("pf-sec-services"), inSummary: sec("pf-sec-summary"), inBanner: sec("pf-banner") }; });
+  const sec = (id) => !!a.closest("#" + id); return { tag: a.tagName, id: a.id, label: a.getAttribute("aria-label") || "", text: (a.textContent || "").trim().slice(0, 60), inAvail: sec("sec-availability"), inServices: sec("pf-sec-services"), inSummary: sec("pf-sec-summary"), inBasics: sec("pf-sec-basics"), inWork: sec("pf-sec-work"), inVerify: sec("sec-verify"), inBanner: sec("pf-banner") }; });
+// Clicks a button and gives back where the focus landed once the page has scrolled there
+async function focusAfter(page, loc) { await loc.click(); await page.waitForTimeout(500); return activeInfo(page); }
 
 (async () => {
   const browser = await chromium.launch();
-  const before = await sql("select key, state from feature_switches where key in ('profile_header', 'help_center', 'profiles', 'freelancer_verification', 'attorney_verification') order by key");
+  const before = await sql("select key, state from feature_switches where key in ('profile_header', 'help_center', 'profiles', 'freelancer_verification', 'attorney_verification', 'bd_profile_sync', 'profile_two_way', 'new_layout') order by key");
   const liSetting = await sql("select value::text v from settings where key = 'verify.freelancer_linkedin'");
   try {
+    DAYS = Number((await sql("select value::text v from settings where key = 'profile.availability_reconfirm_days'"))[0].v);
+    if (!(DAYS > 0)) throw new Error("FAILED: the setting profile.availability_reconfirm_days is missing");
+    console.log("availability lasts " + DAYS + " days (profile.availability_reconfirm_days)");
     // The row comes from migration 0520; on an older database it is added here, off
     await sql(`insert into feature_switches (key, label, gate) values ('profile_header', 'Freelancer Profile: new header with the status banner and checklist (step 130)', 'test') on conflict (key) do nothing;
       update feature_switches set state = 'everyone' where key in ('profiles', 'freelancer_verification', 'attorney_verification');
@@ -174,6 +182,10 @@ const activeInfo = (page) => page.evaluate(() => { const a = document.querySelec
     ok(hidden.done && hidden.attn, "done rows say \"Done\" and the others \"Needs attention\" for screen readers: " + JSON.stringify(hidden));
     const how = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, d = r.querySelector("details#pfb-how"); return d && { sum: d.querySelector("summary").textContent.trim(), inList: !!d.closest("#pf-checklist") || !!d.closest("#pf-banner") }; });
     ok(how && how.sum === "How matching works" && how.inList, "\"How matching works\" folds out inside the checklist area: " + JSON.stringify(how));
+    const srvDays = Number((await sql(`select dela_profile_state(${PID}, 'freelancer')->>'availability_days' d`))[0].d);
+    ok(srvDays === DAYS, "the server's availability days (st.availability_days) are the setting profile.availability_reconfirm_days: " + srvDays + " and " + DAYS);
+    const howText = await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector("details#pfb-how").textContent);
+    ok(b.rows.some((r) => r.group === "avail" && r.text.includes("in the last " + DAYS + " days")) && howText.includes("in the last " + DAYS + " days"), "the availability row and \"How matching works\" say \"in the last " + DAYS + " days\"");
     await p.screenshot({ path: path.join(SHOTS, "profile-header-incomplete.png"), fullPage: false });
 
     // A headline typed and not saved stays in its box while the checklist is closed and opened (no redraw)
@@ -230,6 +242,19 @@ const activeInfo = (page) => page.evaluate(() => { const a = document.querySelec
     ok(a && a.inServices, "\"Add services\" opens Services & skills and focuses a box there: " + JSON.stringify(a));
     await s.ctx.close();
 
+    // ---------- Edit on Headline and LinkedIn profile address: their own sections ----------
+    await setState({ missing: ["headline", "linkedin"], check: null, confirmedDaysAgo: 1 });
+    s = await open(browser, FL);
+    p = s.page;
+    b = await banner(p);
+    const liRow = b.rows.find((r) => !r.done && /^Edit: LinkedIn/.test(r.act || ""));
+    ok(b.state === "incomplete" && b.rows.some((r) => r.act === "Edit: Headline" && !r.done) && liRow && liRow.act === "Edit: LinkedIn profile address", "Headline and LinkedIn profile address need attention: " + JSON.stringify(b.rows.filter((r) => !r.done).map((r) => r.act)));
+    a = await focusAfter(p, $(p, "#pf-checklist").getByRole("button", { name: "Edit: Headline", exact: true }));
+    ok(a && a.inBasics && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tag), "\"Edit: Headline\" focuses a box in Basics: " + JSON.stringify(a));
+    a = await focusAfter(p, $(p, "#pf-checklist").getByRole("button", { name: (liRow && liRow.act) || "Edit: LinkedIn profile address", exact: true }));
+    ok(a && a.inWork && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tag), "\"" + ((liRow && liRow.act) || "Edit: LinkedIn") + "\" focuses a box in How you work: " + JSON.stringify(a));
+    await s.ctx.close();
+
     // ---------- Priority: missing items come before a rejected check and "Not taking new work" ----------
     await setState({ missing: ["summary"], check: "not_verified", reason: "The name does not match.", avail: "unavailable", confirmedDaysAgo: 1 });
     s = await open(browser, FL);
@@ -244,10 +269,10 @@ const activeInfo = (page) => page.evaluate(() => { const a = document.querySelec
     p = s.page;
     b = await banner(p);
     ok(b.state === "verify_start" && b.h === "Hidden from Talent" && b.say === "Ask the Lawfecta Team to check your LinkedIn profile." && b.go === "Start the LinkedIn check", "verify_start, before unavailable: " + JSON.stringify([b.state, b.h, b.say, b.go]));
-    await $(p, "#pfb-go").click();
-    await p.waitForTimeout(500);
-    a = await activeInfo(p);
-    ok(a && !a.inBanner && a.tag !== "BODY", "\"Start the LinkedIn check\" moves to the LinkedIn check: " + JSON.stringify(a));
+    a = await focusAfter(p, $(p, "#pfb-go"));
+    ok(a && a.inVerify, "\"Start the LinkedIn check\" puts the focus in the LinkedIn check (#sec-verify): " + JSON.stringify(a));
+    a = await focusAfter(p, $(p, "#pf-checklist").locator("li.pfb-row[data-group=check] .pfb-act"));
+    ok(a && a.inVerify, "the check row's \"Start the LinkedIn check\" goes there too: " + JSON.stringify(a));
     await s.ctx.close();
 
     // ---------- Verify fix: rejected with the Team's reason, and without one ----------
@@ -257,6 +282,10 @@ const activeInfo = (page) => page.evaluate(() => { const a = document.querySelec
     b = await banner(p);
     ok(b.state === "verify_fix" && b.h === "Hidden from Talent" && /^Your LinkedIn check/.test(b.say || "") && b.say.includes("The name on LinkedIn does not match your profile.") && b.go === "Review details", "verify_fix with the Team's reason: " + JSON.stringify([b.state, b.say, b.go]));
     ok(b.rows.some((r) => !r.done && r.group === "check" && /^Review details: /.test(r.act || "")), "the check's row says \"Review details\"");
+    a = await focusAfter(p, $(p, "#pfb-go"));
+    ok(a && a.inVerify, "\"Review details\" puts the focus in the LinkedIn check (#sec-verify): " + JSON.stringify(a));
+    a = await focusAfter(p, $(p, "#pf-checklist").locator("li.pfb-row[data-group=check] .pfb-act"));
+    ok(a && a.inVerify, "the check row's \"Review details\" goes there too: " + JSON.stringify(a));
     await s.ctx.close();
     await setState({ missing: [], check: "not_verified", reason: "", confirmedDaysAgo: 1 });
     s = await open(browser, FL);
@@ -296,7 +325,7 @@ const activeInfo = (page) => page.evaluate(() => { const a = document.querySelec
     await s.ctx.close();
 
     // ---------- Stale (and: stale comes before a pending check) ----------
-    for (const [label, st] of [["never confirmed", { missing: [], check: "verified", confirmedDaysAgo: null }], ["older than the days", { missing: [], check: "verified", confirmedDaysAgo: 30 }], ["with a pending check", { missing: [], check: "pending", confirmedDaysAgo: 30 }]]) {
+    for (const [label, st] of [["never confirmed", { missing: [], check: "verified", confirmedDaysAgo: null }], ["older than the days", { missing: [], check: "verified", confirmedDaysAgo: DAYS + 2 }], ["with a pending check", { missing: [], check: "pending", confirmedDaysAgo: DAYS + 2 }]]) {
       await setState(st);
       s = await open(browser, FL);
       p = s.page;
@@ -320,6 +349,10 @@ const activeInfo = (page) => page.evaluate(() => { const a = document.querySelec
     b = await banner(p);
     ok(b.state === "pending" && b.h === "Hidden from Talent" && b.say === "The Lawfecta Team is reviewing your information." && b.go === "View status" && b.count === expectCount(pend), "pending: " + JSON.stringify([b.state, b.say, b.go, b.count]));
     ok(b.rows.some((r) => !r.done && r.group === "check" && /^View status: /.test(r.act || "")), "the check's row says \"View status\"");
+    a = await focusAfter(p, $(p, "#pfb-go"));
+    ok(a && a.inVerify, "\"View status\" puts the focus in the LinkedIn check (#sec-verify): " + JSON.stringify(a));
+    a = await focusAfter(p, $(p, "#pf-checklist").locator("li.pfb-row[data-group=check] .pfb-act"));
+    ok(a && a.inVerify, "the check row's \"View status\" goes there too: " + JSON.stringify(a));
     t = await text(p);
     ok(!/Ask for the check again|Send it again/i.test(b.say + " " + b.rows.map((r) => r.text).join(" ")), "a pending check is never asked for again");
     await s.ctx.close();
@@ -365,12 +398,31 @@ const activeInfo = (page) => page.evaluate(() => { const a = document.querySelec
     await s.ctx.close();
 
     // ---------- Paused (first, even with missing items) ----------
-    await setState({ missing: ["summary"], check: null, confirmedDaysAgo: 1, status: "restricted" });
+    // The Help page is drawn in the new layout only (helpView), so new_layout and help_center are on for this part
+    const paused = { missing: ["summary"], check: null, confirmedDaysAgo: 1, status: "restricted" };
+    await setState(paused);
+    await sql("update feature_switches set state = 'everyone' where key in ('help_center', 'new_layout'); select 1");
     s = await open(browser, FL);
     p = s.page;
     b = await banner(p);
-    ok(b.state === "paused" && b.h === "Matching paused" && b.go === "Contact support", "paused comes first: " + JSON.stringify([b.state, b.h, b.say, b.go]));
+    ok(b.state === "paused" && b.h === "Matching paused" && b.say === "Matching is paused on your account. Contact the Lawfecta Team." && b.go === "Contact support", "paused comes first: " + JSON.stringify([b.state, b.h, b.say, b.go]));
+    ok(await p.evaluate(() => typeof window.HelpCrunch) === "undefined", "(no HelpCrunch chat on this page)");
+    await $(p, "#pfb-go").click();
+    await $(p, "#pf-banner").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+    t = await waitFor(p, "Ask Dela AI how something works").catch((e) => e.message);
+    ok(await $(p, "#pf-banner").count() === 0 && t.includes("Help Center") && t.includes("Ask Dela AI how something works"), "with no support chat on the page, \"Contact support\" opens the Help page: " + (await $(p, "#pf-banner").count() ? "the Profile is still shown" : t.slice(0, 200).replace(/\n/g, " | ")));
     await s.ctx.close();
+    // With the HelpCrunch chat on the page: a stand-in that records what DELA asks of it
+    s = await open(browser, FL, { init: () => { window.__hcCalls = []; window.HelpCrunch = function () { window.__hcCalls.push([].slice.call(arguments).filter((x) => typeof x === "string").join(" ")); }; } });
+    p = s.page;
+    b = await banner(p);
+    ok(b.state === "paused", "paused, with the support chat on the page");
+    await $(p, "#pfb-go").click();
+    await p.waitForTimeout(400);
+    const hcCalls = await p.evaluate(() => window.__hcCalls);
+    ok(hcCalls.indexOf("openChat") >= 0 && await $(p, "#pf-banner").count() === 1, "\"Contact support\" opens the support chat (HelpCrunch openChat) and stays on the Profile: " + JSON.stringify(hcCalls));
+    await s.ctx.close();
+    for (const k of ["help_center", "new_layout"]) await sql(`update feature_switches set state = '${(before.find((x) => x.key === k) || {}).state || "off"}' where key = '${k}'; select 1`);
     await setState(rdy);
 
     // ---------- Checking: GET /profile without a state; Retry reads it again ----------
@@ -385,6 +437,27 @@ const activeInfo = (page) => page.evaluate(() => { const a = document.querySelec
     await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pf-banner"); return e && e.getAttribute("data-state") !== "checking"; }, null, { timeout: 8000 }).catch(() => {});
     b = await readBanner(p);
     ok(b.state === "ready" && b.h === "Visible in Talent", "\"Retry\" reads the status again: " + b.state);
+    await s.ctx.close();
+    // Typed work survives a status that could not be read and the Retry after it
+    broken = false;
+    s = await open(browser, FL, { profileEdit: (j) => { if (broken) delete j.state; } });
+    p = s.page;
+    b = await banner(p);
+    ok(b.state === "ready", "(ready before the next reading fails)");
+    await $(p, "#sec-profile").getByLabel("Headline", { exact: true }).fill("Typed before the check failed");
+    broken = true;
+    // Choosing "Available for new work" saves availability and reads the profile again; this answer has no state
+    await $(p, "#sec-availability").locator("button").filter({ hasText: "Available for new work" }).first().click();
+    await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pf-banner"); return e && e.getAttribute("data-state") === "checking"; }, null, { timeout: 8000 }).catch(() => {});
+    b = await readBanner(p);
+    ok(b.state === "checking", "the next reading without a state shows \"Checking status\": " + b.state);
+    ok(await $(p, "#sec-profile").getByLabel("Headline", { exact: true }).inputValue() === "Typed before the check failed", "the typed headline is still in its box while the status is being checked");
+    broken = false;
+    await $(p, "#pfb-go").click();
+    await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pf-banner"); return e && e.getAttribute("data-state") !== "checking"; }, null, { timeout: 8000 }).catch(() => {});
+    b = await readBanner(p);
+    const kept = await $(p, "#sec-profile").getByLabel("Headline", { exact: true }).inputValue();
+    ok(b.state === "ready" && kept === "Typed before the check failed", "after \"Retry\" the status is back and the typed headline is kept: " + JSON.stringify([b.state, kept]));
     await s.ctx.close();
 
     console.log("\n" + passed + " checks passed");

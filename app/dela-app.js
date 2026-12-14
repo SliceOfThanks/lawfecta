@@ -5696,7 +5696,7 @@
         h("button", { class: "linkish pfb-act", type: "button", "aria-label": word + ": " + s.label, onclick: function () { pfbJump(s.jump); } }, word, !s.done && s.group !== "profile" ? h("span", { "aria-hidden": "true", text: " →" }) : null));
     })));
     list.appendChild(h("details", { class: "pfb-how", id: "pfb-how" }, h("summary", null, icon("help"), h("span", { text: "How matching works" })),
-      h("p", { class: "small", text: "Attorneys find you in Talent, see you in gig matches and can invite you only while you are match-ready. That takes three things: every required profile item is filled, the Lawfecta Team's LinkedIn check has passed, and you confirmed in the last " + (st.availability_days || 14) + " days that you can take work. Changing your meeting hours never marks you as available for work. If any one lapses, you leave Talent until it is fixed. Work you already have is not affected." })));
+      h("p", { class: "small", text: "Attorneys find you in Talent, see you in gig matches and can invite you only while you are match-ready. That takes three things: every required profile item is filled, the Lawfecta Team's LinkedIn check has passed, and you confirmed " + (st.availability_days ? "in the last " + st.availability_days + " days " : "recently ") + "that you can take work. Changing your meeting hours never marks you as available for work. If any one lapses, you leave Talent until it is fixed. Work you already have is not affected." })));
     ban.appendChild(list);
     var paint = function () {
       toggle.textContent = prof.checkOpen ? "Hide checklist " : "View checklist ";
