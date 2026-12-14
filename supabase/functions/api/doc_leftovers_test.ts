@@ -269,6 +269,37 @@ Deno.test("a step's \"uses\" through the api: the Library's own title, never ano
   assert(end.body.steps.every((st: any) => !("uses" in st)) && !(T in end.related.refs));
 });
 
+Deno.test("Fix step 126c: a linked document under Related links or in the trigger is never named to a reader who may not open it, and a save by that reader keeps its saved words", async () => {
+  await save(att, A, (b) => {
+    b.related_links = [{ label: "Bill a matter", url: "", kind: "next", doc: B }];
+    b.triggers = [{ id: "gb", kind: "document", doc: B, step: "", title: "", code: "", step_no: null, step_text: "" }];
+  });
+  let a = await get(att, A);
+  assertEquals([a.body.related_links[0].label, a.body.triggers[0].title], ["Bill a matter", "Bill a matter"]);
+  assert(String(a.body.trigger).includes("Bill a matter"), a.body.trigger);
+  // The linked document goes to the trash, which only the administrator may open: the editor is told nothing of it
+  assertEquals((await call("POST", "/playbooks/status", att.token, { id: B, action: "trash" })).body.ok, true);
+  const m = await get(mate, A);
+  const refWords = JSON.stringify([m.body.related_links, m.body.triggers, m.body.trigger]); // the firm's own typed words (Purpose) are not about the link
+  assert(!JSON.stringify(m.body).includes("Bill a matter") && !refWords.includes("BIL-"), refWords);
+  assertEquals([m.body.related_links[0].doc, m.body.triggers[0].doc, m.body.triggers[0].title], [B, B, ""], "the references keep their place");
+  assertEquals(m.body.trigger, "Another document is completed.");
+  const ex = (await call("POST", "/playbooks/export", mate.token, { id: A, format: "md", which: "draft" })).body;
+  assert(ex.ok && !ex.text.includes("Bill a matter"), "and neither is the file: " + String(ex.text).slice(0, 600));
+  // The editor saves what they were shown, with one change: the saved words of the reference stay
+  await save(mate, A, (b) => { b.scope = "Every matter that ends, billed or not."; });
+  const stored = (await one("select v.body from playbook_versions v join playbooks p on p.id = v.playbook_id and p.current_version = v.version where p.id = $1", [A])).body;
+  assertEquals([stored.related_links[0].label, stored.triggers[0].title, stored.related_links[0].doc], ["Bill a matter", "Bill a matter", B]);
+  assert(String(stored.trigger).includes("Bill a matter"), stored.trigger);
+  // The administrator still sees it named
+  a = await get(att, A);
+  assertEquals([a.body.related_links[0].label, a.body.triggers[0].title], ["Bill a matter", "Bill a matter"]);
+  // Back from the trash, and taken off again
+  await pool.query("update playbooks set status = 'draft' where id = $1", [B]);
+  assertEquals((await get(mate, A)).body.related_links[0].label, "Bill a matter");
+  await save(att, A, (b) => { b.related_links = []; b.triggers = []; b.trigger = "The final invoice is paid."; });
+});
+
 Deno.test("teardown", async () => {
   for (const s of switches) await pool.query("update feature_switches set state = $2 where key = $1", [s.key, s.state]);
   await pool.end();

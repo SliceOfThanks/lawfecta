@@ -1540,6 +1540,22 @@ export function usesSeen<T extends DocBody>(b: T, titles: Map<string, string>): 
   if (!b.steps.some((st) => st.uses)) return b;
   return { ...b, steps: b.steps.map((st) => (st.uses ? { ...st, uses: { doc: st.uses.doc, title: titles.get(st.uses.doc) ?? "" } } : st)) };
 }
+// Step 126c (AI reviews 83 and 86): the documents this one links to under Related links ("Next after this is done") and
+// in its triggers ("Starts when"), as one reader sees them. "titles" holds the documents this reader may open. Any other
+// keeps its place, its kind and its link to the document, but not the words saved about it: a link reads HIDDEN_DOC and a
+// trigger reads "Another document", and the older sentence is written again from the list. docSettleRefs puts the saved
+// words back when this reader saves, so nothing is lost.
+export const HIDDEN_DOC = "A document you cannot open";
+export function refsSeen<T extends DocBody>(b: T, titles: Map<string, string>): T {
+  const hidden = (id?: string) => !!id && !titles.has(id);
+  const links = b.related_links.some((l) => hidden(l.doc)), trig = (b.triggers ?? []).some((g) => g.kind === "document" && hidden(g.doc));
+  if (!links && !trig) return b;
+  const out = { ...b,
+    related_links: b.related_links.map((l) => (hidden(l.doc) ? { ...l, label: HIDDEN_DOC } : l)),
+    triggers: (b.triggers ?? []).map((g) => (g.kind === "document" && hidden(g.doc) ? { ...g, title: "", code: "", step_text: "" } : g)) } as T;
+  if (trig) (out as Record<string, unknown>)[triggerField(b.type)] = oldTrigger(out);
+  return out;
+}
 // Step 119i: on the way out of the firm (after rolesOnly took every "uses" off): a step gets its "uses" back only when
 // this reader may open that document. Steps are matched by their ids.
 export function usesOut<T extends DocBody>(out: T, full: DocBody, titles: Map<string, string>): T {
