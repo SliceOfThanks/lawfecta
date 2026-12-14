@@ -4416,6 +4416,9 @@ async function profileGet(ctx: Ctx) {
       } else body.photo_file = lf;
     }
   }
+  // Step 128: the main category, filled in for the answer when none is saved
+  if (s.side === "freelancer" && !body.category_top) body.category_top = await mainCategoryShown(ctx, s, body).catch((e) => { console.error("main_category", String(e).slice(0, 120)); return ""; });
+  else if (s.side !== "freelancer") body.category_top = "";
   const photo_source = body.avatar ? "avatar" : !body.photo_file ? "" : isListingPhoto(body.photo_file) ? "listing" : "upload";
   const photo_view_url = body.photo_file ? await storageOf(ctx).signDownload(body.photo_file, 86400).catch(() => "") : "";
   // Which boxes Save copies to the directory listing (UX review R02): the fields in the listing map, named as on the form
@@ -4539,6 +4542,38 @@ async function listingHere(ctx: Ctx, person: string, side: string): Promise<bool
   return !own || own === side;
 }
 
+// Step 128: the top categories a freelancer may choose as their main category (a top with at least one category under
+// it; "Attorneys" has none), each with the top of every sub category. Read from DELA's copy of the website's lists.
+type CategoryTops = { tops: Set<string>; topOf: Map<string, string> };
+async function categoryTops(ctx: Ctx): Promise<CategoryTops> {
+  const r = await rpc<Record<string, any>>(ctx, "dela_categories", {}).catch(() => null);
+  const topOf = new Map<string, string>();
+  for (const x of (Array.isArray(r?.subs) ? r!.subs : []) as unknown[]) if (Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string") topOf.set(x[0], x[1]);
+  const withSubs = new Set(topOf.values());
+  const tops = new Set(((Array.isArray(r?.tops) ? r!.tops : []) as unknown[]).map((x) => Array.isArray(x) ? String(x[0]) : "").filter((k) => withSubs.has(k)));
+  return { tops, topOf };
+}
+// A main category that is not a valid top becomes "", an empty one becomes the first pick's top; the picks under the
+// main category come first, each group keeping its order
+function mainCategory(c: CategoryTops, top: string, picks: string[]): { category_top: string; categories: string[] } {
+  let main = top && c.tops.has(top) ? top : "";
+  if (!main) { const first = picks.map((k) => c.topOf.get(k) ?? "").find((t) => c.tops.has(t)); main = first ?? ""; }
+  if (!main) return { category_top: "", categories: picks };
+  return { category_top: main, categories: [...picks.filter((k) => c.topOf.get(k) === main), ...picks.filter((k) => c.topOf.get(k) !== main)] };
+}
+// GET /profile, step 128: a freelancer with no main category saved gets one in the answer (not saved; their next save
+// keeps it): the first pick's top, else the profession of their website listing when it is a valid main category
+async function mainCategoryShown(ctx: Ctx, s: Session, body: ReturnType<typeof normalizeProfile>): Promise<string> {
+  if (s.side !== "freelancer") return "";
+  if (body.category_top) return body.category_top;
+  if (body.categories.length) return mainCategory(await categoryTops(ctx), "", body.categories).category_top;
+  // No picks: the website is asked only now, and any failure leaves it empty
+  if (!s.bd_member_id) return "";
+  const m = await bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), s.bd_member_id);
+  const pid = m.ok ? String((m.data as Record<string, unknown>).profession_id ?? "").trim() : "";
+  return /^[0-9]{1,9}$/.test(pid) && (await categoryTops(ctx)).tops.has("p" + pid) ? "p" + pid : "";
+}
+
 async function profileSave(ctx: Ctx) {
   const s = await memberSide(ctx);
   let body = normalizeProfile(ctx.body.body);
@@ -4551,6 +4586,11 @@ async function profileSave(ctx: Ctx) {
   if (body.photo_file && !body.photo_file.startsWith("profiles/" + s.person_id + "/")) body.photo_file = "";
   if (body.avatar && !(await avatarSet(ctx)).files.includes(body.avatar)) body.avatar = "";
   body.categories = s.side === "freelancer" && body.categories.length ? (await rpc<string[]>(ctx, "dela_categories_clean", { p_keys: body.categories })) ?? [] : [];
+  // Step 128: the freelancer's main category, and the picks under it first, so the listing's profession_id (taken from
+  // the first pick) is the main category
+  if (s.side === "freelancer") {
+    if (body.category_top || body.categories.length) Object.assign(body, mainCategory(await categoryTops(ctx), body.category_top, body.categories));
+  } else body.category_top = "";
   const imgMax = Number(await setting(ctx, "profile.images_max", "6")) || 6;
   if (richImages(body.summary, body.experience, body.education).length > imgMax) return json(ctx, { ok: false, reason: "too_many_images", max: imgMax });
   const warn = (await sensitive(ctx, s, [body.headline, body.summary, body.experience, ...body.services.map((x) => x.title + " " + x.for_whom)].join("\n"), "public"));

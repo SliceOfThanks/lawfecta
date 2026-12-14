@@ -28,10 +28,20 @@ const favs: Array<Record<string, string>> = [];
 let favSeq = 910000, favs403 = false;
 let feedPosts: Array<Record<string, string>> = [], feedCalls = 0;
 let billing: "none" | "some" | "refuse" = "none";
+// Step 128: website listings of a few members (others are not found, as before) and the listing updates sent
+const listings: Record<number, Record<string, string>> = {};
+const updates: Array<Record<string, string>> = [];
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
   calls.push(url.pathname + url.search);
   if (url.hostname !== "bd.test") return new Response("{}", { status: 404 });
+  if (url.pathname.startsWith("/api/v2/user/get/") && listings[Number(url.pathname.split("/").pop())]) {
+    return Response.json({ status: "success", message: [{ user_id: url.pathname.split("/").pop(), ...listings[Number(url.pathname.split("/").pop())] }] });
+  }
+  if (url.pathname === "/api/v2/user/update" && init.method === "PUT") {
+    updates.push(Object.fromEntries(new URLSearchParams(String(init.body ?? ""))));
+    return Response.json({ status: "success", message: {} });
+  }
   // The website's billing for one member (step 19): nothing on record, or a membership with invoices
   if (url.pathname === "/api/v2/user/transactions") {
     if (billing === "refuse") return Response.json({ status: "error", message: "API Key does not have permission" }, { status: 403 });
@@ -128,6 +138,12 @@ let siteUrl: unknown = null;
 Deno.test("the profile shape keeps only category keys, without repeats", () => {
   assertEquals(normalize({ categories: ["s331", "s331", "p40", "x", 7, "s12345678901", "s308"] }).categories, ["s331", "s308"]);
   assertEquals(normalize({}).categories, []);
+});
+
+Deno.test("step 128: the profile shape keeps a main category only as a top category key", () => {
+  assertEquals(normalize({ category_top: "p40" }).category_top, "p40");
+  for (const bad of ["s308", "p", "p1234567890", "40", " p40", 40, null]) assertEquals(normalize({ category_top: bad }).category_top, "", String(bad));
+  assertEquals(normalize({}).category_top, "");
 });
 
 Deno.test("setup", async () => {
@@ -617,6 +633,96 @@ Deno.test("the website listing gets categories only when the setting is on", asy
   await pool.query("update settings set value = 'true' where key = 'bd.push_categories'");
   assertEquals(((await rpc("dela_categories_bd", { p_keys: ["s275"] })) as Record<string, unknown>).on, true);
   await pool.query("update settings set value = 'false' where key = 'bd.push_categories'");
+});
+
+// Step 128 (Services & skills on the freelancer Profile): a freelancer picks one main category, then specialties and tasks under it
+const savedOf = async (m: M, side = "freelancer") => (await one("select body->'categories' c, body->>'category_top' t from member_profiles where person_id = $1 and side = $2", [m.id, side]));
+async function saveCats(m: M, category_top: unknown, categories: string[]) {
+  const cur = (await call("GET", "/profile", m.token)).body;
+  const r = (await call("POST", "/profile/save", m.token, { body: { ...cur.body, category_top, categories }, version: cur.version, directory: false })).body;
+  assertEquals(r.ok, true, JSON.stringify(r));
+  return await savedOf(m);
+}
+
+Deno.test("step 128: a save keeps a real main category, cleans a wrong one, fills an empty one, and puts its picks first", async () => {
+  // A top category with nothing under it (the website's "Attorneys") is not a freelancer's main category
+  await pool.query("insert into bd_categories (key, kind, bd_id, top_key, name) values ('p49', 'top', 49, 'p49', 'Attorneys') on conflict (key) do update set active = true");
+  const fMain = await member(6, "fl_free");
+  try {
+    assertEquals(await saveCats(fMain, "p39", ["s327", "s275", "s308"]), { t: "p39", c: ["s275", "s327", "s308"] }, "a real main category is kept, its picks first");
+    assertEquals(await saveCats(fMain, "p39", []), { t: "p39", c: [] }, "a main category alone, before any specialty");
+    assertEquals(await saveCats(fMain, "p49", []), { t: "", c: [] }, "a top with no categories under it is cleaned");
+    assertEquals(await saveCats(fMain, "p77", []), { t: "", c: [] }, "a top the website does not have is cleaned");
+    assertEquals(await saveCats(fMain, "s308", ["s308"]), { t: "p40", c: ["s308"] }, "a key that is not a top is cleaned, then the first pick's top is used");
+    assertEquals(await saveCats(fMain, "", ["s327", "s275"]), { t: "p40", c: ["s327", "s275"] }, "no main category: the first pick's top");
+    assertEquals(await saveCats(fMain, "", ["s275", "s327", "s267"]), { t: "p39", c: ["s275", "s267", "s327"] }, "the main category's picks first, each group in its order");
+    assertEquals(await saveCats(fMain, "p49", ["s327", "s275"]), { t: "p40", c: ["s327", "s275"] }, "a refused top with picks becomes the first pick's top");
+    assertEquals(await saveCats(fMain, "p40", ["s275", "s309", "s267", "s327"]), { t: "p40", c: ["s309", "s327", "s275", "s267"] });
+    // The website listing gets the main category as its profession, from the first pick
+    await pool.query("update feature_switches set state = 'everyone' where key = 'bd_profile_sync'");
+    await pool.query("update settings set value = 'true' where key = 'bd.push_categories'");
+    const cur = (await call("GET", "/profile", fMain.token)).body;
+    const r = (await call("POST", "/profile/save", fMain.token, { body: { ...cur.body, category_top: "p39", categories: ["s327", "s275"] }, version: cur.version, directory: true })).body;
+    assertEquals(r.bd_state, "waiting", JSON.stringify(r));
+    updates.length = 0;
+    for (let i = 0; i < 3 && !updates.some((u) => u.user_id === String(fMain.bd)); i++) {
+      await pool.query("update jobs set run_at = now() where status in ('queued', 'delayed')");
+      await handle(new Request("http://localhost/functions/v1/api/worker", { method: "POST", headers: { "x-dela-worker": WORKER } }), deps);
+    }
+    const put = updates.find((u) => u.user_id === String(fMain.bd));
+    assert(put, "the worker updated the listing");
+    assertEquals([put.profession_id, put.services], ["39", "275,327"], "the listing's profession is the main category");
+    assert(!("category_top" in put), "the main category is not a listing box of its own");
+  } finally {
+    await pool.query("update feature_switches set state = 'off' where key = 'bd_profile_sync'");
+    await pool.query("update settings set value = 'false' where key = 'bd.push_categories'");
+  }
+  // Attorneys never keep one
+  const a = (await call("GET", "/profile", att.token)).body;
+  assertEquals(a.body.category_top, "");
+  assertEquals((await call("POST", "/profile/save", att.token, { body: { ...a.body, category_top: "p39", categories: ["s331"] }, version: a.version, directory: false })).body.ok, true);
+  assertEquals(await savedOf(att, "attorney"), { t: "", c: [] });
+});
+
+Deno.test("step 128: the profile shows a main category when none is saved: the first pick's top, else the listing's profession", async () => {
+  const fShow = await member(7, "fl_free"), fList = await member(8, "fl_free");
+  const gets = (m: M) => calls.filter((c) => c === "/api/v2/user/get/" + m.bd).length;
+  const shown = async (m: M) => (await call("GET", "/profile", m.token)).body.body.category_top;
+  // photo_listing_off: the profile page does not read the listing photo, so every website read below is the main category's
+  await pool.query("insert into member_profiles (person_id, side, body, missing, score) values ($1, 'freelancer', $2, '{}', 50)", [fShow.id, { first_name: "Show", photo_listing_off: true, categories: ["s327", "s275"] }]);
+  listings[fShow.bd] = { profession_id: "39" };
+  let before = gets(fShow);
+  assertEquals(await shown(fShow), "p40", "the first pick's top, not the listing's");
+  assertEquals(gets(fShow), before, "picks settle it without asking the website");
+  assertEquals((await savedOf(fShow)).t, null, "shown, not saved");
+  await pool.query("update member_profiles set body = body || '{\"category_top\": \"p39\"}' where person_id = $1 and side = 'freelancer'", [fShow.id]);
+  before = gets(fShow);
+  assertEquals(await shown(fShow), "p39", "a saved main category is kept");
+  assertEquals(gets(fShow), before);
+  // No picks: the profession on the website listing, when it is a main category a freelancer may have
+  await pool.query("insert into member_profiles (person_id, side, body, missing, score) values ($1, 'freelancer', $2, '{}', 50)", [fList.id, { first_name: "List", photo_listing_off: true }]);
+  listings[fList.bd] = { profession_id: "39" };
+  assertEquals(await shown(fList), "p39", "the listing's profession");
+  assertEquals((await savedOf(fList)).t, null, "shown, not saved");
+  listings[fList.bd] = { profession_id: "49" };
+  assertEquals(await shown(fList), "", "a profession with nothing under it");
+  listings[fList.bd] = { profession_id: "77" };
+  assertEquals(await shown(fList), "", "a profession the copy does not have");
+  listings[fList.bd] = { profession_id: "" };
+  assertEquals(await shown(fList), "");
+  delete listings[fList.bd];
+  assertEquals(await shown(fList), "", "the website does not find the member");
+  site = "refuse";
+  try { assertEquals((await call("GET", "/profile", fList.token)).body.ok, true, "a website refusal does not stop the page"); } finally { site = "ok"; }
+  // The member saves the page as shown: the main category is kept
+  listings[fList.bd] = { profession_id: "39" };
+  const cur = (await call("GET", "/profile", fList.token)).body;
+  assertEquals((await call("POST", "/profile/save", fList.token, { body: cur.body, version: cur.version, directory: false })).body.ok, true);
+  assertEquals(await savedOf(fList), { t: "p39", c: [] });
+  // An attorney never gets one, even with one in the stored profile
+  await pool.query("update member_profiles set body = body || '{\"category_top\": \"p39\"}' where person_id = $1 and side = 'attorney'", [att.id]);
+  assertEquals(await shown(att), "");
+  await pool.query("delete from bd_categories where key = 'p49'");
 });
 
 Deno.test("step 69: community. Discussions inside Dela AI by audience, articles on the profile, Recent activity on Home", async () => {
