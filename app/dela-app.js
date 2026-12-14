@@ -5982,6 +5982,10 @@
     var pct = total ? Math.round(done * 100 / total) : 0, ready = st.readiness === "match_ready", paused = st.readiness === "restricted";
     var goal = att ? "Ready to post and hire" : "Match-ready";
     var jump = function (id) { var el = app.querySelector("#" + id); if (!el) return; if (prof.reveal) prof.reveal(el); if (el.tagName === "DETAILS") el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); var f = el.querySelector("input, select, textarea, button"); if (f) f.focus({ preventScroll: true }); };
+    // Steps 128 and 130: with the folded boxes of "Categories & skills" or the new header, a freelancer's "Add it" uses the
+    // header's jump, which opens a folded box and puts the cursor in the item's own box; otherwise the jump is as before
+    var sw = me.switches || {};
+    var go = function (s) { if (!att && (sw.skills_layout || sw.profile_header)) pfbJump(s.jump, s.group === "profile" ? s.key : null); else jump(s.jump); };
     var card = h("div", { class: "card", id: "ready-card" },
       h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: goal + ": " + done + " of " + total + " steps done" }), h("span", { class: "badge " + (ready ? "ready" : "held"), text: stateBadge(st.readiness, st.verification) })),
       h("div", { class: "bar ready-bar", role: "progressbar", "aria-label": "Progress to " + goal.toLowerCase(), "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct), "aria-valuetext": done + " of " + total + " steps done" }, h("span", { style: "width:" + pct + "%" + (ready ? ";background:#21613d" : "") })),
@@ -6017,7 +6021,7 @@
       stepsBox.appendChild(h("ul", { class: "ready-list" }, list.map(function (s) {
         return h("li", { class: "check" + (s.done ? " done" : "") }, h("i", { "aria-hidden": "true", text: s.done ? "✓" : "" }),
           h("span", { class: "grow" }, h("span", { text: s.label }), h("span", { class: "sr", text: s.done ? " (done)" : " (not done yet)" }), s.note ? h("span", { class: "small muted", text: " " + s.note }) : null),
-          !s.done && s.doWord ? h("button", { class: "linkish small", type: "button", "aria-label": s.doWord + ": " + s.label, onclick: function () { jump(s.jump); } }, s.doWord) : null);
+          !s.done && s.doWord ? h("button", { class: "linkish small", type: "button", "aria-label": s.doWord + ": " + s.label, onclick: function () { go(s); } }, s.doWord) : null);
       })));
     });
     if (me.side === "attorney" && st.verification !== "verified") card.appendChild(h("p", { class: "small muted", style: "margin-top:8px", text: "You can use Ask Dela AI, documents, files and the recorder before you are verified. Posting work and hiring need a verified license." }));

@@ -322,6 +322,20 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
         ok(a && a.inTools && a.pf === "software" && a.tag === "SUMMARY" && toolsOpen, how + ", \"Edit: Tech tools\" opens the \"Tech tools\" box and puts the cursor on the first tool group, not in the main category: " + JSON.stringify([a, toolsOpen]));
         ok(a && a.seen, how + ", the page scrolls the tool group onto the screen, so the cursor can be seen: " + JSON.stringify(a));
         await s.ctx.close();
+        // The older card "Match-ready: ... steps done" ("Matching & verification") has its own "Add it" links: they open the
+        // folded "Tech tools" box the same way, so the cursor is never lost inside a folded box
+        s = await open(browser, FL);
+        p = s.page;
+        await banner(p);
+        // The card sits on the "Matching & verification" tab, which is there with or without the step 129 tabs
+        await dela(p).getByRole("tab", { name: "Matching & verification" }).click();
+        await $(p, "#ready-steps").evaluate((d) => { d.open = true; });
+        a = await focusAfter(p, $(p, "#ready-card").getByRole("button", { name: "Add it: Tech tools you use", exact: true }));
+        await p.waitForTimeout(700);
+        a = await activeInfo(p);
+        const toolsOpen2 = await $(p, "#pf-tools").evaluate((d) => d.open);
+        ok(a && a.inTools && a.pf === "software" && a.tag === "SUMMARY" && toolsOpen2 && a.seen, how + ", the card's \"Add it: Tech tools you use\" opens the \"Tech tools\" box and puts the cursor on the first tool group, on the screen: " + JSON.stringify([a, toolsOpen2]));
+        await s.ctx.close();
       }
       await sql(`update feature_switches set state = 'off' where key in ('skills_layout', 'profile_tabs'); select 1`);
     } else console.log("skills_layout switch not in this database: step 128 layout check skipped");
