@@ -107,7 +107,7 @@ None.
 None. No picture was added in this release: the project's file host limits the repository to 50 MB and it is at 49.9 MB.
 
 ## 8. Consistency check
-- [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (git diff 55c643c9..f1629a56: one new article, no picture).
+- [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (git diff from the site version 1cd34495: one new article, no picture).
 - [x] Every button and box name matches the screen (checked by tools/help_seed.py against the member app's code, and on a rendered screen with the site's switches).
 - [x] Every number comes from settings and matches config/decisions.json (the article names no number; the item limits are read on the page from library.checklist_max_items and library.checklist_item_max_chars).
 - [x] Every category and section name matches this project.
