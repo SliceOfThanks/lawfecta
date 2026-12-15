@@ -6004,15 +6004,18 @@
   }
   // Where the cursor goes in a part of the profile: the item's own box; else the part's first box, so the field help "?"
   // before it is not where the cursor lands (a search box loads its list when focused and redraws, so it is skipped).
-  // A part with no box gets its heading. "Your availability" is the one exception: its first choice takes the cursor, as
-  // the banner's "Confirm availability" says. Never a button that acts at once ("Fill from my Lawfecta listing", "Send
-  // the email again") or a summary that folds the form away ("Add a license") (third review of the focus fixes)
+  // A part with no box gets its heading. Two exceptions: "Your availability", where its first choice takes the cursor,
+  // as the banner's "Confirm availability" says, and a box that folds and is the part itself (the "Practice areas"
+  // box), where its own title line does, as in step 128. Never a button that acts at once ("Fill from my Lawfecta
+  // listing", "Send the email again") or a summary inside the part that folds a form away ("Add a license") (third
+  // review of the focus fixes)
   function pfbPlace(el, own) {
     var pick = function (root, sel) { return Array.prototype.filter.call(root.matches(sel) ? [root] : root.querySelectorAll(sel), pfbShown)[0]; };
     var BOXES = "input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea";
     var f = own ? pick(own, BOXES) || pick(own, "summary") || pick(own, "button:not(.help-q)") : null;
     if (!f) f = pick(el, BOXES);
     if (!f && el.id === "sec-availability") f = pick(el, "button:not(.help-q)");
+    if (!f && el.tagName === "DETAILS") f = pick(el, ":scope > summary");
     if (f) return { at: f, heading: false };
     var hd = el.classList.contains("pf-sec") ? el.querySelector(".pf-sec-h h2, [id^=pf-sec-h-]") : pick(el, "h2, h3");
     if (!hd) return null;
