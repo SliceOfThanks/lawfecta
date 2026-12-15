@@ -683,7 +683,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     await s.ctx.close();
 
     // ---------- Links that name an item put the cursor in that item's own box, in every layout (review of e4b19501) ----------
-    // Fixed: after "Preview profile", Home's links showed the preview and their jump waited for "Back to editing". With the
+    // Fixed: after "Preview profile", Home's links showed the preview and their jump waited for "← Back to the profile form". With the
     // menu off, a link to an item put the cursor on the first control of the section (the field help "?" or "Fill from my
     // Lawfecta listing"). A link that names only the form (Home's "Headline") missed a box in a part that was not open. The
     // readiness card's "Add it" did the same for attorneys and for the older layout. The meeting hours note's "Open my
@@ -750,6 +750,10 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         await tzNote(pg);
         const c = await cursorAt(pg, (x) => x.id === "pf-tz");
         ok(c.got && await current(pg) === "work", "the meeting hours note's \"Open my profile\" opens \"Work hours & agreement\" with the cursor in \"Time zone\": " + JSON.stringify([await current(pg), c.x]));
+        // Fixed (second review): the link drew the whole page again, so the meeting time zone just picked was lost unsaved
+        await focusAfter(pg, $(pg, "#pf-go-meet"));
+        const kept = await dela(pg).getByLabel("Time zone for meetings").inputValue();
+        ok(kept === "America/New_York", "back on \"Meeting hours\", the meeting time zone picked before (not saved yet) is still America/New_York: " + kept);
       });
 
       // ----- The page most members have today: no menu, no new header, no folded skills boxes, no step 129 tabs -----
@@ -796,6 +800,9 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
           await tzNote(pg);
           const c = await cursorAt(pg, (x) => x.id === "pf-tz");
           ok(c.got && await tabOn(pg, "pf-tab-public") === "true", "older layout: the meeting hours note's \"Open my profile\" opens \"Public profile\" with the cursor in \"Time zone\": " + JSON.stringify(c.x));
+          await $(pg, "#pf-tab-meet").click();
+          const kept = await dela(pg).getByLabel("Time zone for meetings").inputValue();
+          ok(kept === "America/New_York", "older layout: back on \"Meeting schedule\", the meeting time zone picked before is still America/New_York: " + kept);
         });
       } finally { await backToday(); }
 
@@ -809,6 +816,154 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
           ok(c.got && await tabOn(pg, "pf-tab-public") === "true", "attorney: the readiness card's \"Add it: " + item + "\" opens \"Profile\" with the cursor in \"" + item + "\" (not on its \"?\"): " + JSON.stringify(c.x));
         });
       }
+
+      // ---------- Second review of the focus fixes ----------
+      // What the page shows the first time it is drawn after a click, before anything waits: the tab that is open and
+      // whether the form's Basics are drawn. It is read at the end of the drawing, so a tab opened later shows up here.
+      const watchFirst = (pg) => sr(pg, `window.__first = null; const o = new MutationObserver(() => { if (window.__first || !r.querySelector("#sec-profile")) return;
+        const t = (id) => { const x = r.querySelector("#" + id); return x ? x.getAttribute("aria-selected") : ""; };
+        window.__first = { pub: t("pf-tab-public"), match: t("pf-tab-match") }; o.disconnect(); }); o.observe(r, { childList: true, subtree: true }); return true;`);
+      const firstSeen = async (pg) => { await until(async () => !!(await pg.evaluate(() => window.__first)), 8000); return pg.evaluate(() => window.__first); };
+      // Fixed: a link that names an item opened the right tab 60 ms after the page was drawn, so the old tab showed first
+      await each("attorney: Home's \"Firm name\" draws \"Profile\" first", ABE, async (pg) => {
+        await waitFor(pg, "Profile and verification");
+        await homeNav(pg).click();
+        await waitFor(pg, "Complete your profile", 15000);
+        await watchFirst(pg);
+        await dela(pg).locator(".card", { hasText: "Complete your profile" }).last().getByRole("button", { name: /Firm name/ }).first().click();
+        const f = await firstSeen(pg);
+        const c = await cursorAt(pg, (x) => x.pf === "firm_name");
+        ok(f && f.pub === "true" && f.match !== "true" && c.got, "attorney: Home's \"Firm name\" draws the page with \"Profile\" open from the start, not \"Firm & verification\" first: " + JSON.stringify([f, c.x]));
+      });
+      const backOld = await setSwitches({ profile_menu: "off", profile_header: "off", skills_layout: "off", profile_tabs: "off" });
+      try {
+        await each("older layout: Home's \"Summary\" draws \"Public profile\" first", JO, async (pg) => {
+          await $(pg, "#pf-tab-match").waitFor({ timeout: 10000 });
+          await $(pg, "#pf-tab-match").click();
+          await homeNav(pg).click();
+          await waitFor(pg, "Complete your profile", 15000);
+          await watchFirst(pg);
+          await dela(pg).locator(".card", { hasText: "Complete your profile" }).last().getByRole("button", { name: /Summary/ }).first().click();
+          const f = await firstSeen(pg);
+          ok(f && f.pub === "true" && f.match !== "true", "older layout: after \"Matching & verification\", Home's \"Summary\" draws \"Public profile\" open from the start: " + JSON.stringify(f));
+        });
+      } finally { await backOld(); }
+
+      // Fixed: a link that names no item ("See all details in my profile") opened the section used last and lost the cursor
+      // in a part that was not drawn
+      const backNx = await setSwitches({ onboarding_nudges: "everyone" });
+      try {
+        await each("menu: \"See all details\" after \"Work hours & agreement\"", JO, async (pg) => {
+          await $(pg, "#pf-menu").waitFor({ timeout: 10000 });
+          await focusAfter(pg, $(pg, "#pf-go-work"));
+          await homeNav(pg).click();
+          await $(pg, "#home-next-all").waitFor({ timeout: 15000 });
+          const word = (await $(pg, "#home-next-all").textContent()).trim();
+          await $(pg, "#home-next-all").click();
+          await $(pg, "#pf-menu").waitFor({ timeout: 10000 });
+          const c = await cursorAt(pg, (x) => x.inBasics);
+          ok(c.got && await current(pg) === "basics" && await shown(pg, "#pf-sec-basics"), "with \"Work hours & agreement\" open before, the card's \"" + word + "\" opens Basics with the cursor in it: " + JSON.stringify([await current(pg), c.x]));
+        });
+        const backOld2 = await setSwitches({ profile_menu: "off", profile_header: "off", skills_layout: "off", profile_tabs: "off" });
+        try {
+          await each("older layout: \"See all details\" after \"Work hours & agreement\"", JO, async (pg) => {
+            await $(pg, "#pf-nav-work").waitFor({ timeout: 10000 });
+            await $(pg, "#pf-nav-work").click();
+            await homeNav(pg).click();
+            await $(pg, "#home-next-all").waitFor({ timeout: 15000 });
+            await $(pg, "#home-next-all").click();
+            await $(pg, "#pf-sec-basics").waitFor({ timeout: 10000 });
+            const c = await cursorAt(pg, (x) => x.inBasics);
+            ok(c.got && await shown(pg, "#pf-sec-basics") && !(await shown(pg, "#pf-sec-work")), "older layout: with \"Work hours & agreement\" open before, \"See all details\" opens Basics with the cursor in it: " + JSON.stringify(c.x));
+          });
+          // The next-step card's "Add it now", the Home link most members click today, puts the cursor in the item's own
+          // box in the older layout too, also after "Preview profile" (tests review of 681e0877)
+          await each("older layout: the next-step card's \"Add it now\" after \"Preview profile\"", JO, async (pg) => {
+            const nx = (await sql(`select dela_next_thing(${PID(JO)}, 'freelancer') n`))[0].n;
+            ok(nx && nx.kind === "field" && ["headline", "summary"].indexOf(nx.field) >= 0, "(Jo's next step is one of her missing items: " + JSON.stringify(nx && [nx.kind, nx.field, nx.button]) + ")");
+            await $(pg, "#prof-live").waitFor({ timeout: 10000 });
+            await $(pg, "#prof-live").click();
+            await $(pg, "#tp-self-back").waitFor({ timeout: 10000 });
+            await homeNav(pg).click();
+            await $(pg, "#home-next-go").waitFor({ timeout: 15000 });
+            await $(pg, "#home-next-go").click();
+            const c = await cursorAt(pg, (x) => x.pf === nx.field);
+            ok(c.got && await $(pg, "#tp-self-back").count() === 0, "older layout: after \"Preview profile\", the next-step card's \"" + nx.button + "\" opens the form with the cursor in the " + nx.field + " box: " + JSON.stringify(c.x));
+          });
+        } finally { await backOld2(); }
+      } finally { await backNx(); }
+
+      // Fixed: a required item the page has no box for (a later setting) put the cursor in the part used last; it opens
+      // Basics, where the menu marks it
+      try {
+        await sql(`update settings set value = value || '["${NEW_KEY}"]'::jsonb where key = 'profile.required.freelancer';
+          update member_profiles set missing = array_append(array_remove(missing, '${NEW_KEY}'), '${NEW_KEY}') where person_id = ${PID(JO)} and side = 'freelancer'; select dela_profile_refresh(${PID(JO)}, 'freelancer'); select 1`);
+        await each("menu: Home's \"court admissions\" after \"Work hours & agreement\"", JO, async (pg) => {
+          await $(pg, "#pf-menu").waitFor({ timeout: 10000 });
+          await focusAfter(pg, $(pg, "#pf-go-work"));
+          await fromHome(pg, /court admissions/);
+          const c = await cursorAt(pg, (x) => x.inBasics);
+          ok(c.got && await current(pg) === "basics", "with \"Work hours & agreement\" open before, Home's \"court admissions\" (an item the page has no box for) opens Basics with the cursor in it: " + JSON.stringify([await current(pg), c.x]));
+        });
+        const backOld3 = await setSwitches({ profile_menu: "off", profile_header: "off", skills_layout: "off", profile_tabs: "off" });
+        try {
+          await each("older layout: Home's \"court admissions\" after \"Work hours & agreement\"", JO, async (pg) => {
+            await $(pg, "#pf-nav-work").waitFor({ timeout: 10000 });
+            await $(pg, "#pf-nav-work").click();
+            await fromHome(pg, /court admissions/);
+            const c = await cursorAt(pg, (x) => x.inBasics);
+            ok(c.got && await shown(pg, "#pf-sec-basics"), "older layout: Home's \"court admissions\" opens Basics with the cursor in it: " + JSON.stringify(c.x));
+          });
+        } finally { await backOld3(); }
+      } finally {
+        await sql(`update settings set value = '${reqSetting[0].v.replace(/'/g, "''")}' where key = 'profile.required.freelancer';
+          update member_profiles set missing = array_remove(missing, '${NEW_KEY}') where person_id = ${PID(JO)} and side = 'freelancer'; select dela_profile_refresh(${PID(JO)}, 'freelancer'); select 1`);
+      }
+
+      // Fixed: an attorney's "Tech tools you use" (when a setting makes it required) did nothing: its link named a part
+      // that only freelancers have
+      const reqAtt = await sql("select value::text v from settings where key = 'profile.required.attorney'");
+      try {
+        await sql(`update settings set value = value || '["software"]'::jsonb where key = 'profile.required.attorney';
+          update member_profiles set missing = array_append(array_remove(missing, 'software'), 'software') where person_id = ${PID(ABE)} and side = 'attorney'; select dela_profile_refresh(${PID(ABE)}, 'attorney'); select 1`);
+        await each("attorney: Home's \"Tech tools you use\"", ABE, async (pg) => {
+          await waitFor(pg, "Profile and verification");
+          await fromHome(pg, /Tech tools/);
+          const c = await cursorAt(pg, (x) => x.pf === "software");
+          ok(c.got && await tabOn(pg, "pf-tab-public") === "true", "attorney: Home's \"Tech tools you use\" opens \"Profile\" with the cursor in the tech tools: " + JSON.stringify(c.x));
+        });
+      } finally {
+        if (reqAtt[0]) await sql(`update settings set value = '${reqAtt[0].v.replace(/'/g, "''")}' where key = 'profile.required.attorney';
+          update member_profiles set missing = array_remove(missing, 'software') where person_id = ${PID(ABE)} and side = 'attorney'; select dela_profile_refresh(${PID(ABE)}, 'attorney'); select 1`);
+      }
+
+      // The readiness card's "Start the license check" puts the attorney's cursor in the first box of the license form, the
+      // state, so Enter does not fold the form away (the "Add a license" heading had the cursor before the review of e4b19501)
+      const backAv = await setSwitches({ attorney_verification: "everyone" });
+      try {
+        await each("attorney: \"Start the license check\"", ABE, async (pg) => {
+          await waitFor(pg, "Profile and verification");
+          await $(pg, "#pf-tab-match").click();
+          await dela(pg).getByRole("button", { name: /^Start the license check/ }).click();
+          const c = await cursorAt(pg, (x) => x.inVerify && x.tag === "SELECT");
+          ok(c.got && await tabOn(pg, "pf-tab-match") === "true", "attorney: \"Start the license check\" puts the cursor in the license form's first box (the state), on \"Firm & verification\": " + JSON.stringify(c.x));
+        });
+      } finally { await backAv(); }
+
+      // Fixed: Work's "Open my profile and availability" (and the other "Finish/Open my profile" buttons) showed the preview
+      // when "Preview profile" was left open
+      const backWork = await setSwitches({ flex_gigs: "everyone" });
+      try {
+        await each("Work's \"Open my profile and availability\" after \"Preview profile\"", JO, async (pg) => {
+          await $(pg, "#prof-live").waitFor({ timeout: 10000 });
+          await $(pg, "#prof-live").click();
+          await $(pg, "#tp-self-back").waitFor({ timeout: 10000 });
+          await $(pg, "nav.nl-side button.nl-item[data-tip='Work']").click();
+          await dela(pg).getByRole("button", { name: "Open my profile and availability" }).click();
+          await $(pg, "#sec-profile").waitFor({ timeout: 10000 });
+          ok(await $(pg, "#tp-self-back").count() === 0 && await shown(pg, "#sec-profile"), "Work's \"Open my profile and availability\" opens the form, not the preview left open");
+        });
+      } finally { await backWork(); }
     } finally { await backJump(); }
 
     // ---------- Help Center on: one Help, and it opens the guide for the page ----------

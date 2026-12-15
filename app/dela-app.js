@@ -791,13 +791,19 @@
   function secFor(k) {
     var sw = (me && me.switches) || {}, fm = pfMenuOn();
     if (k === "software" && sw.skills_layout && me.side === "freelancer") return "pf-tools";
+    // An attorney's tech tools sit with the practice areas (the attorney form has no services part), and the categories
+    // have their own box in every layout, as the banner's "Edit" opens it (second review of the focus fixes)
+    if (k === "software" && me.side === "attorney") return "pf-sec-practice";
+    if (k === "categories") return "prof-cats";
     // Step 130c: with the one Profile menu, Summary is in Basics
     if (k === "summary" && fm) return "pf-sec-basics";
     return k === "services" && (sw.profile_tabs || fm) ? "pf-svc" : SECTION_FOR[k];
   }
   // key: the profile item the link names (Home's rows), so the Profile page can put the cursor in that item's own box.
   // Every link here opens the form, so "Preview profile" is closed first: otherwise the page showed the preview and the
-  // jump waited until "Back to editing" (review of e4b19501)
+  // jump waited until "← Back to the profile form" (review of e4b19501). The buttons that say "Finish my profile" or
+  // "Open my profile" use it too (second review); the left menu and the account menu keep the Profile as it was left
+  // (review of e4b19501)
   function goProfile(section, key) { profileJump = section || null; profileJumpKey = key || null; prof.live = false; prof.preview = false; tab = "profile"; draw(); }
   function openGig(id, view) { tab = me.side === "attorney" ? "projects" : "work"; gigs.id = id; gigs.view = view || "agreement"; draw(); window.scrollTo(0, 0); }
   function shortDate(iso) { return iso ? D.date(iso) : ""; }
@@ -2159,7 +2165,7 @@
         me.home ? stat("!", me.home.pending_reviews, "Deliveries to review") : null,
         draftTile()),
       h("div", { class: "card" }, h("div", { class: "row" }, h("h2", { text: "Verification" }), h("span", { class: "badge " + ({ verified: "ready", pending: "held", rejected: "bad", expired: "held" }[s.verification_state] || ""), text: VER_BADGE[s.verification_state] || s.verification_state })), h("p", { text: ver }),
-        (me.switches || {}).profiles ? h("button", { class: "blue small", onclick: function () { tab = "profile"; draw(); } }, s.verification_state === "verified" ? "Open your profile" : "Set up your profile and verification") : null),
+        (me.switches || {}).profiles ? h("button", { class: "blue small", onclick: function () { goProfile(); } }, s.verification_state === "verified" ? "Open your profile" : "Set up your profile and verification") : null),
       h("h2", { style: "margin-top:22px", text: "What Dela AI will do for you" }),
       (me.switches || {}).playbook_library
         ? h("div", { class: "work" }, h("span", { class: "chip", text: "1" }), h("div", null, h("h3", { text: "Documents" }), h("div", { class: "muted small", text: "Describe a task. Dela AI asks what it needs and builds a step by step plan you approve." })), h("span", { class: "grow" }),
@@ -2202,7 +2208,7 @@
         me.home ? stat("$", D.money(me.home.paid_out_cents), "Paid out") : null),
       (me.switches || {}).profiles
         ? h("div", { class: "card" }, h("h2", { text: "Your match checklist" }), h("p", { class: "muted small", text: ready || "Open your profile to see exactly what is missing." }),
-            h("button", { class: "blue small", onclick: function () { tab = "profile"; draw(); } }, s.readiness_state === "match_ready" ? "Open your profile" : "Finish your profile"))
+            h("button", { class: "blue small", onclick: function () { goProfile(); } }, s.readiness_state === "match_ready" ? "Open your profile" : "Finish your profile"))
         : h("div", { class: "card" }, h("h2", { text: "Your match checklist" }), h("p", { class: "muted small", text: "Opening soon. These are the items attorneys need to see before Dela AI can match you." }),
             items.map(function (t) { return h("div", { class: "check" }, h("i", { "aria-hidden": "true" }), h("span", { text: t })); })),
       h("h2", { style: "margin-top:22px", text: "What Dela AI will do for you" }),
@@ -5227,7 +5233,7 @@
     if ((me.switches || {}).profiles) {
       aiEl.appendChild(h("div", { class: "card" }, h("h2", { text: "What Dela AI knows about you" }),
         h("p", { text: "Dela AI reads your own " + D.SIDE[me.side] + " profile (headline, practice areas, where you practice, your tech tools and services) to tailor its answers, for example by naming your own tools in document steps. It never reads other members' profiles." }),
-        h("button", { class: "ghost small", onclick: function () { tab = "profile"; draw(); } }, "Open your profile")));
+        h("button", { class: "ghost small", onclick: function () { goProfile(); } }, "Open your profile")));
     }
     if ((me.switches || {}).member_insights) aiEl.appendChild(insightsCard());
     if (!NL()) aiEl.appendChild(emailsCard());
@@ -5857,8 +5863,10 @@
     prof.focusIn = function (el) {
       var n = el;
       while (n && n !== profEl) { if (n.tagName === "DETAILS") n.open = true; n = n.parentNode; }
+      // A control in a part that is not drawn (another section of the form) cannot take the cursor: it is skipped, or the
+      // cursor was lost (second review of the focus fixes)
       var all = el.querySelectorAll("input, select, textarea, button, summary"), f = null;
-      for (var i = 0; i < all.length && !f; i++) { var c = all[i], hid = false, p = c.parentNode; while (p && p !== el) { if (p.tagName === "DETAILS" && !p.open && c.tagName !== "SUMMARY") hid = true; p = p.parentNode; } if (!hid && !c.disabled && c.type !== "hidden") f = c; }
+      for (var i = 0; i < all.length && !f; i++) { var c = all[i], hid = false, p = c.parentNode; while (p && p !== el) { if (p.tagName === "DETAILS" && !p.open && c.tagName !== "SUMMARY") hid = true; p = p.parentNode; } if (!hid && !c.disabled && c.type !== "hidden" && c.getClientRects().length) f = c; }
       if (f) f.focus({ preventScroll: true });
       return f;
     };
@@ -5866,14 +5874,19 @@
     if (att || !pt || panels.reviews) profileReviewsCard(panels[att ? "match" : pt ? "reviews" : "public"]);
     // Step 15: Home links open the part of the profile they name
     if (profileJump) {
-      var target = profEl.querySelector("#" + profileJump), jumpKey = profileJumpKey;
+      var jumpTo = profileJump, target = profEl.querySelector("#" + profileJump), jumpKey = profileJumpKey;
       profileJump = null; profileJumpKey = null;
       // Step 130c (AI review 111): a row on Home that names an item opens the part that holds it and puts the cursor in
       // that item's own box, as the checklist does (Summary is inside Basics with the menu, so the first box of Basics
       // would be the wrong one). The same with the menu off (review of e4b19501): the cursor went to the first control of
-      // the section, the field help "?" or "Fill from my Lawfecta listing", and "Add a photo" goes on the photo button
-      if (target && jumpKey) setTimeout(function () { pfbJump(target.id, jumpKey); }, 60);
+      // the section, the field help "?" or "Fill from my Lawfecta listing", and "Add a photo" goes on the photo button.
+      // Second review of the focus fixes: the tab and the section open now, so the page never shows the old ones first,
+      // and only the cursor waits for the page; a part the page does not have (a later setting) falls back to the form
+      if (jumpKey) { pfbOpen(jumpTo, jumpKey); setTimeout(function () { pfbJump(jumpTo, jumpKey); }, 60); }
       else if (target) {
+        // A link that names only the form ("See all details", "Continue setup" with nothing missing) opens its first
+        // part, Basics, not the one used last
+        if (target === form && form.pfSecs && form.pfSecs.length) form.pfGo(form.pfSecs[0][0], false);
         prof.reveal(target);
         setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); prof.focusIn(target); }, 60);
       }
@@ -5968,20 +5981,30 @@
     for (var p = x.parentNode; p; p = p.parentNode) if (p.tagName === "DETAILS" && !p.open && !(x.tagName === "SUMMARY" && x.parentNode === p)) return false;
     return true;
   }
-  function pfbJump(id, key) {
+  // Opens the tab and the section that hold the item's own box (or the part the link names) and gives back both. An id
+  // the page does not have falls back to the form. An item with no box of its own (a later setting may add one the page
+  // does not know) opens the part the menu marks for it, Basics, not the part used last (second review of the focus fixes)
+  function pfbOpen(id, key) {
     var el = app.querySelector("#" + id) || app.querySelector("#sec-profile");
-    if (!el) return;
+    if (!el) return null;
     if (prof.reveal) prof.reveal(el);
     if (el.tagName === "DETAILS") el.open = true;
-    var pick = function (root, sel) { return Array.prototype.filter.call(root.matches(sel) ? [root] : root.querySelectorAll(sel), pfbShown)[0]; };
-    var BOXES = "input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea";
     // The item's own box first: a typed box or tick box, the first tool group for tech tools, the first service or "Add a service"
     var own = key ? el.querySelector(PFB_BOX[key] || "[data-pf='" + key + "']") : null;
     // The box may sit in a section or tab of the form that is not open (a link that names only the form, such as Home's
     // "Headline", while "Work hours" was open): that section and tab open first (review of e4b19501)
     if (own && prof.reveal) prof.reveal(own);
+    else if (key && el.id === "sec-profile" && el.pfGo) el.pfGo(PF_ITEM_DEST[key] || "basics", false);
     // A box folded away inside the section (step 128's "Tech tools" box) opens first, so the cursor can reach the item
     for (var up = own; up && up !== el; up = up.parentNode) if (up.tagName === "DETAILS") up.open = true;
+    return { el: el, own: own };
+  }
+  function pfbJump(id, key) {
+    var o = pfbOpen(id, key);
+    if (!o) return;
+    var el = o.el, own = o.own;
+    var pick = function (root, sel) { return Array.prototype.filter.call(root.matches(sel) ? [root] : root.querySelectorAll(sel), pfbShown)[0]; };
+    var BOXES = "input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea";
     var f = own ? pick(own, BOXES) || pick(own, "summary") || pick(own, "button:not(.help-q)") : null;
     // Else the section's first box, so the field help "?" before it is not where the cursor lands.
     // A search box loads its list when focused and redraws, so it is skipped; a section with no plain box gets its heading
@@ -16739,7 +16762,7 @@
         var c = h("div", { class: "card" }, h("h2", { text: title + " (" + list.length + ")" }));
         if (!list.length) c.appendChild(h("p", { class: "muted", text: empty }));
         // An empty list says what to do next (UX review part 3, freelancer side)
-        if (!list.length && title === "Matches") c.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", type: "button", onclick: function () { tab = "profile"; draw(); } }, "Open my profile and availability")));
+        if (!list.length && title === "Matches") c.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", type: "button", onclick: function () { goProfile(); } }, "Open my profile and availability")));
         list.forEach(function (g) {
           c.appendChild(h("div", { class: "work", style: "cursor:pointer", role: "button", tabindex: "0", onclick: function () { gigLink(g.id, "work"); } },
             h("div", null, h("h3", { text: g.title }), h("div", { class: "small", text: budgetText(g) + (g.deadline ? " | due " + D.date(g.deadline) : "") + (g.closes_at && g.status === "open" ? " | closes " + D.date(g.closes_at) : "") }),
@@ -17924,10 +17947,12 @@
       card.appendChild(tzNote);
       var profTz = null, tzCheck = function () {
         // The profile names a US zone; meetings use a city's zone. They agree when the city is in the named zone.
+        // "Open my profile" opens the profile's time zone on this same page without drawing it again, so the meeting
+        // times not saved yet stay as the member left them (second review of the focus fixes)
         var ZONE_OF = { "America/New_York": "Eastern", "America/Detroit": "Eastern", "America/Chicago": "Central", "America/Denver": "Mountain", "America/Phoenix": "Mountain", "America/Boise": "Mountain", "America/Los_Angeles": "Pacific", "America/Anchorage": "Alaska", "Pacific/Honolulu": "Hawaii" };
         var differs = !!profTz && profTz.indexOf("Outside the US") !== 0 && !!ZONE_OF[tz.value] && ZONE_OF[tz.value] !== profTz;
         tzNote.hidden = !differs;
-        if (differs) { D.clear(tzNote); tzNote.appendChild(h("span", { text: "Your profile says your time zone is " + profTz + ", under \"How you work\". Meeting times use the one chosen here (" + tz.value + "). " })); tzNote.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { goProfile(secFor("timezone") || "sec-profile", "timezone"); } }, "Open my profile")); }
+        if (differs) { D.clear(tzNote); tzNote.appendChild(h("span", { text: "Your profile says your time zone is " + profTz + ", under \"How you work\". Meeting times use the one chosen here (" + tz.value + "). " })); tzNote.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { pfbJump(secFor("timezone") || "sec-profile", "timezone"); } }, "Open my profile")); }
       };
       tz.addEventListener("change", tzCheck);
       if ((me.switches || {}).profiles) api.get("/profile").then(function (pr) {
@@ -27537,7 +27562,7 @@
         h("p", { class: "dw-sub", text: ready && check === "verified" ? "Your profile is complete, your check has passed and you are marked as available." : ready ? "Your profile is complete and you are marked as available." : "Here is where things stand." }),
         h("ul", { class: "st-status", id: "st-status" }, rows.map(function (r) { return h("li", null, h("div", { class: "grow" }, h("b", { text: r[0] }), h("span", { text: r[1] })), r[2]); })),
         h("div", { class: "st-foot" }, h("button", { class: "blue dw-send st-go", type: "button", id: "st-see-gigs", onclick: function () { goTab("work"); } }, "See open gigs"),
-          h("button", { class: "ghost", type: "button", id: "st-see-profile", onclick: function () { goTab("profile"); } }, miss.length ? "Finish my profile" : "See my profile")))),
+          h("button", { class: "ghost", type: "button", id: "st-see-profile", onclick: function () { prof.live = false; prof.preview = false; goTab("profile"); } }, miss.length ? "Finish my profile" : "See my profile")))),
       h("div", { class: "dw-side" }, h("section", { class: "card dw-next", "aria-labelledby": "st-next-h" }, h("h2", { id: "st-next-h", text: "What happens next?" }),
         h("ul", { class: "st-list" }, [check === "verified" ? "Attorneys can see you in Talent now." : "Attorneys see you in Talent once your LinkedIn check has passed.", (me.checks || {}).send_while_checking && check !== "verified" ? "You can send proposals now. The attorney sees that your LinkedIn check is in progress." : null, "Dela AI shows you gigs that fit under Work.", "Sending proposals is free. A paid plan is needed only when you accept a job.", "Add a photo and your meeting hours on your Profile when you have a minute."].filter(Boolean).map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })))));
   }
