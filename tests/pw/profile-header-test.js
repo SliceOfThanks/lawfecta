@@ -109,10 +109,30 @@ const activeInfo = (page) => page.evaluate(() => { const a = document.querySelec
     seen: (() => { const r = a.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; })() }; });
 // Clicks a button and gives back where the focus landed once the page has scrolled there
 async function focusAfter(page, loc) { await loc.click(); await page.waitForTimeout(500); return activeInfo(page); }
+// Step 130c: the steps sit folded inside their milestones. "Show all requirements" opens every milestone, so a step's own
+// link can be clicked (the checklist itself is opened first when it is folded)
+async function showAll(page) {
+  const st = await page.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, l = r.querySelector("#pf-checklist"), a = r.querySelector("#pfb-all"); return { hidden: l ? l.hidden : null, all: a ? a.getAttribute("aria-expanded") : null }; });
+  if (st.hidden) await $(page, "#pfb-toggle").click();
+  if (st.all === "false") await $(page, "#pfb-all").click();
+}
+async function rowAfter(page, loc) { await showAll(page); return focusAfter(page, loc); }
+// The milestones of the checklist, in the order they are shown
+async function readMs(page) {
+  return page.evaluate(() => {
+    const said = (e) => { if (!e) return null; const c = e.cloneNode(true); c.querySelectorAll("[aria-hidden=true]").forEach((x) => x.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
+    const r = document.querySelector(".dela-host").shadowRoot;
+    return [...r.querySelectorAll("#pf-checklist li.pfb-ms")].map((li) => { const more = li.querySelector(".pfb-ms-row .pfb-more"), items = li.querySelector("ul.pfb-items"), act = li.querySelector(".pfb-ms-row .pfb-act");
+      return { key: li.getAttribute("data-ms"), title: said(li.querySelector(".pfb-ms-h")), done: li.classList.contains("pfb-done"), now: li.classList.contains("pfb-now"), note: said(li.querySelector(".pfb-ms-row .pfb-note")) || "",
+        sr: said(li.querySelector(".pfb-ms-row .sr")), act: act && act.getAttribute("aria-label"), more: more && { text: said(more), expanded: more.getAttribute("aria-expanded"), controls: more.getAttribute("aria-controls") },
+        items: items ? items.querySelectorAll("li.pfb-row").length : 0, itemsHidden: items ? items.hidden : null, itemsId: items && items.id,
+        firstItemDone: items && items.querySelector("li.pfb-row") ? items.querySelector("li.pfb-row").classList.contains("pfb-done") : null }; });
+  });
+}
 
 (async () => {
   const browser = await chromium.launch();
-  const before = await sql("select key, state from feature_switches where key in ('profile_header', 'help_center', 'profiles', 'freelancer_verification', 'attorney_verification', 'bd_profile_sync', 'profile_two_way', 'new_layout', 'profile_tabs', 'skills_layout') order by key");
+  const before = await sql("select key, state from feature_switches where key in ('profile_header', 'help_center', 'profiles', 'freelancer_verification', 'attorney_verification', 'bd_profile_sync', 'profile_two_way', 'new_layout', 'profile_tabs', 'skills_layout', 'profile_menu') order by key");
   const liSetting = await sql("select value::text v from settings where key = 'verify.freelancer_linkedin'");
   const reqSetting = await sql("select value::text v from settings where key = 'profile.required.freelancer'");
   try {
@@ -121,8 +141,9 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     console.log("availability lasts " + DAYS + " days (profile.availability_reconfirm_days)");
     // The row comes from migration 0520; on an older database it is added here, off
     await sql(`insert into feature_switches (key, label, gate) values ('profile_header', 'Freelancer Profile: new header with the status banner and checklist (step 130)', 'test') on conflict (key) do nothing;
+      insert into feature_switches (key, label, gate) values ('profile_menu', 'Freelancer Profile: one Profile sections menu (step 130c)', 'test') on conflict (key) do nothing;
       update feature_switches set state = 'everyone' where key in ('profiles', 'freelancer_verification', 'attorney_verification');
-      update feature_switches set state = 'off' where key in ('profile_header', 'help_center', 'bd_profile_sync', 'profile_two_way', 'profile_tabs', 'skills_layout');
+      update feature_switches set state = 'off' where key in ('profile_header', 'help_center', 'bd_profile_sync', 'profile_two_way', 'profile_tabs', 'skills_layout', 'profile_menu');
       update settings set value = 'true' where key = 'verify.freelancer_linkedin';
       insert into people (bd_member_id, display_name, email) values (${FL}, 'Hana Header', 'hana@login.invalid'), (${ATT}, 'Abe Attorney', 'abe@login.invalid'), (${AG}, 'Ada Agency', 'ada@login.invalid') on conflict do nothing;
       select dela_ensure_side((select id from people where bd_member_id = ${AG}), 'freelancer', 'fl_business', 'staff_grant');
@@ -182,8 +203,17 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     // The checklist: open on a first visit while steps are left
     ok(b.toggle && b.toggle.text === "Hide checklist" && b.toggle.expanded === "true" && b.toggle.controls === "pf-checklist" && b.listHidden === false, "first visit with steps left: the checklist is open: " + JSON.stringify(b.toggle));
     ok(b.rows.length === REQUIRED.length + 2, "one row per readiness step (" + b.rows.length + ")");
-    const firstDone = b.rows.findIndex((r) => r.done);
-    ok(firstDone > 0 && b.rows.slice(0, firstDone).every((r) => !r.done && r.attn) && b.rows.slice(firstDone).every((r) => r.done && !r.attn), "the steps that need attention come first and are highlighted: " + b.rows.map((r) => (r.done ? "+" : "-") + r.group).join(" "));
+    // Step 130c: the steps sit in milestones. The milestone of the step to do next comes first and is highlighted, then the
+    // other milestones with steps left, then the done ones; inside each, the steps left come first
+    let ms = await readMs(p);
+    ok(ms.map((m) => m.key).join(" ") === "info skills li exp work avail", "the milestones are in order, the one to do next first, the done ones last: " + ms.map((m) => m.key + (m.done ? "+" : "-")).join(" "));
+    ok(ms.map((m) => m.title).join(" | ") === "Profile information | Services & skills | LinkedIn verification | Professional experience | Work hours & agreement | Work availability", "the milestone names: " + ms.map((m) => m.title).join(" | "));
+    ok(ms[0].now && ms.filter((m) => m.now).length === 1 && ms.slice(0, 3).every((m) => !m.done && m.sr === "Needs attention") && ms.slice(3).every((m) => m.done && m.sr === "Done"), "only the milestone of the next step is highlighted; the others say \"Needs attention\" or \"Done\" for screen readers: " + JSON.stringify(ms.map((m) => [m.key, m.now, m.sr])));
+    ok(ms.reduce((n, m) => n + m.items, 0) === REQUIRED.length + 2 && ms.every((m) => m.itemsHidden === true), "every step is in one milestone (" + ms.reduce((n, m) => n + m.items, 0) + "), and the milestones start folded");
+    ok(ms[0].note === "Next: Summary (3 of 4 done)" && ms[1].note === "Next: Tech tools you use (2 of 3 done)" && ms[2].note === "Ask the Lawfecta Team to check your LinkedIn profile." && ms[3].note === "" && /^Good until .+\.$/.test(ms[5].note), "each milestone says what is next in it: " + JSON.stringify(ms.map((m) => m.note)));
+    ok(ms[0].act === "Edit: Profile information" && ms[1].act === "Edit: Services & skills" && ms[2].act === "Start the LinkedIn check: LinkedIn verification" && ms[3].act === "Edit: Professional experience" && ms[5].act === "Update availability: Work availability", "each milestone's link names it: " + JSON.stringify(ms.map((m) => m.act)));
+    ok(ms.every((m) => m.firstItemDone === m.done), "inside a milestone, the steps left come first");
+    ok(ms[0].more && ms[0].more.text === "Show 4 items" && ms[0].more.expanded === "false" && ms[0].more.controls === ms[0].itemsId && !ms.find((m) => m.key === "avail").more, "a milestone with more than one step has \"Show N items\" (aria-expanded, aria-controls); one with a single step has none: " + JSON.stringify(ms.map((m) => m.more && m.more.text)));
     ok(b.rows.filter((r) => !r.done).length === 3 && b.rows.filter((r) => r.group === "check").length === 1 && b.rows.filter((r) => r.group === "avail").length === 1 && b.rows.filter((r) => r.group === "profile").length === REQUIRED.length, "the rows are the account's own steps: 12 profile items, the check and availability");
     const acts = b.rows.filter((r) => !r.done).map((r) => r.act);
     ok(acts.indexOf("Edit: Summary") >= 0 && acts.indexOf("Edit: Tech tools you use") >= 0 && acts.indexOf("Start the LinkedIn check: LinkedIn check passed by the Lawfecta Team") >= 0, "each row's link names its step: " + JSON.stringify(acts));
@@ -222,7 +252,32 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     b = await readBanner(p);
     ok(b.toggle.expanded === "true" && b.listHidden === false, "Space on the toggle opens it again");
     ok((await activeInfo(p)).id === "pfb-toggle", "focus stays on the toggle");
+    // Step 130c: "Show 4 items" opens that milestone only, with no redraw; "Show all requirements" opens them all
+    await $(p, "#pfb-more-info").click();
+    ms = await readMs(p);
+    ok(ms[0].itemsHidden === false && ms[0].more.text === "Hide items" && ms[0].more.expanded === "true" && ms.slice(1).every((m) => m.itemsHidden), "\"Show 4 items\" opens that milestone only, and its button says \"Hide items\": " + JSON.stringify(ms.map((m) => [m.key, m.itemsHidden])));
+    ok(await headEl.evaluate((e) => e.isConnected) && (await headEl.evaluate((e) => e.value)) === "Typed but not saved" && (await activeInfo(p)).id === "pfb-more-info", "opening a milestone does not redraw the page (the typed headline stays) and the focus stays on its button");
+    await $(p, "#pfb-more-info").click();
+    ms = await readMs(p);
+    ok(ms[0].itemsHidden === true && ms[0].more.text === "Show 4 items" && ms[0].more.expanded === "false", "\"Hide items\" folds it again");
+    const allBtn = () => p.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.querySelector("#pfb-all"); return a && { text: a.textContent.trim(), expanded: a.getAttribute("aria-expanded"), controls: (a.getAttribute("aria-controls") || "").split(" ").filter(Boolean).length }; });
+    let all = await allBtn();
+    ok(all && all.text === "Show all requirements" && all.expanded === "false" && all.controls === 6, "\"Show all requirements\" is under the milestones (aria-expanded, it controls the 6 milestones): " + JSON.stringify(all));
+    await $(p, "#pfb-all").click();
+    ms = await readMs(p);
+    all = await allBtn();
+    ok(ms.every((m) => m.itemsHidden === false) && all.text === "Show milestones only" && all.expanded === "true" && ms[0].more.text === "Hide items", "\"Show all requirements\" opens every milestone and says \"Show milestones only\": " + JSON.stringify(all));
+    await $(p, "#pfb-all").click();
+    ms = await readMs(p);
+    ok(ms.every((m) => m.itemsHidden === true) && (await allBtn()).text === "Show all requirements", "\"Show milestones only\" folds them all again");
+    // A milestone's own link goes straight to its first step that is not done
+    let msGo = await focusAfter(p, $(p, "#pf-checklist li.pfb-ms[data-ms=skills] .pfb-ms-act"));
+    ok(msGo && msGo.pf === "software", "\"Edit: Services & skills\" goes to its first step not done (tech tools): " + JSON.stringify(msGo));
+    msGo = await focusAfter(p, $(p, "#pf-checklist li.pfb-ms[data-ms=li] .pfb-ms-act"));
+    ok(msGo && msGo.inVerify, "\"Start the LinkedIn check: LinkedIn verification\" goes to the LinkedIn check: " + JSON.stringify(msGo));
+    ok((await headEl.evaluate((e) => e.value)) === "Typed but not saved", "the milestone links keep the typed headline");
     // Edit on a profile row opens its section and focuses a field in it
+    await showAll(p);
     await $(p, "#pf-checklist").getByRole("button", { name: "Edit: Summary", exact: true }).click();
     await p.waitForTimeout(400);
     let a = await activeInfo(p);
@@ -315,7 +370,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
         a = await activeInfo(p);
         const areasOpen = await $(p, "#prof-areas").evaluate((d) => d.open);
         ok(a && a.inAreas && a.tag === "SUMMARY" && areasOpen && a.seen, how + ", \"Continue setup\" opens the \"Practice areas\" box, puts the cursor on it and shows it: " + JSON.stringify([a, areasOpen]));
-        a = await focusAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=software] .pfb-act"));
+        a = await rowAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=software] .pfb-act"));
         await p.waitForTimeout(700);
         a = await activeInfo(p);
         const toolsOpen = await $(p, "#pf-tools").evaluate((d) => d.open);
@@ -347,15 +402,15 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     b = await banner(p);
     const liRow = b.rows.find((r) => !r.done && /^Edit: LinkedIn/.test(r.act || ""));
     ok(b.state === "incomplete" && b.rows.some((r) => r.act === "Edit: Headline" && !r.done) && liRow && liRow.act === "Edit: LinkedIn profile address", "Headline and LinkedIn profile address need attention: " + JSON.stringify(b.rows.filter((r) => !r.done).map((r) => r.act)));
-    a = await focusAfter(p, $(p, "#pf-checklist").getByRole("button", { name: "Edit: Headline", exact: true }));
+    a = await rowAfter(p, $(p, "#pf-checklist").getByRole("button", { name: "Edit: Headline", exact: true }));
     ok(a && a.inBasics && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tag), "\"Edit: Headline\" focuses a box in Basics: " + JSON.stringify(a));
     ok(a && a.pf === "headline" && a.label === "Headline", "\"Edit: Headline\" puts the cursor in the Headline box itself, not in First name: " + JSON.stringify(a));
-    a = await focusAfter(p, $(p, "#pf-checklist").getByRole("button", { name: (liRow && liRow.act) || "Edit: LinkedIn profile address", exact: true }));
+    a = await rowAfter(p, $(p, "#pf-checklist").getByRole("button", { name: (liRow && liRow.act) || "Edit: LinkedIn profile address", exact: true }));
     ok(a && a.inWork && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tag), "\"" + ((liRow && liRow.act) || "Edit: LinkedIn") + "\" focuses a box in How you work: " + JSON.stringify(a));
     ok(a && a.pf === "linkedin", "the LinkedIn row's Edit puts the cursor in the LinkedIn box itself, not in Time zone: " + JSON.stringify(a));
     // Rows already done keep their Edit, and each one lands in its own box too
     for (const [key, want] of [["last_name", (x) => x.pf === "last_name" && x.label === "Last name"], ["capacity", (x) => x.pf === "capacity_hours_week"], ["acknowledged", (x) => x.pf === "acknowledged" && x.tag === "INPUT"], ["timezone", (x) => x.id === "pf-tz"], ["practice_areas", (x) => x.tag === "SUMMARY"]]) {
-      a = await focusAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=" + key + "] .pfb-act"));
+      a = await rowAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=" + key + "] .pfb-act"));
       ok(a && want(a), "\"Edit\" on the " + key + " row puts the cursor in its own box: " + JSON.stringify(a));
     }
     await s.ctx.close();
@@ -368,7 +423,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     ok(b.rows[0] && /^Edit: LinkedIn/.test(b.rows[0].act || "") && b.go === "Continue setup", "with LinkedIn first in the required list, the first row is LinkedIn: " + JSON.stringify(b.rows.slice(0, 2).map((r) => r.act)));
     a = await focusAfter(p, $(p, "#pfb-go"));
     ok(a && a.pf === "linkedin", "\"Continue setup\" goes to LinkedIn, now the first missing item: " + JSON.stringify(a));
-    a = await focusAfter(p, $(p, "#pf-checklist").getByRole("button", { name: "Edit: Headline", exact: true }));
+    a = await rowAfter(p, $(p, "#pf-checklist").getByRole("button", { name: "Edit: Headline", exact: true }));
     ok(a && a.pf === "headline", "with the other order, \"Edit: Headline\" still puts the cursor in Headline: " + JSON.stringify(a));
     await s.ctx.close();
     await sql(`update settings set value = '${reqSetting[0].v.replace(/'/g, "''")}' where key = 'profile.required.freelancer'; select 1`);
@@ -389,7 +444,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     ok(b.state === "verify_start" && b.h === "Hidden from Talent" && b.say === "Ask the Lawfecta Team to check your LinkedIn profile." && b.go === "Start the LinkedIn check", "verify_start, before unavailable: " + JSON.stringify([b.state, b.h, b.say, b.go]));
     a = await focusAfter(p, $(p, "#pfb-go"));
     ok(a && a.inVerify, "\"Start the LinkedIn check\" puts the focus in the LinkedIn check (#sec-verify): " + JSON.stringify(a));
-    a = await focusAfter(p, $(p, "#pf-checklist").locator("li.pfb-row[data-group=check] .pfb-act"));
+    a = await rowAfter(p, $(p, "#pf-checklist").locator("li.pfb-row[data-group=check] .pfb-act"));
     ok(a && a.inVerify, "the check row's \"Start the LinkedIn check\" goes there too: " + JSON.stringify(a));
     await s.ctx.close();
 
@@ -402,7 +457,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     ok(b.rows.some((r) => !r.done && r.group === "check" && /^Review details: /.test(r.act || "")), "the check's row says \"Review details\"");
     a = await focusAfter(p, $(p, "#pfb-go"));
     ok(a && a.inVerify, "\"Review details\" puts the focus in the LinkedIn check (#sec-verify): " + JSON.stringify(a));
-    a = await focusAfter(p, $(p, "#pf-checklist").locator("li.pfb-row[data-group=check] .pfb-act"));
+    a = await rowAfter(p, $(p, "#pf-checklist").locator("li.pfb-row[data-group=check] .pfb-act"));
     ok(a && a.inVerify, "the check row's \"Review details\" goes there too: " + JSON.stringify(a));
     await s.ctx.close();
     await setState({ missing: [], check: "not_verified", reason: "", confirmedDaysAgo: 1 });
@@ -436,6 +491,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     ok(a && a.inAvail && a.tag === "BUTTON", "\"Update availability\" focuses the first choice in \"Your availability\": " + JSON.stringify(a));
     const inView = await p.evaluate(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#sec-availability").getBoundingClientRect(); return e.bottom > 0 && e.top < window.innerHeight; });
     ok(inView, "and \"Your availability\" is scrolled into view");
+    await showAll(p);
     await $(p, "#pf-checklist").locator("li.pfb-row[data-group=avail] .pfb-act").click();
     await p.waitForTimeout(500);
     ok((await activeInfo(p)).inAvail, "the availability row's link goes to the same place");
@@ -477,7 +533,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     ok(b.rows.some((r) => !r.done && r.group === "check" && /^View status: /.test(r.act || "")), "the check's row says \"View status\"");
     a = await focusAfter(p, $(p, "#pfb-go"));
     ok(a && a.inVerify, "\"View status\" puts the focus in the LinkedIn check (#sec-verify): " + JSON.stringify(a));
-    a = await focusAfter(p, $(p, "#pf-checklist").locator("li.pfb-row[data-group=check] .pfb-act"));
+    a = await rowAfter(p, $(p, "#pf-checklist").locator("li.pfb-row[data-group=check] .pfb-act"));
     ok(a && a.inVerify, "the check row's \"View status\" goes there too: " + JSON.stringify(a));
     t = await text(p);
     ok(!/Ask for the check again|Send it again/i.test(b.say + " " + b.rows.map((r) => r.text).join(" ")), "a pending check is never asked for again");
@@ -493,8 +549,18 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     ok(b.state === "ready" && b.h === "Visible in Talent" && b.say === "Attorneys can find and invite you." && b.go === "Preview profile" && b.count === expectCount(rdy) && b.count === (REQUIRED.length + 2) + " of " + (REQUIRED.length + 2) + " complete", "ready: " + JSON.stringify([b.state, b.h, b.say, b.go, b.count]));
     ok(b.toggle.text === "View checklist" && b.toggle.expanded === "false" && b.listHidden === true, "ready with no choice kept: the checklist is folded");
     ok(b.rows.every((r) => r.done && !r.attn), "every row is done");
-    const help = await p.evaluate(() => { const l = document.querySelector(".dela-host").shadowRoot.querySelector("#pfb-help"); return l && { tag: l.tagName, text: l.textContent.trim(), href: l.getAttribute("href") || "", target: l.getAttribute("target") }; });
-    ok(help && help.tag === "A" && help.text === "Help" && help.href.includes("tab=help&article=profile-status-banner") && help.target === "_blank", "\"Help\" links to the article in a new tab while the Help Center is on: " + JSON.stringify(help));
+    // Step 130c (design review, Phase A): one Help. It opens the guide for this page beside it, and there is no "Learn more" link
+    const help = await p.evaluate(() => { const l = document.querySelector(".dela-host").shadowRoot.querySelector("#pfb-help"); return l && { tag: l.tagName, text: l.textContent.trim(), popup: l.getAttribute("aria-haspopup") }; });
+    ok(help && help.tag === "BUTTON" && help.text === "Help" && help.popup === "dialog", "\"Help\" is a button that opens the guide beside the page while the Help Center is on: " + JSON.stringify(help));
+    ok(await $(p, "#hc-learn").count() === 0, "the freelancer Profile has one Help: no \"Learn more about this page\" link");
+    const helpTitle = (await sql("select title from help_articles where slug = 'profile-status-banner'"))[0].title;
+    await $(p, "#pfb-help").click();
+    await $(p, "aside.hc-panel #hc-title").waitFor({ timeout: 8000 }).catch(() => {});
+    const pan = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, t = r.querySelector("aside.hc-panel #hc-title"); return { title: t && t.textContent.trim(), focus: r.activeElement && r.activeElement.id, banner: !!r.querySelector("#pf-banner") }; });
+    ok(pan.title === helpTitle && pan.focus === "hc-title" && pan.banner, "\"Help\" opens \"" + helpTitle + "\" in the panel beside the Profile, and the Profile stays: " + JSON.stringify(pan));
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(200);
+    ok(await $(p, "aside.hc-panel").count() === 0 && (await activeInfo(p)).id === "pfb-help", "Escape closes the guide and the focus goes back to \"Help\"");
     await $(p, "#pfb-toggle").click();
     b = await readBanner(p);
     ok(b.listHidden === false && await $(p, "details#pfb-how").count() === 1, "\"How matching works\" stays after everything is done");
