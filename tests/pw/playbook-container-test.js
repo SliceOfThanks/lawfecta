@@ -65,7 +65,8 @@ const pageDocs = (page) => page.evaluate(() => [].map.call(document.querySelecto
 
 const ATT = 4760, RD = 4762;
 const SWITCHES = ["document_standard", "playbook_library", "profiles", "approved_view", "library_workspace", "file_uploads", "library_areas", "library_sources", "library_checklists",
-  "library_headings", "ai_generation", "new_layout", "ask_dela_workspace", "dela_workspace_v2", "team_assignments", "flex_gigs", "engagements", "milestone_check", "hide_last_names", "live_payments"];
+  "library_headings", "ai_generation", "new_layout", "ask_dela_workspace", "dela_workspace_v2", "team_assignments", "flex_gigs", "engagements", "milestone_check", "hide_last_names", "live_payments",
+  "document_editor_v2", "editor_workspace"];
 const STEP = (stage, role, text) => ({ stage, role, text, attorney_decides: false, raci: { [role]: "R" } });
 const BODY = {
   sop: (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owner_role: "Paralegal", roles: ["Attorney", "Paralegal"], purpose: "Do it the same way each time.", steps: [{ text: "Open the matter system.", role: "Paralegal", raci: { Paralegal: "R" } }] }),
@@ -192,7 +193,11 @@ const BODY = {
     });
   }
   async function open(uid, query, opts) {
-    const ctx = await browser.newContext(Object.assign({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 }, opts || {}));
+    // opts.init runs in the page before Dela AI starts (for example what the person chose on an earlier visit)
+    const o = Object.assign({}, opts || {}), init = o.init;
+    delete o.init;
+    const ctx = await browser.newContext(Object.assign({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 }, o));
+    if (init) await ctx.addInitScript(init);
     const page = await ctx.newPage();
     page.on("pageerror", (e) => { pageErr = pageErr || e; });
     page.on("dialog", (d) => { pageErr = pageErr || new Error("no browser pop-up is expected: " + d.message()); d.dismiss().catch(() => {}); });
@@ -206,7 +211,7 @@ const BODY = {
 
   try {
     await sw(["document_standard", "playbook_library", "profiles", "approved_view", "file_uploads", "library_areas", "library_headings", "library_checklists", "ai_generation", "team_assignments", "flex_gigs", "engagements"], "everyone");
-    await sw(["library_workspace", "library_sources", "new_layout", "ask_dela_workspace", "dela_workspace_v2", "milestone_check", "hide_last_names", "live_payments"], "off");
+    await sw(["library_workspace", "library_sources", "new_layout", "ask_dela_workspace", "dela_workspace_v2", "milestone_check", "hide_last_names", "live_payments", "document_editor_v2", "editor_workspace"], "off");
     if (!hadSwitch) await sql("insert into feature_switches (key, label, state) values ('playbook_container', 'Playbooks hold the whole process (step 131, test)', 'off') on conflict (key) do nothing; select 1");
     await sw(["playbook_container"], "off");
     for (const [bd, name] of [[ATT, "Pia Playbook"], [RD, "Rex Reader"]]) {
@@ -624,6 +629,27 @@ const BODY = {
     s = await open(ATT, "&tab=library&playbook=" + h1); p = s.page;
     await waitSel(p, "#lib2-pb-guide", 15000);
     ok((await dela(p).getByLabel("Hard limits").inputValue()).includes("Never promise an outcome."), "the playbook's \"Hard limits\" now holds the old document's text");
+    await s.ctx.close();
+
+    // ---------- 8. Fix (step 131 check): the editor workspace, as members have it (document_editor_v2, editor_workspace) ----------
+    await sw(["document_editor_v2", "editor_workspace"], "everyone");
+    // The editor workspace hides the area line: the step line shows in a line of its own
+    s = await open(ATT, "&tab=library&pb=" + conflict + "&in=" + h1); p = s.page;
+    await waitSel(p, "#ew-grid", 15000);
+    ok(await soon(async () => await count(p, "#lib2-stepline") === 1, 15000), "editor workspace: the page has the step line");
+    ok(await soon(async () => await $(p, "#lib2-stepline").isVisible()), "editor workspace: the step line can be seen (it was inside the hidden area line)");
+    t = (await inner(p, "#lib2-stepline")).replace(/\s+/g, " ");
+    ok(/Step 1 of \d+ in Client intake/.test(t) && t.includes("Next step: Open a new client matter") && await $(p, "#lib2-also").isVisible(), "editor workspace: \"Step 1 of N in Client intake\", \"Next step\" and \"Also in\" read on the page: " + t);
+    await $(p, "#lib2-step-next").click();
+    ok(await soon(async () => (await inner(p, "#lib2-stepline")).includes("Step 2 of"), 15000), "editor workspace: \"Next step\" opens the next document, its step line shows");
+    await shot(p, "playbook-container-editor-stepline.png");
+    await s.ctx.close();
+    // "Ask Dela AI" closed on an earlier visit: the page has no row of tabs, and the "Linked checklist" card still loads
+    s = await open(ATT, "&tab=library&pb=" + conflict, { init: () => { try { localStorage.setItem("dela_editor_layout3", JSON.stringify({ ask: false })); } catch (e) { /* a page with no storage */ } } }); p = s.page;
+    await waitSel(p, "#ew-grid", 15000);
+    ok(await count(p, ".ew-tabs") === 0 && await count(p, "[role=tablist]") === 0, "\"Ask Dela AI\" closed: the page has no row of tabs");
+    ok(await soon(async () => await count(p, "#ck-sop") === 1, 15000), "\"Ask Dela AI\" closed: the \"Linked checklist\" card still loads");
+    ok((await inner(p, "#ck-sop")).includes("Always use this checklist") && await $(p, "#ck-always").isChecked(), "and it has \"Always use this checklist\", ticked");
     await s.ctx.close();
 
     console.log("\nplaybook container (step 131): " + passed + " checks passed" + (STUB ? " (new routes answered by the test)" : ""));

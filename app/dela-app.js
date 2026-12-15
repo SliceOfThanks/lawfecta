@@ -9819,12 +9819,14 @@
       if (o.say) setTimeout(function () { say.textContent = o.say; }, 80);
     }
     if (!edit && whyBox) line.appendChild(whyBox);
-    // Step 127: the playbook's place in its heading, with the steps before and after it
-    var stepLine = lib2StepLine(P.id);
-    if (stepLine) line.appendChild(stepLine);
+    // Step 127: the playbook's place in its heading, with the steps before and after it. Fix (step 131 check): the
+    // editor workspace hides the area line, so there the step line is a line of its own under it.
+    var stepLine = lib2StepLine(P.id), stepBox = stepLine && ew9 ? h("div", { class: "lib2 lib2-arealine", id: "lib2-stepbox" }, stepLine) : null;
+    if (stepLine && !stepBox) line.appendChild(stepLine);
     var h1 = libEl.querySelector("h1"), top = libEl.querySelector(".dp-top");
     var after = h1 && !h1.closest(".dp-page") ? (h1.parentNode === libEl ? h1 : h1.parentNode) : top || crumb;
     after.parentNode.insertBefore(line, after.nextSibling);
+    if (stepBox) line.parentNode.insertBefore(stepBox, line.nextSibling);
     // Step 109b: what the draft just made used and left out, under the area
     var sd = src && ar.srcDone && ar.srcDone.id === P.id ? ar.srcDone : null;
     if (sd) line.parentNode.insertBefore(h("div", { class: "lib2 lib2-note lib2-srcdone", id: "lib2-srcdone" },
@@ -10970,7 +10972,9 @@
     var pcx = pcSw(), wf = bd && bd.type === "workflow";
     if (!ckOn() || !P || !bd || bd.schema !== 2 || !(bd.type === "sop" || (pcx && wf)) || (lib.view !== "read" && lib.view !== "approved")) return;
     var TW = wf ? "Workflow" : "SOP";
-    var tl = libEl.querySelector("[role=tablist]");
+    // The link is read once each time the page is drawn. Fix (step 131 check): the editor workspace has no row of tabs
+    // while "Ask Dela AI" is closed, so its document grid marks the drawing there.
+    var tl = libEl.querySelector(".dp-grid") || libEl.querySelector("[role=tablist]");
     if (tl && !tl.getAttribute("data-ck")) {
       tl.setAttribute("data-ck", "1");
       var my = P.id + ":" + Date.now();
