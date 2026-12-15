@@ -21330,7 +21330,10 @@
   var SL_W = { LW: 150, SH: 44, CW: 196, BW: 164, BH: 54, GAP: 26, PAD: 16, MINROW: 104 };
   var SL_NS = "http://www.w3.org/2000/svg";
   // Step 126e: how long the page waits before it says Dela AI is working (a refusal comes back sooner)
-  var SL_BUSY_WAIT = 700;
+  // Step 126e (Stacey's third check): the line over the chart says what is true at each moment. The server checks the
+  // message first (one with sensitive data is refused there, which took 1.25 seconds on the live site), so the line
+  // says "Checking your message..." after SL_BUSY_WAIT, and only after SL_AI_WAIT that Dela AI is changing the chart
+  var SL_BUSY_WAIT = 700, SL_AI_WAIT = 3000;
   // Step 126e: how close to the chart's edge a drag must come before the chart scrolls that way (pixels)
   var SL_EDGE = 48;
   function slPace(d) { return Math.max(2, Math.min(20, Math.round(d / 2))); }
@@ -21872,14 +21875,22 @@
     function busy(on, words) {
       st.busy = on; var b = canvas.querySelector(".sl-busy"); if (b) b.remove();
       if (st.busyT) { clearTimeout(st.busyT); st.busyT = null; }
-      // Step 126e (Stacey's third check): the tools lock at once, and the line over the chart waits a moment, so a message
-      // the server refuses at once (sensitive data) never shows "Dela AI is changing your chart..."
-      if (on) st.busyT = setTimeout(function () { st.busyT = null; if (st.busy && !canvas.querySelector(".sl-busy")) canvas.appendChild(h("div", { class: "sl-busy", role: "status", text: words })); }, SL_BUSY_WAIT);
+      if (st.busyT2) { clearTimeout(st.busyT2); st.busyT2 = null; }
+      // Step 126e (Stacey's third check): the tools lock at once; the line over the chart first says the message is being
+      // checked, and says Dela AI is at work only later, so a message the server refuses (sensitive data) never shows
+      // "Dela AI is changing your chart..."
+      if (on) {
+        // Two lines (first, later), or one line for both, as when the page is drawn again while Dela AI works
+        var w = Array.isArray(words) ? words : [words, words];
+        var line = function (t) { if (!st.busy) return; var x = canvas.querySelector(".sl-busy"); if (x) x.textContent = t; else canvas.appendChild(h("div", { class: "sl-busy", role: "status", text: t })); };
+        st.busyT = setTimeout(function () { st.busyT = null; line(w[0]); }, SL_BUSY_WAIT);
+        st.busyT2 = setTimeout(function () { st.busyT2 = null; line(w[1]); }, SL_AI_WAIT);
+      }
       tools(); paintMsgs();
     }
     function ask(mode, message, sure) {
       var before = snap();
-      busy(true, mode === "create" ? "Dela AI is drawing your chart..." : "Dela AI is changing your chart...");
+      busy(true, mode === "create" ? ["Checking your workflow...", "Dela AI is drawing your chart..."] : ["Checking your message...", "Dela AI is changing your chart..."]);
       var body = { id: pid, mode: mode, doc: docCopy(), confirm_no_client_info: sure === true };
       if (mode === "change") { body.message = message; body.chart = d.swimlane; }
       return api.post("/documents/swimlane", body).then(function (x) {

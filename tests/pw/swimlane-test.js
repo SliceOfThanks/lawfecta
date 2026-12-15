@@ -305,8 +305,10 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     await dela(p).locator("#sl-draw").click();
     ok(await until(async () => gate.seen() === 1 && await isOff(p, "#sl-add-lane")), "while Dela AI draws, \"+ Lane\" is disabled");
     ok(await isOff(p, "#sl-from-stages") && await isOff(p, "#sl-undo") && await isOff(p, "#sl-draw") && await isOff(p, "#sl-send") && await isOff(p, ".sl-undo-this"), "and so are \"Use my stages\", \"↶ Undo\", \"✦ Draw it with Dela AI\", \"Send\" and \"↶ Undo this\"");
-    ok(await until(async () => await inShadow(p, (r) => ((r.querySelector(".sl-busy") || {}).textContent || "") === "Dela AI is drawing your chart..."), 3000),
-      "after a moment the chart says \"Dela AI is drawing your chart...\"");
+    ok(await until(async () => await inShadow(p, (r) => ((r.querySelector(".sl-busy") || {}).textContent || "") === "Checking your workflow..."), 3000),
+      "after a moment the chart says \"Checking your workflow...\" (step 126e: the server checks first)");
+    ok(await until(async () => await inShadow(p, (r) => ((r.querySelector(".sl-busy") || {}).textContent || "") === "Dela AI is drawing your chart..."), 6000),
+      "and a little later \"Dela AI is drawing your chart...\"");
     const nBusy = (await drawn(p)).boxes.length;
     await inShadow(p, (r) => r.querySelector(".sl-box").focus());
     await p.keyboard.press("Delete"); await p.keyboard.press("Control+z"); await p.waitForTimeout(150);
@@ -328,14 +330,21 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     ok(st.boxes.includes("Start: Log the inquiry") && await inShadow(p, (r) => { const b = r.querySelectorAll(".sl-undo-this"); return b[b.length - 1].disabled; }), "\"↶ Undo this\" puts back the chart before that change");
     sw = await keptWhen(A, (x) => x.boxes.some((b) => b.text === "Log the inquiry"));
     ok(!!sw, "and that is saved");
-    // Step 126e (Stacey's third check): a message the server refuses at once never shows "Dela AI is changing your chart..."
-    await inShadow(p, (r) => { window.__slBusySeen = false; window.__slMo = new MutationObserver(() => { if (r.querySelector(".sl-busy")) window.__slBusySeen = true; }); window.__slMo.observe(r, { childList: true, subtree: true }); });
+    // Step 126e (Stacey's third check): a message the server refuses never shows "Dela AI is changing your chart...".
+    // The refusal took 1.25 seconds in the function alone on the live site, so here it is held 1.8 seconds too.
+    await inShadow(p, (r) => { window.__slBusyTexts = []; window.__slMo = new MutationObserver(() => { const b = r.querySelector(".sl-busy"); const t = b ? b.textContent : ""; if (t && window.__slBusyTexts[window.__slBusyTexts.length - 1] !== t) window.__slBusyTexts.push(t); }); window.__slMo.observe(r, { childList: true, subtree: true, characterData: true }); });
     const nBoxes = (await drawn(p)).boxes.length;
+    const swimEnd = (u) => u.pathname.endsWith("/documents/swimlane");
+    const slowly = async (route) => { await new Promise((r) => setTimeout(r, 1800)); await route.fallback(); };
+    await p.route(swimEnd, slowly);
     await dela(p).locator("#sl-chat-in").fill("Add a step for the client whose SSN is 123-45-6789");
     await dela(p).locator("#sl-send").click();
     ok(await until(async () => (await drawn(p)).msgs.some((m) => m.startsWith("Dela AI: This looks like sensitive data")), 8000), "a chat message with an SSN is refused: " + (await drawn(p)).msgs.slice(-1)[0]);
-    await p.waitForTimeout(1000);
-    ok(!(await p.evaluate(() => window.__slBusySeen)) && (await drawn(p)).boxes.length === nBoxes, "the refusal never shows \"Dela AI is changing your chart...\", and the chart stays as it was (step 126e)");
+    await p.waitForTimeout(3500);
+    const busySeen = await p.evaluate(() => window.__slBusyTexts);
+    ok(busySeen.join("|") === "Checking your message..." && (await drawn(p)).boxes.length === nBoxes && !(await inShadow(p, (r) => !!r.querySelector(".sl-busy"))),
+      "a refusal after 1.8 seconds shows only \"Checking your message...\", never \"Dela AI is changing your chart...\", and the chart stays as it was (step 126e): " + JSON.stringify(busySeen));
+    await p.unroute(swimEnd, slowly);
     await p.evaluate(() => window.__slMo && window.__slMo.disconnect());
     // One look at the section, open
     await dela(p).locator("#sl-sec").scrollIntoViewIfNeeded();
