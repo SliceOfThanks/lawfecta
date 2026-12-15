@@ -515,6 +515,14 @@ How to read the "State" column:
 | 128-6 | A freelancer whose listing's top category is changed on the website opens the Profile and sees it as the main category, with the note "Updated from your public page: Main category" | Change one test freelancer's listing profession with the BD connector, then open that account's Profile | Not yet | AI review 94: the website's profession now comes into Dela AI (switch skills_layout on only) |
 | 128-7 | A freelancer who removes every pick and saves: the listing keeps its services (as before step 128, a save with no picks never clears them) | Ask the BD connector to read back a test freelancer's listing after such a save; tell Stacey if members expect the services to go | Not yet | Known limit, older than step 128; the step 128 check file avoids saving picks on the owner's real listing for this reason |
 
+## Step 130c: the freelancer Profile editor closer to the mock-up (switch profile_menu on "list", the Lawfecta Team and the test accounts, for the admin test; not released yet; check file docs/tests/step-130c-profile-editor-chatgpt-prompt.md)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 130c-1 | On the owner's real Freelancer workspace the "Profile sections" menu and the checklist milestones agree with the banner: the same "N of M", and an orange dot on each part that holds an item the checklist says is missing | Stacey's check file, steps 3 to 8 | Not yet | Rendered locally in the owner's state of 2026-12-15 (2 of 14 complete, 10 profile items missing, LinkedIn check not started, availability never confirmed). |
+| 130c-2 | A real freelancer finds every part of the profile from the menu alone and fills the parts with an orange dot first, without asking where something went | Watch a freelancer use the Profile page once the switch is on for them, or ask one | Not yet | The menu replaces the step 129 tab row; the attorney side is unchanged. |
+| 130c-3 | "Help" opens the page's guide in the panel beside the page on the real site, and "Open in Help Center" opens it as a full page | Stacey's check file, step 14 | Not yet | Before step 130c, "Help" opened the guide in a second browser tab (130-3). |
+
 ## Step 130: the freelancer Profile header and status banner (switches profile_header and skills_layout on "list", the Lawfecta Team and the test accounts, for the admin test; released with step 128 as one version on 2026-12-14, commit 836dfe09; check file docs/tests/step-128-130-profile-chatgpt-prompt.md, for both steps)
 
 | # | What must be seen working | How we will know | State | Notes |
