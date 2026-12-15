@@ -37,7 +37,7 @@ async function sql(q) {
 const PID = (bd) => `(select id from people where bd_member_id = ${bd})`;
 const SWITCHES = ["profile_menu", "profile_header", "profile_tabs", "skills_layout", "profiles", "freelancer_verification", "community", "fl_promotions", "profile_documents", "file_uploads", "meetings", "reviews", "agency_team"];
 // Every other switch this test changes, so the finally block always puts them back for the browser tests after it
-const ALSO = ["help_center", "new_layout", "bd_profile_sync", "profile_two_way", "article_editor", "ai_generation", "guided_onboarding", "onboarding_nudges", "fl_ask_page", "fl_writing_help", "attorney_verification"];
+const ALSO = ["help_center", "new_layout", "bd_profile_sync", "profile_two_way", "article_editor", "ai_generation", "guided_onboarding", "onboarding_nudges", "fl_ask_page", "fl_writing_help", "attorney_verification", "flex_gigs"];
 // Mona's profile without a summary, services and tech tools; the rest of what is required is filled
 const BODY = { first_name: "Mona", last_name: "Menu", headline: "Litigation paralegal for small firms", practice_areas: ["Family law"], experience: "Six years of family law support.", timezone: "Central", capacity_hours_week: 20, linkedin: "https://www.linkedin.com/in/mona-menu", acknowledged: true };
 // Nell's profile has everything required but the tech tools; Fay's misses what Mona's misses
@@ -51,7 +51,9 @@ const MOVED_NOTE = "Ask Dela AI is now built into the places where you work. Ask
 
 async function open(browser, uid, opts) {
   opts = opts || {};
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  // The browser's own time zone is fixed (UTC, as on GitHub), so a check that a time zone picked stays never passes only
+  // because the computer running the test is set to that zone (tests review of a085fb7a)
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: "UTC" });
   await ctx.addInitScript(() => { try { localStorage.removeItem("dela_pf_all"); } catch (e) { /* no storage */ } });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
@@ -149,6 +151,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
   const before = await sql(`select key, state from feature_switches where key in (${SWITCHES.concat(ALSO).map((k) => `'${k}'`).join(", ")})`);
   const liSetting = await sql("select value::text v from settings where key = 'verify.freelancer_linkedin'");
   const reqSetting = await sql("select value::text v from settings where key = 'profile.required.freelancer'");
+  const reqAttSetting = await sql("select value::text v from settings where key = 'profile.required.attorney'");
   try {
     // The switch row comes from migration 0522; on an older database it is added here, off
     await sql(`insert into feature_switches (key, label, gate) values ('profile_menu', 'Freelancer Profile: one Profile sections menu (step 130c)', 'test') on conflict (key) do nothing;
@@ -411,7 +414,9 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         const licWord = await $(p, "#home-next-go").textContent();
         await $(p, "#home-next-go").click();
         await waitFor(p, "Profile and verification");
-        c = await cursorAt(p, (x) => x.inVerify);
+        // Third review of the focus fixes: no box is open (her license is on file), so the card's heading takes the cursor.
+        // It went to the license's first button, which sends a request at once when Enter is pressed
+        c = await cursorAt(p, (x) => x.inVerify && x.tag === "H2");
         const tabSel = await sr(p, `const t = r.querySelector("#pf-tab-match"); return t ? t.getAttribute("aria-selected") : "";`);
         ok(licWord === lx.button && c.got && tabSel === "true" && await shown(p, "#sec-verify") && await $(p, "#pf-menu").count() === 0,
           "the attorney's \"" + licWord + "\" opens \"Firm & verification\" at the license check, with the cursor in it, and no Profile sections menu: " + JSON.stringify([tabSel, c.x]));
@@ -818,15 +823,18 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
       }
 
       // ---------- Second review of the focus fixes ----------
-      // What the page shows the first time it is drawn after a click, before anything waits: the tab that is open and
-      // whether the form's Basics are drawn. It is read at the end of the drawing, so a tab opened later shows up here.
+      // What the page shows the first time it is drawn after a click, before anything waits: the tab that is open and the
+      // sections of the form that are drawn. It is read at the end of the drawing, so a tab opened later shows up here.
       const watchFirst = (pg) => sr(pg, `window.__first = null; const o = new MutationObserver(() => { if (window.__first || !r.querySelector("#sec-profile")) return;
         const t = (id) => { const x = r.querySelector("#" + id); return x ? x.getAttribute("aria-selected") : ""; };
-        window.__first = { pub: t("pf-tab-public"), match: t("pf-tab-match") }; o.disconnect(); }); o.observe(r, { childList: true, subtree: true }); return true;`);
+        const secs = [...r.querySelectorAll("#sec-profile .pf-sec")].filter((x) => x.getClientRects().length).map((x) => x.id);
+        window.__first = { pub: t("pf-tab-public"), match: t("pf-tab-match"), secs }; o.disconnect(); }); o.observe(r, { childList: true, subtree: true }); return true;`);
       const firstSeen = async (pg) => { await until(async () => !!(await pg.evaluate(() => window.__first)), 8000); return pg.evaluate(() => window.__first); };
       // Fixed: a link that names an item opened the right tab 60 ms after the page was drawn, so the old tab showed first
       await each("attorney: Home's \"Firm name\" draws \"Profile\" first", ABE, async (pg) => {
         await waitFor(pg, "Profile and verification");
+        await $(pg, "#pf-tab-match").click();
+        ok(await tabOn(pg, "pf-tab-match") === "true", "(Abe has \"Firm & verification\" open before going to Home)");
         await homeNav(pg).click();
         await waitFor(pg, "Complete your profile", 15000);
         await watchFirst(pg);
@@ -845,9 +853,20 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
           await watchFirst(pg);
           await dela(pg).locator(".card", { hasText: "Complete your profile" }).last().getByRole("button", { name: /Summary/ }).first().click();
           const f = await firstSeen(pg);
-          ok(f && f.pub === "true" && f.match !== "true", "older layout: after \"Matching & verification\", Home's \"Summary\" draws \"Public profile\" open from the start: " + JSON.stringify(f));
+          ok(f && f.pub === "true" && f.match !== "true" && f.secs.join(",") === "pf-sec-summary", "older layout: after \"Matching & verification\", Home's \"Summary\" draws \"Public profile\" open from the start, at the Summary section: " + JSON.stringify(f));
         });
       } finally { await backOld(); }
+      // With the menu: "Headline" draws Basics from the start, not "Work hours & agreement" first (tests review of a085fb7a)
+      await each("menu: Home's \"Headline\" draws Basics first", JO, async (pg) => {
+        await $(pg, "#pf-menu").waitFor({ timeout: 10000 });
+        await focusAfter(pg, $(pg, "#pf-go-work"));
+        await homeNav(pg).click();
+        await waitFor(pg, "Complete your profile", 15000);
+        await watchFirst(pg);
+        await dela(pg).locator(".card", { hasText: "Complete your profile" }).last().getByRole("button", { name: /Headline/ }).first().click();
+        const f = await firstSeen(pg);
+        ok(f && f.secs.join(",") === "pf-sec-basics", "with \"Work hours & agreement\" open before, Home's \"Headline\" draws Basics from the start: " + JSON.stringify(f));
+      });
 
       // Fixed: a link that names no item ("See all details in my profile") opened the section used last and lost the cursor
       // in a part that was not drawn
@@ -861,8 +880,8 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
           const word = (await $(pg, "#home-next-all").textContent()).trim();
           await $(pg, "#home-next-all").click();
           await $(pg, "#pf-menu").waitFor({ timeout: 10000 });
-          const c = await cursorAt(pg, (x) => x.inBasics);
-          ok(c.got && await current(pg) === "basics" && await shown(pg, "#pf-sec-basics"), "with \"Work hours & agreement\" open before, the card's \"" + word + "\" opens Basics with the cursor in it: " + JSON.stringify([await current(pg), c.x]));
+          const c = await cursorAt(pg, (x) => x.inBasics && x.pf === "first_name");
+          ok(c.got && await current(pg) === "basics" && await shown(pg, "#pf-sec-basics"), "with \"Work hours & agreement\" open before, the card's \"" + word + "\" opens Basics with the cursor in First name, not on \"Fill from my Lawfecta listing\": " + JSON.stringify([await current(pg), c.x]));
         });
         const backOld2 = await setSwitches({ profile_menu: "off", profile_header: "off", skills_layout: "off", profile_tabs: "off" });
         try {
@@ -873,8 +892,8 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
             await $(pg, "#home-next-all").waitFor({ timeout: 15000 });
             await $(pg, "#home-next-all").click();
             await $(pg, "#pf-sec-basics").waitFor({ timeout: 10000 });
-            const c = await cursorAt(pg, (x) => x.inBasics);
-            ok(c.got && await shown(pg, "#pf-sec-basics") && !(await shown(pg, "#pf-sec-work")), "older layout: with \"Work hours & agreement\" open before, \"See all details\" opens Basics with the cursor in it: " + JSON.stringify(c.x));
+            const c = await cursorAt(pg, (x) => x.inBasics && x.pf === "first_name");
+            ok(c.got && await shown(pg, "#pf-sec-basics") && !(await shown(pg, "#pf-sec-work")), "older layout: with \"Work hours & agreement\" open before, \"See all details\" opens Basics with the cursor in First name: " + JSON.stringify(c.x));
           });
           // The next-step card's "Add it now", the Home link most members click today, puts the cursor in the item's own
           // box in the older layout too, also after "Preview profile" (tests review of 681e0877)
@@ -964,6 +983,111 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
           ok(await $(pg, "#tp-self-back").count() === 0 && await shown(pg, "#sec-profile"), "Work's \"Open my profile and availability\" opens the form, not the preview left open");
         });
       } finally { await backWork(); }
+
+      // ---------- Third review of the focus fixes ----------
+      // Fixed: the meeting time zone picked and not saved was lost when the page was drawn again after a save of the
+      // profile, which the note asks the member to make. It stays until "Save availability"
+      const joTz = async () => (await sql(`select body->>'timezone' tz from member_profiles where person_id = ${PID(JO)} and side = 'freelancer'`))[0].tz;
+      for (const [lay, sw, goMeet] of [["menu", null, "#pf-go-meet"], ["older layout", { profile_menu: "off", profile_header: "off", skills_layout: "off", profile_tabs: "off" }, "#pf-tab-meet"]]) {
+        const backLay = sw ? await setSwitches(sw) : async () => {};
+        try {
+          await each(lay + ": the meeting time zone picked stays when the profile is saved", JO, async (pg) => {
+            await $(pg, goMeet).waitFor({ timeout: 10000 });
+            await $(pg, goMeet).click();
+            await tzNote(pg);
+            ok((await cursorAt(pg, (x) => x.id === "pf-tz")).got, "(" + lay + ": the note's link puts the cursor in the profile's \"Time zone\")");
+            // The meeting card as drawn now; the one drawn after the save has no mark
+            await sr(pg, `const t = r.querySelector("[aria-label='Time zone for meetings']"); if (t) t.__before = true; return true;`);
+            await $(pg, "#pf-tz").selectOption("Eastern");
+            await $(pg, "#sec-profile .pf-save button.blue").click();
+            ok(await until(async () => (await joTz()) === "Eastern", 10000), "(" + lay + ": the profile is saved with Eastern)");
+            ok(await until(() => sr(pg, `const t = r.querySelector("[aria-label='Time zone for meetings']"); return !!t && !t.__before;`), 10000), "(" + lay + ": the page is drawn again after the save)");
+            await $(pg, goMeet).click();
+            await waitFor(pg, "Your availability for meetings");
+            const kept = await dela(pg).getByLabel("Time zone for meetings").inputValue();
+            const note = await shown(pg, "#tz-differs");
+            const line = await sr(pg, `const e = r.querySelector("#meet-unsaved"); return e ? e.textContent : null;`);
+            ok(kept === "America/New_York" && !note && line === "Unsaved changes", lay + ": after the profile is saved with Eastern, the meeting time zone picked before (not saved) is still America/New_York, the note is gone, and the line by \"Save availability\" says \"Unsaved changes\": " + JSON.stringify([kept, note, line]));
+          });
+        } finally {
+          await sql(`update member_profiles set body = jsonb_set(body, '{timezone}', '"Central"') where person_id = ${PID(JO)} and side = 'freelancer'; select dela_profile_refresh(${PID(JO)}, 'freelancer'); select 1`);
+          await backLay();
+        }
+      }
+      // "Save availability" still saves, and a change made after it is kept the same way. Jo's meeting times are taken
+      // away again afterwards, so the checks above find them never saved on the next run
+      try { await each("menu: after \"Save availability\", a later change is kept too", JO, async (pg) => {
+        await $(pg, "#pf-go-meet").waitFor({ timeout: 10000 });
+        await $(pg, "#pf-go-meet").click();
+        await waitFor(pg, "Your availability for meetings");
+        const box = dela(pg).getByLabel("Time zone for meetings");
+        await box.selectOption("America/Chicago");
+        const meetLine = () => sr(pg, `const e = r.querySelector("#meet-unsaved"); return e ? e.textContent : null;`);
+        ok(await meetLine() === "Unsaved changes", "a change on the meeting card says \"Unsaved changes\" by \"Save availability\"");
+        await dela(pg).getByRole("button", { name: "Save availability" }).click();
+        await waitFor(pg, "Availability saved");
+        ok(await meetLine() === "", "once saved, the line by \"Save availability\" is empty: " + JSON.stringify(await meetLine()));
+        ok(await until(async () => ((await sql(`select timezone from meeting_availability where person_id = ${PID(JO)}`))[0] || {}).timezone === "America/Chicago", 8000), "(the meeting time zone is saved as America/Chicago)");
+        await box.selectOption("America/Denver");
+        await sr(pg, `const t = r.querySelector("[aria-label='Time zone for meetings']"); if (t) t.__before = true; return true;`);
+        // Any save of the profile draws the page again
+        await $(pg, "#pf-go-work").click();
+        await $(pg, "#sec-profile .pf-save button.blue").click();
+        ok(await until(() => sr(pg, `const t = r.querySelector("[aria-label='Time zone for meetings']"); return !!t && !t.__before;`), 10000), "(the page is drawn again after the save)");
+        await $(pg, "#pf-go-meet").click();
+        const v = await dela(pg).getByLabel("Time zone for meetings").inputValue();
+        ok(v === "America/Denver", "a change made after \"Save availability\" is kept too (America/Denver): " + v);
+      }); } finally { await sql(`delete from meeting_availability where person_id = ${PID(JO)}; select 1`); }
+
+      // Fixed: Home's "Update my profile" (Quick actions) and the Meetings page's "Open my Profile" showed a preview left
+      // open. The Meetings button opens the meeting card its words name
+      await sql(`insert into home_layouts (person_id, side, widgets) values (${PID(JO)}, 'freelancer', '["attention", "quick"]') on conflict (person_id, side) do update set widgets = excluded.widgets; select 1`);
+      try {
+        await each("Home's \"Update my profile\" after \"Preview profile\"", JO, async (pg) => {
+          await $(pg, "#prof-live").waitFor({ timeout: 10000 });
+          await $(pg, "#prof-live").click();
+          await $(pg, "#tp-self-back").waitFor({ timeout: 10000 });
+          await homeNav(pg).click();
+          const btn = $(pg, "[data-widget=quick]").getByRole("button", { name: "Update my profile" });
+          await btn.waitFor({ timeout: 15000 });
+          await btn.click();
+          await $(pg, "#sec-profile").waitFor({ timeout: 10000 });
+          ok(await $(pg, "#tp-self-back").count() === 0 && await shown(pg, "#sec-profile"), "after \"Preview profile\", Home's \"Update my profile\" opens the form, not the preview");
+        });
+      } finally { await sql(`delete from home_layouts where person_id = ${PID(JO)} and side = 'freelancer'; select 1`); }
+      for (const [lay, sw] of [["menu", null], ["older layout", { profile_menu: "off", profile_header: "off", skills_layout: "off", profile_tabs: "off" }]]) {
+        const backLay = sw ? await setSwitches(sw) : async () => {};
+        try {
+          await each(lay + ": Meetings' \"Open my Profile\" after \"Preview profile\"", JO, async (pg) => {
+            await $(pg, "#prof-live").waitFor({ timeout: 10000 });
+            await $(pg, "#prof-live").click();
+            await $(pg, "#tp-self-back").waitFor({ timeout: 10000 });
+            await $(pg, "nav.nl-side button.nl-item[data-tip='Meetings']").click();
+            const btn = $(pg, "#meetings-none").getByRole("button", { name: "Open my Profile" });
+            await btn.waitFor({ timeout: 15000 });
+            await btn.click();
+            // The meeting card's part is the one shown, so the form itself is drawn but not shown
+            await $(pg, "#pf-panel-meet").waitFor({ timeout: 10000 });
+            const at = sw ? await tabOn(pg, "pf-tab-meet") : await current(pg);
+            ok(await $(pg, "#tp-self-back").count() === 0 && at === (sw ? "true" : "meet") && await shown(pg, "#pf-panel-meet"),
+              lay + ": after \"Preview profile\", the Meetings page's \"Open my Profile\" opens the form at the meeting card it names, not the preview: " + JSON.stringify([await $(pg, "#tp-self-back").count(), at]));
+          });
+        } finally { await backLay(); }
+      }
+
+      // Fixed: an attorney's Home "Verify license" put the cursor on "Add a license", so Enter folded the license form away
+      const backAv2 = await setSwitches({ attorney_verification: "everyone" });
+      try {
+        await each("attorney: Home's \"Verify license\"", ABE, async (pg) => {
+          await waitFor(pg, "Profile and verification");
+          await homeNav(pg).click();
+          const btn = dela(pg).getByRole("button", { name: /^Verify license/ }).first();
+          await btn.waitFor({ timeout: 15000 });
+          await btn.click();
+          const c = await cursorAt(pg, (x) => x.inVerify && x.tag === "SELECT");
+          ok(c.got && await tabOn(pg, "pf-tab-match") === "true", "attorney: Home's \"Verify license\" puts the cursor in the license form's first box (the state), not on \"Add a license\": " + JSON.stringify(c.x));
+        });
+      } finally { await backAv2(); }
     } finally { await backJump(); }
 
     // ---------- Help Center on: one Help, and it opens the guide for the page ----------
@@ -1021,6 +1145,12 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     for (const r of before) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`).catch(() => {});
     if (liSetting[0]) await sql(`update settings set value = '${liSetting[0].v.replace(/'/g, "''")}' where key = 'verify.freelancer_linkedin'; select 1`).catch(() => {});
     if (reqSetting[0]) await sql(`update settings set value = '${reqSetting[0].v.replace(/'/g, "''")}' where key = 'profile.required.freelancer'; select 1`).catch(() => {});
+    if (reqAttSetting[0]) await sql(`update settings set value = '${reqAttSetting[0].v.replace(/'/g, "''")}' where key = 'profile.required.attorney'; select 1`).catch(() => {});
+    // Also when the run stopped early: Jo (12807) and Abe (12808) as the focus checks found them (tests review of a085fb7a)
+    await sql(`update member_profiles set missing = array_remove(missing, '${NEW_KEY}'), body = jsonb_set(body, '{timezone}', '"Central"') where person_id = ${PID(12807)} and side = 'freelancer';
+      update member_profiles set missing = array_remove(missing, 'software') where person_id = ${PID(12808)} and side = 'attorney';
+      delete from home_layouts where person_id = ${PID(12807)} and side = 'freelancer'; delete from meeting_availability where person_id = ${PID(12807)};
+      select dela_profile_refresh(${PID(12807)}, 'freelancer'); select dela_profile_refresh(${PID(12808)}, 'attorney'); select 1`).catch(() => {});
     // Also when the run stopped early: Nell is not match-ready and Lena's license is not waiting for the Lawfecta Team
     await sql(`update linkedin_checks set status = 'withdrawn' where person_id = ${PID(FL2)} and status <> 'withdrawn';
       update member_profiles set availability_confirmed_at = null, missing = array_remove(missing, '${NEW_KEY}') where person_id = ${PID(FL2)} and side = 'freelancer';
