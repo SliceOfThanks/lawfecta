@@ -883,7 +883,7 @@
     var k = nx.kind;
     if (k === "start" || k === "skipped") { reopen(); start.jump = k === "skipped" ? nx.step : null; startAuto = true; goTab("start"); return; }
     if (k === "field") { goProfile(secFor(nx.field) || "sec-profile", nx.field); return; }
-    if (k === "photo") { goProfile(nx.section || "pf-sec-basics"); return; }
+    if (k === "photo") { goProfile(nx.section || "pf-sec-basics", "photo"); return; }
     if (k === "agency") { goTab("agency"); return; }
     if (k === "waiting") { if (btn) goTab("work"); return; }
     if (k === "license") {
@@ -5872,7 +5872,8 @@
       if (target && pm && jumpKey) setTimeout(function () { pfbJump(target.id, jumpKey); }, 60);
       else {
         if (target) prof.reveal(target);
-        if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); prof.focusIn(target); }, 60);
+        // "Add a photo" (the next-step card): the cursor goes on the photo button, not on "Fill from my Lawfecta listing" above it
+        if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); var ph = jumpKey === "photo" ? target.querySelector(PFB_BOX.photo) : null; if (ph && pfbShown(ph)) ph.focus({ preventScroll: true }); else prof.focusIn(target); }, 60);
       }
     }
   }
@@ -5884,7 +5885,8 @@
   // "Your availability" choices below; nothing here saves or confirms anything.
   var PFB_SEC = { first_name: "pf-sec-basics", last_name: "pf-sec-basics", headline: "pf-sec-basics", linkedin: "pf-sec-work", categories: "prof-cats" };
   // The box of each profile item (data-pf, set where the box is drawn), so "Edit: Headline" puts the cursor in Headline
-  var PFB_BOX = { capacity: "[data-pf='capacity_hours_week']", timezone: "#pf-tz" };
+  // "photo": the next-step card's "Add a photo" puts the cursor on "Upload a photo" (or "Change photo"), not on the first button of Basics
+  var PFB_BOX = { capacity: "[data-pf='capacity_hours_week']", timezone: "#pf-tz", photo: "#photo-upload" };
   // Step 130c: the milestones of the checklist, in their order when done. A required item a later setting adds, and any
   // item not named here, goes to "Profile information", so it is always listed and always counted.
   var PFB_MS = [["info", "Profile information"], ["skills", "Services & skills"], ["exp", "Professional experience"], ["work", "Work hours & agreement"], ["li", "LinkedIn verification"], ["avail", "Work availability"]];
@@ -6124,7 +6126,8 @@
   function readinessSteps(st) {
     var req = prof.data.required || [], miss = st.missing || [], att = me.side === "attorney", labels = prof.data.labels || {};
     var all = miss.indexOf("everything") >= 0;
-    var steps = req.map(function (k) { return { group: "profile", key: k, label: (labels[k] || k).replace(" (or tick none)", ""), done: !all && miss.indexOf(k) < 0, jump: secFor(k) || "sec-profile", doWord: "Add it" }; });
+    // An item the page has no name for (a later setting) is named in words, "court admissions", as the server and Home name it
+    var steps = req.map(function (k) { return { group: "profile", key: k, label: (labels[k] || String(k).split("_").join(" ")).replace(" (or tick none)", ""), done: !all && miss.indexOf(k) < 0, jump: secFor(k) || "sec-profile", doWord: "Add it" }; });
     var ver = st.verification;
     if (ver !== "not_required") steps.push({ group: "check", label: att ? "Bar license verified by the Lawfecta Team" : "LinkedIn check passed by the Lawfecta Team", done: ver === "verified", jump: "sec-verify",
       doWord: ver === "pending" ? "" : att ? "Start the license check" : "Start the LinkedIn check",

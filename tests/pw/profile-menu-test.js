@@ -346,6 +346,9 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
             label: row && (row.querySelector("b") || {}).textContent, rows: rows.length, once: new Set(keys).size === keys.length, inMs: rows.filter((x) => !!x.closest("li.pfb-ms")).length,
             done: rows.filter((x) => x.classList.contains("pfb-done")).length, count: (r.querySelector("#pfb-count") || {}).textContent };`);
         console.log("the checklist row of the unknown item reads: " + JSON.stringify(unk.label));
+        // Fixed (AI review 112 follow-up): the row showed the raw name "court_admissions"; it reads in words, as the server
+        // (labelState) and Home name it
+        ok(unk.label === "court admissions", "an unknown required item is named in words, \"court admissions\", not \"" + NEW_KEY + "\": " + JSON.stringify(unk.label));
         ok(unk.ms === "info" && unk.msTitle === "Profile information" && unk.open && unk.seen, "an unknown required item is listed under \"Profile information\", not done: " + JSON.stringify(unk));
         ok(unk.rows === reqLen + 2 && unk.once && unk.inMs === unk.rows && unk.count === unk.done + " of " + unk.rows + " complete",
           "every step is listed once, each in a milestone, and the count counts the new item too (" + reqLen + " required items, the check and availability): " + JSON.stringify([unk.rows, unk.count]));
@@ -370,10 +373,24 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         const photoWord = await $(p, "#home-next-go").textContent();
         await $(p, "#home-next-go").click();
         await $(p, "#pf-menu").waitFor({ timeout: 10000 });
-        c = await cursorAt(p, (x) => x.inBasics);
+        // Fixed (AI review 112 follow-up): the cursor went to "Fill from my Lawfecta listing", the first button of Basics;
+        // it goes on the photo button itself
+        c = await cursorAt(p, (x) => x.inBasics && x.id === "photo-upload");
         ok(photoWord === nx.button && c.got && await current(p) === "basics" && (await panelShown(p)) === "pf-panel-public" && await shown(p, "#photo-upload"),
-          "the next-step card's \"" + photoWord + "\" opens Basics in the menu, with the photo button and the cursor in Basics on the screen: " + JSON.stringify([await current(p), c.x]));
+          "the next-step card's \"" + photoWord + "\" opens Basics in the menu, with the cursor on \"Upload a photo\" on the screen: " + JSON.stringify([await current(p), c.x]));
         await s.ctx.close();
+        // The same with the menu off (the page every member has today): the cursor goes on the photo button
+        const backMenu = await setSwitches({ profile_menu: "off" });
+        try {
+          s = await open(browser, FL2, { tab: "home" });
+          p = s.page;
+          await $(p, "#home-next-go").waitFor({ timeout: 15000 });
+          await $(p, "#home-next-go").click();
+          await $(p, "#pf-sec-basics").waitFor({ timeout: 10000 });
+          c = await cursorAt(p, (x) => x.id === "photo-upload");
+          ok(c.got && await $(p, "#pf-menu").count() === 0, "with the menu off, \"" + photoWord + "\" puts the cursor on \"Upload a photo\" too: " + JSON.stringify(c.x));
+          await s.ctx.close();
+        } finally { await backMenu(); }
       } finally {
         // Not match-ready again, so the suites after this one never find Nell in Talent
         await sql(`update linkedin_checks set status = 'withdrawn' where person_id = ${PID(FL2)} and status <> 'withdrawn';
