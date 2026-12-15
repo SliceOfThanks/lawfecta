@@ -79,7 +79,7 @@ No existing article is revised: an article has one switch, so text that depends 
 8. Where do services go?
    Answer (Claude, acceleration mode): to the Profile page's own "Services" tab, built in step 129 (another chat). This section no longer shows "Add a service" when that tab is on.
 9. Who sees it first?
-   Answer (Claude, acceleration mode): the Lawfecta Team (switch skills_layout on for admins and staff), so Stacey checks it with the owner account; then everyone after her check.
+   Answer (Claude, acceleration mode): the Lawfecta Team (switch skills_layout on for admins and staff), so Stacey checks it with the owner account; then everyone after her check. Stacey at release (2026-12-15): "Yes just for the test accounts", so the switch went to "list", the access list, which holds only the Lawfecta Team's test accounts.
 
 ## Success looks like
 One ChatGPT check (docs/tests/step-128-services-skills-chatgpt-prompt.md; for the release with step 130 it is replaced by docs/tests/step-128-130-profile-chatgpt-prompt.md), the owner account in its Freelancer workspace:
