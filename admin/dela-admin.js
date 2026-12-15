@@ -1033,7 +1033,7 @@
   // here shows under "Other".
   var SWITCH_GROUPS = [
     ["Accounts, profiles and plans", "Who members are and what their plan gives them: profiles, the checks of attorneys and freelancers, the link to the Lawfecta directory, trials and usage limits.",
-      ["profiles", "profile_tabs", "profile_documents", "attorney_verification", "freelancer_verification", "bd_profile_sync", "bd_trial_downgrade", "trials", "usage_limits_enforced", "member_webhooks"]],
+      ["profiles", "profile_tabs", "profile_header", "profile_documents", "attorney_verification", "freelancer_verification", "bd_profile_sync", "bd_trial_downgrade", "trials", "usage_limits_enforced", "member_webhooks"]],
     ["Agencies", "Freelancer agencies: their team, their bench of freelancers, their own gigs and handing work to subcontractors.",
       ["agency_team", "agency_bench", "agency_hiring", "agency_subcontracting", "agency_extra_seats"]],
     ["Dela AI", "What Dela AI may do for members: answers and drafts, talking, their own AI key, the connection to ChatGPT and Claude, and suggestions on Home.",
