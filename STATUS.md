@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Tooling, 2026-12-15: no approval prompt for read-only Supabase checks (nothing released to the site), branch claude/relaxed-ride-oxpf2w
+- Stacey 2026-12-15: the chats lost over 3 hours waiting on prompts for read-only checks. Brief docs/briefs/sql-readonly-hook.md (five questions answered by Claude).
+- .claude/settings.json has a PreToolUse hook for mcp__Supabase__execute_sql that runs tools/sql_readonly_hook.py. It answers "allow" only for one plain select on the Lawfecta AI project with no write word and no function call outside a short list of harmless built-ins. Every dela_ function (a release is also a "select"), net., cron., pg_, dblink, a second statement, another project and every other Supabase tool still ask. It never answers "deny". An allowlist: never add a dela_ function, never add a plain allow rule.
+- Tests: tests/sql_readonly_hook_test.py, in GitHub Tests ("Project rules" step).
+- Proved in the chat: the hook runs in a cloud session for the Supabase connector; it answered "allow" for the code_version check and gave no decision for select dela_can_see(null, null).
+- A chat gets the hook when its branch has it: new chats after the pull request into main is merged, open chats after they merge main. Pilot check HOOK-1.
+
 ## Step 111, 2026-12-09: hidden test accounts, RELEASED (migration 0240_hidden_test_accounts from commit 049e26a, hash checked, GitHub Tests run 48353440068; database only, code_version unchanged), branch claude/gracious-wozniak-7lw03s
 - Stacey 2026-12-09: test accounts ChatGPT can use that are not shown to members, only to the admins (stacey, michelle, hello@teamlawfecta); "they only see each other in recommendations and the talent directory; they shouldn't be recommended." Brief docs/briefs/step-111-hidden-test-accounts.md (8 questions answered by Claude).
 - A marked account (table test_accounts) is left out of Talent, a gig's recommended freelancers, Recommended gigs and Open gigs on Work and Home, and the gig alerts, for everyone but the admins and the other test accounts; it sees only those people there. Rule dela_can_see(viewer, other); admins are staff_roles plus test_viewers. A test account is also a test member (step 95: checks passed, no payments) with no end date, and gets its workspace and plan from its entry at first sign-in, so the website can keep it on a plan DELA does not list.
