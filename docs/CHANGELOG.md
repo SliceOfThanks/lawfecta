@@ -25,7 +25,7 @@ Entries start below this line.
 
 ## 2026-12-14 · Version step 131 · Playbooks hold the whole process, and checklists that always come along
 For: attorneys, and agencies that hire freelancers (they use the same Library)
-Where: Lawfecta (www.lawfecta.co), for the Lawfecta Team and the test accounts first (switch playbook_container). Other members get it when the switch is opened to them.
+Where: Live (www.lawfecta.co), for the Lawfecta Team and the people on its access list for now, Lawfecta's test accounts included (switch playbook_container). Other members get it when Lawfecta opens the switch to them.
 
 Summary: A playbook in your Library now holds one whole process from start to finish, for example "New client intake": its Policies, Workflows, SOPs and Checklists in the order they are done, the role that owns the process, and an optional section "How we handle it" for the firm's judgment calls. One document can sit in several playbooks. You can also tell an SOP or Workflow to always use its checklist, so every gig drafted from it comes with the checklist attached and the freelancer's milestones already grouped by Dela AI.
 
