@@ -59,9 +59,9 @@ Things to know:
 
 Help Center: "What a playbook holds" (new; open Help at https://www.lawfecta.co/dela?tab=help and search for the title). It shows for members the switch reaches.
 
-## 2026-12-14 · Version step 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
+## 2026-12-14 · Version steps 128 and 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
 For: freelancers (and agency owners, on their own freelancer profile)
-Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it.
 
 Summary: The top of the Profile page, where freelancers edit their profile, now says in one place whether attorneys can find you in Talent, how many steps you have done, and the one thing to do next. A checklist inside the same banner shows every step, with a link to fix each one. Before, the page showed a short line of three states and sent you to another tab to see what was missing.
 
@@ -81,9 +81,9 @@ Things to know:
 
 Help Center: "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help&article=profile-status-banner)
 
-## 2026-12-14 · Version step 128 · Categories & skills on the freelancer Profile: main category, then specialties, then tasks, in folded boxes
+## 2026-12-14 · Version steps 128 and 130 · Categories & skills on the freelancer Profile: main category, then specialties, then tasks, in folded boxes
 For: freelancers (and agency owners, in their Freelancer workspace)
-Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team, then for everyone once Stacey has checked it.
+Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team and Lawfecta's test accounts, then for everyone once Stacey has checked it.
 
 Summary: The "Services & skills" section of the freelancer Profile was long and hard to follow. It now reads as clear steps: choose your main category, then the specialties in it, then the tasks in each specialty. Every box starts folded and shows at a glance what is done and what still needs doing, so the section is short and calm.
 
@@ -96,15 +96,17 @@ What is new:
 - What you work with. "Practice areas", "Tech tools" and "Task skills (optional)" each have their own folded box under the heading "WHAT YOU WORK WITH".
 - Safe changes. Changing your main category when you already have picks asks first on the page: "Switch to" the new category, or "Keep" the old one. Removing a specialty also removes its tasks and says so, for example "Removed Family Law and its 2 tasks." Nothing changes on your listing until you save.
 - Your listing follows your main category. When you save with "Save and update my directory listing", your listing's top category is your main category.
+- Links open the right box. In the card "Complete your profile" on your Home page, clicking a step that sits in a folded box, such as "Practice areas" or "Tech tools you use (or tick none)", opens that box on the Profile page and puts the cursor in it. "Add it" on the Profile page's "Matching & verification" tab works the same way.
 - Services moved. Your services with prices are on the Profile page's "Services" tab, not in this section.
 
 Things to know:
 - You can pick up to 25 specialties and tasks in all (specialties and tasks count together). At the limit, the page says "You can pick up to 25 specialties and tasks. Remove one first." and adds nothing. You can pick up to 15 practice areas.
+- One change reaches every freelancer now, with or without the new layout: when you already have 15 practice areas and click another one, the page says "You can pick up to 15 practice areas. Remove one first." Before, the button looked picked, but the area was not saved.
 - You have one main category. Picks you made before this change that sit under another category stay in "Your picks", shown with their full path, and "Your picks" shows a red "!" until you remove them or switch your main category.
 - The search only looks inside your main category. To pick from another category, switch your main category first.
 - Attorneys' Profile pages did not change.
 
-Help Center: Choose your main category, specialties and tasks (https://www.lawfecta.co/dela?tab=help)
+Help Center: "Choose your main category, specialties and tasks" (https://www.lawfecta.co/dela?tab=help&article=choose-your-categories)
 ## 2026-12-14 · Version step 126d · Fix: swimlane charts now show for Lawfecta's test accounts from the moment they sign in
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now.

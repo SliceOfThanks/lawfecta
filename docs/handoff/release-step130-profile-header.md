@@ -5,16 +5,16 @@ Written 2026-12-14. This document lists every change to make in the outside know
 It stands on its own. Every name, number and step below was checked against the released feature.
 Categories and sections are named exactly as the help articles in this project name them.
 
-IMPORTANT: the feature is switched on for the Lawfecta Team only (switch profile_header on "Staff").
+IMPORTANT: the feature is switched on for the Lawfecta Team and Lawfecta's test accounts only (switch profile_header on "Access list").
 Add the new article to the outside knowledge base on the day the switch goes to "Everyone", not before,
 and make the revision in section 4 on that same day.
 
 ## 1. What was released
 - Feature: a new top of the freelancer Profile page while the freelancer edits it: "Edit profile", "Preview profile", "Help" and one status banner with a checklist inside it
-- Version: step 130 (release commit RELEASE_SHA)
+- Version: steps 128 and 130, released together as one version (release commit 836dfe09b3dd87cbbe76018a3001cc2f68bec57b, release record 42, "steps-128-130")
 - Where: Live (www.lawfecta.co)
 - For: freelancers and agency owners (their own freelancer profile)
-- Switch: profile_header, on "Staff" (the Lawfecta Team only, not the access list) for admin testing
+- Switch: profile_header, on "Access list" (the Lawfecta Team and Lawfecta's test accounts only) for admin testing
 - In short: at the top of the Profile page, freelancers see at once whether attorneys can find them in Talent ("Hidden from Talent" or "Visible in Talent"), how many steps are complete, and one button for the next step. "View checklist" opens every step inside the banner, with "Edit", "View status" or "Update availability" on each row and "How matching works" at the bottom.
 - Page: https://www.lawfecta.co/dela?tab=profile (Freelancer workspace)
 
@@ -123,7 +123,7 @@ None
 None. (The article has no pictures; Help Center pictures come later, when the switch is on for everyone and the layout from steps 128 and 129 is settled.)
 
 ## 8. Consistency check
-- [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (1cd34495, step 129): one new file, docs/help/articles/freelancer/profile-status-banner.md; no picture changed.
+- [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (3b87c3db, step 126d): two new files, docs/help/articles/freelancer/profile-status-banner.md (this one) and docs/help/articles/freelancer/choose-your-categories.md (step 128, in its own hand-off, docs/handoff/release-step128-services-skills.md); no article revised, removed or moved; no picture changed.
 - [x] Every button and box name matches the screen (checked by tools/help_seed.py --check against app/dela-app.js, and by the browser test tests/pw/profile-header-test.js).
 - [x] Every number comes from settings (profile.availability_reconfirm_days).
 - [x] Every category and section name matches this project (tools/helpcrunch_export.py).
