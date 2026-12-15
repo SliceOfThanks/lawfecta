@@ -67,3 +67,15 @@ New freelancers with the most missing items got the longest checklist, and the p
 - With profile_menu on: one menu, no tab row; every part opens from the menu; marks match the state; Basics has Headline and Summary together; "Edit: Summary" focuses Summary; "Confirm availability" opens "Work availability" and sends nothing; Home links and the LinkedIn check link open the right part (tests/pw/profile-menu-test.js).
 - With profile_menu off: the page is as before (profiles-test, profile-tabs-test, categories-test, workspace-test, start-test, articles-card-test stay green).
 - Screenshots of the three states compared with the mock-up; Tab order, focus and Enter/Space checked.
+
+## After the release: fixes held for the next version (2026-12-15)
+These are on the branch only, not on the site. They go out with whatever Stacey's test of step 130c finds, and only on her go.
+- Commit e4b19501: a required item the page has no name for reads in words ("court admissions", as Home says it), and "Add a photo" puts the cursor on the photo button with the menu on and off.
+- A review of e4b19501 found older faults in where links put the cursor. They are on the page members have today, so they are fixed in every layout:
+  1. After "Preview profile", a link on Home showed the preview, and its jump waited until "Back to editing". A link to a place in the profile now closes the preview first.
+  2. With the menu off, a link that names an item ("Headline", "Summary" on Home, the next-step card's "Add it now", the reminder email's link) put the cursor on the first control of the section: the field help "?" or "Fill from my Lawfecta listing". It now goes in the item's own box, as with the menu.
+  3. A link that names only the form (Headline, first and last name, LinkedIn profile address, firm name) missed the box when another part of the form was open. The part that holds the box now opens first.
+  4. The readiness card's "Add it" did the same for attorneys and for freelancers without the new header. It now puts the cursor in the item's own box on both sides.
+  5. The meeting hours note "Your profile says your time zone is ..." has "Open my profile", which opened the form at the top. It now opens "Work hours & agreement" with the cursor in "Time zone".
+- Tests: tests/pw/profile-menu-test.js, block "Links that name an item put the cursor in that item's own box, in every layout". Each check failed on e4b19501 and passes with the fix.
+- Not changed yet, noted in docs/PLAN.md: the server's "Updated from your public page" notice can name a box by its code (booking_link, country, zip); it needs an api deploy. The Help Center note for Free plans names "Draft an article", which Free plans may not have; to be worded before profile_menu goes to Everyone.

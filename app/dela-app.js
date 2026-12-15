@@ -795,8 +795,10 @@
     if (k === "summary" && fm) return "pf-sec-basics";
     return k === "services" && (sw.profile_tabs || fm) ? "pf-svc" : SECTION_FOR[k];
   }
-  // key: the profile item the link names (Home's rows), so the Profile page can put the cursor in that item's own box
-  function goProfile(section, key) { profileJump = section || null; profileJumpKey = key || null; tab = "profile"; draw(); }
+  // key: the profile item the link names (Home's rows), so the Profile page can put the cursor in that item's own box.
+  // Every link here opens the form, so "Preview profile" is closed first: otherwise the page showed the preview and the
+  // jump waited until "Back to editing" (review of e4b19501)
+  function goProfile(section, key) { profileJump = section || null; profileJumpKey = key || null; prof.live = false; prof.preview = false; tab = "profile"; draw(); }
   function openGig(id, view) { tab = me.side === "attorney" ? "projects" : "work"; gigs.id = id; gigs.view = view || "agreement"; draw(); window.scrollTo(0, 0); }
   function shortDate(iso) { return iso ? D.date(iso) : ""; }
   // A row that is one button is named for a screen reader by its action and its title ("Pay milestone: The payment
@@ -5866,14 +5868,14 @@
     if (profileJump) {
       var target = profEl.querySelector("#" + profileJump), jumpKey = profileJumpKey;
       profileJump = null; profileJumpKey = null;
-      // Step 130c (AI review 111): with the menu, a row on Home that names an item opens the part that holds it and puts
-      // the cursor in that item's own box, as the checklist does (Summary is inside Basics, so the first box of Basics
-      // would be the wrong one)
-      if (target && pm && jumpKey) setTimeout(function () { pfbJump(target.id, jumpKey); }, 60);
-      else {
-        if (target) prof.reveal(target);
-        // "Add a photo" (the next-step card): the cursor goes on the photo button, not on "Fill from my Lawfecta listing" above it
-        if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); var ph = jumpKey === "photo" ? target.querySelector(PFB_BOX.photo) : null; if (ph && pfbShown(ph)) ph.focus({ preventScroll: true }); else prof.focusIn(target); }, 60);
+      // Step 130c (AI review 111): a row on Home that names an item opens the part that holds it and puts the cursor in
+      // that item's own box, as the checklist does (Summary is inside Basics with the menu, so the first box of Basics
+      // would be the wrong one). The same with the menu off (review of e4b19501): the cursor went to the first control of
+      // the section, the field help "?" or "Fill from my Lawfecta listing", and "Add a photo" goes on the photo button
+      if (target && jumpKey) setTimeout(function () { pfbJump(target.id, jumpKey); }, 60);
+      else if (target) {
+        prof.reveal(target);
+        setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); prof.focusIn(target); }, 60);
       }
     }
   }
@@ -5975,6 +5977,9 @@
     var BOXES = "input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea";
     // The item's own box first: a typed box or tick box, the first tool group for tech tools, the first service or "Add a service"
     var own = key ? el.querySelector(PFB_BOX[key] || "[data-pf='" + key + "']") : null;
+    // The box may sit in a section or tab of the form that is not open (a link that names only the form, such as Home's
+    // "Headline", while "Work hours" was open): that section and tab open first (review of e4b19501)
+    if (own && prof.reveal) prof.reveal(own);
     // A box folded away inside the section (step 128's "Tech tools" box) opens first, so the cursor can reach the item
     for (var up = own; up && up !== el; up = up.parentNode) if (up.tagName === "DETAILS") up.open = true;
     var f = own ? pick(own, BOXES) || pick(own, "summary") || pick(own, "button:not(.help-q)") : null;
@@ -6143,11 +6148,10 @@
     var att = me.side === "attorney", steps = readinessSteps(st), done = steps.filter(function (s) { return s.done; }).length, total = steps.length;
     var pct = total ? Math.round(done * 100 / total) : 0, ready = st.readiness === "match_ready", paused = st.readiness === "restricted";
     var goal = att ? "Ready to post and hire" : "Match-ready";
-    var jump = function (id) { var el = app.querySelector("#" + id); if (!el) return; if (prof.reveal) prof.reveal(el); if (el.tagName === "DETAILS") el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); if (prof.focusIn) prof.focusIn(el); else { var f = el.querySelector("input, select, textarea, button"); if (f) f.focus({ preventScroll: true }); } };
-    // Steps 128 and 130: with the folded boxes of "Categories & skills" or the new header, a freelancer's "Add it" uses the
-    // header's jump, which opens a folded box and puts the cursor in the item's own box; otherwise the jump is as before
-    var sw = me.switches || {};
-    var go = function (s) { if (!att && (sw.skills_layout || sw.profile_header)) pfbJump(s.jump, s.group === "profile" ? s.key : null); else jump(s.jump); };
+    // Steps 128 and 130: "Add it" opens the part that holds the item (a folded box too) and puts the cursor in the item's
+    // own box. Attorneys and every freelancer layout use it (review of e4b19501): the jump used before put the cursor on
+    // the first control of the section, the field help "?" or "Fill from my Lawfecta listing"
+    var go = function (s) { pfbJump(s.jump, s.group === "profile" ? s.key : null); };
     var card = h("div", { class: "card", id: "ready-card" },
       h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: goal + ": " + done + " of " + total + " steps done" }), h("span", { class: "badge " + (ready ? "ready" : "held"), text: stateBadge(st.readiness, st.verification) })),
       h("div", { class: "bar ready-bar", role: "progressbar", "aria-label": "Progress to " + goal.toLowerCase(), "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct), "aria-valuetext": done + " of " + total + " steps done" }, h("span", { style: "width:" + pct + "%" + (ready ? ";background:#21613d" : "") })),
@@ -17923,7 +17927,7 @@
         var ZONE_OF = { "America/New_York": "Eastern", "America/Detroit": "Eastern", "America/Chicago": "Central", "America/Denver": "Mountain", "America/Phoenix": "Mountain", "America/Boise": "Mountain", "America/Los_Angeles": "Pacific", "America/Anchorage": "Alaska", "Pacific/Honolulu": "Hawaii" };
         var differs = !!profTz && profTz.indexOf("Outside the US") !== 0 && !!ZONE_OF[tz.value] && ZONE_OF[tz.value] !== profTz;
         tzNote.hidden = !differs;
-        if (differs) { D.clear(tzNote); tzNote.appendChild(h("span", { text: "Your profile says your time zone is " + profTz + ", under \"How you work\". Meeting times use the one chosen here (" + tz.value + "). " })); tzNote.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { goProfile("sec-profile"); } }, "Open my profile")); }
+        if (differs) { D.clear(tzNote); tzNote.appendChild(h("span", { text: "Your profile says your time zone is " + profTz + ", under \"How you work\". Meeting times use the one chosen here (" + tz.value + "). " })); tzNote.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { goProfile(secFor("timezone") || "sec-profile", "timezone"); } }, "Open my profile")); }
       };
       tz.addEventListener("change", tzCheck);
       if ((me.switches || {}).profiles) api.get("/profile").then(function (pr) {
