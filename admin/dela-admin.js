@@ -3500,12 +3500,124 @@
     return card;
   }
 
+  // Step 133: the owner chooses the models that run Dela AI on Lawfecta's key, the main AI and the secondary.
+  // The lists come from the providers and refresh every day; nothing changes until "Save AI models" is pressed.
+  var AI_NAME = { openai: "OpenAI", anthropic: "Claude" };
+  var AI_WHY = { model_not_in_list: "That model is not in the provider's list. Press \"Refresh the list now\" and choose again.", no_key: "Lawfecta's key for this provider is not in Supabase secrets.",
+    bad_key: "The provider refused Lawfecta's key.", no_credit: "The provider says the account is out of credit.", rate_limited: "The provider is too busy right now. Try again in a minute.",
+    provider_down: "The provider did not answer. Try again in a minute.", model_not_found: "The provider does not offer this model to Lawfecta's key.", refused: "The model declined the test question.",
+    bad_request: "The provider did not accept the request for this model.", too_long: "The request was too long.", forbidden: "Only the Lawfecta Team owner can change the AI models." };
+  function aiWhy(code) { return AI_WHY[code] || D.errorText(code); }
+  function aiModelsCard() {
+    var card = h("div", { class: "card", id: "ai-models" }, titled("h2", "AI models", "ai_models"), h("p", { class: "muted", text: "Loading..." }));
+    function load() {
+      api.get("/admin/ai-models").then(function (r) { draw(r.data || {}); }).catch(function (e) {
+        D.clear(card); card.appendChild(h("h2", { text: "AI models" })); card.appendChild(h("p", { class: "small muted", text: D.errorText(e && e.message ? e.message : String(e)) }));
+      });
+    }
+    function draw(d) {
+      var ready = d.ready || {}, chosen = d.chosen || {}, models = d.models || [];
+      var hasKey = { openai: !!ready.lawfecta_openai, anthropic: !!ready.lawfecta_anthropic };
+      var main = d.main === "anthropic" ? "anthropic" : "openai", other = main === "openai" ? "anthropic" : "openai";
+      function listOf(provider, kind) { return models.filter(function (m) { return m.provider === provider && m.kind === kind; }); }
+      function picker(id, label, provider, kind, now) {
+        var list = listOf(provider, kind), found = false;
+        var opts = list.filter(function (m) { return m.offered || m.id === now; }).map(function (m) {
+          if (m.id === now) found = true;
+          var name = m.name && m.name !== m.id ? m.name + " (" + m.id + ")" : m.id;
+          return h("option", { value: m.id, selected: m.id === now, text: name + (m.is_new ? " - New" : "") + (m.offered ? "" : " - No longer offered") });
+        });
+        // The model in use always shows, also before the first refresh filled the list
+        if (!found && now) opts.unshift(h("option", { value: now, selected: true, text: now + (list.length ? " - Not in the provider's list" : "") }));
+        return h("select", { id: id, "aria-label": label }, opts);
+      }
+      var mainSel = h("select", { id: "aim-main", "aria-label": "Main AI" }, ["openai", "anthropic"].map(function (k) { return h("option", { value: k, selected: k === main, text: AI_NAME[k] }); }));
+      var openaiSel = picker("aim-openai", "OpenAI model", "openai", "chat", chosen.openai);
+      var claudeSel = picker("aim-anthropic", "Claude model", "anthropic", "chat", chosen.anthropic);
+      var speechSel = picker("aim-speech", "Speech to text model", "openai", "speech", chosen.speech);
+      var secondSel = h("select", { id: "aim-second", "aria-label": "If the main AI fails, use the secondary" }, h("option", { value: "true", selected: d.secondary_on === true, text: "Yes" }), h("option", { value: "false", selected: d.secondary_on !== true, text: "No" }));
+      var reason = h("input", { id: "aim-reason", type: "text", maxlength: "300", style: "width:100%;max-width:520px", placeholder: "For example: trying Claude as the main AI", "aria-label": "Reason for the change" });
+      var out = h("div", { id: "aim-test", class: "small", "aria-live": "polite" });
+      function testBtn(provider, sel) {
+        var b = h("button", { class: "ghost small", type: "button", text: "Test this model" });
+        b.addEventListener("click", function () {
+          b.disabled = true; D.clear(out); out.appendChild(h("p", { class: "muted", text: "Asking " + AI_NAME[provider] + " (" + sel.value + ") one short question..." }));
+          api.post("/admin/ai-models/test", { provider: provider, model: sel.value }).then(function (r) {
+            var y = r.data || {}; D.clear(out);
+            out.appendChild(y.ok ? h("div", { class: "notice ok" }, h("p", { style: "margin:4px 0" }, h("b", { text: AI_NAME[provider] + " (" + y.model + ") answered in " + (Math.round(y.ms / 100) / 10) + " seconds: " }), y.answer || "(no words)"))
+              : h("div", { class: "notice bad", text: AI_NAME[provider] + " (" + sel.value + ") did not answer. " + aiWhy(y.reason) }));
+          }).catch(function (e) { D.clear(out); out.appendChild(h("div", { class: "notice bad", text: D.errorText(e && e.message ? e.message : String(e)) })); }).then(function () { b.disabled = false; });
+        });
+        return b;
+      }
+      var notes = [];
+      if (!hasKey[main]) notes.push("Lawfecta's " + AI_NAME[main] + " key (" + (main === "openai" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY") + ") is not in Supabase secrets, so the main AI cannot run.");
+      if (d.secondary_on && !hasKey[other]) notes.push("The secondary is on, but Lawfecta's " + AI_NAME[other] + " key (" + (other === "openai" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY") + ") is not in Supabase secrets, so it cannot step in.");
+      ["openai", "anthropic"].forEach(function (pv) {
+        var m = listOf(pv, "chat").filter(function (x) { return x.id === chosen[pv]; })[0];
+        if (m && !m.offered) notes.push(AI_NAME[pv] + " no longer offers " + chosen[pv] + ". Choose another " + AI_NAME[pv] + " model.");
+        if (d.priced && d.priced[pv] === false && (pv === main || d.secondary_on)) notes.push("No price is set for " + chosen[pv] + ", so the AI cost shown to the Team uses the default price (Settings, \"AI provider prices\").");
+      });
+      var save = h("button", { type: "button", text: "Save AI models" });
+      save.addEventListener("click", function () {
+        var want = [["ai.model.openai", openaiSel.value, chosen.openai], ["ai.model.anthropic", claudeSel.value, chosen.anthropic], ["ai.model.transcribe", speechSel.value, chosen.speech],
+          ["ai.default_provider", mainSel.value, main], ["ai.secondary_on", secondSel.value === "true", d.secondary_on === true]].filter(function (w) { return w[1] !== w[2] && w[1] !== "" && w[1] !== undefined; });
+        if (!want.length) return ok("Nothing changed.");
+        if (mainSel.value !== main && !hasKey[mainSel.value]) return fail(new Error("Lawfecta's " + AI_NAME[mainSel.value] + " key is not in Supabase secrets yet. Add it first, then choose " + AI_NAME[mainSel.value] + " as the main AI."));
+        // Before member text starts going to another AI company, the owner says yes once more
+        var willSecond = secondSel.value === "true", wasGoing = [main].concat(d.secondary_on ? [other] : []);
+        var newTo = [mainSel.value].concat(willSecond ? [mainSel.value === "openai" ? "anthropic" : "openai"] : []).filter(function (k) { return wasGoing.indexOf(k) < 0 && hasKey[k]; });
+        if (newTo.length && !confirm("From the next request, what members send to Dela AI on Lawfecta's key can go to " + (newTo[0] === "anthropic" ? "Anthropic (Claude)" : "OpenAI") + ". Check that Lawfecta's terms with that company allow it. Continue?")) return;
+        save.disabled = true;
+        var why = reason.value.trim() || "Changed on the AI models card";
+        want.reduce(function (p, w) {
+          return p.then(function () { return api.post("/admin/settings", { key: w[0], value: w[1], status: "C", reason: why }); }).then(function (r) { var y = r.data || r; if (y && y.ok === false) throw new Error(aiWhy(y.reason)); });
+        }, Promise.resolve()).then(function () { ok("Saved. Dela AI uses these choices from the next request."); load(); }).catch(function (e) { fail(e); load(); });
+      });
+      var refresh = h("button", { class: "ghost", type: "button", text: "Refresh the list now" });
+      refresh.addEventListener("click", function () {
+        refresh.disabled = true;
+        api.post("/admin/ai-models/refresh", {}).then(function (r) {
+          var y = r.data || {};
+          var said = ["openai", "anthropic"].map(function (pv) { var x = y[pv] || {}; return AI_NAME[pv] + ": " + (x.ok ? x.found + " models" + (x.added ? ", " + x.added + " new" : "") + (x.gone ? ", " + x.gone + " no longer offered" : "") + "." : aiWhy(x.reason)); });
+          ok(said.join(" "));
+          load();
+        }).catch(function (e) { fail(e); refresh.disabled = false; });
+      });
+      function row(label, control, extra, help) {
+        return h("div", { style: "margin:10px 0" }, h("label", { class: "small", for: control.id, style: "display:block;font-weight:600", text: label }), h("div", { class: "row" }, control, extra || null), help ? h("p", { class: "small muted", style: "margin:2px 0 0", text: help }) : null);
+      }
+      var last = (d.refreshes || []).map(function (x) { return AI_NAME[x.provider] + " " + D.dateTime(x.at) + (x.ok ? "" : " (failed: " + aiWhy(x.error) + ")"); }).join("; ");
+      var answered = d.answered || [];
+      D.clear(card);
+      [titled("h2", "AI models", "ai_models"),
+        h("p", { id: "aim-now" }, h("b", { text: "Now running. " }), "Main AI: " + AI_NAME[main] + ", " + (chosen[main] || "not chosen") + ". Secondary AI: " + AI_NAME[other] + ", " + (chosen[other] || "not chosen") + (d.secondary_on ? " (steps in when the main AI fails)." : " (off).") + " Speech to text: " + (chosen.speech || "not chosen") + "."),
+        notes.length ? h("div", { class: "notice bad" }, notes.map(function (t) { return h("p", { style: "margin:4px 0", text: t }); })) : null,
+        row("Main AI", mainSel, null, "Every Dela AI answer, draft and check on Lawfecta's key runs on the main AI. The other one is the secondary."),
+        row("OpenAI model", openaiSel, testBtn("openai", openaiSel)),
+        row("Claude model", claudeSel, testBtn("anthropic", claudeSel)),
+        row("Speech to text model", speechSel, null, "Turns talking and recordings into words. OpenAI only: Claude does not take sound."),
+        row("If the main AI fails, use the secondary", secondSel, null, "When the main provider is down, too busy, out of credit or refuses the key, the same request runs once on the secondary. A member's own key is never swapped."),
+        out,
+        row("Reason for the change", reason),
+        h("div", { class: "row" }, save, refresh),
+        h("p", { class: "small muted", text: "The lists refresh by themselves every day. A model marked \"New\" appeared in the last " + (d.new_days || 14) + " days. Your choice never changes on its own." + (last ? " Last refresh: " + last + "." : " The lists have not been read yet: press \"Refresh the list now\".") }),
+        h("h3", { text: "Which model answered, last 7 days (Lawfecta's key)" }),
+        answered.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["AI", "Model", "Requests", "Failed", "Answered by the secondary"].map(function (x) { return h("th", { text: x }); }))),
+          h("tbody", null, answered.map(function (a) { return h("tr", null, h("td", { text: AI_NAME[a.provider] || a.provider }), h("td", { text: a.model }), h("td", { text: String(a.calls) }), h("td", { text: String(a.failed) }), h("td", { text: String(a.fallback) })); }))))
+          : h("p", { class: "muted", text: "No requests on Lawfecta's key in the last 7 days." })
+      ].forEach(function (n) { (Array.isArray(n) ? n : [n]).forEach(function (x) { if (x) card.appendChild(x); }); });
+    }
+    load();
+    return card;
+  }
+
   function aiFiles() {
     api.get("/admin/ai-files").then(function (r) {
       var d = r.data;
       var ready = d.ready || {};
       var missing = [];
-      if (!ready.lawfecta_openai) missing.push("Lawfecta's OpenAI key (OPENAI_API_KEY) is not in Supabase secrets, so Lawfecta's AI, talking and the AI part of the file check are off.");
+      if (!ready.lawfecta_openai) missing.push("Lawfecta's OpenAI key (OPENAI_API_KEY) is not in Supabase secrets, so talking is off, and Dela AI runs only if Claude is the main AI (see \"AI models\" below).");
       if (!ready.encryption) missing.push("AI_KEY_ENCRYPTION_SECRET is not in Supabase secrets, so members cannot add their own key.");
       if (!ready.storage) missing.push("File storage is not connected.");
       function table(heads, rows, empty) {
@@ -3514,6 +3626,7 @@
       }
       body(h("div", null, pageHead("AI and files", "aifiles"),
         missing.length ? h("div", { class: "notice bad" }, missing.map(function (t) { return h("p", { style: "margin:4px 0", text: t }); })) : h("div", { class: "notice ok", text: "Lawfecta's AI key, the key lock secret and file storage are all in place." }),
+        isOwner ? aiModelsCard() : null,
         h("div", { class: "card" }, titled("h2", "AI use this month", "ai_usage"),
           table(["Workspace", "Plan", "Where it ran", "What", "Calls", "Failed", "Credits", "Tokens in / out"], d.usage.map(function (u) {
             return h("tr", null, h("td", { text: D.SIDE[u.side] || u.side }), h("td", { text: u.plan || "" }), h("td", { text: SOURCE[u.source] || u.source }), h("td", { text: TASK[u.task] || u.task }),
@@ -3810,6 +3923,7 @@
     catalog_suggest: "Tools members added that are not in the catalog, with how many firms use them (never who). \"Looks like\" names a catalog tool it may be the same as. \"Copy as a row\" copies a row to paste on the sheet's Tools tab. When the Apps Script is set up, Dela AI also writes them on the sheet's \"Suggested by members\" tab.",
     catalog: "The Lawfecta tech catalog. Upload one CSV with every tool (the columns are in docs/templates/tech-catalog-guide.md on GitHub). A new upload replaces the whole list: Dela AI shows what will be added, changed and removed, and nothing changes until you click Confirm. Every earlier version is kept. Dela AI recommends only active tools from this list. Pause a tool to stop recommending it until the next upload.",
     aifiles: "How members use Dela AI and files. You see counts, key status and file names, never a member's key and never what a file says.",
+    ai_models: "Which AI runs Dela AI on Lawfecta's key, and so which provider Lawfecta pays. Choose a model for OpenAI and one for Claude, then say which is the main AI; the other is the secondary. With the secondary on, a request the main provider could not answer (down, too busy, out of credit, key refused) runs once on the secondary. The lists come from the providers and refresh every day. Members who use their own key are not affected. Owners only.",
     ai_usage: "Every AI call this month by workspace and plan. Lawfecta's key uses members' included credits; a member's own key or a firm key costs Lawfecta nothing. Tokens are the provider's measure of how much text was read and written.",
     ai_keys: "Members who added their own OpenAI or Claude key. Only the provider and whether it works are shown. Not working means the provider refused the key or it ran out of credit; the member is reminded after a few days.",
     ai_errors: "The last 50 AI calls that failed and why, in the provider's words: bad key, no credit, provider down, rate limited.",

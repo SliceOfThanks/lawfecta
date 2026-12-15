@@ -1118,6 +1118,30 @@
           "source": "Stacey 2026-10-25"
         },
         {
+          "key": "ai.secondary_on",
+          "label": "If the main AI fails, use the secondary AI",
+          "value": false,
+          "status": "C",
+          "source": "Stacey 2026-12-13 (step 133: the secondary steps in automatically)",
+          "note": "On Lawfecta's key only. Starts off; the owner turns it on in the admin area, AI and files, AI models."
+        },
+        {
+          "key": "ai.secondary_within_seconds",
+          "label": "The secondary AI steps in only when the main AI failed within this many seconds",
+          "value": 40,
+          "unit": "seconds",
+          "status": "O",
+          "source": "Claude 2026-12-14 (step 133 brief, acceleration mode)"
+        },
+        {
+          "key": "ai.models.new_days",
+          "label": "Days a newly released model is marked \"New\" in the model list",
+          "value": 14,
+          "unit": "days",
+          "status": "O",
+          "source": "Claude 2026-12-14 (step 133 brief, acceleration mode)"
+        },
+        {
           "key": "ai.byok_providers",
           "label": "Keys members can bring",
           "value": [

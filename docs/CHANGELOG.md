@@ -59,6 +59,50 @@ Things to know:
 
 Help Center: "What a playbook holds" (new; open Help at https://www.lawfecta.co/dela?tab=help and search for the title). It shows for members the switch reaches.
 
+## 2026-12-14 · Version step 133 · The Lawfecta Team can choose which AI model runs Dela AI (OpenAI or Claude)
+For: both attorneys and freelancers (nothing to do; the change is in the Lawfecta Team's admin area)
+Where: Live (www.lawfecta.co)
+
+Summary: Dela AI's answers, drafts and checks run on an AI model that Lawfecta pays for. Until now that was always OpenAI. The Lawfecta Team can now choose the model from a list, run Dela AI on Claude (Anthropic) or on OpenAI, and keep the other one as a backup that steps in if the first one is down. For members this means Dela AI keeps working when one AI provider has an outage, and the reminder about client details now names the AI company that receives your text.
+
+What is new:
+- The Lawfecta Team chooses the "Main AI" for Dela AI: OpenAI or Claude. Every Dela AI answer, draft, summary and safety check that runs on Lawfecta's AI uses the main AI. Nothing changes for you on the day of this release: Dela AI still runs on OpenAI until the Lawfecta Team chooses otherwise.
+- A backup AI. The Lawfecta Team can turn on a secondary AI. If the main AI's provider is down, too busy or cannot be reached, your request runs once on the secondary AI instead, so you still get your answer. You do nothing; it happens by itself. A request is never counted twice: one answer uses one Dela AI action, whichever AI wrote it.
+- The reminder before client details go to Dela AI now names who receives them. When you type client details in "Ask Dela AI" (https://www.lawfecta.co/dela?tab=ask) on Lawfecta's AI, the box reads "This includes client details. They go to OpenAI to run Dela AI, which may keep them up to 30 days for abuse checks. Continue?" When Claude is the main AI it reads "This includes client details. They go to Anthropic (Claude) to run Dela AI. Continue?", and it names both companies when the backup is on. Choose "Continue" to send or "Edit my message" to change it.
+- New models arrive without waiting for a Dela AI update. The lists of OpenAI and Claude models refresh every day, so the Lawfecta Team can move Dela AI to a newer model when one is released. The model never changes by itself.
+
+Things to know:
+- If you use your own AI key (you add it on the Settings page, https://www.lawfecta.co/dela?tab=settings), nothing changes. Your requests run on your key and your provider only. Dela AI never moves them to another provider or to Lawfecta's AI.
+- Talking to Dela AI (speech to text) and meeting recordings still use OpenAI to turn sound into words, whichever AI is the main one.
+- Sensitive data (SSNs and ITINs, government ID numbers, financial account numbers, health information, biometric data, logins and passwords) still never goes in Dela AI. That rule did not change.
+- If both AI providers fail at the same moment, you see the usual message to try again, and the Dela AI action is given back.
+- Plans, prices, Dela AI actions per month and the 5% platform fee did not change.
+
+Help Center: no new article. "Use your own AI key (OpenAI or Claude)" (https://www.lawfecta.co/dela?tab=help) stays correct as written.
+## 2026-12-14 · Version step 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
+## 2026-12-15 · Version step 130c · Find every part of your freelancer Profile in one menu, with a checklist grouped in milestones
+For: freelancers (and agency owners, on their own freelancer profile). One small change is for everyone: the "Saving..." words by the Save button.
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it.
+
+Summary: The freelancer Profile page now has one menu at the left, "Profile sections", that opens every part of your profile, with an orange dot on each part that still needs you. The checklist in the status banner is grouped into milestones, each with what is next and one button, and "Help" opens the guide to the page beside the page. "Basics" now holds your photo, your name, your headline and your summary together, so you write your introduction in one place.
+
+What is new:
+- One menu for the whole profile. Open Profile (https://www.lawfecta.co/dela?tab=profile) in your Freelancer workspace. Below the status banner, at the left, the card "Profile sections" lists every part of your profile in four groups: "Your profile" (Basics, Categories & skills, Services, Experience & education, Contact details, Profile documents), "Getting matched" (Work availability, Work hours & agreement, LinkedIn check), "Meetings" (Meeting hours) and "More on your listing" (Articles, Promotions, Reviews). Click a line to open that part on the right. The line you are on is highlighted. The menu replaces the row of tabs across the page and the second menu inside the form, so everything is in one place.
+- Marks that show what is left. An orange dot on a line means a required item in that part is still empty or not done. On "Work availability", an orange clock means your availability is not confirmed (or you chose "Not taking new work") and a green tick means it is confirmed. On "LinkedIn check", a grey clock means the Lawfecta Team is checking it and a green tick means it passed. Start with the lines that have an orange mark.
+- Basics in one place. Click "Basics". It holds "Fill from my Lawfecta listing" at the top right, your photo with your name and "Freelancer" beside it, "First name" and "Last name" side by side, the notice that your profile is public, then "Headline" and "Summary" together, each with "✦ Write with Dela AI". The name beside your photo changes as you type it. Summary is no longer a separate line in the menu.
+- A checklist grouped in milestones. Click "View checklist" in the status banner. It now shows milestones: "Profile information", "Services & skills", "Professional experience", "Work hours & agreement", "LinkedIn verification" and "Work availability" (only the ones your account has). Each says what is next, for example "Next: Headline (2 of 4 done)", and has one button that goes straight to that step. "Show 4 items" opens a milestone's own steps, "Show all requirements" opens every step at once, and "Show milestones only" folds them again. The count in the banner still counts the steps, for example "2 of 14 complete".
+- Help beside the page. Click "Help" at the top right of the Profile page. The guide to the page opens in a panel on the same page, so you can read it while you work. Click "Open in Help Center" in the panel to read it as a full page, or press Escape or click "Close" to close it.
+- Links that land in the right box. "Continue setup" in the banner, "Edit" in the checklist and the lines of "Complete your profile" on your Home page open the part that holds the item and put the cursor in that item's own box. For example, "Summary" opens Basics with the cursor in Summary.
+- Clear words while you save (for everyone, attorneys too). While a profile save runs, the words next to the Save button say "Saving...", then "Profile saved" shows. Before, they said "Unsaved changes" until the save ended. If a save does not go through, the words say "Unsaved changes" again, so you know to save once more.
+
+Things to know:
+- Moving around the menu or opening the checklist never saves anything, and what you typed stays until you click the Save button at the bottom of the form ("Save and update my directory listing", or "Save" when your listing is updated from your other workspace).
+- Where things moved: Summary is inside Basics. "Your availability" (Available for new work, Some hours only, Not taking new work) is under Work availability. The card that counts your match-ready steps is under LinkedIn check, below the LinkedIn check card. "Your availability for meetings" is under Meeting hours.
+- The menu lists only the parts your account has, so another freelancer can see different lines.
+- The page attorneys see when they open your profile did not change. The attorney "Profile and verification" page did not change.
+
+Help Center: "Find your way around your Profile" (https://www.lawfecta.co/dela?tab=help&article=profile-menu), and the updated "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help&article=profile-status-banner).
+
 ## 2026-12-14 · Version steps 128 and 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
 For: freelancers (and agency owners, on their own freelancer profile)
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it.
