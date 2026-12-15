@@ -189,6 +189,9 @@ RELEASED 2026-12-14 to everyone (combined commit 23ec8a53 with step 125, release
 ## Newest (2026-12-11): step 112, promotions on the Profile and a Promotions tab, RELEASED (dccc4b5, api 221, migrations 0290 and 0291; switch fl_promotions on Access list)
 Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies get "Your promotions" on the Profile and a Promotions tab on their profile page. Waiting on Stacey: the check file docs/tests/step-112-promotions-chatgpt-prompt.md, then fl_promotions to Everyone. Needs real use: PILOT_CHECKS 112p-1 to 112p-3.
 
+## Newest (2026-12-15): read-only Supabase checks run without an approval prompt (tooling, nothing on the site)
+Brief docs/briefs/sql-readonly-hook.md. A hook (tools/sql_readonly_hook.py) allows one plain select on the Lawfecta AI project; releases, switches, writes, migrations and deploys still ask Stacey. Waiting on Stacey: paste the short message into each open chat so it merges the hook. Needs real use: PILOT_CHECKS HOOK-1.
+
 ## Newest (2026-12-09): step 111, hidden test accounts (migration 0240, database only)
 Brief docs/briefs/step-111-hidden-test-accounts.md. Test accounts are left out of Talent and every recommendation for members, and see only each other and the admins there. Done 2026-12-09: the four test accounts (stacey+test-attorney, stacey+test-freelancer, stacey+test-freelancer2, stacey+test-agency @lawfecta.com, members 2396 to 2399) signed in with their plans; check files may name them. Next: a short ChatGPT check that uses them (Talent between test accounts, Work for the test freelancer).
 

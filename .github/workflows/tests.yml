@@ -26,6 +26,7 @@ jobs:
       - name: Project rules (widgets, money in cents, no public access, no secrets, exact versions, plain writing)
         run: |
           python3 -m unittest tests/rules_test.py
+          python3 -m unittest tests/sql_readonly_hook_test.py
           RANGE=""
           if [ "${{ github.event_name }}" = "pull_request" ]; then RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}";
           elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${{ github.event.before }}" 2>/dev/null; then RANGE="${{ github.event.before }}..${{ github.sha }}"; fi
