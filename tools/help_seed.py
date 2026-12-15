@@ -49,6 +49,10 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "49": ROOT / "supabase" / "migrations" / "0461_help_library_headings.sql",
          # Wave 63: the playbook as the container of a whole process, and checklists always used with an SOP or Workflow (step 131)
          "63": ROOT / "supabase" / "migrations" / "0471_help_playbook_container.sql",
+         # Wave 62: the status banner at the top of the freelancer Profile page (step 130, switch profile_header)
+         "62": ROOT / "supabase" / "migrations" / "0521_help_profile_header.sql",
+         # Wave 56: the freelancer Services & skills section in order, main category, specialties, tasks (step 128)
+         "56": ROOT / "supabase" / "migrations" / "0481_help_services_skills.sql",
          # Wave 70 adds no article: services, articles, promotions and reviews are tabs of the freelancer Profile page,
          # and "Profile documents" is in its section menu (step 129)
          "70": ROOT / "supabase" / "migrations" / "0545_help_profile_tabs.sql",

@@ -784,7 +784,7 @@
   var profileJump = null;
   var SECTION_FOR = { practice_areas: "prof-areas", summary: "pf-sec-summary", experience: "pf-sec-experience", education: "pf-sec-experience", services: "pf-sec-services", software: "pf-sec-services", timezone: "pf-sec-work", capacity: "pf-sec-work", acknowledged: "pf-sec-work", city: "pf-sec-contact", state: "pf-sec-contact", phone: "pf-sec-contact", website: "pf-sec-contact", jurisdictions: "pf-sec-practice" };
   // Step 129: with the profile tabs on, the services have their own "Services" tab
-  function secFor(k) { return k === "services" && me && (me.switches || {}).profile_tabs ? "pf-svc" : SECTION_FOR[k]; }
+  function secFor(k) { var sw = (me && me.switches) || {}; if (k === "software" && sw.skills_layout && me.side === "freelancer") return "pf-tools"; return k === "services" && sw.profile_tabs ? "pf-svc" : SECTION_FOR[k]; }
   function goProfile(section) { profileJump = section || null; tab = "profile"; draw(); }
   function openGig(id, view) { tab = me.side === "attorney" ? "projects" : "work"; gigs.id = id; gigs.view = view || "agreement"; draw(); window.scrollTo(0, 0); }
   function shortDate(iso) { return iso ? D.date(iso) : ""; }
@@ -5352,8 +5352,9 @@
   }
   var LIC_WORDS = { pending: "Waiting for the Lawfecta Team", needs_more: "We need a little more", verified: "Verified", not_verified: "Not verified", expired: "Check out of date" };
 
-  // Step 17: the website categories a freelancer works in, picked by search or by browsing category, then specialty
-  function profileCats() {
+  // Step 17: the website categories a freelancer works in, picked by search or by browsing category, then specialty.
+  // Kept for members while the switch skills_layout is off (step 128)
+  function profileCatsOld() {
     if (!Array.isArray(prof.body.categories)) prof.body.categories = [];
     var sum = h("summary", { style: "cursor:pointer;font-weight:700", text: "Lawfecta categories (" + prof.body.categories.length + " picked)" });
     var body = h("div", null, h("p", { class: "small muted", text: "Loading the categories..." }));
@@ -5416,6 +5417,183 @@
     });
     return wrap;
   }
+  // Step 17: the website categories a freelancer works in.
+  // Step 128 (Stacey 2026-12-14): one main category (the website listing's top level, chosen at sign-up and changed
+  // here), then its specialties, then the tasks under each picked specialty, as pill buttons in that order. Picks
+  // under the main category come first in body.categories, so the listing's top level is the main category.
+  // Step 128 (Stacey 2026-12-14): every box of the section folds, starts folded, and its heading shows "!" when the
+  // member still has something to do there and "✓" when it is filled. The open boxes stay open while the page redraws.
+  var catOpen = {};
+  function shortList(names, n) { n = n || 3; return names.length > n ? names.slice(0, n).join(", ") + " and " + (names.length - n) + " more" : names.join(", "); }
+  function foldBox(id, title, o) {
+    var ic = h("span", { class: "fold-ic", "aria-hidden": "true" }), cnt = h("span", { class: "badge", id: id + "-n" }), sr = h("span", { class: "sr" }), sum = h("span", { class: "small muted fold-sum", id: id + "-sum" });
+    var d = h("details", { class: "cat-step fold", id: id, open: catOpen[id] || undefined },
+      h("summary", { class: "cat-step-h" }, ic, h("h3", { id: id + "-h", text: title }), cnt, sr, sum), o.hint ? h("p", { class: "small muted", text: o.hint }) : null);
+    d.addEventListener("toggle", function () { catOpen[id] = d.open; });
+    d.refresh = function () {
+      var st = o.state();
+      ic.textContent = st.need ? "!" : st.done ? "✓" : "";
+      ic.className = "fold-ic" + (st.need ? " need" : st.done ? " done" : "");
+      cnt.textContent = st.count || ""; cnt.style.display = st.count ? "" : "none";
+      sr.textContent = st.need ? " Needs your attention." : "";
+      sum.textContent = st.sum || "";
+      d.classList.toggle("needs", !!st.need);
+    };
+    ["input", "change", "click"].forEach(function (ev) { d.addEventListener(ev, function () { setTimeout(d.refresh, 0); }); });
+    d.refresh();
+    return d;
+  }
+  function catMainTop(idx) {
+    var t = prof.body.category_top;
+    if (t && idx.byKey[t] && idx.byKey[t].level === 1) return t;
+    var first = (prof.body.categories || []).filter(function (k) { return idx.byKey[k]; })[0];
+    return first ? idx.byKey[first].top : "";
+  }
+  function profileCats() {
+    if (!Array.isArray(prof.body.categories)) prof.body.categories = [];
+    var wrap = h("div", { id: "prof-cats", class: "cat-tree" }, h("p", { class: "small muted", text: "Loading the categories..." }));
+    loadCats().then(function (idx) {
+      D.clear(wrap);
+      if (!idx.ok || !idx.tops.length) { wrap.appendChild(h("p", { class: "notice", text: "The categories could not be loaded right now. Reload the page to try again." })); return; }
+      // A top level with nothing under it (for example "Attorneys") is not a freelancer's category
+      var tops = idx.tops.filter(function (c) { return (idx.kids[c.key] || []).length; });
+      var ask = null, specFind = "";
+      var blocks = h("div");
+      wrap.appendChild(blocks);
+      function mine() { return prof.body.categories.filter(function (k) { return idx.byKey[k]; }); }
+      function picked(k) { return prof.body.categories.indexOf(k) >= 0; }
+      function kidsPicked(k) { return (idx.kids[k] || []).filter(function (c) { return picked(c.key); }); }
+      function sortMain() {
+        var top = catMainTop(idx);
+        var a = prof.body.categories.filter(function (k) { return idx.byKey[k] && idx.byKey[k].top === top; });
+        prof.body.categories = a.concat(prof.body.categories.filter(function (k) { return a.indexOf(k) < 0; }));
+      }
+      function changed() { prof.dirty = true; sortMain(); draw(); }
+      function add(k) {
+        if (picked(k)) return true;
+        if (mine().length >= idx.max) { D.toast(app, "You can pick up to " + idx.max + " specialties and tasks. Remove one first.", true); return false; }
+        prof.body.categories.push(k); return true;
+      }
+      function drop(k) { var i = prof.body.categories.indexOf(k); if (i >= 0) prof.body.categories.splice(i, 1); }
+      function setTop(k) { prof.body.category_top = k; ask = null; specFind = ""; catOpen["cat-specs"] = true; changed(); }
+      function block(id, title, hint, state) { return foldBox(id, title, { hint: hint, state: state }); }
+      function pill(c, on, onClick, label, extra) {
+        return h("button", { type: "button", class: "cat-pill" + (on ? " on" : "") + (extra || ""), "aria-pressed": String(on), onclick: onClick }, on ? h("span", { "aria-hidden": "true", text: "✓ " }) : "", label || c.name,
+          !on && extra === " has-tasks" ? h("span", { "aria-hidden": "true", class: "cat-more", text: " ›" }) : "");
+      }
+      function draw() {
+        D.clear(blocks);
+        var top = catMainTop(idx), topC = idx.byKey[top];
+        // 1. The main category
+        var b1 = block("cat-main", "1. Your main category", "The area you mainly work in. It is the category your directory listing shows. You picked it when you signed up; you can change it here.",
+          function () { return { need: !topC, done: !!topC, sum: topC ? topC.name : "Not chosen yet" }; });
+        var radios = h("div", { class: "cat-pills", role: "radiogroup", "aria-label": "Main category" });
+        tops.forEach(function (c) {
+          var on = c.key === top;
+          radios.appendChild(h("button", { type: "button", role: "radio", "aria-checked": String(on), class: "cat-pill cat-top" + (on ? " on" : ""), onclick: function () {
+            if (c.key === top) return;
+            var under = mine().filter(function (k) { return idx.byKey[k].top === top; });
+            if (top && under.length) { ask = c.key; draw(); var go = blocks.querySelector("#cat-switch-go"); if (go) go.focus(); return; }
+            setTop(c.key);
+          } }, on ? h("span", { "aria-hidden": "true", text: "✓ " }) : "", c.name));
+        });
+        b1.appendChild(radios);
+        if (ask && idx.byKey[ask]) {
+          var n = mine().filter(function (k) { return idx.byKey[k].top === top; }).length;
+          b1.appendChild(h("div", { class: "notice cat-switch", id: "cat-switch", role: "alert" },
+            h("p", { style: "margin:0 0 8px", text: "Switch your main category to " + idx.byKey[ask].name + "? Your " + n + (n === 1 ? " pick" : " picks") + " under " + topC.name + " will be removed. Nothing changes on your listing until you save." }),
+            h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+              h("button", { type: "button", class: "blue small", id: "cat-switch-go", onclick: function () {
+                mine().filter(function (k) { return idx.byKey[k].top === top; }).forEach(drop);
+                setTop(ask);
+              } }, "Switch to " + idx.byKey[ask].name),
+              h("button", { type: "button", class: "ghost small", onclick: function () { ask = null; draw(); } }, "Keep " + topC.name))));
+        }
+        blocks.appendChild(b1);
+        if (!topC) { blocks.appendChild(h("p", { class: "small muted", id: "cat-pick-first", text: "Pick your main category to see its specialties." })); drawOthers(top); return; }
+        // A search across the specialties and tasks of the main category
+        var inTop = { byKey: idx.byKey, path: idx.path, find: function (w, n) { return idx.find(w, 400).filter(function (c) { return c.level > 1 && c.top === top; }).slice(0, n || 8); } };
+        var sbox = catSearchBox(inTop, { label: "Find a specialty or task", placeholder: "For example: " + ((idx.kids[top] || [])[0] || { name: "discovery" }).name.toLowerCase(), onPick: function (c) {
+          if (picked(c.key)) { D.toast(app, c.name + " is already picked."); return; }
+          if (add(c.key)) { if (c.level === 3 || (idx.kids[c.key] || []).length) catOpen["cat-tasks"] = true; changed(); D.toast(app, "Added " + c.name + "."); }
+        } });
+        // 2. Specialties
+        var subs = idx.kids[top] || [];
+        var nSubs = subs.filter(function (c) { return picked(c.key) || kidsPicked(c.key).length; }).length;
+        var specNames = subs.filter(function (c) { return picked(c.key) || kidsPicked(c.key).length; }).map(function (c) { return c.name; });
+        var b2 = block("cat-specs", "2. Specialties in " + topC.name, "Pick every specialty you work in. Attorneys find you in Talent under each one.",
+          function () { return { need: !nSubs, done: nSubs > 0, count: nSubs + " picked", sum: nSubs ? shortList(specNames) : "None picked yet" }; });
+        b2.appendChild(field("Find a specialty or task", sbox.el, "Type a few letters, then pick from the list."));
+        var specBox = h("div", { class: "cat-pills", id: "cat-spec-pills" });
+        function drawSpecs() {
+          D.clear(specBox);
+          var w = specFind.toLowerCase(), shown = 0;
+          subs.forEach(function (c) {
+            var on = picked(c.key) || kidsPicked(c.key).length > 0;
+            if (w && c.name.toLowerCase().indexOf(w) < 0 && !on) return;
+            shown++;
+            specBox.appendChild(pill(c, on, function () {
+              if (on) {
+                var k = kidsPicked(c.key);
+                k.forEach(function (x) { drop(x.key); }); drop(c.key);
+                changed();
+                if (k.length) D.toast(app, "Removed " + c.name + " and its " + k.length + (k.length === 1 ? " task." : " tasks."));
+                return;
+              }
+              if (add(c.key)) { if ((idx.kids[c.key] || []).length) catOpen["cat-tasks"] = true; changed(); }
+            }, null, (idx.kids[c.key] || []).length ? " has-tasks" : ""));
+          });
+          if (!shown) specBox.appendChild(h("span", { class: "small muted", text: "No specialty in " + topC.name + " has those words." }));
+        }
+        if (subs.length > 20) {
+          var filt = h("input", { type: "search", "aria-label": "Show specialties that have", placeholder: "Show specialties that have...", style: "width:100%;max-width:360px", value: specFind });
+          filt.addEventListener("input", function () { specFind = filt.value.trim(); drawSpecs(); });
+          b2.appendChild(h("div", { style: "margin:4px 0 6px" }, filt));
+        }
+        drawSpecs();
+        b2.appendChild(specBox);
+        blocks.appendChild(b2);
+        // 3. Tasks under each picked specialty that has any
+        var withTasks = subs.filter(function (c) { return (idx.kids[c.key] || []).length && (picked(c.key) || kidsPicked(c.key).length); });
+        var nTasks = withTasks.reduce(function (s, c) { return s + kidsPicked(c.key).length; }, 0);
+        var b3 = block("cat-tasks", "3. Tasks", withTasks.length ? "Pick the tasks you do in each specialty. Each task you pick is one more way attorneys find you." : null,
+          function () { return { need: withTasks.length > 0 && !nTasks, done: nTasks > 0, count: nTasks + " picked", sum: withTasks.length ? (nTasks ? shortList(withTasks.reduce(function (a, c) { return a.concat(kidsPicked(c.key).map(function (x) { return x.name; })); }, [])) : "Pick the tasks you do") : "Pick a specialty first" }; });
+        if (!withTasks.length) b3.appendChild(h("p", { class: "small muted", text: subs.some(function (c) { return (idx.kids[c.key] || []).length; }) ? "Pick a specialty above to see its tasks here." : "The specialties in " + topC.name + " have no tasks to pick." }));
+        withTasks.forEach(function (c) {
+          var kp = kidsPicked(c.key).length;
+          var grp = h("div", { class: "cat-group", role: "group", "aria-label": "Tasks in " + c.name },
+            h("div", { class: "cat-group-h" }, h("b", { text: c.name }), h("span", { class: "small muted", text: kp + " of " + idx.kids[c.key].length + " picked" })));
+          var pills = h("div", { class: "cat-pills" });
+          idx.kids[c.key].forEach(function (x) {
+            var on = picked(x.key);
+            pills.appendChild(pill(x, on, function () { if (on) drop(x.key); else if (!add(x.key)) return; changed(); }));
+          });
+          grp.appendChild(pills);
+          b3.appendChild(grp);
+        });
+        blocks.appendChild(b3);
+        drawOthers(top);
+      }
+      // Your picks: every pick with its place, removable; picks from another category (made before step 128) are named
+      function drawOthers(top) {
+        var list = mine();
+        var outside = list.filter(function (k) { return idx.byKey[k].top !== top; }).length;
+        var b4 = block("cat-picks", "Your picks", null, function () { return { need: outside > 0, count: list.length + " of " + idx.max, sum: outside ? outside + (outside === 1 ? " pick is" : " picks are") + " outside your main category" : list.length ? "Remove a pick here, or open a box above to change it." : "None picked yet" }; });
+        var box = h("div", { class: "cat-picked", "aria-live": "polite" });
+        if (!list.length) box.appendChild(h("span", { class: "small muted", text: "None picked yet." }));
+        list.forEach(function (k) {
+          var other = idx.byKey[k].top !== top;
+          box.appendChild(h("span", { class: "cat-chip" + (other ? " other" : ""), title: catPathText(idx, k) }, h("span", { text: idx.path(k).slice(other ? 0 : 1).join(" › ") }),
+            h("button", { type: "button", "aria-label": "Remove " + idx.byKey[k].name, onclick: function () { drop(k); changed(); } }, "×")));
+        });
+        b4.appendChild(box);
+        if (list.some(function (k) { return idx.byKey[k].top !== top; })) b4.appendChild(h("p", { class: "small muted", id: "cat-other-note", text: "Picks shown with their full path are outside your main category. Your directory listing shows only your main category, so remove them or switch your main category." }));
+        blocks.appendChild(b4);
+      }
+      draw();
+    });
+    return wrap;
+  }
   function profileView() {
     // Step 49: the freelancer's own live profile, as attorneys see it, with the text changed in place
     if (artEd.open && artEditorOn()) return articleEditorPage();
@@ -5436,15 +5614,16 @@
     return profEl;
   }
 
-  function loadProfile() {
+  // onFail (step 130b): the Profile header's "Retry" keeps the page and its typed work when the reading fails again
+  function loadProfile(onFail) {
     return api.get("/profile").then(function (r) {
-      if (!r.ok) { D.clear(profEl); profEl.appendChild(h("p", { class: "notice", text: D.errorText(r.reason) })); return; }
+      if (!r.ok) { if (onFail) { onFail(D.errorText(r.reason)); return; } D.clear(profEl); profEl.appendChild(h("p", { class: "notice", text: D.errorText(r.reason) })); return; }
       // Buttons such as the LinkedIn check, availability or a license reload the page's data; changes typed
       // into the form and not saved yet stay as they are (Stacey's Step 3 test, 2026-11-05)
       prof.data = r;
       if (!prof.dirty || !prof.body) { prof.body = JSON.parse(JSON.stringify(r.body)); prof.dirty = false; }
       drawProfile();
-    }).catch(function (e) { D.clear(profEl); profEl.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+    }).catch(function (e) { if (onFail) { onFail(D.errorText(e.message)); return; } D.clear(profEl); profEl.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
 
   // help: what to enter, behind a "?" (hover on a computer, tap on a phone) (Stacey 2026-11-05)
@@ -5489,7 +5668,8 @@
   function textIn(key, label, opts) {
     opts = opts || {};
     var v = prof.body[key];
-    var el = opts.area ? h("textarea", { rows: opts.rows || 4, style: "width:100%", "aria-label": label }) : h("input", { type: opts.type || "text", style: "width:100%", "aria-label": label, placeholder: opts.placeholder || "" });
+    // data-pf names the item, so the Profile checklist's "Edit" can put the cursor in this box (step 130)
+    var el = opts.area ? h("textarea", { rows: opts.rows || 4, style: "width:100%", "aria-label": label, "data-pf": key }) : h("input", { type: opts.type || "text", style: "width:100%", "aria-label": label, placeholder: opts.placeholder || "", "data-pf": key });
     el.value = Array.isArray(v) ? v.join(", ") : v === null || v === undefined ? "" : String(v);
     el.addEventListener("input", function () {
       var t = el.value;
@@ -5508,7 +5688,10 @@
     profEl.className = "pf" + (all ? " pf-all" : "");
     // Step 67: what DELA took out of the profile on the last save stays on the page until the next one
     if (prof.removedNote) profEl.appendChild(h("div", { class: "notice bad", id: "pf-removed", role: "alert", text: prof.removedNote }));
-    profEl.appendChild(h("div", { class: "pf-head" }, h("div", { class: "grow" }, h("h1", { style: "margin:0", text: att ? "Profile and verification" : "Your profile" }),
+    // Step 130 (Stacey's mock-up, 2026-12-14): "Edit profile" with one status banner and its checklist (switch profile_header)
+    var newHead = !att && !!(me.switches || {}).profile_header;
+    if (newHead) profEl.appendChild(profileHeader(r.state));
+    if (!newHead) profEl.appendChild(h("div", { class: "pf-head" }, h("div", { class: "grow" }, h("h1", { style: "margin:0", text: att ? "Profile and verification" : "Your profile" }),
       h("p", { class: "muted", style: "margin:2px 0 0", text: att ? "This is your Attorney profile. It is used for verification, agreements and Dela AI's own work. Save each section as you go." : "Edit what attorneys see. Save each section as you go." })),
       att ? null : h("button", { class: "ghost", type: "button", id: "prof-live", onclick: openLiveProfile }, icon("eye"), " Preview profile")));
     // The readiness line: one state for each of the three parts, and the full list one click away
@@ -5517,7 +5700,7 @@
     var states = [partDone("profile") ? "Profile details complete" : "Profile details incomplete",
       partDone("check") === null ? "" : st.verification === "verified" ? vWord + " passed" : st.verification === "pending" ? vWord + " in progress" : vWord + " not started",
       partDone("avail") === null ? "" : partDone("avail") ? "Availability confirmed" : "Availability unconfirmed"].filter(Boolean);
-    profEl.appendChild(h("div", { class: "pf-ready", id: "pf-ready" },
+    if (!newHead) profEl.appendChild(h("div", { class: "pf-ready", id: "pf-ready" },
       h("span", { class: "badge " + (ready ? "ready" : ""), text: att ? (ready ? "Ready to post and hire" : "Not ready to post and hire yet") : ready ? "Visible in Talent" : st.readiness === "restricted" ? "Paused" : "Not yet visible in Talent" }),
       h("span", { class: "pf-states", text: states.join(" · ") }),
       h("button", { class: "linkish", type: "button", id: "pf-reqs", onclick: function () { var c = profEl.querySelector("#ready-card"); if (c) { prof.reveal(c); var sb = c.querySelector("#ready-steps"); if (sb) sb.open = true; c.scrollIntoView({ behavior: "smooth", block: "start" }); var b = c.querySelector("button, summary"); if (b) b.focus({ preventScroll: true }); } } }, "View requirements")));
@@ -5637,6 +5820,15 @@
       var n = el;
       while (n && n !== profEl) { if (n.classList && n.classList.contains("pf-sec")) form.pfGo(n.getAttribute("data-sec"), false); if (n.classList && n.classList.contains("pf-panel")) pickTab(n.id.replace("pf-panel-", ""), false); n = n.parentNode; }
     };
+    // Step 128: a target inside folded boxes opens every box around it, and the cursor goes to the first control a person can see
+    prof.focusIn = function (el) {
+      var n = el;
+      while (n && n !== profEl) { if (n.tagName === "DETAILS") n.open = true; n = n.parentNode; }
+      var all = el.querySelectorAll("input, select, textarea, button, summary"), f = null;
+      for (var i = 0; i < all.length && !f; i++) { var c = all[i], hid = false, p = c.parentNode; while (p && p !== el) { if (p.tagName === "DETAILS" && !p.open && c.tagName !== "SUMMARY") hid = true; p = p.parentNode; } if (!hid && !c.disabled && c.type !== "hidden") f = c; }
+      if (f) f.focus({ preventScroll: true });
+      return f;
+    };
     pickTab(prof.tab, false);
     if (att || !pt || panels.reviews) profileReviewsCard(panels[att ? "match" : pt ? "reviews" : "public"]);
     // Step 15: Home links open the part of the profile they name
@@ -5644,8 +5836,135 @@
       var target = profEl.querySelector("#" + profileJump);
       profileJump = null;
       if (target) prof.reveal(target);
-      if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); var f = target.querySelector("input, select, textarea, button, summary"); if (f) f.focus({ preventScroll: true }); }, 60);
+      if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); prof.focusIn(target); }, 60);
     }
+  }
+
+  // Step 130 (Stacey's mock-up and handoff, 2026-12-14): the top of the freelancer Profile while editing. A breadcrumb,
+  // "Edit profile", "Preview profile" and "Help", then one banner: whether attorneys can find the member in Talent, the
+  // progress, one main button for the most useful next step, and the checklist folded inside it. Everything comes from
+  // the server's state (readinessSteps), never from the mock-up's example rows. The availability buttons only open the
+  // "Your availability" choices below; nothing here saves or confirms anything.
+  var PFB_SEC = { first_name: "pf-sec-basics", last_name: "pf-sec-basics", headline: "pf-sec-basics", linkedin: "pf-sec-work", categories: "prof-cats" };
+  // The box of each profile item (data-pf, set where the box is drawn), so "Edit: Headline" puts the cursor in Headline
+  var PFB_BOX = { capacity: "[data-pf='capacity_hours_week']", timezone: "#pf-tz" };
+  // A control the member can reach: drawn, not disabled, and not inside a folded <details> (only that one's own summary)
+  function pfbShown(x) {
+    if (!x || x.disabled || !x.getClientRects().length) return false;
+    for (var p = x.parentNode; p; p = p.parentNode) if (p.tagName === "DETAILS" && !p.open && !(x.tagName === "SUMMARY" && x.parentNode === p)) return false;
+    return true;
+  }
+  function pfbJump(id, key) {
+    var el = app.querySelector("#" + id) || app.querySelector("#sec-profile");
+    if (!el) return;
+    if (prof.reveal) prof.reveal(el);
+    if (el.tagName === "DETAILS") el.open = true;
+    var pick = function (root, sel) { return Array.prototype.filter.call(root.matches(sel) ? [root] : root.querySelectorAll(sel), pfbShown)[0]; };
+    var BOXES = "input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea";
+    // The item's own box first: a typed box or tick box, the first tool group for tech tools, the first service or "Add a service"
+    var own = key ? el.querySelector(PFB_BOX[key] || "[data-pf='" + key + "']") : null;
+    // A box folded away inside the section (step 128's "Tech tools" box) opens first, so the cursor can reach the item
+    for (var up = own; up && up !== el; up = up.parentNode) if (up.tagName === "DETAILS") up.open = true;
+    var f = own ? pick(own, BOXES) || pick(own, "summary") || pick(own, "button:not(.help-q)") : null;
+    // Else the section's first box, so the field help "?" before it is not where the cursor lands.
+    // A search box loads its list when focused and redraws, so it is skipped; a section with no plain box gets its heading
+    var hd = el.querySelector(".pf-sec-h h2, [id^=pf-sec-h-]");
+    if (hd && el.classList.contains("pf-sec")) hd.setAttribute("tabindex", "-1");
+    if (!f) f = pick(el, BOXES) || (hd && el.classList.contains("pf-sec") ? hd : pick(el, "button, summary"));
+    if (f) f.focus({ preventScroll: true });
+    // The page scrolls to the box itself, so the cursor can be seen even when the box sits low in a long section
+    var to = f && f !== hd ? f : el;
+    to.scrollIntoView({ behavior: "smooth", block: to === el ? "start" : "center" });
+  }
+  function profileHeader(st) {
+    var wrap = h("div", { class: "pfb-head", id: "pf-hdr" });
+    var crumbs = h("nav", { class: "pfb-crumbs", "aria-label": "Breadcrumb" },
+      h("button", { class: "linkish", type: "button", id: "pfb-account", onclick: function () { goTab("ai"); } }, "Account"),
+      h("span", { "aria-hidden": "true", text: " / " }), h("span", { "aria-current": "page", text: "Profile" }));
+    var btns = h("div", { class: "pfb-btns" }, h("button", { class: "ghost", type: "button", id: "prof-live", onclick: openLiveProfile }, icon("eye"), " Preview profile"),
+      helpOn() ? h("a", { class: "pfb-help", id: "pfb-help", href: location.pathname + "?tab=help&article=profile-status-banner", target: "_blank", rel: "noopener", title: "Opens the guide to this page in a new tab" }, icon("help"), " Help") : null);
+    wrap.appendChild(crumbs);
+    wrap.appendChild(h("div", { class: "pfb-top" }, h("div", { class: "grow" }, h("h1", { id: "pfb-title", text: "Edit profile" }),
+      h("p", { class: "muted", id: "pfb-who", text: "Your freelancer profile. Save each section as you go." })), btns));
+    var ban = h("section", { class: "pfb", id: "pf-banner", "aria-labelledby": "pfb-h" });
+    wrap.appendChild(ban);
+    // No state from the server: say so and offer Retry. Never a guessed visibility or a false zero.
+    if (!st || !st.readiness) {
+      ban.setAttribute("data-state", "checking");
+      ban.className = "pfb pfb-checking";
+      var sayEl = h("p", { id: "pfb-say", role: "status", text: "We could not check your status." });
+      ban.appendChild(h("div", { class: "pfb-main" }, h("span", { class: "pfb-ic" }, icon("alert")),
+        h("div", { class: "pfb-txt" }, h("h2", { id: "pfb-h", text: "Checking status" }), sayEl),
+        h("button", { class: "blue pfb-go", type: "button", id: "pfb-go", onclick: function (e) {
+          var btn = e.currentTarget; btn.disabled = true;
+          loadProfile(function () { btn.disabled = false; sayEl.textContent = "We could not check your status. Try again in a minute."; });
+        } }, "Retry")));
+      return wrap;
+    }
+    var steps = readinessSteps(st), done = steps.filter(function (s) { return s.done; }).length, total = steps.length;
+    steps.forEach(function (s) { if (s.group === "profile") s.jump = PFB_SEC[s.key] || s.jump; else s.key = s.group; });
+    var ver = st.verification, li = prof.data.linkedin || {};
+    var profLeft = steps.filter(function (s) { return s.group === "profile" && !s.done; });
+    var checkStep = steps.filter(function (s) { return s.group === "check"; })[0], availStep = steps.filter(function (s) { return s.group === "avail"; })[0];
+    var fresh = !!st.availability_confirmed_at && (!st.availability_due_at || new Date(st.availability_due_at).getTime() > Date.now());
+    // One state, first match wins, so the main button is always something the member can do now
+    var k, title = "Hidden from Talent", say, go, goTo;
+    if (st.readiness === "restricted") { k = "paused"; title = "Matching paused"; say = (READY_WORDS.freelancer || {}).restricted; go = "Contact support"; }
+    else if (profLeft.length) { k = "incomplete"; say = "Finish your profile so attorneys can find you."; go = profLeft[0].key === "services" ? "Add services" : "Continue setup"; goTo = profLeft[0].jump; }
+    else if (checkStep && !checkStep.done && (ver === "rejected" || ver === "expired")) { k = "verify_fix"; say = ver === "expired" ? "Your LinkedIn check is out of date. Renew it." : li.reason ? "Your LinkedIn check needs a correction: " + li.reason : "Your LinkedIn check needs a correction."; go = "Review details"; goTo = "sec-verify"; }
+    else if (checkStep && !checkStep.done && ver !== "pending") { k = "verify_start"; say = "Ask the Lawfecta Team to check your LinkedIn profile."; go = "Start the LinkedIn check"; goTo = "sec-verify"; }
+    else if (availStep && st.availability === "unavailable") { k = "unavailable"; say = "You've chosen not to take new work."; go = "Update availability"; goTo = "sec-availability"; }
+    else if (availStep && !availStep.done) { k = "stale"; say = "Confirm you're taking new work." + (st.availability_confirmed_at ? " Last confirmed " + D.date(st.availability_confirmed_at) + (st.availability_due_at && !fresh ? "; it ran out on " + D.date(st.availability_due_at) : "") + "." : ""); go = "Confirm availability"; goTo = "sec-availability"; }
+    else if (checkStep && !checkStep.done) { k = "pending"; say = "The Lawfecta Team is reviewing your information."; go = "View status"; goTo = "sec-verify"; }
+    else if (st.readiness === "match_ready") { k = "ready"; title = "Visible in Talent"; say = "Attorneys can find and invite you."; go = "Preview profile"; }
+    else { k = "pending"; say = (READY_WORDS.freelancer || {})[st.readiness] || "The Lawfecta Team is reviewing your information."; go = "View status"; goTo = "sec-verify"; }
+    ban.setAttribute("data-state", k);
+    ban.className = "pfb pfb-" + k;
+    var goBtn = h("button", { class: "blue pfb-go", type: "button", id: "pfb-go", onclick: function () {
+      if (k === "paused") { if (hcHere()) supportChat(); else goTab("help"); return; }
+      if (k === "ready") { openLiveProfile(); return; }
+      pfbJump(goTo, k === "incomplete" ? profLeft[0].key : null);
+    } }, go, k === "ready" || k === "paused" ? null : h("span", { "aria-hidden": "true", text: " →" }));
+    var pct = total ? Math.round(done * 100 / total) : 0, countText = done + " of " + total + " complete";
+    var listId = "pf-checklist";
+    var keep = null; try { keep = localStorage.getItem("dela_pf_check"); } catch (e) { keep = null; }
+    var seen = null; try { seen = localStorage.getItem("dela_pf_check_seen"); localStorage.setItem("dela_pf_check_seen", "1"); } catch (e) { seen = "1"; }
+    if (prof.checkOpen === undefined) prof.checkOpen = keep === "1" ? true : keep === "0" ? false : k !== "ready" && done < total && !seen;
+    var toggle = h("button", { class: "linkish pfb-toggle", type: "button", id: "pfb-toggle", "aria-controls": listId });
+    ban.appendChild(h("div", { class: "pfb-main" },
+      h("span", { class: "pfb-ic" }, icon(k === "ready" ? "eye" : k === "paused" ? "alert" : "eyeoff")),
+      h("div", { class: "pfb-txt" }, h("h2", { id: "pfb-h", text: title }), h("p", { id: "pfb-say", text: say }),
+        h("div", { class: "pfb-prog" },
+          h("div", { class: "bar pfb-bar", id: "pfb-bar", role: "progressbar", "aria-label": "Progress to match-ready", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done), "aria-valuetext": countText }, h("span", { style: "width:" + pct + "%" })),
+          h("span", { class: "pfb-count", id: "pfb-count", text: countText }), h("span", { class: "pfb-sep", "aria-hidden": "true" }), toggle)),
+      goBtn));
+    // The checklist: every step the account really has, what needs attention first
+    var list = h("div", { class: "pfb-list", id: listId });
+    var order = steps.filter(function (s) { return !s.done; }).concat(steps.filter(function (s) { return s.done; }));
+    var focusKey = { incomplete: profLeft.length ? profLeft[0].key : "", verify_fix: "check", verify_start: "check", pending: "check", unavailable: "avail", stale: "avail" }[k];
+    list.appendChild(h("ul", { class: "pfb-rows" }, order.map(function (s) {
+      var word = s.group === "profile" ? "Edit" : s.group === "avail" ? "Update availability" : ver === "pending" || ver === "verified" ? "View status" : ver === "rejected" || ver === "expired" ? "Review details" : "Start the LinkedIn check";
+      var attn = !s.done && s.key === focusKey;
+      return h("li", { class: "pfb-row" + (s.done ? " pfb-done" : " pfb-attn") + (attn ? " pfb-now" : ""), "data-group": s.group, "data-key": s.key },
+        h("span", { class: "pfb-mark", "aria-hidden": "true" }, s.done ? icon("check") : s.group === "avail" ? icon("clock") : icon("alert")),
+        h("span", { class: "grow" }, h("b", { text: s.label }), h("span", { class: "sr", text: s.done ? " Done" : " Needs attention" }),
+          !s.done && s.note ? h("span", { class: "small muted pfb-note", text: s.note }) : null),
+        h("button", { class: "linkish pfb-act", type: "button", "aria-label": word + ": " + s.label, onclick: function () { pfbJump(s.jump, s.group === "profile" ? s.key : null); } }, word, !s.done && s.group !== "profile" ? h("span", { "aria-hidden": "true", text: " →" }) : null));
+    })));
+    list.appendChild(h("details", { class: "pfb-how", id: "pfb-how" }, h("summary", null, icon("help"), h("span", { text: "How matching works" })),
+      h("p", { class: "small", text: "Attorneys find you in Talent, see you in gig matches and can invite you only while you are match-ready. That takes three things: every required profile item is filled, the Lawfecta Team's LinkedIn check has passed, and you confirmed " + (st.availability_days ? "in the last " + st.availability_days + " days " : "recently ") + "that you can take work. Changing your meeting hours never marks you as available for work. If any one lapses, you leave Talent until it is fixed. Work you already have is not affected." })));
+    ban.appendChild(list);
+    var paint = function () {
+      toggle.textContent = prof.checkOpen ? "Hide checklist " : "View checklist ";
+      toggle.appendChild(h("span", { "aria-hidden": "true", text: prof.checkOpen ? "⌃" : "⌄" }));
+      toggle.setAttribute("aria-expanded", prof.checkOpen ? "true" : "false");
+      list.hidden = !prof.checkOpen;
+      ban.classList.toggle("open", !!prof.checkOpen);
+    };
+    // Only the banner changes: typed work, the chosen section and the scroll stay as they are
+    toggle.addEventListener("click", function () { prof.checkOpen = !prof.checkOpen; try { localStorage.setItem("dela_pf_check", prof.checkOpen ? "1" : "0"); } catch (e) { /* no storage */ } paint(); });
+    paint();
+    return wrap;
   }
 
   // Step 20 (Stacey 2026-11-13): what "match-ready" means, said in three parts, with one progress bar toward it.
@@ -5655,7 +5974,7 @@
   function readinessSteps(st) {
     var req = prof.data.required || [], miss = st.missing || [], att = me.side === "attorney", labels = prof.data.labels || {};
     var all = miss.indexOf("everything") >= 0;
-    var steps = req.map(function (k) { return { group: "profile", label: (labels[k] || k).replace(" (or tick none)", ""), done: !all && miss.indexOf(k) < 0, jump: secFor(k) || "sec-profile", doWord: "Add it" }; });
+    var steps = req.map(function (k) { return { group: "profile", key: k, label: (labels[k] || k).replace(" (or tick none)", ""), done: !all && miss.indexOf(k) < 0, jump: secFor(k) || "sec-profile", doWord: "Add it" }; });
     var ver = st.verification;
     if (ver !== "not_required") steps.push({ group: "check", label: att ? "Bar license verified by the Lawfecta Team" : "LinkedIn check passed by the Lawfecta Team", done: ver === "verified", jump: "sec-verify",
       doWord: ver === "pending" ? "" : att ? "Start the license check" : "Start the LinkedIn check",
@@ -5671,7 +5990,11 @@
     var att = me.side === "attorney", steps = readinessSteps(st), done = steps.filter(function (s) { return s.done; }).length, total = steps.length;
     var pct = total ? Math.round(done * 100 / total) : 0, ready = st.readiness === "match_ready", paused = st.readiness === "restricted";
     var goal = att ? "Ready to post and hire" : "Match-ready";
-    var jump = function (id) { var el = app.querySelector("#" + id); if (!el) return; if (prof.reveal) prof.reveal(el); if (el.tagName === "DETAILS") el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); var f = el.querySelector("input, select, textarea, button"); if (f) f.focus({ preventScroll: true }); };
+    var jump = function (id) { var el = app.querySelector("#" + id); if (!el) return; if (prof.reveal) prof.reveal(el); if (el.tagName === "DETAILS") el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); if (prof.focusIn) prof.focusIn(el); else { var f = el.querySelector("input, select, textarea, button"); if (f) f.focus({ preventScroll: true }); } };
+    // Steps 128 and 130: with the folded boxes of "Categories & skills" or the new header, a freelancer's "Add it" uses the
+    // header's jump, which opens a folded box and puts the cursor in the item's own box; otherwise the jump is as before
+    var sw = me.switches || {};
+    var go = function (s) { if (!att && (sw.skills_layout || sw.profile_header)) pfbJump(s.jump, s.group === "profile" ? s.key : null); else jump(s.jump); };
     var card = h("div", { class: "card", id: "ready-card" },
       h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: goal + ": " + done + " of " + total + " steps done" }), h("span", { class: "badge " + (ready ? "ready" : "held"), text: stateBadge(st.readiness, st.verification) })),
       h("div", { class: "bar ready-bar", role: "progressbar", "aria-label": "Progress to " + goal.toLowerCase(), "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct), "aria-valuetext": done + " of " + total + " steps done" }, h("span", { style: "width:" + pct + "%" + (ready ? ";background:#21613d" : "") })),
@@ -5707,7 +6030,7 @@
       stepsBox.appendChild(h("ul", { class: "ready-list" }, list.map(function (s) {
         return h("li", { class: "check" + (s.done ? " done" : "") }, h("i", { "aria-hidden": "true", text: s.done ? "✓" : "" }),
           h("span", { class: "grow" }, h("span", { text: s.label }), h("span", { class: "sr", text: s.done ? " (done)" : " (not done yet)" }), s.note ? h("span", { class: "small muted", text: " " + s.note }) : null),
-          !s.done && s.doWord ? h("button", { class: "linkish small", type: "button", "aria-label": s.doWord + ": " + s.label, onclick: function () { jump(s.jump); } }, s.doWord) : null);
+          !s.done && s.doWord ? h("button", { class: "linkish small", type: "button", "aria-label": s.doWord + ": " + s.label, onclick: function () { go(s); } }, s.doWord) : null);
       })));
     });
     if (me.side === "attorney" && st.verification !== "verified") card.appendChild(h("p", { class: "small muted", style: "margin-top:8px", text: "You can use Ask Dela AI, documents, files and the recorder before you are verified. Posting work and hiring need a verified license." }));
@@ -5950,6 +6273,8 @@
     // Step 129 (Stacey 2026-12-14): "Profile documents" is the last item of the menu, under "Contact details"
     var pt = side !== "attorney" && !!(me.switches || {}).profile_tabs;
     if (!pt) SEC = SEC.map(function (s) { return s[0] === "services" ? ["services", "Services & skills", true] : s; });
+    // Step 128: with the services on their own tab and the categories in this section, its name says what it holds
+    if (pt && (me.switches || {}).skills_layout) SEC = SEC.map(function (s) { return s[0] === "services" ? ["services", "Categories & skills", true] : s; });
     if (pt && r.settings && r.settings.documents_on) SEC = SEC.concat([["docs", "Profile documents", false]]);
     var wrap = h("div", { class: "card pf-form" }), secs = {}, cur = null;
     SEC.forEach(function (s) {
@@ -6042,29 +6367,46 @@
     if (side === "attorney") card.appendChild(textIn("linkedin", "LinkedIn profile address", {}));
     card.appendChild(textIn("booking_link", "Booking link", { help: "A Calendly, TidyCal or similar link, if you use one.", hint: "A page where people book time with you, if you have one." }));
     sec(side === "attorney" ? "practice" : "services");
-    card.appendChild(h("h3", { text: side === "attorney" ? "Your practice" : "What you support" }));
-    var areas = h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" });
+    // Step 128: a freelancer's section reads in order: what you do (main category, specialties, tasks), then what you
+    // work with (practice areas, tech tools, task skills), each in its own box with its count
+    var flx = side === "freelancer" && !!(me.switches || {}).skills_layout;
+    if (flx) {
+      card.appendChild(h("p", { class: "small muted", id: "pf-skills-intro", text: "Attorneys find you by what you pick here. Start with your main category, then its specialties, then the tasks in each. Then add the practice areas, tools and skills you work with." }));
+      card.appendChild(h("h3", { class: "pf-group-h", text: "What you do" }));
+      card.appendChild(profileCats());
+      card.appendChild(h("h3", { class: "pf-group-h", text: "What you work with" }));
+    } else card.appendChild(h("h3", { text: side === "attorney" ? "Your practice" : "What you support" }));
+    var areaCls = function (on) { return flx ? "cat-pill" + (on ? " on" : "") : on ? "blue small" : "ghost small"; };
+    var areas = h("div", { class: flx ? "cat-pills" : "row", style: flx ? "" : "flex-wrap:wrap;gap:6px" });
     // Selected areas first, with a search box, folded until opened (step 8b Part C, R09)
     var allAreas = (r.practice_areas || []).slice().sort(function (x, y) { return (b.practice_areas.indexOf(y) >= 0) - (b.practice_areas.indexOf(x) >= 0); });
     var areaFind = h("input", { type: "search", "aria-label": "Find a practice area", placeholder: "Find a practice area", style: "width:100%;margin-bottom:6px" });
     areaFind.addEventListener("input", function () { var w = areaFind.value.trim().toLowerCase(); Array.prototype.forEach.call(areas.children, function (c) { c.hidden = !!w && c.textContent.toLowerCase().indexOf(w) < 0; }); });
     allAreas.forEach(function (a) {
       var on = b.practice_areas.indexOf(a) >= 0;
-      var chip = h("button", { class: on ? "blue small" : "ghost small", "aria-pressed": String(on) }, a);
+      var chip = h("button", { class: areaCls(on), type: "button", "aria-pressed": String(on) }, a);
       chip.addEventListener("click", function () {
         var i = prof.body.practice_areas.indexOf(a);
         if (i >= 0) prof.body.practice_areas.splice(i, 1); else if (prof.body.practice_areas.length < lim("practice_areas_max")) prof.body.practice_areas.push(a);
+        else { D.toast(app, "You can pick up to " + lim("practice_areas_max") + " practice areas. Remove one first.", true); return; }
         prof.dirty = true;
-        chip.className = i >= 0 ? "ghost small" : "blue small"; chip.setAttribute("aria-pressed", String(i < 0));
-        areaSum.textContent = "Practice areas (" + prof.body.practice_areas.length + " selected)" + (need("practice_areas") ? "" : ", optional");
+        chip.className = areaCls(i < 0); chip.setAttribute("aria-pressed", String(i < 0));
+        areaSum.textContent = flx ? prof.body.practice_areas.length + " picked" : "Practice areas (" + prof.body.practice_areas.length + " selected)" + (need("practice_areas") ? "" : ", optional");
       });
       areas.appendChild(chip);
     });
     var pmiss = (r.state || {}).missing || [];
-    var areaSum = h("summary", { style: "cursor:pointer;font-weight:700", text: "Practice areas (" + b.practice_areas.length + " selected)" + (need("practice_areas") ? "" : ", optional") });
-    card.appendChild(h("details", { id: "prof-areas", style: "margin:8px 0", open: pmiss.indexOf("practice_areas") >= 0 && !b.practice_areas.length },
+    var areaSum = flx ? h("span") : h("summary", { style: "cursor:pointer;font-weight:700", text: "Practice areas (" + b.practice_areas.length + " selected)" + (need("practice_areas") ? "" : ", optional") });
+    if (flx) {
+      var areaBox = foldBox("prof-areas", "Practice areas" + (need("practice_areas") ? "" : " (optional)"), { hint: "The areas of law of the firms you support.", state: function () {
+        var n = prof.body.practice_areas.length;
+        return { need: need("practice_areas") && !n, done: n > 0, count: n + " picked", sum: n ? shortList(prof.body.practice_areas) : need("practice_areas") ? "None picked yet" : "Optional" };
+      } });
+      areaBox.appendChild(areaFind); areaBox.appendChild(areas); card.appendChild(areaBox);
+    }
+    else card.appendChild(h("details", { id: "prof-areas", style: "margin:8px 0", open: pmiss.indexOf("practice_areas") >= 0 && !b.practice_areas.length },
       areaSum, b.practice_areas.length ? h("p", { class: "small muted", style: "margin:6px 0", text: "Selected: " + b.practice_areas.join(", ") }) : null, areaFind, areas));
-    if (side === "freelancer") card.appendChild(profileCats());
+    if (side === "freelancer" && !flx) card.appendChild(profileCatsOld());
     if (side === "attorney") card.appendChild(textIn("jurisdictions", "Where you are licensed or practice", { list: true, required: need("jurisdictions"), placeholder: "TX, Western District of Texas", hint: "Separate them with commas." }));
     // The biography (summary, experience, education) is folded until opened, unless something needed is missing there
     var bioOpen = ["summary", "experience", "education"].some(function (k) { return pmiss.indexOf(k) >= 0; });
@@ -6076,10 +6418,22 @@
     sec(side === "attorney" ? "practice" : "services");
     var none = h("input", { type: "checkbox", checked: !!b.software_none });
     none.addEventListener("change", function () { prof.body.software_none = none.checked; prof.dirty = true; });
-    card.appendChild(toolsPicker(r.tech_tools || [], need("software"), r.tech_groups));
-    card.appendChild(h("label", { style: "font-weight:400;display:flex;gap:8px" }, none, h("span", { text: "I do not use specific legal tech tools" })));
+    var toolsEl = toolsPicker(r.tech_tools || [], need("software"), r.tech_groups);
+    var noneRow = h("label", { style: "font-weight:400;display:flex;gap:8px" }, none, h("span", { text: "I do not use specific legal tech tools" }));
+    if (flx) {
+      var toolBox = foldBox("pf-tools", "Tech tools" + (need("software") ? "" : " (optional)"), { state: function () {
+        var n = prof.body.software.length, no = !!prof.body.software_none;
+        return { need: need("software") && !n && !no, done: n > 0 || no, count: n ? n + " chosen" : "", sum: no && !n ? "You do not use specific legal tech tools" : n ? shortList(prof.body.software) : need("software") ? "None chosen yet" : "Optional" };
+      } });
+      toolBox.appendChild(toolsEl); toolBox.appendChild(noneRow); card.appendChild(toolBox);
+    }
+    else { card.appendChild(toolsEl); card.appendChild(noneRow); }
     if (side === "freelancer") {
-      card.appendChild(textIn("skills", "Task skills", { list: true, help: "The tasks you do well, separated by commas.", placeholder: "E-filing, discovery requests, client intake", hint: "Separate them with commas." }));
+      var skillsEl = textIn("skills", "Task skills", { list: true, help: "The tasks you do well, separated by commas.", placeholder: "E-filing, discovery requests, client intake", hint: flx ? "Anything your picks above do not cover. Separate them with commas." : "Separate them with commas." });
+      if (flx) {
+        var skillBox = foldBox("pf-skills", "Task skills (optional)", { state: function () { var n = (prof.body.skills || []).length; return { done: n > 0, count: n ? n + " added" : "", sum: n ? shortList(prof.body.skills) : "Optional" }; } });
+        skillBox.appendChild(skillsEl); card.appendChild(skillBox);
+      } else card.appendChild(skillsEl);
       // Step 129: the services with prices have their own "Services" tab (drawProfile puts wrap.pfSvc there)
       if (pt) wrap.pfSvc = servicesEditor(need("services")); else card.appendChild(servicesEditor(need("services")));
       sec("work");
@@ -6091,7 +6445,7 @@
       card.appendChild(textIn("capacity_hours_week", "Hours a week you can take on", { type: "number", required: need("capacity"), help: "About how many hours of new work you can take each week. Dela AI uses it for matching." }));
       card.appendChild(textIn("states_excluded", "States you will not work for", { list: true, help: "Two-letter states where you will not take work, for example because of licensing rules. Leave empty if none.", hint: "Leave empty if none. Separate them with commas." }));
       if (need("linkedin")) card.appendChild(textIn("linkedin", "LinkedIn profile address", { required: true, placeholder: "linkedin.com/in/your-name" }));
-      var ack = h("input", { type: "checkbox", checked: !!b.acknowledged });
+      var ack = h("input", { type: "checkbox", checked: !!b.acknowledged, "data-pf": "acknowledged" });
       ack.addEventListener("change", function () { prof.body.acknowledged = ack.checked; prof.dirty = true; });
       card.appendChild(h("label", { style: "font-weight:400;display:flex;gap:8px;margin-top:10px" }, ack, h("span", { text: "I agree to keep attorneys' work confidential, to work only on funded milestones through Lawfecta, and not to take Lawfecta clients off the platform." })));
     }
@@ -6168,7 +6522,7 @@
   // Grouped by kind of tool, each group opens and closes; a group with picked tools starts open (Stacey 2026-11-05)
   function toolsPicker(known, required, groups) {
     groups = groups && groups.length ? groups : [{ name: "Tools", tools: known }];
-    var box = h("div", { class: "tool-groups" });
+    var box = h("div", { class: "tool-groups", "data-pf": "software" });
     groups.forEach(function (g) {
       var count = h("span", { class: "small muted" });
       function recount() { var n = g.tools.filter(function (t) { return prof.body.software.indexOf(t) >= 0; }).length; count.textContent = n ? n + " chosen" : ""; }
@@ -6201,7 +6555,7 @@
   }
 
   function servicesEditor(required) {
-    var box = h("div", null, h("h3", { text: "Services" + (required ? "" : " (optional)") }), h("p", { class: "small muted", text: "What you do, for whom, and your usual price. Prices are a guide; each job is agreed in its proposal." }));
+    var box = h("div", { "data-pf": "services" }, h("h3", { text: "Services" + (required ? "" : " (optional)") }), h("p", { class: "small muted", text: "What you do, for whom, and your usual price. Prices are a guide; each job is agreed in its proposal." }));
     var listEl = h("div");
     function drawList() {
       D.clear(listEl);
