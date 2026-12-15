@@ -7,10 +7,10 @@ Categories and sections are named exactly as the help articles in this project n
 
 ## 1. What was released
 - Feature: the freelancer Profile's "Services & skills" section, now in order: main category, then specialties, then tasks, with every box folded and marked
-- Version: step 128 (the commit is in the release record in the admin area, Release Control)
+- Version: steps 128 and 130, released together as one version (release commit 836dfe09b3dd87cbbe76018a3001cc2f68bec57b, release record 42, "steps-128-130")
 - Where: Live (www.lawfecta.co), shown to the Lawfecta Team first. Members see it once Stacey sets the switch to "everyone".
 - For: freelancers (and agency owners, in their Freelancer workspace)
-- Switch: skills_layout, set to "staff" (the Lawfecta Team only). The help article shows only while the switch is on for the reader.
+- Switch: skills_layout, set to "Access list" (the Lawfecta Team and Lawfecta's test accounts only). The help article shows only while the switch is on for the reader.
 - In short: Freelancers choose one main category, then the specialties in it, then the tasks in each specialty, all as pill buttons in numbered boxes. Every box starts folded; a red "!" marks a box that needs something done and a green "✓" marks a box that is done. Freelancers can change the main category they picked at sign-up, and their directory listing shows their main category.
 - Page: Profile, https://www.lawfecta.co/dela?tab=profile (Freelancer workspace), the "Profile sections" line "Services & skills" ("Categories & skills" when the Profile page has a "Services" tab)
 
@@ -28,7 +28,7 @@ Categories and sections are named exactly as the help articles in this project n
 - Section: Dela AI: Profile and matching
 - Place in the order: in the outside knowledge base, right after "Become match-ready" in this section. In Dela AI's Help Center it sits after "Services and prices that win work".
 - For: freelancers
-- Shows only when: the switch skills_layout is on for the reader. While it is "staff", keep this article hidden or unpublished in the outside knowledge base, and publish it when Stacey sets the switch to "everyone".
+- Shows only when: the switch skills_layout is on for the reader. While it is not on "Everyone", keep this article hidden or unpublished in the outside knowledge base, and publish it when Stacey sets the switch to "everyone".
 - File in this project: docs/help/articles/freelancer/choose-your-categories.md (https://github.com/SliceOfThanks/lawfecta/blob/claude/sleepy-mayer-rfbgji/docs/help/articles/freelancer/choose-your-categories.md)
 - Summary line: Pick your main category, then the specialties you work in, then the tasks in each. Attorneys find you in Talent by these picks, and your directory listing shows your main category.
 - The number in "Use it to full capacity" comes from the setting profile.categories_max (25 today). Dela AI's Help Center fills it in; in the outside copy write 25.
@@ -117,7 +117,7 @@ None in this version. Pictures for "Choose your main category, specialties and t
 How to add them in HelpCrunch: follow exports/helpcrunch/HOW-TO-IMPORT.md.
 
 ## 8. Consistency check
-- [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (step 128's own change is the one new article).
+- [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (3b87c3db, step 126d): two new files, docs/help/articles/freelancer/choose-your-categories.md (this one) and docs/help/articles/freelancer/profile-status-banner.md (step 130, in its own hand-off, docs/handoff/release-step130-profile-header.md); no article revised, removed or moved; no picture changed.
 - [x] Every button and box name matches the screen (checked against app/dela-app.js and a rendered screen).
 - [x] Every number comes from settings (profile.categories_max) and matches config/decisions.json.
 - [x] Every category and section name matches this project (tools/helpcrunch_export.py).

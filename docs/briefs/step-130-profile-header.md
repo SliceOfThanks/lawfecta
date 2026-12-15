@@ -36,7 +36,7 @@ Members open the page and do not know if they are visible or what to fix; the ol
 New: "Your Profile status banner" (docs/help/articles/freelancer/profile-status-banner.md), freelancers, every plan, switch profile_header, screen profile. The article "Become match-ready" step 1 names the old badge; its new wording is in the release hand-off, for the day the switch goes to Everyone.
 
 ## Settings and switches it uses
-- Switch profile_header (migration 0520), off by default; released to the Lawfecta Team only (state "staff", not the access list, which also holds about 50 member accounts) for admin testing; Everyone after Stacey's check.
+- Switch profile_header (migration 0520), off by default; released to the Lawfecta Team and the test accounts for admin testing (state "list"; Stacey at release, 2026-12-15: "Yes just for the test accounts"; the access list holds only test accounts: its 53 people are the ones dela_test_member counts, so the earlier note that it holds about 50 member accounts was wrong); Everyone after Stacey's check.
 - profile.availability_reconfirm_days (read through the profile's state, st.availability_days) in "How matching works".
 - No price, fee or limit.
 
