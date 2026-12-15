@@ -65,11 +65,12 @@ What is new:
 
 Things to know:
 - You can pick up to 25 specialties and tasks in all (specialties and tasks count together). At the limit, the page says "You can pick up to 25 specialties and tasks. Remove one first." and adds nothing. You can pick up to 15 practice areas.
+- One change reaches every freelancer now, with or without the new layout: when you already have 15 practice areas and click another one, the page says "You can pick up to 15 practice areas. Remove one first." Before, the button looked picked, but the area was not saved.
 - You have one main category. Picks you made before this change that sit under another category stay in "Your picks", shown with their full path, and "Your picks" shows a red "!" until you remove them or switch your main category.
 - The search only looks inside your main category. To pick from another category, switch your main category first.
 - Attorneys' Profile pages did not change.
 
-Help Center: Choose your main category, specialties and tasks (https://www.lawfecta.co/dela?tab=help)
+Help Center: "Choose your main category, specialties and tasks" (https://www.lawfecta.co/dela?tab=help&article=choose-your-categories)
 ## 2026-12-14 · Version step 126d · Fix: swimlane charts now show for Lawfecta's test accounts from the moment they sign in
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now.
