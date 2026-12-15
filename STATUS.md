@@ -108,7 +108,8 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Not proven by a test: lines 122d-1 to 122d-4 in docs/PILOT_CHECKS.md.
 
 
-## Step 112b fix, 2026-12-14: the "Add a promotion" help article on the site (migration 0630)
+## Step 112b fix, 2026-12-14: the "Add a promotion" help article on the site (migration 0630). BUILT AND TESTED on top of the live 836dfe09 (steps 128 and 130), WAITING FOR STACEY'S GO (Stacey 2026-12-14: "ask me for the go")
+- Release plan: apply 0630 checked by hash, then pull, release and seal the code. No api change, no switch change. Step 126c (55c643c9) is not in it: tools check, 0 of its lines left. Step 129's held 0545 stays held.
 - Stacey's ChatGPT check of step 112b: 19 of 20 passed. Step 15 failed: the Help Center article still described the website flow. Cause: 0291 changed the article after creating it, so 0396 and 0525 (which only replace an article that still has its first text) skipped it on the site. 0630 replaces it where it still has the old website wording and the Team has not edited it. Test supabase/tests/help_add_a_promotion_fix_test.sql. 0630 writes the 0525 text (the "Profile sections" steps members see while profile_tabs is on "staff"); step 129's held tab text (0545, wave 70) matches the 0525 text, so it still applies when profile_tabs opens. Released on top of step 129's live 1cd34495.
 - Other notes from the report, no change needed: the test accounts show "Test account (hidden)" as their plan label; phone and email are shown as "[removed]"; the website's own member area counts removed promotions.
 
