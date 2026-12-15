@@ -321,6 +321,30 @@ Deno.test("switch on: Move into a playbook never copies sensitive data (review f
   await pool.query("update library_headings set removed_at = now() where id = $1", [h.id]);
 });
 
+Deno.test("Fix (AI review issue 116): when the read of the document fails, Move into a playbook stops and copies nothing", async () => {
+  const ssn = "321-54-9876";
+  const pjf = await doc("playbook", "A caller in a hurry", { principles: ["Slow down and listen"], hard_limits: ["Never read out the SSN " + ssn] });
+  const h = (await call("POST", "/library/headings", own.token, { org_id: org, title: "Hurried calls", request_id: "pc-hf-" + RUN })).body;
+  assertEquals(h.ok, true, JSON.stringify(h));
+  // The database answers everything else; only the read of the document fails (a brief database hiccup)
+  const failing: Deps = { ...deps, rpc: (fn, args) => fn === "dela_pb_get" ? Promise.reject(new Error("connection reset by peer")) : deps.rpc(fn, args) };
+  const res = await handle(new Request("http://localhost/functions/v1/api/library/headings/guidance-from", {
+    method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": ed.token, "content-type": "application/json" },
+    body: JSON.stringify({ org_id: org, heading_id: h.id, playbook_id: pjf, request_id: "gff-" + RUN }),
+  }), failing);
+  const r = JSON.parse(await res.text());
+  assertEquals([res.status, r.error], [500, "server_error"], "the plain try again answer: " + JSON.stringify(r));
+  const g = await one("select guidance, guidance_from from library_headings where id = $1", [h.id]);
+  assert(Object.values(g.guidance ?? {}).every((x) => x === ""), "nothing copied: " + JSON.stringify(g.guidance));
+  assertEquals(g.guidance_from, [], "no move recorded");
+  // Clicking again once the database answers moves it, cleaned, with the same request id
+  const again = (await call("POST", "/library/headings/guidance-from", ed.token, { org_id: org, heading_id: h.id, playbook_id: pjf, request_id: "gff-" + RUN })).body;
+  assertEquals([again.ok, again.changed], [true, true], JSON.stringify(again));
+  const g2 = (await one("select guidance from library_headings where id = $1", [h.id])).guidance;
+  assert(!JSON.stringify(g2).includes(ssn) && g2.principles === "- Slow down and listen", JSON.stringify(g2));
+  await pool.query("update library_headings set removed_at = now() where id = $1", [h.id]);
+});
+
 Deno.test("switch on: the Playbook type is not offered for new documents", async () => {
   const st = (await call("GET", "/documents/starters", own.token)).body;
   assert(!("playbook" in st.types) && !st.starters.some((x: any) => x.type === "playbook") && "sop" in st.types, "starters without the Playbook type");
@@ -471,6 +495,40 @@ Deno.test("switch on: the gig draft's charge is the setting as it is: 0 is free,
   } finally {
     await pool.query("delete from settings where key = 'ai.credits.chat'");
     await pool.query("insert into settings select * from json_populate_record(null::settings, $1)", [row.r]);
+  }
+});
+
+// AI review issue 116 (Tests 3): the charge rule is outside the switch, so it reaches every member. This proves the
+// switch-off path that members use today: 1 charges one action, 0 is free, missing or not a number refuses.
+Deno.test("switch off: the gig draft's charge is the setting as it is for every member: 1 is one action, 0 is free, missing or not a number refuses", async () => {
+  const row = await one("select row_to_json(s) r from settings s where key = 'ai.credits.chat'");
+  const was = (await one("select state from feature_switches where key = 'playbook_container'")).state;
+  gigMode = "ok";
+  try {
+    await setSwitch("playbook_container", "off");
+    await pool.query("update settings set value = '1' where key = 'ai.credits.chat'");
+    const c0 = await credits(own);
+    const paid = await draft(own, "gd-off-one");
+    assertEquals([paid.ok, paid.source], [true, "ai"], JSON.stringify(paid).slice(0, 300));
+    assertEquals(paid.milestones_from_checklist, undefined, "no milestones from a checklist with the switch off");
+    assertEquals(await credits(own) - c0, 1, "1 means one Dela AI action");
+    await pool.query("update settings set value = '0' where key = 'ai.credits.chat'");
+    const free = await draft(own, "gd-off-free");
+    assertEquals([free.ok, free.source], [true, "ai"], JSON.stringify(free).slice(0, 300));
+    assertEquals(await credits(own) - c0, 1, "0 means the draft is free");
+    for (const bad of ["missing", "not a number"]) {
+      await pool.query("delete from settings where key = 'ai.credits.chat'");
+      if (bad === "not a number") await pool.query(`insert into settings select * from json_populate_record(null::settings, $1)`, [{ ...row.r, value: "one" }]);
+      const n0 = gigCalls(), req = "gd-off-cost-" + bad.replace(/ /g, "");
+      const r = await draft(own, req);
+      assertEquals([r.ok, r.reason, r.setting], [false, "settings_missing", "ai.credits.chat"], bad + ": " + JSON.stringify(r));
+      assertEquals(gigCalls(), n0, "no Dela AI call (" + bad + ")");
+      assertEquals((await one("select count(*)::int n from gigs where request_id = $1", [req + "-" + RUN])).n, 0, "no gig made (" + bad + ")");
+    }
+  } finally {
+    await pool.query("delete from settings where key = 'ai.credits.chat'");
+    await pool.query("insert into settings select * from json_populate_record(null::settings, $1)", [row.r]);
+    await setSwitch("playbook_container", was);
   }
 });
 

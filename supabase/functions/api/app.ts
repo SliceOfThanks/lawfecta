@@ -1640,14 +1640,18 @@ async function libraryGuidanceFrom(ctx: Ctx) {
   const org = uuid(ctx.body.org_id) ?? await rpc<string | null>(ctx, "dela_pb_org", { p_id: playbook }).catch(() => null);
   if (!org) return json(ctx, { ok: false, reason: "not_found" });
   // The copied text gets the sensitive data rule of "How we handle it" (AI review of step 131: an older document may
-  // hold some). The document is read as this member may read it; when its text holds sensitive data, the database
-  // copies the cleaned text instead of the stored one, for that version only (stale when it changed in between), so
-  // the sensitive data is never saved in the playbook. The document itself is not changed.
-  const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: playbook }).catch(() => null);
-  const clean = cur?.ok && cur.body && typeof cur.body === "object" ? scrubDeep(cur.body, scrubSensitive) : null;
+  // hold some). The document is read as this member may read it, and the database copies exactly the text read and
+  // checked here, for that version only (stale when it changed in between), so sensitive data is never saved in the
+  // playbook. The document itself is not changed.
+  // Fix (AI review issue 116): a failed read stops the move with the plain "try again" answer (server_error). It no
+  // longer lets the database fall back to the stored text, which nothing here had checked.
+  const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: playbook });
+  if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason || "not_found" });
+  if (!cur.playbook || !Number.isInteger(cur.playbook.version)) throw new HttpError(500, "server_error");
+  const clean = scrubDeep(cur.body && typeof cur.body === "object" ? cur.body : {}, scrubSensitive);
   const r = await rpc<Record<string, any>>(ctx, "dela_lib_heading_guidance_from", { p_person: s.person_id, p_side: s.side, p_org: org, p_heading: heading, p_playbook: playbook, p_request_id: requestId,
-    ...(clean?.removed ? { p_body: clean.value, p_version: cur!.playbook.version } : {}) });
-  return json(ctx, r?.ok && r.changed && clean?.removed ? { ...r, notices: [GUIDANCE_SENSITIVE_NOTE] } : r);
+    p_body: clean.value, p_version: cur.playbook.version });
+  return json(ctx, r?.ok && r.changed && clean.removed ? { ...r, notices: [GUIDANCE_SENSITIVE_NOTE] } : r);
 }
 
 // Make a heading (no id) or rename it. request_id makes a double click save once; expected guards a rename.
