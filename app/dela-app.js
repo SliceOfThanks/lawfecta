@@ -9888,7 +9888,7 @@
     if (!ar.gf || ar.gf.doc !== P.id) ar.gf = { doc: P.id, pick: "", making: false, done: null, kept: false, err: null, busy: false, req: newId() };
     var gf = ar.gf, heads = pcHeads();
     if (gf.pick && !pcHead(gf.pick)) gf.pick = "";
-    var key = JSON.stringify([gf.pick, gf.making, gf.done, gf.kept, gf.err, gf.busy, P.status, heads.map(function (x) { return x.id + ":" + x.title; })]);
+    var key = JSON.stringify([gf.pick, gf.making, gf.done, gf.kept, gf.err, gf.busy, gf.note || null, P.status, heads.map(function (x) { return x.id + ":" + x.title; })]);
     if (old && old.getAttribute("data-key") === key) return;
     var card = h("section", { class: "card lib2 lib2-gfcard", id: "pc-move", "data-key": key, "aria-labelledby": "pc-move-h" });
     var say = h("p", { class: "lib2-sr", id: "pc-move-say", role: "status", "aria-live": "polite" });
@@ -9923,9 +9923,10 @@
       card.appendChild(h("p", { class: "lib2-meta", text: "Its sections are added to the playbook's \"How we handle it\", after anything already written there. Nothing there is replaced." }));
       var pick = h("select", { id: "pc-move-pick", class: "lib2-sel", "aria-describedby": gf.err ? "pc-move-err" : null }, h("option", { value: "", text: heads.length ? "Choose a playbook" : "No playbook yet", selected: !gf.pick }),
         heads.map(function (x) { return h("option", { value: x.id, selected: x.id === gf.pick, text: x.title }); }));
-      pick.addEventListener("change", function () { gf.pick = pick.value; gf.err = null; gf.req = newId(); });
+      pick.addEventListener("change", function () { var had = !!gf.note; gf.pick = pick.value; gf.err = null; gf.note = null; gf.req = newId(); if (had) repaint("#pc-move-pick"); });
       card.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "pc-move-pick", text: "Playbook" }), h("div", { class: "lib2-hbtns" }, pick,
         h("button", { type: "button", class: "lib2-btn", id: "pc-move-new", "aria-expanded": String(!!gf.making), onclick: function () { gf.making = !gf.making; gf.err = null; repaint(gf.making ? "#pc-move-name" : "#pc-move-new"); } }, "Create a playbook"))));
+      if (gf.note) card.appendChild(h("p", { class: "lib2-meta", id: "pc-move-note", text: gf.note }));
       if (gf.making) {
         var name = h("input", { type: "text", id: "pc-move-name", class: "lib2-in", maxlength: "80", autocomplete: "off", value: P.title });
         var make = function () {
@@ -9938,12 +9939,15 @@
             gf.busy = false;
             if (r && Array.isArray(r.headings) && lib.data && lib.data.list) lib.data.list.headings = r.headings;
             if (!r || !r.ok) { gf.err = pcWhy(r); repaint("#pc-move-name"); return; }
-            gf.mreq = null; gf.making = false; gf.err = null; gf.pick = r.id || ""; gf.req = newId();
-            repaint("#pc-move-pick", "Playbook \"" + t + "\" created and chosen.");
+            // Fix (AI review issue 116): the name as saved (the server takes out sensitive data), and its notice when it did
+            gf.mreq = null; gf.making = false; gf.err = null; gf.pick = r.id || ""; gf.req = newId(); gf.note = (r.notices || []).join(" ") || null;
+            repaint("#pc-move-pick", "Playbook \"" + ((r.heading && r.heading.title) || t) + "\" created and chosen." + (gf.note ? " " + gf.note : ""));
           }).catch(function (e) { gf.busy = false; gf.err = pcWhy(e && e.message); repaint("#pc-move-name"); });
         };
         name.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); make(); } });
-        card.appendChild(h("div", { class: "lib2-hpanel", id: "pc-move-make" }, h("label", { for: "pc-move-name", class: "lib2-k", text: "Name of the new playbook" }), name,
+        // Fix (AI review issue 116): the sensitive data notice where people type the name, as in the other playbook name boxes
+        var mn = notice(); mn.id = "pc-move-notice";
+        card.appendChild(h("div", { class: "lib2-hpanel", id: "pc-move-make" }, h("label", { for: "pc-move-name", class: "lib2-k", text: "Name of the new playbook" }), name, mn,
           h("div", { class: "lib2-hbtns" }, h("button", { type: "button", class: "lib2-primary", id: "pc-move-create", onclick: make }, "Create playbook"),
             h("button", { type: "button", class: "lib2-btn", id: "pc-move-cancel", onclick: function () { gf.making = false; gf.err = null; repaint("#pc-move-new"); } }, "Cancel"))));
       }

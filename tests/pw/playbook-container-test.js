@@ -591,7 +591,24 @@ const BODY = {
     ok(t.includes("This type is no longer used for new documents. Move its guidance into a playbook.") && t.includes("Create a playbook"), "the card: \"This type is no longer used for new documents...\" with a playbook picker and \"Create a playbook\"");
     await btn(p, "Move into a playbook").click();
     ok(await soon(async () => (await inner(p, "#pc-move-err")).includes("Choose a playbook first")), "nothing chosen: \"Choose a playbook first\"");
+    // Fix (AI review issue 116): "Create a playbook" shows the sensitive data notice at its name box, and after
+    // "Create playbook" the name as saved (sensitive data taken out) with the server's notice
+    await btn(p, "Create a playbook").click();
+    await waitSel(p, "#pc-move-name", 15000);
+    ok((await inner(p, "#pc-move-notice")).startsWith("Never enter sensitive data:"), "\"Name of the new playbook\" has the sensitive data notice");
+    if (!STUB) {
+      await $(p, "#pc-move-name").fill("Calls about SSN 123-45-6789");
+      await btn(p, "Create playbook").click();
+      ok(await soon(async () => await count(p, "#pc-move-note") === 1), "after \"Create playbook\", a line under \"Playbook\"");
+      ok((await inner(p, "#pc-move-note")).startsWith("Dela AI removed sensitive data"), "the line is the server's notice: " + await inner(p, "#pc-move-note"));
+      const chosen = await $(p, "#pc-move-pick").evaluate((el) => el.options[el.selectedIndex].text);
+      ok(chosen.includes("[removed: Social Security number]") && !chosen.includes("123-45-6789"), "the new playbook is chosen under its saved name: " + chosen);
+      const heard = () => $(p, "#pc-move-say").evaluate((el) => el.textContent);
+      ok(await soon(async () => { const x = await heard(); return x.includes("created and chosen") && x.includes("Dela AI removed sensitive data") && !x.includes("123-45-6789"); }),
+        "what a screen reader hears names the saved name, without the number: " + await heard());
+    }
     await $(p, "#pc-move-pick").selectOption(h1);
+    ok(await soon(async () => await count(p, "#pc-move-note") === 0), "choosing another playbook takes the line away");
     await btn(p, "Move into a playbook").click();
     await waitSel(p, "#pc-move-done", 15000);
     ok((await inner(p, "#pc-move-done")) === "Added to \"Client intake\" under \"How we handle it\".", "\"Added to \"Client intake\" under \"How we handle it\".\"");
