@@ -24,8 +24,8 @@ Marks next to an item show how it stands:
 - **Fill from my Lawfecta listing**, at the top right. It fills only empty boxes, and nothing is saved until you save.
 - Your photo, with your name and "Freelancer" beside it, and the photo buttons: **Change photo** (or **Upload a photo** when you have no photo yet) and **Use the default picture**. Under them, **Or choose a ready-made picture** opens a set of pictures to choose from. With no photo yet, the pictures are already open, under "Add a photo: upload one, or choose a ready-made picture".
 - **First name** and **Last name**, side by side.
+- The notice that your profile is public, just above **Headline**.
 - **Headline** and **Summary** together, each with **✦ Write with Dela AI**.
-- The notice that your profile is public.
 - The **Draft with Dela AI** box, headed "Let Dela AI draft your headline, summary and services".
 
 Where things are now:

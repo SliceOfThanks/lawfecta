@@ -781,17 +781,22 @@
   // ---------- Step 15: Home in the compact workspace ----------
   // One profile box (what is missing, and what still stands between the member and invitations), what needs attention,
   // work, and Ask DELA as one line. Every number comes from me.home (dela_home_counts); nothing is estimated.
-  var profileJump = null;
+  var profileJump = null, profileJumpKey = null;
   var SECTION_FOR = { practice_areas: "prof-areas", summary: "pf-sec-summary", experience: "pf-sec-experience", education: "pf-sec-experience", services: "pf-sec-services", software: "pf-sec-services", timezone: "pf-sec-work", capacity: "pf-sec-work", acknowledged: "pf-sec-work", city: "pf-sec-contact", state: "pf-sec-contact", phone: "pf-sec-contact", website: "pf-sec-contact", jurisdictions: "pf-sec-practice" };
+  // Step 130c: the one Profile menu (switch profile_menu) is drawn only with the new header (switch profile_header) on.
+  // The header's banner says whether attorneys can find the member, which the old strip and the right column said
+  // before; the menu takes their place, so it never comes without the banner (AI review 111)
+  function pfMenuOn() { var sw = (me && me.switches) || {}; return !!me && !!sw.profile_menu && !!sw.profile_header && me.side !== "attorney"; }
   // Step 129: with the profile tabs on, the services have their own "Services" tab
   function secFor(k) {
-    var sw = (me && me.switches) || {}, fm = !!sw.profile_menu && me.side !== "attorney";
+    var sw = (me && me.switches) || {}, fm = pfMenuOn();
     if (k === "software" && sw.skills_layout && me.side === "freelancer") return "pf-tools";
     // Step 130c: with the one Profile menu, Summary is in Basics
     if (k === "summary" && fm) return "pf-sec-basics";
     return k === "services" && (sw.profile_tabs || fm) ? "pf-svc" : SECTION_FOR[k];
   }
-  function goProfile(section) { profileJump = section || null; tab = "profile"; draw(); }
+  // key: the profile item the link names (Home's rows), so the Profile page can put the cursor in that item's own box
+  function goProfile(section, key) { profileJump = section || null; profileJumpKey = key || null; tab = "profile"; draw(); }
   function openGig(id, view) { tab = me.side === "attorney" ? "projects" : "work"; gigs.id = id; gigs.view = view || "agreement"; draw(); window.scrollTo(0, 0); }
   function shortDate(iso) { return iso ? D.date(iso) : ""; }
   // A row that is one button is named for a screen reader by its action and its title ("Pay milestone: The payment
@@ -877,7 +882,7 @@
     var reopen = function () { if (me.start && me.start.dismissed) { me.start.dismissed = false; api.post("/start/step", { reopen: true }).catch(function () { /* the page opens either way */ }); } };
     var k = nx.kind;
     if (k === "start" || k === "skipped") { reopen(); start.jump = k === "skipped" ? nx.step : null; startAuto = true; goTab("start"); return; }
-    if (k === "field") { goProfile(secFor(nx.field) || "sec-profile"); return; }
+    if (k === "field") { goProfile(secFor(nx.field) || "sec-profile", nx.field); return; }
     if (k === "photo") { goProfile(nx.section || "pf-sec-basics"); return; }
     if (k === "agency") { goTab("agency"); return; }
     if (k === "waiting") { if (btn) goTab("work"); return; }
@@ -965,12 +970,12 @@
       body.appendChild(h("div", { class: "hbar", role: "img", "aria-label": done + " of " + required + " profile details complete" }, h("span", { style: "width:" + (required ? Math.round(done * 100 / required) : 0) + "%" })));
       if (miss.length) {
         var list = h("div", { class: "hl hneed" });
-        miss.forEach(function (k, i) { list.appendChild(hrow({ dot: "open", title: labels[i] || k, go: function () { goProfile(secFor(k) || "sec-profile"); } })); });
+        miss.forEach(function (k, i) { list.appendChild(hrow({ dot: "open", title: labels[i] || k, go: function () { goProfile(secFor(k) || "sec-profile", k); } })); });
         body.appendChild(list);
       }
       // Step 96b: attorneys on their own path too
       var guided = startOn() && me.start && !me.start.done;
-      var acts = h("div", { class: "hacts" }, h("button", { class: guided ? "ghost" : "blue", type: "button", onclick: function () { goProfile(miss.length ? secFor(miss[0]) || "sec-profile" : "sec-profile"); } }, guided ? "Open the full profile" : "Continue setup"));
+      var acts = h("div", { class: "hacts" }, h("button", { class: guided ? "ghost" : "blue", type: "button", onclick: function () { goProfile(miss.length ? secFor(miss[0]) || "sec-profile" : "sec-profile", miss[0]); } }, guided ? "Open the full profile" : "Continue setup"));
       // Step 96a: the guided path is the main way to finish, while it is not finished
       if (guided) acts.insertBefore(h("button", { class: "blue", type: "button", id: "home-start", onclick: function () {
         if (me.start.dismissed) { me.start.dismissed = false; api.post("/start/step", { reopen: true }).catch(function () { /* the page opens either way */ }); }
@@ -5051,7 +5056,7 @@
   }
   // Step 108: "Ask DELA how something works" at the top of the Help Center. The same free answers as Home's Ask DELA
   // card (the guide: Lawfecta's key, a daily number, answered from these guides); no DELA actions are used.
-  function hcMovedNote() { return h("p", { class: "notice", id: "hc-moved", role: "status", text: "Ask Dela AI is now built into the places where you work. Ask how something works in the box below. For writing help, use \"✦ Write with Dela AI\" on your Profile, \"✦ Draft my proposal with Dela AI\" on a gig, and \"✦ Draft an article with Dela AI\" " + (me.side !== "attorney" && (me.switches || {}).profile_menu ? "under \"Articles\" in the menu of your Profile." : me.side !== "attorney" && (me.switches || {}).profile_tabs ? "in the \"Articles\" tab of your Profile." : "under \"Your articles\" on your Profile.") }); }
+  function hcMovedNote() { return h("p", { class: "notice", id: "hc-moved", role: "status", text: "Ask Dela AI is now built into the places where you work. Ask how something works in the box below. For writing help, use \"✦ Write with Dela AI\" on your Profile, \"✦ Draft my proposal with Dela AI\" on a gig, and \"✦ Draft an article with Dela AI\" " + (me.side !== "attorney" && pfMenuOn() ? "under \"Articles\" in the menu of your Profile." : me.side !== "attorney" && (me.switches || {}).profile_tabs ? "in the \"Articles\" tab of your Profile." : "under \"Your articles\" on your Profile.") }); }
   function hcAskCard() {
     var card = h("div", { class: "card", id: "hc-ask", hidden: true }, h("h2", { text: "Ask Dela AI how something works" }));
     api.get("/guide").then(function (g) {
@@ -5718,7 +5723,7 @@
     // Step 130c (Stacey's mock-up and the design review of 2026-12-14, switch profile_menu): one "Profile sections" menu
     // at the left replaces the tab row and the inner menu. Each part of the page is still its own panel or section, with
     // the same ids, so every link that names a place on this page still opens it. The availability card is one of them.
-    var pm = !att && !!(me.switches || {}).profile_menu;
+    var pm = !att && pfMenuOn();
     // For an attorney the firm essentials and the license come first (step 8b, answer 7), so that tab leads
     var availEl = att ? null : availabilityCard(st);
     if (availEl) { availEl.id = "sec-availability"; if (!pm) profEl.appendChild(availEl); }
@@ -5859,10 +5864,16 @@
     if (att || !pt || panels.reviews) profileReviewsCard(panels[att ? "match" : pt ? "reviews" : "public"]);
     // Step 15: Home links open the part of the profile they name
     if (profileJump) {
-      var target = profEl.querySelector("#" + profileJump);
-      profileJump = null;
-      if (target) prof.reveal(target);
-      if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); prof.focusIn(target); }, 60);
+      var target = profEl.querySelector("#" + profileJump), jumpKey = profileJumpKey;
+      profileJump = null; profileJumpKey = null;
+      // Step 130c (AI review 111): with the menu, a row on Home that names an item opens the part that holds it and puts
+      // the cursor in that item's own box, as the checklist does (Summary is inside Basics, so the first box of Basics
+      // would be the wrong one)
+      if (target && pm && jumpKey) setTimeout(function () { pfbJump(target.id, jumpKey); }, 60);
+      else {
+        if (target) prof.reveal(target);
+        if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); prof.focusIn(target); }, 60);
+      }
     }
   }
 
@@ -6412,7 +6423,7 @@
     // Step 129 (Stacey 2026-12-14): "Profile documents" is the last item of the menu, under "Contact details"
     // Step 130c: the one Profile menu (switch profile_menu) keeps step 129's split: services, articles and the rest are
     // their own parts, so it counts as "tabs" here too
-    var pm = side !== "attorney" && !!(me.switches || {}).profile_menu;
+    var pm = side !== "attorney" && pfMenuOn();
     var pt = side !== "attorney" && (!!(me.switches || {}).profile_tabs || pm);
     if (!pt) SEC = SEC.map(function (s) { return s[0] === "services" ? ["services", "Services & skills", true] : s; });
     // Step 128: with the services on their own tab and the categories in this section, its name says what it holds
@@ -6433,7 +6444,8 @@
     var card = { appendChild: function (n) { if (n) cur.appendChild(n); return n; } };
     sec("basics");
     var pubNote = h("p", { class: "notice", role: "note", id: pm ? "pf-pub-note" : null, text: "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members. Do not include confidential client information, client names or case details." });
-    // Step 130c: with the menu, the notice sits under Headline and Summary, where the member writes (as in the mock-up)
+    // Step 130c: with the menu, the notice sits just above Headline, the first box members write in that is shown to
+    // everyone, so it is read before typing (the sensitive data rule; AI review 111 moved it up from under Summary)
     if (!pm) card.appendChild(pubNote);
     // Stacey 2026-12-11: "add back the Fill from my Lawfecta listing until I reinstruct to remove it" (removed in
     // step 115 the same day). It fills only empty boxes from the listing; nothing is saved until the member saves.
@@ -6514,6 +6526,7 @@
     var lnIn = textIn("last_name", "Last name", { required: need("last_name"), help: "Your last name as you want members to see it." });
     if (pm) card.appendChild(h("div", { class: "pf-2col" }, fnIn, lnIn));
     else { card.appendChild(h("h3", { text: "About you" })); card.appendChild(fnIn); card.appendChild(lnIn); }
+    if (pm) card.appendChild(pubNote);
     card.appendChild(textIn("headline", "Headline", { required: need("headline"), ai: true, help: "One short line under your name: your role and the main kind of work you do. For example: " + (side === "attorney" ? "Family law attorney for Texas families." : "Litigation paralegal for small firms."), placeholder: side === "attorney" ? "Family law attorney in Austin" : "Litigation paralegal, e-filing and discovery" }));
     sec(side === "attorney" ? "basics" : "contact");
     card.appendChild(textIn("firm_name", side === "attorney" ? "Firm name" : "Company or agency", { required: need("firm_name"), help: side === "attorney" ? "The firm name clients and courts know you by." : "Your business name, if you work through one. Leave empty if you work under your own name." }));
@@ -6572,7 +6585,6 @@
     sec("summary"); var bio = card, bioX = { appendChild: function (n) { sec("experience"); return card.appendChild(n); } };
     void bioOpen;
     bio.appendChild(textIn("summary", "Summary", { area: true, rows: 5, required: need("summary"), ai: true, help: side === "attorney" ? "A short paragraph about your practice: what you handle, for whom, and how you like to work with support staff." : "A short paragraph about you: the work you do, for which kinds of firms, how you work and what you are known for. No client names or case details." }));
-    if (pm) bio.appendChild(pubNote);
     bioX.appendChild(textIn("experience", "Experience", { area: true, required: need("experience"), ai: true, help: "Your roles or kinds of work, newest first, one per line, with years. For example: " + (side === "attorney" ? "Founding attorney, Smith Family Law, 2019 to now." : "Senior paralegal, family law firm, 2019 to now.") }));
     bioX.appendChild(textIn("education", "Education", { area: true, rows: 3, required: need("education"), ai: true, help: "Degrees, certificates and courses, one per line, with the school and year. For example: " + (side === "attorney" ? "J.D., University of Texas School of Law, 2012." : "Paralegal certificate, Austin Community College, 2018.") }));
     sec(side === "attorney" ? "practice" : "services");
@@ -6815,7 +6827,7 @@
   // Step 114: the editor asks on the page before unsaved words are left behind (side menu, Back, Cancel)
   function artUnsaved() { return !!(artEd.open && artEd.isDirty && artEd.isDirty() && artEd.ask); }
   function artGuard(fn) { if (artUnsaved()) artEd.ask(fn); else fn(); }
-  function manageArticles() { artEd.open = false; artEd.isDirty = null; artEd.ask = null; artAddress(""); window.onbeforeunload = null; prof.live = false; prof.preview = false; prof.tab = (me.switches || {}).profile_tabs || (me.switches || {}).profile_menu ? "articles" : "public"; if (tab === "profile") draw(); else goTab("profile");
+  function manageArticles() { artEd.open = false; artEd.isDirty = null; artEd.ask = null; artAddress(""); window.onbeforeunload = null; prof.live = false; prof.preview = false; prof.tab = (me.switches || {}).profile_tabs || pfMenuOn() ? "articles" : "public"; if (tab === "profile") draw(); else goTab("profile");
     setTimeout(function () { var el = app.querySelector("#sec-articles"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); }, 600); }
   function closeArticleEditor() { artEd.id = ""; artEd.seed = null; manageArticles(); }
   var ART_ERR = { feature_off: "Writing articles in Dela AI is not on for your account yet.", articles_plan_needed: "Your membership on the Lawfecta website does not include writing community articles.",

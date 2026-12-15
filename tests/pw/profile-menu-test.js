@@ -45,7 +45,14 @@ async function open(browser, uid, opts) {
   });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
   await page.route("https://www.lawfecta.co/**", (r) => r.fulfill({ status: 404, body: "" }));
-  await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=&tab=profile` + (opts.query ? "&" + opts.query : ""));
+  if (opts.profileEdit) await page.route((u) => u.pathname.endsWith("/api/profile"), async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const res = await route.fetch();
+    const j = await res.json();
+    opts.profileEdit(j);
+    route.fulfill({ response: res, body: JSON.stringify(j), headers: Object.assign({}, res.headers(), { "content-type": "application/json" }) });
+  });
+  await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=&tab=${opts.tab || "profile"}` + (opts.query ? "&" + opts.query : ""));
   await text(page);
   return { ctx, page };
 }
@@ -76,13 +83,21 @@ const activeInfo = (page) => sr(page, `const a = r.activeElement; if (!a) return
   return { tag: a.tagName, id: a.id, text: (a.textContent || "").trim().slice(0, 60), pf: a.closest("[data-pf]") ? a.closest("[data-pf]").getAttribute("data-pf") : "",
     panel: a.closest(".pf-panel") ? a.closest(".pf-panel").id : "", inBasics: sec("pf-sec-basics"), inServices: sec("pf-sec-services"), inSvc: sec("pf-svc"), inAvail: sec("sec-availability"), inVerify: sec("sec-verify"), inTools: sec("pf-tools"),
     seen: (() => { const b = a.getBoundingClientRect(); return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; })() };`);
-async function focusAfter(page, loc) { await loc.click(); await page.waitForTimeout(500); return activeInfo(page); }
+async function until(fn, ms = 10000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 200)); } return false; }
+// After a click, wait until the focus has moved (or up to 3 seconds when the click keeps it where it was), then read it
+const focusKey = (page) => sr(page, `const a = r.activeElement; return a ? (a.id || a.tagName) + "|" + (a.textContent || "").slice(0, 30) + "|" + (r.querySelector("#pf-menu [aria-current=true]") || {}).id : "";`);
+async function focusAfter(page, loc) {
+  const was = await focusKey(page);
+  await loc.click();
+  await until(async () => (await focusKey(page)) !== was, 3000);
+  await page.waitForTimeout(80);
+  return activeInfo(page);
+}
 async function showAll(page) {
   const st = await sr(page, `const l = r.querySelector("#pf-checklist"), a = r.querySelector("#pfb-all"); return { hidden: l ? l.hidden : null, all: a ? a.getAttribute("aria-expanded") : null };`);
   if (st.hidden) await $(page, "#pfb-toggle").click();
   if (st.all === "false") await $(page, "#pfb-all").click();
 }
-async function until(fn, ms = 10000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 200)); } return false; }
 const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain > .pf-panel")].filter((p) => p.style.display !== "none").map((p) => p.id).join(",");`);
 
 (async () => {
@@ -120,6 +135,44 @@ const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain 
     await s.ctx.close();
 
     await sql("update feature_switches set state = 'everyone' where key = 'profile_menu'; select 1");
+
+    // ---------- The menu needs the new header: with profile_header off the page is as before (AI review 111) ----------
+    await sql("update feature_switches set state = 'off' where key = 'profile_header'; select 1");
+    s = await open(browser, FL);
+    p = s.page;
+    await $(p, "#pf-ready").waitFor({ timeout: 10000 });
+    ok(await $(p, "#pf-menu").count() === 0 && await $(p, "#pf-banner").count() === 0 && await $(p, ".pf-tabs[role=tablist]").count() === 1 && await $(p, ".pf-grid nav.pf-nav").count() === 1 && await $(p, "#pf-sec-summary").count() === 1,
+      "menu on, header off: no menu and no banner; the tab row, the inner menu, the status line and Summary's own section are there as before");
+    await $(p, "#pf-reqs").click();
+    ok(await until(() => shown(p, "#ready-card"), 5000), "menu on, header off: \"View requirements\" still opens the readiness card");
+    await s.ctx.close();
+    await sql("update feature_switches set state = 'everyone' where key = 'profile_header'; select 1");
+
+    // ---------- Home: each row of "Complete your profile" opens its part through the menu, the cursor in the item's box ----------
+    // Home's card is part of the newer Home (switch new_layout), without the guided start or the one-next-thing card
+    const homeSw = await sql(`select key, state from feature_switches where key in ('guided_onboarding', 'onboarding_nudges')`);
+    await sql(`update feature_switches set state = 'everyone' where key = 'new_layout'; update feature_switches set state = 'off' where key in ('guided_onboarding', 'onboarding_nudges'); select 1`);
+    const HOME_ROWS = [[/Summary/, "basics", (x) => x.pf === "summary" && x.inBasics, "Summary"], [/At least one service/, "svc", (x) => x.pf === "services" && x.inSvc, "At least one service"],
+      [/Tech tools you use/, "services", (x) => x.pf === "software" && x.inTools, "Tech tools you use"], ["Continue setup", "basics", (x) => x.pf === "summary" && x.inBasics, "Continue setup (the first missing item, Summary)"]];
+    // The switches go back in a finally, so a failed check here does not change the page for the tests that run after this one
+    try {
+    for (const [name, want, inBox, what] of HOME_ROWS) {
+      s = await open(browser, FL, { tab: "home" });
+      p = s.page;
+      await waitFor(p, "Complete your profile", 15000);
+      const card = dela(p).locator(".card", { hasText: "Complete your profile" }).last();
+      await card.getByRole("button", typeof name === "string" ? { name, exact: true } : { name }).first().click();
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      // The page scrolls smoothly to the box, so the check waits for the scroll to end as well as for the cursor
+      const got = await until(async () => { const x = await activeInfo(p); return !!x && inBox(x) && x.seen; }, 5000);
+      const x = await activeInfo(p);
+      ok(got && await current(p) === want && x.seen, "Home's \"" + what + "\" opens \"" + want + "\" in the menu, with the cursor in the item's own box, on the screen: " + JSON.stringify([await current(p), x]));
+      await s.ctx.close();
+    }
+    } finally {
+      await sql("update feature_switches set state = 'off' where key = 'new_layout'; select 1");
+      for (const r of homeSw) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`);
+    }
 
     // ---------- Attorney workspace: unchanged with the switch on ----------
     s = await open(browser, ATT);
@@ -161,13 +214,14 @@ const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain 
         who: q("#pf-who-n") && q("#pf-who-n").textContent.trim(), role: (q(".pf-who-t span") || {}).textContent || "", photoBtn: q("#photo-upload") && q("#photo-upload").textContent.trim(),
         twoCol: !!q(".pf-2col [data-pf=first_name]") && !!q(".pf-2col [data-pf=last_name]"), aboutYou: [...b.querySelectorAll("h3")].some((x) => x.textContent === "About you"),
         sum: !!sum, head: !!head, sumAfterHead: !!(head && sum && (head.compareDocumentPosition(sum) & Node.DOCUMENT_POSITION_FOLLOWING)),
-        noteAfterSum: !!(note && sum && (sum.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING)), noteText: note && note.textContent,
+        noteBeforeHead: !!(note && head && (note.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING)), noteAfterNames: !!(note && q(".pf-2col") && (q(".pf-2col").compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING)), noteText: note && note.textContent,
         notes: r.querySelectorAll("#sec-profile .notice[role=note]").length, summarySec: !!r.querySelector("#pf-sec-summary") };`);
     ok(bas.fillInHead && bas.fillText === "Fill from my Lawfecta listing" && /fills only empty boxes/.test(bas.fillNote), "\"Fill from my Lawfecta listing\" sits at the right of the Basics heading, with its note: " + JSON.stringify([bas.fillInHead, bas.fillNote]));
     ok(bas.who === "Mona Menu" && bas.role === "Freelancer" && /photo/i.test(bas.photoBtn || ""), "the picture has the name and \"Freelancer\" beside it, and its photo button: " + JSON.stringify([bas.who, bas.role, bas.photoBtn]));
     ok(bas.twoCol && !bas.aboutYou, "First name and Last name sit side by side, with no \"About you\" heading");
     ok(bas.sum && !bas.summarySec && bas.sumAfterHead, "Summary is in Basics, under Headline, and has no section of its own");
-    ok(bas.noteAfterSum && /Do not include confidential client information, client names or case details\./.test(bas.noteText || "") && bas.notes === 1, "the public profile notice is under Summary, once: " + JSON.stringify([bas.noteAfterSum, bas.notes]));
+    // AI review 111: the notice is read before the first public box a member writes in (the sensitive data rule)
+    ok(bas.noteBeforeHead && bas.noteAfterNames && /Do not include confidential client information, client names or case details\./.test(bas.noteText || "") && bas.notes === 1, "the public profile notice is just above Headline, under the names, once: " + JSON.stringify([bas.noteBeforeHead, bas.noteAfterNames, bas.notes]));
     await p.screenshot({ path: path.join(SHOTS, "profile-menu-basics.png"), fullPage: false });
     // The name beside the picture follows what is typed, and the typed name stays while other parts open
     const first = $(p, "#pf-sec-basics").getByLabel("First name", { exact: true });
@@ -243,7 +297,8 @@ const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain 
     await until(async () => (await sql(`select body->>'summary' s from member_profiles where person_id = ${PID(FL)} and side = 'freelancer'`))[0].s === "I support solo attorneys with e-filing and calendars.");
     await p.unroute(isSave, hold);
     // The page reads the profile again after a save and draws the menu with the new marks
-    await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot, b = r.querySelector("#pf-go-basics"), u = r.querySelector("#pf-unsaved"); return b && !b.getAttribute("data-mark") && u && u.textContent === ""; }, null, { timeout: 10000 }).catch(() => {});
+    const redrawn = await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot, b = r.querySelector("#pf-go-basics"), u = r.querySelector("#pf-unsaved"); return b && !b.getAttribute("data-mark") && u && u.textContent === ""; }, null, { timeout: 10000 }).then(() => true, () => false);
+    ok(redrawn, "after the save the page reads the profile again: the menu is drawn anew and the line by the button is empty");
     m = await readMenu(p);
     const saved = (await sql(`select body->>'summary' s, body->>'first_name' f, missing from member_profiles where person_id = ${PID(FL)} and side = 'freelancer'`))[0];
     ok(saved.s === "I support solo attorneys with e-filing and calendars." && saved.f === "Monica" && saved.missing.indexOf("summary") < 0, "the save keeps the summary and the first name: " + JSON.stringify(saved));
@@ -253,8 +308,8 @@ const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain 
     const fail = (route) => route.abort();
     await p.route(isSave, fail);
     await saveBtn.click();
-    await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pf-unsaved"); return e && e.textContent === "Unsaved changes"; }, null, { timeout: 8000 }).catch(() => {});
-    ok((await $(p, "#pf-unsaved").textContent()).trim() === "Unsaved changes", "when the save fails, the line goes back to \"Unsaved changes\"");
+    const backToUnsaved = await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pf-unsaved"); return e && e.textContent === "Unsaved changes"; }, null, { timeout: 8000 }).then(() => true, () => false);
+    ok(backToUnsaved && (await $(p, "#pf-unsaved").textContent()).trim() === "Unsaved changes", "when the save fails, the line goes back to \"Unsaved changes\"");
     await p.unroute(isSave, fail);
     await s.ctx.close();
 
@@ -293,6 +348,52 @@ const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain 
     await $(p, "#pf-menu").waitFor({ timeout: 10000 }).catch(() => {});
     m = await readMenu(p);
     ok(m && m.items.map((i) => i.id).join(",") === "basics,services,svc,experience,contact,docs,avail,work,verify,meet,articles,promotions,reviews" && await $(p, ".pf-tabs").count() === 0, "with profile_tabs off, the menu is the same and there is still no tab row");
+    await s.ctx.close();
+
+    // ---------- Every save updates the directory listing (bd_profile_sync, on for members since step 115; AI review 111) ----------
+    await sql("update feature_switches set state = 'everyone' where key = 'bd_profile_sync'; select 1");
+    s = await open(browser, FL);
+    p = s.page;
+    await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    await waitFor(p, "Every save updates your directory listing.");
+    const dir = await sr(p, `const f = r.querySelector("#sec-profile .pf-foot"), line = r.querySelector("#pf-dir-line"), row = r.querySelector("#sec-profile .pf-save"), btn = row && row.querySelector("button.blue");
+      return { line: line && line.textContent, shown: !!line && line.getClientRects().length > 0, inFoot: !!(f && line && f.contains(line)), above: !!(line && row && (line.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        btn: btn && btn.textContent.trim(), card: r.querySelectorAll("#pf-dircard").length, rail: r.querySelectorAll(".pf-rail").length };`);
+    ok(dir.line === "Every save updates your directory listing." && dir.shown && dir.inFoot && dir.above && dir.card === 0 && dir.rail === 0, "with the listing link on, its lines sit just above the Save button, with no \"Directory listing\" card: " + JSON.stringify(dir));
+    ok(dir.btn === "Save and update my directory listing", "the Save button says it updates the directory listing: " + dir.btn);
+    await focusAfter(p, $(p, "#pf-go-work"));
+    ok(await current(p) === "work" && await shown(p, "#pf-dir-line") && await shown(p, "#sec-profile .pf-save"), "the listing lines and Save stay under the part the menu opens (Work hours & agreement)");
+    await s.ctx.close();
+    await sql("update feature_switches set state = 'off' where key = 'bd_profile_sync'; select 1");
+
+    // ---------- The article editor: "← Back to your profile" opens Articles in the menu (manageArticles) ----------
+    await sql("update feature_switches set state = 'everyone' where key = 'article_editor'; select 1");
+    // With the editor on, the list of the member's articles copies in the articles written on the website before. The
+    // test website hands every member the same sample article (post 3), and a website article belongs to one person,
+    // so the copy made here is taken away again: articles-card-test.js later needs that sample for its own member.
+    try {
+      s = await open(browser, FL);
+      p = s.page;
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      await focusAfter(p, $(p, "#pf-go-articles"));
+      await $(p, "#pf-articles-write").click();
+      await $(p, "#art-back").waitFor({ timeout: 10000 });
+      await $(p, "#art-back").click();
+      const backOk = await until(async () => await $(p, "#pf-menu").count() === 1 && await current(p) === "articles" && await shown(p, "#sec-articles"), 8000);
+      ok(backOk && (await panelShown(p)) === "pf-panel-articles", "\"← Back to your profile\" in the article editor opens \"Articles\" in the menu: " + JSON.stringify([await current(p), await panelShown(p)]));
+      await s.ctx.close();
+    } finally {
+      await sql(`update feature_switches set state = 'off' where key = 'article_editor';
+        delete from member_articles where person_id = ${PID(FL)} and imported; select 1`);
+    }
+
+    // ---------- The status could not be read: the banner says so, and the menu claims nothing (no marks, no ticks) ----------
+    s = await open(browser, FL, { profileEdit: (j) => { delete j.state; } });
+    p = s.page;
+    await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    await waitFor(p, "Checking status");
+    m = await readMenu(p);
+    ok(m.items.length === 13 && m.items.every((i) => !i.mark && !i.sr) && (await $(p, "#pfb-go").textContent()).includes("Retry"), "with no status, the banner offers \"Retry\" and no menu item has a mark or a tick: " + JSON.stringify(m.items.filter((i) => i.mark).map((i) => i.id)));
     await s.ctx.close();
 
     // ---------- Help Center on: one Help, and it opens the guide for the page ----------
