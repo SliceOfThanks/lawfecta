@@ -23,9 +23,32 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-15 · Version step 130d · Profile links that land where they say, and meeting hours that keep what you changed
+For: freelancers (and agency owners, on their own freelancer profile). Two changes are for attorneys: "Verify license" on Home and the "Tech tools" link.
+Where: Live (www.lawfecta.co), for every member. A few parts belong to features that only the Lawfecta Team and Lawfecta's test accounts see for now (the status banner on the Profile page, the folded boxes of "Categories & skills" and the "Profile sections" menu). Those parts reach members when Lawfecta opens those features.
+
+Summary: The buttons and links that open your Profile now open the form you edit, with the cursor in the box they name, even if you left "Preview profile" open. The card "Your availability for meetings" now keeps what you change until you click "Save availability", and says "Unsaved changes" until then, so nothing you set is lost while you work on the page.
+
+What is new:
+- Links open the form, not the preview. If you clicked "Preview profile" and then left the Profile page, these now bring you back to the form you edit: "Update my profile" in the Quick actions card on Home (https://www.lawfecta.co/dela?tab=home), the lines of "Complete your profile" on Home, "Open my Profile" on the Meetings page (https://www.lawfecta.co/dela?tab=meetings), "Open my profile and availability" on the Work page (https://www.lawfecta.co/dela?tab=work) when you have no matches yet, "Open your profile" in the card "What Dela AI knows about you" in Settings (https://www.lawfecta.co/dela?tab=ai), and on the Get started screens "I will fill in my profile myself", "Finish my profile", "See my profile" and "Open my Profile". Before, some of them showed the preview again.
+- "Open my Profile" on the Meetings page opens your meeting hours. When you have no meetings yet, the Meetings page says "Nothing scheduled yet." and offers "Open my Profile". It now opens the Profile at "Meeting schedule" ("Meeting hours" in the new menu), where the card "Your availability for meetings" sets the times attorneys can book.
+- The cursor lands in the right box. A link that names an item, for example "Headline" in "Complete your profile" on Home, or "Add it" on the card that counts your match-ready steps (Profile, "Matching & verification"), opens the part of the profile that holds it and puts the cursor in that item's own box. "Practice areas" opens its folded box and puts the cursor on the box's title line. A link that names no item puts the cursor in the first box of the part (for example "First name"), or on the part's heading when it has no box. The cursor never lands on a button that acts at once, such as "Fill from my Lawfecta listing", so pressing Enter can no longer start something by mistake. Where the status banner is on, "Continue setup" and "Edit" in its checklist work the same way.
+- Meeting hours keep your changes until you save. On your Profile, open "Meeting schedule" and change your time zone, the meeting lengths, your hours or your days off in the card "Your availability for meetings". "Unsaved changes" now shows next to "Save availability" until you click it. Your changes stay while you keep working on the page, for example when you save your profile, add a photo, or open "Preview profile" and come back. Before, the card went back to your saved hours each time the page redrew. Click "Save availability" to keep them.
+- The time zone note opens your profile's time zone. When the meeting time zone is not the one on your profile, the card says so, and "Open my profile" in that note now opens "Work hours & agreement" with the cursor in "Time zone", on the same page, and keeps the meeting changes you have not saved yet.
+- "Add a photo" puts the cursor on the photo button. On Home, the card "One more thing for your profile" offers "Add a photo". It now opens Basics with the cursor on "Upload a photo" (or "Change photo"), so you can press Enter to choose a photo.
+- For attorneys: "Verify license" on Home (in "Bar license not verified yet") puts the cursor in the license form's first box, so pressing Enter no longer folds the form away. The required "Tech tools" link opens "Your practice", where you pick them.
+- A required item the page has no name for is shown in words (for example "court admissions"), not as a code.
+
+Things to know:
+- Nothing changes in what is saved, in your plan, your fees or your limits. These are fixes to where links take you and to the meeting hours card.
+- Meeting changes you have not saved stay only while the page is open, and only in the workspace where you made them. Reloading the page or signing out brings back your saved hours.
+- An agency owner's "I will set up my agency myself" on the Get started screens still opens the Agency page.
+
+Help Center: "Set when attorneys can book calls" (https://www.lawfecta.co/dela?tab=help&article=meeting-availability). No help article changed in this version.
+
 ## 2026-12-15 · Version step 130c · Find every part of your freelancer Profile in one menu, with a checklist grouped in milestones
 For: freelancers (and agency owners, on their own freelancer profile). One small change is for everyone: the "Saving..." words by the Save button.
-Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it.
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it. One small change reaches every member now: the "Saving..." words by the Save button.
 
 Summary: The freelancer Profile page now has one menu at the left, "Profile sections", that opens every part of your profile, with an orange dot on each part that still needs you. The checklist in the status banner is grouped into milestones, each with what is next and one button, and "Help" opens the guide to the page beside the page. "Basics" now holds your photo, your name, your headline and your summary together, so you write your introduction in one place.
 
@@ -70,7 +93,7 @@ Help Center: "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help
 
 ## 2026-12-14 · Version steps 128 and 130 · Categories & skills on the freelancer Profile: main category, then specialties, then tasks, in folded boxes
 For: freelancers (and agency owners, in their Freelancer workspace)
-Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team and Lawfecta's test accounts, then for everyone once Stacey has checked it.
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it. One small change reaches every freelancer now: the message at the limit of 15 practice areas (see "Things to know").
 
 Summary: The "Services & skills" section of the freelancer Profile was long and hard to follow. It now reads as clear steps: choose your main category, then the specialties in it, then the tasks in each specialty. Every box starts folded and shows at a glance what is done and what still needs doing, so the section is short and calm.
 
