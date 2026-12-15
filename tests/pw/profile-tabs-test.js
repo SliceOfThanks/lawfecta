@@ -350,6 +350,35 @@ async function until(fn, ms = 10000) { const end = Date.now() + ms; while (Date.
     await s.ctx.close();
     await sql(`update feature_switches set state = 'everyone' where key = 'profile_tabs'; select 1`);
 
+    // ---------- With step 128's skills_layout on too (AI review 86): "Categories & skills", the new picker, Save services ----------
+    const slWas = (await sql(`select state from feature_switches where key = 'skills_layout'`))[0].state;
+    await sql(`update feature_switches set state = 'everyone' where key = 'skills_layout'; select 1`);
+    try {
+      s = await open(browser, FL, "", "tab=profile");
+      p = s.page;
+      await waitFor(p, "PROFILE SECTIONS");
+      nav = await navItems(p);
+      ok(nav.includes("pf-nav-services=Categories & skills") && !nav.some((x) => x.includes("Skills & tools") || x.includes("Services & skills")), "both switches on: the menu says Categories & skills: " + nav.join(" | "));
+      await dela(p).locator("#pf-nav-services").click();
+      await waitFor(p, "1. Your main category", 15000);
+      ok(await inside(p, "#pf-sec-services", "#prof-cats") && await sr(p, "return ![...r.querySelectorAll('#pf-sec-services button')].some((b) => b.textContent === 'Add a service')") && !(await inside(p, "#pf-sec-services", "[aria-label='Service 1 name']")), "the new picker is in Categories & skills, with no Add a service");
+      ok(await sr(p, "return [...r.querySelectorAll('#pf-sec-services details.fold')].every((d) => !d.open)"), "every box starts folded");
+      await dela(p).locator("#cat-main > summary").click();
+      await dela(p).getByRole("radio", { name: "Paralegal Services", exact: true }).click();
+      await waitFor(p, "2. Specialties in Paralegal Services");
+      await dela(p).getByRole("button", { name: "Family Law", exact: true }).click();
+      await waitFor(p, "0 of 2 picked");
+      await pickTab(p, "services");
+      await waitFor(p, "Your services");
+      await dela(p).locator("#pf-svc-save").click();
+      let saved = null;
+      for (let i = 0; i < 40 && !(saved && saved.category_top === "p40"); i++) { await p.waitForTimeout(250); saved = await profileOf(FL); }
+      ok(saved.category_top === "p40" && JSON.stringify(saved.categories) === JSON.stringify(["s308"]), "Save services on the Services tab also saves the main category and the picks: " + JSON.stringify([saved.category_top, saved.categories]));
+      await s.ctx.close();
+    } finally {
+      await sql(`update feature_switches set state = '${slWas}' where key = 'skills_layout'; select 1`);
+    }
+
     // ---------- An attorney: the Profile page is as before ----------
     s = await open(browser, ATT, "", "tab=profile");
     p = s.page;

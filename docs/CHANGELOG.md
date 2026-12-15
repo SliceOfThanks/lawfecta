@@ -38,7 +38,53 @@ Things to know:
 
 Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
 
-## 2026-12-14 · Version step 126c · Fix: swimlane charts now show for Lawfecta's test accounts from the moment they sign in
+## 2026-12-14 · Version step 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
+For: freelancers (and agency owners, on their own freelancer profile)
+Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+
+Summary: The top of the Profile page, where freelancers edit their profile, now says in one place whether attorneys can find you in Talent, how many steps you have done, and the one thing to do next. A checklist inside the same banner shows every step, with a link to fix each one. Before, the page showed a short line of three states and sent you to another tab to see what was missing.
+
+What is new:
+- A new heading. Open Profile (https://www.lawfecta.co/dela?tab=profile) in your Freelancer workspace. At the top are the words "Account / Profile" ("Account" opens Settings), the title "Edit profile", and two buttons on the right: "Preview profile", which shows your profile the way attorneys see it, and "Help", which opens the guide to this page in a new tab.
+- One status banner. Right under the title, a card says "Hidden from Talent" or "Visible in Talent", with one sentence on what is needed (for example "Finish your profile so attorneys can find you." or "Confirm you're taking new work."), a progress bar with how many steps are complete (for example "9 of 14 complete") and one dark red button for the next step: "Continue setup", which puts the cursor in the first box still to fill (it says "Add services" when that is your services), "Start the LinkedIn check", "Review details" (when your LinkedIn check needs a correction or is out of date), "Confirm availability", "Update availability" (when you chose "Not taking new work"), "View status" (while the Lawfecta Team checks your LinkedIn profile), or "Preview profile" once attorneys can find you. If the Lawfecta Team has paused matching on your account, the banner says "Matching paused" with "Contact support".
+- The checklist inside the banner. Click "View checklist" to open every step: each required profile item, "LinkedIn check passed by the Lawfecta Team" and "Availability confirmed in the last 14 days". Steps still to do come first, and the one that needs you now is highlighted. Each row has its own link: "Edit" opens that part of the form with the cursor in its box, "Start the LinkedIn check", "View status" or "Review details" opens the LinkedIn check, and "Update availability" opens "Your availability". "Hide checklist" folds it again. "How matching works", at the bottom, explains what match-ready means.
+- Nothing is lost while you look. Opening and closing the checklist does not reload the page, so whatever you have typed in the form stays.
+- No surprise confirmations. "Confirm availability" and "Update availability" only take you to the three availability buttons. Your availability is saved only when you click "Available for new work", "Some hours only" or "Not taking new work".
+
+Things to know:
+- The checklist opens by itself the first time you visit while steps are left. Otherwise it starts folded. Once you click "View checklist" or "Hide checklist", it opens or stays folded that way each time you come back in that browser.
+- The number of steps is your own account's list, so it can differ between freelancers.
+- The "Matching & verification" tab still has the full card with the same steps.
+- Attorneys' "Profile and verification" page did not change. The page attorneys see when they open your profile did not change.
+- If Dela AI cannot load your status, the banner says "Checking status" with "Retry". It never guesses.
+
+Help Center: "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help&article=profile-status-banner)
+
+## 2026-12-14 · Version step 128 · Categories & skills on the freelancer Profile: main category, then specialties, then tasks, in folded boxes
+For: freelancers (and agency owners, in their Freelancer workspace)
+Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team, then for everyone once Stacey has checked it.
+
+Summary: The "Services & skills" section of the freelancer Profile was long and hard to follow. It now reads as clear steps: choose your main category, then the specialties in it, then the tasks in each specialty. Every box starts folded and shows at a glance what is done and what still needs doing, so the section is short and calm.
+
+What is new:
+- Your main category, and you can change it. Open Profile (https://www.lawfecta.co/dela?tab=profile) in your Freelancer workspace, then click "Services & skills" in the "Profile sections" menu on the left (it reads "Categories & skills" when your Profile page has a "Services" tab). The first box, "1. Your main category", shows one pill button for each category, such as Paralegal Services or Virtual Assistant & Admin Support. You picked one when you signed up, and now you can change it here. Why it helps: your directory listing has one top category, and this is it.
+- Specialties, then tasks. The box "2. Specialties in" your main category shows only that category's specialties. A specialty with "›" after its name has tasks. Pick one and the box "3. Tasks" opens with a group for that specialty, saying how many of its tasks you picked. Why it helps: you only see what belongs to your category, step by step, instead of one long list.
+- Search inside your category. Type a few letters in "Find a specialty or task" and click a line to add it. Picking a task this way also marks its specialty. Categories with more than 20 specialties also get "Show specialties that have..." to narrow the pills.
+- Every box folds, and marks tell you what to do. Each box starts folded and shows only its heading. A red "!" (with a pink-red border) means something in that box still needs doing; a green "✓" means it is done; no mark means it is optional or there is nothing to do yet. Under each heading, a count and a short line say what you picked, for example "Family Law" or "None picked yet". Click a heading to open the box and click it again to fold it. When you finish a step, the next box opens for you.
+- "Your picks" in one place. Open "Your picks" to see everything you picked, with how many you have used of the limit. Click "×" on a pick to remove it.
+- What you work with. "Practice areas", "Tech tools" and "Task skills (optional)" each have their own folded box under the heading "WHAT YOU WORK WITH".
+- Safe changes. Changing your main category when you already have picks asks first on the page: "Switch to" the new category, or "Keep" the old one. Removing a specialty also removes its tasks and says so, for example "Removed Family Law and its 2 tasks." Nothing changes on your listing until you save.
+- Your listing follows your main category. When you save with "Save and update my directory listing", your listing's top category is your main category.
+- Services moved. Your services with prices are on the Profile page's "Services" tab, not in this section.
+
+Things to know:
+- You can pick up to 25 specialties and tasks in all (specialties and tasks count together). At the limit, the page says "You can pick up to 25 specialties and tasks. Remove one first." and adds nothing. You can pick up to 15 practice areas.
+- You have one main category. Picks you made before this change that sit under another category stay in "Your picks", shown with their full path, and "Your picks" shows a red "!" until you remove them or switch your main category.
+- The search only looks inside your main category. To pick from another category, switch your main category first.
+- Attorneys' Profile pages did not change.
+
+Help Center: Choose your main category, specialties and tasks (https://www.lawfecta.co/dela?tab=help)
+## 2026-12-14 · Version step 126d · Fix: swimlane charts now show for Lawfecta's test accounts from the moment they sign in
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now.
 
@@ -52,6 +98,33 @@ Things to know:
 - A test account that was already signed in sees the chart after it signs out and in again.
 
 Help Center: "Draw and change a swimlane chart" (shown only where the chart is on).
+
+## 2026-12-14 · Version step 124 · Checklists: "Generate with Dela AI" from an SOP, and headings inside a checklist
+For: attorneys (and agency owners who keep a Library)
+Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+
+Summary: When you start a new checklist from an SOP, Dela AI can now read that SOP and write the checklist for you: the title, the headings and the items. Nothing is saved until you say so, and you can change every word first. Checklists can also be split into parts, each with its own heading, so a long checklist is easy to scan and to tick in stages.
+
+What is new:
+- "Generate with Dela AI" on a new checklist. Open an SOP in your Library (https://www.lawfecta.co/dela?tab=library), click "Go to the linked checklist" above the document, and in the card "Linked checklist" click "Create a checklist". The page "New checklist" opens with a box at the top, "Let Dela AI write it from the SOP". Click "Generate with Dela AI". Dela AI reads the SOP as last saved and fills in "Checklist title", the headings and the items under "Items". A green line says how many items and headings it wrote. This saves retyping the SOP's steps and keeps the checklist in the same order as the SOP.
+- You stay in control. Nothing is saved until you click "Save draft". Before that you can change any item, untick "Required", choose who does it in "Who does this", move items up and down, remove them, or add your own. A title you typed yourself is kept.
+- Generate again without losing work. Click "Generate again with Dela AI" for a new draft. If the list already has items, the page asks first: "Replace the items" takes the new draft, "Keep my items" leaves your list as it is.
+- Headings inside a checklist. At the bottom of the list, next to "Add item", is "Add heading". Type the heading's name, then click "Add item here" under it to add items to that part. "Move up" and "Move down" move a heading together with its items. "Remove heading" takes the heading out and keeps its items. Headings work on every checklist, also one you write by hand ("New playbook", then "Checklist").
+- Headings show everywhere the checklist shows: on the checklist's own page, on the copy people tick when they run it, on a gig's checklist, and in exports (Word, PDF, Markdown, web page, and a "Heading" column in the spreadsheet).
+- Attorney decisions are marked. Where the SOP says an attorney must decide or sign, Dela AI marks that item "Attorney only". Check each one: you decide who does what.
+- Sensitive details are removed before Dela AI reads the SOP, the same as for every Dela AI draft.
+
+Things to know:
+- The "Generate with Dela AI" box shows only on a new checklist opened from an SOP, because that is the SOP Dela AI reads. A checklist started another way has no box.
+- Save the SOP first. Dela AI reads the SOP as last saved.
+- Generating uses Dela AI actions, the same as any document Dela AI drafts. With your own AI key it uses none. A try that fails is not counted.
+- Dela AI's draft is a suggestion. Read every item before you approve the checklist. Nothing is approved by itself.
+- A checklist has a most number of items, set by Lawfecta. If Dela AI has more, the extra ones are left out and the page says how many. Headings do not count as items.
+- Headings go one level deep, and a heading with no items under it is not saved.
+- A checklist run already in progress keeps the items and headings it started with.
+- Never put sensitive data in a checklist: no Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
+
+Help Center: "Have Dela AI write a checklist from an SOP, and group items under headings" (in Dela AI, Help; it shows once the feature is on for your account). https://www.lawfecta.co/dela?tab=help
 
 ## 2026-12-14 · Version step 129 · Freelancer and agency Profile page: Services, Articles, Promotions and Reviews in their own tabs
 For: freelancers (and agency owners)

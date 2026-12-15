@@ -5,6 +5,11 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 ## Newest (2026-12-14, afternoon): step 112c is LIVE (code 2b105747 with step 126b, api 246, release record 37)
 - "Articles" and "Promotions" in the Profile sections menu (freelancer side). Testing: Stacey runs the step 112b check file (docs/tests/step-112b-promotion-editor-chatgpt-prompt.md), which now uses the menu item. Waiting on Stacey: that report, and the Help Center update from the step 112b and 112c hand-offs. Next: fix whatever the check finds.
 
+## Newest (2026-12-14): step 128, the freelancer "Services & skills" in order (switch skills_layout)
+- Built and tested on claude/sleepy-mayer-rfbgji: main category, then specialties, then tasks, as pill buttons; practice areas, tools and skills in boxes. Every box folds and starts folded, with a red "!" or a green tick (Stacey's second message). AI review 86's step 128 items are fixed. Release for admin testing after steps 126 and 129 are on the site (switch "staff"), then Stacey runs docs/tests/step-128-130-profile-chatgpt-prompt.md (steps 128 and 130 together, one version) and says when to turn it on for everyone.
+- AI review 94's must-fix is fixed: the main category is used on the server only where skills_layout is on for the member; the website's profession now comes back into Dela AI. Next: release for the Lawfecta Team, Stacey's check, then everyone.
+- Next after her check: help pictures for choose-your-categories (tools/help_shots.mjs) once the switch is on; the switch to "everyone".
+
 ## Newest (2026-12-14): step 129, freelancer Profile page in tabs (switch profile_tabs)
 Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and reviews are tabs next to "Meeting schedule"; "Profile documents" is the last item of the left menu. Release for admin testing (switch on "Lawfecta Team only"). Waiting on Stacey: the check file docs/tests/step-129-profile-tabs-chatgpt-prompt.md, then the switch to "Everyone" and, at the same moment, help wave 70 (migration 0545) applied by Claude. Needs real use: PILOT_CHECKS 129-1 and 129-2.
 
@@ -26,7 +31,7 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 ## Newest (2026-12-14): step 126, the swimlane chart, is LIVE for the Lawfecta Team (code 48e5ca4a, api 243, release record 33; swimlane_editor on "staff")
 - Built on claude/sweet-lamport-qdu7n9: Dela AI draws the chart of a Workflow, the attorney changes it by chat or by hand, it folds, exports and downloads.
 - Testing: Stacey's one Claude check, docs/tests/step-126-swimlane-claude-prompt.md. Her first run (2026-12-13, owner login) stopped at step 5: the owner's Attorney workspace is Free at 3 of 3 documents. Step 126b lets swimlane_editor at "staff" reach the test accounts (migration 0392), and the check now runs as the test attorney (Attorney Pro).
-- Her second run (2026-12-14, test attorney) failed at step 6: the sign-in answer did not carry the test-account rule. Fixed in step 126c; the check runs again.
+- Her second run (2026-12-14, test attorney) failed at step 6: the sign-in answer did not carry the test-account rule. Fixed in step 126d (first called 126c); the check runs again.
 - Later fixes seen in the second run: the heading "Stages, handoffs, target times and linked SOPs" overlaps "Ask Dela AI" at 1400 px wide; the address bar keeps the Library link while a document is open.
 - Later fix (seen in that run): the Library shows "3 of 3" but still opens the draft form and lets the member submit, then shows the limit. It should say so before the form.
 - Needs real use: PILOT_CHECKS 126-1 to 126-6 (the real AI's chart and chat changes, PDF and Word exports, the PNG, own-key charges).
@@ -38,6 +43,10 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 - Needs real use: PILOT_CHECKS 125-1 to 125-3 (the real AI writing a several-part draft, reading a picture on both providers, the Helpwise path).
 - Next: whatever Stacey's check finds; then the open items of step 122d and 124.
 
+## Newest (2026-12-13, later): step 124 built and held
+- Done, not released: "Generate with Dela AI" on a new checklist opened from an SOP, and headings inside a checklist (switch checklist_generate). On branch claude/relaxed-curie-jhwpun.
+- Waiting on Stacey: her word that it is okay to release (other chats are releasing). Then: merge what went live, AI review, release, switch to "staff", check file.
+- Next after the release: Stacey runs the check file; on a pass, the switch goes to "everyone" by her word.
 ## Newest (2026-12-13, late): step 122d, the tools card, is LIVE (code 45c67cda, api 240, release record 30; tool_picker on for everyone)
 - Waiting on real use: lines 122d-1 to 122d-4 in docs/PILOT_CHECKS.md.
 - Waiting on Stacey's words: opening dela_training and tool_web_search to members.

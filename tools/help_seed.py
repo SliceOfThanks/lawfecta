@@ -47,9 +47,15 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "49": ROOT / "supabase" / "migrations" / "0461_help_library_headings.sql",
          # Wave 48: a Workflow's "Start and end points" links it to what starts it and what comes next (step 126)
          "48": ROOT / "supabase" / "migrations" / "0441_help_workflow_links.sql",
+         # Wave 62: the status banner at the top of the freelancer Profile page (step 130, switch profile_header)
+         "62": ROOT / "supabase" / "migrations" / "0521_help_profile_header.sql",
+         # Wave 56: the freelancer Services & skills section in order, main category, specialties, tasks (step 128)
+         "56": ROOT / "supabase" / "migrations" / "0481_help_services_skills.sql",
          # Wave 70 adds no article: services, articles, promotions and reviews are tabs of the freelancer Profile page,
          # and "Profile documents" is in its section menu (step 129)
-         "70": ROOT / "supabase" / "migrations" / "0545_help_profile_tabs.sql"}
+         "70": ROOT / "supabase" / "migrations" / "0545_help_profile_tabs.sql",
+         # Wave 46: "Generate with Dela AI" on a new checklist and headings inside a checklist (step 124)
+         "46": ROOT / "supabase" / "migrations" / "0641_help_checklist_generate.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
