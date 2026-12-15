@@ -5,6 +5,10 @@
 // Reviews). Summary is inside Basics, under Headline, with the "public profile" notice after it. A mark shows what needs
 // attention. Every place a link names (the banner, the checklist, Home) still opens, now through the menu.
 // Switch off: the page is as before. Attorney workspace: unchanged with the switch on.
+// AI review 112 (its Tests section): links that name no item (Home's "Continue setup" with nothing missing, the next-step
+// card's "Add it now", "Add a photo" and the attorney's license link), a required item the page does not know, a Freelancer
+// Free account with meetings, reviews and profile documents off, the services with profile_tabs off, the Help Center
+// note's words, and which guide "Help" opens, also when the list of guides for each page cannot be read.
 // Needs tools/dbtest.sh, then tests/pw/server.ts on port 8787.   node tests/pw/profile-menu-test.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -15,6 +19,8 @@ const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = process.env.SHOTS || path.join(ROOT, "shots");
 fs.mkdirSync(SHOTS, { recursive: true });
 const FL = 12801, AG = 12802, ATT = 12803;
+// AI review 112: Nell misses only the tech tools, Fay is on Freelancer Free, Lena is an attorney whose license check needs more
+const FL2 = 12804, FREE = 12805, ATT2 = 12806;
 let passed = 0;
 const failed = [];
 // A failed check is reported and the run goes on, so one run lists every difference; the run fails at the end
@@ -28,9 +34,17 @@ async function sql(q) {
 const PID = (bd) => `(select id from people where bd_member_id = ${bd})`;
 const SWITCHES = ["profile_menu", "profile_header", "profile_tabs", "skills_layout", "profiles", "freelancer_verification", "community", "fl_promotions", "profile_documents", "file_uploads", "meetings", "reviews", "agency_team"];
 // Every other switch this test changes, so the finally block always puts them back for the browser tests after it
-const ALSO = ["help_center", "new_layout", "bd_profile_sync", "profile_two_way", "article_editor", "ai_generation"];
+const ALSO = ["help_center", "new_layout", "bd_profile_sync", "profile_two_way", "article_editor", "ai_generation", "guided_onboarding", "onboarding_nudges", "fl_ask_page", "fl_writing_help", "attorney_verification"];
 // Mona's profile without a summary, services and tech tools; the rest of what is required is filled
 const BODY = { first_name: "Mona", last_name: "Menu", headline: "Litigation paralegal for small firms", practice_areas: ["Family law"], experience: "Six years of family law support.", timezone: "Central", capacity_hours_week: 20, linkedin: "https://www.linkedin.com/in/mona-menu", acknowledged: true };
+// Nell's profile has everything required but the tech tools; Fay's misses what Mona's misses
+const BODY2 = { first_name: "Nell", last_name: "Next", headline: "Discovery paralegal for solo attorneys", summary: "I prepare discovery responses and keep calendars for solo family law attorneys.", practice_areas: ["Family law"],
+  services: [{ title: "Discovery responses", for_whom: "Solo attorneys", price_from_cents: 30000, price_to_cents: 90000, unit: "fixed" }], experience: "Eight years of family law support.", timezone: "Central", capacity_hours_week: 20, linkedin: "https://www.linkedin.com/in/nell-next", acknowledged: true };
+const BODY3 = { first_name: "Fay", last_name: "Free", headline: "Family law paralegal", practice_areas: ["Family law"], experience: "Four years of family law support.", timezone: "Central", capacity_hours_week: 10, linkedin: "https://www.linkedin.com/in/fay-free", acknowledged: true };
+// A required item a later setting could add, which the page has no name or place for (AI review 112, gap 2)
+const NEW_KEY = "court_admissions";
+// hcMovedNote in app/dela-app.js with the menu on, word for word
+const MOVED_NOTE = "Ask Dela AI is now built into the places where you work. Ask how something works in the box below. For writing help, use \"✦ Write with Dela AI\" on your Profile, \"✦ Draft my proposal with Dela AI\" on a gig, and \"✦ Draft an article with Dela AI\" under \"Articles\" in the menu of your Profile.";
 
 async function open(browser, uid, opts) {
   opts = opts || {};
@@ -52,6 +66,16 @@ async function open(browser, uid, opts) {
     opts.profileEdit(j);
     route.fulfill({ response: res, body: JSON.stringify(j), headers: Object.assign({}, res.headers(), { "content-type": "application/json" }) });
   });
+  // meEdit: changes what the page signs in with (POST /api/bootstrap) and reads again later (GET /api/me), for a state the
+  // server does not send today
+  if (opts.meEdit) await page.route((u) => u.pathname.endsWith("/api/bootstrap") || u.pathname.endsWith("/api/me"), async (route) => {
+    const res = await route.fetch();
+    const j = await res.json();
+    if (j && j.me) opts.meEdit(j.me);
+    route.fulfill({ response: res, body: JSON.stringify(j), headers: Object.assign({}, res.headers(), { "content-type": "application/json" }) });
+  });
+  // before: anything else the check needs on the page before it loads (a blocked request, a listener)
+  if (opts.before) await opts.before(page);
   await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=&tab=${opts.tab || "profile"}` + (opts.query ? "&" + opts.query : ""));
   await text(page);
   return { ctx, page };
@@ -99,11 +123,29 @@ async function showAll(page) {
   if (st.all === "false") await $(page, "#pfb-all").click();
 }
 const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain > .pf-panel")].filter((p) => p.style.display !== "none").map((p) => p.id).join(",");`);
+// Sets switches for one part of the test. The function it gives back puts them as they were, for a finally block.
+async function setSwitches(map) {
+  const keys = Object.keys(map);
+  const was = await sql(`select key, state from feature_switches where key in (${keys.map((k) => `'${k}'`).join(", ")})`);
+  for (const k of keys) await sql(`update feature_switches set state = '${map[k]}' where key = '${k}'; select 1`);
+  return async () => { for (const r of was) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`); };
+}
+// Waits until the cursor is where want says, with its box on the screen (the page may still be scrolling), then reads it
+async function cursorAt(page, want, ms) {
+  let x = null;
+  const got = await until(async () => { x = await activeInfo(page); return !!x && want(x) && x.seen; }, ms || 5000);
+  return { got, x };
+}
+// The help panel beside the page: its name, the title of the guide in it, and whether that title has the focus
+const helpPanel = (page) => sr(page, `const a = r.querySelector("aside.hc-panel"); if (!a) return null; const t = a.querySelector("#hc-title");
+  return { role: a.getAttribute("role"), label: a.getAttribute("aria-label"), title: t ? t.textContent : "", focused: !!t && r.activeElement === t };`);
+const guideTitle = async (slug) => ((await sql(`select title from help_articles where slug = '${slug}'`))[0] || {}).title;
 
 (async () => {
   const browser = await chromium.launch();
   const before = await sql(`select key, state from feature_switches where key in (${SWITCHES.concat(ALSO).map((k) => `'${k}'`).join(", ")})`);
   const liSetting = await sql("select value::text v from settings where key = 'verify.freelancer_linkedin'");
+  const reqSetting = await sql("select value::text v from settings where key = 'profile.required.freelancer'");
   try {
     // The switch row comes from migration 0522; on an older database it is added here, off
     await sql(`insert into feature_switches (key, label, gate) values ('profile_menu', 'Freelancer Profile: one Profile sections menu (step 130c)', 'test') on conflict (key) do nothing;
@@ -125,6 +167,24 @@ const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain 
     const miss = (await sql(`select missing from member_profiles where person_id = ${PID(FL)} and side = 'freelancer'`))[0].missing;
     console.log("missing for the test freelancer: " + JSON.stringify(miss));
     ok(["summary", "services", "software"].every((k) => miss.indexOf(k) >= 0), "(the test freelancer has no summary, services or tech tools)");
+    // AI review 112: Nell (Freelancer Pro) has every required item but the tech tools, no LinkedIn check and no confirmed
+    // availability. Fay is on Freelancer Free. Lena is an attorney with a complete profile whose license check needs one more
+    // thing from her (the Lawfecta Team asked for something), so her next step is "Open the check".
+    await sql(`insert into people (bd_member_id, display_name, email) values (${FL2}, 'Nell Next', 'nell@login.invalid'), (${FREE}, 'Fay Free', 'fay@login.invalid'), (${ATT2}, 'Lena License', 'lena@login.invalid') on conflict do nothing;
+      select dela_ensure_side(${PID(FL2)}, 'freelancer', 'fl_pro', 'staff_grant');
+      select dela_ensure_side(${PID(FREE)}, 'freelancer', 'fl_free', 'staff_grant');
+      select dela_ensure_side(${PID(ATT2)}, 'attorney', 'att_plus', 'staff_grant');
+      insert into member_profiles (person_id, side, body, missing, score, availability, availability_confirmed_at) values (${PID(FL2)}, 'freelancer', '${JSON.stringify(BODY2)}', '{software}', 0, 'available', null)
+        on conflict (person_id, side) do update set body = excluded.body, missing = excluded.missing, availability = 'available', availability_confirmed_at = null;
+      insert into member_profiles (person_id, side, body, missing, score, availability, availability_confirmed_at) values (${PID(FREE)}, 'freelancer', '${JSON.stringify(BODY3)}', '{summary,services,software}', 0, 'available', null)
+        on conflict (person_id, side) do update set body = excluded.body, missing = excluded.missing, availability = 'available', availability_confirmed_at = null;
+      insert into member_profiles (person_id, side, body, missing, score) values (${PID(ATT2)}, 'attorney', '{"first_name":"Lena","last_name":"License","firm_name":"License Law"}', '{}', 100)
+        on conflict (person_id, side) do update set body = excluded.body, missing = excluded.missing;
+      update linkedin_checks set status = 'withdrawn' where person_id in (${PID(FL2)}, ${PID(FREE)}) and status <> 'withdrawn';
+      insert into licenses (person_id, request_id, region, bar_number, bar_key, name_on_record, method, status, reason) values (${PID(ATT2)}, 'menu-112', 'TX', 'MENU${ATT2}', 'MENU${ATT2}', 'Lena License', 'video', 'needs_more', 'Tell us the name on your bar record.')
+        on conflict (person_id, request_id) do update set status = 'needs_more';
+      select dela_profile_refresh(${PID(FL2)}, 'freelancer'); select dela_profile_refresh(${PID(FREE)}, 'freelancer'); select dela_profile_refresh(${PID(ATT2)}, 'attorney');
+      insert into access_list (bd_member_id, channel) select x, 'access' from unnest(array[${FL2}, ${FREE}, ${ATT2}]) x where not exists (select 1 from access_list a where a.bd_member_id = x and a.channel = 'access' and a.revoked_at is null); select 1`);
 
     // ---------- Switch off: the page is as before (step 129's tabs) ----------
     let s = await open(browser, FL);
@@ -173,6 +233,175 @@ const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain 
       await sql("update feature_switches set state = 'off' where key = 'new_layout'; select 1");
       for (const r of homeSw) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`);
     }
+
+    // ---------- AI review 112, gaps 1 and 4: links that name no item, the services with profile_tabs off, the Help Center note ----------
+    // On the newer Home (new_layout), without the guided start. Each link opens the right item of the menu and puts the
+    // cursor in the part it opened, on the screen; a page error would stop the run (page.on("pageerror")).
+    let backHome = await setSwitches({ new_layout: "everyone", guided_onboarding: "off", onboarding_nudges: "off" });
+    try {
+      // Home's "Continue setup" with nothing missing. Today the server says "incomplete" only with a missing item, so the
+      // page gets that list empty here: the button then names no item and opens the first part, Basics.
+      s = await open(browser, FL, { tab: "home", meEdit: (me) => { if (me.home && me.home.profile) { me.home.profile.missing = []; me.home.profile.missing_labels = []; } } });
+      p = s.page;
+      await waitFor(p, "Complete your profile", 15000);
+      let hcardEl = dela(p).locator(".card", { hasText: "Complete your profile" }).last();
+      ok(await hcardEl.locator(".hneed").count() === 0, "(Home's card lists no missing item)");
+      await hcardEl.getByRole("button", { name: "Continue setup", exact: true }).click();
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      let c = await cursorAt(p, (x) => x.inBasics);
+      ok(c.got && await current(p) === "basics" && (await panelShown(p)) === "pf-panel-public" && await shown(p, "#pf-sec-basics"),
+        "Home's \"Continue setup\" with nothing missing opens Basics, the current item of the menu, with the cursor in Basics on the screen: " + JSON.stringify([await current(p), c.x]));
+      await s.ctx.close();
+
+      // Gap 4: "At least one service" with profile_tabs off still opens the menu's own "Services" part (secFor)
+      const backTabs = await setSwitches({ profile_tabs: "off" });
+      try {
+        s = await open(browser, FL, { tab: "home" });
+        p = s.page;
+        await waitFor(p, "Complete your profile", 15000);
+        hcardEl = dela(p).locator(".card", { hasText: "Complete your profile" }).last();
+        await hcardEl.getByRole("button", { name: /At least one service/ }).first().click();
+        await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+        c = await cursorAt(p, (x) => x.pf === "services" && x.inSvc);
+        ok(c.got && await current(p) === "svc" && (await panelShown(p)) === "pf-panel-services" && await $(p, ".pf-tabs").count() === 0,
+          "with profile_tabs off, Home's \"At least one service\" opens \"Services\" in the menu, with the cursor in the services: " + JSON.stringify([await current(p), c.x]));
+        await s.ctx.close();
+      } finally { await backTabs(); }
+
+      // Gap 4: the Help Center note for a freelancer without the Ask page (an old link to it) names the menu, word for word
+      const backNote = await setSwitches({ ai_generation: "everyone", fl_ask_page: "off", help_center: "everyone", fl_writing_help: "everyone" });
+      try {
+        s = await open(browser, FL, { tab: "ask" });
+        p = s.page;
+        await $(p, "#hc-moved").waitFor({ state: "visible", timeout: 15000 });
+        const note = await $(p, "#hc-moved").textContent();
+        ok(note === MOVED_NOTE, "the Help Center note with the menu on says, word for word: " + note);
+        await s.ctx.close();
+        // The place it names is there: "Articles" in the Profile menu holds "✦ Draft an article with Dela AI"
+        s = await open(browser, FL);
+        p = s.page;
+        await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+        await focusAfter(p, $(p, "#pf-go-articles"));
+        ok(await current(p) === "articles" && await shown(p, "#pf-panel-articles #pf-article-open") && (await $(p, "#pf-article-open").textContent()).trim() === "✦ Draft an article with Dela AI",
+          "the place the note names is there: \"Articles\" in the menu holds \"✦ Draft an article with Dela AI\"");
+        await s.ctx.close();
+      } finally { await backNote(); }
+
+      // ----- The next-step card (switch onboarding_nudges): the server picks one thing, its button opens the place -----
+      await sql("update feature_switches set state = 'everyone' where key = 'onboarding_nudges'; select 1");
+      const monaNext = (await sql(`select dela_next_thing(${PID(FL)}, 'freelancer') n`))[0].n;
+      ok(monaNext && monaNext.kind === "field" && monaNext.field === "summary" && monaNext.button === "Add it now", "(Mona's next thing is the summary: " + JSON.stringify(monaNext && [monaNext.kind, monaNext.field, monaNext.button]) + ")");
+      s = await open(browser, FL, { tab: "home" });
+      p = s.page;
+      await $(p, "#home-next-go").waitFor({ timeout: 15000 });
+      ok((await $(p, "#home-next-go").textContent()) === "Add it now", "(the next-step card shows \"Add it now\")");
+      await $(p, "#home-next-go").click();
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      c = await cursorAt(p, (x) => x.pf === "summary" && x.inBasics);
+      ok(c.got && await current(p) === "basics", "the next-step card's \"Add it now\" for Summary opens Basics in the menu, with the cursor in Summary: " + JSON.stringify([await current(p), c.x]));
+      await s.ctx.close();
+      // The card's link to the whole profile names no item: it opens the first part, Basics
+      s = await open(browser, FL, { tab: "home" });
+      p = s.page;
+      await $(p, "#home-next-all").waitFor({ timeout: 15000 });
+      const allWord = (await $(p, "#home-next-all").textContent()).trim();
+      await $(p, "#home-next-all").click();
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      c = await cursorAt(p, (x) => x.inBasics);
+      ok(c.got && await current(p) === "basics" && (await panelShown(p)) === "pf-panel-public", "the card's \"" + allWord + "\" opens Basics, the current item of the menu: " + JSON.stringify([await current(p), c.x]));
+      await s.ctx.close();
+
+      // Nell misses only the tech tools: "Add it now" opens Categories & skills at the tech tools
+      s = await open(browser, FL2, { tab: "home" });
+      p = s.page;
+      await $(p, "#home-next-go").waitFor({ timeout: 15000 });
+      await $(p, "#home-next-go").click();
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      c = await cursorAt(p, (x) => x.pf === "software" && x.inTools);
+      ok(c.got && await current(p) === "services", "the next-step card's \"Add it now\" for the tech tools opens Categories & skills at the tech tools, on the screen: " + JSON.stringify([await current(p), c.x]));
+      let nm = Object.fromEntries((await readMenu(p)).items.map((i) => [i.id, i.mark]));
+      ok(!nm.basics && nm.services === "need", "(with only the tech tools missing, Basics has no mark and Categories & skills has one: " + JSON.stringify(nm) + ")");
+      await s.ctx.close();
+
+      // ---------- Gap 2: a required item the page does not know goes to "Profile information", and Basics gets the dot ----------
+      // A later setting may add an item the page has no name or place for. It must still be listed and counted, never lost.
+      try {
+        await sql(`update settings set value = value || '["${NEW_KEY}"]'::jsonb where key = 'profile.required.freelancer'; select 1`);
+        const reqLen = (await sql("select jsonb_array_length(value) n from settings where key = 'profile.required.freelancer'"))[0].n;
+        // A save works out what is missing with the new setting, as it does for every member
+        s = await open(browser, FL2);
+        p = s.page;
+        await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+        await $(p, "#sec-profile .pf-save button.blue").click();
+        const listed = await until(async () => ((await sql(`select missing from member_profiles where person_id = ${PID(FL2)} and side = 'freelancer'`))[0].missing || []).indexOf(NEW_KEY) >= 0, 10000);
+        ok(listed, "(a save lists the new required item as missing)");
+        await s.ctx.close();
+        s = await open(browser, FL2);
+        p = s.page;
+        await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+        await showAll(p);
+        const unk = await sr(p, `const l = r.querySelector("#pf-checklist"), row = l && l.querySelector("li.pfb-row[data-key=${NEW_KEY}]"), ms = row && row.closest("li.pfb-ms");
+          const rows = l ? [...l.querySelectorAll("li.pfb-row")] : [], keys = rows.map((x) => x.getAttribute("data-key"));
+          return { ms: ms && ms.getAttribute("data-ms"), msTitle: ms && (ms.querySelector(".pfb-ms-h") || {}).textContent, open: !!row && !row.classList.contains("pfb-done"), seen: !!row && row.getClientRects().length > 0,
+            label: row && (row.querySelector("b") || {}).textContent, rows: rows.length, once: new Set(keys).size === keys.length, inMs: rows.filter((x) => !!x.closest("li.pfb-ms")).length,
+            done: rows.filter((x) => x.classList.contains("pfb-done")).length, count: (r.querySelector("#pfb-count") || {}).textContent };`);
+        console.log("the checklist row of the unknown item reads: " + JSON.stringify(unk.label));
+        ok(unk.ms === "info" && unk.msTitle === "Profile information" && unk.open && unk.seen, "an unknown required item is listed under \"Profile information\", not done: " + JSON.stringify(unk));
+        ok(unk.rows === reqLen + 2 && unk.once && unk.inMs === unk.rows && unk.count === unk.done + " of " + unk.rows + " complete",
+          "every step is listed once, each in a milestone, and the count counts the new item too (" + reqLen + " required items, the check and availability): " + JSON.stringify([unk.rows, unk.count]));
+        const bas = (await readMenu(p)).items.find((i) => i.id === "basics");
+        ok(bas.mark === "need" && bas.dot && bas.sr.trim() === "(needs attention)", "the Basics item of the menu gets the orange dot for it: " + JSON.stringify(bas));
+        await s.ctx.close();
+      } finally {
+        await sql(`update settings set value = '${reqSetting[0].v.replace(/'/g, "''")}' where key = 'profile.required.freelancer';
+          update member_profiles set missing = array_remove(missing, '${NEW_KEY}') where person_id = ${PID(FL2)} and side = 'freelancer'; select dela_profile_refresh(${PID(FL2)}, 'freelancer'); select 1`);
+      }
+
+      // ----- "Add a photo": the last next step, for a match-ready freelancer with no photo -----
+      try {
+        await sql(`update member_profiles set body = body || '{"software":["Clio"]}'::jsonb, missing = '{}', availability = 'available', availability_confirmed_at = now() where person_id = ${PID(FL2)} and side = 'freelancer';
+          insert into linkedin_checks (person_id, url, status, reason, decided_at) values (${PID(FL2)}, 'https://www.linkedin.com/in/nell-next', 'verified', '', now());
+          select dela_profile_refresh(${PID(FL2)}, 'freelancer'); select 1`);
+        const nx = (await sql(`select dela_next_thing(${PID(FL2)}, 'freelancer') n`))[0].n;
+        ok(nx && nx.kind === "photo" && nx.section === "pf-sec-basics", "(for a match-ready freelancer with no photo, the next step is the photo: " + JSON.stringify(nx && [nx.kind, nx.section, nx.button]) + ")");
+        s = await open(browser, FL2, { tab: "home" });
+        p = s.page;
+        await $(p, "#home-next-go").waitFor({ timeout: 15000 });
+        const photoWord = await $(p, "#home-next-go").textContent();
+        await $(p, "#home-next-go").click();
+        await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+        c = await cursorAt(p, (x) => x.inBasics);
+        ok(photoWord === nx.button && c.got && await current(p) === "basics" && (await panelShown(p)) === "pf-panel-public" && await shown(p, "#photo-upload"),
+          "the next-step card's \"" + photoWord + "\" opens Basics in the menu, with the photo button and the cursor in Basics on the screen: " + JSON.stringify([await current(p), c.x]));
+        await s.ctx.close();
+      } finally {
+        // Not match-ready again, so the suites after this one never find Nell in Talent
+        await sql(`update linkedin_checks set status = 'withdrawn' where person_id = ${PID(FL2)} and status <> 'withdrawn';
+          update member_profiles set availability_confirmed_at = null where person_id = ${PID(FL2)} and side = 'freelancer'; select dela_profile_refresh(${PID(FL2)}, 'freelancer'); select 1`);
+      }
+
+      // ----- The license link: attorneys only, where the menu is never drawn. With the menu switches on it still opens the check -----
+      const backLic = await setSwitches({ attorney_verification: "everyone" });
+      try {
+        const lx = (await sql(`select dela_next_thing(${PID(ATT2)}, 'attorney') n`))[0].n;
+        ok(lx && lx.kind === "license" && lx.section === "sec-verify", "(Lena's next step is her license check: " + JSON.stringify(lx && [lx.kind, lx.section, lx.button]) + ")");
+        s = await open(browser, ATT2, { tab: "home" });
+        p = s.page;
+        await $(p, "#home-next-go").waitFor({ timeout: 15000 });
+        const licWord = await $(p, "#home-next-go").textContent();
+        await $(p, "#home-next-go").click();
+        await waitFor(p, "Profile and verification");
+        c = await cursorAt(p, (x) => x.inVerify);
+        const tabSel = await sr(p, `const t = r.querySelector("#pf-tab-match"); return t ? t.getAttribute("aria-selected") : "";`);
+        ok(licWord === lx.button && c.got && tabSel === "true" && await shown(p, "#sec-verify") && await $(p, "#pf-menu").count() === 0,
+          "the attorney's \"" + licWord + "\" opens \"Firm & verification\" at the license check, with the cursor in it, and no Profile sections menu: " + JSON.stringify([tabSel, c.x]));
+        await s.ctx.close();
+      } finally {
+        await backLic();
+        // Out of the Lawfecta Team's list of checks to look at, for the suites after this one
+        await sql(`update licenses set status = 'withdrawn' where person_id = ${PID(ATT2)} and request_id = 'menu-112'; select dela_profile_refresh(${PID(ATT2)}, 'attorney'); select 1`);
+      }
+    } finally { await backHome(); }
 
     // ---------- Attorney workspace: unchanged with the switch on ----------
     s = await open(browser, ATT);
@@ -341,6 +570,43 @@ const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain 
     ok(m && m.items[0] && m.items[0].id === "basics" && m.items.some((i) => i.id === "verify") && (await $(p, "#pf-who-n").textContent()).trim() === "Amy Agency", "agency owner: the same menu and Basics: " + JSON.stringify(m && m.items.map((i) => i.id)));
     await s.ctx.close();
 
+    // ---------- AI review 112, gap 3: Freelancer Free, with meetings, reviews and profile documents off ----------
+    // A part shows only when its feature is on: no item opens an empty part, and the current item still follows what is open
+    const backFree = await setSwitches({ meetings: "off", reviews: "off", profile_documents: "off" });
+    try {
+      ok((await sql(`select plan_code from side_profiles where person_id = ${PID(FREE)} and side = 'freelancer'`))[0].plan_code === "fl_free", "(Fay is on Freelancer Free)");
+      s = await open(browser, FREE);
+      p = s.page;
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      m = await readMenu(p);
+      const freeItems = "basics=Basics, services=Categories & skills, svc=Services, experience=Experience & education, contact=Contact details, avail=Work availability, work=Work hours & agreement, verify=LinkedIn check, articles=Articles, promotions=Promotions";
+      ok(m.items.map((i) => i.id + "=" + i.name).join(", ") === freeItems, "Free account: the menu lists only the parts that are on, in order: " + m.items.map((i) => i.id + "=" + i.name).join(", "));
+      ok(m.groups.join(" | ") === "Your profile | Getting matched | More on your listing", "Free account: no \"Meetings\" group: " + m.groups.join(" | "));
+      const gone = await sr(p, `return [...r.querySelectorAll("#pf-go-meet, #pf-go-reviews, #pf-go-docs, #pf-panel-meet, #pf-panel-reviews, #pf-sec-docs, #sec-docs")].map((e) => e.id);`);
+      ok(gone.length === 0, "Free account: no Meeting hours, Reviews or Profile documents, in the menu or on the page: " + JSON.stringify(gone));
+      ok(await current(p) === "basics" && (await panelShown(p)) === "pf-panel-public" && await shown(p, "#pf-sec-basics"), "Free account: Basics opens first and is the current item");
+      // Each item opens its part, with the part's heading: a section of the form, or a part of the page
+      const PART = { basics: "", services: "", svc: "services", experience: "", contact: "", avail: "avail", work: "", verify: "match", articles: "articles", promotions: "promotions" };
+      for (const it of m.items) {
+        const x = await focusAfter(p, $(p, "#pf-go-" + it.id));
+        const to = PART[it.id];
+        const part = to === "" ? (await panelShown(p)) === "pf-panel-public" && await shown(p, "#pf-sec-" + it.id) && !!x && x.text === it.name
+          : (await panelShown(p)) === "pf-panel-" + to && !!x && x.panel === "pf-panel-" + to;
+        ok(to !== undefined && part && await current(p) === it.id && x && x.tag === "H2" && x.text.length > 0, "Free account: \"" + it.name + "\" opens its part, headed \"" + (x && x.text) + "\", and is the current item");
+      }
+      // The plan rule shows inside a part, never as a missing part: the plans that may write articles and add promotions
+      // come from the settings bd.articles_plans and bd.promotions_plans
+      const plans = Object.fromEntries((await sql("select key, value from settings where key in ('bd.articles_plans', 'bd.promotions_plans')")).map((x) => [x.key, x.value]));
+      await focusAfter(p, $(p, "#pf-go-articles"));
+      ok(await shown(p, (plans["bd.articles_plans"] || []).indexOf("fl_free") >= 0 ? "#pf-articles-write" : "#pf-articles-plan"), "Free account: Articles shows what the plan allows (the plan note or the write button)");
+      await focusAfter(p, $(p, "#pf-go-promotions"));
+      ok(await shown(p, (plans["bd.promotions_plans"] || []).indexOf("fl_free") >= 0 ? "#pf-promotions-add" : "#pf-promotions-plan"), "Free account: Promotions shows what the plan allows (the plan note or the add button)");
+      // The banner's main button still opens its place with fewer parts
+      a = await focusAfter(p, $(p, "#pfb-go"));
+      ok(await current(p) === "basics" && a && a.pf === "summary" && a.inBasics, "Free account: \"Continue setup\" opens Basics at Summary: " + JSON.stringify(a));
+      await s.ctx.close();
+    } finally { await backFree(); }
+
     // ---------- With profile_tabs off the menu is the same (the menu does not need step 129's switch) ----------
     await sql("update feature_switches set state = 'off' where key = 'profile_tabs'; select 1");
     s = await open(browser, FL);
@@ -398,14 +664,50 @@ const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain 
 
     // ---------- Help Center on: one Help, and it opens the guide for the page ----------
     await sql("update feature_switches set state = 'everyone' where key = 'help_center'; select 1");
-    s = await open(browser, FL);
+    // AI review 112, gap 5: "Help" opens the guide that the list of guides for each page (GET /api/help/screens) names for
+    // the Profile. The check waits for that list, so the normal way and the fallback are told apart.
+    let screens = null;
+    s = await open(browser, FL, { before: (pg) => pg.on("response", (res) => { if (new URL(res.url()).pathname.endsWith("/api/help/screens")) res.json().then((j) => { screens = j; }, () => { screens = {}; }); }) });
     p = s.page;
     await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    ok(await until(async () => screens !== null, 8000), "(the page read the list of guides for each page)");
+    const pageGuides = (screens && screens.screens) || {};
+    ok(pageGuides.profile === "profile-status-banner", "(the list names \"profile-status-banner\" for the Profile, the first of its two guides in their order: " + JSON.stringify(pageGuides.profile) + ")");
     await p.waitForTimeout(500);
     ok(await $(p, "#pfb-help").count() === 1 && await $(p, "#hc-learn").count() === 0, "one Help on the page: the header's \"Help\", no \"Learn more about this page\"");
     await $(p, "#pfb-help").click();
     await $(p, "aside.hc-panel #hc-title").waitFor({ timeout: 8000 }).catch(() => {});
-    ok(await $(p, "aside.hc-panel #hc-title").count() === 1 && await $(p, "#pf-menu").count() === 1, "\"Help\" opens the guide in the panel beside the page, and the menu stays");
+    let hp = await helpPanel(p);
+    ok(hp && hp.title === "Your Profile status banner" && hp.title === await guideTitle(pageGuides.profile) && await $(p, "#pf-menu").count() === 1,
+      "\"Help\" opens \"Your Profile status banner\" in the panel beside the page, and the menu stays: " + JSON.stringify(hp));
+    ok(hp && hp.role === "dialog" && hp.label === "Help for this page" && hp.focused, "the panel is named \"Help for this page\" and the guide's title gets the focus: " + JSON.stringify(hp));
+    await $(p, "#hc-close").click();
+    ok(await $(p, "aside.hc-panel").count() === 0 && (await activeInfo(p)).id === "pfb-help", "\"Close\" closes the panel and the focus goes back to \"Help\"");
+    await s.ctx.close();
+    // When the list names the other Profile guide, "Help" opens that one: the list chooses, not the fallback
+    let listHits = 0;
+    s = await open(browser, FL, { before: (pg) => pg.route((u) => u.pathname.endsWith("/api/help/screens"), (route) => { listHits++; route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, on: true, screens: { profile: "profile-menu" } }) }); }) });
+    p = s.page;
+    await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    await until(async () => listHits > 0, 8000);
+    await p.waitForTimeout(500);
+    await $(p, "#pfb-help").click();
+    await $(p, "aside.hc-panel #hc-title").waitFor({ timeout: 8000 }).catch(() => {});
+    hp = await helpPanel(p);
+    ok(listHits > 0 && hp && hp.title === "Find your way around your Profile" && hp.title === await guideTitle("profile-menu"), "with the list naming \"profile-menu\" for the Profile, \"Help\" opens \"Find your way around your Profile\": " + JSON.stringify(hp));
+    await s.ctx.close();
+    // The list cannot be read (its request fails): "Help" still opens the Profile's guide, "profile-status-banner"
+    let blocked = 0;
+    s = await open(browser, FL, { before: (pg) => pg.route((u) => u.pathname.endsWith("/api/help/screens"), (route) => { blocked++; route.abort(); }) });
+    p = s.page;
+    await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    await until(async () => blocked > 0, 8000);
+    await p.waitForTimeout(500);
+    await $(p, "#pfb-help").click();
+    await $(p, "aside.hc-panel #hc-title").waitFor({ timeout: 8000 }).catch(() => {});
+    hp = await helpPanel(p);
+    ok(blocked > 0 && hp && hp.title === "Your Profile status banner" && hp.title === await guideTitle("profile-status-banner") && await $(p, "#pf-menu").count() === 1,
+      "with the list blocked, \"Help\" still opens \"Your Profile status banner\" beside the page: " + JSON.stringify([blocked, hp]));
     await s.ctx.close();
 
     console.log("\n" + passed + " checks passed");
@@ -414,6 +716,12 @@ const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain 
     // Leave the switches as the earlier suites had them, for the suites after this one
     for (const r of before) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`).catch(() => {});
     if (liSetting[0]) await sql(`update settings set value = '${liSetting[0].v.replace(/'/g, "''")}' where key = 'verify.freelancer_linkedin'; select 1`).catch(() => {});
+    if (reqSetting[0]) await sql(`update settings set value = '${reqSetting[0].v.replace(/'/g, "''")}' where key = 'profile.required.freelancer'; select 1`).catch(() => {});
+    // Also when the run stopped early: Nell is not match-ready and Lena's license is not waiting for the Lawfecta Team
+    await sql(`update linkedin_checks set status = 'withdrawn' where person_id = ${PID(FL2)} and status <> 'withdrawn';
+      update member_profiles set availability_confirmed_at = null, missing = array_remove(missing, '${NEW_KEY}') where person_id = ${PID(FL2)} and side = 'freelancer';
+      update licenses set status = 'withdrawn' where person_id = ${PID(ATT2)} and request_id = 'menu-112';
+      select dela_profile_refresh(${PID(FL2)}, 'freelancer'); select dela_profile_refresh(${PID(ATT2)}, 'attorney'); select 1`).catch(() => {});
     await browser.close();
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });
