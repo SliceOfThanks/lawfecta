@@ -23,20 +23,22 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-14 · Version step 112b fix · The "Add a promotion" help article now matches the screen
+## 2026-12-14 · Version step 112b fix · The "Add a promotion to your profile" help article now matches the screen
 For: freelancers and agencies
 Where: Live (www.lawfecta.co).
 
-Summary: The Help Center article "Add a promotion to your profile" still described the old way, adding promotions on the Lawfecta website in a new tab. It now gives the steps inside Dela AI.
+Summary: The Help Center article "Add a promotion to your profile" still described the old way, adding promotions on the Lawfecta website in a new tab. It now gives the steps inside Dela AI, the way the Profile page works today.
 
 What is new:
-- The article tells you to open your Profile page (https://www.lawfecta.co/dela?tab=profile), click "Promotions" in "Profile sections" on the left, and use "Add a promotion", "Save promotion", "Edit" and "Remove" in the "Your promotions" card.
+- The article tells you to open your Profile page in your Freelancer workspace (https://www.lawfecta.co/dela?tab=profile) and click "Promotions" in "Profile sections" on the left. The page moves down to the "Your promotions" card.
+- To add a promotion, click "Add a promotion" in the "Your promotions" card, fill in the form that opens and click "Save promotion". To change or take one down, click "Edit" or "Remove" next to that promotion.
 - It lists the limits (an end date up to 365 days ahead, up to 5 current promotions) and what to do if something goes wrong.
 
 Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card shows an "Upgrade on the Lawfecta website" button instead of "Add a promotion".
 - Nothing else changed. Promotions already worked inside Dela AI; only the help text was out of date.
 
-Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+Help Center: "Add a promotion to your profile" (https://www.lawfecta.co/dela?tab=help&article=add-a-promotion).
 
 ## 2026-12-14 · Version step 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
 For: freelancers (and agency owners, on their own freelancer profile)
