@@ -240,6 +240,19 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     ok((await scrolled(0, null)).over, "the test chart is wider than its frame, so it scrolls sideways");
     await scrolled(320, null);
     ok(await until(async () => { const q = await names(); return q.sl >= 300 && Math.abs(q.gl - q.cl) <= 2; }, 3000), "the lane names stay at the left while the chart scrolls sideways (step 126e)");
+    // AI review 109 (tests 1): the picture is drawn from the chart itself, with the names in their own place, also when the
+    // chart is scrolled sideways
+    await p.evaluate(() => { const o = XMLSerializer.prototype.serializeToString; window.__slPicSvg = ""; XMLSerializer.prototype.serializeToString = function (n) { const t = o.call(this, n); if (n && n.getAttribute && (n.getAttribute("class") || "").includes("sl-svg")) window.__slPicSvg = t; return t; }; window.__slPicBack = () => { XMLSerializer.prototype.serializeToString = o; }; });
+    await Promise.all([p.waitForEvent("download"), dela(p).locator("#sl-png").click()]);
+    const picSvg = await p.evaluate(() => { window.__slPicBack(); return window.__slPicSvg; });
+    const sticks = [...picSvg.matchAll(/<g[^>]*data-stick="[a-z]+"[^>]*>/g)].map((m) => m[0]);
+    ok(sticks.length === 3 && sticks.every((t) => !t.includes("transform=")), "with the chart scrolled sideways, the picture has the lane and stage names in their own place (AI review 109): " + JSON.stringify(sticks));
+    ok(await inShadow(p, (r) => [].some.call(r.querySelectorAll(".sl-stick"), (g) => (g.getAttribute("transform") || "").startsWith("translate(3"))), "while the chart on the screen keeps its names in view");
+    // AI review 109 (tests 5): a picture that cannot be made says so
+    await p.evaluate(() => { const o = XMLSerializer.prototype.serializeToString; XMLSerializer.prototype.serializeToString = function () { return "<svg"; }; window.__slPicBack = () => { XMLSerializer.prototype.serializeToString = o; }; });
+    await dela(p).locator("#sl-png").click();
+    ok(await until(async () => await inShadow(p, (r) => [].some.call(r.querySelectorAll(".toast"), (t) => t.textContent === "The picture could not be made. Try again, or use \"Chart as a list\".")), 3000), "a picture that cannot be made says so in the small box at the bottom (AI review 109)");
+    await p.evaluate(() => window.__slPicBack());
     await dela(p).locator(".sl-hdr[data-lane]").first().dblclick();
     ok(await until(async () => await inShadow(p, (r) => { const t = r.querySelector(".sl-inline"), c = r.querySelector("#sl-canvas").getBoundingClientRect(); if (!t) return false; const b = t.getBoundingClientRect(); return b.left >= c.left && b.left < c.left + 150; }), 3000), "with the chart scrolled, a double-click on a lane name opens its name box where the name is seen");
     await dela(p).locator(".sl-inline").press("Escape");
@@ -283,6 +296,12 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     await p.keyboard.press("Escape");
     f = await fs();
     ok(f.open && !f.boxOn, "in full screen the first Escape stops \"+ Box\" and stays in full screen (step 126e)");
+    // AI review 109 (tests 2): so does the first Escape in a name's typing box
+    await dela(p).locator(".sl-hdr[data-lane]").first().dblclick();
+    await dela(p).locator(".sl-inline").waitFor();
+    await dela(p).locator(".sl-inline").press("Escape");
+    f = await fs();
+    ok(f.open && !(await inShadow(p, (r) => !!r.querySelector(".sl-inline"))), "in full screen the first Escape closes a name's typing box and stays in full screen (AI review 109)");
     await p.keyboard.press("Escape");
     ok(await until(async () => (await fs()).back, 2000), "the second Escape brings the chart back into the document");
     f = await fs();
@@ -291,6 +310,19 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     const [dl2] = await Promise.all([p.waitForEvent("download"), dela(p).locator("#sl-png").click()]);
     ok(dl2.suggestedFilename() === "Intake to signed engagement swimlane chart.png" && await until(async () => await inShadow(p, (r) => { const d = r.querySelector("dialog.sl-fulldlg"); return !!d && [].some.call(d.querySelectorAll(".toast"), (t) => t.textContent.startsWith("Downloaded ")); }), 3000),
       "in full screen \"⤓ Download picture\" works and its \"Downloaded\" message shows over the chart (step 126e)");
+    // AI review 109 (data 1): the document's save line shows in full screen too, beside "Exit full screen", and a save that
+    // fails says so there
+    const fsSay = () => inShadow(p, (r) => { const d = r.querySelector("dialog.sl-fulldlg"), x = r.querySelector("#sl-fullsay"); return d && x && d.contains(x) && x.nextElementSibling === r.querySelector("#sl-full") ? x.textContent : null; });
+    ok(await until(async () => (await fsSay()) === "All changes saved", 6000), "in full screen \"All changes saved\" shows beside \"Exit full screen\" (AI review 109): " + await fsSay());
+    const nLanesFs = (await drawn(p)).lanes.length;
+    const working = (u) => u.pathname.endsWith("/playbooks/working"), cut = (route) => route.abort();
+    await p.route(working, cut);
+    await dela(p).locator("#sl-add-lane").click();
+    await typeInline(p, "Save check");
+    ok(await until(async () => (await fsSay()) === "Not saved yet. Dela AI will try again when you type.", 9000), "a save that fails in full screen says so over the chart: " + await fsSay());
+    await p.unroute(working, cut);
+    await dela(p).locator("#sl-undo").click(); await dela(p).locator("#sl-undo").click();
+    ok(await until(async () => (await fsSay()) === "All changes saved", 9000) && (await drawn(p)).lanes.length === nLanesFs, "and the next save says \"All changes saved\" again: " + await fsSay());
     await p.setViewportSize({ width: 1500, height: 640 }); await p.waitForTimeout(250);
     ok(await inShadow(p, (r) => { const c = r.querySelector("#sl-canvas"); return c.scrollHeight > c.clientHeight + 1; }), "in a lower window the chart in full screen scrolls up and down");
     await scrolled(null, 120);
@@ -356,6 +388,17 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     st = await drawn(p);
     ok(st.slEmptyFlag === false, "after the page is drawn again, the Outline still has no \"Empty\" next to the chart (step 126e)");
     ok(st.msgs.length === before && before >= 4 && st.boxes.includes("Start: Log the inquiry") && await inShadow(p, (r) => !r.querySelector("#sl-undo").disabled), "the chat, the chart and the undo history live through a redraw of the whole page (a stage was added)");
+    // AI review 109 (tests 3): a redraw of the whole page while the chart is in full screen ends full screen cleanly
+    await dela(p).locator("#sl-full").click();
+    ok((await fs()).open, "full screen opens before the redraw");
+    await inShadow(p, (r) => r.querySelector(".dp-add").click());
+    await p.waitForTimeout(400);
+    ok(await inShadow(p, (r) => !r.querySelector("dialog.sl-fulldlg") && r.querySelector("#sl-full").textContent === "⛶ Full screen" && !!r.querySelector("#sl-sec .sl-ed") && !r.querySelector("#sl-fullsay")),
+      "a redraw of the page under full screen leaves no full screen layer or save line behind (AI review 109)");
+    await dela(p).locator("#sl-full").click();
+    ok((await fs()).open, "and \"⛶ Full screen\" opens again after it");
+    await p.keyboard.press("Escape");
+    ok(await until(async () => (await fs()).back, 2000), "and closes again");
     // Removing every lane removes the chart: the autosave sends "swimlane": null (the key is there), never leaves it out
     while ((await drawn(p)).lanes.length) { await dela(p).locator("[data-rm-lane]").first().click(); await p.waitForTimeout(150); }
     ok((await drawn(p)).sum === "(not drawn yet)", "removing every lane leaves no chart");

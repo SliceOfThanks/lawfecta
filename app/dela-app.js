@@ -20120,6 +20120,7 @@
     // Step 119e: the pill in the header says the same in one word
     var pill = libEl && libEl.querySelector("#ew-saved");
     if (pill && text) { var w = ewSavedWord(text, bad); pill.textContent = w; pill.className = ewSavedCls(w); pill.title = bad ? text : ""; }
+    if (slFullSay) slFullSay(text, bad);
   }
   // Something was typed: keep it soon. Called by every input in the document.
   function dpTouch() {
@@ -21334,6 +21335,9 @@
   // message first (one with sensitive data is refused there, which took 1.25 seconds on the live site), so the line
   // says "Checking your message..." after SL_BUSY_WAIT, and only after SL_AI_WAIT that Dela AI is changing the chart
   var SL_BUSY_WAIT = 700, SL_AI_WAIT = 3000;
+  // Step 126e (AI review 109): while a chart is in full screen on the document page, the document's save line shows
+  // there too, since the page's own "All changes saved" is behind the full screen layer (dpSay calls it)
+  var slFullSay = null;
   // Step 126e: how close to the chart's edge a drag must come before the chart scrolls that way (pixels)
   var SL_EDGE = 48;
   function slPace(d) { return Math.max(2, Math.min(20, Math.round(d / 2))); }
@@ -21951,6 +21955,19 @@
       var dlg = h("dialog", { class: "sl-fulldlg", "aria-label": "Swimlane chart, full screen" }), keep = h("div", { class: "sl-fullph", style: "height:" + wrap.offsetHeight + "px" });
       wrap.parentNode.insertBefore(keep, wrap); keep.parentNode.insertBefore(dlg, keep.nextSibling); dlg.appendChild(wrap);
       full = { dlg: dlg, keep: keep };
+      // The document's save line, beside "Exit full screen" (AI review 109): the page's own line is behind this layer.
+      // A failed save says so here in full ("Not saved yet: ..."). It goes away with the layer, also when the page is
+      // drawn again under it.
+      if (!ro && lib.dp && dpOn()) {
+        var say = h("span", { class: "sl-fullsay", id: "sl-fullsay", role: "status", "aria-live": "polite" });
+        var paint = function (t, bad) {
+          if (!say.isConnected) { if (slFullSay === paint) slFullSay = null; return; }
+          var w = bad ? t : ewSavedWord(t, false); say.textContent = w; say.className = (bad ? "badge bad" : ewSavedCls(w)) + " sl-fullsay";
+        };
+        B.full.parentNode.insertBefore(say, B.full);
+        full.say = say; full.paint = paint; slFullSay = paint;
+        paint(lib.dp.say, lib.dp.sayBad);
+      }
       dlg.addEventListener("close", fullShut);
       try { dlg.showModal(); } catch (e) { fullShut(); return; }
       wrap.classList.add("sl-full"); B.full.textContent = "Exit full screen";
@@ -21958,6 +21975,8 @@
     }
     function fullShut() {
       var f = full; if (!f) return; full = null;
+      if (f.paint && slFullSay === f.paint) slFullSay = null;
+      if (f.say && f.say.parentNode) f.say.parentNode.removeChild(f.say);
       if (f.dlg.open) { try { f.dlg.close(); } catch (e) { /* already closed */ } }
       wrap.classList.remove("sl-full");
       if (f.keep.parentNode) f.keep.parentNode.replaceChild(wrap, f.keep);

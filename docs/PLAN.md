@@ -6,7 +6,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Built on claude/sweet-lamport-qdu7n9 (brief docs/briefs/step-126e-swimlane-third-check.md): the "Drawn by Dela AI" line and the Outline's "Empty" flag tell the truth, "⤓ Download picture" says it worked, no empty lanes from Dela AI's first drawing, no busy line on a refused chat message, "⛶ Full screen", lane and stage names that stay in view, scrolling while dragging near the edge, bigger × and label click areas, a landscape chart page in the PDF print view. Help article revised (0393, wave 52).
 - Before release: merge what is live (Header, then Promotions), run GitHub Tests, check the merged commit on jsDelivr (size), ask Stacey for the go.
 - Testing: the new Claude check as the test attorney, docs/tests/step-126e-swimlane-claude-prompt.md (keeps its draft).
-- Tomorrow (Stacey 2026-12-15): the refused-save message when the switch stops reaching a person mid-session, the four tests from AI review issue 105, and the Library-wide items (address bar, "3 of 3" before the draft form, "All changes saved" beside "You have unsaved changes"), with the Playbooks chat.
+- Tomorrow (Stacey 2026-12-15): the refused-save message when the switch stops reaching a person mid-session, the four tests from AI review issue 105, drag-scroll tests left, up and for names (AI review 109 item 8), and the Library-wide items (address bar, "3 of 3" before the draft form, "All changes saved" beside "You have unsaved changes"), with the Playbooks chat.
 - Needs real use: PILOT_CHECKS 126-8 to 126-10 (full screen on a real wide chart, the landscape PDF page on paper, real Dela AI drawings with no empty lane).
 
 ## Newest (2026-12-14): step 129, freelancer Profile page in tabs (switch profile_tabs)

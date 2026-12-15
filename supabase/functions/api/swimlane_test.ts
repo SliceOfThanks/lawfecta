@@ -438,18 +438,24 @@ Deno.test("api: create draws within the settings, charges the setting, never sav
 // Step 126e (Stacey's third check): two empty lanes in Dela AI's first drawing. "✦ Draw it with Dela AI" (create) loses
 // them; a lane asked for in the chat (change) stays, even with no box yet, and so does every lane a person made.
 Deno.test("api: Dela AI's first drawing has no empty lane; a lane asked for in the chat stays", async () => {
+  // AI review 109 (tests 4): the switch is put back as it was, even when an assertion fails
+  const was = (await one("select state from feature_switches where key = 'swimlane_editor'")).state;
   await pool.query("update feature_switches set state = 'everyone' where key = 'swimlane_editor'");
-  const lanes = [CHART.lanes[0], { id: "l8", name: "Outsourced freelancer" }, CHART.lanes[1], { id: "l9", name: "Paralegal" }];
-  swimAnswer = JSON.stringify({ reply: "I drew it.", chart: { ...CHART, lanes } });
-  const r = (await swim(att, { id: WF, mode: "create" })).body;
-  assertEquals(r.ok, true, JSON.stringify(r).slice(0, 300));
-  assertEquals(r.chart.lanes.map((l: { name: string }) => l.name), ["Intake specialist", "Attorney"], "no lane without a box");
-  assertEquals([r.chart.made_by, r.chart.boxes.length, r.chart.arrows.length, r.chart.stages.length], ["dela", 4, 3, 3]);
-  // The chat: "Add a lane for billing" gives an empty lane, and it stays
-  swimAnswer = JSON.stringify({ reply: "I added a Billing lane.", chart: { ...CHART, lanes: [...CHART.lanes, { id: "l3", name: "Billing" }] } });
-  const c = (await swim(att, { id: WF, mode: "change", chart: CHART, message: "Add a lane for billing" })).body;
-  assertEquals(c.ok, true, JSON.stringify(c).slice(0, 300));
-  assertEquals(c.chart.lanes.map((l: { name: string }) => l.name), ["Intake specialist", "Attorney", "Billing"], "the lane the attorney asked for stays");
+  try {
+    const lanes = [CHART.lanes[0], { id: "l8", name: "Outsourced freelancer" }, CHART.lanes[1], { id: "l9", name: "Paralegal" }];
+    swimAnswer = JSON.stringify({ reply: "I drew it.", chart: { ...CHART, lanes } });
+    const r = (await swim(att, { id: WF, mode: "create" })).body;
+    assertEquals(r.ok, true, JSON.stringify(r).slice(0, 300));
+    assertEquals(r.chart.lanes.map((l: { name: string }) => l.name), ["Intake specialist", "Attorney"], "no lane without a box");
+    assertEquals([r.chart.made_by, r.chart.boxes.length, r.chart.arrows.length, r.chart.stages.length], ["dela", 4, 3, 3]);
+    // The chat: "Add a lane for billing" gives an empty lane, and it stays
+    swimAnswer = JSON.stringify({ reply: "I added a Billing lane.", chart: { ...CHART, lanes: [...CHART.lanes, { id: "l3", name: "Billing" }] } });
+    const c = (await swim(att, { id: WF, mode: "change", chart: CHART, message: "Add a lane for billing" })).body;
+    assertEquals(c.ok, true, JSON.stringify(c).slice(0, 300));
+    assertEquals(c.chart.lanes.map((l: { name: string }) => l.name), ["Intake specialist", "Attorney", "Billing"], "the lane the attorney asked for stays");
+  } finally {
+    await pool.query("update feature_switches set state = $1 where key = 'swimlane_editor'", [was]);
+  }
 });
 
 Deno.test("api: change sends the chart and the request; the firm's people become roles", async () => {
