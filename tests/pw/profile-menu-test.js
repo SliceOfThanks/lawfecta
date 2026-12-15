@@ -527,6 +527,12 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     await p.waitForTimeout(500);
     a = await activeInfo(p);
     ok(await current(p) === "services" && a && a.inTools && a.pf === "software" && a.seen, "\"Edit: Tech tools you use\" opens Categories & skills at the tech tools, on the screen: " + JSON.stringify(a));
+    // Fixed: the "Practice areas" box folds and is the part itself, so its own title line takes the cursor, as since step
+    // 128. The rule for a part with no box (third review of the focus fixes) put it on the title's text instead
+    await focusAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=practice_areas] .pfb-act"));
+    const areasAt = await cursorAt(p, (x) => x.tag === "SUMMARY");
+    const onAreas = await sr(p, `const d = r.querySelector("#prof-areas"), a = r.activeElement; return !!d && d.open && !!a && a === d.querySelector(":scope > summary");`);
+    ok(await current(p) === "services" && areasAt.got && onAreas, "\"Edit: Practice areas\" opens Categories & skills with the cursor on the \"Practice areas\" box's title line, the box open, on the screen: " + JSON.stringify([areasAt.x, onAreas]));
     a = await focusAfter(p, $(p, "#pf-checklist li.pfb-ms[data-ms=avail] .pfb-ms-act"));
     ok(await current(p) === "avail" && a && a.inAvail, "\"Update availability: Work availability\" opens Work availability: " + JSON.stringify(a));
     a = await focusAfter(p, $(p, "#pf-checklist li.pfb-ms[data-ms=li] .pfb-ms-act"));
