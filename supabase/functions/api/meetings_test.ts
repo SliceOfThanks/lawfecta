@@ -394,7 +394,13 @@ Deno.test("consent, reschedule once with one update, and a late cancel", async (
   assertEquals((await call("GET", "/meetings?id=" + meeting, att.token)).body.meetings[0].both_consent, false, "both must tick");
   // Put the meeting on an open time, then move it by 15 minutes (track B test and Stacey, 2026-11-05)
   const all = (await call("GET", `/meetings/slots?gig=${gig}&freelancer=${fl.id}&length=30`, fl.token)).body.slots as string[];
-  const cur = all[20], next15 = new Date(new Date(cur).getTime() + 15 * 60000).toISOString();
+  // Fix (Tests failed every day from 06:15 to 06:30 UTC): the 21st open time was then the last one of its day, and the
+  // time 15 minutes later ends after the freelancer's hours. The moved meeting now goes on an open time that has
+  // another open time 15 minutes after it, so the check is about the meeting not blocking itself, at any hour.
+  const at = all.map((x) => new Date(x).getTime());
+  const k = at.findIndex((t, i) => i >= 20 && at.indexOf(t + 15 * 60000) >= 0);
+  assert(k >= 0, "an open time with another one 15 minutes after it");
+  const cur = all[k], next15 = new Date(at[k] + 15 * 60000).toISOString();
   await pool.query("update meetings set start_at = $2, end_at = $2::timestamptz + interval '30 minutes' where id = $1", [meeting, cur]);
   const slots = (await call("GET", `/meetings/slots?gig=${gig}&freelancer=${fl.id}&length=30&except=${meeting}`, fl.token)).body.slots as string[];
   const ms = (x: string) => new Date(x).getTime();
