@@ -791,12 +791,23 @@
   function secFor(k) {
     var sw = (me && me.switches) || {}, fm = pfMenuOn();
     if (k === "software" && sw.skills_layout && me.side === "freelancer") return "pf-tools";
+    // An attorney's tech tools sit with the practice areas (the attorney form has no services part), and the categories
+    // have their own box in every layout, as the banner's "Edit" opens it (second review of the focus fixes)
+    if (k === "software" && me.side === "attorney") return "pf-sec-practice";
+    if (k === "categories") return "prof-cats";
     // Step 130c: with the one Profile menu, Summary is in Basics
     if (k === "summary" && fm) return "pf-sec-basics";
     return k === "services" && (sw.profile_tabs || fm) ? "pf-svc" : SECTION_FOR[k];
   }
-  // key: the profile item the link names (Home's rows), so the Profile page can put the cursor in that item's own box
-  function goProfile(section, key) { profileJump = section || null; profileJumpKey = key || null; tab = "profile"; draw(); }
+  // key: the profile item the link names (Home's rows), so the Profile page can put the cursor in that item's own box.
+  // Every link here opens the form, so "Preview profile" is closed first: otherwise the page showed the preview and the
+  // jump waited until "← Back to the profile form" (review of e4b19501). The buttons that say "Finish my profile" or
+  // "Open my profile" use it too (second review); the left menu and the account menu keep the Profile as it was left
+  // (review of e4b19501)
+  function goProfile(section, key) { profileJump = section || null; profileJumpKey = key || null; prof.live = false; prof.preview = false; tab = "profile"; draw(); }
+  // A button that opens the Profile to edit it ("Update my profile", "Open my Profile") closes a preview left open, and a
+  // part it names (the meeting card) opens at once. It goes through goTab like the menu (third review of the focus fixes)
+  function goProfileForm(part) { prof.live = false; prof.preview = false; if (part) prof.tab = part; goTab("profile"); }
   function openGig(id, view) { tab = me.side === "attorney" ? "projects" : "work"; gigs.id = id; gigs.view = view || "agreement"; draw(); window.scrollTo(0, 0); }
   function shortDate(iso) { return iso ? D.date(iso) : ""; }
   // A row that is one button is named for a screen reader by its action and its title ("Pay milestone: The payment
@@ -883,7 +894,7 @@
     var k = nx.kind;
     if (k === "start" || k === "skipped") { reopen(); start.jump = k === "skipped" ? nx.step : null; startAuto = true; goTab("start"); return; }
     if (k === "field") { goProfile(secFor(nx.field) || "sec-profile", nx.field); return; }
-    if (k === "photo") { goProfile(nx.section || "pf-sec-basics"); return; }
+    if (k === "photo") { goProfile(nx.section || "pf-sec-basics", "photo"); return; }
     if (k === "agency") { goTab("agency"); return; }
     if (k === "waiting") { if (btn) goTab("work"); return; }
     if (k === "license") {
@@ -1438,7 +1449,7 @@
       if (sw.playbook_library) acts.push(["Open the Library", function () { goTab("library"); }]);
     } else {
       if (sw.flex_gigs) acts.push(["Find work", function () { tab = "work"; gigs.id = null; draw(); }]);
-      if (sw.profiles) acts.push(["Update my profile", function () { goTab("profile"); }]);
+      if (sw.profiles) acts.push(["Update my profile", function () { goProfileForm(); }]);
       if (sw.engagements) acts.push(["See my earnings", function () { goTab("earnings"); }]);
     }
     if (sw.gig_chat) acts.push(["Open my inbox", function () { goTab("inbox"); }]);
@@ -2157,7 +2168,7 @@
         me.home ? stat("!", me.home.pending_reviews, "Deliveries to review") : null,
         draftTile()),
       h("div", { class: "card" }, h("div", { class: "row" }, h("h2", { text: "Verification" }), h("span", { class: "badge " + ({ verified: "ready", pending: "held", rejected: "bad", expired: "held" }[s.verification_state] || ""), text: VER_BADGE[s.verification_state] || s.verification_state })), h("p", { text: ver }),
-        (me.switches || {}).profiles ? h("button", { class: "blue small", onclick: function () { tab = "profile"; draw(); } }, s.verification_state === "verified" ? "Open your profile" : "Set up your profile and verification") : null),
+        (me.switches || {}).profiles ? h("button", { class: "blue small", onclick: function () { goProfile(); } }, s.verification_state === "verified" ? "Open your profile" : "Set up your profile and verification") : null),
       h("h2", { style: "margin-top:22px", text: "What Dela AI will do for you" }),
       (me.switches || {}).playbook_library
         ? h("div", { class: "work" }, h("span", { class: "chip", text: "1" }), h("div", null, h("h3", { text: "Documents" }), h("div", { class: "muted small", text: "Describe a task. Dela AI asks what it needs and builds a step by step plan you approve." })), h("span", { class: "grow" }),
@@ -2200,7 +2211,7 @@
         me.home ? stat("$", D.money(me.home.paid_out_cents), "Paid out") : null),
       (me.switches || {}).profiles
         ? h("div", { class: "card" }, h("h2", { text: "Your match checklist" }), h("p", { class: "muted small", text: ready || "Open your profile to see exactly what is missing." }),
-            h("button", { class: "blue small", onclick: function () { tab = "profile"; draw(); } }, s.readiness_state === "match_ready" ? "Open your profile" : "Finish your profile"))
+            h("button", { class: "blue small", onclick: function () { goProfile(); } }, s.readiness_state === "match_ready" ? "Open your profile" : "Finish your profile"))
         : h("div", { class: "card" }, h("h2", { text: "Your match checklist" }), h("p", { class: "muted small", text: "Opening soon. These are the items attorneys need to see before Dela AI can match you." }),
             items.map(function (t) { return h("div", { class: "check" }, h("i", { "aria-hidden": "true" }), h("span", { text: t })); })),
       h("h2", { style: "margin-top:22px", text: "What Dela AI will do for you" }),
@@ -5225,7 +5236,7 @@
     if ((me.switches || {}).profiles) {
       aiEl.appendChild(h("div", { class: "card" }, h("h2", { text: "What Dela AI knows about you" }),
         h("p", { text: "Dela AI reads your own " + D.SIDE[me.side] + " profile (headline, practice areas, where you practice, your tech tools and services) to tailor its answers, for example by naming your own tools in document steps. It never reads other members' profiles." }),
-        h("button", { class: "ghost small", onclick: function () { tab = "profile"; draw(); } }, "Open your profile")));
+        h("button", { class: "ghost small", onclick: function () { goProfile(); } }, "Open your profile")));
     }
     if ((me.switches || {}).member_insights) aiEl.appendChild(insightsCard());
     if (!NL()) aiEl.appendChild(emailsCard());
@@ -5851,28 +5862,36 @@
       var n = el;
       while (n && n !== profEl) { if (n.classList && n.classList.contains("pf-sec")) form.pfGo(n.getAttribute("data-sec"), false); if (n.classList && n.classList.contains("pf-panel")) pickTab(n.id.replace("pf-panel-", ""), false); n = n.parentNode; }
     };
-    // Step 128: a target inside folded boxes opens every box around it, and the cursor goes to the first control a person can see
+    // Step 128: a target inside folded boxes opens every box around it. The cursor goes where a link to an item puts it
+    // (pfbPlace): the first box a person can see, else the heading. It went to the first control, so "See all details"
+    // landed on "Fill from my Lawfecta listing", an attorney's "Verify license" on "Add a license" (Enter folded the form)
+    // and "Open the check" on a license's own button, such as "Ask for a video call instead" (third review of the focus fixes)
     prof.focusIn = function (el) {
       var n = el;
       while (n && n !== profEl) { if (n.tagName === "DETAILS") n.open = true; n = n.parentNode; }
-      var all = el.querySelectorAll("input, select, textarea, button, summary"), f = null;
-      for (var i = 0; i < all.length && !f; i++) { var c = all[i], hid = false, p = c.parentNode; while (p && p !== el) { if (p.tagName === "DETAILS" && !p.open && c.tagName !== "SUMMARY") hid = true; p = p.parentNode; } if (!hid && !c.disabled && c.type !== "hidden") f = c; }
-      if (f) f.focus({ preventScroll: true });
-      return f;
+      var f = pfbPlace(el, null);
+      if (f) f.at.focus({ preventScroll: true });
+      return f ? f.at : null;
     };
     pickTab(prof.tab, false);
     if (att || !pt || panels.reviews) profileReviewsCard(panels[att ? "match" : pt ? "reviews" : "public"]);
     // Step 15: Home links open the part of the profile they name
     if (profileJump) {
-      var target = profEl.querySelector("#" + profileJump), jumpKey = profileJumpKey;
+      var jumpTo = profileJump, target = profEl.querySelector("#" + profileJump), jumpKey = profileJumpKey;
       profileJump = null; profileJumpKey = null;
-      // Step 130c (AI review 111): with the menu, a row on Home that names an item opens the part that holds it and puts
-      // the cursor in that item's own box, as the checklist does (Summary is inside Basics, so the first box of Basics
-      // would be the wrong one)
-      if (target && pm && jumpKey) setTimeout(function () { pfbJump(target.id, jumpKey); }, 60);
-      else {
-        if (target) prof.reveal(target);
-        if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); prof.focusIn(target); }, 60);
+      // Step 130c (AI review 111): a row on Home that names an item opens the part that holds it and puts the cursor in
+      // that item's own box, as the checklist does (Summary is inside Basics with the menu, so the first box of Basics
+      // would be the wrong one). The same with the menu off (review of e4b19501): the cursor went to the first control of
+      // the section, the field help "?" or "Fill from my Lawfecta listing", and "Add a photo" goes on the photo button.
+      // Second review of the focus fixes: the tab and the section open now, so the page never shows the old ones first,
+      // and only the cursor waits for the page; a part the page does not have (a later setting) falls back to the form
+      if (jumpKey) { pfbOpen(jumpTo, jumpKey); setTimeout(function () { pfbJump(jumpTo, jumpKey); }, 60); }
+      else if (target) {
+        // A link that names only the form ("See all details", "Continue setup" with nothing missing) opens its first
+        // part, Basics, not the one used last
+        if (target === form && form.pfSecs && form.pfSecs.length) form.pfGo(form.pfSecs[0][0], false);
+        prof.reveal(target);
+        setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); prof.focusIn(target); }, 60);
       }
     }
   }
@@ -5884,7 +5903,8 @@
   // "Your availability" choices below; nothing here saves or confirms anything.
   var PFB_SEC = { first_name: "pf-sec-basics", last_name: "pf-sec-basics", headline: "pf-sec-basics", linkedin: "pf-sec-work", categories: "prof-cats" };
   // The box of each profile item (data-pf, set where the box is drawn), so "Edit: Headline" puts the cursor in Headline
-  var PFB_BOX = { capacity: "[data-pf='capacity_hours_week']", timezone: "#pf-tz" };
+  // "photo": the next-step card's "Add a photo" puts the cursor on "Upload a photo" (or "Change photo"), not on the first button of Basics
+  var PFB_BOX = { capacity: "[data-pf='capacity_hours_week']", timezone: "#pf-tz", photo: "#photo-upload" };
   // Step 130c: the milestones of the checklist, in their order when done. A required item a later setting adds, and any
   // item not named here, goes to "Profile information", so it is always listed and always counted.
   var PFB_MS = [["info", "Profile information"], ["skills", "Services & skills"], ["exp", "Professional experience"], ["work", "Work hours & agreement"], ["li", "LinkedIn verification"], ["avail", "Work availability"]];
@@ -5964,26 +5984,51 @@
     for (var p = x.parentNode; p; p = p.parentNode) if (p.tagName === "DETAILS" && !p.open && !(x.tagName === "SUMMARY" && x.parentNode === p)) return false;
     return true;
   }
-  function pfbJump(id, key) {
+  // Opens the tab and the section that hold the item's own box (or the part the link names) and gives back both. An id
+  // the page does not have falls back to the form. An item with no box of its own (a later setting may add one the page
+  // does not know) opens the part the menu marks for it, Basics, not the part used last (second review of the focus fixes)
+  function pfbOpen(id, key) {
     var el = app.querySelector("#" + id) || app.querySelector("#sec-profile");
-    if (!el) return;
+    if (!el) return null;
     if (prof.reveal) prof.reveal(el);
     if (el.tagName === "DETAILS") el.open = true;
-    var pick = function (root, sel) { return Array.prototype.filter.call(root.matches(sel) ? [root] : root.querySelectorAll(sel), pfbShown)[0]; };
-    var BOXES = "input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea";
     // The item's own box first: a typed box or tick box, the first tool group for tech tools, the first service or "Add a service"
     var own = key ? el.querySelector(PFB_BOX[key] || "[data-pf='" + key + "']") : null;
+    // The box may sit in a section or tab of the form that is not open (a link that names only the form, such as Home's
+    // "Headline", while "Work hours" was open): that section and tab open first (review of e4b19501)
+    if (own && prof.reveal) prof.reveal(own);
+    else if (key && el.id === "sec-profile" && el.pfGo) el.pfGo(PF_ITEM_DEST[key] || "basics", false);
     // A box folded away inside the section (step 128's "Tech tools" box) opens first, so the cursor can reach the item
     for (var up = own; up && up !== el; up = up.parentNode) if (up.tagName === "DETAILS") up.open = true;
+    return { el: el, own: own };
+  }
+  // Where the cursor goes in a part of the profile: the item's own box; else the part's first box, so the field help "?"
+  // before it is not where the cursor lands (a search box loads its list when focused and redraws, so it is skipped).
+  // A part with no box gets its heading. Two exceptions: "Your availability", where its first choice takes the cursor,
+  // as the banner's "Confirm availability" says, and a box that folds and is the part itself (the "Practice areas"
+  // box), where its own title line does, as in step 128. Never a button that acts at once ("Fill from my Lawfecta
+  // listing", "Send the email again") or a summary inside the part that folds a form away ("Add a license") (third
+  // review of the focus fixes)
+  function pfbPlace(el, own) {
+    var pick = function (root, sel) { return Array.prototype.filter.call(root.matches(sel) ? [root] : root.querySelectorAll(sel), pfbShown)[0]; };
+    var BOXES = "input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea";
     var f = own ? pick(own, BOXES) || pick(own, "summary") || pick(own, "button:not(.help-q)") : null;
-    // Else the section's first box, so the field help "?" before it is not where the cursor lands.
-    // A search box loads its list when focused and redraws, so it is skipped; a section with no plain box gets its heading
-    var hd = el.querySelector(".pf-sec-h h2, [id^=pf-sec-h-]");
-    if (hd && el.classList.contains("pf-sec")) hd.setAttribute("tabindex", "-1");
-    if (!f) f = pick(el, BOXES) || (hd && el.classList.contains("pf-sec") ? hd : pick(el, "button, summary"));
-    if (f) f.focus({ preventScroll: true });
+    if (!f) f = pick(el, BOXES);
+    if (!f && el.id === "sec-availability") f = pick(el, "button:not(.help-q)");
+    if (!f && el.tagName === "DETAILS") f = pick(el, ":scope > summary");
+    if (f) return { at: f, heading: false };
+    var hd = el.classList.contains("pf-sec") ? el.querySelector(".pf-sec-h h2, [id^=pf-sec-h-]") : pick(el, "h2, h3");
+    if (!hd) return null;
+    hd.setAttribute("tabindex", "-1");
+    return { at: hd, heading: true };
+  }
+  function pfbJump(id, key) {
+    var o = pfbOpen(id, key);
+    if (!o) return;
+    var el = o.el, f = pfbPlace(el, o.own);
+    if (f) f.at.focus({ preventScroll: true });
     // The page scrolls to the box itself, so the cursor can be seen even when the box sits low in a long section
-    var to = f && f !== hd ? f : el;
+    var to = f && !f.heading ? f.at : el;
     to.scrollIntoView({ behavior: "smooth", block: to === el ? "start" : "center" });
   }
   function profileHeader(st) {
@@ -6124,7 +6169,8 @@
   function readinessSteps(st) {
     var req = prof.data.required || [], miss = st.missing || [], att = me.side === "attorney", labels = prof.data.labels || {};
     var all = miss.indexOf("everything") >= 0;
-    var steps = req.map(function (k) { return { group: "profile", key: k, label: (labels[k] || k).replace(" (or tick none)", ""), done: !all && miss.indexOf(k) < 0, jump: secFor(k) || "sec-profile", doWord: "Add it" }; });
+    // An item the page has no name for (a later setting) is named in words, "court admissions", as the server and Home name it
+    var steps = req.map(function (k) { return { group: "profile", key: k, label: (labels[k] || String(k).split("_").join(" ")).replace(" (or tick none)", ""), done: !all && miss.indexOf(k) < 0, jump: secFor(k) || "sec-profile", doWord: "Add it" }; });
     var ver = st.verification;
     if (ver !== "not_required") steps.push({ group: "check", label: att ? "Bar license verified by the Lawfecta Team" : "LinkedIn check passed by the Lawfecta Team", done: ver === "verified", jump: "sec-verify",
       doWord: ver === "pending" ? "" : att ? "Start the license check" : "Start the LinkedIn check",
@@ -6140,11 +6186,10 @@
     var att = me.side === "attorney", steps = readinessSteps(st), done = steps.filter(function (s) { return s.done; }).length, total = steps.length;
     var pct = total ? Math.round(done * 100 / total) : 0, ready = st.readiness === "match_ready", paused = st.readiness === "restricted";
     var goal = att ? "Ready to post and hire" : "Match-ready";
-    var jump = function (id) { var el = app.querySelector("#" + id); if (!el) return; if (prof.reveal) prof.reveal(el); if (el.tagName === "DETAILS") el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); if (prof.focusIn) prof.focusIn(el); else { var f = el.querySelector("input, select, textarea, button"); if (f) f.focus({ preventScroll: true }); } };
-    // Steps 128 and 130: with the folded boxes of "Categories & skills" or the new header, a freelancer's "Add it" uses the
-    // header's jump, which opens a folded box and puts the cursor in the item's own box; otherwise the jump is as before
-    var sw = me.switches || {};
-    var go = function (s) { if (!att && (sw.skills_layout || sw.profile_header)) pfbJump(s.jump, s.group === "profile" ? s.key : null); else jump(s.jump); };
+    // Steps 128 and 130: "Add it" opens the part that holds the item (a folded box too) and puts the cursor in the item's
+    // own box. Attorneys and every freelancer layout use it (review of e4b19501): the jump used before put the cursor on
+    // the first control of the section, the field help "?" or "Fill from my Lawfecta listing"
+    var go = function (s) { pfbJump(s.jump, s.group === "profile" ? s.key : null); };
     var card = h("div", { class: "card", id: "ready-card" },
       h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: goal + ": " + done + " of " + total + " steps done" }), h("span", { class: "badge " + (ready ? "ready" : "held"), text: stateBadge(st.readiness, st.verification) })),
       h("div", { class: "bar ready-bar", role: "progressbar", "aria-label": "Progress to " + goal.toLowerCase(), "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct), "aria-valuetext": done + " of " + total + " steps done" }, h("span", { style: "width:" + pct + "%" + (ready ? ";background:#21613d" : "") })),
@@ -16732,7 +16777,7 @@
         var c = h("div", { class: "card" }, h("h2", { text: title + " (" + list.length + ")" }));
         if (!list.length) c.appendChild(h("p", { class: "muted", text: empty }));
         // An empty list says what to do next (UX review part 3, freelancer side)
-        if (!list.length && title === "Matches") c.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", type: "button", onclick: function () { tab = "profile"; draw(); } }, "Open my profile and availability")));
+        if (!list.length && title === "Matches") c.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", type: "button", onclick: function () { goProfile(); } }, "Open my profile and availability")));
         list.forEach(function (g) {
           c.appendChild(h("div", { class: "work", style: "cursor:pointer", role: "button", tabindex: "0", onclick: function () { gigLink(g.id, "work"); } },
             h("div", null, h("h3", { text: g.title }), h("div", { class: "small", text: budgetText(g) + (g.deadline ? " | due " + D.date(g.deadline) : "") + (g.closes_at && g.status === "open" ? " | closes " + D.date(g.closes_at) : "") }),
@@ -17767,7 +17812,7 @@
         el.appendChild(h("div", { class: "card", id: "meetings-none" }, h("p", { style: "margin:0 0 6px;font-weight:700", text: "Nothing scheduled yet." }),
           h("p", { class: "small muted", style: "margin:0 0 8px", text: me.side === "attorney" ? "Book an introductory call from a freelancer's profile in Talent, or a meeting from a gig's conversation." : "Attorneys book meetings and introductory calls with you from your open times. Set them on your Profile, in the card \"Your availability for meetings\"." }),
           me.side === "attorney" && (me.switches || {}).talent_search !== false ? h("button", { class: "blue small", type: "button", onclick: function () { goTab("talent"); } }, "Find a freelancer in Talent")
-            : (me.switches || {}).profiles ? h("button", { class: "ghost small", type: "button", onclick: function () { goTab("profile"); } }, "Open my Profile") : null));
+            : (me.switches || {}).profiles ? h("button", { class: "ghost small", type: "button", id: "meetings-open-profile", onclick: function () { goProfileForm("meet"); } }, "Open my Profile") : null));
       }
       upcoming.forEach(function (m) { el.appendChild(meetingCard(el, m, r.confirm_hours, r.rules)); });
       // A meeting that just ended stays in view for the time people have to say whether it happened (and to read its
@@ -17910,24 +17955,31 @@
       var guess = ""; try { guess = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { guess = ""; }
       var tzList = TZS.indexOf(a.timezone) < 0 ? TZS.concat([a.timezone]) : TZS;
       if (guess && tzList.indexOf(guess) < 0) tzList = tzList.concat([guess]);
-      var tz = h("select", { "aria-label": "Time zone for meetings" }, tzList.map(function (z) { return h("option", { value: z, text: z.split("/").pop().split("_").join(" ") + " (" + z + ")", selected: z === (r.saved ? a.timezone : guess || a.timezone) }); }));
+      // Third review of the focus fixes: what the member changed here and has not saved stays when the Profile is drawn
+      // again (its Save, a photo, "Fill from my Lawfecta listing", the availability buttons); "Save availability" ends it.
+      // It belongs to this person and side only.
+      var dKey = me.side + ":" + ((me.person || {}).id || ""), dr = prof.meetDraft && prof.meetDraft.k === dKey ? prof.meetDraft : null;
+      if (dr && tzList.indexOf(dr.tz) < 0) tzList = tzList.concat([dr.tz]);
+      var tz = h("select", { "aria-label": "Time zone for meetings" }, tzList.map(function (z) { return h("option", { value: z, text: z.split("/").pop().split("_").join(" ") + " (" + z + ")", selected: z === (dr ? dr.tz : r.saved ? a.timezone : guess || a.timezone) }); }));
       card.appendChild(field("Time zone", tz));
       // UX review 2026-11-08: the profile has its own time zone ("How you work"). When the two differ, say so here.
       var tzNote = h("p", { class: "small notice", id: "tz-differs", hidden: true });
       card.appendChild(tzNote);
       var profTz = null, tzCheck = function () {
         // The profile names a US zone; meetings use a city's zone. They agree when the city is in the named zone.
+        // "Open my profile" opens the profile's time zone on this same page without drawing it again, so the meeting
+        // times not saved yet stay as the member left them (second review of the focus fixes)
         var ZONE_OF = { "America/New_York": "Eastern", "America/Detroit": "Eastern", "America/Chicago": "Central", "America/Denver": "Mountain", "America/Phoenix": "Mountain", "America/Boise": "Mountain", "America/Los_Angeles": "Pacific", "America/Anchorage": "Alaska", "Pacific/Honolulu": "Hawaii" };
         var differs = !!profTz && profTz.indexOf("Outside the US") !== 0 && !!ZONE_OF[tz.value] && ZONE_OF[tz.value] !== profTz;
         tzNote.hidden = !differs;
-        if (differs) { D.clear(tzNote); tzNote.appendChild(h("span", { text: "Your profile says your time zone is " + profTz + ", under \"How you work\". Meeting times use the one chosen here (" + tz.value + "). " })); tzNote.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { goProfile("sec-profile"); } }, "Open my profile")); }
+        if (differs) { D.clear(tzNote); tzNote.appendChild(h("span", { text: "Your profile says your time zone is " + profTz + ", under \"How you work\". Meeting times use the one chosen here (" + tz.value + "). " })); tzNote.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { pfbJump(secFor("timezone") || "sec-profile", "timezone"); } }, "Open my profile")); }
       };
       tz.addEventListener("change", tzCheck);
       if ((me.switches || {}).profiles) api.get("/profile").then(function (pr) {
         profTz = ((pr || {}).body || {}).timezone || null;
         // Michelle's sign-up test (2026-12-04): a schedule never saved starts from the zone named on the profile outside the US
         var own = profTz && profTz.indexOf("Outside the US: ") === 0 ? profTz.slice(16) : "";
-        if (own && !r.saved && tz.value !== own) {
+        if (own && !r.saved && !dr && tz.value !== own) {
           if (!tz.querySelector("option[value='" + own.replace(/'/g, "") + "']")) tz.appendChild(h("option", { value: own, text: D.tzCity(own) + " (" + own + ")" }));
           tz.value = own;
         }
@@ -17935,36 +17987,45 @@
       }).catch(function () {});
       var lens = h("div", { class: "row" });
       var lenBoxes = (r.allowed_lengths || [15, 30, 45]).map(function (n) {
-        var cb = h("input", { type: "checkbox", checked: (a.lengths || []).indexOf(n) >= 0, "aria-label": n + " minutes" });
+        var cb = h("input", { type: "checkbox", checked: ((dr || a).lengths || []).indexOf(n) >= 0, "aria-label": n + " minutes" });
         lens.appendChild(h("label", { style: "display:flex;gap:6px;font-weight:400" }, cb, n + " minutes"));
         return [n, cb];
       });
       card.appendChild(field("Meeting lengths you offer", lens));
       var rows = WEEK.map(function (d) {
-        var w = (a.hours || {})[d[0]] || [];
-        var on = h("input", { type: "checkbox", checked: w.length > 0, "aria-label": d[1] });
-        var from = h("input", { type: "time", value: w[0] ? w[0][0] : "09:00", "aria-label": d[1] + " from" });
-        var to = h("input", { type: "time", value: w[0] ? w[0][1] : "17:00", "aria-label": d[1] + " to" });
+        var w = (a.hours || {})[d[0]] || [], dd = dr && dr.days[d[0]];
+        var on = h("input", { type: "checkbox", checked: dd ? dd[0] : w.length > 0, "aria-label": d[1] });
+        var from = h("input", { type: "time", value: dd ? dd[1] : w[0] ? w[0][0] : "09:00", "aria-label": d[1] + " from" });
+        var to = h("input", { type: "time", value: dd ? dd[2] : w[0] ? w[0][1] : "17:00", "aria-label": d[1] + " to" });
         card.appendChild(h("div", { class: "row", style: "gap:8px;margin:4px 0" }, h("label", { style: "display:flex;gap:6px;font-weight:400;min-width:120px" }, on, d[1]), from, h("span", { text: "to" }), to));
         return [d[0], on, from, to];
       });
-      var off = h("input", { type: "text", style: "width:100%", "aria-label": "Days off", placeholder: "For example 2026-11-26, 2026-12-24", value: (a.days_off || []).join(", ") });
+      var off = h("input", { type: "text", style: "width:100%", "aria-label": "Days off", placeholder: "For example 2026-11-26, 2026-12-24", value: dr ? dr.off : (a.days_off || []).join(", ") });
+      // Kept but not saved: the line by "Save availability" says so, as the profile form's line does
+      var unsavedMeet = h("span", { class: "small muted", id: "meet-unsaved", role: "status", text: dr ? "Unsaved changes" : "" });
+      var keep = function () {
+        unsavedMeet.textContent = "Unsaved changes";
+        var days = {};
+        rows.forEach(function (x) { days[x[0]] = [x[1].checked, x[2].value, x[3].value]; });
+        prof.meetDraft = { k: dKey, tz: tz.value, lengths: lenBoxes.filter(function (x) { return x[1].checked; }).map(function (x) { return x[0]; }), days: days, off: off.value };
+      };
+      [tz, off].concat(lenBoxes.map(function (x) { return x[1]; }), [].concat.apply([], rows.map(function (x) { return x.slice(1); }))).forEach(function (c) { c.addEventListener("change", keep); c.addEventListener("input", keep); });
       card.appendChild(field("Days off", off, "Dates as YYYY-MM-DD, separated by commas. Or pick a date below and click Add."));
       var pick = h("input", { type: "date", "aria-label": "Pick a day off" });
       card.appendChild(h("div", { class: "row", style: "margin-top:6px" }, pick, h("button", { class: "ghost small", type: "button", onclick: function () {
         if (!pick.value) { pick.focus(); return; }
         var list = off.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
         if (list.indexOf(pick.value) < 0) list.push(pick.value);
-        off.value = list.sort().join(", "); pick.value = "";
+        off.value = list.sort().join(", "); pick.value = ""; keep();
       } }, "Add day off")));
       var save = h("button", { class: "blue", type: "button" }, "Save availability");
       save.addEventListener("click", function () {
         var hours = {};
         rows.forEach(function (x) { if (x[1].checked) hours[x[0]] = [[x[2].value, x[3].value]]; });
         api.post("/availability", { timezone: tz.value, lengths: lenBoxes.filter(function (x) { return x[1].checked; }).map(function (x) { return x[0]; }), hours: hours,
-          days_off: off.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean) }).then(gigOk).then(function () { D.toast(app, "Availability saved"); }).catch(talkFail);
+          days_off: off.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean) }).then(gigOk).then(function () { prof.meetDraft = null; unsavedMeet.textContent = ""; D.toast(app, "Availability saved"); }).catch(talkFail);
       });
-      card.appendChild(h("div", { class: "row", style: "margin-top:8px" }, save));
+      card.appendChild(h("div", { class: "row", style: "margin-top:8px;gap:12px;align-items:center" }, save, unsavedMeet));
     }).catch(function () { D.clear(card); });
     return card;
   }
@@ -27149,7 +27210,7 @@
     api.post("/start/step", { dismissed: true }).catch(function () { /* the Profile opens either way */ });
     if (me.start) me.start.dismissed = true;
     // Step 96c: an agency owner sets the agency up on the Agency page
-    goTab(start.ag ? "agency" : "profile");
+    if (start.ag) goTab("agency"); else goProfileForm();
   }
   function startArea(id, label, key, o) {
     o = o || {};
@@ -27530,7 +27591,7 @@
         h("p", { class: "dw-sub", text: ready && check === "verified" ? "Your profile is complete, your check has passed and you are marked as available." : ready ? "Your profile is complete and you are marked as available." : "Here is where things stand." }),
         h("ul", { class: "st-status", id: "st-status" }, rows.map(function (r) { return h("li", null, h("div", { class: "grow" }, h("b", { text: r[0] }), h("span", { text: r[1] })), r[2]); })),
         h("div", { class: "st-foot" }, h("button", { class: "blue dw-send st-go", type: "button", id: "st-see-gigs", onclick: function () { goTab("work"); } }, "See open gigs"),
-          h("button", { class: "ghost", type: "button", id: "st-see-profile", onclick: function () { goTab("profile"); } }, miss.length ? "Finish my profile" : "See my profile")))),
+          h("button", { class: "ghost", type: "button", id: "st-see-profile", onclick: function () { goProfileForm(); } }, miss.length ? "Finish my profile" : "See my profile")))),
       h("div", { class: "dw-side" }, h("section", { class: "card dw-next", "aria-labelledby": "st-next-h" }, h("h2", { id: "st-next-h", text: "What happens next?" }),
         h("ul", { class: "st-list" }, [check === "verified" ? "Attorneys can see you in Talent now." : "Attorneys see you in Talent once your LinkedIn check has passed.", (me.checks || {}).send_while_checking && check !== "verified" ? "You can send proposals now. The attorney sees that your LinkedIn check is in progress." : null, "Dela AI shows you gigs that fit under Work.", "Sending proposals is free. A paid plan is needed only when you accept a job.", "Add a photo and your meeting hours on your Profile when you have a minute."].filter(Boolean).map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })))));
   }
@@ -27541,7 +27602,7 @@
     el.appendChild(h("div", { class: "dw-head dw-head-ask" }, h("div", { class: "dw-head-row" }, h("span", { class: "dw-ico", "aria-hidden": "true" }, icon(start.att ? "library" : "profile")),
       h("div", { class: "grow" }, h("h1", { style: "margin:0", text: "Get started" }), h("p", { class: "muted dw-sub", text: start.ag ? "Six short screens. Dela AI writes your agency's profile and your own from the same words; you check and continue." : start.att ? "Five short screens. Dela AI sets up your firm and writes your first document; you check and continue." : "Five short screens. Dela AI fills them in; you check and continue." })),
       h("div", { class: "row dw-head-acts", style: "gap:8px;flex-wrap:wrap" }, start.loaded && !start.done ? h("button", { class: "ghost", type: "button", id: "st-own", onclick: startOwn }, start.ag ? "I will set up my agency myself" : "I will fill in my profile myself") : null))));
-    if (start.failed) { el.appendChild(h("p", { class: "notice", role: "alert", id: "st-failed", text: start.failed })); el.appendChild(h("button", { class: "blue", type: "button", onclick: function () { goTab("profile"); } }, "Open my Profile")); return; }
+    if (start.failed) { el.appendChild(h("p", { class: "notice", role: "alert", id: "st-failed", text: start.failed })); el.appendChild(h("button", { class: "blue", type: "button", id: "st-failed-profile", onclick: function () { goProfileForm(); } }, "Open my Profile")); return; }
     if (start.step >= 6 && !start.ag) { el.appendChild(startDone()); if (start.focus) { start.focus = false; var hd = el.querySelector("#st-h"); if (hd) hd.focus(); } return; }
     var n = start.step, meta = startSteps()[n - 1];
     el.appendChild(h("nav", { class: "st-nav", "aria-label": start.ag ? "The six screens" : "The five screens" },

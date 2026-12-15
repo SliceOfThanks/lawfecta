@@ -515,7 +515,7 @@ How to read the "State" column:
 | 128-6 | A freelancer whose listing's top category is changed on the website opens the Profile and sees it as the main category, with the note "Updated from your public page: Main category" | Change one test freelancer's listing profession with the BD connector, then open that account's Profile | Not yet | AI review 94: the website's profession now comes into Dela AI (switch skills_layout on only) |
 | 128-7 | A freelancer who removes every pick and saves: the listing keeps its services (as before step 128, a save with no picks never clears them) | Ask the BD connector to read back a test freelancer's listing after such a save; tell Stacey if members expect the services to go | Not yet | Known limit, older than step 128; the step 128 check file avoids saving picks on the owner's real listing for this reason |
 
-## Step 130c: the freelancer Profile editor closer to the mock-up (switch profile_menu on "list", the Lawfecta Team and the test accounts, for the admin test; not released yet; check file docs/tests/step-130c-profile-editor-chatgpt-prompt.md)
+## Step 130c: the freelancer Profile editor closer to the mock-up (switch profile_menu on "list", the Lawfecta Team and the test accounts, for the admin test; released 2026-12-15, commit 398c430f, release record 43; check file docs/tests/step-130c-profile-editor-chatgpt-prompt.md)
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
