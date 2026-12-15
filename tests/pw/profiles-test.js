@@ -417,6 +417,40 @@ async function waitFor(page, words, ms) {
       ok((await dela(q).locator("#pf-unsaved").innerText()) === "", "nothing is marked unsaved before a change");
       await label(q, "Task skills").fill("E-filing, Discovery requests, Calendar control, Trial binders");
       ok((await dela(q).locator("#pf-unsaved").innerText()) === "Unsaved changes", "a change is marked as unsaved beside the Save button");
+      // Fix (Stacey's check of 2026-12-14, AI review 111): while a save runs, the line by the button says "Saving...", not
+      // "Unsaved changes", on this page without the one Profile menu too. A save the server refuses, a save that does not
+      // reach the server and a client information question answered "Cancel" put "Unsaved changes" back. The answers are
+      // made up here, so nothing is saved and the rest of this test sees the profile as it was.
+      {
+        const isSave = (u) => u.pathname.endsWith("/api/profile/save");
+        const line = () => dela(q).locator("#pf-unsaved").innerText();
+        const lineIs = async (want, ms) => { const end = Date.now() + (ms || 5000); while (Date.now() < end) { if ((await line()) === want) return true; await q.waitForTimeout(100); } return false; };
+        const saveBtn = dela(q).locator("#sec-profile .pf-save button.blue");
+        let release, answer = { ok: false, reason: "version_conflict" };
+        let held = new Promise((res) => { release = res; });
+        const reply = async (route) => { await held; await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answer) }); };
+        await q.route(isSave, reply);
+        await saveBtn.click();
+        ok(await lineIs("Saving...", 3000), "while the save runs, the line by the Save button says \"Saving...\", not \"Unsaved changes\" (page without the menu): " + JSON.stringify(await line()));
+        release();
+        ok(await lineIs("Unsaved changes"), "a save the server refuses puts \"Unsaved changes\" back: " + JSON.stringify(await line()));
+        // The client information question, answered "Cancel": nothing is saved and the change is still unsaved
+        answer = { ok: false, reason: "looks_like_client_info", kinds: ["client_name"] };
+        held = Promise.resolve();
+        q.removeAllListeners("dialog");
+        const asked = new Promise((res) => q.once("dialog", (d) => { res(d.message()); d.dismiss(); }));
+        await saveBtn.click();
+        const question = await asked;
+        q.on("dialog", (d) => d.accept());
+        ok(/client information/.test(question) && await lineIs("Unsaved changes"), "a client information question answered \"Cancel\" puts \"Unsaved changes\" back: " + JSON.stringify([question.slice(0, 60), await line()]));
+        await q.unroute(isSave, reply);
+        // A save that never reaches the server
+        const cut = (route) => route.abort();
+        await q.route(isSave, cut);
+        await saveBtn.click();
+        ok(await lineIs("Unsaved changes"), "a save that fails on the way puts \"Unsaved changes\" back: " + JSON.stringify(await line()));
+        await q.unroute(isSave, cut);
+      }
       await dela(q).locator("#pf-nav-contact").click();
       ok(await label(q, "City (optional)").isVisible() || await label(q, "City").isVisible(), "contact details are their own section");
       await dela(q).locator("#pf-nav-services").click();
