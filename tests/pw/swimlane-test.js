@@ -44,7 +44,9 @@ const drawn = (page) => inShadow(page, (r) => {
     boxes: q(".sl-box").map((g) => g.getAttribute("aria-label")), arrows: q(".sl-arrow").length, labels: q(".sl-label").map((t) => t.textContent),
     tools: !!r.querySelector("#sl-tools"), chat: !!r.querySelector("#sl-chat"), aibar: !!r.querySelector("#sl-aibar"), list: (r.querySelector("#sl-list") || {}).textContent || "",
     msgs: q(".sl-msg").map((m) => m.textContent), cost: (r.querySelector("#sl-cost-create") || {}).textContent || "", costChange: (r.querySelector("#sl-cost-change") || {}).textContent || "",
-    made: r.querySelector(".sl-made") ? !r.querySelector(".sl-made").hidden : false, pics: (r.querySelector(".sl-pics summary") || {}).textContent || "",
+    // Step 126e: what shows on the screen, not the hidden flag (a style rule once showed the line with the flag set)
+    made: (() => { const m = r.querySelector(".sl-made"); return !!m && m.getClientRects().length > 0; })(),
+    slEmptyFlag: (() => { const l = r.querySelector('#ew-outline .ew-link[data-sec="sl-sec"]'); return l ? !!l.querySelector(".ew-flag:not(.ew-flag-sg)") : null; })(), pics: (r.querySelector(".sl-pics summary") || {}).textContent || "",
     oldPics: !!r.querySelector('.dp-imgsec[data-img="chart"]'), heads: q(".dp-sec .dp-h").map((x) => x.textContent), inline: !!r.querySelector(".sl-inline") };
 });
 // Holds the requests to an api path until release() is called (a slow answer, to see the page while it waits)
@@ -70,7 +72,7 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
 
 (async () => {
   const browser = await chromium.launch();
-  const keys = "('playbook_library', 'ai_generation', 'document_standard', 'document_editor_v2', 'editor_workspace', 'document_images', 'swimlane_editor')";
+  const keys = "('playbook_library', 'ai_generation', 'document_standard', 'document_editor_v2', 'editor_workspace', 'document_images', 'swimlane_editor', 'client_details_allowed')";
   // Every switch goes back to what it was, whatever happens (the suites share one database)
   const was = await sql("select key, state from feature_switches where key in " + keys);
   let s;
@@ -105,6 +107,8 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     let p = s.page, st = await drawn(p);
     ok(st.sec && st.heads.includes("Swimlane chart") && st.open === "true" && !st.bodyHidden && st.sum === "(not drawn yet)", "a Workflow document shows the \"Swimlane chart\" section, open, \"(not drawn yet)\"");
     ok(st.tools && st.aibar && st.chat, "the editor shows the Dela AI bar, the chart tools and the chat");
+    ok(!st.made, "an empty chart shows no \"Drawn by Dela AI\" line (step 126e)");
+    ok(st.slEmptyFlag === true, "the Outline marks the swimlane section \"Empty\" while it has no chart (step 126e): " + st.slEmptyFlag);
     ok(await until(async () => (await drawn(p)).cost === "Uses 2 Dela AI actions (none on your own AI key)."), "the cost of drawing comes from settings: " + (await drawn(p)).cost);
     ok((await drawn(p)).costChange === "Each change uses 1 Dela AI action (none on your own AI key).", "the chat says what each change costs");
     ok(await inShadow(p, (r) => !!r.querySelector("#sl-chat .ew-note") && r.querySelector("#sl-chat").textContent.includes("Never enter sensitive data.") && r.querySelector("#sl-chat").textContent.includes("What counts")), "the chat has the sensitive data line with \"What counts\"");
@@ -125,6 +129,8 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     ok(st.lanes.join("|") === "Lane: Intake specialist|Lane: Paralegal|Lane: Attorney" && st.stages.join("|") === "Stage 1: Inquiry|Stage 2: Conflicts|Stage 3: Decision|Stage 4: Engagement", "\"Use my stages\" makes one lane per role and one column per stage, in order");
     ok(st.boxes.length === 4 && st.arrows === 3 && st.boxes.includes("Decision: Decide whether to accept the matter. (attorney decides)") && st.sum === "(3 lanes, 4 boxes)", "one box per stage, arrows in order, and the attorney's stage is a decision: " + st.boxes.join(" | "));
     ok(st.msgs.some((m) => m.includes("No Dela AI actions used.") && m.includes("↶ Undo this")), "the chat says it was free");
+    ok(!st.made, "a chart drawn from your stages is not marked \"Drawn by Dela AI\" (step 126e)");
+    ok(st.slEmptyFlag === false, "the Outline drops \"Empty\" as soon as the chart has boxes (step 126e)");
     let sw = await keptWhen(A, (x) => x.boxes && x.boxes.length === 4);
     ok(sw && sw.lanes.length === 3 && sw.arrows.length === 3 && sw.boxes.filter((b) => b.kind === "decision" && b.attorney).length === 1, "the autosave keeps the chart in the working document");
     const laneId = (name) => sw.lanes.find((l) => l.name === name).id, stageId = (name) => sw.stages.find((x) => x.name === name).id;
@@ -225,6 +231,73 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     // ---------- "⤓ Download picture" ----------
     const [dl] = await Promise.all([p.waitForEvent("download"), dela(p).locator("#sl-png").click()]);
     ok(dl.suggestedFilename() === "Intake to signed engagement swimlane chart.png", "\"⤓ Download picture\" gives a PNG named after the document: " + dl.suggestedFilename());
+    ok(await until(async () => await inShadow(p, (r) => [].some.call(r.querySelectorAll(".toast"), (t) => t.textContent === "Downloaded Intake to signed engagement swimlane chart.png")), 3000),
+      "the small box at the bottom says \"Downloaded\" and the file name, as Word and Web page do (step 126e)");
+
+    // ---------- Step 126e (Stacey's third check): room to work on a wide chart ----------
+    const scrolled = (x, y) => inShadow(p, (r, a) => { const c = r.querySelector("#sl-canvas"); if (a.x !== null) c.scrollLeft = a.x; if (a.y !== null) c.scrollTop = a.y; return { over: c.scrollWidth > c.clientWidth, sl: c.scrollLeft, st: c.scrollTop, end: c.scrollLeft + c.clientWidth >= c.scrollWidth - 1 }; }, { x, y });
+    const names = () => inShadow(p, (r) => { const c = r.querySelector("#sl-canvas").getBoundingClientRect(), g = r.querySelector(".sl-hdr[data-lane]").getBoundingClientRect(), s = r.querySelector(".sl-hdr[data-stage]").getBoundingClientRect(); return { cl: c.left, ct: c.top, gl: g.left, st: s.top, sl: r.querySelector("#sl-canvas").scrollLeft }; });
+    ok((await scrolled(0, null)).over, "the test chart is wider than its frame, so it scrolls sideways");
+    await scrolled(320, null);
+    ok(await until(async () => { const q = await names(); return q.sl >= 300 && Math.abs(q.gl - q.cl) <= 2; }, 3000), "the lane names stay at the left while the chart scrolls sideways (step 126e)");
+    await dela(p).locator(".sl-hdr[data-lane]").first().dblclick();
+    ok(await until(async () => await inShadow(p, (r) => { const t = r.querySelector(".sl-inline"), c = r.querySelector("#sl-canvas").getBoundingClientRect(); if (!t) return false; const b = t.getBoundingClientRect(); return b.left >= c.left && b.left < c.left + 150; }), 3000), "with the chart scrolled, a double-click on a lane name opens its name box where the name is seen");
+    await dela(p).locator(".sl-inline").press("Escape");
+    // A box dragged to the right edge scrolls the chart, and drops on a stage that was out of sight
+    await scrolled(0, null); await p.waitForTimeout(100);
+    const fromBox = await mid(p, boxSel("Log the inquiry")), rightEdge = await inShadow(p, (r) => r.querySelector("#sl-canvas").getBoundingClientRect().right - 12);
+    await p.mouse.move(fromBox.x, fromBox.y); await p.mouse.down();
+    await p.mouse.move(fromBox.x + 12, fromBox.y, { steps: 3 }); await p.mouse.move(rightEdge, fromBox.y, { steps: 10 });
+    ok(await until(async () => (await scrolled(null, null)).end, 8000), "a box dragged to the right edge scrolls the chart that way, to its end (step 126e): " + (await scrolled(null, null)).sl);
+    const far = await mid(p, `.sl-cell[data-lane="${laneId("Paralegal")}"][data-stage="${stageId("Invoice")}"]`);
+    await p.mouse.move(far.x, far.y, { steps: 6 }); await p.mouse.up();
+    sw = await keptWhen(A, (x) => x.boxes.find((b) => b.text === "Log the inquiry.").stage === stageId("Invoice"));
+    ok(!!sw, "and the box drops on the stage that was out of sight, and is saved there");
+    await dela(p).locator("#sl-undo").click();
+    ok((await drawn(p)).list.includes("Paralegal: Inquiry: Log the inquiry."), "\"↶ Undo\" puts it back");
+    // The "×" and an arrow's label answer on a bigger area than their marks
+    await scrolled(0, null); await p.waitForTimeout(100);
+    const areas = await inShadow(p, (r) => { const rm = [].map.call(r.querySelectorAll("rect.sl-rm"), (x) => x.getBoundingClientRect()), lab = r.querySelector(".sl-arrow text.sl-label"), hit = lab && lab.parentNode.querySelector(".sl-lhit"); const box = (b) => b && { l: b.left, r: b.right, h: b.height }; return { n: rm.length, small: rm.filter((b) => b.width < 24 || b.height < 24).length, lab: box(lab && lab.getBoundingClientRect()), hit: box(hit && hit.getBoundingClientRect()) }; });
+    ok(areas.n === 9 && areas.small === 0, "every lane and stage \"×\" answers on an area of at least 24 by 24 pixels (step 126e): " + JSON.stringify(areas));
+    ok(areas.lab && areas.hit && areas.hit.l <= areas.lab.l && areas.hit.r >= areas.lab.r && areas.hit.h >= 20, "an arrow's label answers on a box around its words (step 126e): " + JSON.stringify(areas));
+    const nSt = (await drawn(p)).stages.length;
+    const nearX = await inShadow(p, (r, id) => { const b = r.querySelector('rect.sl-rm[data-rm-stage="' + id + '"]').getBoundingClientRect(); return { x: b.left + 3, y: b.top + 3 }; }, stageId("Inquiry"));
+    await p.mouse.click(nearX.x, nearX.y);
+    ok(await until(async () => (await drawn(p)).stages.length === nSt - 1, 3000), "a click beside a stage's \"×\", not on the mark itself, removes the stage (step 126e)");
+    await dela(p).locator("#sl-undo").click();
+    ok((await drawn(p)).stages.length === nSt, "and \"↶ Undo\" brings it back");
+    // "⛶ Full screen": the chart, every tool and the chat over the whole window, above the website's own header
+    const fs = () => inShadow(p, (r) => { const d = r.querySelector("dialog.sl-fulldlg"), b = r.querySelector("#sl-full"), c = r.querySelector("#sl-canvas"), e = r.elementFromPoint(window.innerWidth - 5, 5);
+      return { open: !!(d && d.open), inside: !!(d && d.contains(r.querySelector("#sl-tools")) && d.contains(r.querySelector("#sl-chat")) && d.contains(c)), w: d ? d.getBoundingClientRect().width : 0, h: d ? d.getBoundingClientRect().height : 0,
+        cw: c.clientWidth, label: b.textContent, focus: r.activeElement === b, onTop: !!(d && e && d.contains(e)), back: !d && !!r.querySelector("#sl-sec .sl-ed"), boxOn: r.querySelector("#sl-add-box").getAttribute("aria-pressed") === "true" }; });
+    await scrolled(0, 0);
+    const wideBefore = (await fs()).cw, yBefore = await p.evaluate(() => window.scrollY);
+    ok((await fs()).label === "⛶ Full screen" && await inShadow(p, (r) => { const t = r.querySelector("#sl-tools"); return t.lastElementChild === r.querySelector("#sl-full"); }), "\"⛶ Full screen\" is the last button in the row of chart tools (step 126e)");
+    await dela(p).locator("#sl-full").click();
+    let f = await fs();
+    ok(f.open && f.inside && f.w >= 1490 && f.h >= 940 && f.onTop, "\"⛶ Full screen\" opens the chart, its tools and the chat over the whole window (step 126e): " + JSON.stringify(f));
+    ok(f.cw > wideBefore + 200 && f.label === "Exit full screen" && f.focus, "the chart gets the room, and the keyboard is on \"Exit full screen\": " + f.cw + " > " + wideBefore);
+    for (let i = 0; i < 6; i++) await p.keyboard.press("Tab");
+    ok(await inShadow(p, (r) => r.querySelector("dialog.sl-fulldlg").contains(r.activeElement)), "Tab stays inside full screen");
+    await dela(p).locator("#sl-add-box").click();
+    await p.keyboard.press("Escape");
+    f = await fs();
+    ok(f.open && !f.boxOn, "in full screen the first Escape stops \"+ Box\" and stays in full screen (step 126e)");
+    await p.keyboard.press("Escape");
+    ok(await until(async () => (await fs()).back, 2000), "the second Escape brings the chart back into the document");
+    f = await fs();
+    ok(f.label === "⛶ Full screen" && f.focus && Math.abs((await p.evaluate(() => window.scrollY)) - yBefore) <= 2, "the button reads \"⛶ Full screen\" again, has the keyboard, and the page stays where it was");
+    await dela(p).locator("#sl-full").click();
+    const [dl2] = await Promise.all([p.waitForEvent("download"), dela(p).locator("#sl-png").click()]);
+    ok(dl2.suggestedFilename() === "Intake to signed engagement swimlane chart.png" && await until(async () => await inShadow(p, (r) => { const d = r.querySelector("dialog.sl-fulldlg"); return !!d && [].some.call(d.querySelectorAll(".toast"), (t) => t.textContent.startsWith("Downloaded ")); }), 3000),
+      "in full screen \"⤓ Download picture\" works and its \"Downloaded\" message shows over the chart (step 126e)");
+    await p.setViewportSize({ width: 1500, height: 640 }); await p.waitForTimeout(250);
+    ok(await inShadow(p, (r) => { const c = r.querySelector("#sl-canvas"); return c.scrollHeight > c.clientHeight + 1; }), "in a lower window the chart in full screen scrolls up and down");
+    await scrolled(null, 120);
+    ok(await until(async () => { const q = await names(); return Math.abs(q.st - q.ct) <= 2; }, 3000), "in full screen the stage names stay at the top while the chart scrolls down (step 126e)");
+    await p.setViewportSize({ width: 1500, height: 950 }); await p.waitForTimeout(150);
+    await dela(p).locator("#sl-full").click();
+    ok((await fs()).back, "\"Exit full screen\" brings the chart back into the document");
 
     // ---------- "✦ Draw it with Dela AI" (it asks first: the chart exists) and one chat change ----------
     // Dela AI is slow this time: while it works, nothing changes the chart, so the answer it is charged for is used
@@ -232,6 +305,8 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     await dela(p).locator("#sl-draw").click();
     ok(await until(async () => gate.seen() === 1 && await isOff(p, "#sl-add-lane")), "while Dela AI draws, \"+ Lane\" is disabled");
     ok(await isOff(p, "#sl-from-stages") && await isOff(p, "#sl-undo") && await isOff(p, "#sl-draw") && await isOff(p, "#sl-send") && await isOff(p, ".sl-undo-this"), "and so are \"Use my stages\", \"↶ Undo\", \"✦ Draw it with Dela AI\", \"Send\" and \"↶ Undo this\"");
+    ok(await until(async () => await inShadow(p, (r) => ((r.querySelector(".sl-busy") || {}).textContent || "") === "Dela AI is drawing your chart..."), 3000),
+      "after a moment the chart says \"Dela AI is drawing your chart...\"");
     const nBusy = (await drawn(p)).boxes.length;
     await inShadow(p, (r) => r.querySelector(".sl-box").focus());
     await p.keyboard.press("Delete"); await p.keyboard.press("Control+z"); await p.waitForTimeout(150);
@@ -253,6 +328,15 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     ok(st.boxes.includes("Start: Log the inquiry") && await inShadow(p, (r) => { const b = r.querySelectorAll(".sl-undo-this"); return b[b.length - 1].disabled; }), "\"↶ Undo this\" puts back the chart before that change");
     sw = await keptWhen(A, (x) => x.boxes.some((b) => b.text === "Log the inquiry"));
     ok(!!sw, "and that is saved");
+    // Step 126e (Stacey's third check): a message the server refuses at once never shows "Dela AI is changing your chart..."
+    await inShadow(p, (r) => { window.__slBusySeen = false; window.__slMo = new MutationObserver(() => { if (r.querySelector(".sl-busy")) window.__slBusySeen = true; }); window.__slMo.observe(r, { childList: true, subtree: true }); });
+    const nBoxes = (await drawn(p)).boxes.length;
+    await dela(p).locator("#sl-chat-in").fill("Add a step for the client whose SSN is 123-45-6789");
+    await dela(p).locator("#sl-send").click();
+    ok(await until(async () => (await drawn(p)).msgs.some((m) => m.startsWith("Dela AI: This looks like sensitive data")), 8000), "a chat message with an SSN is refused: " + (await drawn(p)).msgs.slice(-1)[0]);
+    await p.waitForTimeout(1000);
+    ok(!(await p.evaluate(() => window.__slBusySeen)) && (await drawn(p)).boxes.length === nBoxes, "the refusal never shows \"Dela AI is changing your chart...\", and the chart stays as it was (step 126e)");
+    await p.evaluate(() => window.__slMo && window.__slMo.disconnect());
     // One look at the section, open
     await dela(p).locator("#sl-sec").scrollIntoViewIfNeeded();
     await dela(p).locator("#sl-sec").screenshot({ path: path.join(SHOTS, "swimlane-editor-open.png") });
@@ -261,10 +345,12 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     await dela(p).locator(".dp-add").first().click({ force: true });
     await p.waitForTimeout(300);
     st = await drawn(p);
+    ok(st.slEmptyFlag === false, "after the page is drawn again, the Outline still has no \"Empty\" next to the chart (step 126e)");
     ok(st.msgs.length === before && before >= 4 && st.boxes.includes("Start: Log the inquiry") && await inShadow(p, (r) => !r.querySelector("#sl-undo").disabled), "the chat, the chart and the undo history live through a redraw of the whole page (a stage was added)");
     // Removing every lane removes the chart: the autosave sends "swimlane": null (the key is there), never leaves it out
     while ((await drawn(p)).lanes.length) { await dela(p).locator("[data-rm-lane]").first().click(); await p.waitForTimeout(150); }
     ok((await drawn(p)).sum === "(not drawn yet)", "removing every lane leaves no chart");
+    ok((await drawn(p)).slEmptyFlag === true, "and the Outline says \"Empty\" again (step 126e)");
     ok(await until(async () => { const r = (await sql(`select body ? 'swimlane' has, body->'swimlane' = 'null'::jsonb gone from playbook_working where playbook_id = '${A}' and person_id = '${me.att}'`))[0]; return r && r.has === true && r.gone === true; }, 12000), "the saved working document has \"swimlane\": null, with the key present");
 
     await s.ctx.close(); s = null;
@@ -276,6 +362,11 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     ok(st.list.includes("Paralegal: Intake: Open the file") && st.list.includes("Take the matter? (attorney decides)"), "\"Chart as a list\" reads the chart in words: " + st.list);
     await dela(p).locator(boxSel("Open the file")).dblclick();
     ok(!(await drawn(p)).inline, "a double-click changes nothing for a reader");
+    ok(await inShadow(p, (r) => !!r.querySelector(".sl-robar #sl-full") && !!r.querySelector(".sl-robar #sl-png")), "a reader has \"⛶ Full screen\" under the chart, next to \"⤓ Download picture\" (step 126e)");
+    await dela(p).locator("#sl-full").click();
+    ok(await until(async () => await inShadow(p, (r) => { const d = r.querySelector("dialog.sl-fulldlg"); return !!(d && d.open); }), 2000), "and a reader can open the chart full screen too");
+    await p.keyboard.press("Escape");
+    ok(await until(async () => await inShadow(p, (r) => !r.querySelector("dialog.sl-fulldlg") && !!r.querySelector("#sl-sec .sl-ed")), 2000), "Escape brings it back");
     await s.ctx.close(); s = null;
 
     // ---------- The older editor (document_editor_v2 off): the same editor, kept with its "Save" button ----------

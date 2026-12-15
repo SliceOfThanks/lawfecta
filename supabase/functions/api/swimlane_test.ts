@@ -11,8 +11,8 @@ import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
 import { handle, type Deps } from "./app.ts";
 import { b64url, hmacHex, sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
-import { aiEdited, blocks, carryPeople, docText, docToHtml, docToMarkdown, eachText, namesToRoles, normalizeDoc, withoutMirrors, type DocMeta } from "./lib/documents/model.ts";
-import { normalizeSwimlane, readSwimlaneAnswer, SWIM_CEILING, swimlanePrompt, swimlaneSvg, swimlaneTable, SWIMLANE_SYSTEM, type Swimlane } from "./lib/documents/swimlane.ts";
+import { aiEdited, blocks, carryPeople, docText, docToHtml, docToMarkdown, eachText, namesToRoles, normalizeDoc, SWIM_HTML_CSS, withoutMirrors, type DocMeta } from "./lib/documents/model.ts";
+import { normalizeSwimlane, readSwimlaneAnswer, SWIM_CEILING, swimDropEmptyLanes, swimlanePrompt, swimlaneSvg, swimlaneTable, SWIMLANE_SYSTEM, type Swimlane } from "./lib/documents/swimlane.ts";
 
 // ---------- A chart to work with ----------
 const CHART = {
@@ -138,6 +138,38 @@ Deno.test("exports: the chart block in the Workflow, the picture in HTML, the ta
   assert(!blocks(wfBody({ swimlane: { ...CHART, boxes: [], arrows: [] } }), META).some((b) => b.title.startsWith("Swimlane")));
 });
 
+// Step 126e (Stacey's third check: in the PDF the chart's words were too small to read). The print view (More options,
+// PDF) and the Web page export are one HTML: printed, the chart has a sideways page of its own; on screen it keeps its size
+Deno.test("exports: printed, the chart and its heading get a page of their own turned sideways; on screen the chart keeps its real size with a scroll bar", () => {
+  const wf = wfBody({ swimlane: CHART });
+  const html = docToHtml(wf, META);
+  assert(html.includes('<section class="swimlane-page"><p class="h"><strong>Swimlane chart</strong></p>\n<div class="swimlane"><svg '), "the heading and the chart in one section");
+  assertEquals(html.split(SWIM_HTML_CSS).length, 2, "the chart's rules, once");
+  assert(html.indexOf(SWIM_HTML_CSS) < html.indexOf("</style>"), "in the page's style");
+  // The sideways page, used only when printed
+  assert(SWIM_HTML_CSS.includes("@page swimchart{size:landscape;"), SWIM_HTML_CSS);
+  const print = SWIM_HTML_CSS.slice(SWIM_HTML_CSS.indexOf("@media print{"));
+  assert(print.includes(".swimlane-page{page:swimchart;break-before:page;break-after:page;"), "the named page and the page breaks are print rules");
+  assert(print.includes(".swimlane-page svg{width:100%;height:auto;max-height:"), "as wide as the page, in proportion, never taller than it");
+  assert(print.includes("body{max-width:none}"), "the sideways page uses its whole width");
+  // On screen (the Web page): the real size, a scroll bar when it is wide, never shrunk to fit
+  const screen = SWIM_HTML_CSS.slice(0, SWIM_HTML_CSS.indexOf("@media print{"));
+  assert(screen.includes(".swimlane{overflow-x:auto}") && !screen.includes("page:swimchart") && !screen.includes("width:100%"), screen);
+  const tag = html.match(/<svg [^>]*>/)![0];
+  assert(!tag.includes("max-width") && !tag.includes("style="), tag);
+  const size = tag.match(/ width="(\d+)" height="(\d+)" viewBox="0 0 (\d+) (\d+)"/)!;
+  assert(size && size[1] === size[3] && size[2] === size[4], "drawn at its real size: " + tag);
+  // Every other part of the document is as it was: take the chart out and it is the Workflow without a chart
+  const without = docToHtml(wfBody(), META);
+  assertEquals(html.replace(SWIM_HTML_CSS, "").replace(/<section class="swimlane-page">[\s\S]*?<\/section>\n/, ""), without);
+  // A document with no chart gets none of the chart's rules, so it prints as before
+  for (const doc of [without, docToHtml(wfBody({ swimlane: { ...CHART, boxes: [], arrows: [] } }), META), docToHtml(normalizeDoc({ schema: 2, type: "sop", title: "Run a conflict check", steps: [{ text: "Search Clio." }] }), META)]) {
+    assert(!doc.includes("swimchart") && !doc.includes("swimlane-page") && !doc.includes("@media print"), doc.slice(0, 200));
+  }
+  // Word and Markdown keep the table (the picture is for the HTML and the PDF)
+  assert(docToMarkdown(wf, META).includes("| Lane | Inquiry | Conflicts | Engagement |"));
+});
+
 // ---------- Dela AI's answer and what it is told ----------
 Deno.test("readSwimlaneAnswer: junk is refused, a good chart is cut to the limits and marked as Dela AI's", () => {
   for (const j of [null, "text", 5, {}, { reply: "Done" }, { chart: "x" }, { chart: { lanes: [] } }, { chart: { ...CHART, boxes: [] } }, { chart: { ...CHART, stages: [] } }]) assertEquals(readSwimlaneAnswer(j, null), null, JSON.stringify(j));
@@ -155,6 +187,25 @@ Deno.test("the prompt: the workflow in words, roles only, and the chart with the
   assert(q.includes("\"id\":\"b3\"") && q.includes("Add a billing lane"));
   for (const t of ["lanes are roles", "stages are columns", "never invent client data", "names of people", "keep the id", "no em dashes", "\"attorney\": true"]) assert(SWIMLANE_SYSTEM.toLowerCase().includes(t.toLowerCase()), t);
   assert(!SWIMLANE_SYSTEM.includes("—"));
+});
+
+// Step 126e (Stacey's third check): Dela AI's first drawing gave lanes to two roles with no step (Paralegal and
+// Outsourced freelancer). It is told to leave such a role out, and the first drawing loses any lane still empty.
+Deno.test("empty lanes: Dela AI is told to give a lane only to a role with a step, and its first drawing loses an empty lane", () => {
+  const wf = wfBody();
+  assert(swimlanePrompt("create", wf, null, "").includes("one lane for each role that does at least one step (leave out a role with no step)"), "the create prompt");
+  assert(!swimlanePrompt("change", wf, normalizeSwimlane(CHART), "Add a billing lane").includes("leave out a role with no step"), "a change does what the attorney asks");
+  const drawn = normalizeSwimlane({ ...CHART, lanes: [CHART.lanes[0], { id: "l8", name: "Outsourced freelancer" }, CHART.lanes[1], { id: "l9", name: "Paralegal" }] })!;
+  const copy = JSON.parse(JSON.stringify(drawn));
+  const out = swimDropEmptyLanes(drawn);
+  assertEquals(out.lanes, CHART.lanes, "the lanes with a box stay, in their order");
+  assertEquals([out.stages, out.boxes, out.arrows, out.made_by], [drawn.stages, drawn.boxes, drawn.arrows, drawn.made_by], "nothing else changes");
+  assertEquals(drawn, copy, "the chart given is not changed");
+  // A chart with no box at all keeps every lane (nothing to go by)
+  const bare = normalizeSwimlane({ lanes: CHART.lanes, stages: CHART.stages, boxes: [], arrows: [] })!;
+  assertEquals(swimDropEmptyLanes(bare).lanes, CHART.lanes);
+  // Every lane in use: the chart as it was
+  assertEquals(swimDropEmptyLanes(normalizeSwimlane(CHART)!), normalizeSwimlane(CHART));
 });
 
 // ---------- Through the api ----------
@@ -382,6 +433,23 @@ Deno.test("api: create draws within the settings, charges the setting, never sav
   const w = (await swim(att, { id: WF, mode: "create", doc: { type: "sop", title: "Unsaved title", steps: [{ stage: "Brand new stage", text: "Do the new thing.", role: "Paralegal" }] } })).body;
   assertEquals(w.ok, true);
   assert(sent.at(-1)!.user.includes("Brand new stage") && sent.at(-1)!.user.includes("Unsaved title"));
+});
+
+// Step 126e (Stacey's third check): two empty lanes in Dela AI's first drawing. "✦ Draw it with Dela AI" (create) loses
+// them; a lane asked for in the chat (change) stays, even with no box yet, and so does every lane a person made.
+Deno.test("api: Dela AI's first drawing has no empty lane; a lane asked for in the chat stays", async () => {
+  await pool.query("update feature_switches set state = 'everyone' where key = 'swimlane_editor'");
+  const lanes = [CHART.lanes[0], { id: "l8", name: "Outsourced freelancer" }, CHART.lanes[1], { id: "l9", name: "Paralegal" }];
+  swimAnswer = JSON.stringify({ reply: "I drew it.", chart: { ...CHART, lanes } });
+  const r = (await swim(att, { id: WF, mode: "create" })).body;
+  assertEquals(r.ok, true, JSON.stringify(r).slice(0, 300));
+  assertEquals(r.chart.lanes.map((l: { name: string }) => l.name), ["Intake specialist", "Attorney"], "no lane without a box");
+  assertEquals([r.chart.made_by, r.chart.boxes.length, r.chart.arrows.length, r.chart.stages.length], ["dela", 4, 3, 3]);
+  // The chat: "Add a lane for billing" gives an empty lane, and it stays
+  swimAnswer = JSON.stringify({ reply: "I added a Billing lane.", chart: { ...CHART, lanes: [...CHART.lanes, { id: "l3", name: "Billing" }] } });
+  const c = (await swim(att, { id: WF, mode: "change", chart: CHART, message: "Add a lane for billing" })).body;
+  assertEquals(c.ok, true, JSON.stringify(c).slice(0, 300));
+  assertEquals(c.chart.lanes.map((l: { name: string }) => l.name), ["Intake specialist", "Attorney", "Billing"], "the lane the attorney asked for stays");
 });
 
 Deno.test("api: change sends the chart and the request; the firm's people become roles", async () => {
