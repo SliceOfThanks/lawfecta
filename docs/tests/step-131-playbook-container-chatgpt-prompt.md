@@ -217,7 +217,7 @@ PART I: "ALWAYS USE THIS CHECKLIST" ON THE SOP
 
 26. Find: the row "TEST 131 Run the conflict check" (number 3) under "Documents, in order".
     Do: click its title to open the SOP.
-    Find: the card "Linked checklist". While the "Ask Dela AI" pane is open at the right of the page (it opens that way), the card is under the document, not beside it. Click the underlined words "Go to the linked checklist" just above the document (under the green box that starts "Approved version") to jump to it, or scroll down past the last section of the document. If you see neither the card nor those words, click "Ask Dela AI" near the top right of the page, beside "Outline", to open its pane, then look again.
+    Find: the card "Linked checklist". While the "Ask Dela AI" pane is open at the right of the page (it opens that way), the card is under the document, not beside it. Click the underlined words "Go to the linked checklist" just above the document (under the green box that starts "Approved version") to jump to it, or scroll down past the last section of the document. If those words are not on the page, the card is at the right of the page, beside the document. If you see neither the card nor those words, click "Ask Dela AI" near the top right of the page, beside "Outline", to open its pane, then look again.
     Expect: the card says "No checklist is linked. Link one that people tick off each time they follow this SOP." The tick box "Always use this checklist" is greyed out, with the line "Attached by itself to every gig and Team work assignment made from this document. You can still remove it from one gig." and the line "Link a checklist first. Then you can tick this." Further down are the box "Choose a checklist" and the button "Link checklist".
 
 27. Find: the box "Choose a checklist" in the card "Linked checklist".
@@ -245,7 +245,7 @@ PART J: A CHECKLIST WITH ONLY "ATTORNEY ONLY" ITEMS CANNOT BE "ALWAYS"
 
 32. Find: the card "TEST 131 New client intake" in the Library list.
     Do: click the row "TEST 131 New client intake workflow" to open the Workflow.
-    Find: the card "Linked checklist", under the document after its last section: click the underlined words "Go to the linked checklist" just above the document to jump to it, or scroll down past the last section. If you see neither the card nor those words, click "Ask Dela AI" near the top right of the page, beside "Outline", to open its pane, then look again.
+    Find: the card "Linked checklist", under the document after its last section: click the underlined words "Go to the linked checklist" just above the document to jump to it, or scroll down past the last section. If those words are not on the page, the card is at the right of the page, beside the document. If you see neither the card nor those words, click "Ask Dela AI" near the top right of the page, beside "Outline", to open its pane, then look again.
     Expect: the card's line ends "each time they follow this Workflow." (it says Workflow, not SOP).
     Do: in "Choose a checklist" choose "TEST 131 attorney only checklist (1 item, Client intake & engagement)". Click "Link checklist".
     Expect: the page opens again with a green notice "Linked: TEST 131 attorney only checklist. The Workflow went back to draft, so approve it again to use the change."
