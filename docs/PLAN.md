@@ -36,6 +36,9 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Needs work: the step 116 race (profiles_test.ts, two profile readings at once) fails now and then on GitHub; its fix 30645b3 (claude/dazzling-feynman-3knhr0) is ready to rebuild on the live version and release.
 - Next possible step: the same header for agency workspaces editing the agency's own profile, if Stacey wants it.
 
+## Newest (2026-12-14, afternoon): step 112c is LIVE (code 2b105747 with step 126b, api 246, release record 37)
+- "Articles" and "Promotions" in the Profile sections menu (freelancer side). Testing: Stacey runs the step 112b check file (docs/tests/step-112b-promotion-editor-chatgpt-prompt.md), which now uses the menu item. Waiting on Stacey: that report, and the Help Center update from the step 112b and 112c hand-offs. Next: fix whatever the check finds.
+
 ## Newest (2026-12-14): step 128, the freelancer "Services & skills" in order (switch skills_layout)
 - Built and tested on claude/sleepy-mayer-rfbgji: main category, then specialties, then tasks, as pill buttons; practice areas, tools and skills in boxes. Every box folds and starts folded, with a red "!" or a green tick (Stacey's second message). AI review 86's step 128 items are fixed. Release for admin testing after steps 126 and 129 are on the site (switch "staff"), then Stacey runs docs/tests/step-128-130-profile-chatgpt-prompt.md (steps 128 and 130 together, one version) and says when to turn it on for everyone.
 - AI review 94's must-fix is fixed: the main category is used on the server only where skills_layout is on for the member; the website's profession now comes back into Dela AI. Next: release for the Lawfecta Team, Stacey's check, then everyone.
@@ -50,8 +53,6 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 - Waiting on Stacey: the check, then her word to open library_headings to every attorney; her view on the limit of 50 playbooks under one heading.
 - Needs real use: PILOT_CHECKS 127-1 to 127-3 (a firm's real process under a heading, a team member following Previous and Next, two editors at once).
 - Next possible step (brief first, Stacey's choice): delegate a whole heading as one gig, so a freelancer gets the process in order, step 1 to the last.
-
-## Earlier (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
 
 ## Newest (2026-12-14): step 126, Workflow links, releasing after GitHub Tests pass (switch workflow_links "staff")
 - Built and released from claude/zen-knuth-1afyny: "Starts when" (triggers, including another document being finished), "Finished when", "Next after this is done", the line with arrows, links on both documents, exports. Contains steps 125 and 112b.

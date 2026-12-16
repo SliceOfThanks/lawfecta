@@ -49,6 +49,23 @@ Things to know:
 
 Help Center: "Draw and change a swimlane chart", revised for this version (shown only where the swimlane chart is on).
 
+## 2026-12-14 · Version step 112b fix · The "Add a promotion to your profile" help article now matches the screen
+For: freelancers and agencies
+Where: Live (www.lawfecta.co).
+
+Summary: The Help Center article "Add a promotion to your profile" still described the old way, adding promotions on the Lawfecta website in a new tab. It now gives the steps inside Dela AI, the way the Profile page works today.
+
+What is new:
+- The article tells you to open your Profile page in your Freelancer workspace (https://www.lawfecta.co/dela?tab=profile) and click "Promotions" in "Profile sections" on the left. The page moves down to the "Your promotions" card.
+- To add a promotion, click "Add a promotion" in the "Your promotions" card, fill in the form that opens and click "Save promotion". To change or take one down, click "Edit" or "Remove" next to that promotion.
+- It lists the limits (an end date up to 365 days ahead, up to 5 current promotions) and what to do if something goes wrong.
+
+Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card shows an "Upgrade on the Lawfecta website" button instead of "Add a promotion".
+- Nothing else changed. Promotions already worked inside Dela AI; only the help text was out of date.
+
+Help Center: "Add a promotion to your profile" (https://www.lawfecta.co/dela?tab=help&article=add-a-promotion).
+
 ## 2026-12-15 · Version step 130c · Find every part of your freelancer Profile in one menu, with a checklist grouped in milestones
 For: freelancers (and agency owners, on their own freelancer profile). One small change is for everyone: the "Saving..." words by the Save button.
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it.
