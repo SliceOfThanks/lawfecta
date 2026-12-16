@@ -20,6 +20,10 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Needs work: the step 116 race (profiles_test.ts, two profile readings at once) fails now and then on GitHub; its fix 30645b3 (claude/dazzling-feynman-3knhr0) is ready to rebuild on the live version and release.
 - Next possible step: the same header for agency workspaces editing the agency's own profile, if Stacey wants it.
 
+## Newest (2026-12-15): the step 112b help fix is LIVE (migration 0630 only, release record 45; code stays on 63d45302)
+- The "Add a promotion to your profile" article on the site now gives the Dela AI steps. Waiting on Stacey: the desktop check of the "Promotions" line in "Profile sections" and of "Edit" and "Remove" (PILOT_CHECKS 112c-1, 112p-4, 112p-5), then the review notes (AI reviews 110 and 113: a phone-width line for step 1, the limits as fixed words, the Promotions page under Talent, contact details in the Code box).
+- Needs work: the 0630 file goes into the site code with the next release that merges this branch.
+
 ## Newest (2026-12-14, afternoon): step 112c is LIVE (code 2b105747 with step 126b, api 246, release record 37)
 - "Articles" and "Promotions" in the Profile sections menu (freelancer side). Testing: Stacey runs the step 112b check file (docs/tests/step-112b-promotion-editor-chatgpt-prompt.md), which now uses the menu item. Waiting on Stacey: that report, and the Help Center update from the step 112b and 112c hand-offs. Next: fix whatever the check finds.
 

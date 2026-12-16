@@ -409,11 +409,12 @@ How to read the "State" column:
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
-| 112p-1 | "Add a promotion" in DELA saves a Promotion post on the website for a Pro or Business member (step 112b; the website links of step 112 are gone) | A member saves a promotion in DELA's form and it shows on their profile and on the website's promotions page | Confirmed 2026-12-14 (Stacey's ChatGPT check: 19 of 20 passed; step 15, the help article, failed; migration 0630 fixes it, waiting for release) | Check file: docs/tests/step-112b-promotion-editor-chatgpt-prompt.md. The website's API field names (post_promo, post_expire_date) are taken from the posts it lists; only a real save proves the website shows the code and end date. |
+| 112p-1 | "Add a promotion" in DELA saves a Promotion post on the website for a Pro or Business member (step 112b; the website links of step 112 are gone) | A member saves a promotion in DELA's form and it shows on their profile and on the website's promotions page | Confirmed 2026-12-14 (Stacey's ChatGPT check: 19 of 20 passed; step 15, the help article, failed; fixed by migration 0630, released 2026-12-15, record 45) | Check file: docs/tests/step-112b-promotion-editor-chatgpt-prompt.md. The website's API field names (post_promo, post_expire_date) are taken from the posts it lists; only a real save proves the website shows the code and end date. |
 | 112p-2 | A promotion added in DELA shows on the member's profile under Promotions at once | The Promotions tab shows it, and attorneys see the tab | Not yet | |
 | 112p-4 | "Edit" changes the same post and "Remove" takes it off the profile and the website | The website keeps one post; a removed one is hidden there | Not yet | |
 | 112p-3 | A freelancer with no promotion: attorneys see no Promotions tab | An attorney opens that freelancer in Talent and sees no Promotions tab | Not yet | |
 | 112c-1 | A freelancer finds promotions and articles through "Profile sections" (step 112c) | Clicking "Promotions" or "Articles" in Profile sections brings the card into view | Not yet (the 2026-12-14 check ran at phone width, where the menu is not shown) | Step 112b check file, steps 2 and 7. |
+| 112p-5 | The Help Center article "Add a promotion to your profile" on the site gives the Dela AI steps (step 112b fix, migration 0630) | In Help on the site, at desktop width, the article's step 1 says to click "Promotions" in "Profile sections"; nothing mentions adding promotions on the Lawfecta website | Not yet | The database text was checked after the release (version 3); the page itself is still to be seen. |
 
 ## Fix: support chat off the phone menu (2026-12-09)
 

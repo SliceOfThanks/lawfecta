@@ -23,7 +23,7 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-14 · Version step 112b fix · The "Add a promotion to your profile" help article now matches the screen
+## 2026-12-15 · Version step 112b fix · The "Add a promotion to your profile" help article now matches the screen
 For: freelancers and agencies
 Where: Live (www.lawfecta.co).
 
