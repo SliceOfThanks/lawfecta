@@ -543,7 +543,7 @@ How to read the "State" column:
 | 124-2 | Dela AI's "Attorney only" marks match where the SOP says an attorney decides | The same editor reports any item marked wrong | Not yet | |
 | 124-3 | A team member ticks a checklist with headings in Team work and on a gig's job, and the headings sit over the right items | A member reports after one real run | Not yet | |
 | 124-4 | A Word or PDF export of a checklist with headings keeps the numbering across headings | A member opens one export and reports | Not yet | AI review issue 93, tests item 3 |
-## Step 131: playbooks hold the whole process (2026-12-14, on for the Lawfecta Team and the test accounts first; switch playbook_container "staff")
+## Step 131: playbooks hold the whole process (2026-12-14, on for the Lawfecta Team and the access list first, the test accounts included; switch playbook_container "list")
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|

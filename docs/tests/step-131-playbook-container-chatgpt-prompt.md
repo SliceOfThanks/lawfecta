@@ -49,7 +49,9 @@ Log in as the test freelancer (stacey+test-freelancer@lawfecta.com). Ask me to l
 PART A: A FREELANCER SEES NO PLAYBOOKS
 
 1. Go to: https://www.lawfecta.co/dela?tab=library
-   Expect: either the page goes to another page because this workspace has no Library, or a Library page opens. Either way: press Ctrl+F and search for How we handle it, then for Not in a playbook, then for New playbook. Each search finds nothing on the page. If a Library opens, its grey line under "Library" is not "Firm playbooks and the documents inside them" and there is no tab "Playbooks". Write what you saw.
+   Expect: the page stays at this address and shows a card "This page is for attorneys". Its line starts "This page is on the attorney workspace of Dela AI. You are signed in as a freelancer" and ends "To use it, sign out and sign in with your attorney account.", and under it is a button "Go to Home". Do not click "Go to Home". The page has no tab "Playbooks". (If a Library page opens instead, write SKIPPED for this step, with the heading and the grey line you see, do not do the searches below, and go on to step 2: the account is then in an agency, and that Library is the agency's own.)
+   Do: press Ctrl+F and search for How we handle it, then for Not in a playbook, then for New playbook.
+   Expect: each search finds nothing on the page.
 
 2. Go to: https://www.lawfecta.co/dela?tab=help
    Expect: the heading "Help Center" at the top left of the page, with the grey line "Guides for the freelancer workspace: what each feature is, why to use it, and how, step by step." under it, and lists of guides under it.
@@ -84,7 +86,7 @@ PART C: "NEW DOCUMENT" NO LONGER OFFERS THE PLAYBOOK TYPE
    - a card "What would you like to document?". Do not type in it. Click the underlined words "I know which type I want" under its box.
    - or the cards described in the next line straight away.
    - or a form about your firm's profile. Then write SKIPPED for this step and click "← Library" at the top left of the page.
-   Expect: the line "Pick what to build. Each type has its own job: the policy sets the rules, the workflow shows the map, each box on the map gets an SOP, and a checklist is ticked each time an SOP or Workflow is used." and exactly four cards: "Policy", "Workflow", "SOP" and "Checklist". There is NO card "Playbook". Under the cards is the line "Looking for guidance on judgment calls? Add it to a playbook under "How we handle it"."
+   Expect: the line "Pick what to build. Each type has its own job: the policy sets the rules, the workflow shows the map, each box on the map gets an SOP, and a checklist is ticked each time an SOP or Workflow is used." and exactly four type cards, in two rows of two: "Policy" and "Workflow", then "SOP" and "Checklist" (the boxes further down, under the heading "Or start from a common process", are not part of this count). There is NO card "Playbook". Under the cards is the line "Looking for guidance on judgment calls? Add it to a playbook under "How we handle it"."
    Do: click nothing on the cards. Click "← Library" at the top left of the page.
 
 PART D: MAKE TWO CHECKLISTS
@@ -135,13 +137,12 @@ PART E: MAKE A PLAYBOOK
     Do: click "Edit details".
     Expect: a panel "Playbook details" with the boxes "Playbook name", "What this playbook covers", "Owner" (with the grey hint "A role, not a person's name. For example: Intake paralegal.") and "Area", the notice that starts "Never enter sensitive data", and the buttons "Save details" and "Cancel".
     Do: click in "Owner" and type exactly (71 characters): Intake paralegal who answers every new lead and runs the conflict check
-    Click "Save details".
-    Expect: a red line under the heading "TEST 131 New client intake" says "Keep the owner to 60 characters." The panel stays open. Nothing is saved.
+    Expect: the box takes no more than 60 characters. It shows "Intake paralegal who answers every new lead and runs the con" and the rest is not typed. Do not click "Save details" yet.
 
-13. Find: the same panel "Playbook details".
+13. Find: the same panel "Playbook details", still open.
     Do: clear the box "Owner" and type: Intake paralegal
     Check that "Area" shows "Client intake & engagement". Click "Save details".
-    Expect: the panel closes. "Owner" now shows "Intake paralegal". The red line is gone.
+    Expect: the panel closes. "Owner" now shows "Intake paralegal".
 
 PART F: ADD DOCUMENTS AND PUT THEM IN ORDER
 
@@ -149,7 +150,7 @@ PART F: ADD DOCUMENTS AND PUT THEM IN ORDER
     Do: click "+ Add a document".
     Expect: a search box "Find a document in the Library" opens, with a line such as "16 documents you can add" and a list of documents, each with a button "Add".
     Do: type TEST 131 in the search box.
-    Expect: the list shows the five TEST 131 documents: the SOP, the Workflow, the Policy and the two checklists. Each row shows its type, area and status, for example "SOP · Client intake & engagement · Approved".
+    Expect: the list shows the five TEST 131 documents: the SOP, the Workflow, the Policy and the two checklists. Each row shows its type, area and status, for example "SOP · Client intake & engagement · Ready to use".
 
 15. Find: the same list under "Find a document in the Library".
     Do: click "Add" beside "TEST 131 Run the conflict check". Then "Add" beside "TEST 131 Engagement letter policy". Then "Add" beside "TEST 131 New client intake workflow". Then "Add" beside "TEST 131 checklist" (not the attorney only one).
@@ -169,7 +170,7 @@ PART F: ADD DOCUMENTS AND PUT THEM IN ORDER
     Expect: the order is back to: 1 Policy, 2 Workflow, 3 "TEST 131 Run the conflict check", 4 "TEST 131 checklist". If the buttons are still open, click "Close".
 
 18. Do: press F5 to reload the page.
-    Expect: the same page opens again with the same order (1 Policy, 2 Workflow, 3 SOP, 4 checklist), "Owner" "Intake paralegal" and the text under "What this playbook covers". Write down the address in the browser's address bar; it ends with "playbook=" and a long code. You use it again later as "the playbook address".
+    Expect: the same page opens again with the same order (1 Policy, 2 Workflow, 3 SOP, 4 checklist), "Owner" "Intake paralegal" and the text under "What this playbook covers". Write down the whole address in the browser's address bar. It holds "playbook=" with a long code, and it ends with "lib=" and another long code. You use it again later as "the playbook address".
 
 PART G: "HOW WE HANDLE IT" AND SENSITIVE DATA
 
@@ -201,9 +202,9 @@ PART H: ONE DOCUMENT IN TWO PLAYBOOKS
 23. Go to: the playbook address you wrote down in step 18.
     Find: the row "TEST 131 Run the conflict check" (number 3) under "Documents, in order".
     Do: click the title of that row (not its six-dot handle).
-    Expect: the SOP's page opens. Near the top, under its title, a line reads "Step 3 of 4 in TEST 131 New client intake", with the links "Previous step: TEST 131 New client intake workflow" and "Next step: TEST 131 checklist", and "Also in: TEST 131 Second playbook".
+    Expect: the SOP's page opens. At the very top of the page, above the white box that holds "← Library" and the SOP's title, a line reads "Step 3 of 4 in TEST 131 New client intake", with the links "Previous step: TEST 131 New client intake workflow" and "Next step: TEST 131 checklist", and "Also in: TEST 131 Second playbook".
 
-24. Find: the words "Also in: TEST 131 Second playbook" near the top of the SOP's page.
+24. Find: the words "Also in: TEST 131 Second playbook" at the end of that line, at the very top of the SOP's page.
     Do: click "TEST 131 Second playbook".
     Expect: the page of "TEST 131 Second playbook" opens, with "TEST 131 Run the conflict check" as number 1.
     Do: click the six-dot handle of that row. Click "Take out of playbook".
@@ -216,7 +217,7 @@ PART I: "ALWAYS USE THIS CHECKLIST" ON THE SOP
 
 26. Find: the row "TEST 131 Run the conflict check" (number 3) under "Documents, in order".
     Do: click its title to open the SOP.
-    Find: the card "Linked checklist", at the right of the page beside the document. If you do not see it, click the underlined words "Go to the linked checklist" near the top of the document.
+    Find: the card "Linked checklist". While the "Ask Dela AI" pane is open at the right of the page (it opens that way), the card is under the document, not beside it. Click the underlined words "Go to the linked checklist" just above the document (under the green box that starts "Approved version") to jump to it, or scroll down past the last section of the document. If you see neither the card nor those words, click "Ask Dela AI" near the top right of the page, beside "Outline", to open its pane, then look again.
     Expect: the card says "No checklist is linked. Link one that people tick off each time they follow this SOP." The tick box "Always use this checklist" is greyed out, with the line "Attached by itself to every gig and Team work assignment made from this document. You can still remove it from one gig." and the line "Link a checklist first. Then you can tick this." Further down are the box "Choose a checklist" and the button "Link checklist".
 
 27. Find: the box "Choose a checklist" in the card "Linked checklist".
@@ -244,7 +245,7 @@ PART J: A CHECKLIST WITH ONLY "ATTORNEY ONLY" ITEMS CANNOT BE "ALWAYS"
 
 32. Find: the card "TEST 131 New client intake" in the Library list.
     Do: click the row "TEST 131 New client intake workflow" to open the Workflow.
-    Find: the card "Linked checklist", at the right of the page beside the document (or click "Go to the linked checklist").
+    Find: the card "Linked checklist", under the document after its last section: click the underlined words "Go to the linked checklist" just above the document to jump to it, or scroll down past the last section. If you see neither the card nor those words, click "Ask Dela AI" near the top right of the page, beside "Outline", to open its pane, then look again.
     Expect: the card's line ends "each time they follow this Workflow." (it says Workflow, not SOP).
     Do: in "Choose a checklist" choose "TEST 131 attorney only checklist (1 item, Client intake & engagement)". Click "Link checklist".
     Expect: the page opens again with a green notice "Linked: TEST 131 attorney only checklist. The Workflow went back to draft, so approve it again to use the change."
@@ -264,11 +265,11 @@ PART K: THE GIG DRAFT GETS THE CHECKLIST BY ITSELF
     Expect: the "Ask Dela AI" pane at the right shows its tab "Delegate", with the heading "What do you want to hand off?", the choice "The whole document" (chosen), the button "Continue to the Flex Gig draft" and the line "Opens the gig draft with these steps filled in. Nothing is posted yet."
     Do: leave "The whole document" chosen and click "Continue to the Flex Gig draft".
 
-35. Expect: the page "Post a New Gig" opens, with the steps "Set up your gig", "Review Dela AI draft" and "Review & post" at the top. The box "Approved SOP or workflow" shows "TEST 131 Run the conflict check".
+35. Expect: the page "Post a New Gig" opens, with the steps "Set up your gig", "Review Dela AI draft" and "Review & post" at the top. The box "Approved SOP or workflow" shows "TEST 131 Run the conflict check" (a short document ID, for example "INT-04", may stand in front of the title).
     Find: the boxes "Budget from (USD)" and "Budget to (USD)", in the middle of the page.
     Do: type 500 in "Budget from (USD)" and 900 in "Budget to (USD)". Leave every other box as it is. Click the dark red button "Draft with Dela AI" near the bottom of the page.
     Expect: a line says Dela AI is writing the description and nothing is posted. Wait up to 60 seconds. If a red line says the budget must be at least some amount, type that amount in "Budget from (USD)" and a higher one in "Budget to (USD)", click "Draft with Dela AI" again, and write the amount in the line.
-    Expect: the step "Review Dela AI draft" opens, with the card "What freelancers will read".
+    Expect: the step "Review Dela AI draft" opens, with the card "What freelancers will read". Write down the text in its box "Title" (you use it in step 41).
 
 36. Find: the button "Continue to review" at the bottom of the page.
     Do: click "Continue to review".
@@ -295,7 +296,7 @@ PART K: THE GIG DRAFT GETS THE CHECKLIST BY ITSELF
 PART L: AN OLDER DOCUMENT OF THE "PLAYBOOK" TYPE
 
 39. Go to: https://www.lawfecta.co/dela?tab=library&pb=58a435a1-0c04-42a6-a126-283e6010b0a2
-    Expect: the document "Respond to an upset client in a custody or support matter" opens (an older draft of the type "Playbook", in the area "Matter management"). Near the top of its page is a card "Move into a playbook" with the line "This type is no longer used for new documents. Move its guidance into a playbook.", a box "Playbook" and the buttons "Create a playbook" and "Move into a playbook". If the document does not open or the card is not there, write SKIPPED and go on to step 41.
+    Expect: the document "Respond to an upset client in a custody or support matter" opens (an older draft of the type "Playbook", in the area "Matter management"). Near the top of its page is a card "Move into a playbook" with the line "This type is no longer used for new documents. Move its guidance into a playbook.", a box "Playbook" and the buttons "Create a playbook" and "Move into a playbook". If the document does not open or the card is not there, write SKIPPED for steps 39 and 40 and go on to step 41.
     Do: click "Move into a playbook" without choosing anything in the box "Playbook".
     Expect: a red line says "Choose a playbook first, or click "Create a playbook"."
 
@@ -309,7 +310,10 @@ PART L: AN OLDER DOCUMENT OF THE "PLAYBOOK" TYPE
 PART M: CLEAN UP (STILL THE TEST ATTORNEY)
 
 41. Go to: https://www.lawfecta.co/dela?tab=projects
-    Expect: the Projects page. The gig draft from step 35 is not listed any more (it was deleted in step 38), and no gig from this check is open or posted. Do not delete or change any gig on this page. If you see a draft from today about a conflict check, write FAIL with its title.
+    Expect: the Projects page, with the heading "Projects" at the top left and, under it, four boxes with numbers: "Needs action", "Open and draft gigs", "Active engagements" and "Standing arrangements".
+    Find: the row of buttons "Overview", "Gigs", "Engagements" and "Standing Arrangements" right under those four boxes ("Overview" is chosen).
+    Do: click "Gigs".
+    Expect: the card "Your gigs". Either it says "No gigs yet. Choose "+ New Gig" at the top of the page to post your first one." (that is a PASS), or the button "Open and drafts" (a number in brackets after it) is chosen with a list under it, and the title you wrote down in step 35 is not in that list (the draft was deleted in step 38). Do not delete or change any gig on this page. If that title is listed, write FAIL with what its "Status" column says.
 
 42. Go to: https://www.lawfecta.co/dela?tab=library
     Find: the list under "Browse by area" at the left. Click "Client intake & engagement". Find the card "TEST 131 Second playbook".
@@ -328,9 +332,9 @@ PART M: CLEAN UP (STILL THE TEST ATTORNEY)
     Expect: the card is gone. At the bottom of the list, "Not in a playbook" now lists "TEST 131 Run the conflict check", "TEST 131 New client intake workflow", "TEST 131 Engagement letter policy", "TEST 131 checklist" and "TEST 131 attorney only checklist". Removing the playbook deleted no document.
 
 45. Find: the row "TEST 131 Run the conflict check" under "Not in a playbook".
-    Do: click it to open the SOP. Click "More options" near the top right of the page (beside "Comments"). In the menu that opens click "Details". At the bottom of the panel "Details" click "Archive" (not "Delete").
+    Do: click it to open the SOP. Click "More options" near the top right of the page (beside "Comments"). In the menu that opens click "Details". The panel "Details" opens under the document (below the card "Linked checklist"): scroll down to it. At the bottom of that panel click "Archive" (not "Delete").
     Expect: "Archived" at the bottom of the screen. No pop-up opened.
-    Do: go back to https://www.lawfecta.co/dela?tab=library, click "Client intake & engagement" at the left, and do the same ("More options", "Details", "Archive") for "TEST 131 New client intake workflow" and then for "TEST 131 Engagement letter policy".
+    Do: go back to https://www.lawfecta.co/dela?tab=library, click "Client intake & engagement" at the left, and do the same ("More options", "Details", scroll down to the panel "Details" under the document, "Archive") for "TEST 131 New client intake workflow" and then for "TEST 131 Engagement letter policy".
     Expect: "Archived" each time.
 
 46. Go to: https://www.lawfecta.co/dela?tab=library
@@ -394,7 +398,7 @@ Fill in one row for every step, then follow point 10 of "How to work" (the FAIL 
 | 32 | |  |
 | 33 | |  |
 | 34 | |  |
-| 35 | | Budget used: |
+| 35 | | Budget used: / Gig title: |
 | 36 | | Milestones line seen: / Milestones: |
 | 37 | |  |
 | 38 | |  |

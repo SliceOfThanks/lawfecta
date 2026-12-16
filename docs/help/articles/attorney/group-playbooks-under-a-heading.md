@@ -3,6 +3,7 @@ slug: group-playbooks-under-a-heading
 title: Group playbooks under a heading
 audience: attorney
 wave: 49
+revised: 63
 kind: article
 switch: library_headings
 screen: library
@@ -12,10 +13,12 @@ summary: Editors put policies, SOPs, workflows and checklists under one heading,
 ## What this guide covers
 How to make a heading in the Library, put playbooks under it in order, change the order, take a playbook out, and rename or remove a heading.
 
+If the line under **Library** reads "Firm playbooks and the documents inside them", your Library has playbooks instead of headings: there a heading is a playbook, and its buttons say playbook. Read [What a playbook holds](help:what-a-playbook-holds) instead of this guide.
+
 ## What it is
 A heading groups playbooks that belong to one process, such as new client intake. The playbooks under it are numbered steps: step 1, step 2, step 3. Everyone in the Library sees the heading and the numbers, so they know which playbook comes first and which comes next.
 
-Headings show in the Library list, above the playbooks that are not under a heading. Those sit under **Not under a heading**. When you open a playbook that is under a heading, the line under its title says, for example, **Step 2 of 3 in New client intake**, with links to the previous and next step.
+Headings show in the Library list, above the playbooks that are not under a heading. Those sit under **Not under a heading**. When you open a playbook that is under a heading, a line at the very top of its page says, for example, **Step 2 of 3 in New client intake**, with links to the previous and next step.
 
 A playbook sits under one heading at a time. Putting it under a heading does not change the playbook: no new version, and its area and status stay as they are.
 

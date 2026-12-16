@@ -3,6 +3,7 @@ slug: write-a-checklist-and-link-it-to-an-sop
 title: Write a checklist and link it to an SOP
 audience: attorney
 wave: 11
+revised: 63
 kind: article
 switch: library_checklists
 screen: library
@@ -30,7 +31,7 @@ An item marked Attorney only can be ticked only by a verified attorney who is an
 - A required checklist stops work from being marked done while an item is still open.
 
 ## How to use it
-1. **Open the checklist page:** in the **Library**, click **New playbook** at the top right, then click **Checklist**. If you had an area chosen under **Browse by area**, it is already in the **Area** box.
+1. **Open the checklist page:** in the **Library**, click **New document** at the top right (or **New playbook**, if your Library has no **New document** button), then click **Checklist**. If you had an area chosen under **Browse by area**, it is already in the **Area** box.
 2. **Name it:** type a short name in **Checklist title**, for example "New client intake".
 3. **Write the items:** under **Items**, type the first item in the box "Item 1". Click **Add item** for each next item. The counter under **Items** shows how many items you have, the most a checklist can have, and the longest an item can be.
 4. **Set each item:** under each item, leave **Required** ticked or untick it for an optional item, and choose who does it in **Who does this**. Use **Move up** and **Move down** to change the order, and **Remove** to take an item out.
