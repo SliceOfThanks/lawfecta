@@ -11,6 +11,12 @@ Brief docs/briefs/step-133-ai-model-choice.md.
 - Next possible steps (brief first): a cheaper second model for the small background checks; OpenAI's "o" reasoning models in the dropdown; a line in the daily health check when the chosen model is no longer offered.
 ## Before that (2026-12-14): step 128, the freelancer "Services & skills" in order (switch skills_layout)
 ## Newest (2026-12-15): step 130c, the freelancer Profile editor closer to Stacey's mock-up (switch profile_menu, built, not released yet)
+## Newest (2026-12-15): step 126e, the swimlane chart after Stacey's third check (built; releases after the Header chat and the Promotions help fix)
+- Built on claude/sweet-lamport-qdu7n9 (brief docs/briefs/step-126e-swimlane-third-check.md): the "Drawn by Dela AI" line and the Outline's "Empty" flag tell the truth, "⤓ Download picture" says it worked, no empty lanes from Dela AI's first drawing, no busy line on a refused chat message, "⛶ Full screen", lane and stage names that stay in view, scrolling while dragging near the edge, bigger × and label click areas, a landscape chart page in the PDF print view. Help article revised (0393, wave 52).
+- Before release: merge what is live (Header, then Promotions), run GitHub Tests, check the merged commit on jsDelivr (size), ask Stacey for the go.
+- Testing: the new Claude check as the test attorney, docs/tests/step-126e-swimlane-claude-prompt.md (keeps its draft).
+- Tomorrow (Stacey 2026-12-15): the refused-save message when the switch stops reaching a person mid-session, the four tests from AI review issue 105, drag-scroll tests left, up and for names (AI review 109 item 8), and the Library-wide items (address bar, "3 of 3" before the draft form, "All changes saved" beside "You have unsaved changes"), with the Playbooks chat.
+- Needs real use: PILOT_CHECKS 126-8 to 126-10 (full screen on a real wide chart, the landscape PDF page on paper, real Dela AI drawings with no empty lane).
 ## Newest (2026-12-15): step 130c released, 398c430fef352f9cf45d801ab651cfac41e19dc5 (switch profile_menu on "list", the Lawfecta Team and the test accounts, for the admin test; release record 43)
 - Built and tested on claude/elegant-ride-9md0bb (e3a1c2ac, then the meetings test fix c2de47fc): the checklist in the status banner grouped into six milestones ("Show N items", "Show all requirements"), one "Help" that opens the page's guide beside the page, and one "Profile sections" menu at the left in place of the tab row and the inner menu, with Summary inside Basics and the name next to the picture. Brief: docs/briefs/step-130c-profile-editor-refinement.md. Migrations 0522 (the switch, off) and 0523 (the new guide "Find your way around your Profile", help wave 66, and the revised "Your Profile status banner"). No api change.
 - Testing: browser tests profile-menu-test.js (70 checks) and profile-header-test.js (147) pass locally with profiles (158), profile-tabs, categories, start, home, nudges, help, admin help and the cards. The AI review on c2de47fc (issue 111) asked for these, all done: the menu only with the new header (switch profile_header) on, Home's rows put the cursor in the item's own box through the menu, the public profile notice just above Headline (read before typing), "Saving..." checked with the menu off too (profiles-test.js: held save, refused save, a save that fails on the way, the client information question answered Cancel), and checks for the directory line under Save, the article editor's Back, and a status that could not be read. workspace-test.js fails here on its phone check with the live code too (this machine's fonts); GitHub runs it. Check file: docs/tests/step-130c-profile-editor-chatgpt-prompt.md (owner login, Freelancer workspace; names read from a rendered screen in the owner's state of 2026-12-15).
@@ -39,6 +45,9 @@ Brief docs/briefs/step-133-ai-model-choice.md.
 - Needs work: the step 116 race (profiles_test.ts, two profile readings at once) fails now and then on GitHub; its fix 30645b3 (claude/dazzling-feynman-3knhr0) is ready to rebuild on the live version and release.
 - Next possible step: the same header for agency workspaces editing the agency's own profile, if Stacey wants it.
 
+## Newest (2026-12-14, afternoon): step 112c is LIVE (code 2b105747 with step 126b, api 246, release record 37)
+- "Articles" and "Promotions" in the Profile sections menu (freelancer side). Testing: Stacey runs the step 112b check file (docs/tests/step-112b-promotion-editor-chatgpt-prompt.md), which now uses the menu item. Waiting on Stacey: that report, and the Help Center update from the step 112b and 112c hand-offs. Next: fix whatever the check finds.
+
 ## Newest (2026-12-14): step 128, the freelancer "Services & skills" in order (switch skills_layout)
 - Built and tested on claude/sleepy-mayer-rfbgji: main category, then specialties, then tasks, as pill buttons; practice areas, tools and skills in boxes. Every box folds and starts folded, with a red "!" or a green tick (Stacey's second message). AI review 86's step 128 items are fixed. Release for admin testing after steps 126 and 129 are on the site (switch "staff"), then Stacey runs docs/tests/step-128-130-profile-chatgpt-prompt.md (steps 128 and 130 together, one version) and says when to turn it on for everyone.
 - AI review 94's must-fix is fixed: the main category is used on the server only where skills_layout is on for the member; the website's profession now comes back into Dela AI. Next: release for the Lawfecta Team, Stacey's check, then everyone.
@@ -54,8 +63,6 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 - Needs real use: PILOT_CHECKS 127-1 to 127-3 (a firm's real process under a heading, a team member following Previous and Next, two editors at once).
 - Next possible step (brief first, Stacey's choice): delegate a whole heading as one gig, so a freelancer gets the process in order, step 1 to the last.
 
-## Earlier (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
-
 ## Newest (2026-12-14): step 126, Workflow links, releasing after GitHub Tests pass (switch workflow_links "staff")
 - Built and released from claude/zen-knuth-1afyny: "Starts when" (triggers, including another document being finished), "Finished when", "Next after this is done", the line with arrows, links on both documents, exports. Contains steps 125 and 112b.
 - Testing: Stacey's check file docs/tests/step-126-workflow-links-chatgpt-prompt.md (owner login, CLS-01 to CLS-03). Then she sets workflow_links to "everyone" in the admin area (PLANS AND SETTINGS, Switches).
@@ -70,7 +77,9 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 - Her second run (2026-12-14, test attorney) failed at step 6: the sign-in answer did not carry the test-account rule. Fixed in step 126d (first called 126c); the check runs again.
 - Later fixes seen in the second run: the heading "Stages, handoffs, target times and linked SOPs" overlaps "Ask Dela AI" at 1400 px wide; the address bar keeps the Library link while a document is open.
 - Later fix (seen in that run): the Library shows "3 of 3" but still opens the draft form and lets the member submit, then shows the limit. It should say so before the form.
-- Needs real use: PILOT_CHECKS 126-1 to 126-6 (the real AI's chart and chat changes, PDF and Word exports, the PNG, own-key charges).
+- Step 126d is LIVE (code 3b87c3db, api 249, release record 41). Stacey runs the check again as the test attorney, after signing out and in.
+- Later (AI review issue 105, tests only, none blocks): sign in through /bootstrap with the switch "off" and check the editor stays off; in the viewer's sign-in check, assert the person id and switches.swimlane_editor === false; a save after access ends mid-session should get a clear refusal, not a quiet save that drops the chart; sign-in still answers when dela_swimlane_on fails.
+- Needs real use: PILOT_CHECKS 126-1 to 126-7 (the real AI's chart and chat changes, PDF and Word exports, the PNG, own-key charges, the test accounts at sign-in).
 - Next: Stacey's check results; then open swimlane_editor to members when she says; later, pin the lane column on narrow screens.
 
 ## Newest (2026-12-14): step 125 is LIVE (code 23ec8a53 with step 112b, api 242, release record 32; doc_chat_pictures on for everyone)

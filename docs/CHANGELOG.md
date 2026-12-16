@@ -44,6 +44,49 @@ Things to know:
 
 Help Center: no new article. "Use your own AI key (OpenAI or Claude)" (https://www.lawfecta.co/dela?tab=help) stays correct as written.
 ## 2026-12-14 · Version step 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
+## 2026-12-15 · Version step 126e · Swimlane charts: full screen, names that stay in view, and clearer messages
+For: attorneys
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens the swimlane chart to them.
+
+Summary: The swimlane chart on a Workflow document is now easy to work on when it is wide. You can open it over the whole window, the lane names stay in view while you scroll, and the chart scrolls while you drag near its edge. Dela AI's first drawing has no empty lanes, the PDF gives the chart a sideways page of its own, and the chart's messages now say exactly what happened.
+
+What is new:
+- "⛶ Full screen". Open a Workflow document in the Library (https://www.lawfecta.co/dela?tab=library) and scroll about a third of the way down to the section "Swimlane chart". At the right end of the second row of buttons, click "⛶ Full screen". The chart opens over the whole window, with every button and the chat box "Change the chart with Dela AI", so more stages fit at once. "All changes saved" shows beside "Exit full screen", and "Not saved yet" if a save did not go through. To go back, click "Exit full screen" at the top right, or press the Escape key. If "+ Box", "◇ Decision" or "→ Connect" is on, or a typing box is open, the first Escape stops that and the second Escape leaves full screen.
+- Names that stay in view. When the chart is wider than its frame, the lane names stay at the left while the chart scrolls sideways. In full screen the stage names also stay at the top while the chart scrolls down. The downloaded picture and the exports always show the names in their usual place.
+- Scroll while you drag. While you drag a box, a lane name or a stage name near the edge of the chart, the chart scrolls that way, so you can reach a stage that is out of sight.
+- Easier clicks. The "×" beside a lane or stage name and the word on an arrow have bigger click areas, so one click is enough.
+- No empty lanes from Dela AI. "✦ Draw it with Dela AI" gives a lane only to a role that does at least one step. A lane you add with "+ Lane", or ask for in the chat, stays even when it has no box.
+- "Drawn by Dela AI" means what it says. The line "Drawn by Dela AI. Check that the lanes match who really does the work." shows only on a chart Dela AI drew, and goes away once you change the chart by hand. An empty chart and a chart from "Use my stages" do not show it.
+- The Outline is right. The Outline, the list of sections at the left of the document, marks "Swimlane chart" as "Empty" only while there is no chart.
+- Clearer waiting lines. While Dela AI works, the chart first says "Checking your workflow..." (when it draws) or "Checking your message..." (when you ask for a change in the chat), and after 3 seconds "Dela AI is drawing your chart..." or "Dela AI is changing your chart...". A message that is refused because it holds sensitive data never says that Dela AI is changing the chart.
+- "⤓ Download picture" says it worked. A small message at the bottom of the screen says "Downloaded" and the file name: the document's title followed by "swimlane chart.png". If the picture cannot be made, the message says so and points to "Chart as a list".
+- A readable chart in the PDF. In "More options", under "Export", "PDF" opens a print view in a new tab. There the chart and its heading have a page of their own, turned sideways and as wide as the page, and the rest of the document stays on upright pages.
+
+Things to know:
+- Members do not see the swimlane chart until Lawfecta opens it to them.
+- Drawing with Dela AI uses 2 Dela AI actions and each chat change uses 1, none on your own AI key. "Use my stages", full screen and every change by hand are free.
+- A browser that cannot print sideways pages prints the chart upright, as before.
+- The "Web page" export keeps the chart in the page, with a scroll bar when it is wide. "Word" and "Markdown" keep the table. For a very wide chart, "⤓ Download picture" gives a full size picture.
+
+Help Center: "Draw and change a swimlane chart", revised for this version (shown only where the swimlane chart is on).
+
+## 2026-12-14 · Version step 112b fix · The "Add a promotion to your profile" help article now matches the screen
+For: freelancers and agencies
+Where: Live (www.lawfecta.co).
+
+Summary: The Help Center article "Add a promotion to your profile" still described the old way, adding promotions on the Lawfecta website in a new tab. It now gives the steps inside Dela AI, the way the Profile page works today.
+
+What is new:
+- The article tells you to open your Profile page in your Freelancer workspace (https://www.lawfecta.co/dela?tab=profile) and click "Promotions" in "Profile sections" on the left. The page moves down to the "Your promotions" card.
+- To add a promotion, click "Add a promotion" in the "Your promotions" card, fill in the form that opens and click "Save promotion". To change or take one down, click "Edit" or "Remove" next to that promotion.
+- It lists the limits (an end date up to 365 days ahead, up to 5 current promotions) and what to do if something goes wrong.
+
+Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card shows an "Upgrade on the Lawfecta website" button instead of "Add a promotion".
+- Nothing else changed. Promotions already worked inside Dela AI; only the help text was out of date.
+
+Help Center: "Add a promotion to your profile" (https://www.lawfecta.co/dela?tab=help&article=add-a-promotion).
+
 ## 2026-12-15 · Version step 130c · Find every part of your freelancer Profile in one menu, with a checklist grouped in milestones
 For: freelancers (and agency owners, on their own freelancer profile). One small change is for everyone: the "Saving..." words by the Save button.
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it.

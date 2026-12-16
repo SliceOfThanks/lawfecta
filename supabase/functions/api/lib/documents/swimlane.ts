@@ -123,7 +123,9 @@ export function swimlaneSvg(c: Swimlane): string {
   }
   const W = LW + Math.max(1, c.stages.length) * CW + 40, H = y + 24;
   const out: string[] = [];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Swimlane chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Arial, Helvetica, sans-serif" style="max-width:100%;height:auto">`);
+  // Step 126e: drawn at its real size; the HTML around it sizes it (SWIM_HTML_CSS in model.ts), so the Web page keeps it
+  // readable with a scroll bar and the print view fits it to a sideways page
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Swimlane chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Arial, Helvetica, sans-serif">`);
   out.push(`<title>Swimlane chart</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>`);
   out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`);
   // Stage headers, then the lanes (header column and their row)
@@ -215,10 +217,19 @@ export function swimlanePrompt(mode: "create" | "change", doc: DocBody, chart: S
     lines.push("", "The chart now:", JSON.stringify({ lanes: chart.lanes, stages: chart.stages, boxes: chart.boxes, arrows: chart.arrows }));
     lines.push("", "Change the chart as the attorney asks, and keep everything else as it is:", message);
   } else {
-    lines.push("", "Draw the swimlane chart of this workflow: one lane per role, one stage per column in the order of the steps, the start and the end, and arrows in the order the work moves.");
+    // Step 126e (Stacey's third check): a role with no step got an empty lane
+    lines.push("", "Draw the swimlane chart of this workflow: one lane for each role that does at least one step (leave out a role with no step), one stage per column in the order of the steps, the start and the end, and arrows in the order the work moves.");
     if (message) lines.push("The attorney adds: " + message);
   }
   return lines.join("\n");
+}
+
+// Step 126e (Stacey's third check): Dela AI's first drawing keeps only the lanes that hold a box. A chart with no box at
+// all stays as it is. Lanes made by hand or asked for in the chat are never dropped (this runs on "create" only).
+export function swimDropEmptyLanes(c: Swimlane): Swimlane {
+  const used = new Set(c.boxes.map((b) => b.lane));
+  if (!used.size) return c;
+  return { ...c, lanes: c.lanes.filter((l) => used.has(l.id)) };
 }
 
 // Dela AI's answer, or null when it holds no usable chart (then nothing is charged)

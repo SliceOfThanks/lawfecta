@@ -1129,20 +1129,31 @@ function htmlImage(im: ImageRef, imgs?: ExportImages): string {
   for (let i = 0; i < x.bytes.length; i += 0x8000) bin += String.fromCharCode(...x.bytes.subarray(i, i + 0x8000));
   return `<figure><img src="data:${MIME[x.ext] ?? "image/png"};base64,${btoa(bin)}" alt="${cap}"><figcaption>${cap}</figcaption></figure>`;
 }
+// Step 126e (Stacey's third check: in the PDF the chart's words were too small to read). The print view (More options,
+// PDF) and the Web page export are this one HTML. On screen the chart keeps its real size, with a scroll bar when it is
+// wide. Printed, the chart and its heading go on a page of their own, turned sideways (the named page "swimchart"), as
+// wide as that page; the rest of the document stays on upright pages. A browser that does not know named pages prints
+// the chart upright, as before. Only a document with a chart gets these rules, so every other export is as it was.
+export const SWIM_HTML_CSS = ".swimlane{overflow-x:auto}.swimlane svg{display:block}@page swimchart{size:landscape;margin:12mm}"
+  + "@media print{body{max-width:none}.swimlane-page{page:swimchart;break-before:page;break-after:page;break-inside:avoid}"
+  + ".swimlane-page .h{margin-top:0}.swimlane-page .swimlane{overflow:visible}.swimlane-page svg{width:100%;height:auto;max-height:165mm}}";
 export function docToHtml(b: DocBody, m: DocMeta, imgs?: ExportImages): string {
   // A picture that stands inside a text (step 88)
   const inImg = (id: string, caption: string) => htmlImage({ id, caption }, imgs);
-  const body = blocks(b, m).map((bl) => {
+  const parts = blocks(b, m);
+  const body = parts.map((bl) => {
     let inner = "";
     if (bl.paras) inner = bl.paras.some(Boolean) ? bl.paras.filter(Boolean).map((t) => marksToHtml(t, esc, inImg)).join("") : `<p><em>${NOT_SET}</em></p>`;
     if (bl.items) inner = bl.items.length ? `<${bl.numbered ? "ol" + (bl.start && bl.start > 1 ? ` start="${bl.start}"` : "") : "ul"}>${bl.items.map((t, i) => `<li>${marksToHtml(t, esc, inImg)}${(bl.itemImages?.[i] ?? []).map((im) => htmlImage(im, imgs)).join("")}</li>`).join("")}</${bl.numbered ? "ol" : "ul"}>` : `<p><em>${NOT_SET}</em></p>`;
-    if (bl.svg) inner = `<div class="swimlane" style="overflow-x:auto">${bl.svg}</div>`;
+    if (bl.svg) inner = `<div class="swimlane">${bl.svg}</div>`;
     else if (bl.table) inner = `<table>${bl.table.head.some(Boolean) ? `<tr>${bl.table.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>` : ""}${bl.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(stripMarks(c))}</td>`).join("")}</tr>`).join("")}</table>`;
     if (bl.images?.length) inner += bl.images.map((im) => htmlImage(im, imgs)).join("");
-    return `<p class="h"><strong>${esc(bl.title)}</strong></p>\n${inner}`;
+    const part = `<p class="h"><strong>${esc(bl.title)}</strong></p>\n${inner}`;
+    // Step 126e: the chart with its heading, so the print view can give them a page of their own (SWIM_HTML_CSS)
+    return bl.svg ? `<section class="swimlane-page">${part}</section>` : part;
   }).join("\n");
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(b.title || "Document")}</title>
-<style>body{font-family:Arial,Helvetica,sans-serif;max-width:820px;margin:32px auto;padding:0 16px;color:#1c2230;line-height:1.55}h1{color:#8b2146}.h{font-size:18px;color:#8b2146;border-bottom:1px solid #e6e7ec;padding-bottom:4px;margin:26px 0 8px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #d9dbe1;padding:6px 8px;text-align:left;vertical-align:top}li p{margin:0}.sub1{font-size:17px;margin:16px 0 4px}.sub2{font-size:15px;margin:14px 0 4px}table{margin:8px 0}th{background:#f1e4ea}.banner{background:#fff3d6;border:1px solid #e8c97a;padding:8px 12px;border-radius:8px;font-weight:700}figure{margin:10px 0}figure img{max-width:100%;height:auto;border:1px solid #d9dbe1}figcaption,.cap{font-style:italic;color:#5f6675;font-size:14px}footer{margin-top:40px;font-size:12px;color:#5f6675;border-top:1px solid #e6e7ec;padding-top:8px}</style></head>
+<style>body{font-family:Arial,Helvetica,sans-serif;max-width:820px;margin:32px auto;padding:0 16px;color:#1c2230;line-height:1.55}h1{color:#8b2146}.h{font-size:18px;color:#8b2146;border-bottom:1px solid #e6e7ec;padding-bottom:4px;margin:26px 0 8px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #d9dbe1;padding:6px 8px;text-align:left;vertical-align:top}li p{margin:0}.sub1{font-size:17px;margin:16px 0 4px}.sub2{font-size:15px;margin:14px 0 4px}table{margin:8px 0}th{background:#f1e4ea}.banner{background:#fff3d6;border:1px solid #e8c97a;padding:8px 12px;border-radius:8px;font-weight:700}figure{margin:10px 0}figure img{max-width:100%;height:auto;border:1px solid #d9dbe1}figcaption,.cap{font-style:italic;color:#5f6675;font-size:14px}footer{margin-top:40px;font-size:12px;color:#5f6675;border-top:1px solid #e6e7ec;padding-top:8px}${parts.some((bl) => bl.svg) ? SWIM_HTML_CSS : ""}</style></head>
 <body>${htmlBrandLine()}<h1>${esc(b.title || "Document")}</h1>${approved(m) ? "" : `<p class="banner">${DRAFT_BANNER}</p>`}
 ${body}
 <footer>${esc(footerText(m))}</footer></body></html>`;
