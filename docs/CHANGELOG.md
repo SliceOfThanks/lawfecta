@@ -49,9 +49,32 @@ Things to know:
 
 Help Center: "Draw and change a swimlane chart", revised for this version (shown only where the swimlane chart is on).
 
-## 2026-12-14 · Version step 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
+## 2026-12-15 · Version step 130c · Find every part of your freelancer Profile in one menu, with a checklist grouped in milestones
+For: freelancers (and agency owners, on their own freelancer profile). One small change is for everyone: the "Saving..." words by the Save button.
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it.
+
+Summary: The freelancer Profile page now has one menu at the left, "Profile sections", that opens every part of your profile, with an orange dot on each part that still needs you. The checklist in the status banner is grouped into milestones, each with what is next and one button, and "Help" opens the guide to the page beside the page. "Basics" now holds your photo, your name, your headline and your summary together, so you write your introduction in one place.
+
+What is new:
+- One menu for the whole profile. Open Profile (https://www.lawfecta.co/dela?tab=profile) in your Freelancer workspace. Below the status banner, at the left, the card "Profile sections" lists every part of your profile in four groups: "Your profile" (Basics, Categories & skills, Services, Experience & education, Contact details, Profile documents), "Getting matched" (Work availability, Work hours & agreement, LinkedIn check), "Meetings" (Meeting hours) and "More on your listing" (Articles, Promotions, Reviews). Click a line to open that part on the right. The line you are on is highlighted. The menu replaces the row of tabs across the page and the second menu inside the form, so everything is in one place.
+- Marks that show what is left. An orange dot on a line means a required item in that part is still empty or not done. On "Work availability", an orange clock means your availability is not confirmed (or you chose "Not taking new work") and a green tick means it is confirmed. On "LinkedIn check", a grey clock means the Lawfecta Team is checking it and a green tick means it passed. Start with the lines that have an orange mark.
+- Basics in one place. Click "Basics". It holds "Fill from my Lawfecta listing" at the top right, your photo with your name and "Freelancer" beside it, "First name" and "Last name" side by side, the notice that your profile is public, then "Headline" and "Summary" together, each with "✦ Write with Dela AI". The name beside your photo changes as you type it. Summary is no longer a separate line in the menu.
+- A checklist grouped in milestones. Click "View checklist" in the status banner. It now shows milestones: "Profile information", "Services & skills", "Professional experience", "Work hours & agreement", "LinkedIn verification" and "Work availability" (only the ones your account has). Each says what is next, for example "Next: Headline (2 of 4 done)", and has one button that goes straight to that step. "Show 4 items" opens a milestone's own steps, "Show all requirements" opens every step at once, and "Show milestones only" folds them again. The count in the banner still counts the steps, for example "2 of 14 complete".
+- Help beside the page. Click "Help" at the top right of the Profile page. The guide to the page opens in a panel on the same page, so you can read it while you work. Click "Open in Help Center" in the panel to read it as a full page, or press Escape or click "Close" to close it.
+- Links that land in the right box. "Continue setup" in the banner, "Edit" in the checklist and the lines of "Complete your profile" on your Home page open the part that holds the item and put the cursor in that item's own box. For example, "Summary" opens Basics with the cursor in Summary.
+- Clear words while you save (for everyone, attorneys too). While a profile save runs, the words next to the Save button say "Saving...", then "Profile saved" shows. Before, they said "Unsaved changes" until the save ended. If a save does not go through, the words say "Unsaved changes" again, so you know to save once more.
+
+Things to know:
+- Moving around the menu or opening the checklist never saves anything, and what you typed stays until you click the Save button at the bottom of the form ("Save and update my directory listing", or "Save" when your listing is updated from your other workspace).
+- Where things moved: Summary is inside Basics. "Your availability" (Available for new work, Some hours only, Not taking new work) is under Work availability. The card that counts your match-ready steps is under LinkedIn check, below the LinkedIn check card. "Your availability for meetings" is under Meeting hours.
+- The menu lists only the parts your account has, so another freelancer can see different lines.
+- The page attorneys see when they open your profile did not change. The attorney "Profile and verification" page did not change.
+
+Help Center: "Find your way around your Profile" (https://www.lawfecta.co/dela?tab=help&article=profile-menu), and the updated "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help&article=profile-status-banner).
+
+## 2026-12-14 · Version steps 128 and 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
 For: freelancers (and agency owners, on their own freelancer profile)
-Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it.
 
 Summary: The top of the Profile page, where freelancers edit their profile, now says in one place whether attorneys can find you in Talent, how many steps you have done, and the one thing to do next. A checklist inside the same banner shows every step, with a link to fix each one. Before, the page showed a short line of three states and sent you to another tab to see what was missing.
 
@@ -71,9 +94,9 @@ Things to know:
 
 Help Center: "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help&article=profile-status-banner)
 
-## 2026-12-14 · Version step 128 · Categories & skills on the freelancer Profile: main category, then specialties, then tasks, in folded boxes
+## 2026-12-14 · Version steps 128 and 130 · Categories & skills on the freelancer Profile: main category, then specialties, then tasks, in folded boxes
 For: freelancers (and agency owners, in their Freelancer workspace)
-Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team, then for everyone once Stacey has checked it.
+Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team and Lawfecta's test accounts, then for everyone once Stacey has checked it.
 
 Summary: The "Services & skills" section of the freelancer Profile was long and hard to follow. It now reads as clear steps: choose your main category, then the specialties in it, then the tasks in each specialty. Every box starts folded and shows at a glance what is done and what still needs doing, so the section is short and calm.
 
@@ -86,15 +109,17 @@ What is new:
 - What you work with. "Practice areas", "Tech tools" and "Task skills (optional)" each have their own folded box under the heading "WHAT YOU WORK WITH".
 - Safe changes. Changing your main category when you already have picks asks first on the page: "Switch to" the new category, or "Keep" the old one. Removing a specialty also removes its tasks and says so, for example "Removed Family Law and its 2 tasks." Nothing changes on your listing until you save.
 - Your listing follows your main category. When you save with "Save and update my directory listing", your listing's top category is your main category.
+- Links open the right box. In the card "Complete your profile" on your Home page, clicking a step that sits in a folded box, such as "Practice areas" or "Tech tools you use (or tick none)", opens that box on the Profile page and puts the cursor in it. "Add it" on the Profile page's "Matching & verification" tab works the same way.
 - Services moved. Your services with prices are on the Profile page's "Services" tab, not in this section.
 
 Things to know:
 - You can pick up to 25 specialties and tasks in all (specialties and tasks count together). At the limit, the page says "You can pick up to 25 specialties and tasks. Remove one first." and adds nothing. You can pick up to 15 practice areas.
+- One change reaches every freelancer now, with or without the new layout: when you already have 15 practice areas and click another one, the page says "You can pick up to 15 practice areas. Remove one first." Before, the button looked picked, but the area was not saved.
 - You have one main category. Picks you made before this change that sit under another category stay in "Your picks", shown with their full path, and "Your picks" shows a red "!" until you remove them or switch your main category.
 - The search only looks inside your main category. To pick from another category, switch your main category first.
 - Attorneys' Profile pages did not change.
 
-Help Center: Choose your main category, specialties and tasks (https://www.lawfecta.co/dela?tab=help)
+Help Center: "Choose your main category, specialties and tasks" (https://www.lawfecta.co/dela?tab=help&article=choose-your-categories)
 ## 2026-12-14 · Version step 126d · Fix: swimlane charts now show for Lawfecta's test accounts from the moment they sign in
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now.
