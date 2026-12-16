@@ -22,7 +22,7 @@ Categories and sections are named exactly as the help articles in this project n
 - Articles to move or rename: 0
 - Screenshots to add, replace or remove: 0
 
-The article is not public yet. While swimlane_editor is on "staff", Dela AI's own Help Center shows it only where the switch is on, and the HelpCrunch export keeps it with the guides that wait for their feature (exports/helpcrunch/add-later). If you already put the step 126 version of the article in the outside knowledge base, make the changes in section 4 there. If you did not, wait until the switch opens to members and then paste the whole article from section 4b.
+The article is not public yet. While swimlane_editor is on "staff", Dela AI's own Help Center shows it only where the switch is on, and the HelpCrunch export keeps it with the guides that wait for their feature (exports/helpcrunch/add-later). The HelpCrunch copy (tools/helpcrunch_export.py) could not be built for this hand-off: the export stops on eight guides from other steps that have no section yet (for example "add-a-promotion" and "refer-and-earn"), which their own chats will place. Step 126e fixed the export's own mistake about this guide: since step 126 it listed the swimlane guide in a public section as well as holding it, and now it only holds it until the switch opens. If you already put the step 126 version of the article in the outside knowledge base, make the changes in section 4 there. If you did not, wait until the switch opens to members and then paste the whole article from section 4b.
 
 ## 3. Articles to create
 None
