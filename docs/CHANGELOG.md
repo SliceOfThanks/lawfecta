@@ -23,7 +23,7 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-15 · Version step 126e · Swimlane charts: full screen, names that stay in view, and clearer messages
+## 2026-12-16 · Version step 126e · Swimlane charts: full screen, names that stay in view, and clearer messages
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens the swimlane chart to them.
 
