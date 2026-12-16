@@ -8326,7 +8326,8 @@
       h("button", { type: "button", class: "lib2-btn", id: "lib2-src-back", onclick: function () {
         if (!np) lib2NpStart();
         lib.ar.tab = "playbooks"; lib.ar.page = "new"; lib.pb = null; DOC.flow = null; lib2Redraw("#lib2-page-h");
-      } }, "Back to New playbook")));
+        // Fix (step 131 review): with playbook_container on the page is "New document" ("New playbook" makes a playbook)
+      } }, pcOn() ? "Back to New document" : "Back to New playbook")));
     var b = host.querySelector("#lib2-src-back"); if (b) b.focus();
     return true;
   }
@@ -11210,13 +11211,16 @@
           var openNow = picker.hidden; picker.hidden = !openNow; chooseBtn.setAttribute("aria-expanded", String(openNow));
           if (!openNow) return;
           D.clear(picker); picker.appendChild(h("p", { class: "ck-meta", text: "Loading..." }));
+          // Fix (step 131 review): with playbook_container on, a checklist is started from "New document" ("New playbook"
+          // makes a playbook). The Library may not be loaded on this page: its answer says so (container), as pcOn() reads it.
+          var ckNewDoc = pcOn();
           // The gig's payload has no firm id: the firm's Library is the member's own (the one the Library tab opens)
-          (lib.org ? Promise.resolve(lib.org) : api.get("/library").then(function (L) { return L && L.org_id; })).then(function (org) {
+          (lib.org ? Promise.resolve(lib.org) : api.get("/library").then(function (L) { if (L && pcSw() && (L.container || (L.list && L.list.container))) ckNewDoc = true; return L && L.org_id; })).then(function (org) {
             if (!org) throw { reason: "not_found" };
             return api.get("/checklists/choices?org=" + org);
           }).then(ckOk).then(function (x) {
             D.clear(picker);
-            if (!(x.checklists || []).length) { picker.appendChild(h("p", { class: "ck-meta", id: "ck-gig-none", text: "Your Library has no approved checklist yet. Write one in the Library (New playbook, then Checklist) and approve it." })); return; }
+            if (!(x.checklists || []).length) { picker.appendChild(h("p", { class: "ck-meta", id: "ck-gig-none", text: "Your Library has no approved checklist yet. Write one in the Library (" + (ckNewDoc ? "New document" : "New playbook") + ", then Checklist) and approve it." })); return; }
             var sel = h("select", { id: "ck-gig-pick", class: "ck-sel" }, x.checklists.map(function (o2) { return h("option", { value: o2.id, text: o2.title + " (" + plural(o2.items, "item") + ")" }); }));
             var go = h("button", { class: "blue small", type: "button", id: "ck-gig-attach" }, "Attach checklist");
             go.addEventListener("click", function () { attach({ checklist_id: sel.value }, "Attached: " + sel.options[sel.selectedIndex].text.split(" (")[0] + "."); });

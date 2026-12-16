@@ -651,6 +651,46 @@ const BODY = {
     ok(await soon(async () => await count(p, "#ck-sop") === 1, 15000), "\"Ask Dela AI\" closed: the \"Linked checklist\" card still loads");
     ok((await inner(p, "#ck-sop")).includes("Always use this checklist") && await $(p, "#ck-always").isChecked(), "and it has \"Always use this checklist\", ticked");
     await s.ctx.close();
+    await sw(["document_editor_v2", "editor_workspace"], "off");
+
+    // ---------- 9. Fix (step 131 review): where a checklist or a draft starts, the screens say "New document" ----------
+    // With the switch on, "New playbook" makes a playbook; the page that writes a document is "New document"
+    // A draft refused for its area or files: the way back is "Back to New document" (the area and files need library_sources)
+    await sw(["library_sources"], "everyone");
+    s = await open(ATT, "&tab=library"); p = s.page;
+    await p.route((u) => u.pathname === "/api/documents/draft", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, reason: "no_area" }) }));
+    await waitSel(p, "#lib2-new", 15000);
+    await $(p, "#lib2-new").click();
+    await waitSel(p, "#lib2-np");
+    ok(await inner(p, "#lib2-page-h") === "New document", "with files on: the page is \"New document\"");
+    await $(p, "#lib2-draft").click();
+    await waitSel(p, "#doc-types", 15000);
+    await $(p, '#doc-types [data-type="sop"]').click();
+    await waitFor(p, "Draft it with Dela AI", 15000);
+    await dela(p).getByLabel("Process name", { exact: true }).fill("Open a visa matter");
+    await btn(p, "Draft it with Dela AI").click();
+    await waitSel(p, "#lib2-src-refused");
+    ok(await inner(p, "#lib2-src-back") === "Back to New document", "a refused draft: the button back is \"Back to New document\" (it said \"Back to New playbook\")");
+    await $(p, "#lib2-src-back").click();
+    await waitSel(p, "#lib2-np");
+    ok(await inner(p, "#lib2-page-h") === "New document", "\"Back to New document\" opens \"New document\" again");
+    await s.ctx.close();
+    await sw(["library_sources"], "off");
+    // A gig draft while the firm has no approved checklist: "Write one in the Library (New document, then Checklist)"
+    const lists = await sql(`select id, status, approved_version from playbooks where org_id = '${ids.org}' and doc_type = 'checklist' and status = 'approved'`);
+    await sql(`update playbooks set status = 'draft', approved_version = null where org_id = '${ids.org}' and doc_type = 'checklist' and status = 'approved'; select 1`);
+    try {
+      const gig2 = (await sql(`insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, status, request_id)
+        values ('${ids.org}', '${ids.att}', '${matter}', 1, 'Matter opening help', '{"task":"Open new client matters","outcome":"Every new matter opened"}', 50000, 90000, 'draft', 'pc-g2-${RUN}') returning id`))[0].id;
+      s = await open(ATT, "&tab=projects&gig=" + gig2 + "&view=details"); p = s.page;
+      await waitSel(p, "#ck-gig-choose", 15000);
+      await $(p, "#ck-gig-choose").click();
+      await waitSel(p, "#ck-gig-none");
+      ok(await inner(p, "#ck-gig-none") === "Your Library has no approved checklist yet. Write one in the Library (New document, then Checklist) and approve it.", "a gig draft with no approved checklist names \"New document, then Checklist\" (it said \"New playbook\")");
+      await s.ctx.close();
+    } finally {
+      for (const c of lists) await sql(`update playbooks set status = '${c.status}', approved_version = ${c.approved_version === null ? "null" : Number(c.approved_version)} where id = '${c.id}'; select 1`);
+    }
 
     console.log("\nplaybook container (step 131): " + passed + " checks passed" + (STUB ? " (new routes answered by the test)" : ""));
   } finally {
