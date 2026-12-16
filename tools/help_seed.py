@@ -129,6 +129,11 @@ def check(arts):
             errors.append(f"{where}: revised, but {SEEDS[a['wave']].relative_to(ROOT)} has no seeded text for {s}")
         elif any(frozen_revision(r, s) is None for r in revs[:-1]):
             errors.append(f"{where}: revised lists an earlier wave whose seed has no update for {s}")
+        # A new database runs the migrations by file name: a revision whose seed file sorts before the seed it revises
+        # would find no article to update, and the older text would stay there (step 131: 0471 before 0641)
+        elif revs and any(SEEDS[r].name <= SEEDS[w].name for w, r in zip([a["wave"]] + revs, revs)):
+            errors.append(f"{where}: revised lists a wave whose seed file runs before the seed it revises, so a new database would keep the old text: "
+                          + ", then ".join(SEEDS[w].name for w in [a["wave"]] + revs))
         if a.get("audience") not in AUDIENCES:
             errors.append(f"{where}: audience must be one of {sorted(AUDIENCES)}")
         if a.get("kind", "article") not in KINDS:
