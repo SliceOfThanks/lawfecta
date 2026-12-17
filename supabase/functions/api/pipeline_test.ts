@@ -215,7 +215,7 @@ Deno.test("adding attorneys reads the website; a claim listing is \"listing buil
   assertEquals(await f({ state: "tx" }), [W(1), W(2)]);
   assertEquals(await f({ practice_area: P40.slice(0, 6) }), [W(1), W(4)]);
   assertEquals(await f({ stage: "added" }), [W(4)]);
-  assert((await f({ include_not_in_pipeline: true, q: "Pat Plain" })).includes(plainAtt.bd), "DELA's own attorneys can be searched too");
+  assert((await f({ include_not_in_pipeline: true, q: "Pat Plain" })).includes(plainAtt.bd), "Dela AI's own attorneys can be searched too");
 });
 
 Deno.test("outreach is recorded once, by a person; nothing is sent", async () => {
@@ -407,7 +407,7 @@ Deno.test("claim listings with the 82d settings No: the agent's rows become a dr
   const by = (n: number) => (b.rows as Array<Record<string, any>>).find((x) => x.row === n)!;
   assertEquals([b.status, b.counts], ["draft", { ready: 2, invalid: 5, duplicate: 1 }]);
   assertEquals([by(1).status, by(7).status, by(6).status], ["ready", "ready", "duplicate"]);
-  assert(/Every row needs an email address/.test(by(2).problem) && /No claim plan is set for the kind "agency"/.test(by(3).problem) && /Columns DELA does not take: phone, bar_number/.test(by(4).problem) && /contact details/.test(by(5).problem) && /two letters/.test(by(8).problem), "each row says what is wrong with it: " + JSON.stringify(b.rows.map((x: Record<string, any>) => x.problem)));
+  assert(/Every row needs an email address/.test(by(2).problem) && /No claim plan is set for the kind "agency"/.test(by(3).problem) && /Columns Dela AI does not take: phone, bar_number/.test(by(4).problem) && /contact details/.test(by(5).problem) && /two letters/.test(by(8).problem), "each row says what is wrong with it: " + JSON.stringify(b.rows.map((x: Record<string, any>) => x.problem)));
   assert(!JSON.stringify(b).includes("eve@estrada.example") && by(1).has_email === true, "a row's email address is never given back");
   assertEquals(bdCreated.length, 0, "checking creates nothing on the website");
   assertEquals((await data(ownerTok, "claim_batch_check", { rows, request_id: "cb-1" })).batch_id, b.batch_id, "the same request twice is one batch");
@@ -431,7 +431,7 @@ Deno.test("claim listings with the 82d settings No: the agent's rows become a dr
   // The listed person has no DELA account, so DELA has nobody to notify, and no notice names them (the worker also runs
   // other suites' own jobs, so the count of all notices is not the measure)
   assertEquals((await one("select count(*)::int n from notifications where title ilike '%estrada%' or body ilike '%estrada%'")).n, 0, "nobody was notified about the listing");
-  assertEquals((await one("select count(*)::int n from people where bd_member_id = $1", [made.bd_member_id])).n, 0, "creating a listing makes no DELA account");
+  assertEquals((await one("select count(*)::int n from people where bd_member_id = $1", [made.bd_member_id])).n, 0, "creating a listing makes no Dela AI account");
   // The attorney's listing is in the pipeline as "listing built"
   assertEquals((await data(ownerTok, "attorney_record", { bd_member_id: made.bd_member_id })).attorney.stage, "listing_built");
   assertEquals((await call("POST", "/admin/claims/approve", owner.token, { id: b.batch_id })).body.duplicate, true, "approving twice creates nothing more");
@@ -446,7 +446,7 @@ Deno.test("claim listings with the 82d settings No: the agent's rows become a dr
   // A correction and a removal, while nobody has claimed it
   const fx = await data(ownerTok, "claim_listing_fix", { bd_member_id: made.bd_member_id, city: "Dallas", description: "Family law firm in Dallas." });
   assertEquals([fx.changed, bdUpdated[0].city, bdUpdated[0].user_id], [["city", "search_description"], "Dallas", String(made.bd_member_id)]);
-  assert((await tool(ownerTok, "claim_listing_fix", { bd_member_id: W(2), city: "X" })).isError === true, "a member DELA did not create cannot be changed from here");
+  assert((await tool(ownerTok, "claim_listing_fix", { bd_member_id: W(2), city: "X" })).isError === true, "a member Dela AI did not create cannot be changed from here");
   assert((await tool(ownerTok, "claim_listing_fix", { bd_member_id: made.bd_member_id, description: "Write to eve@estrada.example" })).isError === true);
   assertEquals((await data(ownerTok, "claim_listing_remove", { bd_member_id: made.bd_member_id, reason: "Asked by email" })).ok, true);
   assertEquals([bdUpdated.at(-1)!.active, (await one("select status from claim_listings where bd_member_id = $1", [made.bd_member_id])).status, (await one("select left_out from pipeline_attorneys where bd_member_id = $1", [made.bd_member_id])).left_out], ["3", "removed", true]);

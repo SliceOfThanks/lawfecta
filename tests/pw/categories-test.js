@@ -58,9 +58,9 @@ const SEARCH = "Search roles, specialties, tasks and software";
   let s, p, t, before = null;
   try {
     // The suites after this one share the database: remember what this suite changes and put it back at the end
-    before = (await sql("select (select jsonb_object_agg(key, state) from feature_switches where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings')) sw, (select value from settings where key = 'verify.freelancer_linkedin') li"))[0];
+    before = (await sql("select (select jsonb_object_agg(key, state) from feature_switches where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'skills_layout', 'reviews')) sw, (select value from settings where key = 'verify.freelancer_linkedin') li"))[0];
     // Step 18 part 3: the ready-made pictures are offered once the folder's web address is set
-    await sql("update feature_switches set state = 'everyone' where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings'); update settings set value = 'false' where key = 'verify.freelancer_linkedin'; select 1");
+    await sql("update feature_switches set state = 'everyone' where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'skills_layout', 'reviews'); update settings set value = 'false' where key = 'verify.freelancer_linkedin'; select 1");
     await sql(`insert into people (bd_member_id, display_name, email) values (${ATT}, 'Cara Category', '${ATT}@test.invalid'), (${FL}, 'Nia Nurse', '${FL}@test.invalid'),
         (${FL2}, 'Fern Family', '${FL2}@test.invalid'), (${FL3}, 'Pat Picker', '${FL3}@test.invalid'), (${TEAM}, 'Theo Team', '${TEAM}@test.invalid') on conflict (bd_member_id) do nothing;
       select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'attorney', 'att_pro', 'staff_grant');
@@ -76,9 +76,9 @@ const SEARCH = "Search roles, specialties, tasks and software";
 
     // ---------- Freelancer: pick categories on the Profile page ----------
     s = await open(browser, "DELA-App", FL3, "&tab=profile"); p = s.page;
-    t = await waitFor(p, "Lawfecta categories", 15000);
-    t = await waitFor(p, "None picked yet.", 10000);
-    ok(t.includes("Attorneys search Talent by these categories."), "the Profile page explains what the categories are for");
+    t = await waitFor(p, "1. Your main category", 15000);
+    t = await waitFor(p, "Pick your main category to see its specialties.", 10000);
+    ok(t.includes("Attorneys find you by what you pick here.") && t.includes("Pick your main category to see its specialties."), "the Profile page explains what the categories are for, and asks for the main category first (step 128)");
     // Step 20: what match-ready means, and one progress bar toward it (this freelancer has filled in nothing yet)
     const bar = await p.evaluate(() => { const b = document.querySelector(".dela-host").shadowRoot.querySelector("#ready-card [role=progressbar]"); return b ? b.getAttribute("aria-valuenow") + " | " + b.getAttribute("aria-valuetext") : ""; });
     ok(/^Match-ready: 0 of \d+ steps done/m.test(t) && /^0 \| 0 of \d+ steps done$/.test(bar) && t.includes("steps to go."), "the Profile page counts the steps to match-ready on one progress bar: " + bar);
@@ -90,24 +90,93 @@ const SEARCH = "Search roles, specialties, tasks and software";
     await dela(p).locator("#ready-card").getByRole("button", { name: /^Add it: / }).first().click();
     await p.waitForTimeout(700);
     ok(await p.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; return !!a && ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "SUMMARY"].includes(a.tagName) && !a.closest("#ready-card"); }), "a step that is not done has a link that jumps to where it is filled in");
-    await label(p, "Find a category").fill("discov");
+    // Step 128: one main category (radio pills), then its specialties, then the tasks of each picked specialty
+    // Every box starts folded; its heading shows "!" while something is still to do there (Stacey 2026-12-14)
+    const fold0 = await dela(p).evaluate((host) => [...host.shadowRoot.querySelectorAll("#pf-sec-services details.fold")].map((d) => d.id + ":" + (d.open ? "open" : "closed") + ":" + (d.querySelector(".fold-ic").textContent || "-")).join(" "));
+    ok(fold0 === "cat-main:closed:! cat-picks:closed:- prof-areas:closed:! pf-tools:closed:! pf-skills:closed:-", "every box starts folded, and the main category shows it needs doing: " + fold0);
+    ok((await dela(p).locator("#cat-main > summary").innerText()).includes("Needs your attention.") || (await dela(p).locator("#cat-main .sr").textContent()) === " Needs your attention.", "the mark is read out to screen readers too");
+    // Fixed (step 130's finding): "Add it" for tech tools opens the folded Tech tools box and puts the cursor on a control inside it
+    const addTools = dela(p).locator("#ready-card").getByRole("button", { name: /^Add it: .*tech tool/i });
+    ok(await addTools.count() === 1, "the readiness list has one Add it button for tech tools");
+    await addTools.click();
+    let jumped = "";
+    for (let i = 0; i < 30 && !jumped.startsWith("open:in"); i++) { await p.waitForTimeout(100); jumped = await dela(p).evaluate((host) => { const r = host.shadowRoot, d = r.querySelector("#pf-tools"), a = r.activeElement; let hid = false; for (let n = a && a.parentNode; n && n !== d; n = n.parentNode) if (n.tagName === "DETAILS" && !n.open && a.tagName !== "SUMMARY") hid = true; return (d && d.open ? "open" : "closed") + ":" + (a && d && d.contains(a) && !hid ? "in" : "out:" + (a ? a.tagName + "#" + a.id : "none")); }); }
+    ok(jumped === "open:in", "Add it for tech tools opens the Tech tools box and the cursor lands on a control you can see inside it: " + jumped);
+    await dela(p).locator("#pf-tools > summary").click();
+    ok(await dela(p).evaluate((host) => !host.shadowRoot.querySelector("#pf-tools").open), "the Tech tools box folds again");
+    await dela(p).locator("#cat-main > summary").click();
+    await dela(p).locator("#cat-picks > summary").click();
+    const radios128 = dela(p).getByRole("radiogroup", { name: "Main category", exact: true }).getByRole("radio");
+    ok(await radios128.count() === 2 && await dela(p).getByRole("radio", { checked: true }).count() === 0, "the main category is one choice among the website's top categories, none chosen yet");
+    await dela(p).getByRole("radio", { name: "Paralegal Services", exact: true }).click();
+    t = await waitFor(p, "2. Specialties in Paralegal Services");
+    ok(await dela(p).getByRole("radio", { name: "Paralegal Services", exact: true }).getAttribute("aria-checked") === "true" && t.includes("Pick a specialty first"), "choosing the main category shows its specialties, and tasks wait for a specialty");
+    const fold1 = await dela(p).evaluate((host) => ["cat-main", "cat-specs", "cat-tasks"].map((id) => { const d = host.shadowRoot.querySelector("#" + id); return id + ":" + (d.open ? "open" : "closed") + ":" + (d.querySelector(".fold-ic").textContent || "-"); }).join(" "));
+    ok(fold1 === "cat-main:open:✓ cat-specs:open:! cat-tasks:closed:-", "the main category is marked done, its specialties open next and are marked to do: " + fold1);
+    ok(await dela(p).getByRole("button", { name: "Family Law", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "Medical Malpractice Review", exact: true }).count() === 0, "only the main category's specialties are offered");
+    await label(p, "Find a specialty or task").fill("discov");
     await dela(p).locator(".cat-suggest li").first().waitFor({ timeout: 5000 });
     const opt = await dela(p).locator(".cat-suggest li").first().innerText();
-    ok(opt.includes("Discovery Support") && opt.includes("Paralegal Services › Family Law"), "typing suggests a category with its place in the list: " + opt);
-    await label(p, "Find a category").press("ArrowDown");
-    ok(await label(p, "Find a category").getAttribute("aria-activedescendant") !== null, "the arrow keys move through the suggestions");
-    await label(p, "Find a category").press("Enter");
+    ok(opt.includes("Discovery Support") && opt.includes("Paralegal Services › Family Law"), "typing suggests a task with its place in the list: " + opt);
+    await label(p, "Find a specialty or task").press("ArrowDown");
+    ok(await label(p, "Find a specialty or task").getAttribute("aria-activedescendant") !== null, "the arrow keys move through the suggestions");
+    await label(p, "Find a specialty or task").press("Enter");
     t = await waitFor(p, "Family Law › Discovery Support");
-    ok(t.includes("Lawfecta categories (1 of 25 picked)"), "Enter picks it; the count shows the limit");
-    await label(p, "Category to browse").selectOption({ label: "Legal Nurse & Medical Records" });
-    await label(p, "Specialty to browse").selectOption({ label: "Medical Malpractice Review" });
-    await click(p, "Medical Chronology Creation");
-    t = await waitFor(p, "Medical Malpractice Review › Medical Chronology Creation");
-    ok(await dela(p).getByRole("button", { name: "Medical Chronology Creation", exact: true }).getAttribute("aria-pressed") === "true", "browsing: category, then specialty, then a task button that shows it is picked");
-    await click(p, "All of Medical Malpractice Review");
-    await dela(p).getByRole("button", { name: "Remove Medical Malpractice Review", exact: true }).click();
-    t = await waitGone(p, "Remove Medical Malpractice Review");
-    ok(t.includes("2 of 25 picked"), "a picked category can be removed with its ×");
+    ok(t.includes("Your picks\n1 of 25") || (await dela(p).locator("#cat-picks-n").innerText()) === "1 of 25", "Enter picks it; the count shows the limit");
+    // AI review 89: the marks change while the member works
+    const markOf = (id) => dela(p).evaluate((host, id) => { const d = host.shadowRoot.querySelector("#" + id); return (d.open ? "open" : "closed") + ":" + (d.querySelector(".fold-ic").textContent || "-") + ":" + d.querySelector(".fold-sum").textContent; }, id);
+    // AI review 97: wait for the mark itself to change, not a fixed time
+    const markBecomes = async (id, want) => { for (let i = 0; i < 60; i++) { const m = await markOf(id); if (want(m)) return m; await p.waitForTimeout(50); } return await markOf(id); };
+    ok(await markOf("cat-tasks") === "open:✓:Discovery Support" && (await markOf("cat-specs")).startsWith("open:✓:Family Law"), "a task picked by search opens 3. Tasks, and both boxes turn to a tick with what is picked: " + await markOf("cat-tasks"));
+    await dela(p).locator("#prof-areas > summary").click();
+    await dela(p).locator("#prof-areas").getByRole("button", { name: "Family law", exact: true }).click();
+    await markBecomes("prof-areas", (m) => m === "open:✓:Family law");
+    ok(await markOf("prof-areas") === "open:✓:Family law" && (await dela(p).locator("#prof-areas-n").innerText()) === "1 picked" && !(await dela(p).locator("#prof-areas").evaluate((d) => d.classList.contains("needs"))), "picking a first practice area turns its red ! into a tick, with the count and the name");
+    await dela(p).locator("#prof-areas").getByRole("button", { name: "Family law", exact: true }).click();
+    await markBecomes("prof-areas", (m) => m.startsWith("open:!:"));
+    ok((await markOf("prof-areas")).startsWith("open:!:") && await dela(p).locator("#prof-areas").evaluate((d) => d.classList.contains("needs")), "removing it brings the red ! back");
+    await dela(p).locator("#pf-tools > summary").click();
+    await dela(p).getByLabel("I do not use specific legal tech tools").check();
+    await markBecomes("pf-tools", (m) => m.startsWith("open:✓:"));
+    ok(await markOf("pf-tools") === "open:✓:You do not use specific legal tech tools", "ticking I do not use specific legal tech tools turns the red ! into a tick: " + await markOf("pf-tools"));
+    await dela(p).getByLabel("I do not use specific legal tech tools").uncheck();
+    await dela(p).locator("#prof-areas > summary").click();
+    await dela(p).locator("#pf-tools > summary").click();
+    ok(await dela(p).getByRole("group", { name: "Tasks in Family Law", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "Family Law", exact: true }).getAttribute("aria-pressed") === "true", "the task's specialty shows as picked, with its tasks in a group of their own");
+    // AI review 97: first prove the list shows for a word inside the main category, then that it goes for one outside it
+    await label(p, "Find a specialty or task").fill("civil");
+    await dela(p).locator(".cat-suggest li").first().waitFor({ state: "visible", timeout: 5000 });
+    await label(p, "Find a specialty or task").fill("chronology");
+    const gone = async () => await dela(p).locator(".cat-suggest li").count() === 0 || await dela(p).locator(".cat-suggest").isHidden();
+    for (let i = 0; i < 60 && !(await gone()); i++) await p.waitForTimeout(50);
+    await p.waitForTimeout(400);
+    ok(await gone(), "the search offers nothing outside the main category");
+    await label(p, "Find a specialty or task").fill("");
+    await click(p, "Clio");
+    await waitFor(p, "2 of 2 picked");
+    await click(p, "Family Law");
+    t = await waitFor(p, "Removed Family Law and its 2 tasks.");
+    ok(t.includes("None picked yet."), "removing a specialty removes its tasks, and says so");
+    await click(p, "Family Law");
+    await click(p, "Discovery Support");
+    t = await waitFor(p, "Family Law › Discovery Support");
+    ok((await dela(p).locator("#cat-picks-n").innerText()) === "2 of 25", "a specialty and one of its tasks are two picks");
+    // Changing the main category with picks asks first, on the page (no browser pop-up)
+    await dela(p).getByRole("radio", { name: "Legal Nurse & Medical Records", exact: true }).click();
+    t = await waitFor(p, "Switch your main category to Legal Nurse & Medical Records? Your 2 picks under Paralegal Services will be removed.");
+    await click(p, "Keep Paralegal Services");
+    t = await waitGone(p, "Switch your main category to");
+    ok((await dela(p).locator("#cat-picks-n").innerText()) === "2 of 25" && t.includes("2. Specialties in Paralegal Services"), "Keep leaves the main category and the picks as they were");
+    await dela(p).getByRole("radio", { name: "Legal Nurse & Medical Records", exact: true }).click();
+    await click(p, "Switch to Legal Nurse & Medical Records");
+    t = await waitFor(p, "2. Specialties in Legal Nurse & Medical Records");
+    ok(t.includes("None picked yet."), "Switch changes the main category and removes the old picks");
+    await dela(p).getByRole("radio", { name: "Paralegal Services", exact: true }).click();
+    await waitFor(p, "2. Specialties in Paralegal Services");
+    ok(await dela(p).locator("#cat-switch").count() === 0, "with no picks, the main category changes without a question");
+    await click(p, "Family Law");
+    await click(p, "Discovery Support");
+    await waitFor(p, "Family Law › Discovery Support");
     await p.screenshot({ path: path.join(SHOTS, "categories-profile.png"), fullPage: true });
     // Step 18 part 3: a ready-made picture, from one compact group of choices
     // Michelle's sign-up test (2026-12-04): with no photo at all, the pictures are shown open beside "Upload a photo"
@@ -122,13 +191,84 @@ const SEARCH = "Search roles, specialties, tasks and software";
     await dela(p).locator("#prof-avatars").getByRole("radio", { name: "Ready-made picture 48 of 48", exact: true }).focus();
     await p.keyboard.press("ArrowLeft");
     ok(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.activeElement.getAttribute("aria-label")) === "Ready-made picture 47 of 48", "the arrow keys move between the pictures");
-    // The button reads "Save", "Save to DELA only" or "Save and update my directory listing", by the listing tick
+    // The button reads "Save" or "Save and update my directory listing" (Step 115: no "DELA only" save)
     await dela(p).locator("#photo-pending").getByRole("button", { name: "Save my picture", exact: true }).click();
     await waitFor(p, "Profile saved, with your picture.", 10000);
     ok(await dela(p).locator("#photo-pending").count() === 0, "after saving, the not-saved note is gone");
     const saved = (await sql(`select body->'categories' c from member_profiles where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3})`))[0];
-    ok(saved && JSON.stringify(saved.c) === JSON.stringify(["s327", "s275"]), "Save keeps the picks in order: " + JSON.stringify(saved && saved.c));
+    ok(saved && JSON.stringify(saved.c) === JSON.stringify(["s308", "s327"]), "Save keeps the picks in order: " + JSON.stringify(saved && saved.c));
+    ok((await sql(`select body->>'category_top' t from member_profiles where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3})`))[0].t === "p40", "Save keeps the main category (step 128)");
     ok((await sql(`select body->>'avatar' a from member_profiles where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3})`))[0].a === "jimis-avatar-icons-collection-48.png", "Save keeps the chosen picture");
+    // A pick made before step 128 outside the main category stays, shown with its full path and a note
+    await sql(`update member_profiles set body = jsonb_set(body, '{categories}', '["s308", "s327", "s275"]') where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3}); select 1`);
+    await p.reload();
+    t = await waitFor(p, "1 pick is outside your main category", 15000);
+    ok(await dela(p).locator("#cat-picks").evaluate((d) => !d.open && d.classList.contains("needs")), "after a reload the boxes are folded again, and Your picks is marked to do");
+    await dela(p).locator("#cat-picks > summary").click();
+    t = await waitFor(p, "Picks shown with their full path are outside your main category.");
+    ok(t.includes("Legal Nurse & Medical Records › Medical Malpractice Review › Medical Chronology Creation") && t.includes("2. Specialties in Paralegal Services"), "an older pick outside the main category is kept, named in full, and the main category stays");
+    // AI review 86: the limits. At the most picks (the setting profile.categories_max), one more is refused with a message
+    // and nothing changes; at the most practice areas (the form limit), the same
+    const maxWas = (await sql("select value::text v from settings where key = 'profile.categories_max'"))[0].v;
+    const PA = ["Bankruptcy", "Business and corporate", "Civil litigation", "Criminal defense", "Employment and labor", "Estate planning and probate", "Family law", "Immigration", "Insurance defense", "Intellectual property", "Landlord and tenant", "Personal injury", "Real estate", "Tax", "Social Security disability"];
+    await sql(`update settings set value = '3' where key = 'profile.categories_max'; update member_profiles set body = jsonb_set(body, '{practice_areas}', '${JSON.stringify(PA)}') where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3}); select 1`);
+    try {
+      await p.reload();
+      await waitFor(p, "3 of 3", 15000);
+      await dela(p).locator("#cat-specs > summary").click();
+      await dela(p).getByRole("button", { name: "Civil Litigation", exact: true }).click();
+      t = await waitFor(p, "You can pick up to 3 specialties and tasks. Remove one first.");
+      ok(await dela(p).getByRole("button", { name: "Civil Litigation", exact: true }).getAttribute("aria-pressed") !== "true" && await dela(p).locator("#cat-picks-n").innerText() === "3 of 3" && !(await dela(p).locator("#cat-tasks").evaluate((d) => d.innerText)).includes("Relativity"), "at the most picks, one more is refused with a message and nothing is added");
+      await dela(p).locator("#prof-areas > summary").click();
+      ok((await dela(p).locator("#prof-areas-n").innerText()) === PA.length + " picked", "the practice areas box counts the picks");
+      await dela(p).locator("#prof-areas").getByRole("button", { name: "Consumer protection", exact: true }).click();
+      t = await waitFor(p, "You can pick up to " + PA.length + " practice areas. Remove one first.");
+      ok(await dela(p).locator("#prof-areas").getByRole("button", { name: "Consumer protection", exact: true }).getAttribute("aria-pressed") !== "true" && (await dela(p).locator("#prof-areas-n").innerText()) === PA.length + " picked", "at the most practice areas, one more is refused with a message and does not look picked");
+    } finally {
+      await sql(`update settings set value = '${maxWas}' where key = 'profile.categories_max'; select 1`);
+    }
+    // With the switch off, members keep the older picker (step 128 is for the Lawfecta Team first)
+    await sql("update feature_switches set state = 'off' where key = 'skills_layout'; select 1");
+    await p.reload();
+    t = await waitFor(p, "Lawfecta categories", 15000);
+    ok(!t.includes("1. Your main category") && t.includes("What you support"), "switch skills_layout off: the older Services & skills layout");
+    // AI review 108: the older layout, which every member keeps until the switch is on for everyone, has the same practice
+    // area limit: at the most practice areas one more is refused with a message, and the pill does not look picked
+    await dela(p).locator("#prof-areas > summary").click();
+    await dela(p).locator("#prof-areas").getByRole("button", { name: "Consumer protection", exact: true }).click();
+    t = await waitFor(p, "You can pick up to " + PA.length + " practice areas. Remove one first.");
+    ok(await dela(p).locator("#prof-areas").getByRole("button", { name: "Consumer protection", exact: true }).getAttribute("aria-pressed") !== "true" && (await dela(p).locator("#prof-areas > summary").innerText()).startsWith("Practice areas (" + PA.length + " selected)"), "the older layout refuses a practice area past the limit with a message, and the pill does not look picked");
+    await sql("update feature_switches set state = 'everyone' where key = 'skills_layout'; select 1");
+    // Fixed (41fc8f85; AI review 108): a link on Home into a folded box opens that box on the Profile page and puts the
+    // cursor on a control a person can see inside it (prof.focusIn). Tech tools are still to do for this freelancer.
+    const nudgesWas = (await sql("select state from feature_switches where key = 'onboarding_nudges'"))[0];
+    await sql("update feature_switches set state = 'off' where key = 'onboarding_nudges'; select 1");
+    try {
+      await p.goto(`${BASE}/page/DELA-App?uid=${FL3}&plan=&tab=home`);
+      await waitFor(p, "Complete your profile", 15000);
+      // The card shows the first few steps; "View all N remaining details" shows the rest
+      const allSteps = dela(p).getByRole("button", { name: /^View all \d+ remaining details$/ });
+      if (await allSteps.count()) await allSteps.click();
+      const homeTools = dela(p).getByRole("button", { name: /^Tech tools you use/ });
+      ok(await homeTools.count() === 1, "Home lists tech tools as a step to do, with a link: " + (await homeTools.count() === 1 ? "" : (await text(p)).slice(0, 1500)));
+      await homeTools.click();
+      let homeJump = "";
+      for (let i = 0; i < 40 && homeJump !== "open:in:seen"; i++) {
+        await p.waitForTimeout(100);
+        homeJump = await dela(p).evaluate((host) => {
+          const r = host.shadowRoot, d = r.querySelector("#pf-tools"), a = r.activeElement;
+          if (!d) return "no Tech tools box";
+          let hid = false;
+          for (let n = a && a.parentNode; n && n !== d; n = n.parentNode) if (n.tagName === "DETAILS" && !n.open && a.tagName !== "SUMMARY") hid = true;
+          const box = a ? a.getBoundingClientRect() : null;
+          const seen = !!box && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight;
+          return (d.open ? "open" : "closed") + ":" + (a && d.contains(a) && !hid ? "in" : "out:" + (a ? a.tagName + "#" + a.id : "none")) + ":" + (seen ? "seen" : "not seen");
+        });
+      }
+      ok(homeJump === "open:in:seen", "the Home link for tech tools opens the Profile page with the Tech tools box open and the cursor on a control you can see inside it: " + homeJump);
+    } finally {
+      if (nudgesWas) await sql(`update feature_switches set state = '${nudgesWas.state}' where key = 'onboarding_nudges'; select 1`);
+    }
     await s.ctx.close();
 
     // ---------- Attorney: Talent ----------
@@ -145,7 +285,7 @@ const SEARCH = "Search roles, specialties, tasks and software";
     const fBtn = dela(p).locator("#talent-filters-btn");
     ok((await fBtn.innerText()).trim() === "Filters (0)" && await fBtn.getAttribute("aria-expanded") === "false" && await dela(p).locator("#talent-filters").isHidden() && !t.includes("Practice area / Specialty"), "the filters are closed at first, and the button counts none in use");
     ok(await dela(p).getByRole("button", { name: "Clear filters", exact: true }).isVisible() && await dela(p).getByRole("button", { name: "Reset", exact: true }).count() === 0, "Search freelancers and Clear filters sit in one row with Filters");
-    ok(!t.includes("DELA actions:"), "the usage line is not under the Talent results");
+    ok(!t.includes("Dela AI actions:"), "the usage line is not under the Talent results");
     ok(await fBtn.locator("svg").count() === 1, "the Filters button carries a filter icon (Stacey 2026-11-17)");
     await fBtn.click();
     ok(await fBtn.getAttribute("aria-expanded") === "true" && await label(p, "Category").isVisible() && await dela(p).getByRole("button", { name: "Apply filters", exact: true }).isVisible(), "Filters opens the five filters, with Apply filters");
@@ -285,7 +425,7 @@ const SEARCH = "Search roles, specialties, tasks and software";
     ok(t.includes("About") && t.includes("Indicative pricing") && t.includes("Software") && t.includes("What the check covers") && t.includes("I prepare family law filings.") && t.includes("LinkedIn check completed") && t.includes("Experience, education and skills are provided by the member.") && t.includes("No reviews yet") && t.includes("15 hours/week") && !t.includes("Invite for gig:") && await dela(p).locator(".tp-head").getByRole("button", { name: "Invite to gig", exact: true }).count() === 1 && await dela(p).locator(".tp-head").getByRole("combobox").count() === 0, "the page shows who this is, what was checked, the real review state and one Invite to gig button with no gig list");
     ok(!t.includes("512-555") && !t.includes("fern.example.com") && !t.includes("@test.invalid"), "no phone, website or email on the profile");
     const tabs = await dela(p).getByRole("tab").allInnerTexts();
-    ok(tabs.join("|") === "Overview|Services|Experience|Reviews", "the sections are tabs of the same page, and an empty Work samples tab is left out for an attorney: " + tabs.join("|"));
+    ok(tabs.join("|") === "Overview|Services|Experience|Reviews", "the sections are tabs of the same page (step 112's Promotions tab is behind its switch, off here), and an empty Work samples tab is left out for an attorney: " + tabs.join("|"));
     await dela(p).getByRole("tab", { name: "Overview" }).focus();
     await p.keyboard.press("ArrowRight");
     t = await waitFor(p, "Services offered");
@@ -298,7 +438,7 @@ const SEARCH = "Search roles, specialties, tasks and software";
     ok(await dela(p).locator(".drawer").count() === 0, "reviews are inside the profile, with no drawer");
     await dela(p).getByRole("tab", { name: "Services" }).click();
     t = await waitFor(p, "FIRST10");
-    ok(t.includes("FIRST10") && t.includes("10% off the first fixed-fee project.") && !t.includes("A blog article"), "promotions sit inside Services and come from the website's Promotion posts only");
+    ok(t.includes("FIRST10") && t.includes("10% off the first fixed-fee project.") && !t.includes("A blog article"), "with the step 112 switch off, promotions sit inside Services and come from the website's Promotion posts only");
     await p.reload();
     await waitFor(p, "At a glance", 15000);
     await click(p, "← Back to Talent search");
@@ -545,7 +685,7 @@ const SEARCH = "Search roles, specialties, tasks and software";
       const shared = await p.evaluate(() => [...document.querySelector(".dela-host").shadowRoot.querySelectorAll("#dw-i-share .dw-line")].map((li) => li.querySelector("b").textContent + " = " + li.querySelector(".dw-tag").textContent));
       ok(t.includes("Invitation & Sharing Review") && t.includes("Prepare invitation") && t.includes("Recipient package preview") && t.includes("Permission checks") && t.includes("Invitation · Not sent") && await dela(p).locator("#dw-i-who").inputValue() === "Fern Family · freelancer", "Invite to gig opens the invitation page of the workspace, for this freelancer");
       ok(shared.length === 7 && shared[0] === "The gig as freelancers see it = Included" && shared[1] === "Selected instructions = Included" && shared[3] === "Your message = Not shared" && shared[6] === "Your payment details = Not shared", "the list says what is included and what is not shared: " + shared.join(" | "));
-      ok(t.includes("Preparing an invitation does not send it or grant system access.") && (await dela(p).locator(".top .where").innerText()).replace(/\s+/g, " ").trim() === "Ask DELA / Invitation & Sharing Review", "the page says preparing is not sending, and the top bar names it");
+      ok(t.includes("Preparing an invitation does not send it or grant system access.") && (await dela(p).locator(".top .where").innerText()).replace(/\s+/g, " ").trim() === "Ask Dela AI / Invitation & Sharing Review", "the page says preparing is not sending, and the top bar names it");
       await dela(p).locator("#dw-i-msg").fill("Your discovery experience fits this gig.");
       await dela(p).locator("#dw-i-save").click();
       await waitFor(p, "Prepared draft saved in this browser. Nothing was sent.");
@@ -565,7 +705,7 @@ const SEARCH = "Search roles, specialties, tasks and software";
       const dg = (await sql("select id from gigs where request_id = 'cat-gig2'"))[0].id;
       await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=delegate&ws=gig&draft=${dg}`);
       t = await waitFor(p, "Source & scope", 15000);
-      ok(t.includes("Create a Gig from DELA") && t.includes("Draft · Not published") && t.includes("Before posting") && t.includes("Confirm budget") && await dela(p).locator("#dw-g-title").inputValue() === "A draft nobody should see" && await dela(p).locator("#dw-g-bmin").inputValue() === "300", "the gig draft opens from its address as one form, with its source and the list before posting");
+      ok(t.includes("Create a Gig from Dela AI") && t.includes("Draft · Not published") && t.includes("Before posting") && t.includes("Confirm budget") && await dela(p).locator("#dw-g-title").inputValue() === "A draft nobody should see" && await dela(p).locator("#dw-g-bmin").inputValue() === "300", "the gig draft opens from its address as one form, with its source and the list before posting");
       await dela(p).locator("#dw-g-task").fill("Sort and label the discovery responses.");
       await dela(p).locator("#dw-g-outcome").fill("A labeled set and an index.");
       await dela(p).locator("#dw-g-save").click();

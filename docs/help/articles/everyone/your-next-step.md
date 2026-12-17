@@ -37,5 +37,5 @@ No card on Home: your workspace is complete.
 - **The email's step is already done:** Home says so and shows what is next.
 
 ## Related
-- [What DELA is](help:what-is-dela)
+- [What Dela AI is](help:what-is-dela)
 - [Notifications and emails](help:notifications-and-emails)

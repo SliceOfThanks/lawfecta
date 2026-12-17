@@ -75,7 +75,7 @@ Deno.test("agency profile: empty to start, saved with clean fields, the missing 
   assertEquals(r.team_size, 1, "a typed team size is ignored");
 });
 
-Deno.test("DELA drafts it from the owner's notes; sensitive data is refused; only owners and managers", async () => {
+Deno.test("Dela AI drafts it from the owner's notes; sensitive data is refused; only owners and managers", async () => {
   assertEquals((await call("POST", "/agency/profile/draft", owner.token, { notes: "short" })).body.reason, "tell_us_more");
   const bad = (await call("POST", "/agency/profile/draft", owner.token, { notes: "We are a team. Client SSN 123-45-6789 is in our files for this example." })).body;
   assert(!bad.ok && ["sensitive_data", "looks_like_client_info"].includes(bad.reason), JSON.stringify(bad));
@@ -87,7 +87,7 @@ Deno.test("DELA drafts it from the owner's notes; sensitive data is refused; onl
   assertEquals(d.empty, [], "nothing left empty");
   const d2 = (await call("POST", "/agency/profile/draft", owner.token, { notes: "Four paralegals doing family law discovery for small firms; no states named here." })).body;
   assertEquals(d2.empty, ["states_served"], "the screen can name the empty box");
-  assert(aiSeen.includes("Team members: 1"), "DELA sees the counted team size");
+  assert(aiSeen.includes("Team members: 1"), "Dela AI sees the counted team size");
   assertEquals((await call("GET", "/agency/profile", solo.token)).body.reason, "agency_owner_only");
   assertEquals((await call("POST", "/agency/profile", solo.token, { headline: "x" })).body.reason, "agency_owner_only");
   const s = (await call("POST", "/agency/profile", owner.token, { headline: "Family law support", summary: "My client's SSN is 123-45-6789." })).body;

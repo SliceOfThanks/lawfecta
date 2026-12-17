@@ -13,7 +13,7 @@ summary: A verified bar license lets you post gigs, message freelancers and hire
 How to add your license, the two ways to show it is yours, and what happens next.
 
 ## What it is
-DELA checks that every attorney who posts or hires has a real bar license. You add the license on **Profile and verification**, then prove it is yours by an email link or a short video call with the Lawfecta Team.
+Dela AI checks that every attorney who posts or hires has a real bar license. You add the license on **Profile and verification**, then prove it is yours by an email link or a short video call with the Lawfecta Team.
 
 ## Why you would use it
 Freelancers only see gigs from verified attorneys, and only verified attorneys can message or book calls with them. Verification builds trust on both sides.
@@ -33,7 +33,7 @@ Your Profile shows "Ready to post and hire" and the license check has passed.
 ## Use it to full capacity
 - Add every state you are licensed in. Freelancers can see where you practice.
 - Licenses are checked again once a year, with a grace period, so keep your email current.
-- If you also hit a license check while posting a gig, sending a message or booking a call, DELA asks for it right there, so you can finish in one go.
+- If you also hit a license check while posting a gig, sending a message or booking a call, Dela AI asks for it right there, so you can finish in one go.
 
 ## Rules and common mistakes
 - Gmail, Yahoo and other free email services do not count for the email check.

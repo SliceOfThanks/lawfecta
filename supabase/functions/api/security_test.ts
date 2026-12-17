@@ -193,7 +193,7 @@ Deno.test("the 90-day rule for chats and drafts: a notice 7 days before, Save to
   assertEquals((await one("select count(*)::int n from playbooks where id = $1", [draft])).n, 0, "a never-approved draft is deleted after 90 days");
   assertEquals((await one("select count(*)::int n from playbook_versions where playbook_id = $1", [draft])).n, 0, "with its versions");
   assertEquals((await one("select count(*)::int n from playbooks where id = $1", [pb])).n, 1, "approved documents are never touched");
-  assert(await one("select 1 from notifications where person_id = $1 and title like '1 Ask DELA chat will be deleted on %' and channel = 'in_app'", [att.id]), "the chat notice 7 days before");
+  assert(await one("select 1 from notifications where person_id = $1 and title like '1 Ask Dela AI chat will be deleted on %' and channel = 'in_app'", [att.id]), "the chat notice 7 days before");
   assert(await one("select 1 from notifications where person_id = $1 and title like '1 draft will be deleted on %'", [att.id]), "the draft notice 7 days before");
   // Save to library keeps a draft; Delete removes one at once
   assertEquals((await call("POST", "/playbooks/save-draft", att.token, { id: soonDraft })).body.ok, true);

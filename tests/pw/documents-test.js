@@ -6,7 +6,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 
-const BASE = "http://127.0.0.1:8787";
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = process.env.SHOTS || path.join(ROOT, "shots");
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -62,14 +62,14 @@ async function makeMember(bd, side, plan) {
     // ---------- An older playbook, made before the document standard ----------
     let s = await open(browser, 3600);
     let p = s.page;
-    let t0 = await waitFor(p, "What DELA will do for you");
+    let t0 = await waitFor(p, "What Dela AI will do for you");
     ok(!t0.includes("Playbooks") && t0.includes("Documents"), "Home lists Documents, not Playbooks");
     await click(p, "Library");
     let t = await waitFor(p, "Document library");
     await click(p, "New document");
     await dela(p).getByLabel("Describe the task").fill("When a new family law client signs, we run a conflict check, send the engagement letter and open the file.");
-    await click(p, "Draft it with DELA");
-    await waitFor(p, "DELA's questions");
+    await click(p, "Draft it with Dela AI");
+    await waitFor(p, "Dela AI's questions");
     ok(!(await text(p)).includes("RACI"), "with the standard off, the older screen is used");
     await s.ctx.close();
 
@@ -103,7 +103,7 @@ async function makeMember(bd, side, plan) {
     const flow = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, c = r.querySelector("#wf-card"), steps = [...c.querySelectorAll(".wf > li")];
       const now = c.querySelector("[aria-current=step]");
       return { titles: steps.map((x) => x.querySelector(".wf-t").textContent).join("|"), now: now ? now.querySelector(".wf-t").textContent : "", where: c.querySelector("#wf-where").textContent, buttons: [...c.querySelectorAll("button")].map((b) => b.textContent).join("|") }; });
-    ok(flow.titles === "Talk to DELA|Clarify|Build the playbook|Review|Prepare the handoff|Confirm and do the work|Review the result|Improve the playbook", "the document page shows the seven steps and the loop back: " + flow.titles);
+    ok(flow.titles === "Talk to Dela AI|Clarify|Build the playbook|Review|Prepare the handoff|Confirm and do the work|Review the result|Improve the playbook", "the document page shows the seven steps and the loop back: " + flow.titles);
     ok(flow.now === "Build the playbook" && flow.where === "Step 3 of 7: Build the playbook" && flow.buttons === "Continue the draft", "a draft stands at step 3, with one next action: " + JSON.stringify(flow));
     const facts = (await dela(p).locator("#wf-facts").innerText()).replace(/\s+/g, " ");
     ok(facts.includes("Instructions: draft"), "step 71: the workflow card states each fact on its own, here that the instructions are a draft: " + facts);
@@ -126,7 +126,7 @@ async function makeMember(bd, side, plan) {
     await click(p, "← Library");
     await waitFor(p, "Intake and conflicts");
     await dela(p).locator("tr", { hasText: oldId }).first().click();
-    t = await waitFor(p, "DELA moved this to the document standard as SOP");
+    t = await waitFor(p, "Dela AI moved this to the document standard as SOP");
     ok(t.includes("Draft, not approved"), "a converted document shows Draft, not approved until it is approved again");
     // Step 47: a suggested edit is shown part by part, now and proposed side by side, before anyone accepts it
     await tab(p, "Chat");
@@ -149,7 +149,7 @@ async function makeMember(bd, side, plan) {
     t = await waitFor(p, "Now a Workflow");
     await waitFor(p, "KPIs (3 to 5)");
     ok(true, "Change type turns it into a Workflow in one click, with the KPI cards");
-    ok(!t.includes("DELA moved this to the document standard"), "changing the type counts as the owner's check, so the conversion note goes");
+    ok(!t.includes("Dela AI moved this to the document standard"), "changing the type counts as the owner's check, so the conversion note goes");
 
     // ---------- New document: the firm profile is asked once ----------
     await click(p, "← Library");
@@ -164,6 +164,10 @@ async function makeMember(bd, side, plan) {
     await click(p, "Save and continue");
     await waitFor(p, "Choose your firm size");
     ok(true, "the firm profile needs a firm size");
+    // Fix (step 113 test, 2026-12-11): the reason stays next to the button after the passing message is gone
+    await p.waitForTimeout(6500);
+    const why = await dela(p).locator("#firm-save-why").evaluate((e) => !e.hidden ? e.textContent : "");
+    ok(why === "Choose your firm size.", "the reason a save failed stays next to Save and continue (" + why + ")");
     await dela(p).getByLabel("Firm size").selectOption("2-5");
     await dela(p).getByLabel("Practice areas").fill("Family law");
     await dela(p).getByLabel("Practice management systems").fill("Clio").catch(() => {});
@@ -179,9 +183,9 @@ async function makeMember(bd, side, plan) {
     t = await waitFor(p, "About this process");
     ok((await dela(p).getByLabel("Process name").inputValue()) === "Run a conflict check", "the starter fills in the name, what starts it and what done looks like");
     await dela(p).getByLabel("Paste an existing checklist, email or old SOP (optional)").fill("Old checklist for John Smith, password hunter22").catch(() => {});
-    await click(p, "Draft it with DELA");
+    await click(p, "Draft it with Dela AI");
     t = await waitFor(p, "Quality check", 15000);
-    ok(t.includes("Draft, not approved") && t.includes("RACI") && t.includes("Decision points and escalation") && t.includes("Done when"), "DELA drafts an SOP to the standard with the quality panel and RACI grid");
+    ok(t.includes("Draft, not approved") && t.includes("RACI") && t.includes("Decision points and escalation") && t.includes("Done when"), "Dela AI drafts an SOP to the standard with the quality panel and RACI grid");
     const newId = (await sql("select doc_id from playbooks where title = 'Run a conflict check' and doc_id is not null and " + MINE + " order by created_at desc limit 1"))[0].doc_id;
     ok(newId.startsWith("INT-") && newId !== oldId, "the new SOP gets the next ID in its group (" + newId + ")");
     ok(!(await sql("select count(*)::int as n from playbook_versions v join playbooks p on p.id = v.playbook_id where p.doc_id = '" + newId + "' and p." + MINE + " and v.body::text like '%hunter22%'"))[0].n, "a password in pasted material never reaches the document");
@@ -189,17 +193,17 @@ async function makeMember(bd, side, plan) {
     // ---------- Step 72: a step says where it comes from; editing a suggestion confirms it ----------
     ok(await dela(p).getByLabel("Where step 1 comes from").count() === 1, "step 72: each step has a choice for where it comes from");
     await dela(p).getByLabel("Where step 1 comes from").selectOption("proposed");
-    t = await waitFor(p, "DELA's own suggestion that nobody at the firm has confirmed");
-    ok(await dela(p).locator(".basis-tag").first().innerText() === "DELA's suggestion" && t.includes("Confirm all 1 suggestion"), "step 72: a suggestion carries a tag, and the page counts what nobody confirmed");
+    t = await waitFor(p, "Dela AI's own suggestion that nobody at the firm has confirmed");
+    ok(await dela(p).locator(".basis-tag").first().innerText() === "Dela AI's suggestion" && t.includes("Confirm all 1 suggestion"), "step 72: a suggestion carries a tag, and the page counts what nobody confirmed");
     const s1 = dela(p).getByLabel("Step 1", { exact: true });
     await s1.fill((await s1.inputValue()) + " now");
     ok(await dela(p).locator(".basis-tag").first().innerText() === "Confirmed by the firm" && await dela(p).getByLabel("Where step 1 comes from").inputValue() === "said", "step 72: changing a suggested step's words makes it the firm's own");
 
     // ---------- Break the RACI: two owners means no owner, and everything is blocked ----------
-    await dela(p).getByRole("button", { name: "Step 1, Attorney: empty" }).click();
-    await dela(p).getByRole("button", { name: "Step 1, Attorney: R" }).click();
+    // Step 119h (K): each cell of the "Who does what" card is a dropdown, and the warning is a line under the step
+    await dela(p).getByLabel("Step 1, Attorney", { exact: true }).selectOption("A");
     t = await text(p);
-    ok(t.includes("(needs exactly one A)"), "the RACI grid marks a step with two A's");
+    ok(t.includes("Pick exactly one person who signs off (A)") && t.includes("Who does what"), "the RACI grid marks a step with two A's");
     await click(p, "Save");
     t = await waitFor(p, "Required before approval");
     ok(t.includes("Export, approval and Flex Gigs are blocked"), "the quality panel blocks a missing or double A");
@@ -241,7 +245,7 @@ async function makeMember(bd, side, plan) {
     await dela(p).getByRole("button", { name: /^Policy/ }).first().click();
     await waitFor(p, "About this process");
     await dela(p).getByLabel("Process name").fill("Client trust account rules");
-    await click(p, "Draft it with DELA");
+    await click(p, "Draft it with Dela AI");
     t = await waitFor(p, "The rules", 15000);
     // On a slow machine the earlier SOP view can still be on screen for a moment: wait for the Policy view to settle
     await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText; return r.includes("Exceptions and who approves them") && !r.includes("RACI"); }, null, { timeout: 10000 }).catch(() => {});
@@ -359,7 +363,7 @@ async function makeMember(bd, side, plan) {
     try {
       const sr = (pg, fn, arg) => pg.evaluate(([f, a]) => new Function("r", "a", f)(document.querySelector(".dela-host").shadowRoot, a), [fn, arg]);
       const sopRow = async () => (await sql("select p.id, p.current_version v, p.status from playbooks p where p.title like 'Run a conflict check%' and p.org_id = dela_side_org((select id from people where bd_member_id = 3600), 'attorney')"))[0];
-      const saved = (pg) => dela(pg).locator("#dp-status", { hasText: /^Saved / }).waitFor({ timeout: 12000 });
+      const saved = (pg) => dela(pg).locator("#dp-status", { hasText: /^Saved / }).waitFor({ state: "attached", timeout: 12000 });
       const openDoc = async () => {
         const o = await open(browser, 3600, { width: 1400, height: 950 }, "&tab=library");
         await dela(o.page).getByText("Run a conflict check").first().click();
@@ -395,7 +399,7 @@ async function makeMember(bd, side, plan) {
       let st = await sr(p, `const pg = r.querySelector(".dp-page"); return { ro: pg.classList.contains("ro"), boxes: pg.querySelectorAll("[role=textbox]").length, inuse: !!r.querySelector("#dp-inuse"), top: Math.round(pg.getBoundingClientRect().top + window.scrollY), cards: !!r.querySelector("#doc-cats-card") || /Freelancers who fit this work/.test(r.querySelector(".dp-main").textContent), title: pg.querySelector("h1").textContent, heads: [...pg.querySelectorAll("h2.dp-h")].map((x) => x.textContent) }`);
       ok(st.ro && st.boxes === 0 && st.inuse && st.title === "Run a conflict check", "the approved version reads as a document and cannot be typed into");
       ok(st.top < 420 && !st.cards, "the document is the first thing on the page: nothing about delegation, categories or freelancers stands above it (starts " + st.top + "px down)");
-      ok(st.heads.join("|") === "Purpose|Scope|Trigger|Roles|Before you start|Steps|Decision points and escalation|Timing|Quality check|Done when|Related links", "an SOP shows its sections in reading order: " + st.heads.join(", "));
+      ok(st.heads.join("|") === "Purpose|Scope|Trigger|Roles|Before you start|Steps|Decision points and escalation|Timing|Quality check|Done when|Related documents and links", "an SOP shows its sections in reading order: " + st.heads.join(", "));
       await dela(p).locator("#dp-new-draft").click();
       await dela(p).locator(".dp-page:not(.ro)").waitFor();
       // Type where the text stands; it is kept by itself and makes no version
@@ -410,18 +414,23 @@ async function makeMember(bd, side, plan) {
       const step1 = dela(p).getByRole("textbox", { name: "Step 1", exact: true });
       const was1 = await step1.innerText(), was2 = await dela(p).getByRole("textbox", { name: "Step 2", exact: true }).innerText();
       await step1.fill(was1.trim() + " Use the full legal name.");
-      st = await sr(p, `const c = r.querySelector(".dp-step"); return { fields: c.querySelectorAll("input, select").length - c.querySelectorAll("input[type=file]").length, tags: [...c.querySelectorAll(".dp-tag")].map((x) => x.textContent) }`);
-      ok(st.fields === 0 && st.tags.length >= 1, "a step shows its text and small tags, with no boxes open: " + JSON.stringify(st.tags));
+      st = await sr(p, `const c = r.querySelector(".dp-step"); return { fields: c.querySelectorAll("input, select").length - c.querySelectorAll("input[type=file]").length, tags: [...c.querySelectorAll(".dp-tag, .dp-facts-b")].map((x) => x.textContent) }`);
+      // Step 125: the step's facts are folded into one "Step info (N)" toggle
+      ok(st.fields === 0 && st.tags.length >= 1 && st.tags.some((x) => /^. Step info \(\d+\)$/.test(x)), "a step shows its text and its folded \"Step info\", with no boxes open: " + JSON.stringify(st.tags));
       await dela(p).getByRole("button", { name: "Details of step 1" }).click();
       await dela(p).getByLabel("System for step 1").fill("Clio Manage");
       // Step 102: an SOP step says what it hands on, too (check 44)
       await dela(p).getByLabel("Hands on to, step 1").fill("The search results, in the matter notes, for the Attorney");
       await dela(p).getByRole("button", { name: "Done", exact: true }).click();
-      st = await sr(p, `const c = r.querySelector(".dp-step"); return { open: !!c.querySelector(".dp-details"), tags: [...c.querySelectorAll(".dp-tag")].map((x) => x.textContent) }`);
+      st = await sr(p, `const c = r.querySelector(".dp-step"); return { open: !!c.querySelector(".dp-details") }`);
+      // Step 125: the step's facts fold into "Step info (N)"; open it and read them the way the old tags read
+      st.tags = await sr(p, `const c = r.querySelector(".dp-step"), b = c.querySelector(".dp-tags .dp-facts-b"); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); return [...c.querySelectorAll(".dp-tags .dp-facts dt")].map((dt) => (dt.textContent === "Role" || dt.textContent === "System" ? "" : dt.textContent + ": ") + dt.nextElementSibling.textContent)`);
       ok(!st.open && st.tags.includes("Clio Manage"), "Details opens the step's boxes; what was set shows as a tag when it closes: " + JSON.stringify(st.tags));
       ok(st.tags.includes("Handoff: The search results, in the matter notes, for the Attorney"), "Fix step 102: an SOP step's hand-on is typed under Details and shows as a tag: " + JSON.stringify(st.tags));
       // Steps move by button and by dragging
-      await dela(p).getByRole("button", { name: "Move step 1 down" }).click();
+      // (step 119h S: the rare actions of a step sit behind its "..." menu)
+      await dela(p).getByRole("button", { name: "More actions for step 1", exact: true }).click();
+      await dela(p).getByRole("menuitem", { name: "Move down", exact: true }).click();
       ok((await dela(p).getByRole("textbox", { name: "Step 1", exact: true }).innerText()).trim() === was2.trim(), "Move down swaps a step with the next one");
       await sr(p, `const steps = r.querySelectorAll(".dp-step"), h = steps[1].querySelector(".dp-handle"), dt = new DataTransfer();
         h.dispatchEvent(new DragEvent("dragstart", { dataTransfer: dt, bubbles: true }));
@@ -436,9 +445,10 @@ async function makeMember(bd, side, plan) {
       await added.waitFor();
       ok(await sr(p, `return (r.activeElement || {}).getAttribute && r.activeElement.getAttribute("aria-label")`) === "Step " + (nSteps + 1), "a new step is ready to type in");
       await added.fill("Tell the attorney the result.");
-      await dela(p).getByRole("button", { name: "Remove step " + (nSteps + 1) }).click();
-      ok((await dela(p).locator(".dp-step").count()) === nSteps + 1 && (await dela(p).getByRole("button", { name: "Remove step " + (nSteps + 1) }).innerText()) === "Remove?", "removing a step with text asks once");
-      await dela(p).getByRole("button", { name: "Remove step " + (nSteps + 1) }).click();
+      await dela(p).getByRole("button", { name: "More actions for step " + (nSteps + 1), exact: true }).click();
+      await dela(p).getByRole("menuitem", { name: "Delete step", exact: true }).click();
+      ok((await dela(p).locator(".dp-step").count()) === nSteps + 1 && (await dela(p).locator(".dela-modal").getAttribute("aria-label")) === "Delete step " + (nSteps + 1) + "?", "removing a step with text asks once");
+      await dela(p).locator(".dela-modal").getByRole("button", { name: "Delete step", exact: true }).click();
       ok((await dela(p).locator(".dp-step").count()) === nSteps, "the second click removes it");
       // A list: Enter adds a line, Backspace on an empty line removes it
       const l1 = dela(p).getByRole("textbox", { name: "Before you start, line 1", exact: true });
@@ -451,8 +461,8 @@ async function makeMember(bd, side, plan) {
       await l2.fill(""); await l2.press("Backspace");
       ok((await dela(p).getByRole("textbox", { name: "Before you start, line 2", exact: true }).count()) === 0, "Backspace on an empty line removes it");
       // Pasted text comes in as plain words
-      await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger"); el.focus(); const dt = new DataTransfer(); dt.setData("text/plain", " (pasted)"); dt.setData("text/html", "<b onclick=alert(1)>bad</b>"); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));`);
-      ok(await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger"); return el.children.length === 0 && el.textContent.includes("(pasted)") && !el.textContent.includes("bad")`), "what is pasted comes in as plain text, never as markup");
+      await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger 1"); el.focus(); const dt = new DataTransfer(); dt.setData("text/plain", " (pasted)"); dt.setData("text/html", "<b onclick=alert(1)>bad</b>"); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));`);
+      ok(await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger 1"); return el.children.length === 0 && el.textContent.includes("(pasted)") && !el.textContent.includes("bad")`), "what is pasted comes in as plain text, never as markup");
       // ---------- Step 80b: bold, italic, bullets and links (Stacey 2026-11-24) ----------
       const DW = "Done when";
       const pick = (word) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === a[0]); el.focus(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf(a[1]); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + a[1].length); const s = window.getSelection(); s.removeAllRanges(); s.addRange(g); return true; } } return false;`, [DW, word]);
@@ -483,12 +493,12 @@ async function makeMember(bd, side, plan) {
       await saved(p);
       const keptDw = (await sql("select body->>'done_when' x from playbook_working where playbook_id = '" + before.id + "'"))[0].x;
       ok(keptDw === "Record the **result** in [Clio](https://clio.example/search), 2 \\* 3 times, as a *rule*.\n- first\n- second (pasted)", "what is kept is plain text with marks, nothing else: " + JSON.stringify(keptDw));
-      ok((await dela(p).getByRole("textbox", { name: "Title", exact: true }).evaluate((el) => el.contentEditable)) === "plaintext-only" && (await sr(p, `const t = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger"); return !t.classList.contains("rich")`)), "a title and a one-line fact take no formatting");
+      ok((await dela(p).getByRole("textbox", { name: "Title", exact: true }).evaluate((el) => el.contentEditable)) === "plaintext-only" && (await sr(p, `const t = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger 1"); return !t.classList.contains("rich")`)), "a title and a one-line fact take no formatting");
       // Step 87 (check 32, 2026-11-24: "The linked word had disappeared during list entry"): a link on the LAST word, then Enter and list lines typed at the end
-      const tm = (js) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Timing"); ` + js);
-      await dela(p).getByRole("textbox", { name: "Timing", exact: true }).fill("Within one day, see linked");
-      await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Timing"); el.focus(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf("linked"); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 6); const s = window.getSelection(); s.removeAllRanges(); s.addRange(g); } }`);
-      const place = await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Timing"), hd = el.closest(".dp-sec").querySelector("h2").getBoundingClientRect(), br = r.querySelector("#dp-fmt").getBoundingClientRect(); const hw = document.createRange(); hw.selectNodeContents(el.closest(".dp-sec").querySelector("h2")); const words = hw.getBoundingClientRect(); return { clear: br.left >= words.right || br.bottom <= words.top || br.top >= words.bottom, l: Math.round(br.left), wr: Math.round(words.right) }`);
+      const tm = (js) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"); ` + js);
+      await dela(p).getByRole("textbox", { name: "Do this, time rule 1", exact: true }).fill("Within one day, see linked");
+      await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"); el.focus(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf("linked"); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 6); const s = window.getSelection(); s.removeAllRanges(); s.addRange(g); } }`);
+      const place = await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"), hd = el.closest(".dp-sec").querySelector("h2").getBoundingClientRect(), br = r.querySelector("#dp-fmt").getBoundingClientRect(); const hw = document.createRange(); hw.selectNodeContents(el.closest(".dp-sec").querySelector("h2")); const words = hw.getBoundingClientRect(); return { clear: br.left >= words.right || br.bottom <= words.top || br.top >= words.bottom, l: Math.round(br.left), wr: Math.round(words.right) }`);
       ok(place.clear, "step 87: the bar does not cover the words of the section heading above the text: " + JSON.stringify(place));
       await bar.getByRole("button", { name: "Link the chosen words" }).click();
       await bar.getByLabel("Link address").fill("https://www.lawfecta.example");
@@ -526,10 +536,10 @@ async function makeMember(bd, side, plan) {
       s = await openDoc(); p = s.page;
       {
         const bar88 = dela(p).locator("#dp-fmt");
-        const tm = (js) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Timing"); ` + js);
-        const pickT = (word) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Timing"); el.focus(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf(a[0]); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + a[0].length); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(g); return true; } } return false;`, [word]);
-        await dela(p).getByRole("textbox", { name: "Timing", exact: true }).fill("Court hours");
-        ok((await bar88.getByRole("button").allInnerTexts()).join("|") === "B|I|U|• List|1. List|Link|Unlink|||||Clear|Undo|Redo|Table|Video" && (await bar88.locator("select.dp-fmt-sel option").allInnerTexts()).join("|") === "Text|Heading|Small heading", "with the wider tools on, the bar has a style list, underline, a numbered list, four alignments, Clear, Undo and Redo: " + (await bar88.getByRole("button").allInnerTexts()).join("|"));
+        const tm = (js) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"); ` + js);
+        const pickT = (word) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"); el.focus(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf(a[0]); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + a[0].length); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(g); return true; } } return false;`, [word]);
+        await dela(p).getByRole("textbox", { name: "Do this, time rule 1", exact: true }).fill("Court hours");
+        ok((await bar88.getByRole("button").allInnerTexts()).join("|") === "B|I|U|Highlight|• List|1. List|Link|Unlink|||||Clear|Undo|Redo|Table|Video" && (await bar88.locator("select.dp-fmt-sel option").allInnerTexts()).join("|") === "Text|Heading|Small heading", "with the wider tools on, the bar has a style list, underline, a numbered list, four alignments, Clear, Undo and Redo: " + (await bar88.getByRole("button").allInnerTexts()).join("|"));
         await bar88.locator("select.dp-fmt-sel").selectOption("h3");
         ok(await tm(`return !!el.querySelector("h3") && el.querySelector("h3").textContent === "Court hours"`), "\"Heading\" in the style list makes the line a heading where it stands");
         await tm(`el.focus(); const g = document.createRange(); g.selectNodeContents(el); g.collapse(false); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(g);`);
@@ -610,30 +620,33 @@ async function makeMember(bd, side, plan) {
         await saved(p);
         ok(/^Saved .*, not a version yet$/.test(await dela(p).locator("#dp-status").innerText()), "beside the version, \"Saved\" says the typing is not a version yet: " + await dela(p).locator("#dp-status").innerText());
         // Put Timing back to plain words, so the rest of the run reads as before
-        await dela(p).getByRole("textbox", { name: "Timing", exact: true }).fill("Within 1 business day of the request.");
+        await dela(p).getByRole("textbox", { name: "Do this, time rule 1", exact: true }).fill("Within 1 business day of the request.");
         await dela(p).getByRole("textbox", { name: "Title", exact: true }).click();
         await saved(p);
       }
       // ---------- Step 80c: decision points and related links are lines on the page, typed in place ----------
-      st = await sr(p, `const pg = r.querySelector(".dp-page"); return { boxes: pg.querySelectorAll("#dp-rows-decisions input[type=text], #dp-rows-related_links input, #dp-rows-decisions textarea").length, rows: pg.querySelectorAll("#dp-rows-decisions .dp-row").length, links: !!pg.querySelector("#dp-rows-related_links") }`);
+      st = await sr(p, `const pg = r.querySelector(".dp-page"); return { boxes: pg.querySelectorAll("#dp-rows-decisions input[type=text], #dp-related input, #dp-rows-decisions textarea").length, rows: pg.querySelectorAll("#dp-rows-decisions .dp-dec").length, links: !!pg.querySelector("#dp-related") }`);
       ok(st.boxes === 0 && st.links, "decision points and related links are no longer boxes inside the page");
       const nD = st.rows + 1;
       await dela(p).locator("#dp-rows-decisions .dp-row-add").click();
-      ok(await sr(p, `const el = r.activeElement; return !!el && el.getAttribute("aria-label") === "If, decision point " + a[0]`, [nD]), "\"+ Add a decision point\" adds a line and puts the cursor in it");
+      ok(await sr(p, `const el = r.activeElement; return !!el && el.getAttribute("aria-label") === "If, decision " + a[0]`, [nD]), "\"+ Add a decision\" adds a card and puts the cursor in it");
       await p.keyboard.type("the fee is unusual");
-      await dela(p).getByRole("textbox", { name: "Then, decision point " + nD, exact: true }).fill("Stop and ask the attorney.");
-      await dela(p).getByLabel("Attorney decides, decision point " + nD).check();
+      await dela(p).getByRole("textbox", { name: "Then, decision " + nD, exact: true }).fill("Stop and ask the attorney.");
+      await dela(p).getByLabel("The attorney decides this, decision " + nD).check();
       await saved(p);
       let kept80c = (await sql("select body->'decisions' x from playbook_working where playbook_id = '" + before.id + "'"))[0].x;
       ok(kept80c.length === nD && kept80c[nD - 1].if === "the fee is unusual" && kept80c[nD - 1].then === "Stop and ask the attorney." && kept80c[nD - 1].attorney_decides === true, "what is typed into a decision point is kept: " + JSON.stringify(kept80c[nD - 1]));
-      await dela(p).getByRole("button", { name: "Remove decision point " + nD, exact: true }).click();
+      // (step 119h V: a decision is deleted from its "..." menu, after a question)
+      await dela(p).getByRole("button", { name: "More actions for decision " + nD, exact: true }).click();
+      await dela(p).getByRole("menuitem", { name: "Delete decision", exact: true }).click();
+      await dela(p).locator(".dela-modal").getByRole("button", { name: "Delete decision", exact: true }).click();
       await saved(p);
       kept80c = (await sql("select body->'decisions' x from playbook_working where playbook_id = '" + before.id + "'"))[0].x;
-      ok(kept80c.length === nD - 1, "the small X removes a decision point");
-      // The court rule under Timing shows its boxes only when asked for
-      ok((await dela(p).locator("#dp-rule-open").count()) === 1 && (await dela(p).locator('.dp-page input[aria-label="Rule or statute"]').count()) === 0, "with no court rule set, Timing shows one button and no boxes");
-      await dela(p).locator("#dp-rule-open").click();
-      ok((await dela(p).locator('.dp-page input[aria-label="Rule or statute"]').count()) === 1, "the button opens the court rule's boxes");
+      ok(kept80c.length === nD - 1, "\"Delete decision\" removes a decision point");
+      // Step 119h (W): the rule or statute of a time rule is folded under "Where this comes from" until asked for
+      ok((await dela(p).locator(".tr-card .tr-from").first().evaluate((x) => x.open)) === false && (await dela(p).locator('.dp-page input[aria-label="Rule or statute, time rule 1"]').isVisible()) === false, "with no rule or statute set, a time rule shows \"Where this comes from\" folded");
+      await dela(p).locator(".tr-card .tr-from summary").first().click();
+      ok((await dela(p).locator('.dp-page input[aria-label="Rule or statute, time rule 1"]').isVisible()) === true, "a click opens the rule's name and link");
       // "View" on a version reads as the document reads
       await dela(p).getByRole("tab", { name: "Versions" }).click();
       await dela(p).getByRole("button", { name: "View", exact: true }).first().click();
@@ -671,7 +684,7 @@ async function makeMember(bd, side, plan) {
       await dela(s.page).getByText("Client trust account rules").first().click();
       await dela(s.page).locator(".dp-page").waitFor({ timeout: 20000 });
       st = await sr(s.page, `return { heads: [...r.querySelectorAll(".dp-page h2.dp-h")].map((x) => x.textContent), img: /Add image/.test(r.querySelector(".dp-page").textContent) }`);
-      ok(st.heads.join("|") === "Purpose|Scope|The rules|Exceptions and who approves them|Related links" && !st.img, "a Policy shows its sections and takes no images");
+      ok(st.heads.join("|") === "Purpose|Scope|The rules|Exceptions and who approves them|Related documents and links" && !st.img, "a Policy shows its sections and takes no images");
       await s.ctx.close();
       // ---------- Step 80c: a playbook still in the older format is moved with one button ----------
       await sql(`with pb as (insert into playbooks (org_id, title, status, current_version, completeness, request_id, created_by)

@@ -86,7 +86,7 @@ const DEF_ATT = ["attention", "delegating", "projects", "talent", "spend", "ask"
     ok(t.includes("Your work, your priorities.") && t.includes("Customize dashboard"), "attorney: the heading, the welcome line and the Customize button: " + t.slice(0, 300).replace(/\n/g, " | "));
     let home = await onHome(p);
     ok(JSON.stringify(home) === JSON.stringify(DEF_ATT), "attorney: the six default widgets of the role, in order: " + home.join(", "));
-    ok(t.includes("Needs your attention") && t.includes("Things to consider delegating") && t.includes("My projects and milestones") && t.includes("Proposals and talent matches") && t.includes("Delegation spend and results") && t.includes("Ask DELA"), "attorney: each widget has its name");
+    ok(t.includes("Needs your attention") && t.includes("Things to consider delegating") && t.includes("My projects and milestones") && t.includes("Proposals and talent matches") && t.includes("Delegation spend and results") && t.includes("Ask Dela AI"), "attorney: each widget has its name");
     ok(!t.includes("Account status"), "Account status is not on Home");
     // Michelle's sign-up test (2026-12-04): the Inbox button stands out from the top bar, in light and dark appearance
     const inboxLook = await inShadow(p, (root) => { const b = root.querySelector(".top button[aria-label='Inbox']"); if (!b) return null; const c = getComputedStyle(b); return { bg: c.backgroundColor, border: c.borderTopColor, top: getComputedStyle(b.closest(".top")).backgroundColor }; });
@@ -110,7 +110,7 @@ const DEF_ATT = ["attention", "delegating", "projects", "talent", "spend", "ask"
     ok(stack.length > 0 && stack.every((s) => s.sameCol && s.gap >= 16 && s.gap <= 24), "each card starts right under the card above it in its own column: " + JSON.stringify(stack));
     ok(await inShadow(p, (root) => root.querySelectorAll(".usage-meter").length === 0), "no second usage line under the cards");
     ok(await inShadow(p, (root) => [...root.querySelectorAll(".home-dash .linkish")].every((b) => b.getBoundingClientRect().height >= 24)), "every link on Home is at least 24 pixels tall");
-    ok(await inShadow(p, (root) => { const q = root.querySelector("#home-ask-q"); return !q || (!!root.querySelector("label[for=home-ask-q]") && !q.getAttribute("aria-label")); }), "the Ask DELA box has a label that stays visible");
+    ok(await inShadow(p, (root) => { const q = root.querySelector("#home-ask-q"); return !q || (!!root.querySelector("label[for=home-ask-q]") && !q.getAttribute("aria-label")); }), "the Ask Dela AI box has a label that stays visible");
     const heights = await inShadow(p, (root) => [...root.querySelectorAll("#home-grid [data-widget]")].map((x) => Math.round(x.getBoundingClientRect().height)));
     ok(new Set(heights).size > 1, "cards keep their own height, none is stretched to its neighbor: " + heights.join(", "));
     ok(await inShadow(p, (root) => root.querySelectorAll(".hero").length === 0), "the old banner is not on this Home");
@@ -148,7 +148,7 @@ const DEF_ATT = ["attention", "delegating", "projects", "talent", "spend", "ask"
     ok(await inShadow(p, (root) => { const b = root.querySelector("[data-widget=attention] button.hrow"); return (b.getAttribute("aria-describedby") || "").split(" ").filter(Boolean).every((i) => !!root.getElementById(i)) && !!b.getAttribute("aria-describedby"); }), "the detail line is read after the name");
     const proj = await inShadow(p, (root) => [...root.querySelectorAll("[data-widget=projects] button.hrow")].map((r) => r.innerText.replace(/\s+/g, " ")));
     ok(proj.length === 3 && /was due .*2020/.test(proj[0]) && proj[0].includes("Overdue") && !proj[1].includes("Overdue") && !proj[2].includes("Overdue") && / due .*2099/.test(proj[2]), "one rule for late work: past its date and not accepted is Overdue with Was due; delivered work and later dates are not: " + proj.join(" | "));
-    ok(/3\s*Proposals to review/.test(t) && !t.includes("New proposals"), "the proposals count is the one Ask DELA uses, named Proposals to review");
+    ok(/3\s*Proposals to review/.test(t) && !t.includes("New proposals"), "the proposals count is the one Ask Dela AI uses, named Proposals to review");
     await p.screenshot({ path: path.join(SHOTS, "home-late-work.png"), fullPage: true });
     await p.unroute("**/api/**", fakeHome);
     await p.reload();
@@ -246,11 +246,11 @@ const DEF_ATT = ["attention", "delegating", "projects", "talent", "spend", "ask"
     const saved = (await sql(`select widgets from home_layouts where person_id = ${person(ATT)} and side = 'attorney'`))[0].widgets;
     ok(JSON.stringify(saved) === JSON.stringify(mine), "the saved layout is the panel's order: " + JSON.stringify(saved));
     await p.reload();
-    t = await waitFor(p, "DELA actions reset on");
+    t = await waitFor(p, "Dela AI actions reset on");
     home = await onHome(p);
     ok(home[0] === "usage" && !home.includes("spend"), "after a reload Home keeps the member's order: " + home.join(", "));
     const ring = await inShadow(p, (root) => { const r = root.querySelector("#home-grid [data-widget=usage] .usage-ring"); return r ? { said: r.getAttribute("aria-label"), mid: r.querySelector(".usage-mid").innerText.replace(/\s+/g, " "), bars: root.querySelectorAll("#home-grid [data-widget=usage] .bar").length } : null; });
-    ok(ring && /^\d[\d,]* of [\d,]+ DELA actions used this month, \d+ percent$/.test(ring.said) && /^\d[\d,]* \/ [\d,]+$/.test(ring.mid) && ring.bars >= 1, "Monthly usage: a ring with exact numbers, in words too: " + JSON.stringify(ring));
+    ok(ring && /^\d[\d,]* of [\d,]+ Dela AI actions used this month, \d+ percent$/.test(ring.said) && /^\d[\d,]* \/ [\d,]+$/.test(ring.mid) && ring.bars >= 1, "Monthly usage: a ring with exact numbers, in words too: " + JSON.stringify(ring));
     const bell2 = await inShadow(p, (root) => root.querySelector(".bell.icon").getAttribute("aria-label"));
     ok(bell2 === bell, "changing Home changes nothing on the bell: " + bell2);
     ok((await sql(`select count(*)::int n from audit_log where action = 'home_layout_saved' and object_id = ${person(ATT)}::text`))[0].n === 1, "one audit line for the save");
@@ -346,7 +346,7 @@ const DEF_ATT = ["attention", "delegating", "projects", "talent", "spend", "ask"
     ok(t.includes("Paid by clients") && t.includes("Paid out to agency") && !/\bprofit\b(?! *:)/i.test(t.replace("Neither amount is profit", "")), "revenue: the two amounts apart, and neither is called profit");
     ok(t.includes("Recommended agency gigs") && t.includes("Proposals and sales pipeline") && t.includes("Active client projects") && t.includes("Needs team attention") && t.includes("No team actions pending."), "My agency: each widget has its name and an honest empty state");
     ok(t.includes("Hours not set") && !/\d+% *(used|utilization|capacity)/i.test(t), "team: with no hours entered the card says so and shows no percentage");
-    ok(await inShadow(p, (root) => root.querySelectorAll("[data-widget=team] .hw-team button").length === 0) && t.includes("Each of them gets a notification in DELA and an email"), "team: no button in each row; one request for everyone, and it says what is sent");
+    ok(await inShadow(p, (root) => root.querySelectorAll("[data-widget=team] .hw-team button").length === 0) && t.includes("Each of them gets a notification in Dela AI and an email"), "team: no button in each row; one request for everyone, and it says what is sent");
     await dela(p).getByRole("button", { name: "Ask everyone without hours to set them" }).click();
     await waitFor(p, "1 team member was asked to set their weekly hours.");
     ok((await sql(`select count(*)::int n from notifications where person_id = ${person(MEM)} and title like '%asks for your weekly hours'`))[0].n >= 1 && (await text(p)).includes("Everyone without hours was asked today"), "team: the one request sends the member a notice and then reads as asked today");

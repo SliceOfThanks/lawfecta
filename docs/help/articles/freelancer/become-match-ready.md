@@ -7,7 +7,7 @@ kind: article
 switch: profiles
 screen: profile
 sort: 2
-summary: Match-ready means attorneys can find you in Talent and DELA can match you to gigs. It needs a complete profile, a passed LinkedIn check and current availability.
+summary: Match-ready means attorneys can find you in Talent and Dela AI can match you to gigs. It needs a complete profile, a passed LinkedIn check and current availability.
 ---
 ## What this guide covers
 The three parts of match-ready, where to see what is missing, and how to stay match-ready.
@@ -29,7 +29,7 @@ Only match-ready freelancers appear in Talent and in gig matches. It is the door
 The card says **Attorneys can see you in Talent now.**
 
 ## Use it to full capacity
-- Confirm your availability every {num:profile.availability_reconfirm_days} days to stay in matches. DELA reminds you before it runs out.
+- Confirm your availability every {num:profile.availability_reconfirm_days} days to stay in matches. Dela AI reminds you before it runs out.
 - Keep your services and tools current; matching uses them.
 
 ## Rules and common mistakes
