@@ -264,6 +264,43 @@ Deno.test("refresh: a new token each time; the old refresh token stops working",
   access = t.access_token; refresh = t.refresh_token;
 });
 
+// Step 135 (AI review issue 121): the connector had no test with the document standard on, which is how the site runs.
+// With the lock on as well, what an AI app saves, what Dela AI drafts for it and a change it suggests are all in the
+// current format, and nothing is refused as "older_format".
+Deno.test("step 135: with the document standard and the lock on, the connector saves, drafts and suggests in the current format", async () => {
+  const keys = ["document_standard", "current_format_lock"];
+  const was: Record<string, string> = {};
+  for (const k of keys) was[k] = (await pool.query("select state from feature_switches where key = $1", [k])).rows[0].state;
+  await pool.query("update feature_switches set state = 'everyone' where key = any($1)", [keys]);
+  try {
+    const row = async (id: string) => (await pool.query("select p.doc_type, p.source, p.source_ref, p.current_version v, pv.body->>'schema' s, pv.body->>'type' t, jsonb_array_length(pv.body->'steps') steps from playbooks p join playbook_versions pv on pv.playbook_id = p.id and pv.version = p.current_version where p.id = $1", [id])).rows[0];
+    const draft = { title: "Close a matter s135", outcome: "The file is closed", steps: [{ text: "Send the closing letter" }, { text: "Archive the file", tool: "Clio" }] };
+    const saved = await tool(access, "save_playbook_draft", draft);
+    assertEquals(saved.isError, false, saved.content[0].text);
+    const id = saved.structuredContent.result.id;
+    assertEquals(await row(id), { doc_type: "sop", source: "manual", source_ref: "connector", v: 1, s: "2", t: "sop", steps: 2 });
+    // The same draft twice makes one document
+    const twice = await tool(access, "save_playbook_draft", draft);
+    assertEquals([twice.isError, twice.structuredContent.result.id], [false, id]);
+    // Dela AI drafts one for the app
+    const dela = await tool(access, "draft_playbook_with_dela", { description: "How we close a matter after the final payment, s135" });
+    assertEquals(dela.isError, false, dela.content[0].text);
+    const made = await row(dela.structuredContent.result.id);
+    assertEquals([made.doc_type, made.source, made.source_ref, made.s, made.t], ["sop", "ai", "connector", "2", "sop"]);
+    // A change the app suggests waits for a person; accepting it on the website saves a new version in the current format
+    const sug = await tool(access, "suggest_playbook_change", { playbook_id: id, note: "Add the survey", ...draft, steps: [...draft.steps, { text: "Send the client survey" }] });
+    assertEquals(sug.isError, false, sug.content[0].text);
+    assertEquals((await row(id)).v, 1, "nothing changes until someone accepts it");
+    const yes = await call("POST", "/playbooks/decide", att.token, { suggestion_id: sug.structuredContent.result.suggestion_id, accept: true });
+    assert(yes.body.ok, JSON.stringify(yes.body));
+    const after = await row(id);
+    assertEquals([after.v, after.s, after.t, after.steps], [2, "2", "sop", 3]);
+    assertEquals((await pool.query("select count(*)::int n from playbook_versions pv join playbooks p on p.id = pv.playbook_id where p.id = any($1) and coalesce(pv.body->>'schema', '') <> '2'", [[id, dela.structuredContent.result.id]])).rows[0].n, 0, "no version of either document is in the older format");
+  } finally {
+    for (const k of keys) await pool.query("update feature_switches set state = $1 where key = $2", [was[k], k]);
+  }
+});
+
 Deno.test("switch off, plan not included, the pause and an account hold", async () => {
   await pool.query("update feature_switches set state = 'off' where key = 'mcp_connector'");
   let r = await mcp(access, "tools/list");
