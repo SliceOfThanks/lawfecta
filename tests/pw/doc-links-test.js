@@ -79,7 +79,8 @@ const BODY = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: 
 (async () => {
   const browser = await chromium.launch();
   let s, p;
-  const keys = "('document_standard', 'playbook_library', 'document_editor_v2', 'editor_workspace')";
+  // Step 135: the lock (current_format_lock) is on too, as on the site, so every save in this test passes it
+  const keys = "('document_standard', 'playbook_library', 'document_editor_v2', 'editor_workspace', 'current_format_lock')";
   // The saved-documents limit of Attorney Free, set the way the admin area sets it
   let planLimit;
   const setLimit = async (n) => {

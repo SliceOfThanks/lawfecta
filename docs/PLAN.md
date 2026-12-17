@@ -4,10 +4,12 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-17): step 135, a new document is always saved in the current format (built and tested; waits for Stacey's go)
 - Built on claude/determined-hypatia-4hrqzo (brief docs/briefs/step-135-current-format-only.md), on top of the live version 5937555b: the picker's `Create "..." as a new draft` saves the current format (part 1), and the database refuses a new document or version in the older format (part 3, migration 0680). No page file changed.
-- Before release: Stacey's go, then merge what is live, GitHub Tests, the AI review workflow, migration 0680, deploy api, record the version.
+- The lock has its own switch, current_format_lock, created off (it shows under "Other" in the admin "Switches" tab). The AI review of this step (GitHub issue 119) asked for a safe way back; its two "Must fix" items are done and the rest is listed at the end of the brief.
+- Before release: Stacey's go, then merge what is live, GitHub Tests, migration 0680 (lock off, nothing changes), deploy api, turn current_format_lock to "Everyone", record the version. Going back to a version from before step 135: turn current_format_lock off first.
 - Testing: docs/tests/step-135-current-format-chatgpt-prompt.md as the test attorney (it makes one test draft and deletes it).
 - Release order with step 134 (one process document): step 135 first, because it is small and touches the server and the database only. Step 134 then merges the live version.
-- Needs real use: PILOT_CHECKS 135-1 and 135-2.
+- Needs real use: PILOT_CHECKS 135-1 to 135-4.
+- Outside this step, for Stacey to decide (suggested tasks were left in the chat): the read-only database hook lets a select on the sign-in and storage tables run without asking her (AI review issue 119), and the document picker sends the typed search words in the web address.
 - Later (docs/ROADMAP.md, "2027 evaluation: one document screen"): the "Approved version" page in the new screen, one door for creating a document, removing the older screens, a check on every build, the squeezed step words.
 - Waiting on Stacey: her words to delete the 8 old test documents, and the suggested task about the picker's search words in the web address.
 ## Newest (2026-12-15): step 126e, the swimlane chart after Stacey's third check (built; releases after the Header chat and the Promotions help fix)

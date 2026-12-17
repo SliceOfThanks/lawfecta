@@ -2146,6 +2146,9 @@ async function pbCreate(ctx: Ctx) {
   const hasFiles = Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length > 0;
   // Step 109b (library_sources on): the area the member chose and the source files of that area. Off: read as before.
   const on = await sourcesOn(ctx, s.person_id);
+  // Step 135: read once, before Dela AI runs. A failed read stops the request here, so nothing is spent on a draft
+  // that could then be saved the wrong way.
+  const std = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id }) === true;
   const hasSources = on && Array.isArray(ctx.body.source_ids) && ctx.body.source_ids.length > 0;
   let src: Sources = { on, area: null, ids: [], skipped: [], text: "" };
   if (on) {
@@ -2186,7 +2189,7 @@ async function pbCreate(ctx: Ctx) {
   // Step 135 (Stacey 2026-12-17): with the document standard on, this route writes the current format too. The link
   // picker's 'Create "..." as a new draft' comes here, and its draft was saved in the older format and opened on the
   // older page. Migration 0680 refuses an older-format save as well, so the move happens here, before anything is saved.
-  if (await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id }).catch(() => false) === true) {
+  if (std) {
     const firm = await docFirm(ctx, s);
     const doc = codeFix(codeFix(fromLegacy(body, "sop"), "judgment", firm.people), "attorney_a", firm.people);
     const rd = await docCreate(ctx, s, org, requestId, doc, source, drafted ? "First draft by Dela AI" : "", firm);
@@ -2290,8 +2293,9 @@ async function pbFill(ctx: Ctx) {
     const next = aiEdited(before, rd.body, firm.people, []);
     return json(ctx, await docSave(ctx, s, id, cur.playbook.version, next, before, "Dela AI filled in your answers", "ai_filled", firm));
   }
-  // Step 135: with the document standard on, an older-format save is refused (migration 0680). Stop before Dela AI runs, so no action is used for a save that cannot happen.
-  if (await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id }).catch(() => false) === true) return json(ctx, { ok: false, reason: "older_format" });
+  // Step 135: when the lock of migration 0680 would refuse this save, stop before Dela AI runs, so no action is used
+  // for a save that cannot happen. The database answers, so this line and the lock can never disagree.
+  if (await rpc<boolean>(ctx, "dela_doc_older_refused", { p_person: s.person_id, p_body: {} }) === true) return json(ctx, { ok: false, reason: "older_format" });
   const ai = await runAi(ctx, s, `pbfill:${id}:${cur.playbook.version}`, FILL_SYSTEM,
     [{ role: "user", content: "The playbook now:\n" + playbookText(normalize(cur.body)) + "\n\nThe attorney's answers:\n" + answers }], await pbCredits(ctx));
   if (!ai.ok) return json(ctx, ai);
