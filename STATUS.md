@@ -14,6 +14,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Switch linkedin_connect, off. Settings verify.linkedin_connect_minutes (15) and verify.linkedin_connect_tries_per_day (5). Secrets LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET: Stacey 2026-12-17 says both are in Supabase and the LinkedIn app is named "Lawfecta Dela" (cannot be read from here; without them the button answers "not ready yet").
 - Tests: supabase/tests/linkedin_connect_test.sql, supabase/functions/api/linkedin_connect_test.ts, tests/pw/linkedin-connect-test.js (LinkedIn is a stand-in in all three; the browser test also runs with the "Profile sections" menu on). The real sign-in with LinkedIn has not been seen: PILOT_CHECKS 140-1 to 140-3.
 - Not covered on purpose: the last screen of "Get started" still sends the address to the Team by hand; the member can press "Connect LinkedIn" on the Profile page afterwards. Members already verified do nothing.
+- GitHub Tests on the merge commit 1c777fd (run 49978585351) stopped at the first step: that push carried the 558 commits of the live code into this branch, and the rule fixed-stays-fixed named six of those older commits (13df0f5, 808371f, 291b0ef, d403576, 25794e6, 951bed9), all released before this step. None is from this step. The run on the next commit checks only this step's work.
 - Release order (Stacey 2026-12-17, "do not collide"): other chats were releasing that day. Read the live commit just before releasing and merge it first if it moved.
 
 
