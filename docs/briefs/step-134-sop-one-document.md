@@ -229,3 +229,18 @@ Check the results:
 - The older help articles that name the tabs "AI review" and "Checklist" are revised when the switch goes to everyone, not before, so members never read about a screen they do not have. Until then the new article "How an SOP page is laid out" is shown only to people who have the switch.
 - Waits for step 131 (its own chat): "Always use this checklist" in the "Linked checklist" box, the chat suggesting several SOPs in one Playbook, and the word "Playbook" for the container.
 
+
+## Independent review of release 1 (GitHub issue 118, 2026-12-17)
+Fixed, each with a test (supabase/functions/api/sop_one_test.ts, tests/pw/sop-one-test.js):
+- A gig made from only some of the steps carried the timing even when "Share with the freelancer" was not ticked on "Timing". It now leaves it out.
+- Dela AI could repeat a private box (a KPI, a quality check, a scope line, a time rule) in the gig text it wrote. The draft is now checked against the boxes that are not shared; when it repeats one, Dela AI's text is dropped and the plain draft from the SOP is used.
+- The freelancer's copy of an SOP now follows the ticks in every place it is made, not only on the gig page.
+- The price of "Write it with Dela AI" and the KPI limit come from settings only. A missing setting stops the button with a plain message; it never falls back to a number in code.
+- Words typed in a box while Dela AI is writing are kept. Dela AI's answer is not put over them.
+- On a team where one person has the new page and another does not, a save by the second person no longer changes the chart or the ticks.
+- A save now cleans a KPI's target and baseline of sensitive data the same way it cleans every other box.
+Kept as built, with the reason:
+- "Scope" starts shared. The freelancer's Word file already carried it before this step, so nothing new is shown.
+- At most 8 quality checks and 3 KPIs from "Write it with Dela AI": these shape Dela AI's answer and are not business numbers. The member can add more by hand up to the settings limit.
+- Not tested with a member's own AI key: the box uses the same route to Dela AI as "Improve this section", which has that test.
+For the release notes: going back to an older version after members used the new page is safe for data, but the older page does not know the ticks or an SOP's chart, and a save from it drops both for that SOP.

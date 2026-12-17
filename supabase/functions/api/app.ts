@@ -3794,7 +3794,16 @@ async function swimOnSave(ctx: Ctx, s: Session, raw: unknown, before: DocBody | 
   const rtype = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>).type : null;
   // Step 134: an SOP saved by someone the new SOP page reaches carries which boxes the freelancer is shown. A save
   // that names none gets the usual ones, so the freelancer's copy follows the ticks the page shows from this save on.
-  if (rtype === "sop" && !(raw as Record<string, unknown>).box_share && await sopOne(ctx, s.person_id)) raw = { ...(raw as Record<string, unknown>), box_share: { ...(before?.box_share ?? BOX_SHARE_DEFAULT) } };
+  if (rtype === "sop") {
+    const r0 = raw as Record<string, unknown>;
+    if (await sopOne(ctx, s.person_id)) { if (!r0.box_share) raw = { ...r0, box_share: { ...(before?.box_share ?? BOX_SHARE_DEFAULT) } }; }
+    else {
+      // Fix (AI review 118): someone on the older page, in a firm where a colleague has the new one, saves the same
+      // SOP. The firm's ticks stay exactly as they were, whatever that page sent.
+      const { box_share: _b, ...noTicks } = r0;
+      raw = before?.type === "sop" && before.box_share ? { ...noTicks, box_share: { ...before.box_share } } : noTicks;
+    }
+  }
   // Step 134: an SOP holds a chart too. Every other type never does.
   if (rtype !== "workflow" && rtype !== "sop") return { raw };
   const { swimlane: _sent, ...rest } = raw as Record<string, unknown>;
@@ -3904,8 +3913,11 @@ async function docBoxWrite(ctx: Ctx) {
     ...(box !== "scope" && d.scope ? ["Scope: " + one(d.scope)] : [])].join("\n");
   const warn = await sensitive(ctx, s, prompt, "ai");
   if (warn) return json(ctx, warn);
-  const credits = Number(await setting(ctx, "ai.credits.improve_section", "1")) || 1;
-  const kpiMax = Number(await setting(ctx, "documents.kpi_max", "5")) || 5;
+  // Fix (AI review 118): the price and the KPI limit are the settings, with no number from the code. 0 is a real
+  // price (free). A missing or broken setting stops the request, so nobody is charged a price the screen did not name.
+  const whole = async (key: string) => { const v = Number(await setting(ctx, key, "")); return Number.isInteger(v) && v >= 0 && String(await setting(ctx, key, "")).trim() !== "" ? v : null; };
+  const credits = await whole("ai.credits.improve_section"), kpiMax = await whole("documents.kpi_max");
+  if (credits === null || kpiMax === null || kpiMax < 1) return json(ctx, { ok: false, reason: "setting_missing" });
   const idem = `boxwrite:${id}:${cur.playbook.version}:${box}:` + (await sha256Hex(prompt + ":" + str(ctx.body.request_id, 80))).slice(0, 32);
   const ai = await runAi(ctx, s, idem, BOX_WRITE_SYSTEM, [{ role: "user", content: prompt }], credits, true, (t) => readBoxAnswer(box, readJson(t), d.roles, kpiMax) !== null);
   if (!ai.ok) return json(ctx, ai);
@@ -6060,6 +6072,7 @@ async function gigDraft(ctx: Ctx) {
   // Plan section P: what came from the document's "Delegate" tab. The steps the attorney keeps for the attorney are
   // never handed over on that path; the milestones are suggested from the chosen steps; a part is described as a part.
   let dropped: number[] = [], ideas: GigMilestoneIdea[] = [], roleCats: string[] = [], partNote = "", boxNote = "";
+  let privateWords: string[] = [];
   if (isDoc(raw)) {
     const db = await docUpgradeImages(ctx, normalizeDoc(raw), cur.playbook.org_id);
     // Step 56: the attorney may hand over only some of the steps. By each step's own id (ids win), or by number.
@@ -6088,13 +6101,15 @@ async function gigDraft(ctx: Ctx) {
     body = gigLegacy(db, part);
     // Step 134: the boxes of an SOP saved from the new page. Dela AI reads each filled box to shape the task and the
     // milestones; a box that is not shared with the freelancer is never copied into the gig, only read.
-    if (db.type === "sop" && db.box_share) boxNote = gigBoxNote(db, part);
+    if (db.type === "sop" && db.box_share) { boxNote = gigBoxNote(db, part); privateWords = gigBoxPrivate(db, part); }
     if (db.type === "sop" && db.box_share && !boxShared(db, "timing")) body = normalize({ ...body, deadlines: "" });
     if (db.type === "sop" && db.box_share && !boxShared(db, "quality_check")) body = normalize({ ...body, checks: [] });
     // A part is described as a part: what "done" means for these steps, and only the time rules that reach them
     if (!part.whole) {
       const lastIdea = ideas.at(-1), word = db.type === "workflow" ? "stages" : "steps";
-      body = normalize({ ...body, deadlines: gigTimingFor(db, part.nos), ...(lastIdea && part.nos.at(-1)! < part.of ? { outcome: lastIdea.done, deliverables: lastIdea.done } : {}) });
+      // Fix (AI review 118): a "Timing" box the firm does not share stays out of a gig for some of the steps too
+      const timingOut = db.type === "sop" && !!db.box_share && !boxShared(db, "timing");
+      body = normalize({ ...body, deadlines: timingOut ? "" : gigTimingFor(db, part.nos), ...(lastIdea && part.nos.at(-1)! < part.of ? { outcome: lastIdea.done, deliverables: lastIdea.done } : {}) });
       partNote = "\n\nThis gig hands over only " + word + " " + part.nos.join(", ") + " of the document's " + part.of + " " + word + " (the ones listed above). Describe only this part of the work. The firm keeps the other " + word + ".";
     }
   }
@@ -6103,7 +6118,12 @@ async function gigDraft(ctx: Ctx) {
   if (extra) { const w = (await sensitive(ctx, s, extra, "public")); if (w) return json(ctx, w); }
   if (ctx.body.use_ai !== false && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id })) {
     const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) + partNote + boxNote }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
-    if (ai.ok) { const j = readJson(ai.text); if (j && typeof j === "object") { pub = normalizePublic({ ...pub, ...(j as Record<string, unknown>) }); source = "ai"; } }
+    if (ai.ok) {
+      const j = readJson(ai.text);
+      // Fix (AI review 118): an instruction is not a guard. When Dela AI's draft repeats a KPI's name or target, or the
+      // words of another box the firm does not share, the draft is dropped and the gig starts from the document alone.
+      if (j && typeof j === "object" && !gigBoxLeak(JSON.stringify(j), privateWords)) { pub = normalizePublic({ ...pub, ...(j as Record<string, unknown>) }); source = "ai"; }
+    }
   }
   // Step 96b-2: the gig's Tools box is filled from the firm's own tools that the work uses, in the firm's spelling, so
   // freelancers who know them are matched first
@@ -6451,6 +6471,25 @@ export function gigBoxNote(db: DocBody, part: GigPart): string {
   if (!boxShared(db, "quality_check")) put("quality_check", "Quality check", part.quality_check.map(one).filter(Boolean).join("; "));
   return (open.length ? "\n\nMore from the firm's SOP, which the freelancer will also see. Use it to describe the task and to make the milestones clear:\n" + open.join("\n") : "")
     + (closed.length ? "\n\nFor your reading only. The firm does not share these parts with the freelancer. Use them to make the task, the outcome and the milestones fit, in your own general words. Never quote them, and never give their numbers, names or targets:\n" + closed.join("\n") : "");
+}
+// Step 134 (AI review 118): the words of the boxes the firm does not share with the freelancer, for the check of Dela
+// AI's gig draft: each KPI's name and target, each quality check, the scope's sentences and the timing's lines.
+export function gigBoxPrivate(db: DocBody, part: GigPart): string[] {
+  if (db.type !== "sop" || !db.box_share) return [];
+  const one = (t: string) => stripMarks(String(t ?? "")).replace(/\s+/g, " ").trim();
+  const out: string[] = [];
+  const lines = (t: string, min: number) => one(t).split(/(?<=[.;!?])\s+|\n+/).map((x) => x.replace(/[.;!?]+$/, "").trim()).filter((x) => x.length >= min);
+  if (!boxShared(db, "kpis")) for (const k of db.kpis) { if (one(k.name).length >= 4) out.push(one(k.name)); if (one(k.target).length >= 2) out.push(one(k.target)); if (one(k.baseline).length >= 2 && /\d/.test(k.baseline)) out.push(one(k.baseline)); }
+  if (!boxShared(db, "quality_check")) for (const q of db.quality_check) out.push(...lines(q, 12));
+  if (!boxShared(db, "scope")) out.push(...lines(db.scope, 16));
+  if (!boxShared(db, "timing")) { out.push(...lines(part.ok ? gigTimingFor(db, part.nos) : part.timing, 12)); out.push(...lines(db.timing, 12)); }
+  return [...new Set(out.map((x) => x.toLowerCase()))];
+}
+// Whether a text holds one of those words. A short one (a number, a percentage) counts only when it stands alone.
+export function gigBoxLeak(text: string, words: string[]): boolean {
+  const t = stripMarks(String(text ?? "")).replace(/\s+/g, " ").toLowerCase();
+  const alnum = (c: string | undefined) => !!c && /[a-z0-9]/.test(c);
+  return words.some((w) => { for (let i = t.indexOf(w); i >= 0; i = t.indexOf(w, i + 1)) { if (!(alnum(w[0]) && alnum(t[i - 1])) && !(alnum(w.at(-1)) && alnum(t[i + w.length]))) return true; } return false; });
 }
 const inputKind = (l: string) => /\b(access|log ?in|login|account|permission|invite)\b/i.test(l) ? "access" : /\btemplate\b/i.test(l) ? "template" : /\b(file|form|copy|document|folder|pdf)\b/i.test(l) ? "file" : "information";
 // Step 60, the DELA workflow: where each document of the firm stands in the seven steps. Facts only; the screen

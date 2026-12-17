@@ -182,6 +182,18 @@ const BODY = (title, more) => ({ schema: 2, type: "sop", title, lifecycle: "INT"
     await dela(p).locator("#so-write-kpis").click();
     b = await keptWhen(B, (x) => (x.kpis || []).length === 2);
     ok(b && b.kpis[0].target === "" && b.kpis[0].owner_role === "" && b.kpis[1].owner_role === "Paralegal", "a KPI Dela AI writes never keeps a made-up target, or an owner who is not a role of the SOP: " + JSON.stringify(b && b.kpis.map((k) => [k.target, k.owner_role])));
+    // What the attorney types while Dela AI works is never replaced (AI review 118)
+    await dela(p).locator("#so-box-scope summary").click();
+    let release; const gate = new Promise((r) => { release = r; });
+    await p.route((u) => u.pathname.endsWith("/documents/box-write"), async (route) => { await gate; await route.continue(); });
+    await dela(p).locator("#so-write-scope").click();
+    await dela(p).locator("#so-box-scope .so-body .dp-t").first().fill("Every motion we serve by mail.");
+    await dela(p).locator("#so-box-scope .so-body .dp-t").first().blur();
+    release();
+    b = await keptWhen(B, (x) => x.scope === "Every motion we serve by mail.");
+    await p.waitForTimeout(1500);
+    b = await kept(B);
+    ok(b && b.scope === "Every motion we serve by mail.", "words typed in the box while Dela AI worked are kept, not replaced by its draft: " + (b && b.scope));
     await s.ctx.close(); s = null;
 
     // ---------- A reader: only what is filled, nothing to change ----------

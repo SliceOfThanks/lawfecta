@@ -531,7 +531,8 @@ export function eachText(b: DocBody, fn: (t: string) => string, lists = true): D
     triggers: (b.triggers ?? []).map((g) => (g.kind === "event" ? { ...g, text: ml2(g.text) } : g)),
     time_rules: (b.time_rules ?? []).map((r) => ({ ...r, do: ml2(r.do), after: { ...r.after, text: ml2(r.after.text) } })), quality_check: ml(b.quality_check), done_when: m(b.done_when), saved_in: m(b.saved_in),
     related_links: b.related_links.map((l) => ({ ...l, label: m(l.label) })), start_point: m(b.start_point), end_point: m(b.end_point),
-    kpis: b.kpis.map((k) => ({ ...k, name: m(k.name), measures: m(k.measures), source: m(k.source) })),
+    // Step 134: a KPI's target and baseline are typed by the firm in the "KPIs" box of an SOP, so they are read too
+    kpis: b.kpis.map((k) => ({ ...k, name: m(k.name), measures: m(k.measures), source: m(k.source), baseline: m(k.baseline), target: m(k.target) })),
     situations: ml(b.situations), principles: ml(b.principles), preferred: m(b.preferred), fallbacks: ml(b.fallbacks), hard_limits: ml(b.hard_limits),
     escalation: b.escalation.map((e) => ({ ...e, issue: m(e.issue) })), scripts: ml(b.scripts), examples: ml(b.examples), rules_must: ml(b.rules_must), rules_must_not: ml(b.rules_must_not), exceptions: m(b.exceptions),
     section_images: Object.fromEntries(Object.entries(b.section_images ?? {}).map(([k, v]) => [k, v.map((im) => ({ ...im, caption: m(im.caption) }))])),
@@ -1057,6 +1058,13 @@ export function freelancerCopy(b0: DocBody, nos: number[] | null): DocBody {
       return [{ id: g.id, kind: "event", text: OTHER_DOC_TRIGGER, doc: "", step: "", title: "", code: "", step_no: null, step_text: "" }];
     });
     db[triggerField(db.type)] = oldTrigger(db); // a Workflow's "Starts when" words name no document of the firm either
+  }
+  // Fix (AI review 118): the freelancer's file follows "Share with the freelancer" too. A box the firm does not share
+  // is not in it; the KPIs are in no file of a document saved before the ticks existed, as before.
+  if (db.type === "sop") {
+    const out = db.box_share ? ["timing", "quality_check", "scope", "kpis"].filter((k) => !boxShared(db, k)) : ["kpis"];
+    Object.assign(db, withoutBoxes(db, out));
+    delete db.box_share;
   }
   if (!nos) return db;
   const part = gigPart(db, nos);

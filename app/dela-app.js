@@ -23642,7 +23642,7 @@
   var SO_SHARE = { timing: true, quality_check: true, scope: true, kpis: false };
   var SO_BOXES = [["checklist", "Linked checklist"], ["timing", "Timing"], ["quality_check", "Quality check"], ["kpis", "KPIs"], ["scope", "Scope"], ["related_links", "Related documents"], ["change_log", "Change log"]];
   var SO_WRITE = { scope: 1, quality_check: 1, kpis: 1 };
-  var SO_ERR = { steps_first: "Add at least one step first, so Dela AI has something to read.", not_an_sop: "Only an SOP has these boxes.", feature_off: "This is not turned on for your account." };
+  var SO_ERR = { setting_missing: "Dela AI cannot write this right now. Nothing was used. Please tell the Lawfecta Team.", steps_first: "Add at least one step first, so Dela AI has something to read.", not_an_sop: "Only an SOP has these boxes.", feature_off: "This is not turned on for your account." };
   function soShared(d, k) { return d.box_share && typeof d.box_share[k] === "boolean" ? d.box_share[k] : SO_SHARE[k] === true; }
   function soOpenKey(pid) { return "dela-so-open:" + pid; }
   function soOpenSet(pid) { try { return JSON.parse(localStorage.getItem(soOpenKey(pid)) || "{}") || {}; } catch (e) { return {}; } }
@@ -23751,6 +23751,8 @@
           wb.disabled = true; wb.textContent = "Dela AI is reading the SOP...";
           api.post("/documents/box-write", { id: pid, box: k, doc: d, request_id: newId() }).then(function (x) {
             if (!x || !x.ok) throw x || {};
+            // Fix (AI review 118): what the attorney typed in the box while Dela AI worked is never replaced
+            if (soFilled(d, k)) { wb.disabled = false; wb.textContent = "✦ Write it with Dela AI"; soRefresh(k); D.toast(app, "You filled \"" + b[1] + "\" while Dela AI was working, so your words were kept and Dela AI's draft was not added."); return; }
             d[k] = x.value; soOpenKeep(pid, k, true); dpChanged();
             D.toast(app, "Dela AI wrote \"" + b[1] + "\". Read it and change what is not right.");
           }).catch(function (x) { wb.disabled = false; wb.textContent = "✦ Write it with Dela AI"; if (x && SO_ERR[x.reason]) D.toast(app, SO_ERR[x.reason], true); else pbFail(x); });
