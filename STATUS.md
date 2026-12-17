@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 134, 2026-12-17: one process document, the SOP (Workflows become SOPs, detail boxes, one "Review" tab). BRIEF ONLY, NOT BUILT (Stacey 2026-12-16: "we are only planning"), branch claude/beautiful-wright-ewjag3
+- How it started: Stacey did not find the swimlane chart on an SOP as the test attorney. Found: nothing broken. Step 126 put the chart on the Workflow type only, and swimlane_editor is at "staff" (the Lawfecta Team and the test accounts). The site ran 5937555b (step 126e) on 2026-12-16; it held 31 SOPs in 12 firms and 7 Workflows in 3 firms, all drafts.
+- Stacey's decisions (2026-12-16, 2026-12-17): combine Workflow and SOP and call it an SOP; extra sections go in small boxes the attorney opens when wanted, still used by Dela AI for gigs and milestones and by exports; one "Review" tab in place of "AI review" and "Checklist". The Playbook as the container and the checklist attached to an SOP are step 131 (chat "Playbooks, SOPs, workflows, and checklists", branch claude/fervent-wright-8sajnk), not this step.
+- Brief: docs/briefs/step-134-sop-one-document.md, with ten questions and Claude's recommended answers. Stacey has not answered them. Mock-up she reviewed: https://claude.ai/artifact/NvviGApikTYYoXGsWovAAV
+- Before any build: step 133 and step 131 are released first; build on the version the site runs then (this branch is main and far behind it); the conversion of Workflows cannot be undone by older code, so the brief recommends two releases.
+- Nothing was changed on the site, in the code or in the database.
+
 ## Tooling, 2026-12-15: no approval prompt for read-only Supabase checks (nothing released to the site), branch claude/relaxed-ride-oxpf2w
 - Stacey 2026-12-15: the chats lost over 3 hours waiting on prompts for read-only checks. Brief docs/briefs/sql-readonly-hook.md (five questions answered by Claude).
 - .claude/settings.json has a PreToolUse hook for mcp__Supabase__execute_sql that runs tools/sql_readonly_hook.py. It answers "allow" only for one plain select on the Lawfecta AI project with no write word and no function call outside a short list of harmless built-ins. Every dela_ function (a release is also a "select"), net., cron., pg_, dblink, a second statement, another project and every other Supabase tool still ask. It never answers "deny". An allowlist: never add a dela_ function, never add a plain allow rule.

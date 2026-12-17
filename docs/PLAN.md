@@ -3,6 +3,12 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 
+## Newest (2026-12-17): step 134, one process document, the SOP. BRIEF ONLY, waiting on Stacey
+- Waiting on Stacey: her answers to the ten questions in docs/briefs/step-134-sop-one-document.md, and her word to build. Mock-up: https://claude.ai/artifact/NvviGApikTYYoXGsWovAAV
+- Needs first: step 133 and step 131 released (their own chats), and the code archive slimmed under the file host's limit.
+- Then: release 1 (the SOP page in seven sections, the "Details" boxes, the swimlane chart on SOPs, one "Review" tab), release 2 (the Workflow type removed, the existing Workflows converted, help revised).
+- Later, its own step: the wide-view chart on a Playbook's page.
+
 ## Newest (2026-12-15): read-only Supabase checks run without an approval prompt (tooling, nothing on the site)
 Brief docs/briefs/sql-readonly-hook.md. A hook (tools/sql_readonly_hook.py) allows one plain select on the Lawfecta AI project; releases, switches, writes, migrations and deploys still ask Stacey. Waiting on Stacey: paste the short message into each open chat so it merges the hook. Needs real use: PILOT_CHECKS HOOK-1.
 
