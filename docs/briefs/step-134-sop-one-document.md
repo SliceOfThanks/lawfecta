@@ -1,7 +1,7 @@
 # Feature brief: one process document, the SOP (Workflows become SOPs, detail boxes, one "Review" tab)
 
 Step: 134   Spec references: the document standard (docs/standards/law-firm-document-guide.txt), step 2d (the document types), step 119h (the document page), step 126 (the swimlane chart, docs/briefs/step-126-swimlane-editor.md), step 126 (Workflow links, docs/briefs/step-126-workflow-links.md), step 127 (Library headings), step 131 (the Playbook as a container, docs/briefs/step-131-playbook-container.md), Stacey 2026-12-16 and 2026-12-17 in the chat "DEBUG - Swim lane chart missing for attorneys"
-Status: draft. Planning only (Stacey 2026-12-16: "Do not build we are only planning"). The questions at the end carry Claude's recommended answers; the build starts after Stacey answers them and says to build.
+Status: questions answered by Stacey 2026-12-17 ("Use your recommendations" for questions 1 to 5 and 7 to 10; question 6 in her own words). Not approved to build: Stacey 2026-12-16, "Do not build we are only planning". The build starts when she says to build, after steps 133 and 131 are released.
 
 Mock-up Stacey reviewed (2026-12-17): https://claude.ai/artifact/NvviGApikTYYoXGsWovAAV
 
@@ -145,12 +145,12 @@ Done looks like: an attorney opens any SOP, reads seven sections, draws its char
 - New switch sop_one_document, created off; "staff" at release (the Lawfecta Team and the test accounts, by the same rule as swimlane_editor in migration 0392); "everyone" only on Stacey's word.
 - Existing: swimlane_editor (the chart follows it on SOPs too), playbook_container (step 131), workflow_links (step 126).
 - Existing numbers, unchanged: ai.credits.swimlane_create (2) and ai.credits.swimlane_change (1) for the chart on an SOP; swimlane.max_lanes, swimlane.max_stages, swimlane.max_boxes, swimlane.max_arrows, swimlane.box_chars; documents.kpi_min and documents.kpi_max; documents.time_rules.max; documents.triggers.max.
-- New setting, proposed, status open until Stacey approves it: documents.sop_long_steps (the number of steps after which the "consider splitting" suggestion shows).
+- New setting documents.sop_long_steps (the number of steps after which the "consider splitting" suggestion shows): 15, accepted by Stacey 2026-12-17 with the recommendations. It goes into config/decisions.json with the build, never into code.
 - "Write it with Dela AI" in a box costs the existing ai.credits.improve_section (Stacey 2026-12-17, question 6). No new price.
 - No price, fee, limit or deadline is written into code.
 
 ## Questions to make it better
-Claude's recommended answer follows each. Stacey answers before the build.
+Stacey 2026-12-17: "Use your recommendations". Each answer below marked "Recommended" is therefore her answer, including 15 steps for documents.sop_long_steps in question 4. Question 6 she answered in her own words.
 
 1. Convert the existing Workflows automatically when the switch reaches a firm, or show each attorney a button "Change to an SOP"? Recommended: automatically. All 7 are drafts, and a button leaves two types on the screen for months.
 2. Keep a Workflow's stage names as optional phase labels on steps? Recommended: yes. The chart's columns need them, and long SOPs read better in groups.
