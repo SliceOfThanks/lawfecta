@@ -57,6 +57,7 @@ import { casePrompt, DISPUTE_NOTE, DRAFT_SYSTEM as DISPUTE_DRAFT_SYSTEM, readDra
 import { carryScreenshots, CHAT_SYSTEM, DRAFT_SYSTEM, FILL_SYSTEM, IMPORT_SYSTEM, MISSING_SYSTEM, playbookText, readJson, readPlaybook } from "./lib/playbooks/ai.ts";
 import { FORM_LIMITS } from "./lib/limits.ts";
 import { notConnected, type TrialBd, type TrialCandidate } from "./lib/trial/bd.ts";
+import { authorizeUrl, linkedinPerson, namesMatch, type LinkedInPerson } from "./lib/profiles/linkedin.ts";
 import { liveBd } from "./lib/trial/bd-live.ts";
 import { checkMember, runTrial, type Allowance, type MemberOutcome, type RunDeps, type TrialStore } from "./lib/trial/run.ts";
 import { trialEmail } from "./lib/trial/rules.ts";
@@ -2578,6 +2579,52 @@ async function recDaily(ctx: Ctx) {
 // after a save when the member keeps "Also update my Lawfecta listing" ticked (switch bd_profile_sync).
 
 const verifyHash = (t: string) => sha256Hex("dela-verify:" + t);
+
+// ---------- Step 112: Connect LinkedIn (docs/briefs/step-112-connect-linkedin.md) ----------
+// The member signs in on LinkedIn's own page and comes back to /dela with a one-use code. DELA trades the code for the
+// name on that LinkedIn account and compares it with the profile name. The database decides (a match passes the check,
+// anything else goes to the Lawfecta Team). DELA keeps the name and a hash of the LinkedIn account number, nothing else.
+const linkedinStateHash = (t: string) => sha256Hex("dela-linkedin-state:" + t);
+const linkedinAccountHash = (sub: string) => sha256Hex("dela-linkedin-account:" + sub);
+
+async function linkedinConnectStart(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  const clientId = ctx.deps.env("LINKEDIN_CLIENT_ID");
+  if (!clientId || !ctx.deps.env("LINKEDIN_CLIENT_SECRET")) return json(ctx, { ok: false, reason: "connect_not_ready" });
+  // LinkedIn sends the member back to the DELA page of the site they are on (one of the allowed sites, never another)
+  const origin = ctx.req.headers.get("origin") ?? "";
+  if (!origins(ctx.deps).includes(origin)) throw new HttpError(400, "bad_request");
+  const redirect = origin + "/dela";
+  const state = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_begin", { p_person: s.person_id, p_url: str(ctx.body.url, 300), p_state_hash: await linkedinStateHash(state), p_redirect: redirect });
+  if (!r?.ok || r.duplicate) return json(ctx, r);
+  return json(ctx, { ok: true, go: authorizeUrl(clientId, redirect, state) });
+}
+
+async function linkedinConnectFinish(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  const hash = await linkedinStateHash(need(str(ctx.body.state, 200)));
+  const done = (r: Record<string, any> | null) => json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r);
+  const finish = (result: string, account: string | null, name: string | null, match: boolean | null) =>
+    rpc<Record<string, any>>(ctx, "dela_linkedin_connect_finish", { p_person: s.person_id, p_state_hash: hash, p_result: result, p_account: account, p_li_name: name, p_match: match });
+  const open = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_open", { p_person: s.person_id, p_state_hash: hash });
+  if (!open?.ok) return json(ctx, open);
+  // Answered already (the page loaded twice): the first answer again, and LinkedIn is not asked a second time
+  if (open.done) return done(await finish("cancelled", null, null, null));
+  const code = str(ctx.body.code, 2000);
+  if (!code) return done(await finish("cancelled", null, null, null));
+  let who: LinkedInPerson;
+  try {
+    who = await linkedinPerson(f(ctx), ctx.deps.env("LINKEDIN_CLIENT_ID"), ctx.deps.env("LINKEDIN_CLIENT_SECRET"), String(open.redirect_uri), code);
+  } catch (e) {
+    const why = String((e as Error)?.message ?? "");
+    return json(ctx, { ok: false, reason: why === "linkedin_refused" ? "linkedin_refused" : "linkedin_unreachable" });
+  }
+  const match = namesMatch(String(open.first_name ?? ""), String(open.last_name ?? ""), who.given, who.family);
+  return done(await finish("signed_in", await linkedinAccountHash(who.sub), who.name, match));
+}
 
 async function requiredFor(ctx: Ctx, side: Side): Promise<string[]> {
   const r = await rpc<unknown>(ctx, "dela_setting", { p_key: "profile.required." + side });
@@ -9549,6 +9596,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /licenses/confirm": { const s = await attorney(ctx); return json(ctx, await rpc(ctx, "dela_license_email_confirm", { p_person: s.person_id, p_token_hash: await verifyHash(str(ctx.body.token, 200)) })); }
       case "POST /licenses/action": { const s = await attorney(ctx); const r = await rpc<Record<string, any>>(ctx, "dela_license_action", { p_person: s.person_id, p_license: uuid(ctx.body.id), p_action: str(ctx.body.action, 20) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
       case "POST /linkedin/submit": { const s = await memberSide(ctx); if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only"); const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_submit", { p_person: s.person_id, p_url: str(ctx.body.url, 300) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
+      case "POST /linkedin/connect/start": return await linkedinConnectStart(ctx);
+      case "POST /linkedin/connect/finish": return await linkedinConnectFinish(ctx);
       case "POST /worker": return await worker(ctx);
       case "POST /release/claim": return await releaseCi(ctx, "claim");
       case "POST /release/finish": return await releaseCi(ctx, "finish");

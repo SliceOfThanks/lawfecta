@@ -264,9 +264,12 @@ const deps = {
   resolve: (host: string) => Promise.resolve(DNS[host] ?? []),
   env: (k: string) => ({ BD_SHARED_SECRET: SECRET, DELA_ORIGINS: ORIGIN, STAGING_API_URL: ORIGIN + "/api", GITHUB_REPO: "SliceOfThanks/lawfecta", GITHUB_DISPATCH_TOKEN: "test-token", RELEASE_CI_SECRET: CI,
     PUBLIC_API_URL: ORIGIN + "/api", BD_API_KEY: "bd-browser-test-key", AI_KEY_ENCRYPTION_SECRET: "browser-test-encryption-secret-0123456789", OPENAI_API_KEY: "sk-lawfecta-browser-test-key-0000000000",
-    STRIPE_SECRET_KEY: "sk_test_browser_0000000000", STRIPE_WEBHOOK_SECRET: WHSEC, CATALOG_SHEET_SECRET: "browser-test-catalog-sheet-secret-0123" } as Record<string, string>)[k] ?? "", // rules-ok: made-up test keys
+    STRIPE_SECRET_KEY: "sk_test_browser_0000000000", STRIPE_WEBHOOK_SECRET: WHSEC, CATALOG_SHEET_SECRET: "browser-test-catalog-sheet-secret-0123", LINKEDIN_CLIENT_ID: "li-browser-test", LINKEDIN_CLIENT_SECRET: "li-browser-test-secret-000" } as Record<string, string>)[k] ?? "", // rules-ok: made-up test keys
   fetch: (async (url: string | URL | Request, opts: RequestInit = {}) => {
     const u = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
+    // LinkedIn's sign-in (step 112, linkedin-connect-test.js): the one-use code names the person, as "given.family.account"
+    if (u === "https://www.linkedin.com/oauth/v2/accessToken") { const code = new URLSearchParams(String(opts.body ?? "")).get("code") ?? ""; return code.split(".").length === 3 ? Response.json({ access_token: "at." + code, expires_in: 60 }) : Response.json({ error: "invalid_request" }, { status: 400 }); }
+    if (u === "https://api.linkedin.com/v2/userinfo") { const [, given, family, sub] = (new Headers(opts.headers).get("authorization") ?? "").split("."); return sub ? Response.json({ sub, given_name: given, family_name: family, name: given + " " + family }) : new Response("{}", { status: 401 }); }
     // The Lawfecta listing (BD API): reads give a sample listing, updates are recorded for the test
     // Step 82 (pipeline-test.js): one attorney on a claim plan, one on a paid plan, and a number the website does not know
     if (u.endsWith("/api/v2/user/get/4821")) return Response.json({ status: "success", message: [{ user_id: 4821, first_name: "Cal", last_name: "Claim", company: "Claim Family Law", city: "Austin", state_code: "TX", website: "claimlaw.example", filename: "texas/austin/cal-claim", subscription_id: "15", signup_date: "2026-11-02 09:00:00", profession_id: "40", email: "cal@claimlaw.example" }] });

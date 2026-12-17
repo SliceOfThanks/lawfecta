@@ -3,6 +3,9 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 
+## Newest (2026-12-17): step 112, Connect LinkedIn, built and tested, not released (migrations 0241 and 0242; switch linkedin_connect off)
+Brief docs/briefs/step-112-connect-linkedin.md. A freelancer signs in on LinkedIn from the "LinkedIn check" card and the check passes at once when the names match; anything else goes to the Team. Waiting on Stacey: the LinkedIn developer app and its two keys in Supabase. Next: release after the two other open chats (they go first), then her check with the owner account, then the switch to "Everyone". Needs real use: PILOT_CHECKS 112-1 to 112-3.
+
 ## Newest (2026-12-15): read-only Supabase checks run without an approval prompt (tooling, nothing on the site)
 Brief docs/briefs/sql-readonly-hook.md. A hook (tools/sql_readonly_hook.py) allows one plain select on the Lawfecta AI project; releases, switches, writes, migrations and deploys still ask Stacey. Waiting on Stacey: paste the short message into each open chat so it merges the hook. Needs real use: PILOT_CHECKS HOOK-1.
 
