@@ -213,3 +213,19 @@ Log in as the owner (stacey@lawfecta.com), admin area:
 
 Check the results:
 - Test freelancer: the copy of the SOP made after the attorney ticked "Share with the freelancer" on "KPIs" now shows the box.
+
+## Decided during the build of release 1 (2026-12-17)
+- The switch is sop_one_document (migration 0650), off at release. At "staff" it also reaches the listed test accounts, as the swimlane chart does.
+- "Timing" has no "Write it with Dela AI". Dela AI never makes up a deadline. The button is on empty "Scope", "Quality check" and "KPIs" boxes, and costs ai.credits.improve_section each run.
+- Dela AI leaves every KPI target empty and drops an owner who is not a role of the SOP. The target is the firm's number.
+- The route that writes a box never saves. The page puts the answer in the box and the usual autosave keeps it.
+- "Share with the freelancer" is on "Timing", "Quality check", "Scope" (on by default) and "KPIs" (off by default). "Related documents" keeps today's rule (named only when attached to the gig) and has no tick. "Change log" is never shared and has no tick.
+- An SOP saved before this release has no ticks. Its freelancer copy is handed over exactly as before until its next save, when the default ticks are written. The page says so on an approved SOP.
+- The gig draft tells Dela AI which boxes are shared. A box that is not shared is for reading only, with the instruction never to quote it or give its numbers.
+- "Delegate" does not start from the KPIs box yet. The delegation KPIs (turnaround days, accuracy, checklist, done) have another shape. Left for release 2.
+- Which boxes an export leaves out is remembered on the browser, not in the document, because it is the choice of the person exporting.
+- The chart on an SOP uses the phases of its steps as columns, or one column a step where no phase is named. The chart remembers the steps it was drawn from and the page says when they have changed.
+- With the switch off nothing changes: the SOP page, the tabs "AI review" and "Checklist", the checks, the exports and the freelancer copy are the ones from before.
+- The older help articles that name the tabs "AI review" and "Checklist" are revised when the switch goes to everyone, not before, so members never read about a screen they do not have. Until then the new article "How an SOP page is laid out" is shown only to people who have the switch.
+- Waits for step 131 (its own chat): "Always use this checklist" in the "Linked checklist" box, the chat suggesting several SOPs in one Playbook, and the word "Playbook" for the container.
+

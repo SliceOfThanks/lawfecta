@@ -548,3 +548,7 @@ How to read the "State" column:
 | 124-2 | Dela AI's "Attorney only" marks match where the SOP says an attorney decides | The same editor reports any item marked wrong | Not yet | |
 | 124-3 | A team member ticks a checklist with headings in Team work and on a gig's job, and the headings sit over the right items | A member reports after one real run | Not yet | |
 | 124-4 | A Word or PDF export of a checklist with headings keeps the numbering across headings | A member opens one export and reports | Not yet | AI review issue 93, tests item 3 |
+| 134-1 | An attorney opens one of the firm's real SOPs with the new page and finds every part it had before: the seven sections on the page and the rest in the boxes under "Details" | A firm editor opens three older SOPs and reports anything missing or in the wrong place | Not yet | Tests use made-up SOPs |
+| 134-2 | "✦ Write it with Dela AI" in "Quality check" and "KPIs" gives a draft worth keeping after small edits, with the real AI | The same editor reports how much they changed | Not yet | The tests use a stand-in for the AI |
+| 134-3 | A hired freelancer's copy of an SOP shows "Scope", "Timing" and "Quality check" and no KPIs, and shows the KPIs after the firm ticks "Share with the freelancer" and approves again | Stacey as the test attorney and the test freelancer, on one gig | Not yet | Tested on the server, not yet through a real hire |
+| 134-4 | "Use my steps" on a real SOP with phases gives a chart the attorney would show a new hire | A firm editor reports after drawing one | Not yet | |

@@ -2364,6 +2364,15 @@
           "status": "O",
           "source": "Claude 2026-12-14 (step 127 brief, acceleration mode)",
           "note": "A heading is one process in order. A longer list is refused with a plain message; with the setting missing nothing is saved."
+        },
+        {
+          "key": "documents.sop_long_steps",
+          "label": "Steps in one SOP before Dela AI suggests splitting it",
+          "value": 15,
+          "unit": "steps",
+          "status": "C",
+          "source": "Stacey 2026-12-17 (step 134 brief, question 4: use your recommendations)",
+          "note": "An SOP with more steps than this gets a suggestion in the Review tab to split it into SOPs in one Playbook. Advice only: it never blocks approval. With the setting missing the suggestion is not made."
         }
       ]
     },

@@ -191,11 +191,12 @@ RELEASED 2026-12-14 to everyone (combined commit 23ec8a53 with step 125, release
 ## Newest (2026-12-11): step 112, promotions on the Profile and a Promotions tab, RELEASED (dccc4b5, api 221, migrations 0290 and 0291; switch fl_promotions on Access list)
 Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies get "Your promotions" on the Profile and a Promotions tab on their profile page. Waiting on Stacey: the check file docs/tests/step-112-promotions-chatgpt-prompt.md, then fl_promotions to Everyone. Needs real use: PILOT_CHECKS 112p-1 to 112p-3.
 
-## Newest (2026-12-17): step 134, one process document, the SOP. BRIEF WITH ANSWERS, waiting on Stacey's word to build
-- Questions answered by Stacey 2026-12-17 (docs/briefs/step-134-sop-one-document.md). Waiting on Stacey: her word to build. Mock-up: https://claude.ai/artifact/NvviGApikTYYoXGsWovAAV
-- Needs first: step 133 and step 131 released (their own chats), and the code archive slimmed under the file host's limit.
-- Then: release 1 (the SOP page in seven sections, the "Details" boxes, the swimlane chart on SOPs, one "Review" tab), release 2 (the Workflow type removed, the existing Workflows converted, help revised).
-- Later, its own step: the wide-view chart on a Playbook's page.
+## Newest (2026-12-17): step 134, one process document, the SOP. RELEASE 1 BUILT ON THE BRANCH, not on the site
+- Built and tested on claude/beautiful-wright-ewjag3 on top of the live version 5937555b (docs/briefs/step-134-sop-one-document.md, STATUS.md). Switch sop_one_document, off.
+- Needs testing before the site: GitHub Tests on the branch; the AI review (base 5937555b).
+- Order: the chat "DEBUG - Old playbook layout compatibility" releases first; merge its released commit here; tell it once; then record, deploy, switch to "staff", check file to Stacey.
+- Needs work, release 2: remove the Workflow and old Playbook types, convert the 7 Workflows and 3 judgment Playbooks, Parts E and F, the "Scripts and templates" and "Examples" boxes, "Delegate" from the KPIs box, the older help articles and the hand-off.
+- When the switch goes to everyone: revise the help articles that name the tabs "AI review" and "Checklist" (quality-check, review-approve-versions, document-stages, editor-workspace, independent-review, independent-review-score and the checklist articles), take sop_one_document out of HELD_SWITCHES, change log entry and hand-off document.
 - Decided by Stacey 2026-12-17, not built, needs its own step and brief: every use of Dela AI costs an action, and a chat costs 1 action for the whole conversation (today 1 for each answer), with no limit on one conversation. Open points are listed under question 6 of the step 134 brief.
 
 ## Newest (2026-12-15): read-only Supabase checks run without an approval prompt (tooling, nothing on the site)

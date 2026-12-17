@@ -133,8 +133,48 @@ export type DocBody = {
   section_images: Record<string, ImageRef[]>; // images on sections other than steps (IMAGE_SECTIONS); never on a Policy
   skipped: string[]; // the process questions the attorney skipped (shown as quality panel flags, never exported)
   items: ChecklistItem[]; // step 109c: a Checklist's items (empty on every other type)
-  swimlane?: Swimlane | null; // step 126: a Workflow's swimlane chart (lib/documents/swimlane.ts); absent on every other type
+  swimlane?: Swimlane | null; // step 126: a Workflow's swimlane chart (lib/documents/swimlane.ts); step 134: an SOP's too
+  // Step 134: on an SOP, which boxes under "Details" the hired freelancer is shown (see SOP_BOXES). The new SOP page
+  // writes it; a box that is not in it follows BOX_SHARE_DEFAULT. Absent on every document saved before, and what a
+  // freelancer is shown of such a document is what it was before step 134.
+  box_share?: Record<string, boolean>;
 };
+// Step 134 (docs/briefs/step-134-sop-one-document.md): the parts of an SOP that are boxes under "Details", not sections
+// on the page, and whether each is shown to the hired freelancer unless the firm says otherwise. An empty box is
+// never a fault of the document, and a filled one is used by Dela AI and by exports whether it is open or shut.
+export const SOP_BOXES = ["timing", "quality_check", "kpis", "scope", "related_links", "change_log"] as const;
+export type SopBox = typeof SOP_BOXES[number];
+export const BOX_LABEL: Record<SopBox, string> = { timing: "Timing", quality_check: "Quality check", kpis: "KPIs", scope: "Scope", related_links: "Related documents", change_log: "Change log" };
+// Related documents have no tick: a document of the firm is named to a freelancer only when it is attached to the gig
+// and the change log is the firm's own record and is never handed over
+export const BOX_SHARE_DEFAULT: Record<string, boolean> = { timing: true, quality_check: true, scope: true, kpis: false };
+export const boxShared = (b: Pick<DocBody, "box_share">, key: string): boolean => (b.box_share && typeof b.box_share[key] === "boolean" ? b.box_share[key] : BOX_SHARE_DEFAULT[key] === true);
+export function readBoxShare(v: unknown): Record<string, boolean> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const out: Record<string, boolean> = {};
+  for (const k of Object.keys(BOX_SHARE_DEFAULT)) { const x = (v as Record<string, unknown>)[k]; if (typeof x === "boolean") out[k] = x; }
+  return Object.keys(out).length ? out : null;
+}
+// Whether a box holds anything (an empty box is left out of an export and of the freelancer's copy)
+export function boxFilled(b: DocBody, key: string, changes = 0): boolean {
+  if (key === "timing") return b.time_rules.length > 0 || b.no_deadlines || !!b.timing;
+  if (key === "quality_check") return b.quality_check.length > 0 || !!b.quality_reviewer_role;
+  if (key === "kpis") return b.kpis.length > 0;
+  if (key === "scope") return !!b.scope;
+  if (key === "related_links") return b.related_links.length > 0;
+  if (key === "change_log") return changes > 0;
+  return false;
+}
+// The same document without the boxes named (an export the member unticked a part of, a copy for someone outside)
+export function withoutBoxes(b: DocBody, keys: string[]): DocBody {
+  const o: DocBody = { ...b };
+  if (keys.includes("timing")) { o.time_rules = []; o.no_deadlines = false; o.timing = ""; o.timing_rule = null; o.time_rules_recheck_months = null; }
+  if (keys.includes("quality_check")) { o.quality_check = []; o.quality_reviewer_role = ""; delete o.quality_reviewer_person; }
+  if (keys.includes("kpis")) o.kpis = [];
+  if (keys.includes("scope")) o.scope = "";
+  if (keys.includes("related_links")) o.related_links = [];
+  return o;
+}
 
 // The sections of each type, in order (labels as members and exports show them)
 export const SECTIONS: Record<DocType, Array<{ key: string; label: string }>> = {
@@ -379,7 +419,9 @@ export function normalizeDoc(raw: unknown): DocBody {
     section_images: Object.fromEntries(IMAGE_SECTIONS[type].map((x) => [x.key, readRefs(b.section_images?.[x.key], (t) => s(t, 200))])),
     items: type === "checklist" ? readItems(b.items) : [],
     // Step 126: a body without the key stays without it (an AI answer never holds it: carryPeople puts it back)
-    ...(type === "workflow" && "swimlane" in b ? { swimlane: normalizeSwimlane(b.swimlane) } : {}),
+    // Step 134: an SOP holds a chart too (the api keeps one only for a member the new SOP page reaches)
+    ...((type === "workflow" || type === "sop") && "swimlane" in b ? { swimlane: normalizeSwimlane(b.swimlane) } : {}),
+    ...(type === "sop" && readBoxShare(b.box_share) ? { box_share: readBoxShare(b.box_share)! } : {}),
   };
 }
 
@@ -610,7 +652,11 @@ export type CheckContext = { systems: string[]; maxWords: number; maxConsulted: 
   checklist?: { maxItems: number; itemMaxChars: number } | null;
   // Step 119h: facts about the documents this one points at (by id; one the reader may not open is left out or has
   // open false), and the people ids of the firm's active team. Left out when not known: the check is then not made.
-  links?: Record<string, { open: boolean; status: string; steps: string[] }>; members?: string[] };
+  links?: Record<string, { open: boolean; status: string; steps: string[] }>; members?: string[];
+  // Step 134: the new SOP page reaches the reader, so the parts that are boxes ("Scope", "Timing", "Quality check",
+  // "Related documents") are optional, and an SOP with more steps than sopLongSteps gets a suggestion to split it
+  // (null or left out: no suggestion). Left out everywhere else: the checks are then the ones from before.
+  oneDoc?: boolean; sopLongSteps?: number | null };
 
 // The self-check (Sections 2, 3 and 5 of the guide, and the build prompt). Blocking items stop every export, approval and gig.
 export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; blocking: number; attention: number; words: number } {
@@ -623,9 +669,10 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   const missing: string[] = [];
   const need = (label: string, ok: boolean) => { if (!ok) missing.push(label); };
   if (b.type === "sop") {
-    need("Purpose", !!b.purpose); need("Scope", !!b.scope); need("Trigger", !!b.trigger || b.triggers.length > 0); need("Roles", b.roles.length > 0); need("Before you start", b.before_you_start.length > 0);
-    need("Steps (at least 3)", b.steps.length >= 3); need("Decision points and escalation", b.decisions.length > 0); need("Quality check", b.quality_check.length > 0);
-    need("Done when", !!b.done_when); need("Related links", b.related_links.length > 0);
+    // Step 134: with the new SOP page, the boxes under "Details" are optional; the seven sections on the page are not
+    need("Purpose", !!b.purpose); if (!c.oneDoc) need("Scope", !!b.scope); need("Trigger", !!b.trigger || b.triggers.length > 0); need("Roles", b.roles.length > 0); need("Before you start", b.before_you_start.length > 0);
+    need("Steps (at least 3)", b.steps.length >= 3); need("Decision points and escalation", b.decisions.length > 0); if (!c.oneDoc) need("Quality check", b.quality_check.length > 0);
+    need("Done when", !!b.done_when); if (!c.oneDoc) need("Related links", b.related_links.length > 0);
   } else if (b.type === "workflow") {
     need("Process owner", !!b.process_owner_role); need("Start point", !!b.start_point); need("End point", !!b.end_point); need("Stages (at least 3)", b.steps.length >= 3);
     need("Handoffs", b.steps.some((x) => x.handoff)); need("Decision points", b.decisions.length > 0); need("Target time per stage", b.steps.length > 0 && b.steps.every((x) => x.target_time));
@@ -718,7 +765,11 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   const stale = b.steps.map((x) => x.rule).filter((r) => r?.verify_by && r.verify_by < today).length;
   add("rules_current", "Rule references are not past their verify-by date", stale > 0, stale + " rule reference" + (stale === 1 ? " is" : "s are") + " past the verify-by date. Check the rule again.", "");
   // Step 119h: time rules, the documents this one points at and the people it names. Suggestions, never blocking.
-  if (SECTIONS[b.type].some((x) => x.key === "timing")) {
+  // Step 134: a long SOP is hard to follow and to hand over; a suggestion, never blocking
+  if (b.type === "sop" && c.oneDoc && c.sopLongSteps && b.steps.length > c.sopLongSteps) {
+    add("long_sop", "The SOP is short enough to follow", true, "This SOP has " + b.steps.length + " steps. More than " + c.sopLongSteps + " is hard to follow and to hand over. Consider splitting it into two or more SOPs, one for each part of the work.", "");
+  }
+  if (SECTIONS[b.type].some((x) => x.key === "timing") && !(c.oneDoc && b.type === "sop")) {
     add("time_rules", "Timing has a time rule, or says no deadlines apply", !b.time_rules.length && !b.no_deadlines, "Add a time rule under Timing (what starts the clock, how long, what to do), or say that no deadlines apply.", "");
   }
   const noSource = b.time_rules.map((r, i) => (r.hard && !r.source.name && !r.source.link ? i + 1 : 0)).filter(Boolean);
@@ -1019,7 +1070,10 @@ export function freelancerCopy(b0: DocBody, nos: number[] | null): DocBody {
 
 // ---------- Exports ----------
 export type Change = { at: string; what: string; by: string; approved_by: string };
-export type DocMeta = { version: number; date: string; status: string; firm: string; doc_id: string; last_reviewed: string; next_review: string; changes: Change[] };
+export type DocMeta = { version: number; date: string; status: string; firm: string; doc_id: string; last_reviewed: string; next_review: string; changes: Change[];
+  // Step 134: the new SOP page reaches the person exporting: the page's sections first, then each filled box
+  // ("leave_out": the boxes the member unticked for this file)
+  one?: boolean; leave_out?: string[] };
 const approved = (m: DocMeta) => m.status === "approved";
 const DRAFT_BANNER = "Draft, not approved";
 type Block = { title: string; paras?: string[]; items?: string[]; numbered?: boolean; start?: number; ck?: boolean; table?: { head: string[]; rows: string[][] }; images?: ImageRef[]; itemImages?: ImageRef[][]; svg?: string };
@@ -1048,6 +1102,28 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
   const trig: Block = b.triggers.length > 1 ? { title: "Trigger", items: b.triggers.map(triggerSentence).filter(Boolean) } : { title: "Trigger", paras: [b.trigger] };
   // Step 119h: each time rule is one sentence, then where it comes from (the older "verify by" date is no longer shown)
   const timeRules = b.time_rules.map((r) => { const src = [r.source.name, r.source.link].filter(Boolean).join(" "); return timeRuleSentence(r, b) + (src ? " Rule: " + src : ""); }).filter(Boolean);
+  const timingBlock: Block = { title: "Timing", paras: timeRules.length ? [...timeRules, ...(b.time_rules_recheck_months ? ["Check these rules again every " + b.time_rules_recheck_months + (b.time_rules_recheck_months === 1 ? " month." : " months.")] : [])]
+    : [b.no_deadlines ? NO_DEADLINES_TEXT : b.timing] };
+  const kpiBlock: Block = { title: "KPIs", table: { head: ["KPI", "Measures", "Type", "Source", "Owner", "Baseline", "Target", "Review"], rows: b.kpis.map((k) => [k.name, k.measures, k.kind, k.source, k.owner_role, k.baseline, k.target, k.rhythm]) } };
+  if (b.type === "sop" && m.one) {
+    // Step 134: the seven sections of the page in its order, the chart after the steps, then each box that holds
+    // something and was not unticked
+    const has = (k: string) => !(m.leave_out ?? []).includes(k) && boxFilled(b, k, m.changes.length);
+    out.push({ title: "Purpose", paras: [b.purpose] }, trig, { title: "Roles", items: b.roles });
+    out.push({ title: "Before you start", items: b.before_you_start, images: b.section_images.before_you_start ?? [] }, { title: "Steps", items: b.steps.map((st) => stepLine(st, b)), numbered: true, itemImages: b.steps.map((st) => st.images) });
+    const r = raciTable(b); if (r) out.push(r);
+    const sl = b.swimlane?.boxes.length ? b.swimlane : null;
+    if (sl) out.push({ title: "Swimlane chart", table: swimlaneTable(sl), svg: swimlaneSvg(sl) });
+    out.push({ title: "Decision points and escalation", items: decisions });
+    out.push({ title: "Done when", paras: [b.done_when + (b.saved_in ? " Saved in: " + b.saved_in + "." : "")] });
+    if (has("scope")) out.push({ title: "Scope", paras: [b.scope] });
+    if (has("timing")) out.push(timingBlock);
+    if (has("quality_check")) out.push({ title: "Quality check", items: [...b.quality_check, ...(b.quality_reviewer_role ? ["Reviewed by: " + b.quality_reviewer_role] : [])] });
+    if (has("kpis")) out.push(kpiBlock);
+    if (has("related_links")) out.push({ title: "Related documents", items: links });
+    if (has("change_log")) out.push({ title: "Change log", table: { head: ["Date", "What changed", "Who", "Approved by"], rows: m.changes.map((c) => [c.at, c.what, c.by, c.approved_by]) } });
+    return out;
+  }
   if (b.type === "sop") {
     out.push({ title: "Purpose", paras: [b.purpose] }, { title: "Scope", paras: [b.scope] }, trig, { title: "Roles", items: b.roles });
     out.push({ title: "Before you start", items: b.before_you_start, images: b.section_images.before_you_start ?? [] }, { title: "Steps", items: b.steps.map((st) => stepLine(st, b)), numbered: true, itemImages: b.steps.map((st) => st.images) });

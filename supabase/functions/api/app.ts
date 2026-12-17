@@ -52,6 +52,7 @@ import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type
 import { highlightsOnly, keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
+import { BOX_SHARE_DEFAULT, SOP_BOXES, boxShared, type Kpi } from "./lib/documents/model.ts";
 import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
   carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, triggerField, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
 import { normalizeSwimlane, readSwimlaneAnswer, swimDropEmptyLanes, SWIMLANE_SYSTEM, swimlanePrompt, swimOver, type SwimLimits } from "./lib/documents/swimlane.ts";
@@ -86,7 +87,9 @@ export type Deps = {
 };
 
 type Session = { session_id: string; person_id: string; side: string | null; staff: string[]; bd_member_id: number };
-type Ctx = { req: Request; deps: Deps; body: Record<string, unknown>; url: URL; ip: string; limits?: Limits };
+type Ctx = { req: Request; deps: Deps; body: Record<string, unknown>; url: URL; ip: string; limits?: Limits;
+  // Step 134: the signed-in person of this request, and whether the new SOP page reaches them (asked once a request)
+  who?: string; sop1?: Record<string, boolean> };
 // The limits that are settings and were once numbers in code (migration 0342): read once at the start of each
 // request. null: the setting is missing or is not a whole number above zero, and nothing is guessed in its place.
 type Limits = { roles: number | null; role_chars: number | null; firm_roles: number | null; time_rules: number | null; triggers: number | null; gig_milestones: number | null };
@@ -310,6 +313,7 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
   const claimTrial = r.me?.person?.id && r.me?.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: r.me.person.id, p_side: r.me.side }).catch(() => null) : null;
   // Fix (Stacey's check of 2026-12-14): the page reads its switches from this answer, so the swimlane rule goes here too
   await swimFlag(ctx, r.me, r.me?.person?.id, r.me?.side);
+  await sopFlag(ctx, r.me, r.me?.person?.id, r.me?.side);
   return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, r.me?.person?.id, r.me?.side), ...await nudgeAt(ctx, r.me?.person?.id, r.me?.side),
     hire_gate: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_hire_gate_me", { p_person: r.me.person.id }).then((g) => g?.on ? g : null).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, r.me), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS }, commit, version: VERSION });
 }
@@ -319,6 +323,7 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
 // Emergency pause: members get the pause message; the Lawfecta Team keeps working to fix things
 async function member(ctx: Ctx): Promise<Session> {
   const s = await session(ctx);
+  ctx.who = s.person_id;
   if (!s.staff?.length) {
     const p = await rpc<Record<string, any>>(ctx, "dela_pause_state", {});
     if (p?.pause?.all) throw new HttpError(503, "paused");
@@ -397,6 +402,7 @@ async function me(ctx: Ctx) {
   // Step 101: a trial that came with claiming a listing, so Home and Subscription can say when it ends
   const claimTrial = s.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: s.person_id, p_side: s.side }).catch(() => null) : null;
   await swimFlag(ctx, m, s.person_id, s.side);
+  await sopFlag(ctx, m, s.person_id, s.side);
   return json(ctx, { me: { ...m, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
@@ -2052,6 +2058,11 @@ async function pbGet(ctx: Ctx) {
     if (team && peopleIn(body).length) cc.members = ((team.active_ids ?? []) as unknown[]).map(String);
     // The role limits from Settings, for the Roles pills (the screen never types its own number)
     r.max_roles = ctx.limits?.roles ?? null; r.max_role_chars = ctx.limits?.role_chars ?? null;
+    // Step 134: the numbers the new SOP page names, from Settings (null: the page names none)
+    if (body.type === "sop" && await sopOne(ctx, s.person_id)) {
+      const num = async (k: string) => { const v = Number(await setting(ctx, k, "")); return Number.isInteger(v) && v > 0 ? v : null; };
+      r.sop_one = { kpi_max: await num("documents.kpi_max"), long_steps: await num("documents.sop_long_steps"), write_credits: await num("ai.credits.improve_section") };
+    }
     try { r.time_rules_recheck_choices = (JSON.parse(await setting(ctx, "documents.time_rules.recheck_months", "[]")) as unknown[]).map(Number).filter((x) => Number.isInteger(x) && x > 0); } catch { r.time_rules_recheck_choices = []; }
     r.body = body;
     r.check = checkDoc(body, cc);
@@ -3213,6 +3224,11 @@ async function docRoleCategories(ctx: Ctx) {
 
 async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: string | null, person?: string | null): Promise<CheckContext> {
   const n = async (k: string, d: number) => Number(await setting(ctx, k, String(d))) || d;
+  // Step 134: with the new SOP page reaching the reader, the boxes are optional and a long SOP gets a suggestion. The
+  // number is a setting; with it missing the suggestion is not made.
+  const who = person ?? ctx.who ?? null;
+  const oneDoc = who ? await sopOne(ctx, who) : false;
+  const longAt = oneDoc ? Number(await setting(ctx, "documents.sop_long_steps", "")) : NaN;
   // Step 119h: with the reader known, the checks see whether each linked document can still be opened and whether each
   // person named is still on the team
   const refIds = body && org && person ? docRefs(body) : [];
@@ -3222,7 +3238,8 @@ async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: stri
   return { ...extra, systems: firm.systems, maxWords: await n("documents.max_words", 900), maxConsulted: await n("documents.max_consulted", 2), kpiMin: await n("documents.kpi_min", 3), kpiMax: await n("documents.kpi_max", 5), skipped: [], people: firm.people,
     images: body && org ? await docImageFacts(ctx, body, org) : {}, imagesPerSlot: await n("documents.images.per_step", 3),
     // Step 109c: a checklist's limits (Settings, read in one place; null when one is missing)
-    checklist: await checklistLimits(ctx) };
+    checklist: await checklistLimits(ctx),
+    ...(oneDoc ? { oneDoc: true, sopLongSteps: Number.isInteger(longAt) && longAt > 0 ? longAt : null } : {}) };
 }
 
 // ---------- Images in documents (docs/briefs/step-2e-document-images.md) ----------
@@ -3604,7 +3621,7 @@ async function docNewcomer(ctx: Ctx) {
 async function docReviewState(ctx: Ctx, s: Session, id: string, body: DocBody) {
   const st = await rpc<Record<string, any>>(ctx, "dela_doc_review_get", { p_person: s.person_id, p_playbook: id }).catch(() => null);
   if (!st?.ok || !st.on) return st;
-  const now = buildPacket(body, String(st.latest?.audience ?? ""));
+  const now = buildPacket(body, String(st.latest?.audience ?? ""), { oneDoc: await sopOne(ctx, s.person_id) });
   st.audiences = AUDIENCES.filter((a) => a);
   // Step 119g: whether the review runs by itself after a save (the person's choice, on until they turn it off)
   st.auto = await rpc<boolean>(ctx, "dela_review_auto", { p_person: s.person_id }).catch(() => true) !== false;
@@ -3633,7 +3650,7 @@ async function docReview(ctx: Ctx) {
   const { cur, body } = await docCurrent(ctx, s, id);
   if (!body) return json(ctx, cur?.ok ? { ok: false, reason: "not_a_document" } : cur);
   if (dela_rank(cur!.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
-  const packet = buildPacket(body, String(ctx.body.audience ?? ""));
+  const packet = buildPacket(body, String(ctx.body.audience ?? ""), { oneDoc: await sopOne(ctx, s.person_id) });
   if (!packet.sections.length) return json(ctx, { ok: false, reason: "not_a_document" });
   const digest = await packetDigest(packet);
   const version = cur!.playbook.version;
@@ -3753,20 +3770,41 @@ async function swimFlag(ctx: Ctx, m: any, person: string | null | undefined, sid
   const sw = m?.switches as Record<string, boolean> | undefined;
   if (person && side && sw && !sw.swimlane_editor && await rpc<boolean>(ctx, "dela_swimlane_on", { p_person: person }).catch(() => false) === true) sw.swimlane_editor = true;
 }
+// Step 134 (docs/briefs/step-134-sop-one-document.md): who the new SOP page reaches: the switch sop_one_document, and
+// while it is at "staff" the listed test accounts too (dela_sop_one_on, 0650). Asked once for a person in a request.
+async function sopOne(ctx: Ctx, person: string): Promise<boolean> {
+  ctx.sop1 ??= {};
+  if (!(person in ctx.sop1)) ctx.sop1[person] = await rpc<boolean>(ctx, "dela_sop_one_on", { p_person: person }).catch(() => false) === true;
+  return ctx.sop1[person];
+}
+// deno-lint-ignore no-explicit-any
+async function sopFlag(ctx: Ctx, m: any, person: string | null | undefined, side: string | null | undefined) {
+  const sw = m?.switches as Record<string, boolean> | undefined;
+  if (person && side && sw && !sw.sop_one_document && await sopOne(ctx, person)) sw.sop_one_document = true;
+}
+// The chart on a document of this type for this person: a Workflow by swimlane_editor; an SOP only when the new SOP
+// page reaches them as well
+const swimFor = async (ctx: Ctx, s: Session, type: unknown) => type === "workflow" ? await swimOn(ctx, s) : type === "sop" ? await sopOne(ctx, s.person_id) && await swimOn(ctx, s) : false;
 // A member's save of a Workflow (POST /playbooks/save and /playbooks/working), for its chart. Fixes from the AI review of
 // step 126: a body with no "swimlane" key (an older page, a rollback) keeps the chart the document has, and null removes
 // it (the page's Delete); a new or changed chart is kept only when swimlane_editor reaches the person saving (else the
 // chart the document had stays), and only within the swimlane settings: over them the save is refused, never cut. A
 // chart the save leaves as it was is no change, so a setting lowered later never blocks saving the rest.
 async function swimOnSave(ctx: Ctx, s: Session, raw: unknown, before: DocBody | null): Promise<{ raw: unknown } | { refused: Record<string, unknown> }> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw) || (raw as Record<string, unknown>).type !== "workflow") return { raw };
+  const rtype = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>).type : null;
+  // Step 134: an SOP saved by someone the new SOP page reaches carries which boxes the freelancer is shown. A save
+  // that names none gets the usual ones, so the freelancer's copy follows the ticks the page shows from this save on.
+  if (rtype === "sop" && !(raw as Record<string, unknown>).box_share && await sopOne(ctx, s.person_id)) raw = { ...(raw as Record<string, unknown>), box_share: { ...(before?.box_share ?? BOX_SHARE_DEFAULT) } };
+  // Step 134: an SOP holds a chart too. Every other type never does.
+  if (rtype !== "workflow" && rtype !== "sop") return { raw };
   const { swimlane: _sent, ...rest } = raw as Record<string, unknown>;
-  const was = before?.type === "workflow" ? before.swimlane ?? null : null;
+  // A chart stays with its document when a Workflow and an SOP change into each other
+  const was = before?.type === "workflow" || before?.type === "sop" ? before.swimlane ?? null : null;
   const keep = was ? { ...rest, swimlane: was } : rest;
   if (!("swimlane" in (raw as object))) return { raw: keep };
   const next = normalizeSwimlane((raw as Record<string, unknown>).swimlane);
   if (JSON.stringify(next) === JSON.stringify(was)) return { raw };
-  if (!await swimOn(ctx, s)) return { raw: keep };
+  if (!await swimFor(ctx, s, rtype)) return { raw: keep };
   const over = next ? swimOver(next, (await swimSettings(ctx)).limits) : null;
   return over ? { refused: { ok: false, reason: "swimlane_too_big", ...over } } : { raw };
 }
@@ -3786,7 +3824,7 @@ async function docSwimlane(ctx: Ctx) {
   if (!mode) throw new HttpError(400, "bad_request");
   const { cur, body: saved } = await docCurrent(ctx, s, id);
   if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
-  if (!saved || saved.type !== "workflow") return json(ctx, { ok: false, reason: "not_a_workflow" });
+  if (!saved || !await swimFor(ctx, s, saved.type)) return json(ctx, { ok: false, reason: "not_a_workflow" });
   if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
   if (await rpc<boolean>(ctx, "dela_pb_locked", { p_pb: id })) return json(ctx, { ok: false, reason: "document_read_only" });
   // The working document the page holds (not saved yet), read as the saved type; else the saved one
@@ -3799,7 +3837,7 @@ async function docSwimlane(ctx: Ctx) {
   if (mode === "change" && !chart) return json(ctx, { ok: false, reason: "no_chart" });
   const over = chart ? swimOver(chart, limits) : null;
   if (over) return json(ctx, { ok: false, reason: "swimlane_too_big", ...over });
-  if (mode === "create" && !doc.steps.length && !doc.title) return json(ctx, { ok: false, reason: "nothing_to_draw" });
+  if (mode === "create" && !doc.steps.length && (!doc.title || doc.type === "sop")) return json(ctx, { ok: false, reason: "nothing_to_draw" });
   // Dela AI reads roles only, never the people the firm picked
   const forAiDoc = rolesOnly(doc);
   const prompt = swimlanePrompt(mode, forAiDoc, chart, message, limits);
@@ -3823,6 +3861,60 @@ async function docSwimlane(ctx: Ctx) {
   // Step 126e (Stacey's third check): Dela AI's first drawing has no empty lane
   const out = mode === "create" ? swimDropEmptyLanes(drawn) : drawn;
   return json(ctx, { ok: true, chart: { ...out, made_by: "dela" }, reply: read.reply, credits: ai.source === "lawfecta" ? credits : 0, source: ai.source === "lawfecta" ? "lawfecta" : "own" });
+}
+
+// Step 134: "Write it with Dela AI" in an empty box under "Details" on an SOP ("Scope", "Quality check" or "KPIs").
+// Dela AI reads the working SOP (roles only, never the firm's people) and answers with words for that one box. It
+// never saves: the page puts the answer into the box and its autosave keeps it. "Timing" has no such button: Dela AI
+// copies the deadlines a firm gives it and never makes one up. Costs ai.credits.improve_section each run.
+const BOX_WRITE_KEYS = ["scope", "quality_check", "kpis"] as const;
+const BOX_WRITE_SYSTEM = `You help a law firm write one optional part of a standard operating procedure (SOP) for back-office work. You get the SOP and the name of the part to write. Use only what the SOP says. Never invent a deadline, a court rule, a client, a person's name or a number the SOP does not give. Plain words, short sentences, no legal advice. Answer with JSON only.
+For "scope": {"scope": "two or three sentences: what this SOP covers, then what it does not cover"}.
+For "quality_check": {"items": ["3 to 6 short checks someone other than the doer can make to see the work was done right, each starting with a verb"]}.
+For "kpis": {"kpis": [{"name": "", "measures": "what it counts, in one sentence", "kind": "leading|lagging", "source": "where the number comes from; if the SOP names no system write: Choose the report or field", "owner_role": "one of the SOP's roles", "baseline": "Measure for 30 days first", "target": "", "rhythm": "weekly|monthly|quarterly"}]} with 3 KPIs. Leave "target" empty: the firm sets its own targets.`;
+function readBoxAnswer(box: string, j: unknown, roles: string[], kpiMax: number): { scope?: string; quality_check?: string[]; kpis?: Kpi[] } | null {
+  if (!j || typeof j !== "object") return null;
+  const o = j as Record<string, unknown>;
+  if (box === "scope") { const t = normalizeDoc({ type: "sop", scope: o.scope }).scope; return t ? { scope: t } : null; }
+  if (box === "quality_check") { const l = normalizeDoc({ type: "sop", quality_check: Array.isArray(o.items) ? o.items.slice(0, 8) : [] }).quality_check; return l.length ? { quality_check: l } : null; }
+  const k = normalizeDoc({ type: "sop", roles, kpis: Array.isArray(o.kpis) ? o.kpis.slice(0, Math.max(1, kpiMax)) : [] }).kpis.map((x) => ({ ...x, target: "", owner_role: roles.includes(x.owner_role) ? x.owner_role : "" }));
+  return k.length ? { kpis: k } : null;
+}
+async function docBoxWrite(ctx: Ctx) {
+  const s = await client(ctx);
+  if (!await sopOne(ctx, s.person_id)) return json(ctx, { ok: false, reason: "feature_off" });
+  const id = need(uuid(ctx.body.id));
+  const box = str(ctx.body.box, 20);
+  if (!(BOX_WRITE_KEYS as readonly string[]).includes(box)) throw new HttpError(400, "bad_request");
+  const { cur, body: saved } = await docCurrent(ctx, s, id);
+  if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
+  if (!saved || saved.type !== "sop") return json(ctx, { ok: false, reason: "not_an_sop" });
+  if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
+  if (await rpc<boolean>(ctx, "dela_pb_locked", { p_pb: id })) return json(ctx, { ok: false, reason: "document_read_only" });
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "ai_off" });
+  // The working document the page holds (not saved yet), read as an SOP; else the saved one
+  const doc = ctx.body.doc && typeof ctx.body.doc === "object" && !Array.isArray(ctx.body.doc) ? normalizeDoc({ ...(ctx.body.doc as object), type: "sop" }) : saved;
+  if (doc.steps.length < 1) return json(ctx, { ok: false, reason: "steps_first" });
+  // Dela AI reads roles only, never the people the firm picked
+  const d = rolesOnly(doc), one = (t: string) => stripMarks(t).replace(/\s+/g, " ").trim();
+  const prompt = ["The part to write: " + box, "", "The SOP: " + (d.title || "(no title)"), "Purpose: " + (one(d.purpose) || "(not set)"), "Starts when: " + (one(d.trigger) || "(not set)"),
+    "Roles: " + (d.roles.join(", ") || "(none listed)"), "Before you start: " + (d.before_you_start.map(one).join("; ") || "(none)"), "Steps, in order:",
+    ...d.steps.map((st, i) => (i + 1) + ". " + one(st.text) + " (role: " + (st.role || "not set") + ")" + (st.system ? " (system: " + st.system + ")" : "") + (st.attorney_decides ? " [attorney decides]" : "")),
+    ...(d.decisions.length ? ["Decision points:", ...d.decisions.map((x) => "- " + (x.if ? "If " + one(x.if) + ": " : "") + one(x.then))] : []), "Done when: " + (one(d.done_when) || "(not set)"),
+    ...(box !== "scope" && d.scope ? ["Scope: " + one(d.scope)] : [])].join("\n");
+  const warn = await sensitive(ctx, s, prompt, "ai");
+  if (warn) return json(ctx, warn);
+  const credits = Number(await setting(ctx, "ai.credits.improve_section", "1")) || 1;
+  const kpiMax = Number(await setting(ctx, "documents.kpi_max", "5")) || 5;
+  const idem = `boxwrite:${id}:${cur.playbook.version}:${box}:` + (await sha256Hex(prompt + ":" + str(ctx.body.request_id, 80))).slice(0, 32);
+  const ai = await runAi(ctx, s, idem, BOX_WRITE_SYSTEM, [{ role: "user", content: prompt }], credits, true, (t) => readBoxAnswer(box, readJson(t), d.roles, kpiMax) !== null);
+  if (!ai.ok) return json(ctx, ai);
+  const read = readBoxAnswer(box, readJson(ai.text), d.roles, kpiMax);
+  if (!read) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer", source: ai.source });
+  // Names of the firm's people become their roles, as in every document
+  const firm = await docFirm(ctx, s);
+  const named = namesToRoles(normalizeDoc({ ...doc, ...read }), firm.people).body;
+  return json(ctx, { ok: true, box, value: box === "scope" ? named.scope : box === "quality_check" ? named.quality_check : named.kpis, credits: ai.source === "lawfecta" ? credits : 0, source: ai.source === "lawfecta" ? "lawfecta" : "own" });
 }
 
 async function docSplit(ctx: Ctx, s: Session, cur: Record<string, any>, body: DocBody, firm: DocFirm) {
@@ -3925,6 +4017,12 @@ async function docExportFile(ctx: Ctx, s: Session, cur: Record<string, any>, bod
   const check = checkDoc(body, cc);
   if (check.blocking > 0) return { ok: false, reason: "checks_failing", items: check.items.filter((i) => i.status === "blocking") };
   const m = docMetaFor(cur, await today(ctx));
+  // Step 134: with the new SOP page, an SOP's file follows the page (its sections, then each filled box), without the
+  // boxes the member unticked for this file
+  if (body.type === "sop" && await sopOne(ctx, s.person_id)) {
+    m.one = true;
+    m.leave_out = (Array.isArray(ctx.body.leave_out) ? ctx.body.leave_out : []).map(String).filter((k) => (SOP_BOXES as readonly string[]).includes(k));
+  }
   const imgs = format === "docx" || format === "pdf" || format === "html" ? await docExportImages(ctx, body, cc.images ?? {}) : undefined;
   if (format === "docx") return { ok: true, name: docFileName(body, m, "docx"), type: CONTENT_TYPES.docx, b64: b64(docToDocx(body, m, imgs)) };
   if (format === "md") return { ok: true, name: docFileName(body, m, "md"), type: "text/markdown", text: docToMarkdown(body, m) };
@@ -5961,7 +6059,7 @@ async function gigDraft(ctx: Ctx) {
   let chosen: number[] | null = null, handoff: GigPart | null = null, handoffPre: Array<{ no: number; label: string }> = [];
   // Plan section P: what came from the document's "Delegate" tab. The steps the attorney keeps for the attorney are
   // never handed over on that path; the milestones are suggested from the chosen steps; a part is described as a part.
-  let dropped: number[] = [], ideas: GigMilestoneIdea[] = [], roleCats: string[] = [], partNote = "";
+  let dropped: number[] = [], ideas: GigMilestoneIdea[] = [], roleCats: string[] = [], partNote = "", boxNote = "";
   if (isDoc(raw)) {
     const db = await docUpgradeImages(ctx, normalizeDoc(raw), cur.playbook.org_id);
     // Step 56: the attorney may hand over only some of the steps. By each step's own id (ids win), or by number.
@@ -5988,6 +6086,11 @@ async function gigDraft(ctx: Ctx) {
       return json(ctx, { ok: false, reason: "checks_failing", items: gc.items.filter((i) => i.status === "blocking") });
     }
     body = gigLegacy(db, part);
+    // Step 134: the boxes of an SOP saved from the new page. Dela AI reads each filled box to shape the task and the
+    // milestones; a box that is not shared with the freelancer is never copied into the gig, only read.
+    if (db.type === "sop" && db.box_share) boxNote = gigBoxNote(db, part);
+    if (db.type === "sop" && db.box_share && !boxShared(db, "timing")) body = normalize({ ...body, deadlines: "" });
+    if (db.type === "sop" && db.box_share && !boxShared(db, "quality_check")) body = normalize({ ...body, checks: [] });
     // A part is described as a part: what "done" means for these steps, and only the time rules that reach them
     if (!part.whole) {
       const lastIdea = ideas.at(-1), word = db.type === "workflow" ? "stages" : "steps";
@@ -5999,7 +6102,7 @@ async function gigDraft(ctx: Ctx) {
   const extra = str(ctx.body.notes, 1500);
   if (extra) { const w = (await sensitive(ctx, s, extra, "public")); if (w) return json(ctx, w); }
   if (ctx.body.use_ai !== false && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id })) {
-    const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) + partNote }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+    const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) + partNote + boxNote }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
     if (ai.ok) { const j = readJson(ai.text); if (j && typeof j === "object") { pub = normalizePublic({ ...pub, ...(j as Record<string, unknown>) }); source = "ai"; } }
   }
   // Step 96b-2: the gig's Tools box is filled from the firm's own tools that the work uses, in the firm's spelling, so
@@ -6313,19 +6416,41 @@ const gigTriggerWords = (db: DocBody) => {
   const all = parts.join("; or ");
   return all ? all.charAt(0).toUpperCase() + all.slice(1) + "." : stripMarks(db.trigger);
 };
-function gigDocView(db: DocBody, part: GigPart, related: GigLink[] = []) {
+export function gigDocView(db: DocBody, part: GigPart, related: GigLink[] = []) {
+  // Step 134: an SOP saved from the new page says which boxes the freelancer is shown ("Share with the freelancer").
+  // A box that is not shared is left out here, so it never reaches the freelancer's screen; "Scope" and "KPIs" are
+  // new here and come only when shared and filled. A document without the ticks is handed over as before step 134.
+  const ticks = db.type === "sop" && !!db.box_share, show = (k: string) => !ticks || boxShared(db, k);
+  if (ticks && !show("quality_check")) part = { ...part, quality_check: [] };
+  if (ticks && !show("timing")) part = { ...part, timing: "" };
   // The time rules that reach the chosen steps and the document-wide ones, as sentences (never a calendar date)
-  const rules = part.ok ? handoffTimeRules(db, part.nos) : [];
+  const rules = part.ok && show("timing") ? handoffTimeRules(db, part.nos) : [];
   // A hand-over shows the plain words. A highlight the firm put on them is sent beside them (the same words, with the
   // highlight marks only), and only where taking the marks out gives exactly the words that are handed over.
   const hl = (marked: unknown, plain: string) => { const m = String(marked ?? ""); if (m.indexOf("{hl:") < 0) return undefined; const k = highlightsOnly(m); return k !== plain && stripMarks(k) === plain ? k : undefined; };
   const hlList = (marked: unknown, plain: string[]) => { const m = Array.isArray(marked) ? marked : []; const out = plain.map((t, i) => hl(m[i], t) ?? ""); return out.some(Boolean) && m.length === plain.length ? out : undefined; };
   const marks = { purpose: hl(db.purpose, part.purpose), done_when: hl(db.done_when, part.done_when), before_you_start: hlList(db.before_you_start, part.before_you_start), quality_check: hlList(db.quality_check, part.quality_check) };
   return { schema: 2, gig_view: true, ...(Object.values(marks).some(Boolean) ? { marks } : {}), type: db.type, title: db.title, purpose: part.purpose, before_you_start: part.before_you_start,
-    time_rules: rules, no_deadlines: db.no_deadlines, related, ...(rules.some((r) => r.from_trigger) ? { trigger: gigTriggerWords(db) } : {}),
+    time_rules: rules, no_deadlines: show("timing") && db.no_deadlines, related,
+    ...(ticks && show("scope") && db.scope ? { scope: stripMarks(db.scope) } : {}),
+    ...(ticks && show("kpis") && db.kpis.length ? { kpis: db.kpis.map((k) => ({ name: k.name, measures: k.measures, target: k.target, rhythm: k.rhythm })) } : {}), ...(rules.some((r) => r.from_trigger) ? { trigger: gigTriggerWords(db) } : {}),
     steps: part.steps.map((st, i) => ({ no: part.nos[i], text: st.text, ...(hl(db.steps[part.nos[i] - 1]?.text, st.text) ? { text_marks: hl(db.steps[part.nos[i] - 1]?.text, st.text) } : {}), role: st.role, system: st.system, menu_path: st.menu_path, minutes: st.minutes, attorney_decides: st.attorney_decides, stage: st.stage, handoff: st.handoff, target_time: st.target_time, images: st.images, ...(st.source_url ? { source_url: st.source_url } : {}), ...(st.source_label ? { source_label: st.source_label } : {}) })),
-    before_images: part.before_images, timing: part.ok ? gigTimingFor(db, part.nos) : part.timing, quality_check: part.quality_check, done_when: part.done_when,
+    before_images: part.before_images, timing: !show("timing") ? "" : part.ok ? gigTimingFor(db, part.nos) : part.timing, quality_check: part.quality_check, done_when: part.done_when,
     part: { nos: part.nos, of: part.of, whole: part.whole, before: part.whole ? "" : part.before, after: part.whole ? "" : part.after } };
+}
+// Step 134: what the gig draft tells Dela AI about an SOP's boxes. Shared boxes may be used in the gig's words; a box
+// the firm does not share is for Dela AI's reading only, to make the task and the milestones fit, and is never quoted.
+export function gigBoxNote(db: DocBody, part: GigPart): string {
+  const one = (t: string) => scrubClientData(scrubCredentials(stripMarks(t)).text).text.replace(/\s+/g, " ").trim();
+  const kpis = db.kpis.map((k) => one([k.name, k.measures && "(" + k.measures + ")", k.target && "target " + k.target].filter(Boolean).join(" "))).filter(Boolean);
+  const open: string[] = [], closed: string[] = [];
+  const put = (key: string, label: string, text: string) => { if (text) (boxShared(db, key) ? open : closed).push(label + ": " + text.slice(0, 1500)); };
+  put("scope", "Scope", one(db.scope));
+  put("kpis", "How the firm measures this work (KPIs)", kpis.join("; "));
+  if (!boxShared(db, "timing")) put("timing", "Timing", one(part.ok ? gigTimingFor(db, part.nos) : part.timing));
+  if (!boxShared(db, "quality_check")) put("quality_check", "Quality check", part.quality_check.map(one).filter(Boolean).join("; "));
+  return (open.length ? "\n\nMore from the firm's SOP, which the freelancer will also see. Use it to describe the task and to make the milestones clear:\n" + open.join("\n") : "")
+    + (closed.length ? "\n\nFor your reading only. The firm does not share these parts with the freelancer. Use them to make the task, the outcome and the milestones fit, in your own general words. Never quote them, and never give their numbers, names or targets:\n" + closed.join("\n") : "");
 }
 const inputKind = (l: string) => /\b(access|log ?in|login|account|permission|invite)\b/i.test(l) ? "access" : /\btemplate\b/i.test(l) ? "template" : /\b(file|form|copy|document|folder|pdf)\b/i.test(l) ? "file" : "information";
 // Step 60, the DELA workflow: where each document of the firm stands in the seven steps. Facts only; the screen
@@ -12329,6 +12454,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /documents/fix": return await docFix(ctx);
       case "GET /documents/swimlane/info": return await docSwimlaneInfo(ctx);
       case "POST /documents/swimlane": return await docSwimlane(ctx);
+      case "POST /documents/box-write": return await docBoxWrite(ctx);
       case "POST /documents/newcomer": return await docNewcomer(ctx);
       case "POST /documents/newcomer/fill": return await docNewcomerFill(ctx);
       case "POST /documents/review-auto": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_review_auto_set", { p_person: s.person_id, p_on: ctx.body.on === true })); }

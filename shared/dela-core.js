@@ -1014,6 +1014,16 @@ D.openTab = function (getUrl, onFail, opts) {
     // The "Delegate" tab (plan P), the role dropdown inside a step, a decision and a time rule (R, V, AA), the roles
     // as quiet pills for a reader, and "Starts: ..." under a step (Z)
     // Stacey 2026-12-13 (F2): the four tabs share the row in equal columns and never scroll sideways
+    // Step 134: the SOP boxes (so-): small folded cards under "Details", or under the document
+    ".so-boxes{display:flex;flex-direction:column;gap:8px}.so-lead{margin:0 0 4px}.so-more{margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line)}" +
+    ".so-box{border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.so-box[open]{box-shadow:0 1px 4px rgba(0,0,0,.06)}" +
+    ".so-top{display:flex;align-items:baseline;gap:6px;padding:10px 12px;cursor:pointer;font-size:14px;list-style-position:inside}.so-name{font-weight:700}.so-sum,.so-sep{color:var(--muted)}" +
+    ".so-dot{flex:0 0 auto;align-self:center;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--muted);background:transparent}.filled>.so-top .so-dot,.so-out.filled .so-dot{background:var(--pink-ink);border-color:var(--pink-ink)}" +
+    ".so-body{padding:4px 12px 12px;border-top:1px solid var(--line)}.so-body .dp-pair{margin-top:8px}.so-write{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}.so-write[hidden]{display:none}" +
+    ".so-share{display:flex;flex-direction:column;gap:2px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:14px}.so-share label{display:flex;align-items:center;gap:6px;font-weight:600}" +
+    ".so-kpi{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.so-kpi.ro{gap:2px}.so-kpi .row>*{flex:1 1 140px;min-width:0}.so-kpis>button{margin-top:10px}" +
+    ".so-export{margin-top:6px;font-size:14px}.so-export summary{cursor:pointer;color:var(--muted)}.so-ex-row{display:flex;align-items:center;gap:6px;padding:3px 0}" +
+    ".so-out-h{margin:12px 8px 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}.so-out{align-items:center}.so-phase{display:block;margin-bottom:2px;color:var(--pink-ink)}.so-stale{margin:6px 0}" +
     ".ew-tabs.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;overflow:hidden}.dela .ew-tabs.four .ew-tab{position:relative;justify-content:center;gap:3px;padding:8px 2px;font-size:13px;white-space:nowrap;min-width:0;overflow:hidden}.ew-tabs.four .ew-count{font-size:10px;line-height:15px;min-width:15px;padding:0 4px;text-align:center}.ew-tab-s{display:none}.ew-tabs.short .ew-tab-s{display:inline}.ew-tabs.short .ew-tab.has-s .ew-tab-f{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}" +
     // Stacey 2026-12-13 (F8): the "AI review" tab reads in bands. Each heading is a tinted band across the panel, the
     // kinds of finding carry their own soft tint, a finding is one line with a dot for its kind, and beside the
