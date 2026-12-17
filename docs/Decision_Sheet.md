@@ -362,6 +362,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Most arrows in one swimlane chart. "→ Connect" stops at this number, and a chart Dela AI draws is cut to it. | 120 arrows | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
 | Longest text in one box of a swimlane chart. A longer text is cut to this length when it is typed or when Dela AI draws the chart. | 120 characters | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
 | Most documents under one Library heading. A heading is one process in order. A longer list is refused with a plain message; with the setting missing nothing is saved. | 50 documents | Open | Claude 2026-12-14 (step 127 brief, acceleration mode) | |
+| Steps in one SOP before Dela AI suggests splitting it. An SOP with more steps than this gets a suggestion in the Review tab to split it into SOPs in one Playbook. Advice only: it never blocks approval. With the setting missing the suggestion is not made. | 15 steps | Confirmed | Stacey 2026-12-17 (step 134 brief, question 4: use your recommendations) | |
 
 ## 17. Community articles
 

@@ -13,7 +13,9 @@ export type SwimLane = { id: string; name: string };
 export type SwimStage = { id: string; name: string };
 export type SwimBox = { id: string; lane: string; stage: string; text: string; kind: SwimKind; attorney: boolean };
 export type SwimArrow = { id: string; from: string; to: string; label: string };
-export type Swimlane = { v: 1; lanes: SwimLane[]; stages: SwimStage[]; boxes: SwimBox[]; arrows: SwimArrow[]; made_by: "dela" | "you" };
+// Step 134: from_steps is a short mark of the steps a chart on an SOP was drawn from (the page works it out and compares
+// it, to say when the steps changed since); absent on every chart drawn before, and on a Workflow's chart
+export type Swimlane = { v: 1; lanes: SwimLane[]; stages: SwimStage[]; boxes: SwimBox[]; arrows: SwimArrow[]; made_by: "dela" | "you"; from_steps?: string };
 // The settings, as the api reads them (swimlane.max_lanes, .max_stages, .max_boxes, .max_arrows, .box_chars)
 export type SwimLimits = { lanes: number; stages: number; boxes: number; arrows: number; box_chars: number };
 export const SWIM_CEILING: SwimLimits = { lanes: 30, stages: 40, boxes: 200, arrows: 400, box_chars: 300 };
@@ -69,7 +71,8 @@ export function normalizeSwimlane(raw: unknown, limits?: Partial<SwimLimits> | n
     seen.add(from + ">" + to);
     return { from, to, label: clean(o.label, SWIM_LABEL_CHARS) };
   });
-  return { v: 1, lanes: lanes.out, stages: stages.out, boxes: boxes.out, arrows: arrows.out, made_by: r.made_by === "dela" ? "dela" : "you" };
+  return { v: 1, lanes: lanes.out, stages: stages.out, boxes: boxes.out, arrows: arrows.out, made_by: r.made_by === "dela" ? "dela" : "you",
+    ...(typeof r.from_steps === "string" && /^[a-z0-9]{1,16}$/.test(r.from_steps) ? { from_steps: r.from_steps } : {}) };
 }
 
 // The first setting a chart goes over, or null when it keeps within them all. A save and a chat change refuse such a
@@ -199,10 +202,12 @@ Rules:
 // The workflow, in words, for Dela AI
 export function swimlanePrompt(mode: "create" | "change", doc: DocBody, chart: Swimlane | null, message: string, limits?: SwimLimits | null): string {
   const lines: string[] = [];
-  lines.push("The workflow: " + (doc.title || "(no title)"));
-  lines.push("Process owner (role): " + (doc.process_owner_role || "(not set)"));
-  lines.push("Starts when: " + (doc.start_point || "(not set)"));
-  lines.push("Finished when: " + (doc.end_point || "(not set)"));
+  // Step 134: an SOP has a chart too. It starts at its trigger and ends at "Done when"; a step's stage is its phase.
+  const sop = doc.type === "sop";
+  lines.push((sop ? "The SOP: " : "The workflow: ") + (doc.title || "(no title)"));
+  if (!sop) lines.push("Process owner (role): " + (doc.process_owner_role || "(not set)"));
+  lines.push("Starts when: " + ((sop ? stripMarks(doc.trigger) : doc.start_point) || "(not set)"));
+  lines.push("Finished when: " + ((sop ? stripMarks(doc.done_when).replaceAll("\n", " ") : doc.end_point) || "(not set)"));
   lines.push("Roles: " + (doc.roles.length ? doc.roles.join(", ") : "(none listed)"));
   lines.push("Steps, in order:");
   doc.steps.forEach((st, i) => lines.push((i + 1) + ". Stage: " + (st.stage || "(no stage name)") + " | Role: " + (st.role || "(not set)") + " | " + stripMarks(st.text).replaceAll("\n", " ")
@@ -218,7 +223,9 @@ export function swimlanePrompt(mode: "create" | "change", doc: DocBody, chart: S
     lines.push("", "Change the chart as the attorney asks, and keep everything else as it is:", message);
   } else {
     // Step 126e (Stacey's third check): a role with no step got an empty lane
-    lines.push("", "Draw the swimlane chart of this workflow: one lane for each role that does at least one step (leave out a role with no step), one stage per column in the order of the steps, the start and the end, and arrows in the order the work moves.");
+    lines.push("", sop
+      ? "Draw the swimlane chart of this SOP: one lane for each role that does at least one step (leave out a role with no step), one column for each stage name the steps carry in their order (where the steps carry no stage name, group them into a few columns and name each after what happens in it), the start and the end, and arrows in the order the work moves."
+      : "Draw the swimlane chart of this workflow: one lane for each role that does at least one step (leave out a role with no step), one stage per column in the order of the steps, the start and the end, and arrows in the order the work moves.");
     if (message) lines.push("The attorney adds: " + message);
   }
   return lines.join("\n");

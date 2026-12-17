@@ -338,6 +338,13 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
       else { const c = JSON.parse(said.slice(at + 15).split("\n")[0]), old = c.boxes[0].text; c.boxes[0].text = old + " (checked)"; out = { reply: `Renamed "${old}" to "${c.boxes[0].text}".`, chart: c }; }
       return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 80, completion_tokens: 60 } });
     }
+    // Step 134: "Write it with Dela AI" in an SOP box. A KPI comes back with a made-up target and owner, which the api must drop.
+    if (system.startsWith("You help a law firm write one optional part of a standard operating procedure")) {
+      const out = { scope: "This SOP covers preparing and filing the motion. It does not cover the hearing.", items: ["Confirm the caption matches the court record", "Check every exhibit is attached"],
+        kpis: [{ name: "Filed on time", measures: "Motions filed before the deadline.", kind: "lagging", source: "Choose the report or field", owner_role: "Somebody Else", baseline: "Measure for 30 days first", target: "99%", rhythm: "monthly" },
+          { name: "Sent back by the attorney", measures: "Drafts the attorney returns for changes.", kind: "leading", source: "Choose the report or field", owner_role: "Paralegal", baseline: "Measure for 30 days first", target: "", rhythm: "monthly" }] };
+      return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 80, completion_tokens: 60 } });
+    }
     const pb = playbookAnswer(system, JSON.stringify(body?.messages?.at(-1) ?? ""));
     if (pb) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(pb) } }], usage: { prompt_tokens: 200, completion_tokens: 80 } });
     if (body?.response_format) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ client_info: JSON.stringify(body.messages).includes("Jane Roe"), kinds: ["client_name"] }) } }], usage: { prompt_tokens: 9, completion_tokens: 3 } });

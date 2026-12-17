@@ -87,7 +87,9 @@ Deno.test("the document: only a Workflow keeps a chart; a body without one stays
   assertEquals(wf.swimlane, CHART as unknown as Swimlane);
   assert(!("swimlane" in wfBody()), "a workflow with no chart has no key");
   assertEquals(wfBody({ swimlane: null }).swimlane, null);
-  for (const type of ["sop", "policy", "playbook", "checklist"]) assert(!("swimlane" in normalizeDoc({ schema: 2, type, title: "T", swimlane: CHART })), type + " drops it");
+  for (const type of ["policy", "playbook", "checklist"]) assert(!("swimlane" in normalizeDoc({ schema: 2, type, title: "T", swimlane: CHART })), type + " drops it");
+  // Step 134: an SOP keeps its chart (the save route decides whether the member may change it, by the switch sop_one_document)
+  assert("swimlane" in normalizeDoc({ schema: 2, type: "sop", title: "T", swimlane: CHART }), "an SOP keeps it");
   // The scrub and names-to-roles reach the chart's words
   const up = eachText(wf, (t) => t.toUpperCase());
   assertEquals([up.swimlane!.lanes[0].name, up.swimlane!.stages[0].name, up.swimlane!.boxes[2].text, up.swimlane!.arrows[2].label], ["INTAKE SPECIALIST", "INQUIRY", "ACCEPT THE MATTER?", "YES"]);

@@ -64,7 +64,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 46: "Generate with Dela AI" on a new checklist and headings inside a checklist (step 124)
          "46": ROOT / "supabase" / "migrations" / "0641_help_checklist_generate.sql",
          # Wave 71: "Connect LinkedIn" on the freelancer's LinkedIn check (step 140)
-         "71": ROOT / "supabase" / "migrations" / "0701_help_connect_linkedin.sql"}
+         "71": ROOT / "supabase" / "migrations" / "0701_help_connect_linkedin.sql",
+         # Wave 75: how an SOP page is laid out, its boxes under "Details" and the one "Review" tab (step 134, switch sop_one_document)
+         "75": ROOT / "supabase" / "migrations" / "0651_help_sop_one_document.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

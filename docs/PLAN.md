@@ -2,9 +2,20 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-17): step 140, Connect LinkedIn, built and tested on the live code 5937555, not released (migrations 0700 and 0701; switch linkedin_connect off)
+## Newest (2026-12-17): step 140, Connect LinkedIn, built and tested on the live code 3014dca (steps 134 and 135 included), GitHub Tests passed on d231a9d, not released (migrations 0700 and 0701; switch linkedin_connect off)
 Brief docs/briefs/step-140-connect-linkedin.md. A freelancer signs in on LinkedIn from the "LinkedIn check" card and the check passes at once when the names match; anything else goes to the Team. Stacey 2026-12-17: the LinkedIn developer app ("Lawfecta Dela") is made and she says the two keys are in Supabase (not seen working yet). Next: GitHub Tests, AI review, release with the switch off (read the live commit first; other chats are releasing), then her check with the owner account, then the switch to "Access list" and "Everyone". Needs real use: PILOT_CHECKS 140-1 to 140-3.
 
+## Newest (2026-12-17): step 135, a new document is always saved in the current format (RELEASED 2026-12-17, record 47, live commit 7c2e752d; waits for Stacey's check report)
+- Built on claude/determined-hypatia-4hrqzo (brief docs/briefs/step-135-current-format-only.md), on top of the live version 5937555b: the picker's `Create "..." as a new draft` saves the current format (part 1), and the database refuses a new document or version in the older format (part 3, migration 0680). No page file changed.
+- The lock has its own switch, current_format_lock, created off (it shows under "Other" in the admin "Switches" tab). The AI review of this step (GitHub issue 119) asked for a safe way back; its two "Must fix" items are done and the rest is listed at the end of the brief.
+- Released in this order on her go (done): merge what is live, GitHub Tests, migration 0680 (lock off, nothing changes), deploy api, turn current_format_lock to "Everyone", record the version. Going back to a version from before step 135: turn current_format_lock off first.
+- Testing: docs/tests/step-135-current-format-chatgpt-prompt.md, two groups: the test attorney makes one test draft and deletes it; the owner tries the same in a full Library (Attorney Free, 3 of 3) and must get "Limit reached" and no draft.
+- From this step on, the test database runs with current_format_lock on (tools/dbtest.sh), so a build from any chat that saves the older format with the document standard on fails its tests (AI review issue 120).
+- Release order with step 134 (one process document): step 135 first, because it is small and touches the server and the database only. Step 134 then merges the live version.
+- Needs real use: PILOT_CHECKS 135-1 to 135-4.
+- Outside this step, for Stacey to decide (suggested tasks were left in the chat): the read-only database hook lets a select on the sign-in and storage tables run without asking her (AI review issue 119), and the document picker sends the typed search words in the web address.
+- Later (docs/ROADMAP.md, "2027 evaluation: one document screen"): the "Approved version" page in the new screen, one door for creating a document, removing the older screens, a check on every build, the squeezed step words.
+- Waiting on Stacey: her words to delete the 8 old test documents, and the suggested task about the picker's search words in the web address.
 ## Newest (2026-12-15): step 126e, the swimlane chart after Stacey's third check (built; releases after the Header chat and the Promotions help fix)
 - Built on claude/sweet-lamport-qdu7n9 (brief docs/briefs/step-126e-swimlane-third-check.md): the "Drawn by Dela AI" line and the Outline's "Empty" flag tell the truth, "⤓ Download picture" says it worked, no empty lanes from Dela AI's first drawing, no busy line on a refused chat message, "⛶ Full screen", lane and stage names that stay in view, scrolling while dragging near the edge, bigger × and label click areas, a landscape chart page in the PDF print view. Help article revised (0393, wave 52).
 - Before release: merge what is live (Header, then Promotions), run GitHub Tests, check the merged commit on jsDelivr (size), ask Stacey for the go.
@@ -193,6 +204,14 @@ RELEASED 2026-12-14 to everyone (combined commit 23ec8a53 with step 125, release
 
 ## Newest (2026-12-11): step 112, promotions on the Profile and a Promotions tab, RELEASED (dccc4b5, api 221, migrations 0290 and 0291; switch fl_promotions on Access list)
 Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies get "Your promotions" on the Profile and a Promotions tab on their profile page. Waiting on Stacey: the check file docs/tests/step-112-promotions-chatgpt-prompt.md, then fl_promotions to Everyone. Needs real use: PILOT_CHECKS 112p-1 to 112p-3.
+
+## Newest (2026-12-17): step 134, one process document, the SOP. RELEASE 1 BUILT ON THE BRANCH, not on the site
+- Built and tested on claude/beautiful-wright-ewjag3 on top of the live version 5937555b (docs/briefs/step-134-sop-one-document.md, STATUS.md). Switch sop_one_document, off.
+- Needs testing before the site: GitHub Tests on the branch; the AI review (base 5937555b).
+- Order: the chat "DEBUG - Old playbook layout compatibility" releases first; merge its released commit here; tell it once; then record, deploy, switch to "staff", check file to Stacey.
+- Needs work, release 2: remove the Workflow and old Playbook types, convert the 7 Workflows and 3 judgment Playbooks, Parts E and F, the "Scripts and templates" and "Examples" boxes, "Delegate" from the KPIs box, the older help articles and the hand-off.
+- When the switch goes to everyone: revise the help articles that name the tabs "AI review" and "Checklist" (quality-check, review-approve-versions, document-stages, editor-workspace, independent-review, independent-review-score and the checklist articles), take sop_one_document out of HELD_SWITCHES, change log entry and hand-off document.
+- Decided by Stacey 2026-12-17, not built, needs its own step and brief: every use of Dela AI costs an action, and a chat costs 1 action for the whole conversation (today 1 for each answer), with no limit on one conversation. Open points are listed under question 6 of the step 134 brief.
 
 ## Newest (2026-12-15): read-only Supabase checks run without an approval prompt (tooling, nothing on the site)
 Brief docs/briefs/sql-readonly-hook.md. A hook (tools/sql_readonly_hook.py) allows one plain select on the Lawfecta AI project; releases, switches, writes, migrations and deploys still ask Stacey. Waiting on Stacey: paste the short message into each open chat so it merges the hook. Needs real use: PILOT_CHECKS HOOK-1.
