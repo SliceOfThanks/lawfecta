@@ -87,8 +87,9 @@ begin
   r := dela_pb_save(jsonb_build_object('person_id', own, 'id', old_pb, 'base_version', 3, 'title', 'Older', 'body', older || '{"outcome": "z"}'::jsonb));
   perform t_ok(r->>'reason' = 'older_format', 'an older document takes no new older-format version: ' || r::text);
   -- Restoring through the database alone goes through dela_pb_save: an older version cannot come back as the current
-  -- one. (The api moves an older version to the current format before it restores it; documents_test.ts and
-  -- playbooks_test.ts prove that with the lock on.)
+  -- one. (The api moves an older version to the current format before it restores it; "Fix step 135" in
+  -- playbooks_test.ts proves that with the lock on, and so does documents_test.ts now that tools/dbtest.sh turns the
+  -- lock on for every API test.)
   r := dela_pb_restore_version(own, old_pb, 1, '{}'::jsonb);
   perform t_ok(r->>'reason' = 'older_format', 'restoring an older-format version as it is, is refused: ' || r::text);
   perform t_ok((select current_version from playbooks where id = old_pb) = 3, 'the refused restore left no version');

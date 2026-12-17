@@ -2146,9 +2146,10 @@ async function pbCreate(ctx: Ctx) {
   const hasFiles = Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length > 0;
   // Step 109b (library_sources on): the area the member chose and the source files of that area. Off: read as before.
   const on = await sourcesOn(ctx, s.person_id);
-  // Step 135: read once, before Dela AI runs. A failed read stops the request here, so nothing is spent on a draft
-  // that could then be saved the wrong way.
-  const std = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id }) === true;
+  // Step 135: read once, before Dela AI runs. A read that fails, or that answers anything but yes or no, stops the
+  // request here, so nothing is spent on a draft that could then be saved the wrong way.
+  const std = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id });
+  if (typeof std !== "boolean") throw new HttpError(500, "server_error");
   const hasSources = on && Array.isArray(ctx.body.source_ids) && ctx.body.source_ids.length > 0;
   let src: Sources = { on, area: null, ids: [], skipped: [], text: "" };
   if (on) {
@@ -2295,7 +2296,9 @@ async function pbFill(ctx: Ctx) {
   }
   // Step 135: when the lock of migration 0680 would refuse this save, stop before Dela AI runs, so no action is used
   // for a save that cannot happen. The database answers, so this line and the lock can never disagree.
-  if (await rpc<boolean>(ctx, "dela_doc_older_refused", { p_person: s.person_id, p_body: {} }) === true) return json(ctx, { ok: false, reason: "older_format" });
+  const locked = await rpc<boolean>(ctx, "dela_doc_older_refused", { p_person: s.person_id, p_body: {} });
+  if (typeof locked !== "boolean") throw new HttpError(500, "server_error");
+  if (locked) return json(ctx, { ok: false, reason: "older_format" });
   const ai = await runAi(ctx, s, `pbfill:${id}:${cur.playbook.version}`, FILL_SYSTEM,
     [{ role: "user", content: "The playbook now:\n" + playbookText(normalize(cur.body)) + "\n\nThe attorney's answers:\n" + answers }], await pbCredits(ctx));
   if (!ai.ok) return json(ctx, ai);
