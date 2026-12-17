@@ -2,10 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-17): step 135, a new document is always saved in the current format (built and tested; waits for Stacey's go)
+## Newest (2026-12-17): step 135, a new document is always saved in the current format (RELEASED 2026-12-17, record 47, live commit 7c2e752d; waits for Stacey's check report)
 - Built on claude/determined-hypatia-4hrqzo (brief docs/briefs/step-135-current-format-only.md), on top of the live version 5937555b: the picker's `Create "..." as a new draft` saves the current format (part 1), and the database refuses a new document or version in the older format (part 3, migration 0680). No page file changed.
 - The lock has its own switch, current_format_lock, created off (it shows under "Other" in the admin "Switches" tab). The AI review of this step (GitHub issue 119) asked for a safe way back; its two "Must fix" items are done and the rest is listed at the end of the brief.
-- Before release: Stacey's go, then merge what is live, GitHub Tests, migration 0680 (lock off, nothing changes), deploy api, turn current_format_lock to "Everyone", record the version. Going back to a version from before step 135: turn current_format_lock off first.
+- Released in this order on her go (done): merge what is live, GitHub Tests, migration 0680 (lock off, nothing changes), deploy api, turn current_format_lock to "Everyone", record the version. Going back to a version from before step 135: turn current_format_lock off first.
 - Testing: docs/tests/step-135-current-format-chatgpt-prompt.md, two groups: the test attorney makes one test draft and deletes it; the owner tries the same in a full Library (Attorney Free, 3 of 3) and must get "Limit reached" and no draft.
 - From this step on, the test database runs with current_format_lock on (tools/dbtest.sh), so a build from any chat that saves the older format with the document standard on fails its tests (AI review issue 120).
 - Release order with step 134 (one process document): step 135 first, because it is small and touches the server and the database only. Step 134 then merges the live version.
