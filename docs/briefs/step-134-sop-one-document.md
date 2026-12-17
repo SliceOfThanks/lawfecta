@@ -145,7 +145,8 @@ Done looks like: an attorney opens any SOP, reads seven sections, draws its char
 - New switch sop_one_document, created off; "staff" at release (the Lawfecta Team and the test accounts, by the same rule as swimlane_editor in migration 0392); "everyone" only on Stacey's word.
 - Existing: swimlane_editor (the chart follows it on SOPs too), playbook_container (step 131), workflow_links (step 126).
 - Existing numbers, unchanged: ai.credits.swimlane_create (2) and ai.credits.swimlane_change (1) for the chart on an SOP; swimlane.max_lanes, swimlane.max_stages, swimlane.max_boxes, swimlane.max_arrows, swimlane.box_chars; documents.kpi_min and documents.kpi_max; documents.time_rules.max; documents.triggers.max.
-- New settings, proposed, status open until Stacey approves them: documents.sop_long_steps (the number of steps after which the "consider splitting" suggestion shows), documents.box_write_credits or the existing ai.credits.improve_section for "Write it with Dela AI" in a box (question 6).
+- New setting, proposed, status open until Stacey approves it: documents.sop_long_steps (the number of steps after which the "consider splitting" suggestion shows).
+- "Write it with Dela AI" in a box costs the existing ai.credits.improve_section (Stacey 2026-12-17, question 6). No new price.
 - No price, fee, limit or deadline is written into code.
 
 ## Questions to make it better
@@ -156,7 +157,7 @@ Claude's recommended answer follows each. Stacey answers before the build.
 3. "KPIs": an optional box on the SOP, or dropped? Recommended: optional box, never required for approval. (Today a Workflow must have KPIs to be complete.)
 4. Add the "this SOP is long, consider splitting it" suggestion? Recommended: yes, as advice that never blocks approval. What number of steps? Claude suggests 15, as a setting for Stacey to approve.
 5. "Quality check": a box, or an eighth section on the page? Recommended: a box, shared with the freelancer by default. It is read by the reviewer more than by the doer.
-6. Does "Write it with Dela AI" in a box cost Dela AI actions? Recommended: the same as improving a section today (ai.credits.improve_section), no new price.
+6. Does "Write it with Dela AI" in a box cost Dela AI actions? ANSWERED by Stacey 2026-12-17: yes. Her rule: "every use of dela should use a dela action. 1 ongoing chat should be an action. starting something new is another". So each run of "Write it with Dela AI" in a box is something new and costs the setting ai.credits.improve_section (1 on the site on 2026-12-17). Nothing Dela AI does in this step is free: the chart drawn by Dela AI and each chat change keep their approved settings (ai.credits.swimlane_create, ai.credits.swimlane_change). "Use my steps" and "Update from my steps" use no AI and stay free. Still open, asked of Stacey 2026-12-17 and wider than this step: whether "1 ongoing chat" means one action for a whole conversation or one for each answer (today ai.credits.chat is 1 for each answer, with some free questions in the chat beside a document), whether a member's own AI key still uses no actions, and whether the free area suggestion (ai.credits.area, 0) should cost an action. No number changes until she answers.
 7. "KPIs" shared with the freelancer: off by default with a tick, or always shared? Recommended: off by default.
 8. Release in two parts (first the page, boxes, chart and "Review" tab for SOPs; then the removal of the Workflow type and the conversion), or all at once? Recommended: two parts, so the conversion, which older code cannot undo, goes out only after the new page has been checked.
 9. The wide-view chart on a Playbook's page (its SOPs as boxes in order): in this step, or later? Recommended: later, as its own step after step 131 is live.
