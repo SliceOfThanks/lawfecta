@@ -12,6 +12,7 @@ Mock-up Stacey reviewed (2026-12-17): https://claude.ai/artifact/NvviGApikTYYoXG
 - 2026-12-16: "What I'd wanna work on right now is workflows becoming documented SOP's". The checklist link is another chat's work.
 - 2026-12-16: extra sections "can be a small container box with the info", for example KPIs, that "attorneys can elect to view", used by Dela AI "when it creates milestones, etc., for the freelancer that get hired and then also be included in the exports".
 - 2026-12-17: "yes, one Review tab" in place of "AI review" and "Checklist".
+- 2026-12-17: "The judgment guidance - these can just be SOPs, it doesnt need tis own doc type." Then "YES" to judgment guidance becoming SOPs as Claude described, and "REMOVE" for "How we handle it" on the Playbook (step 131, not released), so there is one home for this content: the SOP.
 
 ## Why this step exists
 
@@ -48,6 +49,8 @@ Everything else lives in boxes under a new tab, "Details", in the "Ask Dela AI" 
 | "KPIs" | How the firm measures the process | What good work looks like, in the gig description | No |
 | "Scope" | Covers, does not cover | What the gig covers and leaves out | Yes |
 | "Related documents" | Links, and "Next after this is done" | Named only when the firm attaches them (today's privacy rule) | Only when attached |
+| "Scripts and templates" | Sample wording, emails, clauses | The wording a freelancer may use | Yes |
+| "Examples" | Short made-up cases that show a good call | Not used | Yes |
 | "Change log" | History | Not used | No |
 
 How a box behaves:
@@ -96,6 +99,29 @@ The "Ask Dela AI" pane has four tabs: "Chat", "Review", "Details", "Delegate". "
 4. "Changes waiting for your OK (n)": shown only when there are some, with "Accept" and "Reject".
 5. Dela AI's open questions for the attorney, as today.
 The number on the tab is the sum of groups 2 and 3. The "8 to fix" link beside the score opens this tab.
+
+### Part E. Judgment guidance is an SOP (Stacey 2026-12-17)
+The older document type "Playbook" (guidance for situations that need judgment) is not a type any more. Its content is an SOP:
+
+| Judgment part | In the SOP |
+|---|---|
+| "Situations covered" | "Trigger" |
+| "Guiding principles" | "Purpose" |
+| "Preferred approach" | "Steps" |
+| "Acceptable fallbacks" | "Decision points and escalation", written as what staff may do without asking |
+| "Hard limits" | "Decision points and escalation", under its own heading "Never without the Attorney" |
+| "Escalation" | "Decision points and escalation" |
+| "Scripts and templates" | The "Scripts and templates" box |
+| "Examples" | The "Examples" box |
+
+- "Never without the Attorney" is always on the page, never in a box. It shows on every SOP that has an entry, a freelancer's copy always carries it, and the gig draft keeps those points with the firm.
+- An older judgment document (3 on the site on 2026-12-16) shows "Change to an SOP": a new version mapped by the table, the old version kept under "Versions", nothing deleted. Step 131's "Move into a playbook" and the Playbook's "How we handle it" are to be removed from step 131 before it is released (Stacey 2026-12-17, "REMOVE"; told to the chat "Playbooks, SOPs, workflows, and checklists" the same day). If step 131 is released with them, this step removes them and moves any text already there into an SOP in that Playbook.
+- The quality checks accept an SOP whose weight is in "Decision points and escalation": few steps are not a fault when decisions are written.
+
+### Part F. How the chat decides what to make
+Today Dela AI picks the type in the chat without asking, from four types (SOP, Workflow, Policy, the older Playbook), the button always says "Generate playbook now", and a checklist cannot come out of the chat. After this step:
+- Decided by Stacey 2026-12-17 (with Parts B and E): the chat makes an SOP (work that is done, in steps or with decisions) or a Policy (a rule with no steps). It never makes a Workflow or the older Playbook type.
+- Recommended by Claude, not yet confirmed by Stacey: Dela AI says the type before writing and the member can switch ("I will write this as an SOP, because it is a task done in steps."); the button names what it makes ("Generate SOP now", "Generate policy now"); when the member asks for a checklist, Dela AI writes the SOP and offers its linked checklist in the same chat, or a standalone checklist if they want no SOP; when the description covers several tasks, Dela AI suggests several SOPs in one Playbook.
 
 Done looks like: an attorney opens any SOP, reads seven sections, draws its chart, opens "Details" for the rest, and hands it to a freelancer whose gig, milestones and copy carry what the boxes say.
 
