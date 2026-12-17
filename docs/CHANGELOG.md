@@ -23,6 +23,24 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-17 · Version step 135 · A draft made from the link search box opens in the new document screen
+For: attorneys (and agency owners who keep a Library)
+Where: Live (www.lawfecta.co), for everyone.
+
+Summary: When you link documents in "Related documents and links", you can make a new draft from a title that is not in your Library yet. That draft used to open on an older page with fewer tools. It now opens in the same screen as every other document, with "Outline" at the left and "Ask Dela AI" at the right. Dela AI also now refuses, on the server, to save any new document or new version in the older layout, so every new SOP, checklist, workflow, policy and playbook is in the current layout.
+
+What is new:
+- A draft made from the search box opens in the new screen. How to use it: open a document in your Library (https://www.lawfecta.co/dela?tab=library), click "Outline" and then "Related documents and links". Under "Comes before", "Comes next" or "Used with this", click "+ Add", then "A document from your Library". Type a title that is not in your Library and click the line that reads: Create "your title" as a new draft. Dela AI makes an empty SOP draft and links it. Click its title to open it. It opens with the "Outline" list at the left and the "Ask Dela AI" panel at the right, and you can fill it in and save it like any other document. Why it helps: you no longer land on an older page that had no outline, no chat and no review.
+- Every new document and every new version is saved in the current layout. This holds for every way of making or changing a document: the Library, Ask Dela AI, a file, an import, a checklist, and the connector for ChatGPT and Claude. Why it helps: a document made today always opens in the new screen. There is nothing to turn on and nothing to do.
+
+Things to know:
+- Nothing changes for documents you already have. Saved versions stay as they are.
+- A draft made from the search box counts toward your plan's saved documents, as before. If your Library is full, a window "Limit reached" opens and no draft is made.
+- The draft is an SOP. You can change its type on the document page.
+- The page that shows an approved version while a newer draft exists still has its earlier look. That page is planned for a later release.
+
+Help Center: "Workflow links: what starts a workflow and what comes next" (https://www.lawfecta.co/dela?tab=help&article=link-workflows). The article did not change.
+
 ## 2026-12-15 · Version step 126e · Swimlane charts: full screen, names that stay in view, and clearer messages
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens the swimlane chart to them.
