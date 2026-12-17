@@ -1,7 +1,8 @@
-You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 135: in a document, the card "Related documents and links" has a search box that can make a new draft from a title that is not in the Library yet. That draft used to open on an older page. It must now open in the same screen as every other document, with "Outline" at the left and "Ask Dela AI" at the right. The check makes one test draft and deletes it at the end. Use only the made-up words in the steps.
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 135: in a document, the card "Related documents and links" has a search box that can make a new draft from a title that is not in the Library yet. That draft used to open on an older page. It must now open in the same screen as every other document, with "Outline" at the left and "Ask Dela AI" at the right. The check makes one test draft and deletes it at the end. Then it tries the same thing in a Library that is full, where no draft may be made. Use only the made-up words in the steps.
 
-Login (I log in for you once; ask me when step 1 says so):
-- test attorney: stacey+test-attorney@lawfecta.com (Attorney Pro; the whole test uses this one account)
+Logins (I log in for you, once for each account; ask me when a step says so):
+- test attorney: stacey+test-attorney@lawfecta.com (Attorney Pro; group 1)
+- the owner: stacey@lawfecta.com (the Attorney workspace is on Attorney Free and its Library is full, 3 of 3 documents; group 2)
 
 HOW TO WORK (read this first; it saves time and credits)
 1. Do only the numbered steps below, in order. Do not explore, do not open other menus, and do not look for other features.
@@ -26,6 +27,7 @@ HOW TO WORK (read this first; it saves time and credits)
 Rules for this check:
 - Never click any of these: "Approve", "Post a Flex Gig", "Archive", "Change type", "Full screen", "Pop out", and any button that carries a "✦".
 - In the first document (steps 2 to 7 and step 13) never click "Save". "Save" is clicked once, in step 10, in the test draft. "Edit" is clicked at most once, in step 2.
+- In group 2 never click "Save", "Upgrade to Plus" or any button that starts with "Upgrade".
 - Type only the words the steps give. Never type a number that looks like an ID or an account number into the search box.
 - Your browser answers the OK / Cancel pop-up in step 12 itself: choose OK.
 
@@ -90,6 +92,34 @@ GROUP 1: THE TEST ATTORNEY
     Expect: the row is gone, and "Comes next" shows only its grey sentence and "+ Add". Do not click "Save".
 
 14. Sign out. Do: click the round button with your initials at the far right of the top bar, then click "Sign out".
+    Expect: you are signed out.
+
+GROUP 2: THE OWNER, IN A LIBRARY THAT IS FULL
+
+15. Log in. Go to: https://www.lawfecta.co/login
+    Do: stop and ask me to log in as stacey@lawfecta.com. Wait until I say I'm logged in.
+
+16. Open the owner's document. Go to: https://www.lawfecta.co/dela?tab=library&pb=3d810250-1aa1-471b-a19f-4baf39116d1c
+    If the page shows a card headed "This page is for attorneys": click the button "Switch to the attorney workspace" in that card, wait 5 seconds, and go to the same link again.
+    Expect: a document with the big title "Closing a matter". Under the title, the words "Standard operating procedure" and a small label "Draft". To the right of the title, a row of four buttons; the fourth reads "Save". If the fourth reads "Edit", click it once and wait 5 seconds.
+    Find: a list headed "Outline" down the left side. If there is no such list, click the button "Outline" in that row once.
+
+17. Open the search box. Do: in the "Outline" list at the left, click the last line, "Related documents and links". Under the small heading "Comes next", click "+ Add", then click "A document from your Library".
+    Expect: a box with the grey words "Type part of a title or an ID", and a button "Cancel".
+
+18. A full Library makes no draft. Do: click in that box and type exactly: TEST 135 One too many
+    Wait 3 seconds.
+    Expect: under the box, one line that reads: Create "TEST 135 One too many" as a new draft
+    Do: click that line.
+    Expect: within 10 seconds a small window opens in the middle of the screen with the heading "Limit reached". Its text starts with: You've saved 3 of 3 documents
+    At the bottom of that window are two buttons. The second one reads "Not now".
+    No small box at the bottom of the screen says "Draft created and linked."
+    Do: click "Not now".
+    Expect: the window closes. Under "Comes next" there is no row named "TEST 135 One too many".
+    Do: if the search box is still open, click "Cancel" next to it.
+    If a small box said "Draft created and linked." in place of the window: write FAIL for this step with the words "the Library was not full". Then, under "Comes next", click the "✕" at the right end of the row "TEST 135 One too many", then click "Remove?". Do not click "Save".
+
+19. Sign out. Do: click the round button with your initials at the far right of the top bar, then click "Sign out".
     Expect: you are signed out.
 
 Report as rule 10 of HOW TO WORK says. For step 8, write PASS only if the "Outline" list and the "Ask Dela AI" panel were both on the page.
