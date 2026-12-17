@@ -1,5 +1,5 @@
 -- Step 99 tests: the Help Center. Who sees which article (side, agency role, the feature's switch), numbers filled from
--- settings, search, the articles Ask DELA reads, "Was this helpful?" once per version, and the Team's editing with
+-- settings, search, the articles Ask Dela AI reads, "Was this helpful?" once per version, and the Team's editing with
 -- versions, a refused stale save, publish, restore and roles. Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
 
@@ -74,7 +74,7 @@ begin
     'body', 'Open Projects and click Post a New Gig. Freelancers then send proposals.'), null);
   perform dela_admin_help_status(own, 'post-a-gig-test', 'publish', 1);
   perform dela_admin_help_save(own, 'payouts-test', jsonb_build_object('audience', 'freelancer', 'title', 'Set up payouts', 'summary', 'Get paid through Stripe.', 'screen', 'earnings',
-    'body', 'Open Earnings and click Set up payouts. Stripe asks for your bank details; DELA never sees them.'), null);
+    'body', 'Open Earnings and click Set up payouts. Stripe asks for your bank details; Dela AI never sees them.'), null);
   perform dela_admin_help_status(own, 'payouts-test', 'publish', 1);
   perform dela_admin_help_save(own, 'split-test', jsonb_build_object('audience', 'agency_owner', 'title', 'Your bench and the fee split', 'summary', 'How the agency share is paid.',
     'plans', '["business"]'::jsonb, 'body', 'The agency share of a bench job is paid to the agency, after the whole fee.'), null);
@@ -131,16 +131,16 @@ begin
   perform t_ok(dela_help_for_screen(fl, 'freelancer', '')->'screens'->>'earnings' = 'payouts-test'
     and dela_help_for_screen(fl, 'freelancer', '')->'screens'->>'projects' is null, 'a freelancer''s Learn more links point at freelancer articles only');
 
-  -- ---------- 6. Search and Ask DELA ----------
+  -- ---------- 6. Search and Ask Dela AI ----------
   r := dela_help_list(fl, 'freelancer', 'payouts stripe');
   perform t_ok(r->'articles'->0->>'slug' = 'payouts-test', 'searching "payouts stripe" finds Set up payouts first: ' || (r->'articles')::text);
   perform t_ok(jsonb_array_length(dela_help_list(fl, 'freelancer', 'post a new gig')->'articles') = 0 or
     not exists (select 1 from jsonb_array_elements(dela_help_list(fl, 'freelancer', 'post a new gig')->'articles') x where x->>'slug' = 'post-a-gig-test'),
     'a freelancer searching for an attorney article does not find it');
   r := dela_help_for_ai(fl, 'freelancer', 'How do I get my payouts from Stripe?');
-  perform t_ok(r->0->>'slug' = 'payouts-test' and r->0->>'body' like 'Open Earnings%', 'Ask DELA reads the payouts article for a payout question: ' || r::text);
+  perform t_ok(r->0->>'slug' = 'payouts-test' and r->0->>'body' like 'Open Earnings%', 'Ask Dela AI reads the payouts article for a payout question: ' || r::text);
   perform t_ok(not exists (select 1 from jsonb_array_elements(dela_help_for_ai(att, 'attorney', 'How do I set up payouts with Stripe?')) x where x->>'slug' = 'payouts-test'),
-    'Ask DELA never gives an attorney a freelancer article');
+    'Ask Dela AI never gives an attorney a freelancer article');
   perform t_ok(not exists (select 1 from jsonb_array_elements(dela_help_for_ai(att, 'attorney', 'a draft not ready')) x where x->>'slug' = 'draft-test'), 'or a draft');
   perform t_ok(jsonb_array_length(dela_help_for_ai(att, 'attorney', '')) = 0, 'an empty question reads no articles');
 

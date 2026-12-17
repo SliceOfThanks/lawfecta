@@ -1,4 +1,4 @@
-// Step 112 API tests (docs/briefs/step-112-connect-linkedin.md): "Connect LinkedIn". The name comparison, the sign-in
+// Step 140 API tests (docs/briefs/step-140-connect-linkedin.md): "Connect LinkedIn". The name comparison, the sign-in
 // address, and the whole journey with a stand-in for LinkedIn: a matching name passes at once, a different name goes
 // to the Lawfecta Team, cancelling changes nothing, and a code LinkedIn refuses or an outage says so plainly.
 // Run after tools/dbtest.sh:   deno test -A supabase/functions/api/linkedin_connect_test.ts

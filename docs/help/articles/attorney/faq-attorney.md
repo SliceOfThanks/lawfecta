@@ -22,14 +22,14 @@ Find the answer in seconds.
 2. **Why can I not choose a proposal?** The freelancer's LinkedIn check may still be in progress.
 3. **When am I charged?** Each milestone is paid before work starts and released when you accept it. See [Pay and review work](help:pay-and-review-milestones).
 4. **What if the work is not right?** Ask for changes; then open a dispute if needed. See [Disputes and chargebacks](help:disputes-and-chargebacks).
-5. **My DELA actions ran out.** Add your own AI key or wait for the reset. See [DELA actions and your usage](help:dela-actions-and-usage).
-6. **Can I put client names in DELA?** In Ask DELA, Files and signed jobs, yes; never sensitive data. See [What never goes in DELA](help:sensitive-data).
+5. **My Dela AI actions ran out.** Add your own AI key or wait for the reset. See [Dela AI actions and your usage](help:dela-actions-and-usage).
+6. **Can I put client names in Dela AI?** In Ask Dela AI, Files and signed jobs, yes; never sensitive data. See [What never goes in Dela AI](help:sensitive-data).
 
 ## The goal
 Your question is answered, or you know which guide to read.
 
 ## Use it to full capacity
-- Ask DELA "How do I ..." for anything not listed here; it answers from these guides.
+- Ask Dela AI "How do I ..." for anything not listed here; it answers from these guides.
 
 ## Rules and common mistakes
 - If a guide does not answer it, contact the Lawfecta Team from **Help**.

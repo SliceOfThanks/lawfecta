@@ -1,4 +1,4 @@
-// Browser test of step 112, "Connect LinkedIn" (docs/briefs/step-112-connect-linkedin.md): with the switch off the
+// Browser test of Step 140, "Connect LinkedIn" (docs/briefs/step-140-connect-linkedin.md): with the switch off the
 // LinkedIn check card is as before; with it on, the freelancer presses "Connect LinkedIn", signs in on LinkedIn's page
 // (a stand-in here) and comes back verified; a name that differs goes to the Lawfecta Team, who see the LinkedIn name
 // in the admin area; cancelling on LinkedIn changes nothing; the code never stays in the address.
@@ -85,7 +85,7 @@ const cardText = (page) => card(page).innerText();
     s = await open(browser, 2611); p = s.page;
     await waitFor(p, "Sign in to LinkedIn to pass this check right away");
     c = await cardText(p);
-    ok(c.includes("DELA never sees your LinkedIn password") && c.includes("We never ask for ID documents or a passport"), "the card says what DELA gets from LinkedIn and what it never asks for");
+    ok(c.includes("Dela AI never sees your LinkedIn password") && c.includes("We never ask for ID documents or a passport"), "the card says what Dela AI gets from LinkedIn and what it never asks for");
     ok(await card(p).getByRole("button", { name: "Connect LinkedIn", exact: true }).count() === 1 && await card(p).getByRole("button", { name: "Ask for the check", exact: true }).count() === 1, "both buttons are in the card: \"Connect LinkedIn\" and \"Ask for the check\"");
     ok(c.includes("Not able to sign in to LinkedIn here? \"Ask for the check\" sends your address to the Lawfecta Team"), "the by-hand way is explained under the buttons");
     await p.screenshot({ path: path.join(SHOTS, "linkedin-connect-card.png"), fullPage: true });
@@ -98,14 +98,14 @@ const cardText = (page) => card(page).innerText();
     linkedin[2611] = { code: "Cora.Connect.acct-2611" };
     await card(p).getByLabel("LinkedIn profile address", { exact: true }).fill("linkedin.com/in/cora-connect");
     await card(p).getByRole("button", { name: "Connect LinkedIn", exact: true }).click();
-    await waitFor(p, "Your LinkedIn check has passed. You signed in to LinkedIn and the name matches your DELA profile.", 20000);
+    await waitFor(p, "Your LinkedIn check has passed. You signed in to LinkedIn and the name matches your Dela AI profile.", 20000);
     const went = seen[seen.length - 1];
     ok(went.pathname === "/oauth/v2/authorization" && went.searchParams.get("scope") === "openid profile" && went.searchParams.get("redirect_uri") === BASE + "/dela", "the member was sent to LinkedIn's sign-in, which is asked only for the name");
     c = await cardText(p);
     ok(/verified/i.test(c) && c.includes("https://linkedin.com/in/cora-connect"), "the card shows the address as Verified: " + c);
     ok(!p.url().includes("code=") && !p.url().includes("state=") && p.url().endsWith("?tab=profile"), "the one-use code is taken out of the address: " + p.url());
     let row = (await sql("select c.status, c.method, c.name_matches, c.decided_by, c.li_name from linkedin_checks c join people pe on pe.id = c.person_id where pe.bd_member_id = 2611 and c.status <> 'withdrawn'"))[0];
-    ok(row.status === "verified" && row.method === "connect" && row.name_matches === true && row.decided_by === null && row.li_name === "Cora Connect", "the check passed by the sign-in, decided by DELA and by no staff person");
+    ok(row.status === "verified" && row.method === "connect" && row.name_matches === true && row.decided_by === null && row.li_name === "Cora Connect", "the check passed by the sign-in, decided by Dela AI and by no staff person");
     ok((await sql("select count(*)::int n from notifications n join people pe on pe.id = n.person_id where pe.bd_member_id = 2611 and n.title = 'Your LinkedIn profile is checked' and n.channel = 'in_app'"))[0].n === 1, "the member got the notice");
     await p.screenshot({ path: path.join(SHOTS, "linkedin-connect-passed.png"), fullPage: true });
     // The same address again does not leave the page
@@ -126,7 +126,7 @@ const cardText = (page) => card(page).innerText();
     linkedin[2612] = { code: "Someone.Else.acct-2612" };
     await card(p).getByLabel("LinkedIn profile address", { exact: true }).fill("https://www.linkedin.com/in/dana-differs");
     await card(p).getByRole("button", { name: "Connect LinkedIn", exact: true }).click();
-    await waitFor(p, "the name on LinkedIn is not the same as the name on your DELA profile, so the Lawfecta Team will check it by hand", 20000);
+    await waitFor(p, "the name on LinkedIn is not the same as the name on your Dela AI profile, so the Lawfecta Team will check it by hand", 20000);
     c = await cardText(p);
     ok(c.includes("Waiting for the Lawfecta Team"), "the card shows the check is with the Lawfecta Team");
     // An old link opened again: a plain message, nothing changes
@@ -139,12 +139,32 @@ const cardText = (page) => card(page).innerText();
     s = await open(browser, 2613, true); p = s.page;
     await dela(p).getByRole("tab", { name: "Verification" }).click();
     let t = await waitFor(p, "Freelancer LinkedIn checks (");
-    ok(t.includes("The member signed in to LinkedIn. Name on that LinkedIn account: Someone Else. It is not the same as the name on the DELA profile, so DELA left this one for you."), "the Team's list says the member signed in and shows the LinkedIn name");
+    ok(t.includes("The member signed in to LinkedIn. Name on that LinkedIn account: Someone Else. It is not the same as the name on the Dela AI profile, so Dela AI left this one for you."), "the Team's list says the member signed in and shows the LinkedIn name");
     ok(!t.includes("Cora Connect"), "the check that passed by itself is not in the Team's list");
     await p.screenshot({ path: path.join(SHOTS, "linkedin-connect-admin.png"), fullPage: true });
     await s.ctx.close();
 
-    await sql(`update feature_switches set state = 'off' where key = 'linkedin_connect';
+    // ---------- 5. With the "Profile sections" menu (step 130c): the way back from LinkedIn opens "LinkedIn check" ----------
+    await sql(`insert into feature_switches (key, label, gate) values ('profile_menu', 'Freelancer Profile: one Profile sections menu (step 130c)', 'test') on conflict (key) do nothing;
+      update feature_switches set state = 'everyone' where key in ('profile_menu', 'profile_header', 'profile_tabs');
+      insert into people (bd_member_id, display_name, email) values (2614, 'Elle Menu', 'elle140@login.invalid') on conflict do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = 2614), 'freelancer', 'fl_free', 'staff_grant');
+      insert into access_list (bd_member_id, channel) values (2614, 'access') on conflict do nothing;
+      select dela_profile_save((select id from people where bd_member_id = 2614), '{"side":"freelancer","body":{"first_name":"Elle","last_name":"Menu","headline":"Intake help"},"missing":[],"version":0}'::jsonb); select 1`);
+    s = await open(browser, 2614); p = s.page;
+    linkedin[2614] = { code: "Elle.Menu.acct-2614" };
+    await p.goto(`${BASE}/page/DELA-App?uid=2614&plan=&tab=profile`);
+    await text(p);
+    await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; const b = r.querySelector("#pfb-go"); if (b) b.click(); });
+    await waitFor(p, "Sign in to LinkedIn to pass this check right away");
+    await card(p).getByLabel("LinkedIn profile address", { exact: true }).fill("linkedin.com/in/elle-menu");
+    await card(p).getByRole("button", { name: "Connect LinkedIn", exact: true }).click();
+    await waitFor(p, "Your LinkedIn check has passed. You signed in to LinkedIn and the name matches your Dela AI profile.", 20000);
+    ok(await card(p).isVisible() && /verified/i.test(await cardText(p)), "with the Profile sections menu, the member comes back to the \"LinkedIn check\" part and sees it passed");
+    await p.screenshot({ path: path.join(SHOTS, "linkedin-connect-menu.png"), fullPage: true });
+    await s.ctx.close();
+
+    await sql(`update feature_switches set state = 'off' where key in ('linkedin_connect', 'profile_menu', 'profile_header', 'profile_tabs');
       update feature_switches f set state = '${before.profiles}' where key = 'profiles'; update feature_switches set state = '${before.freelancer_verification}' where key = 'freelancer_verification'; select 1`);
     console.log("\n" + passed + " checks passed");
   } finally {

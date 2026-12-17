@@ -98,7 +98,7 @@ Deno.test("a comment on a document refuses sensitive data, as a message does", a
   assert(String(r.body.message).length > 10);
 });
 
-Deno.test("a member the move made gets no email from DELA until they have signed in once; the notice waits for them", async () => {
+Deno.test("a member the move made gets no email from Dela AI until they have signed in once; the notice waits for them", async () => {
   const old = 7_000_000 + RUN;
   await pool.query("insert into move_links (old_id, new_id, email_key, how, status) values ($1, $2, $3, 'created', 'done')", [old, moved.bd, "moved@test.invalid"]);
   assertEquals((await one("select dela_move_quiet($1) q", [moved.id])).q, true);
@@ -173,7 +173,7 @@ Deno.test("the six-hour check: the owner only; a website that does not answer is
   const mails = async (word: string) => Number((await one("select count(*) n from notifications where person_id = $1 and channel = 'email' and kind = 'health' and title like $2", [owner.id, "%" + word + "%"])).n);
   assertEquals([await mails("website refused"), await mails("Stripe refused")], [1, 1], "the owner gets one email for each problem, and it says the key was refused");
   const siteBox = (second.issues as Array<Record<string, any>>).find((i) => i.code === "site_down")!;
-  assert(siteBox.body.includes("BD_API_KEY") && siteBox.body.includes("Edge Functions, Secrets") && siteBox.body.includes("Claude Code (the Claude session that builds DELA for you)") && !/tell claude/i.test(siteBox.body), "a refused key names where the key lives and who to ask, in plain words: " + siteBox.body);
+  assert(siteBox.body.includes("BD_API_KEY") && siteBox.body.includes("Edge Functions, Secrets") && siteBox.body.includes("Claude Code (the Claude session that builds Dela AI for you)") && !/tell claude/i.test(siteBox.body), "a refused key names where the key lives and who to ask, in plain words: " + siteBox.body);
   // Six hours later it is still down: the same day brings no second email
   await runCheck();
   assertEquals(await mails("website refused"), 1, "one email a day for a problem that stays");

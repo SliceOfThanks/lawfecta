@@ -7,10 +7,10 @@ kind: article
 switch: talent_search
 screen: talent
 sort: 17
-summary: Search freelancers by role, specialty, task and software, or describe what you need and let DELA set the filters.
+summary: Search freelancers by role, specialty, task and software, or describe what you need and let Dela AI set the filters.
 ---
 ## What this guide covers
-How to search Talent, use filters and let DELA find a fit.
+How to search Talent, use filters and let Dela AI find a fit.
 
 ## What it is
 **Talent** lists match-ready freelancers. Each profile shows services, experience, work samples and reviews.
@@ -22,7 +22,7 @@ Find the right person for a task before you post, or invite them to a gig you al
 1. Open **Talent** in the menu.
 ![Talent](shot:find-talent/1.png)
 2. Type a role, specialty, task or software and click **Search freelancers**. Use **Filters** to narrow down.
-3. Or open **Find a freelancer with DELA**, describe what you need, and click **✦ Suggest filters**.
+3. Or open **Find a freelancer with Dela AI**, describe what you need, and click **✦ Suggest filters**.
 4. Open a profile. Use **Invite to gig**, **Send message** or **Book a call**.
 
 ## The goal

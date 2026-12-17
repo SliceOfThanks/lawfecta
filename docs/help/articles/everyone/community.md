@@ -7,7 +7,7 @@ kind: article
 switch: community
 screen: community
 sort: 20
-summary: Community has Lawfecta events, the blog and discussion boards, all inside DELA. Every post is checked for contact details and sensitive data.
+summary: Community has Lawfecta events, the blog and discussion boards, all inside Dela AI. Every post is checked for contact details and sensitive data.
 ---
 ## What this guide covers
 What is in Community and how to take part.

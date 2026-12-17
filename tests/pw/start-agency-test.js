@@ -110,13 +110,13 @@ const agencyGig = async (bd, title, req) => {
     // ---------- At "Lawfecta Team": a test account gets the path, another agency owner does not ----------
     s = await open(browser, NOTAG, "&tab=home"); p = s.page;
     t = await text(p);
-    ok(!t.includes("Tell DELA about your agency") && (await dela(p).locator("#home-start").count()) === 0, "with the switch at the Team, an agency owner who is not a test account sees Home as before");
+    ok(!t.includes("Tell Dela AI about your agency") && (await dela(p).locator("#home-start").count()) === 0, "with the switch at the Team, an agency owner who is not a test account sees Home as before");
     await s.ctx.close();
 
     // ---------- Screen 1: the test account lands on "Get started" ----------
     s = await open(browser, AO, "&tab=home"); p = s.page;
-    t = await waitFor(p, "Tell DELA about your agency", 10000);
-    ok(t.includes("Get started") && t.includes("Step 1 of 6") && t.includes("What DELA writes for you") && t.includes("Your business details are asked later"), "a new agency owner lands on \"Get started\", screen 1 of 6, and is told the business details come later");
+    t = await waitFor(p, "Tell Dela AI about your agency", 10000);
+    ok(t.includes("Get started") && t.includes("Step 1 of 6") && t.includes("What Dela AI writes for you") && t.includes("Your business details are asked later"), "a new agency owner lands on \"Get started\", screen 1 of 6, and is told the business details come later");
     ok((await val(p, "#st-first")) === "Member" && (await val(p, "#st-last")) === String(AO), "the owner's name comes from the account");
     const names = await sr(p, "return [...r.querySelectorAll('#st-steps button')].map((b) => b.getAttribute('aria-label'))");
     ok(names.length === 6 && names[1].includes("What your agency does") && names[2].includes("Your agency's services") && names[3].includes("You, the owner") && names[4].includes("Your team") && names[5].includes("Your agency is set up"), "the six screens are named as planned: " + names.join(" | "));
@@ -142,8 +142,8 @@ const agencyGig = async (bd, title, req) => {
 
     // ---------- Screen 2: what the agency does ----------
     ok((await val(p, "#st-ag-headline")) === "Family law support team for small Texas firms" && (await val(p, "#st-ag-summary")).startsWith("We are four paralegals"), "the agency's headline and summary are drafted");
-    ok((await tags(p, "st-ag-areas")).join() === "Family law" && (await tags(p, "st-ag-states")).join() === "TX,OK" && (await tags(p, "st-ag-tools")).join() === "Clio,Microsoft 365", "practice areas from DELA's list, the home state first, and the tools as tags");
-    ok(t.includes("Which counties do you serve?") && t.includes("Complete. Attorneys can read your agency's profile."), "DELA says what it could not tell, and the profile is complete");
+    ok((await tags(p, "st-ag-areas")).join() === "Family law" && (await tags(p, "st-ag-states")).join() === "TX,OK" && (await tags(p, "st-ag-tools")).join() === "Clio,Microsoft 365", "practice areas from Dela AI's list, the home state first, and the tools as tags");
+    ok(t.includes("Which counties do you serve?") && t.includes("Complete. Attorneys can read your agency's profile."), "Dela AI says what it could not tell, and the profile is complete");
     await saved(p);
     let row = (await sql(`select o.name, o.business_name, ap.body, ap.missing from organizations o join agency_profiles ap on ap.org_id = o.id where o.id = dela_side_org(${person(AO)}, 'freelancer')`))[0];
     ok(row.name === "Rivera Support" && row.business_name === "" && row.body.headline.startsWith("Family law support") && row.missing.length === 0, "the agency's name and its profile are saved: " + JSON.stringify(row).slice(0, 200));
@@ -227,7 +227,7 @@ const agencyGig = async (bd, title, req) => {
     await waitFor(p, "Agencies you work with", 10000);
     await p.goto(`${BASE}/page/DELA-App?uid=${MATE}&plan=&tab=start`);
     t = await text(p);
-    ok(!t.includes("Tell DELA about your agency"), "a team member never gets the owner's agency path");
+    ok(!t.includes("Tell Dela AI about your agency"), "a team member never gets the owner's agency path");
     await s.ctx.close();
 
     // ---------- The first agency proposal: the business details are asked in place ----------
@@ -347,10 +347,10 @@ const agencyGig = async (bd, title, req) => {
 
     // ---------- An owner whose profile is complete is offered it from Home; a skipped screen is named ----------
     s = await open(browser, AB, "&tab=home"); p = s.page;
-    t = await waitFor(p, "Set up your agency with DELA", 10000);
-    ok((await dela(p).locator("#start").count()) === 0 && t.includes("Let DELA set up my agency"), "Home offers the agency path once, as a card, and does not open it by itself");
+    t = await waitFor(p, "Set up your agency with Dela AI", 10000);
+    ok((await dela(p).locator("#start").count()) === 0 && t.includes("Let Dela AI set up my agency"), "Home offers the agency path once, as a card, and does not open it by itself");
     await dela(p).locator("#home-start").click();
-    await waitFor(p, "Tell DELA about your agency");
+    await waitFor(p, "Tell Dela AI about your agency");
     ok((await sr(p, "return r.querySelector('#st-agency-name').disabled")) === true && (await val(p, "#st-agency-name")) === "Becker Support", "once the business details are sent, the name is shown and changed on the Agency page only");
     await dela(p).locator("#st-skip-draft").click();
     await waitFor(p, "Step 2 of 6");

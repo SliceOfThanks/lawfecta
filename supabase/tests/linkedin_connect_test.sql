@@ -1,5 +1,5 @@
--- Step 112 tests (docs/briefs/step-112-connect-linkedin.md): "Connect LinkedIn". A sign-in whose name matches passes
--- the LinkedIn check at once, decided by DELA; anything else goes to the Lawfecta Team. Run with tools/dbtest.sh.
+-- Step 140 tests (docs/briefs/step-140-connect-linkedin.md): "Connect LinkedIn". A sign-in whose name matches passes
+-- the LinkedIn check at once, decided by Dela AI; anything else goes to the Lawfecta Team. Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
 
 create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$
@@ -36,10 +36,10 @@ begin
   perform t_ok(dela_linkedin_connect_begin(fl, 'https://example.com/fay', h1, back)->>'reason' = 'bad_linkedin', 'only a LinkedIn profile address');
   perform t_ok(dela_linkedin_connect_begin(fl, u1, 'short', back)->>'reason' = 'bad_request', 'a sign-in needs its secret word');
 
-  -- ---------- 2. A matching name passes at once, decided by DELA ----------
+  -- ---------- 2. A matching name passes at once, decided by Dela AI ----------
   perform t_ok((dela_linkedin_connect_begin(fl, u1, h1, back)->>'ok')::boolean, 'the sign-in starts');
   r := dela_linkedin_connect_open(fl, h1);
-  perform t_ok((r->>'ok')::boolean and r->>'first_name' = 'Fay' and r->>'last_name' = 'Connect' and r->>'redirect_uri' = back, 'coming back, DELA knows the profile name and the return address');
+  perform t_ok((r->>'ok')::boolean and r->>'first_name' = 'Fay' and r->>'last_name' = 'Connect' and r->>'redirect_uri' = back, 'coming back, Dela AI knows the profile name and the return address');
   perform t_ok(dela_linkedin_connect_open(f2, h1)->>'reason' = 'connect_expired', 'another member cannot use this sign-in');
   perform t_ok(dela_linkedin_connect_finish(f2, h1, 'signed_in', acct2, 'Gus Other', true)->>'reason' = 'connect_expired', 'and cannot finish it');
   perform t_ok(dela_linkedin_connect_finish(fl, h1, 'signed_in', 'x', 'Fay Connect', true)->>'reason' = 'bad_request', 'a sign-in without a LinkedIn account is refused');
@@ -47,7 +47,7 @@ begin
   perform t_ok((r->>'ok')::boolean and r->>'outcome' = 'verified' and r->>'status' = 'verified', 'a matching name passes the check');
   select id into li from linkedin_checks where person_id = fl and status = 'verified';
   perform t_ok((select method = 'connect' and name_matches and decided_by is null and li_name = 'Fay Connect' and li_account = acct1 from linkedin_checks where id = li), 'the check records the sign-in, and no staff person decided it');
-  perform t_ok(exists (select 1 from verification_events where subject_id = li and actor_type = 'system' and action = 'verified' and detail->>'method' = 'linkedin_sign_in'), 'the history says DELA passed it');
+  perform t_ok(exists (select 1 from verification_events where subject_id = li and actor_type = 'system' and action = 'verified' and detail->>'method' = 'linkedin_sign_in'), 'the history says Dela AI passed it');
   perform t_ok(exists (select 1 from audit_log where object_id = li::text and actor_type = 'system' and action = 'linkedin_verified'), 'and the audit log too');
   perform t_ok((select count(*) from notifications where person_id = fl and title = 'Your LinkedIn profile is checked' and channel = 'email') = 1, 'the member is told once');
   perform t_ok(dela_profile_get(fl, 'freelancer')->'state'->>'verification' = 'verified', 'the profile shows verified');

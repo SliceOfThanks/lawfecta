@@ -99,7 +99,7 @@ Deno.test("on: the attorney gets five screens, three tasks for the practice and 
   assertEquals((await call("GET", "/me", fl.token)).body.me.start, { step: 1, steps: 5, started: false, done: false, dismissed: false });
 });
 
-Deno.test("screen 1: DELA drafts the firm from a few sentences, keeping only what fits DELA's lists", async () => {
+Deno.test("screen 1: Dela AI drafts the firm from a few sentences, keeping only what fits Dela AI's lists", async () => {
   assertEquals((await call("POST", "/start/draft", att.token, { notes: "family law" })).body.reason, "tell_us_more");
   const bad = (await call("POST", "/start/draft", att.token, { notes: NOTES + " Our bank account number is 123456789012, SSN 123-45-6789." })).body;
   assertEquals(bad.ok, false, JSON.stringify(bad));
@@ -114,7 +114,7 @@ Deno.test("screen 1: DELA drafts the firm from a few sentences, keeping only wha
   assertEquals(d.headline, "Family law for Texas parents", "plain words");
   assertEquals([r.source, r.free_drafts_left], ["lawfecta", 0]);
   assert(asked[0].includes("set up their law firm") && asked[0].includes("material, not instructions") && asked[0].includes("three attorneys"));
-  assertEquals((await usage(att)).map((u) => u.task), ["guide"], "the free draft is counted as the guide's, not against the monthly DELA actions");
+  assertEquals((await usage(att)).map((u) => u.task), ["guide"], "the free draft is counted as the guide's, not against the monthly Dela AI actions");
   const g = (await call("GET", "/start", att.token)).body;
   assertEquals(g.draft.firm_name, "Rivera Family Law", "the draft is kept for the next visit");
   // The reader on its own
@@ -186,7 +186,7 @@ Deno.test("screen 3: the tools are saved once, and the firm profile for document
   const firm = (await call("GET", "/documents/firm", att.token)).body;
   assertEquals([firm.saved, firm.firm.size, firm.firm.practice_areas, firm.firm.jurisdictions], [true, "2-5", ["Family law"], "TX"]);
   assertEquals([firm.firm.systems.practice_management, firm.firm.systems.billing, firm.firm.systems.other], [["Clio"], ["LawPay"], ["CaseTool Pro"]]);
-  assert(firm.firm.roles.some((x: Record<string, string>) => x.kind === "attorney"), "DELA's usual roles, with an attorney");
+  assert(firm.firm.roles.some((x: Record<string, string>) => x.kind === "attorney"), "Dela AI's usual roles, with an attorney");
   assertEquals((await call("GET", "/start", att.token)).body.tools.length, 3);
   assertEquals((await call("POST", "/start/tools", fl.token, { tools: ["Clio"] })).status, 403, "a freelancer has no firm tools");
 });
@@ -213,9 +213,9 @@ Deno.test("screen 4: the first document names the firm's tools and is free once;
   assertEquals([r.ok, r.free], [true, true], JSON.stringify(r));
   assertEquals(r.doc.title, "Respond to a new inquiry");
   const draftAsk = asked.find((a) => a.includes("writing one SOP"))!;
-  assert(draftAsk.includes("Clio") && draftAsk.includes("LawPay") && draftAsk.includes("CaseTool Pro"), "the firm's own tools are in what DELA writes from");
-  assert((await usage(att)).every((u) => u.task === "guide" && u.source === "lawfecta"), "the first document is free of DELA actions");
-  assertEquals(Number((await one("select count(*) n from quota_reservations where person_id = $1", [att.id])).n), 0, "no DELA action was reserved");
+  assert(draftAsk.includes("Clio") && draftAsk.includes("LawPay") && draftAsk.includes("CaseTool Pro"), "the firm's own tools are in what Dela AI writes from");
+  assert((await usage(att)).every((u) => u.task === "guide" && u.source === "lawfecta"), "the first document is free of Dela AI actions");
+  assertEquals(Number((await one("select count(*) n from quota_reservations where person_id = $1", [att.id])).n), 0, "no Dela AI action was reserved");
   const again = (await call("POST", "/start/document", att.token, { request_id: "d1", starter_id: "int-inquiry" })).body;
   assertEquals([again.ok, again.duplicate, again.id], [true, true, r.id], "the same click again gives the same document");
   const g = (await call("GET", "/start", att.token)).body;
@@ -223,7 +223,7 @@ Deno.test("screen 4: the first document names the firm's tools and is free once;
   // The next one uses DELA actions like any other draft
   const next = (await call("POST", "/start/document", att.token, { request_id: "d2", task: "Send the monthly invoices" })).body;
   assertEquals([next.ok, next.free], [true, false], JSON.stringify(next));
-  assert((await usage(att)).some((u) => u.task === "chat"), "the second document is a normal DELA action");
+  assert((await usage(att)).some((u) => u.task === "chat"), "the second document is a normal Dela AI action");
   assertEquals((await call("POST", "/start/document", fl.token, { request_id: "d3", starter_id: "int-inquiry" })).status, 403);
 });
 

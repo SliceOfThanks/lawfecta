@@ -272,7 +272,7 @@ Deno.test("the bench: invite, accept, a conversation without files that outlives
   await pool.query("update settings set value = 'true' where key = 'bench.require_completed'");
 });
 
-Deno.test("webhooks: safe addresses only, the plan's limit, signed notices, retries, pausing, and events from DELA", async () => {
+Deno.test("webhooks: safe addresses only, the plan's limit, signed notices, retries, pausing, and events from Dela AI", async () => {
   assertEquals((await call("POST", "/webhooks/add", fl.token, { url: "http://hooks.example.com/dela", events: ["bench.invited"] })).body.reason, "https_only");
   assertEquals((await call("POST", "/webhooks/add", fl.token, { url: "https://sneaky.example.com/dela", events: ["bench.invited"] })).body.reason, "private_address", "test T15");
   assertEquals((await call("POST", "/webhooks/add", fl.token, { url: "https://hooks.example.com/dela", events: ["gig.posted"] })).body.reason, "choose_events", "attorney events are not on the freelancer side");

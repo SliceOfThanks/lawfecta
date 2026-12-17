@@ -36,11 +36,11 @@ begin
   perform t_ok(r->>'reason' = 'off' and not exists (select 1 from people where bd_member_id = 77001), 'Lawfecta Team only: other members are not stored either');
   update feature_switches set state = 'everyone' where key = 'referrals';
 
-  -- Ann, a member for a long time (not on DELA's access list), opens the card
+  -- Ann, a member for a long time (not on Dela AI's access list), opens the card
   r := dela_ref_start(t_rpass(77001, '3', 'r-2', 'Ann.Smith+x@gmail.com', now() - interval '200 days'));
-  perform t_ok((r->>'ok')::boolean and r->>'route' = 'here', 'any BD member can open Refer and earn without the DELA access list');
+  perform t_ok((r->>'ok')::boolean and r->>'route' = 'here', 'any BD member can open Refer and earn without the Dela AI access list');
   select id into ann from people where bd_member_id = 77001;
-  perform t_ok(dela_session_resolve('rh-r-2') is null, 'a refer session cannot open the DELA app');
+  perform t_ok(dela_session_resolve('rh-r-2') is null, 'a refer session cannot open the Dela AI app');
   perform t_ok((dela_ref_resolve('rh-r-2')->>'person_id')::uuid = ann, 'a refer session works for refer routes');
   perform t_ok(not (r->'data'->>'can_claim')::boolean, 'an existing member cannot claim an invite');
   r := dela_ref_start(t_rpass(77001, '3', 'r-2'));
@@ -208,9 +208,9 @@ begin
 
   -- An app session works on the refer routes; a refer session never opens the app
   insert into sessions (token_hash, person_id, auth_version, expires_at, scope) values ('rh-app-ann', ann, (select auth_version from people where id = ann), now() + interval '1 hour', 'app');
-  perform t_ok(dela_ref_resolve('rh-app-ann') is null, 'an app session of someone who may not open DELA is refused');
+  perform t_ok(dela_ref_resolve('rh-app-ann') is null, 'an app session of someone who may not open Dela AI is refused');
   update settings set value = '"everyone"' where key = 'access.mode';
-  perform t_ok((dela_ref_resolve('rh-app-ann')->>'person_id')::uuid = ann, 'a DELA app session works on the Refer and earn page');
+  perform t_ok((dela_ref_resolve('rh-app-ann')->>'person_id')::uuid = ann, 'a Dela AI app session works on the Refer and earn page');
   update feature_switches set state = 'off' where key = 'referrals';
 end $$;
 rollback;

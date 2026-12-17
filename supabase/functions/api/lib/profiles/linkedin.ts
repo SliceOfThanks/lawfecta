@@ -1,4 +1,4 @@
-// Step 112 (docs/briefs/step-112-connect-linkedin.md): "Connect LinkedIn". The member signs in on LinkedIn's own page
+// Step 140 (docs/briefs/step-140-connect-linkedin.md): "Connect LinkedIn". The member signs in on LinkedIn's own page
 // (Sign In with LinkedIn using OpenID Connect) and LinkedIn tells DELA the name on that account. DELA asks only for the
 // name (scope "openid profile"), keeps no access key, and never sees the member's LinkedIn password.
 // Nothing here decides a check: the database does (dela_linkedin_connect_finish), with the comparison made below.

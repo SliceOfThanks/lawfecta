@@ -1,6 +1,6 @@
 -- Step 100 tests (docs/briefs/step-100-website-verified-in-talent.md): a member marked Verified on the website.
--- The switch; a freelancer made from the website's list shows in Talent before opening DELA; a claim listing and a
--- member not Active never count; a profile the member keeps in DELA is not overwritten; the mark taken away drops them;
+-- The switch; a freelancer made from the website's list shows in Talent before opening Dela AI; a claim listing and a
+-- member not Active never count; a profile the member keeps in Dela AI is not overwritten; the mark taken away drops them;
 -- "Not taking new work" wins; a verified attorney may post and never shows in Talent; no email before the first sign-in;
 -- the admin card and "Read now" are for the Lawfecta Team. Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
@@ -23,7 +23,7 @@ begin
   perform dela_ensure_side(viewer, 'attorney', 'att_pro', 'staff_grant');
   insert into people (bd_member_id, display_name, email) values (99102, 'Sam Support', 'sam100@login.invalid') returning id into staff;
   insert into staff_roles (person_id, role) values (staff, 'support');
-  -- A freelancer who keeps their own DELA profile already
+  -- A freelancer who keeps their own Dela AI profile already
   insert into people (bd_member_id, display_name, email) values (99103, 'Olga Own', 'olga100@login.invalid') returning id into own;
   perform dela_ensure_side(own, 'freelancer', 'fl_free', 'bd');
   insert into member_profiles (person_id, side, body, missing, availability) values (own, 'freelancer', '{"first_name":"Olga","last_name":"Own","headline":"My own words"}', '{summary}', 'available');
@@ -49,7 +49,7 @@ begin
   select id into p708 from people where bd_member_id = 708;
   select id into p706 from people where bd_member_id = 706;
   perform t_ok((select readiness_state from side_profiles where person_id = p707 and side = 'freelancer') = 'match_ready'
-    and (select verification_state from side_profiles where person_id = p707 and side = 'freelancer') = 'verified', '707 is verified and match-ready before opening DELA');
+    and (select verification_state from side_profiles where person_id = p707 and side = 'freelancer') = 'verified', '707 is verified and match-ready before opening Dela AI');
   perform t_ok(dela_talent_shown(p707) and dela_talent_shown(p708), '707 and 708 show in Talent');
   t := dela_talent_search(viewer, '{}');
   perform t_ok((t->>'ok')::boolean and exists (select 1 from jsonb_array_elements(t->'people') x where x->>'person_id' = p707::text and x->>'availability_confirmed_at' is null),
@@ -60,9 +60,9 @@ begin
   perform t_ok((r->>'shown')::int = 3 and (r->>'attorneys')::int = 1, 'counts: 3 in Talent (707, 708, 99103), 1 attorney');
 
   -- ---------- 3. Claim listings, members not Active, the member's own profile ----------
-  perform t_ok(not exists (select 1 from people where bd_member_id = 709), 'a claim listing makes nobody in DELA');
+  perform t_ok(not exists (select 1 from people where bd_member_id = 709), 'a claim listing makes nobody in Dela AI');
   perform t_ok(not exists (select 1 from people where bd_member_id = 710), 'a member not Active on the website makes nobody');
-  perform t_ok((select body->>'headline' from member_profiles where person_id = own and side = 'freelancer') = 'My own words', 'a profile the member keeps in DELA is not overwritten');
+  perform t_ok((select body->>'headline' from member_profiles where person_id = own and side = 'freelancer') = 'My own words', 'a profile the member keeps in Dela AI is not overwritten');
   perform t_ok(dela_talent_shown(own), 'and that member shows too');
 
   -- ---------- 4. Attorneys ----------
@@ -73,7 +73,7 @@ begin
 
   -- ---------- 5. Quiet until the first sign-in, and no Pro trial ----------
   perform t_ok(dela_move_quiet(p707) and dela_move_made(707), 'no email and no trial for a member made from the website''s list');
-  perform t_ok(not dela_move_quiet(own), 'a member who was already in DELA is not made quiet');
+  perform t_ok(not dela_move_quiet(own), 'a member who was already in Dela AI is not made quiet');
 
   -- ---------- 6. "Not taking new work" wins, and the mark taken away ----------
   update member_profiles set availability = 'unavailable' where person_id = p708 and side = 'freelancer';
@@ -93,7 +93,7 @@ begin
   perform t_ok((select shown from bd_verified_state) = (select count(*) from bd_verified v where v.verified and v.side = 'freelancer' and dela_talent_shown(v.person_id)),
     'the card''s "In Talent" equals the people Talent shows (a closed workspace and "Not taking new work" are not counted)');
   r := dela_website_verified_view(staff);
-  perform t_ok(exists (select 1 from jsonb_array_elements(r->'members') m where (m->>'bd_member_id')::bigint = 707 and not (m->>'counts')::boolean and m->>'why' = 'Workspace closed in DELA'),
+  perform t_ok(exists (select 1 from jsonb_array_elements(r->'members') m where (m->>'bd_member_id')::bigint = 707 and not (m->>'counts')::boolean and m->>'why' = 'Workspace closed in Dela AI'),
     'the list says a closed workspace does not count, and why');
   perform t_ok(exists (select 1 from jsonb_array_elements(r->'members') m where (m->>'bd_member_id')::bigint = 708 and not (m->>'counts')::boolean and m->>'why' = 'Marked "Not taking new work"'),
     'and says so for "Not taking new work"');

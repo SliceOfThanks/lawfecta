@@ -18,7 +18,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     const body = JSON.parse(String(init.body));
     const system = String(body.messages[0].content), last = String(body.messages.at(-1).content);
     let out: unknown = { client_info: false, kinds: [] };
-    if (system.includes("DELA guide")) {
+    if (system.includes("Dela AI guide")) {
       aiCalls++;
       out = last.includes("sue") ? { text: "You should sue them.", button: null } : last.includes("button 9") ? { text: "Try this.", button: 9 } : { text: "Start with the inquiry one; it is quick to hand off.", button: 1 };
     }
@@ -151,7 +151,7 @@ Deno.test("attorney: pick a task, approve the playbook, hand off steps, post the
   assert(g.message.includes("1 proposal arrived") && g.message.includes("Review it and decide whether to hire.") && !g.message.includes("Compare"), g.message);
   assertEquals(g.choices[0].label, "Review the proposal");
   const hm = (await call("GET", "/me", att.token)).body.me.home;
-  assertEquals([hm.proposals_to_review, hm.proposals_gig], [1, gig], "Home counts the proposals that wait for an answer, the same as Ask DELA");
+  assertEquals([hm.proposals_to_review, hm.proposals_gig], [1, gig], "Home counts the proposals that wait for an answer, the same as Ask Dela AI");
   const two = guideMessage({ side: "attorney", step: "review_proposals", facts: { open_gig: { id: gig, title: "A gig", proposals: 2 } } });
   assert(two.text.includes("2 proposals arrived") && two.text.includes("Compare them side by side") && two.choices[0].label === "Compare the proposals", two.text);
   await pool.query("update proposals set status = 'withdrawn' where gig_id = $1", [gig]);
@@ -222,7 +222,7 @@ Deno.test("typed questions: free (Lawfecta's key), capped per day, sensitive dat
   assert(r.ok, JSON.stringify(r));
   assertEquals(r.choice.id, "start_playbook", "the AI pointed at a button on offer");
   assertEquals(Number((await one("select count(*) n from ai_usage where person_id = $1 and task = 'guide' and source = 'lawfecta'", [att.id])).n), 1, "logged as Lawfecta's key");
-  assertEquals(Number((await one("select count(*) n from quota_reservations where person_id = $1", [att.id])).n), 0, "no DELA actions used");
+  assertEquals(Number((await one("select count(*) n from quota_reservations where person_id = $1", [att.id])).n), 0, "no Dela AI actions used");
   assertEquals((await call("POST", "/guide/say", att.token, { text: "Can I sue the client?", request_id: "q2" })).body.reason, "ai_unclear", "a ruling never reaches the screen");
   assertEquals((await call("POST", "/guide/say", att.token, { text: "Pick button 9", request_id: "q3" })).body.choice, null);
   const s = (await call("POST", "/guide/say", att.token, { text: "My client SSN is 123-45-6789, where do I put it?", request_id: "q4" })).body;
@@ -295,7 +295,7 @@ Deno.test("sides stay separate, the team sees the funnel, members do not", async
 });
 
 // Launch review 2026-11-10, item 12: the reminder email skipped the two newest first steps
-Deno.test("the guide's reminder email reaches a new attorney whose next step is telling DELA about the firm", async () => {
+Deno.test("the guide's reminder email reaches a new attorney whose next step is telling Dela AI about the firm", async () => {
   const fresh = await member(8, "att_plus");
   assertEquals((await call("GET", "/guide", fresh.token)).body.step, "firm");
   await pool.query("update settings set value = '[1]'::jsonb where key = 'onboarding.reminder_days'");

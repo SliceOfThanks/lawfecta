@@ -88,7 +88,7 @@ Deno.test("cors only allows Lawfecta", async () => {
   assertEquals(r.body.environment, "staging");
 });
 
-Deno.test("cors falls back to the DELA BD site when DELA_ORIGINS is not set", async () => {
+Deno.test("cors falls back to the Dela AI BD site when DELA_ORIGINS is not set", async () => {
   const bare: Deps = { ...deps, env: (k) => (k === "DELA_ORIGINS" ? "" : deps.env(k)) };
   const req = (origin: string) => handle(new Request("http://localhost/functions/v1/api/health", { headers: { origin } }), bare);
   assertEquals((await req("https://www.lawfecta.co")).headers.get("access-control-allow-origin"), "https://www.lawfecta.co");
@@ -176,7 +176,7 @@ Deno.test("notifications and the worker", async () => {
   const t = await call("POST", "/admin/test-notification", { session: ownerSession, body: { email: true } });
   assertEquals(t.body.data.ok, true);
   const items = (await call("GET", "/notifications", { session: ownerSession })).body.items;
-  assert(items.length >= 1 && items[0].title === "DELA test notice");
+  assert(items.length >= 1 && items[0].title === "Dela AI test notice");
   assertEquals((await call("POST", "/worker", { headers: { "x-dela-worker": "wrong" } })).status, 401);
   const w = await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
   assertEquals(w.body.ok, true);
@@ -265,7 +265,7 @@ Deno.test("release control: code by email and text, steps, watch, Live check", a
 
   outbox.length = 0;
   await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
-  const mail = outbox.find((o) => o.url.endsWith("/v3/smtp/email") && String(o.body.subject).includes("Your DELA code"));
+  const mail = outbox.find((o) => o.url.endsWith("/v3/smtp/email") && String(o.body.subject).includes("Your Dela AI code"));
   const text = outbox.find((o) => o.url.endsWith("/v3/transactionalSMS/sms"));
   const code = String(mail.body.subject).split(": ")[1];
   assertEquals(code.length, 6);
@@ -326,22 +326,22 @@ Deno.test("release control: code by email and text, steps, watch, Live check", a
   liveHealth = { status: 200, body: { ok: true, environment: "live" } };
 });
 
-Deno.test("BD email: notices go through BD's email outbox on the DELA site", async () => {
+Deno.test("BD email: notices go through BD's email outbox on the Dela AI site", async () => {
   const ownerPass = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9001, name: "Stacey" }) } });
   const owner = ownerPass.body.session;
   await pool.query(`update settings set value = '"bd"' where key = 'email.sender'`);
   outbox.length = 0;
   // A fresh notice each run (the admin test button only sends one per second)
   await pool.query(`select dela_notify(jsonb_build_object('person_id', dela_session_resolve($1)->>'person_id', 'kind', 'test', 'email', true,
-    'title', 'DELA test notice', 'body', 'BD outbox test', 'dedupe_key', 'bd-test:' || gen_random_uuid()))`, [await sessionHashOf(owner)]);
+    'title', 'Dela AI test notice', 'body', 'BD outbox test', 'dedupe_key', 'bd-test:' || gen_random_uuid()))`, [await sessionHashOf(owner)]);
   await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
   const sent = outbox.find((o) => o.url.endsWith("/api/v2/email_outbox/create"));
   assertEquals(sent.url, "https://www.lawfecta.co/api/v2/email_outbox/create");
   assertEquals(sent.key, "bd-test-key");
-  assertEquals(sent.form.subject, "[Test site] DELA test notice");
+  assertEquals(sent.form.subject, "[Test site] Dela AI test notice");
   // Each link is read as an address and its site compared exactly (a text search could be fooled by a look-alike address)
   const links = [...String(sent.form.html).matchAll(/href="([^"]+)"/g)].map((m) => new URL(m[1].replaceAll("&amp;", "&")));
-  assert(links.some((u) => u.origin === "https://www.lawfecta.co" && u.pathname.startsWith("/dela")), "links point to the DELA site");
+  assert(links.some((u) => u.origin === "https://www.lawfecta.co" && u.pathname.startsWith("/dela")), "links point to the Dela AI site");
   const n = (await pool.query("select status, provider, provider_ref from notifications where channel = 'email' and kind = 'test' order by created_at desc limit 1")).rows[0];
   assertEquals([n.status, n.provider, n.provider_ref], ["sent", "bd", "bd-outbox-901"]);
   await pool.query(`update settings set value = '"log"' where key = 'email.sender'`);
@@ -349,7 +349,7 @@ Deno.test("BD email: notices go through BD's email outbox on the DELA site", asy
 
 Deno.test("BD email adapter explains what is missing", async () => {
   const { bd } = await import("./lib/mail/bd.ts");
-  const msg = { from: { name: "Lawfecta DELA", email: "dela@lawfecta.com" }, to: { email: "m@test.invalid" }, subject: "s", html: "<p>h</p>", text: "h" };
+  const msg = { from: { name: "Lawfecta Dela AI", email: "dela@lawfecta.com" }, to: { email: "m@test.invalid" }, subject: "s", html: "<p>h</p>", text: "h" };
   assertEquals((await bd.send(msg, "", fetch, { siteUrl: "https://www.lawfecta.co" })), { ok: false, retry: false, error: "bd_api_key_missing" });
   assertEquals((await bd.send(msg, "k", fetch, { siteUrl: "" })), { ok: false, retry: false, error: "bd_site_url_missing" });
   const refused = await bd.send(msg, "k", (async () => Response.json({ status: "error", message: "API key not valid" }, { status: 403 })) as typeof fetch, { siteUrl: "https://www.lawfecta.co" });
@@ -559,7 +559,7 @@ Deno.test("step 62: the Members page lists, filters and opens members; only the 
   assertEquals((await close({ bd_member_id: 9150, status: "closed", reason: "Asked to leave the pilot" })).body.data.duplicate, true, "closing twice changes nothing");
   assertEquals((await call("GET", "/me", { session: mSession })).status, 401, "the open session ended");
   const again = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9150, sub: "31", name: "Morgan Member" }) } });
-  assertEquals([again.body.route, again.body.reason], ["denied", "closed"], "a closed account cannot open DELA");
+  assertEquals([again.body.route, again.body.reason], ["denied", "closed"], "a closed account cannot open Dela AI");
   assertEquals((await call("GET", "/admin/members?filter=closed", { session: ownerSession })).body.data.total, 1);
   const hist = (await call("GET", "/admin/members/one?bd=9150", { session: ownerSession })).body.data.history;
   assertEquals([hist[0].action, hist[0].detail.reason], ["account_closed", "Asked to leave the pilot"], "the reason is on the member's record");
@@ -577,7 +577,7 @@ Deno.test("step 62: the Members page lists, filters and opens members; only the 
   await pool.query("update staff_roles set revoked_at = now() where person_id = (select id from people where bd_member_id = 9151)");
 });
 
-Deno.test("step 65: the owner adds code to DELA's pages in three places; members load only what is on; every save is kept", async () => {
+Deno.test("step 65: the owner adds code to Dela AI's pages in three places; members load only what is on; every save is kept", async () => {
   const ownerSession = (await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9001, name: "Stacey" }) } })).body.session;
   const m = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9150, sub: "31", name: "Morgan Member" }) } });
   assertEquals(m.body.site_code, {}, "nothing is added until the owner saves code");

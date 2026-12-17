@@ -104,7 +104,7 @@ Deno.test("a version is copied whole, and the pages are told the new address onl
   assertEquals((await one("select dela_code_pull($1) r", [C1])).r.status, "ready");
 });
 
-Deno.test("with DELA's own copy in use, a version that was not copied cannot be released, and the pages keep the old address for it", async () => {
+Deno.test("with Dela AI's own copy in use, a version that was not copied cannot be released, and the pages keep the old address for it", async () => {
   assertEquals((await one("select dela_code_release($1) r", [C2])).r, { ok: false, reason: "not_copied" });
   assertEquals((await one("select value #>> '{}' v from settings where key = 'code_version'")).v, C1, "the live version did not move");
   await one("select dela_code_pull($1) r", [C2]);
