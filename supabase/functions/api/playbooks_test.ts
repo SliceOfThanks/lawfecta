@@ -1109,6 +1109,63 @@ Deno.test("step 122d: a tool taken off the tools card stays off the playbook unt
   }
 });
 
+Deno.test("Fix step 135 (Stacey 2026-12-17): with the document standard on, /playbooks/create writes the current format and an older-format save is refused", async () => {
+  const was = (await pool.query("select state from feature_switches where key = 'document_standard'")).rows[0].state;
+  const R = crypto.randomUUID().slice(0, 8);
+  const runs = async () => (await pool.query("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [owner.id])).rows[0].u;
+  try {
+    // A document from before the document standard: made with the switch off, so it is in the older format
+    await pool.query("update feature_switches set state = 'off' where key = 'document_standard'");
+    const old = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135pre-" + R, title: "An older one" });
+    assertEquals(old.body.ok, true, JSON.stringify(old.body));
+    await pool.query("update feature_switches set state = 'everyone' where key = 'document_standard'");
+    const row = async (id: string) => (await pool.query("select p.doc_type, p.current_version, v.body from playbooks p join playbook_versions v on v.playbook_id = p.id and v.version = p.current_version where p.id = $1", [id])).rows[0];
+    // The link picker's 'Create "..." as a new draft' sends a title and nothing else. It made an older-format document.
+    const free = await runs();
+    const blank = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135-blank-" + R, title: "Send the fee agreement" });
+    assertEquals(await runs() - free, 0, "an empty draft uses no Dela AI action");
+    assertEquals(Object.keys(blank.body).sort(), ["duplicate", "from_chat", "id", "ok", "questions"], "the answer has the shape it had");
+    assertEquals([blank.body.ok, blank.body.duplicate], [true, false], JSON.stringify(blank.body));
+    let saved = await row(blank.body.id);
+    assertEquals([saved.body.schema, saved.body.type, saved.body.title, saved.doc_type], [2, "sop", "Send the fee agreement", "sop"], "the empty draft is an SOP in the current format");
+    const got = await call("GET", "/playbooks/get?id=" + blank.body.id, owner.token);
+    assertEquals([got.body.ok, got.body.body.schema, got.body.can_convert === true], [true, 2, false], "the page gets a current-format document, with nothing to move");
+    // Sensitive data typed as the title is never saved: the current format's own check takes the number out
+    const ssn = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135-ssn-" + R, title: "Intake for 123-45-6789" });
+    assertEquals(ssn.body.ok, true, JSON.stringify(ssn.body));
+    const kept = await pool.query("select p.title, v.body::text b from playbooks p join playbook_versions v on v.playbook_id = p.id where p.id = $1", [ssn.body.id]);
+    assert(kept.rows.length === 1 && !kept.rows[0].title.includes("123-45-6789") && !kept.rows[0].b.includes("123-45-6789"), "the number is in neither the title nor the saved version: " + kept.rows[0].title);
+    // Two clicks make one document
+    const again = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135-blank-" + R, title: "Send the fee agreement" });
+    assertEquals([again.body.ok, again.body.duplicate, again.body.id], [true, true, blank.body.id]);
+    // With a description Dela AI drafts, and the draft is saved in the current format with the steps it wrote
+    const before = await runs();
+    const ai = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135-ai-" + R, description: "How we open a new family law matter" });
+    assertEquals(ai.body.ok, true, JSON.stringify(ai.body));
+    saved = await row(ai.body.id);
+    assertEquals([saved.body.schema, saved.body.type, saved.doc_type], [2, "sop", "sop"]);
+    assert(saved.body.steps.some((x: { text: string }) => x.text === "Run the conflict check"), "the steps Dela AI wrote are kept");
+    assertEquals(await runs() - before, 3, "the draft costs what it cost before");
+    // An older-format body is refused where it is saved, and nothing changes (migration 0680)
+    const older = await call("POST", "/playbooks/save", owner.token, { id: blank.body.id, base_version: 1, body: { title: "Older", steps: [{ text: "Call the client" }] } });
+    assertEquals(older.body, { ok: false, reason: "older_format" });
+    assertEquals((await row(blank.body.id)).current_version, 1, "the refused save left no version");
+    const made = await pool.query("select count(*)::int n from playbook_versions v join playbooks p on p.id = v.playbook_id where p.request_id like $1 and coalesce(v.body->>'schema', '') <> '2'", ["s135-%-" + R]);
+    assertEquals(made.rows[0].n, 0, "no older-format version was saved");
+    // The older document takes no new older-format version, and "fill in my answers" stops before Dela AI runs,
+    // so no action is used for a save that would be refused
+    const used = await runs();
+    const fill = await call("POST", "/playbooks/fill", owner.token, { id: old.body.id, answers: "The paralegal runs the conflict check." });
+    assertEquals(fill.body, { ok: false, reason: "older_format" });
+    assertEquals(await runs() - used, 0, "no Dela AI action was used");
+    const oldSave = await call("POST", "/playbooks/save", owner.token, { id: old.body.id, base_version: 1, body: { title: "An older one", steps: [{ text: "Call the client" }] } });
+    assertEquals(oldSave.body, { ok: false, reason: "older_format" });
+    assertEquals((await row(old.body.id)).current_version, 1, "the older document stays as it was");
+  } finally {
+    await pool.query("update feature_switches set state = $1 where key = 'document_standard'", [was]);
+  }
+});
+
 Deno.test("teardown", async () => {
   await pool.end();
 });

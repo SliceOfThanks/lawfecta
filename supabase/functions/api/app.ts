@@ -2183,6 +2183,17 @@ async function pbCreate(ctx: Ctx) {
   }
   const m = meta(body);
   const drafted = !!(description || hasFiles || hasSources);
+  // Step 135 (Stacey 2026-12-17): with the document standard on, this route writes the current format too. The link
+  // picker's 'Create "..." as a new draft' comes here, and its draft was saved in the older format and opened on the
+  // older page. Migration 0680 refuses an older-format save as well, so the move happens here, before anything is saved.
+  if (await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id }).catch(() => false) === true) {
+    const firm = await docFirm(ctx, s);
+    const doc = codeFix(codeFix(fromLegacy(body, "sop"), "judgment", firm.people), "attorney_a", firm.people);
+    const rd = await docCreate(ctx, s, org, requestId, doc, source, drafted ? "First draft by Dela AI" : "", firm);
+    if (!rd?.ok) return json(ctx, rd);
+    const made = { ok: true, duplicate: !!rd.duplicate, id: rd.id, questions, from_chat: await linkChat(ctx, s, rd.id) };
+    return json(ctx, on ? { ...made, ...(await afterCreate(ctx, s, String(rd.id), !!rd.duplicate, src, drafted ? taskOf(doc, stripMarks) : null, requestId)) } : made);
+  }
   const r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p: { person_id: s.person_id, org_id: org, request_id: requestId, body, ...m, source, note: drafted ? "First draft by Dela AI" : "" } });
   if (!r?.ok) return json(ctx, r);
   const out = { ...r, questions, from_chat: await linkChat(ctx, s, r.id) };
@@ -2279,6 +2290,8 @@ async function pbFill(ctx: Ctx) {
     const next = aiEdited(before, rd.body, firm.people, []);
     return json(ctx, await docSave(ctx, s, id, cur.playbook.version, next, before, "Dela AI filled in your answers", "ai_filled", firm));
   }
+  // Step 135: with the document standard on, an older-format save is refused (migration 0680). Stop before Dela AI runs, so no action is used for a save that cannot happen.
+  if (await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id }).catch(() => false) === true) return json(ctx, { ok: false, reason: "older_format" });
   const ai = await runAi(ctx, s, `pbfill:${id}:${cur.playbook.version}`, FILL_SYSTEM,
     [{ role: "user", content: "The playbook now:\n" + playbookText(normalize(cur.body)) + "\n\nThe attorney's answers:\n" + answers }], await pbCredits(ctx));
   if (!ai.ok) return json(ctx, ai);
