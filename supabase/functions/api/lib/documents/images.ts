@@ -14,6 +14,7 @@ export const IMAGE_SECTIONS: Record<DocType, Array<{ key: string; label: string 
   workflow: [{ key: "chart", label: "Swimlane chart" }],
   playbook: [{ key: "scripts", label: "Scripts and templates" }, { key: "examples", label: "Examples" }],
   policy: [],
+  checklist: [],
 };
 export const stepsTakeImages = (t: DocType) => t === "sop" || t === "workflow";
 

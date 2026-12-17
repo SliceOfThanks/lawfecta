@@ -102,7 +102,7 @@ export function trialEmail(kind: "ending" | "ended", firstName: string, siteUrl:
   const t = kind === "ending"
     ? {
       subject: `Your Pro trial ends in ${inDays}`,
-      body: `Hi ${name}, your free week of Lawfecta Pro ends in ${inDays}. Keep your stronger placement in DELA Member Match, your AI growth assistant, and your services and promotions by adding a payment method today. If you do nothing, your account moves to our Free plan and your profile stays live.`,
+      body: `Hi ${name}, your free week of Lawfecta Pro ends in ${inDays}. Keep your stronger placement in Dela AI Member Match, your AI growth assistant, and your services and promotions by adding a payment method today. If you do nothing, your account moves to our Free plan and your profile stays live.`,
       button: "Keep Pro",
     }
     : {

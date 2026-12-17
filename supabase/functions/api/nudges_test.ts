@@ -105,10 +105,10 @@ Deno.test("on at \"staff\": the Team and listed test accounts get the next thing
 Deno.test("the guided path comes first while it is not finished; put away, the next detail is named", async () => {
   await state("guided_onboarding", "staff");
   let n = (await next(fl)).next;
-  assertEquals([n.key, n.kind, n.step, n.steps, n.title, n.button], ["start", "start", 1, 5, "Let DELA fill in your profile", "Let DELA fill in my profile"]);
+  assertEquals([n.key, n.kind, n.step, n.steps, n.title, n.button], ["start", "start", 1, 5, "Let Dela AI fill in your profile", "Let Dela AI fill in my profile"]);
   await call("POST", "/start/step", fl.token, { step: 3 });
   n = (await next(fl)).next;
-  assertEquals([n.title, n.button, n.gain], ["Finish Get started: step 3 of 5, \"Your services and prices\"", "Continue: step 3 of 5", "DELA has filled in the next screens. You check them and continue."]);
+  assertEquals([n.title, n.button, n.gain], ["Finish Get started: step 3 of 5, \"Your services and prices\"", "Continue: step 3 of 5", "Dela AI has filled in the next screens. You check them and continue."]);
   await call("POST", "/start/step", fl.token, { dismissed: true });
   assertEquals((await next(fl)).next.key, "field-first_name", "put away: the profile's own next detail");
   await state("guided_onboarding", "off");
@@ -225,7 +225,7 @@ Deno.test("the reminder emails name the one next thing, stop when nothing is lef
   assertEquals([r[0].title, r[0].link], ["One thing left: Add your first name", "/dela?tab=home&next=field-first_name&side=freelancer"]);
   assert(r[0].body.startsWith("Attorneys see who they would work with."), r[0].body);
   const inApp = await one("select title, link from notifications where person_id = $1 and kind = 'guide_reminder' and channel = 'in_app'", [f3.id]);
-  assertEquals(inApp.link, r[0].link, "the notice in DELA links to the same place");
+  assertEquals(inApp.link, r[0].link, "the notice in Dela AI links to the same place");
   // Day 7: what is next by then
   assertEquals((await call("POST", "/profile/save", f3.token, { body: { ...FL_BODY, first_name: "Lee", linkedin: "https://www.linkedin.com/in/lee-late-" + RUN }, version: 0 })).body.ok, true);
   await ago(f3, "freelancer", "7 days 1 hour");
@@ -275,7 +275,7 @@ Deno.test("the attorney's path and a skipped screen; the agency owner's profile;
   await state("guided_onboarding", "staff");
   const a = await member(11, "att_plus", "Pat Path");
   let n = (await next(a)).next;
-  assertEquals([n.key, n.title], ["start", "Let DELA set up your firm"]);
+  assertEquals([n.key, n.title], ["start", "Let Dela AI set up your firm"]);
   await call("POST", "/start/step", a.token, { step: 3, skip: 2 });
   await call("POST", "/start/step", a.token, { step: 5, skip: 3 });
   await call("POST", "/start/step", a.token, { done: true });

@@ -9,8 +9,8 @@ end $$;
 
 do $$
 begin
-  perform t_ok(not exists (select 1 from pg_proc where proname like 'dela_%' and prosrc ~* 'tell claude'), 'no DELA function writes "tell Claude"');
-  perform t_ok((select prosrc from pg_proc where proname = 'dela_code_end') like '%Open Claude Code (the Claude session that builds DELA for you)%', 'the code copy alert names Claude Code');
-  perform t_ok((select prosrc from pg_proc where proname = 'dela_health_db') like '%Plans, then open Claude Code (the Claude session that builds DELA for you)%', 'the plan fee alert names Claude Code');
+  perform t_ok(not exists (select 1 from pg_proc where proname like 'dela_%' and prosrc ~* 'tell claude'), 'no Dela AI function writes "tell Claude"');
+  perform t_ok((select prosrc from pg_proc where proname = 'dela_code_end') like '%Open Claude Code (the Claude session that builds Dela AI for you)%', 'the code copy alert names Claude Code');
+  perform t_ok((select prosrc from pg_proc where proname = 'dela_health_db') like '%Plans, then open Claude Code (the Claude session that builds Dela AI for you)%', 'the plan fee alert names Claude Code');
 end $$;
 select 'plain words tests passed' as result;

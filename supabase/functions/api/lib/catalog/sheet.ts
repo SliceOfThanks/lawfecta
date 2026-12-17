@@ -72,22 +72,22 @@ export function changesText(d: Detail): string {
 }
 
 const REASONS: Record<string, string> = {
-  timeout: "Google did not answer in time. DELA tries again at the next read.",
-  could_not_connect: "DELA could not reach Google. DELA tries again at the next read.",
+  timeout: "Google did not answer in time. Dela AI tries again at the next read.",
+  could_not_connect: "Dela AI could not reach Google. Dela AI tries again at the next read.",
   not_a_web_page: "the link did not give a CSV file. In the sheet: File, Share, Publish to the web, choose the Tools tab and \"Comma-separated values (.csv)\", then paste the new link here.",
   blocked: "Google turned the reader away. Check that the Tools tab is still published to the web.",
-  too_large: "the sheet is larger than DELA reads (setting catalog.sheet_max_kb).",
+  too_large: "the sheet is larger than Dela AI reads (setting catalog.sheet_max_kb).",
   http_404: "Google says this link does not exist (404). Publish the Tools tab again and paste the new link here.",
   http_400: "Google refused the link (400). Publish the Tools tab again and paste the new link here.",
   sheet_link_not_google: "the saved link is not a Google Sheets link.",
   sheet_link_not_csv: "the saved link is not published as CSV.",
-  too_many_redirects: "Google sent DELA through too many redirects.",
-  host_not_allowed: "the link sent DELA to a website that is not Google's. Paste the published link from the sheet again.",
+  too_many_redirects: "Google sent Dela AI through too many redirects.",
+  host_not_allowed: "the link sent Dela AI to a website that is not Google's. Paste the published link from the sheet again.",
   no_saved_by: "nobody has saved the sheet link yet.",
   forbidden: "the person who saved the link is no longer on the Lawfecta Team. Save the link again.",
 };
 export function reasonText(reason: string): string {
-  return REASONS[reason] ?? (reason.startsWith("http_") ? `Google answered with an error (${reason.slice(5)}). DELA tries again at the next read.` : `the link cannot be read (${reason}).`);
+  return REASONS[reason] ?? (reason.startsWith("http_") ? `Google answered with an error (${reason.slice(5)}). Dela AI tries again at the next read.` : `the link cannot be read (${reason}).`);
 }
 
 // The plain words for the last read, shown on the admin card and sent in the Team's notice

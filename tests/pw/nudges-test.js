@@ -223,6 +223,12 @@ const BODY = (first) => JSON.stringify({ first_name: first, last_name: "Nudge", 
     // A link for the other workspace offers to switch to it, then opens what it asked for there
     s = await open(browser, BOTH, "att_plus&tab=home&next=field-first_name&side=freelancer"); p = s.page;
     await dela(p).locator("#home-next-side").waitFor({ timeout: 10000 });
+    // Fix (step 113, 2026-12-11): the browser remembers the workspace chosen last, but a link that names a side keeps
+    // this card; the remembered side is not used then
+    await p.evaluate((k) => localStorage.setItem(k, "attorney"), "dela.side." + BOTH);
+    await p.reload();
+    await dela(p).locator("#home-next-side").waitFor({ timeout: 10000 });
+    ok(true, "a link that names a side still offers the switch when another side is remembered");
     t = await sr(p, "return r.querySelector('#home-next-side').innerText");
     ok(t.includes("This link is for your freelancer workspace") && t.includes("Switch to the freelancer workspace") && (await dela(p).locator("#home-next-card").count()) === 0,
       "a link for the other workspace says so and offers to switch, without the attorney's card: " + t.replace(/\n/g, " | "));

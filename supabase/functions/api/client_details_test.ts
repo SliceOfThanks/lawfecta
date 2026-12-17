@@ -102,7 +102,7 @@ Deno.test("switch off: the original check (client details warn, no rule named)",
 });
 
 // Fix (step 9c): sensitive data is stopped and cannot be sent anyway; client details are allowed with a reminder
-Deno.test("switch on, Ask DELA: sensitive data stopped for good; client details get the AI reminder, then go", async () => {
+Deno.test("switch on, Ask Dela AI: sensitive data stopped for good; client details get the AI reminder, then go", async () => {
   await setSwitch("everyone");
   const ssn = (await ask(att.token, "Her SSN is 123-45-6789, draft the letter", true)).body;
   assertEquals([ssn.ok, ssn.reason], [false, "sensitive_data"], "confirming does not get past sensitive data");
@@ -138,6 +138,9 @@ Deno.test("the page notice follows the rule", async () => {
   await setSwitch("everyone");
   const on = String((await call("GET", "/me", att.token)).body.me.notice);
   assert(on.includes("government ID numbers") && !on.includes("client names"), on);
+  // Checks of 2026-12-12: the notice was the older text again after a click on "Attorney" or "Freelancer"
+  const sw = (await call("POST", "/me/side", att.token, { side: "attorney" })).body;
+  assert(sw.ok && String(sw.me.notice).includes("government ID numbers") && !String(sw.me.notice).includes("client names"), JSON.stringify(sw).slice(0, 300));
 });
 
 // Fix (AI review 0.10.0, security 1): "Continue" remembered for a conversation skips only the client-details reminder

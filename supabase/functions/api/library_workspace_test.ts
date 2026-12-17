@@ -35,7 +35,10 @@ async function doc(org: string, by: string, title: string, body: Record<string, 
 const setSwitch = (state: string) => pool.query("update feature_switches set state = $1 where key = 'library_workspace'", [state]);
 
 let att = { token: "", id: "" }, org = "";
+let found: { key: string; state: string }[] = [];
 Deno.test("setup", async () => {
+  // Keep the switches as found, so later suites see them unchanged.
+  found = (await pool.query("select key, state from feature_switches where key in ('playbook_library', 'document_standard', 'library_workspace')")).rows;
   await pool.query("update feature_switches set state = 'everyone' where key in ('playbook_library', 'document_standard')");
   att = await member(1);
   org = (await call("GET", "/library", att.token)).body.org_id;
@@ -80,7 +83,7 @@ Deno.test("the approved version's purpose is shown while a new draft is open", a
   assertEquals(p.purpose, "Approved purpose.");
 });
 
-Deno.test("What would you like to document? DELA suggests the structure in code, with a matching starter", async () => {
+Deno.test("What would you like to document? Dela AI suggests the structure in code, with a matching starter", async () => {
   const conflict = (await call("POST", "/documents/suggest", att.token, { text: "How we check for conflicts before accepting a new client" })).body;
   assertEquals([conflict.ok, conflict.type, conflict.starter?.id, conflict.group], [true, "sop", "int-conflict", "Client intake"]);
   assert(conflict.reason.includes("step-by-step procedure (SOP)"));
@@ -94,5 +97,6 @@ Deno.test("What would you like to document? DELA suggests the structure in code,
 
 Deno.test("teardown", async () => {
   await setSwitch("off");
+  for (const f of found) await pool.query("update feature_switches set state = $1 where key = $2", [f.state, f.key]);
   await pool.end();
 });

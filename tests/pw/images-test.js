@@ -98,7 +98,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
     await dela(p).getByRole("button", { name: /^SOP/ }).first().click();
     await waitFor(p, "About this process");
     await dela(p).getByLabel("Process name").fill("Run a conflict check");
-    await click(p, "Draft it with DELA");
+    await click(p, "Draft it with Dela AI");
     let t = await waitFor(p, "Quality check", 15000);
     ok(t.includes("Tip: Take a screenshot, click a step, and paste it here.") && t.includes("🖼 Add image"), "each step has Add image, and the tip shows under the first step");
     const buf = await shot(p, ["Jane Roe", "jane@example.com", "2026-CV-0042"]);
@@ -151,7 +151,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
       ta.focus(); ta.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, composed: true }));
     }, (await shot(p, ["Run report", "", ""])).toString("base64"));
     t = await waitFor(p, "Review image");
-    await waitFor(p, "DELA did not find anything that looks like client information.");
+    await waitFor(p, "Dela AI did not find anything that looks like client information.");
     await finish(p, "The Run report button");
     ok((await imgs(1)).length === 1, "a pasted screenshot opens the same review window and lands on that step");
     // Drop a file on step 3, then cancel
@@ -241,8 +241,8 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
     await click(p, "Approve");
     await waitFor(p, "Post as a Flex Gig");
     await click(p, "Post as a Flex Gig");
-    await waitFor(p, "Draft the gig with DELA");
-    await click(p, "Draft the gig with DELA");
+    await waitFor(p, "Draft the gig with Dela AI");
+    await click(p, "Draft the gig with Dela AI");
     t = await waitFor(p, "The freelancer will see 3 images in this document. Check that none show client information.");
     ok(t.includes("Review images") && t.includes("Continue"), "the warning before the gig names the image count");
     await click(p, "Continue");
@@ -340,7 +340,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
     await dela(p).getByRole("button", { name: /^Policy/ }).first().click();
     await waitFor(p, "About this process");
     await dela(p).getByLabel("Process name").fill("Client trust account rules");
-    await click(p, "Draft it with DELA");
+    await click(p, "Draft it with Dela AI");
     t = await waitFor(p, "The rules", 15000);
     ok(!t.includes("Add image"), "a Policy has no Add image button");
     await s.ctx.close();
@@ -389,7 +389,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
       await p.waitForTimeout(400);
       at1 = await where();
       ok(at1[from] === at0[from] && at1[to] === at0[to], "dragging the image onto another step moves it there: " + JSON.stringify(at1));
-      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ timeout: 12000 });
+      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ state: "attached", timeout: 12000 });
       ok(true, "the move is kept by itself, like typing");
       // ---------- Step 88c: a picture inside a text (Stacey 2026-11-24: the caption is optional, the tick is not) ----------
       const pur = () => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Purpose"); return { figs: el.querySelectorAll("figure.dp-img").length, src: !!(el.querySelector("figure.dp-img img") || {}).src, text: el.textContent }`);
@@ -399,7 +399,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
       await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Purpose"); el.scrollIntoView({ block: "center" }); el.focus(); const g = document.createRange(); g.selectNodeContents(el); g.collapse(false); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(g);`);
       await dela(p).locator("#dp-fmt").waitFor({ timeout: 8000 });
       await p.evaluate((w) => { window.__OCR_WORDS = w; }, []);
-      const [fc] = await Promise.all([p.waitForEvent("filechooser"), dela(p).locator("#dp-fmt").getByRole("button", { name: "Add a picture" }).click()]);
+      const [fc] = await Promise.all([p.waitForEvent("filechooser"), dela(p).locator("#dp-fmt").getByRole("button", { name: "Add an image" }).click()]);
       await fc.setFiles({ name: "inline.png", mimeType: "image/png", buffer: await shot(p, ["Court form", "Box 4", "Sign here"]) });
       await waitFor(p, "Review image");
       ok((await text(p)).includes("Caption (optional: what should the reader look at?)"), "for a picture inside a text the review window says the caption is optional");
@@ -411,15 +411,15 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
       await dela(p).locator('.dp-t[aria-label="Purpose"] figure.dp-img img[src]').waitFor({ timeout: 20000 });
       let st88 = await pur();
       ok(st88.figs === before88.figs + 1 && st88.src && st88.text.includes(before88.text.trim().slice(0, 20)), "the picture stands in the text, after the line the cursor was in, and the words are still there");
-      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ timeout: 12000 });
+      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ state: "attached", timeout: 12000 });
       const kept88 = (await sql("select w.body->>'purpose' x from playbook_working w join playbooks pb on pb.id = w.playbook_id where pb.title = 'Run a conflict check' order by w.updated_at desc limit 1"))[0].x;
       ok(/\n!\[\]\(image:[0-9a-f-]{36}\)$/.test(kept88), "the picture is kept as one line that names it, with no caption: " + JSON.stringify(kept88));
       await p.screenshot({ path: path.join(SHOTS, "88c-picture.png") });
       await dela(p).locator('.dp-t[aria-label="Purpose"] figure.dp-img').hover();
-      await dela(p).getByRole("button", { name: "Remove the picture" }).click();
+      await dela(p).getByRole("button", { name: "Remove the image" }).click();
       st88 = await pur();
       ok(st88.figs === before88.figs, "the small X takes the picture out of the text again");
-      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ timeout: 12000 });
+      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ state: "attached", timeout: 12000 });
       await s.ctx.close();
     } finally { await sql("update feature_switches set state = '" + was80 + "' where key = 'document_editor_v2'; select 1"); await sql("update feature_switches set state = '" + was88 + "' where key = 'document_editor_tools'; select 1"); }
     console.log(passed + " browser checks passed");

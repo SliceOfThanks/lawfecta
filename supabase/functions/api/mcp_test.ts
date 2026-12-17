@@ -186,8 +186,8 @@ Deno.test("initialize, tools/list and notifications", async () => {
   const i = await mcp(access, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
   assertEquals(i.status, 200);
   assertEquals(i.body.result.protocolVersion, "2025-06-18");
-  assertEquals(i.body.result.serverInfo.title, "Lawfecta DELA");
-  assert(i.body.result.instructions.includes("Never enter sensitive data in DELA"));
+  assertEquals(i.body.result.serverInfo.title, "Lawfecta Dela AI");
+  assert(i.body.result.instructions.includes("Never enter sensitive data in Dela AI"));
   const unknownVersion = await mcp(access, "initialize", { protocolVersion: "1999-01-01" });
   assertEquals(unknownVersion.body.result.protocolVersion, "2025-11-25");
   assertEquals((await mcp(access, "notifications/initialized", undefined, true)).status, 202);
@@ -197,7 +197,7 @@ Deno.test("initialize, tools/list and notifications", async () => {
 });
 
 let pbId = "";
-Deno.test("tools: whoami, save a draft, list, read, suggest a change, export, DELA drafts one", async () => {
+Deno.test("tools: whoami, save a draft, list, read, suggest a change, export, Dela AI drafts one", async () => {
   const who = await tool(access, "lawfecta_whoami");
   assertEquals(who.isError, false);
   assert(who.content[0].text.includes("attorney side"));
@@ -306,7 +306,7 @@ Deno.test("freelancer: their own tools; attorney tools are not there", async () 
   assertEquals((await mcp(t, "tools/call", { name: "list_playbooks", arguments: {} })).body.error.code, -32602);
   assert((await tool(t, "lawfecta_whoami")).content[0].text.includes("freelancer side"));
   // Fix (82d review): no "later update" promise for freelancers, and an account on hold saves no drafts
-  assert(!(await tool(t, "lawfecta_whoami")).content[0].text.includes("later DELA update"), "the freelancer whoami no longer promises a later update");
+  assert(!(await tool(t, "lawfecta_whoami")).content[0].text.includes("later Dela AI update"), "the freelancer whoami no longer promises a later update");
   const flId = (await pool.query("select person_id from sessions where token_hash = $1", [await sessionHash(fl.token)])).rows[0].person_id;
   const hold = (await pool.query("insert into holds (scope_type, scope_id, rule, reason) values ('person', $1, 'test', 'test') returning id", [flId])).rows[0].id;
   for (const [name, args] of [["save_reply_draft", { thread_id: crypto.randomUUID(), body: "Hello" }], ["save_proposal_draft", { gig_id: crypto.randomUUID(), price_dollars: 100, request_id: "hold-1" }]] as Array<[string, Record<string, unknown>]>) {
