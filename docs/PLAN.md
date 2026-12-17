@@ -8,7 +8,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Needs first: step 133 and step 131 released (their own chats), and the code archive slimmed under the file host's limit.
 - Then: release 1 (the SOP page in seven sections, the "Details" boxes, the swimlane chart on SOPs, one "Review" tab), release 2 (the Workflow type removed, the existing Workflows converted, help revised).
 - Later, its own step: the wide-view chart on a Playbook's page.
-- Decided by Stacey 2026-12-17, not built, needs its own step and brief: every use of Dela AI costs an action, and a chat costs 1 action for the whole conversation (today 1 for each answer). Open points are listed under question 6 of the step 134 brief.
+- Decided by Stacey 2026-12-17, not built, needs its own step and brief: every use of Dela AI costs an action, and a chat costs 1 action for the whole conversation (today 1 for each answer), with no limit on one conversation. Open points are listed under question 6 of the step 134 brief.
 
 ## Newest (2026-12-15): read-only Supabase checks run without an approval prompt (tooling, nothing on the site)
 Brief docs/briefs/sql-readonly-hook.md. A hook (tools/sql_readonly_hook.py) allows one plain select on the Lawfecta AI project; releases, switches, writes, migrations and deploys still ask Stacey. Waiting on Stacey: paste the short message into each open chat so it merges the hook. Needs real use: PILOT_CHECKS HOOK-1.
