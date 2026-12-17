@@ -57,6 +57,8 @@ An SOP that a person who has never done the task can follow from the page alone,
 - Never enter sensitive data in a section, a box or the chat: no Social Security or ITIN numbers, government ID numbers, financial account numbers, health information, or logins and passwords. Link to it in your firm's own storage instead. See [What never goes in Dela AI](help:sensitive-data).
 - Dela AI's draft of a box is a suggestion. Read it before you approve the SOP.
 - A box that is not shared is not shown to the freelancer. Do not put in the seven sections anything you want kept inside the firm.
+- When Dela AI drafts a gig from the SOP, it reads every filled box. If its wording repeats a box that is not shared, that wording is not used: the gig starts from the SOP's own words, a message says so, and no Dela AI action is used. This check catches the same words, not a rewording, so read the gig before you post it.
+- Never enter sensitive data in a box: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Link to your firm's own storage instead. A number that looks like one of these is taken out when the SOP is saved.
 - For an SOP approved before this page arrived, the freelancer's copy follows the "Share with the freelancer" ticks from the next time the SOP is saved and approved. Until then it is handed over as it was before.
 - Changing the steps does not redraw the chart by itself, and changing the chart does not change the steps.
 - An empty box is never exported, whatever is ticked under "What an export includes". Your choice there is remembered on this browser.

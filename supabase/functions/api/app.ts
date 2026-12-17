@@ -2061,7 +2061,9 @@ async function pbGet(ctx: Ctx) {
     // Step 134: the numbers the new SOP page names, from Settings (null: the page names none)
     if (body.type === "sop" && await sopOne(ctx, s.person_id)) {
       const num = async (k: string) => { const v = Number(await setting(ctx, k, "")); return Number.isInteger(v) && v > 0 ? v : null; };
-      r.sop_one = { kpi_max: await num("documents.kpi_max"), long_steps: await num("documents.sop_long_steps"), write_credits: await num("ai.credits.improve_section") };
+      // Fix (AI review 122): a price of 0 is a real price, so the page says the button is free
+      const price = async (k: string) => { const t = (await setting(ctx, k, "")).trim(), v = Number(t); return t !== "" && Number.isInteger(v) && v >= 0 ? v : null; };
+      r.sop_one = { kpi_max: await num("documents.kpi_max"), long_steps: await num("documents.sop_long_steps"), write_credits: await price("ai.credits.improve_section") };
     }
     try { r.time_rules_recheck_choices = (JSON.parse(await setting(ctx, "documents.time_rules.recheck_months", "[]")) as unknown[]).map(Number).filter((x) => Number.isInteger(x) && x > 0); } catch { r.time_rules_recheck_choices = []; }
     r.body = body;
@@ -3247,7 +3249,9 @@ async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: stri
   // Step 134: with the new SOP page reaching the reader, the boxes are optional and a long SOP gets a suggestion. The
   // number is a setting; with it missing the suggestion is not made.
   const who = person ?? ctx.who ?? null;
-  const oneDoc = who ? await sopOne(ctx, who) : false;
+  // Fix (AI review 122): an SOP saved from the new page (it carries the ticks) is judged by the new page's rules for
+  // every reader, so turning the switch off, or a colleague without the page, never blocks its export or its gig
+  const oneDoc = (body?.type === "sop" && !!body.box_share) || (who ? await sopOne(ctx, who) : false);
   const longAt = oneDoc ? Number(await setting(ctx, "documents.sop_long_steps", "")) : NaN;
   // Step 119h: with the reader known, the checks see whether each linked document can still be opened and whether each
   // person named is still on the team
@@ -3391,6 +3395,9 @@ async function docStatusGate(ctx: Ctx, s: Session, id: string, action: string): 
 async function docPrepare(ctx: Ctx, firm: DocFirm, raw: unknown, before: DocBody | null, org?: string | null, who?: { person: string; id?: string | null }): Promise<{ body: DocBody; check: ReturnType<typeof checkDoc>; meta: Record<string, unknown>; doc: Record<string, unknown>; notices: string[] }> {
   let body = normalizeDoc(raw);
   const notices: string[] = [];
+  // Fix (AI review 122): the firm's "Share with the freelancer" ticks stay through every save of an SOP (a Dela AI
+  // edit, a restore, the connector), not only a save from the page. Only the page changes them (swimOnSave).
+  if (body.type === "sop" && before?.type === "sop" && before.box_share && !body.box_share) body = { ...body, box_share: { ...before.box_share } };
   // Step 119h: the older fields (Trigger, Timing) and the lists (triggers, time rules) say the same after every save,
   // whichever of them the save changed
   const sync = syncOldFields(before, body, raw);
@@ -3905,7 +3912,7 @@ function readBoxAnswer(box: string, j: unknown, roles: string[], kpiMax: number)
   if (!j || typeof j !== "object") return null;
   const o = j as Record<string, unknown>;
   if (box === "scope") { const t = normalizeDoc({ type: "sop", scope: o.scope }).scope; return t ? { scope: t } : null; }
-  if (box === "quality_check") { const l = normalizeDoc({ type: "sop", quality_check: Array.isArray(o.items) ? o.items.slice(0, 8) : [] }).quality_check; return l.length ? { quality_check: l } : null; }
+  if (box === "quality_check") { const l = normalizeDoc({ type: "sop", quality_check: Array.isArray(o.items) ? o.items.slice(0, 8) : [] /* rules-ok: shapes Dela AI's answer (the prompt asks for 3 to 6); the member adds more by hand */ }).quality_check; return l.length ? { quality_check: l } : null; }
   const k = normalizeDoc({ type: "sop", roles, kpis: Array.isArray(o.kpis) ? o.kpis.slice(0, Math.max(1, kpiMax)) : [] }).kpis.map((x) => ({ ...x, target: "", owner_role: roles.includes(x.owner_role) ? x.owner_role : "" }));
   return k.length ? { kpis: k } : null;
 }
@@ -6136,8 +6143,14 @@ async function gigDraft(ctx: Ctx) {
   let pub = publicFromPlaybook(body), source = "playbook";
   const extra = str(ctx.body.notes, 1500);
   if (extra) { const w = (await sensitive(ctx, s, extra, "public")); if (w) return json(ctx, w); }
+  let aiDropped = false;
   if (ctx.body.use_ai !== false && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id })) {
-    const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) + partNote + boxNote }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+    // Fix (AI review 122): a price of 0 in Settings is a real price (free), not a missing one
+    const gp = Number(await setting(ctx, "ai.credits.chat", "1")), gigPrice = Number.isInteger(gp) && gp >= 0 ? gp : 1;
+    const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) + partNote + boxNote }], gigPrice, true,
+      // Fix (AI review 122): a draft that repeats a box the firm does not share is not a usable answer, so no Dela AI
+      // action is used for it, and the attorney is told why the gig starts from the SOP's own words
+      privateWords.length ? (text: string) => { const leak = gigBoxLeak(text, privateWords); if (leak) aiDropped = true; return !leak; } : undefined);
     if (ai.ok) {
       const j = readJson(ai.text);
       // Fix (AI review 118): an instruction is not a guard. When Dela AI's draft repeats a KPI's name or target, or the
@@ -6180,6 +6193,7 @@ async function gigDraft(ctx: Ctx) {
     r.linked_agreement = linked;
   }
   return json(ctx, r?.ok ? { ...r, source, ...(suggest ? { milestone_ideas: ideas } : {}),
+    ...(aiDropped ? { ai_note: "Dela AI's wording was not used, because it repeated a box of the SOP that is not shared with the freelancer. The gig starts from the SOP's own words, and no Dela AI action was used." } : {}),
     ...(dropped.length ? { dropped_steps: dropped, notice: (dropped.length === 1 ? "Step " + dropped[0] + " stays" : "Steps " + dropped.join(", ") + " stay") + " with the attorney and " + (dropped.length === 1 ? "is" : "are") + " not part of this gig." } : {}) } : r);
 }
 

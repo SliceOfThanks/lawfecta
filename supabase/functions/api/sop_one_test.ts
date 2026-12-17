@@ -10,7 +10,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { gigBoxLeak, gigBoxNote, gigBoxPrivate, gigDocView, handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
-import { blocks, BOX_SHARE_DEFAULT, boxFilled, boxShared, checkDoc, docToMarkdown, freelancerCopy, normalizeDoc, readBoxShare, type CheckContext, type DocMeta } from "./lib/documents/model.ts";
+import { blocks, BOX_SHARE_DEFAULT, carryPeople, boxFilled, boxShared, checkDoc, docToMarkdown, freelancerCopy, normalizeDoc, readBoxShare, type CheckContext, type DocMeta } from "./lib/documents/model.ts";
 import { normalizeSwimlane, swimlanePrompt } from "./lib/documents/swimlane.ts";
 import { buildPacket } from "./lib/documents/reviewer.ts";
 
@@ -23,6 +23,13 @@ const sop = (extra: Record<string, unknown> = {}) => normalizeDoc({ schema: 2, t
 const C: CheckContext = { systems: ["Clio"], maxWords: 4000, maxConsulted: 3, kpiMin: 3, kpiMax: 7, skipped: [] };
 
 // ---------- The model ----------
+Deno.test("Fix (AI review 122): an answer from Dela AI never loses an SOP's chart or its share ticks", () => {
+  const before = sop({ swimlane: CHART, box_share: { timing: false, quality_check: true, scope: true, kpis: false } });
+  const { swimlane: _c, box_share: _t, ...ai } = before;
+  const after = carryPeople(before, normalizeDoc({ ...ai, purpose: "Reworded by Dela AI." }));
+  assertEquals([after.box_share, after.swimlane?.boxes.length, after.purpose], [before.box_share, 1, "Reworded by Dela AI."]);
+  assertEquals(carryPeople(sop(), normalizeDoc({ ...ai })).box_share, undefined, "an SOP without ticks gets none");
+});
 Deno.test("model: an SOP keeps its chart and its share ticks; other types do not", () => {
   const b = sop({ swimlane: CHART, box_share: { kpis: true, timing: false, nonsense: true, scope: "yes" } });
   assertEquals(b.swimlane?.boxes.length, 1);
@@ -259,6 +266,10 @@ Deno.test("api: switch on, the flag, the numbers from settings, and the ticks wr
   assert(Number.isInteger(g.sop_one.kpi_max) && g.sop_one.kpi_max > 0, "the KPI limit comes from settings");
   await pool.query("update settings set value = '9'::jsonb where key = 'documents.sop_long_steps'");
   assertEquals((await get(SOP)).sop_one.long_steps, 9, "a changed setting is followed on the next request");
+  // Fix (AI review 122): a price of 0 is a real price, and the page is told so
+  await pool.query("update settings set value = '0'::jsonb where key = 'ai.credits.improve_section'");
+  assertEquals((await get(SOP)).sop_one.write_credits, 0, "free is 0, not unknown");
+  await pool.query("update settings set value = $1::jsonb where key = 'ai.credits.improve_section'", [JSON.stringify(settingsWas.find((w) => w.key === "ai.credits.improve_section")?.value ?? 1)]);
   await pool.query("update settings set value = '15'::jsonb where key = 'documents.sop_long_steps'");
   const sv = (await call("POST", "/playbooks/save", att.token, { id: SOP, base_version: g.playbook.version, body: { ...g.body, swimlane: CHART } })).body;
   assertEquals(sv.ok, true, JSON.stringify(sv).slice(0, 300));
@@ -397,19 +408,48 @@ Deno.test("api: a gig from some of the steps. An unticked Timing stays out, and 
   assertEquals([seen.playbook.scope, seen.playbook.quality_check, seen.playbook.time_rules, seen.playbook.timing], ["Every family law motion.", ["The filed copy is in Clio"], [], ""], "the shared boxes are there");
   // 2. With Dela AI, which repeats the KPI's target: the draft is dropped and the gig is written from the document
   gigAnswer = JSON.stringify({ title: "Motion filing support", summary: "We file 95% of motions on time and want the same from you." });
+  const usedBefore = await credits(att);
   const g2 = (await call("POST", "/gigs/draft", att.token, { playbook_id: id, request_id: "sg2-" + RUN, budget_min: 300, budget_max: 600 })).body;
   assertEquals(g2.ok, true, JSON.stringify(g2).slice(0, 300));
+  // Fix (AI review 122): the dropped draft uses no Dela AI action, and the attorney is told why
+  assertEquals(await credits(att), usedBefore, "a draft that is thrown away is not charged");
+  assert(/not shared with the freelancer/.test(String(g2.ai_note)) && /no Dela AI action was used/.test(String(g2.ai_note)), "the attorney is told: " + g2.ai_note);
   assert(gigSent.at(-1)!.includes("For your reading only") && gigSent.at(-1)!.includes("Filed on time"), "Dela AI was given the KPIs to read");
   const pub2 = JSON.stringify((await call("GET", "/gigs/get?id=" + g2.id, att.token)).body.gig.public);
   assert(!pub2.includes("95%") && !pub2.includes("Motion filing support"), "the draft that repeated the target was not used: " + pub2.slice(0, 400));
   // 3. A draft that keeps to the rule is used
   gigAnswer = JSON.stringify({ title: "Motion filing support", summary: "Prepare and file family law motions for a small firm." });
   const g3 = (await call("POST", "/gigs/draft", att.token, { playbook_id: id, request_id: "sg3-" + RUN, budget_min: 300, budget_max: 600 })).body;
-  assertEquals(g3.ok, true);
+  assertEquals([g3.ok, g3.ai_note], [true, undefined]);
   assert(JSON.stringify((await call("GET", "/gigs/get?id=" + g3.id, att.token)).body.gig.public).includes("Motion filing support"), "a clean draft is kept");
+  assert(await credits(att) > usedBefore, "a draft that is used is charged");
+  // 4. Fix (AI review 122): an unticked Scope is not in the gig's public words, with no Dela AI in the way
+  await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 2, $2, $3)", [id, JSON.stringify({ ...body, box_share: { ...body.box_share, scope: false } }), att.id]);
+  await pool.query("update playbooks set current_version = 2, approved_version = 2 where id = $1", [id]);
+  const g4 = (await call("POST", "/gigs/draft", att.token, { playbook_id: id, request_id: "sg4-" + RUN, use_ai: false, budget_min: 300, budget_max: 600 })).body;
+  assertEquals(g4.ok, true, JSON.stringify(g4).slice(0, 300));
+  assert(!/Every family law motion/.test(JSON.stringify((await call("GET", "/gigs/get?id=" + g4.id, att.token)).body.gig.public)), "the scope the firm does not share is not in the gig");
+});
+
+Deno.test("Fix (AI review 122): an SOP approved from the new page without Scope still exports and still makes a gig after the switch is turned off", async () => {
+  const body = sop({ scope: "", quality_check: [], related_links: [], kpis: [], box_share: { ...BOX_SHARE_DEFAULT }, title: "Serving a subpoena",
+    steps: [1, 2, 3].map((n) => ({ text: "Do part " + n + " of the service.", role: "Paralegal", raci: { Paralegal: "R", Attorney: "A" } })) });
+  const id = (await one(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, request_id, created_by, doc_type, owner_role, last_reviewed_at)
+    values ($1, $2, 'approved', 1, 1, 100, $3, $4, 'sop', 'Paralegal', (now() at time zone dela_tz())::date) returning id`, [org, body.title, "sop1o-" + RUN, att.id])).id;
+  await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [id, JSON.stringify(body), att.id]);
+  await pool.query("update feature_switches set state = 'off' where key = 'sop_one_document'");
+  try {
+    const g = await get(id);
+    assertEquals(g.sop_one, undefined, "the new page is off");
+    const asked = (g.check.items as Array<{ label: string; status: string }>).filter((i) => i.status === "blocking").map((i) => i.label);
+    assertEquals(asked.filter((l) => ["Scope", "Quality check", "Related links"].includes(l)), [], "the boxes are still not asked for: " + asked.join(", "));
+    const gd = (await call("POST", "/gigs/draft", att.token, { playbook_id: id, request_id: "sgo-" + RUN, use_ai: false, budget_min: 300, budget_max: 600 })).body;
+    assert(gd.reason !== "checks_failing", "the gig is not blocked by the older checks: " + JSON.stringify(gd).slice(0, 300));
+  } finally { await pool.query("update feature_switches set state = 'everyone' where key = 'sop_one_document'"); }
 });
 
 Deno.test("teardown", async () => {
+  await pool.query("delete from test_members where bd_member_id = $1", [att.bd]);
   for (const w of switchesWas) await pool.query("update feature_switches set state = $2 where key = $1", [w.key, w.state]);
   for (const w of settingsWas) await pool.query("update settings set value = $2::jsonb where key = $1", [w.key, JSON.stringify(w.value)]);
   await pool.end();

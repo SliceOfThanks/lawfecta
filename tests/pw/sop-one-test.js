@@ -44,7 +44,7 @@ const seen = (page) => inShadow(page, (r) => {
     outHeads: q("#ew-outline .so-out-h").map((x) => x.textContent), outBoxes: q("#ew-outline .so-out").map((b) => b.textContent.trim() + (b.classList.contains("filled") ? " •" : "")),
     fixH: (r.querySelector("#qc-fix-h") || {}).textContent || "", suggests: !!r.querySelector("#so-suggests-h"), phases: q(".so-phase").map((x) => x.textContent.trim()),
     chart: !!r.querySelector("#sl-sec"), fromBtn: (r.querySelector("#sl-from-stages") || {}).textContent || "", stale: vis(r.querySelector("#so-stale")), chartBoxes: q(".sl-box").length, stages: q(".sl-hdr[data-stage]").map((g) => g.getAttribute("aria-label")),
-    shares: q(".so-share input").map((c) => c.id + "=" + c.checked), writes: q(".so-write").filter((w) => !w.hidden).map((w) => w.querySelector("button").id), lead: !!r.querySelector("#so-lead") };
+    shares: q(".so-share input").map((c) => c.id + "=" + c.checked), writes: q(".so-write").filter((w) => !w.hidden).map((w) => w.querySelector("button").id), lead: !!r.querySelector("#so-lead"), sens: /Never enter sensitive data/.test((r.querySelector("#so-sens") || {}).textContent || "") };
 });
 
 const STEP = (text, role, stage) => ({ text, role: role || "Paralegal", stage: stage || "", raci: { [role || "Paralegal"]: "R" } });
@@ -97,6 +97,7 @@ const BODY = (title, more) => ({ schema: 2, type: "sop", title, lifecycle: "INT"
     await dela(p).locator("#ew-tab-details").click();
     st = await seen(p);
     ok(st.boxesIn === "pane" && st.lead, "\"Details\" shows the boxes in the pane, under a line that says what they are");
+    ok(st.sens, "the sensitive data notice shows at the top of the boxes");
     ok(st.boxes.join("|") === "Timing · 1 time rule|Quality check · 1 check|KPIs · not added|Scope · added|Related documents · 1 link|Change log · not added", "each closed box shows one line: " + st.boxes.join("|"));
     ok(st.open.length === 0, "every box starts closed");
     await p.screenshot({ path: path.join(SHOTS, "sop-one-details.png") });

@@ -206,7 +206,7 @@ Log in as the test attorney (stacey+test-attorney@lawfecta.com):
 - "Review": the score, "Must fix before approval", "Dela AI suggests", and "Approve" off while a blocking item is open.
 - A gig drafted from the SOP names the timing and the quality bar, and does not repeat a KPI target.
 - The "PDF" export with "KPIs" ticked shows the box; unticked, it does not.
-- A box with an SSN typed in is refused with the sensitive data notice.
+- A box with an SSN typed in: "Write it with Dela AI" is refused with the sensitive data notice, and a save takes the number out (the same as every other field of a document). The notice shows at the top of the boxes.
 
 Log in as the owner (stacey@lawfecta.com), admin area:
 - Switches shows sop_one_document; Settings shows the new numbers with status open.
@@ -243,4 +243,18 @@ Kept as built, with the reason:
 - "Scope" starts shared. The freelancer's Word file already carried it before this step, so nothing new is shown.
 - At most 8 quality checks and 3 KPIs from "Write it with Dela AI": these shape Dela AI's answer and are not business numbers. The member can add more by hand up to the settings limit.
 - Not tested with a member's own AI key: the box uses the same route to Dela AI as "Improve this section", which has that test.
-For the release notes: going back to an older version after members used the new page is safe for data, but the older page does not know the ticks or an SOP's chart, and a save from it drops both for that SOP.
+For the release notes (corrected after the second review, issue 122): going back to a version from before step 134 loses nothing that is stored, but the older code does not know the "Share with the freelancer" ticks or an SOP's chart. From that moment a hired freelancer is shown "Timing", "Quality check" and "Scope" again even where the firm unticked them (as before step 134), and a save from the older page drops the ticks and the chart for that SOP. So once the switch is open to everyone, going back past step 134 needs Stacey's explicit OK; while only the Lawfecta Team and the test accounts have it, no member's choice is at stake.
+
+## Second independent review, on the commit to release (GitHub issue 122, 2026-12-17)
+Fixed, each with a test in supabase/functions/api/sop_one_test.ts or tests/pw/sop-one-test.js:
+- The ticks and an SOP's chart are kept through every save on the server (a Dela AI edit, a restore, a fix), not only a save from the page.
+- An SOP saved from the new page is judged by the new page's rules for every reader. Turning the switch off, or a colleague without the page, no longer blocks its export or its gig for a missing "Scope", "Quality check" or "Related links".
+- A gig draft that Dela AI wrote and that repeats a private box is not charged, and the attorney gets a message saying why the gig starts from the SOP's own words.
+- A price of 0 for "Write it with Dela AI" shows as "Uses no Dela AI actions." A gig draft follows a price of 0 as well.
+- The sensitive data notice shows at the top of the boxes.
+- When the attorney fills a box while Dela AI is writing, the message says how many actions the draft used.
+- An unticked "Scope" is proven to stay out of a gig's public words (it was never copied there; the test now holds it).
+Kept, with the reason:
+- The check for repeated private words finds the same words, not a rewording. The help article now says so and tells the attorney to read the gig before posting.
+- 8 quality checks and 3 KPIs from Dela AI stay in code, marked as a deliberate exception: they shape an answer and are not business numbers.
+- Not added: a test of "Change the chart with Dela AI" on an SOP and a test with a member's own AI key on the box route. Both routes are the ones Workflows and "Improve this section" already use and test.

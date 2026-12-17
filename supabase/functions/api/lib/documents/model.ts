@@ -1637,7 +1637,9 @@ export function carryPeople(before: DocBody, after: DocBody): DocBody {
   if (!after.owner_person && before.owner_person && before.owner_role === after.owner_role) after.owner_person = before.owner_person;
   if (!after.quality_reviewer_person && before.quality_reviewer_person && before.quality_reviewer_role === after.quality_reviewer_role) after.quality_reviewer_person = before.quality_reviewer_person;
   // Step 126: nor does it see the swimlane chart (withoutMirrors), so a Workflow keeps the chart it had
-  if (after.type === "workflow" && before.type === "workflow" && !("swimlane" in after) && "swimlane" in before) after.swimlane = before.swimlane;
+  if (after.type === before.type && (after.type === "workflow" || after.type === "sop") && !("swimlane" in after) && "swimlane" in before) after.swimlane = before.swimlane;
+  // Fix (AI review 122): nor the firm's "Share with the freelancer" ticks on an SOP
+  if (after.type === "sop" && before.type === "sop" && !after.box_share && before.box_share) after.box_share = { ...before.box_share };
   return after;
 }
 export const triggersText = (b: DocBody) => oldTrigger(b);

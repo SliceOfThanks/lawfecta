@@ -12762,6 +12762,7 @@
           go.disabled = true; go.textContent = "Dela AI is writing the public version...";
           var dg0 = gigs.dg && gigs.dg.doc === pick.value ? gigs.dg : null;
           api.post("/gigs/draft", { steps: dg0 && dg0.nos ? dg0.nos : undefined, suggest_milestones: dg0 ? true : undefined, playbook_id: pick.value, request_id: req, notes: notes.value, budget_min: bmin.value, budget_max: bmax.value, linked_agreement: gigs.linkTo ? gigs.linkTo.id : undefined, kind: kMon.checked ? "monthly" : "one_off" }).then(gigOk).then(function (x) {
+            if (x.ai_note) D.toast(app, x.ai_note);
             gigs.newFrom = null; gigs.linkTo = null; gigs.dg = null; gigLink(x.id, "projects");
           }).catch(function (x) { go.disabled = false; go.textContent = "Draft the gig with Dela AI"; gigFail(x); });
         }, function () { tab = "library"; lib.pb = null; draw(); setTimeout(function () { openPlaybook(chosen.id, "read"); }, 50); });
@@ -13021,6 +13022,7 @@
             if (!x || !x.ok) throw x || {};
             gigs.newFrom = null; gigs.linkTo = null; gigs.wiz = null; gigs.wizKept = null; gigs.wstep = 2; gigs.wtop = true; gigs.wnew = x.source === "ai" ? "ai" : "doc"; gigs.dg = null;
             if (x.notice) D.toast(app, x.notice);
+            if (x.ai_note) D.toast(app, x.ai_note);
             // Step 75c: a draft started from the Ask DELA workspace opens on its page there
             if (dwRoute()) { gigs.fromDw = false; var nw = gigs.wnew; gigs.wnew = null; dwOpen("gig", { gig: x.id, gigNew: nw, hand: null }); return; }
             gigs.fromDw = false;
@@ -23738,6 +23740,8 @@
     var wrap = h("div", { class: "so-boxes" + (ro ? " ro" : ""), id: "so-boxes" });
     var keys = SO_BOXES.filter(function (b) { return b[0] === "checklist" ? ckOn() && (lib.view === "read" || lib.view === "approved") : edit || soFilled(d, b[0]); });
     if (edit) wrap.appendChild(h("p", { class: "small muted so-lead", id: "so-lead", text: "Extra parts of this SOP. Open a box to read it or fill it in. All are optional. Dela AI and exports use a filled box whether it is open or closed." }));
+    // Fix (AI review 122): the sensitive data notice sits where people type, here too
+    if (edit) wrap.appendChild(h("p", { class: "small muted so-sens", id: "so-sens", role: "note", text: "A link to your firm's own storage is fine. Never enter sensitive data: " + SENSITIVE_KINDS + "." }));
     keys.forEach(function (b) {
       var k = b[0], body = h("div", { class: "so-body" }, soBoxBody(d, ro, k));
       var box = h("details", { class: "so-box" + (soFilled(d, k) ? " filled" : ""), "data-box": k, id: "so-box-" + k, open: open[k] ? true : null },
@@ -23745,14 +23749,14 @@
       box.addEventListener("toggle", function () { soOpenKeep(pid, k, box.open); });
       // "Write it with Dela AI": only in a box that is still empty
       if (edit && SO_WRITE[k] && (me.switches || {}).ai_generation !== false) {
-        var cost = lib.pb.sop_one && lib.pb.sop_one.write_credits, say = h("span", { class: "small muted", text: cost ? "Uses " + cost + " Dela AI action" + (cost === 1 ? "" : "s") + " (none on your own AI key)." : "Uses Dela AI actions (none on your own AI key)." });
+        var cost = lib.pb.sop_one && lib.pb.sop_one.write_credits, say = h("span", { class: "small muted", text: cost === 0 ? "Uses no Dela AI actions." : cost ? "Uses " + cost + " Dela AI action" + (cost === 1 ? "" : "s") + " (none on your own AI key)." : "Uses Dela AI actions (none on your own AI key)." });
         var wb = h("button", { class: "ghost small so-write-b", type: "button", id: "so-write-" + k, "aria-label": "Write " + b[1] + " with Dela AI" }, D.aiLabel ? "✦ Write it with Dela AI" : "Write it with Dela AI");
         wb.addEventListener("click", function () {
           wb.disabled = true; wb.textContent = "Dela AI is reading the SOP...";
           api.post("/documents/box-write", { id: pid, box: k, doc: d, request_id: newId() }).then(function (x) {
             if (!x || !x.ok) throw x || {};
             // Fix (AI review 118): what the attorney typed in the box while Dela AI worked is never replaced
-            if (soFilled(d, k)) { wb.disabled = false; wb.textContent = "✦ Write it with Dela AI"; soRefresh(k); D.toast(app, "You filled \"" + b[1] + "\" while Dela AI was working, so your words were kept and Dela AI's draft was not added."); return; }
+            if (soFilled(d, k)) { wb.disabled = false; wb.textContent = "✦ Write it with Dela AI"; soRefresh(k); D.toast(app, "You filled \"" + b[1] + "\" while Dela AI was working, so your words were kept and Dela AI's draft was not added." + (x.credits > 0 ? " The draft used " + x.credits + " Dela AI action" + (x.credits === 1 ? "" : "s") + "." : "")); return; }
             d[k] = x.value; soOpenKeep(pid, k, true); dpChanged();
             D.toast(app, "Dela AI wrote \"" + b[1] + "\". Read it and change what is not right.");
           }).catch(function (x) { wb.disabled = false; wb.textContent = "✦ Write it with Dela AI"; if (x && SO_ERR[x.reason]) D.toast(app, SO_ERR[x.reason], true); else pbFail(x); });
