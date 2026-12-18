@@ -205,7 +205,7 @@ RELEASED 2026-12-14 to everyone (combined commit 23ec8a53 with step 125, release
 ## Newest (2026-12-11): step 112, promotions on the Profile and a Promotions tab, RELEASED (dccc4b5, api 221, migrations 0290 and 0291; switch fl_promotions on Access list)
 Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies get "Your promotions" on the Profile and a Promotions tab on their profile page. Waiting on Stacey: the check file docs/tests/step-112-promotions-chatgpt-prompt.md, then fl_promotions to Everyone. Needs real use: PILOT_CHECKS 112p-1 to 112p-3.
 
-## Newest (2026-12-17): step 134, one process document, the SOP. RELEASE 1 BUILT ON THE BRANCH, not on the site
+## Newest (2026-12-17): step 134, one process document, the SOP. RELEASE 1 ON THE SITE for the Lawfecta Team (release record 48); waiting on Stacey's check (docs/tests/step-134-sop-page-chatgpt-prompt.md), then her word to open it to everyone
 - Built and tested on claude/beautiful-wright-ewjag3 on top of the live version 5937555b (docs/briefs/step-134-sop-one-document.md, STATUS.md). Switch sop_one_document, off.
 - Needs testing before the site: GitHub Tests on the branch; the AI review (base 5937555b).
 - Order: the chat "DEBUG - Old playbook layout compatibility" releases first; merge its released commit here; tell it once; then record, deploy, switch to "staff", check file to Stacey.

@@ -58,6 +58,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "66": ROOT / "supabase" / "migrations" / "0523_help_profile_menu.sql",
          # Wave 56: the freelancer Services & skills section in order, main category, specialties, tasks (step 128)
          "56": ROOT / "supabase" / "migrations" / "0481_help_services_skills.sql",
+         # Wave 76 adds no article: step 134 opened to everyone. The SOP page article names the "Linked checklist" box
+         # and both advice headings of the "Review" tab; the swimlane chart article says an SOP has the chart too
+         "76": ROOT / "supabase" / "migrations" / "0652_help_sop_page_open.sql",
          # Wave 70 adds no article: services, articles, promotions and reviews are tabs of the freelancer Profile page,
          # and "Profile documents" is in its section menu (step 129)
          "70": ROOT / "supabase" / "migrations" / "0545_help_profile_tabs.sql",

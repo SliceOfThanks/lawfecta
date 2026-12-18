@@ -3,7 +3,7 @@ slug: independent-review
 title: Check whether someone new could follow a document
 audience: attorney
 wave: 23
-revised: 27, 30, 32
+revised: 27, 30, 32, 76
 kind: article
 switch: independent_review
 screen: library
@@ -11,7 +11,7 @@ sort: 24
 summary: The card "Can someone new follow this?" runs an independent review. A reviewer that knows nothing about your firm reads the document's own words and lists what a new person could not do from the page.
 ---
 ## What this guide covers
-How to run the independent review on a document, read what it found on the tab "AI review", fix a gap with Ask Dela AI, and set aside a finding that does not apply to your firm.
+How to run the independent review on a document, read what it found on the tab "Review", fix a gap with Ask Dela AI, and set aside a finding that does not apply to your firm.
 
 ## What it is
 Dela AI has two readers with two jobs. **Ask Dela AI** knows your firm and helps you write. The **independent review** knows nothing about your firm. It is given only this document's own text as last saved, the names of its sections, and who you say it is written for. It is never given your firm profile, your firm's tools, Dela AI's chats, other documents, comments or earlier reviews. It reads the page as a qualified person on their first day would, and reports what they could not do from the page alone. It changes nothing in your document.
@@ -23,7 +23,7 @@ Dela AI has two readers with two jobs. **Ask Dela AI** knows your firm and helps
 
 ## How to use it
 1. Open your **Library** (https://www.lawfecta.co/dela?tab=library) and open a document.
-2. Find the card **Can someone new follow this?**. With the outline and Ask Dela AI beside the document, it is at the top of **Ask Dela AI**, at the right of the document, and the review itself is on the tab **AI review** under it. The tab has four parts: **Result**, **What to fix**, **How Dela AI reviews this document** and **About this review**. Otherwise the card is in the column at the right of the document, with the badge "Independent review", and holds the same four parts.
+2. Find the card **Can someone new follow this?**. With the outline and Ask Dela AI beside the document, it is at the top of **Ask Dela AI**, at the right of the document, and the review itself is on the tab **Review** under it, under "Dela AI suggests". It has four parts: **Result**, **What to fix**, **How Dela AI reviews this document** and **About this review**. Otherwise the card is in the column at the right of the document, with the badge "Independent review", and holds the same four parts.
 3. Click **About this review**, at the bottom of the tab, to open it. It says how much of the document is sent, what is left out, such as pictures, and what the reviewer is never given.
 4. Click **How Dela AI reviews this document**, just above **About this review**, to open it. In the box **Who will follow this document?**, pick who will follow this document, for example "Paralegal". Leave it on "Not stated" if it is for anyone qualified. The switch **Review after every save** in the same part reviews the document each time it is saved.
 5. Click **Run review**, under **Result** or in the card at the top of Ask Dela AI. If you have changes that are not saved, the button under **Result** reads **Save and review** and saves first. With **Review after every save** on, the review also runs by itself when you open a document that has no current review, and each time you save.
@@ -41,7 +41,7 @@ A document a qualified stranger can follow from the page alone, checked by a rea
 - Run it before you send a document for review and again before you delegate the work.
 - Open **How each area did** at the bottom of **What to fix** to see the eight areas the reviewer checks: outcome and scope, start and what must be in place, roles and authority, steps and order, exceptions and escalation, timing, quality and completion, and resources.
 - Use the question under each finding as the first line of your fix: answer it in the document.
-- The number on the tab **AI review** counts the things to fix that are still open, the same number as beside **What to fix**.
+- The number on the tab **Review** counts what there is to look at in the tab.
 - Without the outline and Ask Dela AI beside the document, the number is in a box headed "Independent AI assessment" on the card, and **How the score is worked out** under it shows the rule.
 
 ## Rules and common mistakes

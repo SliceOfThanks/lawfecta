@@ -47,6 +47,38 @@ Things to know:
 
 Help Center: "Pass the LinkedIn check with Connect LinkedIn" (https://www.lawfecta.co/dela?tab=help&article=connect-linkedin)
 
+## 2026-12-18 · Version step 134 · A simpler SOP page, one "Review" tab, and the swimlane chart
+For: attorneys (and agency owners who keep a Library)
+Where: Live (lawfecta.com), on Lawfecta (www.lawfecta.co)
+
+Summary: The page of an SOP (a standard operating procedure) is shorter and easier to hand off. It keeps the seven sections a person needs to do the work, and moves everything else into small boxes that open with one click. Every Workflow and every SOP now has a swimlane chart that Dela AI can draw for you, and the tabs "AI review" and "Checklist" are one tab named "Review".
+
+What is new:
+- Seven sections on the SOP page. An SOP's page now shows "Purpose", "Trigger", "Roles", "Before you start", "Steps", "Decision points and escalation" and "Done when", with the section "Swimlane chart" between "Steps" and "Decision points and escalation". A new team member or a freelancer reads these and can start. Nothing was removed from your SOPs: the other parts moved into boxes. Open any SOP from the Library: https://www.lawfecta.co/dela?tab=library
+- A "Details" tab with boxes. In "Ask Dela AI", at the right of an SOP, the new tab "Details" (the third tab) lists the boxes "Linked checklist", "Timing", "Quality check", "KPIs", "Scope", "Related documents" and "Change log". Each box is one line until you click it. Every box is optional, and an empty box is never a fault of the SOP. A filled box is still used when it is folded: Dela AI reads it when it drafts a gig and its milestones, and an export includes it.
+- The Outline shows both. At the left of the SOP, "Outline" lists the sections under "On the page" and the boxes under "More details". A full dot beside a box means it holds something. Click a box's name there to open it.
+- "✦ Write it with Dela AI". In an empty "Scope", "Quality check" or "KPIs" box, this button at the bottom of the box has Dela AI read your SOP and write a first draft of the box. It uses 1 Dela AI action each time, or none on your own AI key. Read what it wrote and change what is not right. An SOP holds at most 5 KPIs.
+- You choose what a freelancer sees. At the bottom of the boxes "Timing", "Quality check", "KPIs" and "Scope" is the tick "Share with the freelancer". It starts ticked for "Timing", "Quality check" and "Scope", and not ticked for "KPIs". The line under the tick says who sees the box. A box that is not shared is left out of the freelancer's copy of the SOP. Dela AI may still read it to shape a gig and its milestones.
+- Phases in the steps. In "Steps", click the three dots at the right of a step, then "Start a phase here", to put a phase name above that step, for example "Draft" or "File and serve". Phases are optional.
+- One "Review" tab on every document. The tabs "AI review" and "Checklist" in "Ask Dela AI" are now one tab, "Review" (the second tab). At the top is "Must fix before approval", with the things that stop approval. Under it are "Suggestions (optional)" and "Dela AI suggests", which are advice, the buttons "Send for review" and "Approve this document" under "Next step", and "Changes waiting for your OK" when Dela AI has proposed a change. This is the same on Policies, Workflows, SOPs and Checklists.
+- The swimlane chart. Every Workflow and every SOP has a section "Swimlane chart". A swimlane chart is a map of the work: each lane (a row) is a role, each column is a stage or a phase, each box is a piece of work, and arrows show what happens next. Click "✦ Draw it with Dela AI" to have Dela AI draw it (2 Dela AI actions, or none on your own AI key). Or draw it at no cost from what you already wrote: "Use my steps" on an SOP, "Use my stages" on a Workflow.
+- Change the chart by hand or by chat. Drag a box to another lane or stage, add a lane, a stage, a box or a decision with the buttons above the chart, connect boxes with "→ Connect", and mark the attorney's decisions with "⚖ Attorney decides". Or type what to change in the box "Change the chart with Dela AI" under the chart (1 Dela AI action each change, or none on your own AI key). "↶ Undo" and "↷ Redo" take back or bring back your changes. "⛶ Full screen" gives a wide chart the whole window.
+- The chart goes with the document. It saves with the document, shows to everyone who can read it, and is in your exports. "⤓ Download picture" saves it as a PNG picture. On an SOP, when you change the steps after the chart was drawn from them, a line says "Your steps changed since this chart was drawn." and "Update from my steps" draws it again.
+- Choose what an export includes. At the bottom of the "Details" tab, "What an export includes" lets you untick any box you want left out of your exports.
+- A long SOP gets a suggestion. An SOP with more than 15 steps gets a suggestion in the "Review" tab to split it. It is advice only and never stops approval.
+
+Things to know:
+- Nothing in your SOPs was deleted or changed. The parts that left the page are in the boxes under "Details".
+- Workflows, Policies and Checklists keep their own pages. They get the "Review" tab, and Workflows get the swimlane chart. Only an SOP has the "Details" tab.
+- KPIs are not shared with a freelancer unless you tick "Share with the freelancer" on the "KPIs" box.
+- When Dela AI drafts a gig and its wording repeats a box that is not shared, that wording is not used, a message says so, and no Dela AI action is used. This check catches the same words, not a rewording, so read the gig before you post it.
+- For an SOP approved before this change, the freelancer's copy follows the ticks from the next time the SOP is saved and approved.
+- Never enter sensitive data in a box or in the chart's chat: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Link to your firm's own storage instead.
+- A chart holds at most 12 lanes, 20 stages, 80 boxes and 120 arrows, and a box holds at most 120 characters.
+- Only people who can edit a document can change its chart or its boxes.
+
+Help Center: "How an SOP page is laid out" and "Draw and change a swimlane chart", both in the Help Center inside Dela AI: https://www.lawfecta.co/dela?tab=help
+
 ## 2026-12-17 · Version step 135 · A draft made from the link search box opens in the new document screen
 For: attorneys (and agency owners who keep a Library)
 Where: Live (www.lawfecta.co), for everyone.
