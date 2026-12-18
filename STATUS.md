@@ -14,7 +14,14 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Change log entry given to Stacey. No hand-off document (Stacey: "hand-off document not needed"); the file stays in docs/handoff unsent.
 - Any chat that releases next must build on 9d995be.
 
-## Step 134 release 2, 2026-12-18: SOP and Policy only (built, not on the site)
+## Step 134 release 2 on the site for the Lawfecta Team, 2026-12-18 (release record 52)
+- Live code 9c11b18e, api 256, migrations 0653 and 0654, switch sop_two_types at "staff" (the Lawfecta Team and listed test accounts; the owner and the test attorney have it).
+- The releases crossed with step 140 fix 1 (3a264a3, record 51, one minute earlier): its LinkedIn card fix in app/dela-app.js is not served until the merged commit 36e34e9 is released, after GitHub Tests pass on it.
+- Independent review: GitHub issue 124, fixes in 9c11b18e. Before the switch opens to everyone: a browser test for "Delegate" starting from KPIs, and a test for the automatic typing of older-format playbooks.
+- Test documents in the test attorney's Library (member 2396): "TEST 134 Handling a fee dispute" (2ae317a5-a522-4e84-a40a-721edbfae92b, older Playbook type) and "TEST 134 Client intake" (ec561b85-6f58-4aa7-997d-9e87a10e9915, Workflow). The owner's own attorney Library is at its plan limit (3 of 3), so the check uses the test attorney.
+- Check file: docs/tests/step-134-release-2-chatgpt-prompt.md, sent to Stacey. Waiting for her report.
+
+## Step 134 release 2, as built (2026-12-18)
 - Built on the branch claude/beautiful-wright-ewjag3, not released. Switch sop_two_types (migration 0653, off). Help article sop-or-policy (migration 0654).
 - No automatic conversion (Stacey 2026-12-18). A Workflow or an older Playbook-type document stays and shows a notice with "Change to an SOP" (done in code, no Dela AI actions).
 - New documents and the chat offer SOP or Policy only. Judgment guidance is an SOP: "Never without the Attorney" on the page, boxes "Scripts and templates" and "Examples". The chat card says the type and the button reads "Generate SOP now" or "Generate policy now". "Delegate" starts from the KPIs box.
