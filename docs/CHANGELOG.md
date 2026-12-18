@@ -23,6 +23,30 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-18 · Version step 140 · Connect LinkedIn: pass the LinkedIn check by signing in to LinkedIn
+For: freelancers (and agency owners, for their own freelancer profile)
+Where: Live (www.lawfecta.co), for everyone.
+
+Summary: Freelancers can now pass the LinkedIn check in about a minute. A new button, "Connect LinkedIn", opens LinkedIn's own sign-in page. When the name on LinkedIn matches the name on the Dela AI profile, the check passes at once and the profile shows "Verified". Before this, every LinkedIn check waited for the Lawfecta Team to look at it by hand.
+
+What is new:
+- A "Connect LinkedIn" button in the "LinkedIn check" card on the Profile page (https://www.lawfecta.co/dela?tab=profile, Freelancer workspace, the tab "Matching & verification"). How to use it: type your LinkedIn address in the box "LinkedIn profile address" (it looks like linkedin.com/in/your-name), save any other changes to your profile first, then click "Connect LinkedIn". LinkedIn's own sign-in page opens. Sign in there and allow Dela AI to see your name and photo. You come back to your Profile page, and the card says "Your LinkedIn check has passed." and shows "Verified". Why it helps: you are verified the same day, attorneys can find you in Talent sooner, and you share no ID documents.
+- The check passes at once when two things are true: the first and last name on LinkedIn are the same as on your Dela AI profile (a short form such as Joe for Joseph is fine), and the LinkedIn address you typed shows your last name.
+- When the names do not match, nothing is refused. The check goes to the Lawfecta Team, who look at it by hand, usually within 2 business days, and you get a notice when it is done. The same happens when the address you typed does not show your last name, when another member already uses that address, or when that LinkedIn account was already used for another Dela AI member. The card tells you which one it was.
+- The by-hand route stays. "Ask for the check" (or "Send for a new check" when you already have a check) sends your address to the Lawfecta Team as before, for anyone who cannot or does not want to sign in to LinkedIn.
+- The card on Home that reminds you about the LinkedIn check now opens the "LinkedIn check" card on the Profile page, and the status banner at the top of the Profile page says "Sign in to LinkedIn to pass your LinkedIn check right away."
+
+Things to know:
+- LinkedIn shares your name and profile photo with Dela AI. Dela AI keeps only your name. Dela AI never sees your LinkedIn password, never posts anything, and keeps no access to your account.
+- Members who are already verified do not need to do anything. A verified check stays verified unless a new sign-in passes.
+- One LinkedIn account passes the check for one Dela AI member.
+- You have 15 minutes to finish a sign-in and 5 tries a day.
+- If you press Cancel on LinkedIn, nothing changes and you can try again.
+- Dela AI never asks for ID documents or a passport.
+- This is for freelancers. Attorneys are verified by their bar license, as before.
+
+Help Center: "Pass the LinkedIn check with Connect LinkedIn" (https://www.lawfecta.co/dela?tab=help&article=connect-linkedin)
+
 ## 2026-12-18 · Version step 134 · A simpler SOP page, one "Review" tab, and the swimlane chart
 For: attorneys (and agency owners who keep a Library)
 Where: Live (lawfecta.com), on Lawfecta (www.lawfecta.co)

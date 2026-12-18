@@ -177,6 +177,33 @@ const cardText = (page) => card(page).innerText();
     await p.screenshot({ path: path.join(SHOTS, "linkedin-connect-menu.png"), fullPage: true });
     await s.ctx.close();
 
+    // Fix (Stacey's check of step 140, 2026-12-18): with the menu, cancelling on LinkedIn came back to the card with no
+    // message. The page drew the card again while the answer was on its way, and the answer went to the old card.
+    await sql(`insert into people (bd_member_id, display_name, email) values (2616, 'Gia Cancel', 'gia140@login.invalid') on conflict do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = 2616), 'freelancer', 'fl_free', 'staff_grant');
+      insert into access_list (bd_member_id, channel) values (2616, 'access') on conflict do nothing;
+      select dela_profile_save((select id from people where bd_member_id = 2616), '{"side":"freelancer","body":{"first_name":"Gia","last_name":"Cancel","headline":"Intake help"},"missing":[],"version":0}'::jsonb); select 1`);
+    s = await open(browser, 2616); p = s.page;
+    linkedin[2616] = { error: "user_cancelled_login" };
+    // LinkedIn's answer is slow here, so the page has drawn the card again before it arrives, as on the site.
+    // Saving the availability is one of the things that draws the Profile page again.
+    await p.route("**/linkedin/connect/finish", async (r) => { await new Promise((x) => setTimeout(x, 3000)); await r.continue(); });
+    await p.goto(`${BASE}/page/DELA-App?uid=2616&plan=&tab=profile`);
+    await text(p);
+    await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; const b = r.querySelector("#pfb-go"); if (b) b.click(); });
+    await waitFor(p, "Sign in to LinkedIn to pass this check right away");
+    await card(p).getByLabel("LinkedIn profile address", { exact: true }).fill("linkedin.com/in/gia-cancel");
+    await card(p).getByRole("button", { name: "Connect LinkedIn", exact: true }).click();
+    await waitFor(p, "Checking with LinkedIn...", 20000);
+    await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; [].filter.call(r.querySelectorAll("button"), (x) => x.textContent.trim() === "Some hours only")[0].click(); });
+    await waitFor(p, "The LinkedIn sign-in was cancelled. Nothing changed. Press \"Connect LinkedIn\" to try again.", 20000);
+    ok((await cardText(p)).includes("The LinkedIn sign-in was cancelled."), "with the Profile sections menu, cancelling on LinkedIn shows its message in the card");
+    // The message stays when the page draws the card again
+    await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; r.querySelector("#li-msg").setAttribute("data-old", "1"); [].filter.call(r.querySelectorAll("button"), (x) => x.textContent.trim() === "Available for new work")[0].click(); });
+    await p.waitForFunction(() => { const m = document.querySelector(".dela-host").shadowRoot.querySelector("#li-msg"); return m && !m.getAttribute("data-old"); }, null, { timeout: 15000 });
+    ok((await cardText(p)).includes("The LinkedIn sign-in was cancelled."), "the message is still there after the page draws the card again");
+    await s.ctx.close();
+
     // ---------- 6. The address typed is not the member's own: the name matches, the Team looks ----------
     await sql(`insert into people (bd_member_id, display_name, email) values (2615, 'Faye Honest', 'faye140@login.invalid') on conflict do nothing;
       select dela_ensure_side((select id from people where bd_member_id = 2615), 'freelancer', 'fl_free', 'staff_grant');
