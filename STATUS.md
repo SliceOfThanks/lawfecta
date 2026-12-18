@@ -7,6 +7,26 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 134 release 1 open to everyone, 2026-12-18 (release record 50)
+- Live code 9d995beac4fae63a994b73435a450608ec63cc40 (contains step 140, ed4703b). Migration 0652 applied. Api stays 255.
+- Switches sop_one_document and swimlane_editor are "everyone" (Stacey 2026-12-18: "Open both to everyone").
+- Read back from the database and the health link: both switches "everyone", health ok on the new code, the SOP page guide holds "Linked checklist". Not looked at in a member's browser yet.
+- Change log entry given to Stacey. No hand-off document (Stacey: "hand-off document not needed"); the file stays in docs/handoff unsent.
+- Any chat that releases next must build on 9d995be.
+
+## Step 134 release 2 on the site for the Lawfecta Team, 2026-12-18 (release record 52)
+- Live code 9c11b18e, api 256, migrations 0653 and 0654, switch sop_two_types at "staff" (the Lawfecta Team and listed test accounts; the owner and the test attorney have it).
+- The releases crossed with step 140 fix 1 (3a264a3, record 51, one minute earlier): its LinkedIn card fix in app/dela-app.js is not served until the merged commit 36e34e9 is released, after GitHub Tests pass on it.
+- Independent review: GitHub issue 124, fixes in 9c11b18e. Before the switch opens to everyone: a browser test for "Delegate" starting from KPIs, and a test for the automatic typing of older-format playbooks.
+- Test documents in the test attorney's Library (member 2396): "TEST 134 Handling a fee dispute" (2ae317a5-a522-4e84-a40a-721edbfae92b, older Playbook type) and "TEST 134 Client intake" (ec561b85-6f58-4aa7-997d-9e87a10e9915, Workflow). The owner's own attorney Library is at its plan limit (3 of 3), so the check uses the test attorney.
+- Check file: docs/tests/step-134-release-2-chatgpt-prompt.md, sent to Stacey. Waiting for her report.
+
+## Step 134 release 2, as built (2026-12-18)
+- Built on the branch claude/beautiful-wright-ewjag3, not released. Switch sop_two_types (migration 0653, off). Help article sop-or-policy (migration 0654).
+- No automatic conversion (Stacey 2026-12-18). A Workflow or an older Playbook-type document stays and shows a notice with "Change to an SOP" (done in code, no Dela AI actions).
+- New documents and the chat offer SOP or Policy only. Judgment guidance is an SOP: "Never without the Attorney" on the page, boxes "Scripts and templates" and "Examples". The chat card says the type and the button reads "Generate SOP now" or "Generate policy now". "Delegate" starts from the KPIs box.
+- Tests: supabase/functions/api/sop_two_test.ts, tests/pw/sop-two-test.js.
+- Next: GitHub Tests, AI review, release to the Lawfecta Team, check file for Stacey.
 ## Step 140, 2026-12-18: Connect LinkedIn, RELEASED AND OPEN TO EVERYONE (migrations 0700_linkedin_connect and 0701_help_connect_linkedin, api version 255), branch claude/eloquent-meitner-5t5w4c
 - FIX 1, 2026-12-18: THE SITE NOW RUNS 3a264a35b6ed621940433580888d5c7a97c24743 (includes the live code 9d995be of step 134). Release record 51, api still 255 (not redeployed), migration 0702. GitHub Tests run 50221446214. Stacey's check of step 140 passed 8 of 9: after Cancel on LinkedIn the card showed no message (the answer went to a card the page had drawn again). Fixed in app/dela-app.js (the message is kept in prof.liKeep and shown by the card on the screen), browser test in tests/pw/linkedin-connect-test.js. Change log entry "step 140 fix 1". No hand-off (Stacey: not needed). SOP docs/sops/SOP-verify-a-freelancer-by-hand.docx. NOT YET ON THE SITE: migration 0703_fix_help_linkedin_check (0702 changed nothing on the site because the article "The LinkedIn check" was at version 2 there); it waits for GitHub Tests, then one more small release. Still unproven: a real LinkedIn sign-in to the end (pilot check 140-1). Note for later: the two LinkedIn articles say "the tab Matching & verification", right for members today; when profile_menu opens to everyone they need "Profile sections", "LinkedIn check".
 - THE SITE NOW RUNS ed4703be85b8b61704bc7528ef780a1af0b9c794 (steps 134 and 135 included). Release record 49. GitHub Tests run 50200914044 passed on that commit. Stacey 2026-12-18: "Release Connect LinkedIn". How it was released: both migrations applied through the Supabase connector from the files jsDelivr serves for the commit, each checked against the tested copy by sha256; dela_code_pull, dela_code_release, dela_code_seal; api deployed as version 255 with its imports pinned to the commit; health check answered on the new code. The switch linkedin_connect is off: members see no change. Next: Stacey's word to put the switch on "Access list", then the check file and her own real LinkedIn sign-in (pilot check 140-1), then "Everyone" on her word, with the change log entry and the hand-off document at that point.

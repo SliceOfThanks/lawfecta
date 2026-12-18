@@ -63,6 +63,34 @@ Things to know:
 
 Help Center: "Pass the LinkedIn check with Connect LinkedIn" (https://www.lawfecta.co/dela?tab=help&article=connect-linkedin)
 
+## 2026-12-18 · Version step 134 release 2 · SOP or Policy: two types to write, "Never without the Attorney", and one click to change an older Workflow or Playbook
+For: attorneys (and agency owners who keep a Library)
+Where: Live (lawfecta.com), on Lawfecta (www.lawfecta.co)
+
+Summary: Dela AI now writes your firm's work as one of two types of document. An SOP is any work that is done, in steps or with decisions. A Policy is a rule with no steps. Workflow and Playbook are older types: a document that has one still opens and works, and one click changes it to an SOP at no cost. Every SOP now has a place for what only the attorney may decide, "Never without the Attorney".
+
+What is new:
+- Two types to write. When you start a new document or build one in a chat with Dela AI, you choose "SOP" or "Policy". A task done step by step is an SOP. Work that passes between several people is an SOP whose steps are grouped into phases. Guidance for a situation that needs judgment is an SOP too. A Checklist is still the third thing you can make, and it links to an SOP. Start from the Library with "New playbook": https://www.lawfecta.co/dela?tab=library
+- Older Workflows and Playbook-type documents keep working. Nothing was changed for you. A document with an older type still opens and can still be edited. A notice at the top of its page says it is an older document type and offers the button "Change to an SOP".
+- "Change to an SOP" in one click. It moves each part to its place in an SOP, saves the result as a new version, rewords nothing and uses no Dela AI actions. The version from before stays under "More options", "Versions". For an older Playbook-type document: "Situations covered" becomes "Trigger", "Guiding principles" becomes "Purpose", "Preferred approach" becomes "Steps", "Acceptable fallbacks" and "Escalation" go under "Decision points and escalation", "Hard limits" becomes "Never without the Attorney", and "Scripts and templates" and "Examples" become boxes under "Details". For a Workflow: "Starts when" becomes "Trigger", "Finished when" becomes "Done when", each stage becomes a step that starts a phase with the stage's name, and target times go to the "Timing" box. The KPIs, the chart, the handoffs and the linked documents stay. Where an SOP part already held words, the older part is added after them.
+- "Never without the Attorney". Every SOP has this heading under "Decision points and escalation". Add one line for each thing nobody does or agrees to without the attorney, for example a write-off above an amount. A freelancer you hire always sees this list. When Dela AI drafts a gig from the SOP, it is told never to hand one of those decisions to the freelancer.
+- Two new boxes under "Details". In "Ask Dela AI" at the right of an SOP, the "Details" tab has the new boxes "Scripts and templates" (sample language, emails or clauses) and "Examples" (short made-up scenarios). Each has the tick "Share with the freelancer".
+- Dela AI says the type before it writes. In a chat, the card "Your playbook so far" says "Dela AI will write this as an SOP" or "as a Policy", with a link to switch: "Write a policy instead" or "Write an SOP instead". The button is named for what it makes: "Generate SOP now" or "Generate policy now". Open the chat from "Ask Dela AI" in the menu: https://www.lawfecta.co/dela?tab=delegate
+- "Delegate" starts from what you already wrote. In the "Delegate" tab of an SOP, when you have saved nothing there yet, the quality checklist starts from the SOP's "KPIs" box and "What done means" starts from "Done when". Change anything before you save.
+- An SOP that is mostly judgment may be short. The check "Steps (at least 3)" passes when the SOP has at least one step and three or more lines between its decision points and "Never without the Attorney".
+
+Things to know:
+- Nothing converts by itself. A Workflow or an older Playbook-type document stays as it is until you click "Change to an SOP".
+- A document cannot be changed into a Workflow or a Playbook any more. The "Type" list (under "More options", "Details") offers "SOP" and "Policy", and the type a document already has.
+- An older Playbook-type document could never become a gig. An SOP can. After "Change to an SOP", "Never without the Attorney" is shown to a freelancer you hire, and the boxes "Scripts and templates" and "Examples" start not shared. Tick "Share with the freelancer" in each box to share them.
+- A gig can be read before anyone is hired. Dela AI is told never to copy a "Never without the Attorney" line into a gig, and a gig draft that repeats one word for word is not used. Read the gig before you post it.
+- "Change to an SOP" moves your words and does not rewrite them. Read the steps afterwards: each line of "Preferred approach" became one step, assigned to the document's owner until you say who does it.
+- A Workflow you leave as it is keeps its own page, with stages and its chart.
+- When you ask the chat for a checklist, Dela AI writes the SOP first. Add its checklist from the SOP's page: the "Details" tab, the "Linked checklist" box.
+- Never enter sensitive data in a script or an example: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Use made-up names such as [Client Name].
+
+Help Center: "SOP or Policy: the two types you write, and older Workflows and Playbooks", in the Help Center inside Dela AI: https://www.lawfecta.co/dela?tab=help
+
 ## 2026-12-18 · Version step 134 · A simpler SOP page, one "Review" tab, and the swimlane chart
 For: attorneys (and agency owners who keep a Library)
 Where: Live (lawfecta.com), on Lawfecta (www.lawfecta.co)

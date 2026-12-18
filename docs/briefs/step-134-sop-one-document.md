@@ -258,3 +258,32 @@ Kept, with the reason:
 - The check for repeated private words finds the same words, not a rewording. The help article now says so and tells the attorney to read the gig before posting.
 - 8 quality checks and 3 KPIs from Dela AI stay in code, marked as a deliberate exception: they shape an answer and are not business numbers.
 - Not added: a test of "Change the chart with Dela AI" on an SOP and a test with a member's own AI key on the box route. Both routes are the ones Workflows and "Improve this section" already use and test.
+
+## Release 2: decided during the build (2026-12-18)
+Stacey 2026-12-18: "build release 2 of step 134 while we wait - we do not need 'Old Workflows convert to SOPs automatically.'" So nothing converts by itself.
+- Question: what happens to the Workflows and the older Playbook-type documents a firm already has? Answer (Claude, acceleration mode): they stay as they are, open and can be edited. A notice at the top of the page says it is an older document type and offers the button "Change to an SOP". That change is done in code, part by part, saved as a new version, with no Dela AI and no Dela AI actions.
+- Question: one switch or the release 1 switch? Answer: a new switch, sop_two_types, off at release and then "Lawfecta Team". Release 1 can open to everyone without it.
+- Question: are "Scripts and templates" and "Examples" shared with the freelancer? Answer: yes by default, each with its own tick, like "Scope".
+- Question: where does "Never without the Attorney" live? Answer: on the page under "Decision points and escalation", never a box, always shared with the freelancer. A gig draft is told that no milestone hands those decisions over.
+- Question: an SOP that is mostly judgment has few steps. Answer: the check "Steps (at least 3)" passes with at least one step when decision points and "Never without the Attorney" together have three or more lines.
+- Question: does switching the type on the chat card cost an action? Answer: no. Counting actions per conversation is its own step.
+- Question: what does "Delegate" take from the SOP? Answer: when nothing is saved there yet, the quality checklist starts from the "KPIs" box (name and target) and "What done means" from "Done when". Turnaround and accuracy numbers are not guessed.
+- Waiting for step 131 (the Playbook container): several SOPs written from one chat into one Playbook, and "Always use this checklist". Until then Dela AI asks which task to write first.
+- Help article: "SOP or Policy: the two types you write, and older Workflows and Playbooks" (sop-or-policy, switch sop_two_types). Older articles that name Workflow and Playbook as types are revised when the switch opens to everyone.
+
+## Independent review of release 2 (GitHub issue 124, 2026-12-18)
+Fixed before release, each with a test:
+- "Change to an SOP" on an older Playbook-type document: "Scripts and templates" and "Examples" start not shared with a freelancer, and the notice says who sees what afterwards.
+- "Change to an SOP" never drops words: a part that moves into a field that already holds words is added after them.
+- A converted step gets its owner as the Accountable, so the new SOP is not blocked by the check "Exactly one Accountable (A) for every step" (found while fixing the export test).
+- A chat edit by Dela AI that leaves "Never without the Attorney" out keeps the list, and Dela AI is always told never to drop or weaken a line.
+- A gig draft: Dela AI is told never to copy those lines into the gig, and they are in the word check for the draft.
+- Two clicks at once on "Change to an SOP" give one new version and no error. The button locks while it runs.
+- With the switch turned off while a page is open, "Change to an SOP" is refused ("This page is out of date. Reload it and try again. Nothing was changed.") and uses no Dela AI actions.
+- Tests made strict: the export, the "Type" list (under "More options", "Details"), what "Generate policy now" sends, and the chat through the server with the switch on.
+Not changed, with the reason:
+- The numbers 1 and 3 in the check for an SOP that is mostly judgment stay in code, marked "rules-ok:". They are part of what the check means, like the 3 in its name.
+Before the switch opens to everyone:
+- A browser test for the "Delegate" tab starting from the "KPIs" box (three cases).
+- A test for the automatic typing of older-format playbooks (it runs only when the switch is at everyone).
+- Going back past this version after the switch is on would show unticked scripts and examples to freelancers: written in the release record.

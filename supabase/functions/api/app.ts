@@ -31,7 +31,7 @@ import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode }
 import { AiFail, chat, guessProvider, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type Provider } from "./lib/ai/providers.ts";
 import { plainText } from "./lib/ai/text.ts";
 import { IMAGE_SECTIONS } from "./lib/documents/images.ts";
-import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
+import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, BUILD_TYPES_NOW, nowReply, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
 import { CHECK_PROMPT, SENSITIVE_CHECK_PROMPT, clientDetails, messageLooksSensitive, patternCheck, readCheckAnswer, readSensitiveAnswer, reminderKinds } from "./lib/ai/clientcheck.ts";
 import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
@@ -52,15 +52,15 @@ import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type
 import { highlightsOnly, keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
-import { BOX_SHARE_DEFAULT, SOP_BOXES, boxShared, type Kpi } from "./lib/documents/model.ts";
-import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
+import { BOX_SHARE_DEFAULT, SOP_BOXES, boxShared, judgmentToSop, workflowToSop, livingType, type Kpi } from "./lib/documents/model.ts";
+import { keepUnshown, keepLimits, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
   carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, triggerField, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
 import { normalizeSwimlane, readSwimlaneAnswer, swimDropEmptyLanes, SWIMLANE_SYSTEM, swimlanePrompt, swimOver, type SwimLimits } from "./lib/documents/swimlane.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, DOC_GUIDE_SYSTEM, draftCard, draftProblem, FIXED_CHOICES, focusPrompt, focusTarget, GUIDE_WRITE_NOW, isVague, partAfter, partNow, patchLabel, pickedSection, readFocus, readGuide,
   stepIntent, undoPatch, wantsSkip, workSections, patchLabels, readAlso, repairPrompt, type Focus, type Patch } from "./lib/documents/guide.ts";
-import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
+import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, TYPE_CHECK_SYSTEM2, withTypes, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
 import { AUTOMATE_SYSTEM, defaultKpis, delegatedSop, FREQUENCIES, hoursSaved, promptFor, readKpis, readRecommendations, setupSteps, suggestBudget, timeInputs, type AllowedTool, type Frequency, type Recommendation } from "./lib/automate/model.ts";
@@ -90,7 +90,7 @@ export type Deps = {
 type Session = { session_id: string; person_id: string; side: string | null; staff: string[]; bd_member_id: number };
 type Ctx = { req: Request; deps: Deps; body: Record<string, unknown>; url: URL; ip: string; limits?: Limits;
   // Step 134: the signed-in person of this request, and whether the new SOP page reaches them (asked once a request)
-  who?: string; sop1?: Record<string, boolean> };
+  who?: string; sop1?: Record<string, boolean>; sop2?: Record<string, boolean> };
 // The limits that are settings and were once numbers in code (migration 0342): read once at the start of each
 // request. null: the setting is missing or is not a whole number above zero, and nothing is guessed in its place.
 type Limits = { roles: number | null; role_chars: number | null; firm_roles: number | null; time_rules: number | null; triggers: number | null; gig_milestones: number | null };
@@ -895,15 +895,17 @@ async function aiSend(ctx: Ctx) {
     const trainingNote = !training ? "" : (training.text ? training.text + "\n\n" : "")
       + (training.state_known ? "" : "The state or states this firm practises in are not known. While building a playbook, ask once, within your first three questions, which state or states the firm practises in, because rules differ by state.\n\n");
     // Step 122d: tools the member took off the tools card stay off the playbook until they name one again
+    // Step 134 release 2: SOP or Policy only, and Dela AI says which, for a member the switch sop_two_types reaches
+    const two = talk ? await sopTwo(ctx, s.person_id) : false;
     const toolsGone = talk ? toolsRemoved(ctx.body.tools_removed, prevBuild?.tools_removed, content, prevBuild?.tools, ctx.body.tools_back) : [];
     const goneNote = toolsGone.length ? "\n\nThe member removed these tools from this playbook: " + toolsGone.join(", ") + ". Do not write them on the TOOLS field and do not use them in a step, unless the member names one again." : "";
     const system = trainingNote + systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
       // The form comes once more at the very end, so it is the last thing the model reads
-      + (talk ? "\n\n" + BUILD_FORMAT + goneNote : "");
+      + (talk ? "\n\n" + BUILD_FORMAT + goneNote + (two ? BUILD_TYPES_NOW : "") : "");
     // The member asks for the playbook now, in a chat that is building one: Dela AI points at the button and asks
     // nothing. No AI call is made, and it uses no Dela AI action.
     const now = !!prevBuild && wantsNow(content);
-    let r = now ? { text: NOW_REPLY, model, input_tokens: 0, output_tokens: 0 } as Awaited<ReturnType<typeof chat>> : await chat(f(ctx), k.provider, k.plainKey, model, system, msgs);
+    let r = now ? { text: two ? nowReply(livingType(String(prevBuild?.type ?? "sop"))) : NOW_REPLY, model, input_tokens: 0, output_tokens: 0 } as Awaited<ReturnType<typeof chat>> : await chat(f(ctx), k.provider, k.plainKey, model, system, msgs);
     r.text = plainText(r.text);
     // Step 118a fix (check of 2026-12-11): the real model left the PLAYBOOK line out of its first answer, so the card
     // came late and the question was charged. When the member's words in this chat ask for a playbook, an answer without the line is asked for once more. The second try is never charged; if it fails
@@ -930,6 +932,7 @@ async function aiSend(ctx: Ctx) {
     const plan = workspace ? readPlan(r.text, wctx?.planDocs ?? []) : { text: r.text, tasks: [] };
     // Step 118a: what DELA has for the playbook so far, read in code. The line never shows as text, also with the switch off.
     const built = workspace ? readBuild(plan.text) : { text: plan.text, build: null };
+    if (two && built.build) built.build = { ...built.build, type: livingType(built.build.type) };
     let asked = workspace ? readAsk(built.text) : { text: r.text, ask: null };
     // While building, the answer ends with exactly one question (or none, when the playbook is ready)
     // The card stays steady: a part Dela AI had earlier in this chat is kept (check of 2026-12-12)
@@ -942,6 +945,7 @@ async function aiSend(ctx: Ctx) {
       built.build = { ...built.build, title: String(prevBuild.title), type: String(prevBuild.type ?? built.build.type), rules: [], open: Array.isArray(prevBuild.open) ? prevBuild.open.map(String) : [] };
     }
     const steady = talk ? (now ? { ...prevBuild, offer: [] } as typeof built.build : built.build ? steadyBuild(prevBuild, built.build, allCodes) : null) : null;
+    if (two && steady && steady.type) steady.type = livingType(String(steady.type));
     if (talk && steady && !now) asked = settleBuild(asked.text, steady, asked.ask);
     r.text = asked.text;
     const build = steady ? { ...steady, tools: withoutTools(steady.tools ?? [], toolsGone), ...(toolsGone.length ? { tools_removed: toolsGone } : {}) } : steady;
@@ -1999,10 +2003,13 @@ async function pbSources(ctx: Ctx) {
 
 // "What would you like to document?" (step 8b Part B, B8): DELA's suggested structure, worked out in code (no AI, no credits)
 async function documentSuggest(ctx: Ctx) {
-  await client(ctx);
+  const s = await client(ctx);
   const text = str(ctx.body.text, 2000).trim();
   if (text.length < 3) return json(ctx, { ok: false, reason: "describe_first" }, 400);
-  return json(ctx, { ok: true, ...suggestStructure(text) });
+  const sg = suggestStructure(text);
+  // Step 134 release 2: with sop_two_types the suggestion is an SOP or a Policy, never a Workflow or the older Playbook type
+  if (await sopTwo(ctx, s.person_id) && livingType(sg.type) !== sg.type) return json(ctx, { ok: true, ...sg, type: "sop", label: TYPE_INFO.sop.label, reason: "It is work that is done, in steps or with decisions, so Dela AI writes it as an SOP." });
+  return json(ctx, { ok: true, ...sg });
 }
 
 async function pbGet(ctx: Ctx) {
@@ -2300,7 +2307,7 @@ async function pbFill(ctx: Ctx) {
   if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
   if (isDoc(cur.body)) {
     const before = normalizeDoc(cur.body);
-    const fx = await runAi(ctx, s, `docfill:${id}:${cur.playbook.version}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(before)) + "\n\nAdd the attorney's answers to the right sections:\n" + answers }], await pbCredits(ctx));
+    const fx = await runAi(ctx, s, `docfill:${id}:${cur.playbook.version}`, withTypes(FIX_SYSTEM, await sopTwo(ctx, s.person_id)), [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(before)) + "\n\nAdd the attorney's answers to the right sections:\n" + answers }], await pbCredits(ctx));
     if (!fx.ok) return json(ctx, fx);
     const rd = readDocAnswer(readJson(fx.text));
     if (!rd.body || rd.body.type !== before.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: fx.source });
@@ -2345,12 +2352,12 @@ async function pbChat(ctx: Ctx) {
   if (!message) throw new HttpError(400, "bad_request");
   if (isDoc(cur.body)) {
     const db = normalizeDoc(cur.body);
-    const ai2 = await runAi(ctx, s, `docchat:${id}:${str(ctx.body.request_id, 80)}`, DOC_CHAT_SYSTEM, [{ role: "user", content: "The document (version " + cur.playbook.version + "):\n" + JSON.stringify(forAi(db)) + "\n\nThis document's sections, the only parts that can change: " + sectionNames(db.type).join(", ") + ". Change the part the member names; a part that is not in this list stays as it is.\n\nThe member says:\n" + message }], await pbCredits(ctx));
+    const ai2 = await runAi(ctx, s, `docchat:${id}:${str(ctx.body.request_id, 80)}`, withTypes(DOC_CHAT_SYSTEM, await sopTwo(ctx, s.person_id)), [{ role: "user", content: "The document (version " + cur.playbook.version + "):\n" + JSON.stringify(forAi(db)) + "\n\nThis document's sections, the only parts that can change: " + sectionNames(db.type).join(", ") + ". Change the part the member names; a part that is not in this list stays as it is.\n\nThe member says:\n" + message }], await pbCredits(ctx));
     if (!ai2.ok) return json(ctx, ai2);
     const j2 = readJson(ai2.text);
     const reply2 = plainText(String(j2?.reply ?? "").slice(0, 6000) || (j2 ? "" : ai2.text.slice(0, 6000)));
     // A part this type of document has no section for stays as it is (check of 2026-12-12)
-    const ch = j2?.change && typeof j2.change === "object" ? keepUnshown(db, carryPeople(db, carryImages(db, normalizeDoc({ ...(j2.change as object), type: db.type })))) : null;
+    const ch = j2?.change && typeof j2.change === "object" ? keepLimits(db, j2.change, keepUnshown(db, carryPeople(db, carryImages(db, normalizeDoc({ ...(j2.change as object), type: db.type }))))) : null;
     if (!ch || dela_rank(cur.role) < 3) return json(ctx, { ok: true, reply: reply2 || "(no answer)", source: ai2.source, suggestion_id: null });
     // Nothing a person can see would change: no suggestion is made, and the answer says which sections there are
     if (sameDoc(withoutImages(ch), withoutImages(db))) return json(ctx, { ok: true, source: ai2.source, suggestion_id: null,
@@ -3264,7 +3271,8 @@ async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: stri
     images: body && org ? await docImageFacts(ctx, body, org) : {}, imagesPerSlot: await n("documents.images.per_step", 3),
     // Step 109c: a checklist's limits (Settings, read in one place; null when one is missing)
     checklist: await checklistLimits(ctx),
-    ...(oneDoc ? { oneDoc: true, sopLongSteps: Number.isInteger(longAt) && longAt > 0 ? longAt : null } : {}) };
+    ...(oneDoc ? { oneDoc: true, sopLongSteps: Number.isInteger(longAt) && longAt > 0 ? longAt : null } : {}),
+    ...(who && await sopTwo(ctx, who) ? { judgment: true } : {}) };
 }
 
 // ---------- Images in documents (docs/briefs/step-2e-document-images.md) ----------
@@ -3515,7 +3523,10 @@ async function docDraft(ctx: Ctx) {
     if (no) return json(ctx, no);
   }
   // Step 109c: a checklist only with library_checklists on; otherwise the four process types, as before
-  const type = (PROCESS_TYPES as string[]).includes(String(ctx.body.type)) || (ctx.body.type === "checklist" && await checklistsOn(ctx, s.person_id)) ? ctx.body.type as DocType : "sop";
+  const type0 = (PROCESS_TYPES as string[]).includes(String(ctx.body.type)) || (ctx.body.type === "checklist" && await checklistsOn(ctx, s.person_id)) ? ctx.body.type as DocType : "sop";
+  // Step 134 release 2: with sop_two_types, work asked for as a Workflow or the older Playbook type is written as an SOP
+  const two = await sopTwo(ctx, s.person_id);
+  const type = (two ? livingType(type0) : type0) as DocType;
   const starter = STARTERS.find((x) => x.id === str(ctx.body.starter_id, 40)) ?? null;
   const q = (ctx.body.answers ?? {}) as Record<string, unknown>;
   const answers: ProcessAnswers = {
@@ -3543,7 +3554,7 @@ async function docDraft(ctx: Ctx) {
   const material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? "\n" + src.text : "") + "\n" + str(ctx.body.text, 20000)).trim());
   // Step 96b-2: DELA's notes on the firm's tools, so the steps name the real menus, with the help page as each step's source
   const toolNotes = s.side === "attorney" ? notesForSystems(await toolNotesFor(ctx, s.person_id, org), firm.facts.systems) : [];
-  const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes)) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
+  const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type, two), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes)) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
   if (!ai.ok) return json(ctx, ai);
   const read = readDocAnswer(readJson(ai.text));
   if (!read.body) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
@@ -3565,7 +3576,7 @@ async function docDraft(ctx: Ctx) {
   const first = checkDoc(body, ctxc);
   const aiFix = first.items.filter((i) => i.status !== "pass" && i.fix === "ai" && i.id !== "sections");
   if (aiFix.length) {
-    const fx = await runAi(ctx, s, `docfix:${org}:${requestId}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(withoutMirrors(body)) + "\n\nThe checks it fails:\n" + aiFix.map((i) => "- " + i.label + ": " + i.detail).join("\n") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+    const fx = await runAi(ctx, s, `docfix:${org}:${requestId}`, withTypes(FIX_SYSTEM, two), [{ role: "user", content: "The document:\n" + JSON.stringify(withoutMirrors(body)) + "\n\nThe checks it fails:\n" + aiFix.map((i) => "- " + i.label + ": " + i.detail).join("\n") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
     const fr = fx.ok ? readDocAnswer(readJson(fx.text)) : null;
     if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; body = keepSources(body, fr.body); for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
   }
@@ -3614,7 +3625,7 @@ async function docDraft(ctx: Ctx) {
   const fromChat = await linkChat(ctx, s, r.id);
   const extra = src.on ? await afterCreate(ctx, s, String(r.id), !!r.duplicate, src, taskOf(body, stripMarks), requestId) : {};
   // Step 104: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
-  return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true ? read.suggested : null, questions: read.questions,
+  return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true && !(two && livingType(read.suggested.type) === type) ? (two ? { ...read.suggested, type: livingType(read.suggested.type) } : read.suggested) : null, written_as: type, questions: read.questions,
     notices: [...(removed.length ? ["Dela AI removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra });
 }
 
@@ -3768,7 +3779,7 @@ async function docFix(ctx: Ctx) {
   let next: DocBody;
   if (item.fix === "code") next = codeFix(body, item.id, firm.people);
   else if (item.fix === "ai") {
-    const ai = await runAi(ctx, s, `docfix:${id}:${cur!.playbook.version}:${check}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(body)) + "\n\nThe check it fails:\n- " + item.label + ": " + item.detail }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true, (t) => { const x = readDocAnswer(readJson(t)); return !!x.body && x.body.type === body.type; });
+    const ai = await runAi(ctx, s, `docfix:${id}:${cur!.playbook.version}:${check}`, withTypes(FIX_SYSTEM, await sopTwo(ctx, s.person_id)), [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(body)) + "\n\nThe check it fails:\n- " + item.label + ": " + item.detail }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true, (t) => { const x = readDocAnswer(readJson(t)); return !!x.body && x.body.type === body.type; });
     if (!ai.ok) return json(ctx, ai);
     const read = readDocAnswer(readJson(ai.text));
     if (!read.body || read.body.type !== body.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
@@ -3805,9 +3816,18 @@ async function sopOne(ctx: Ctx, person: string): Promise<boolean> {
   if (!(person in ctx.sop1)) ctx.sop1[person] = await rpc<boolean>(ctx, "dela_sop_one_on", { p_person: person }).catch(() => false) === true;
   return ctx.sop1[person];
 }
+// Step 134 release 2: who writes SOPs and Policies only (the switch sop_two_types, and at "staff" the listed test
+// accounts). With it off, the four older types are offered and made as before.
+async function sopTwo(ctx: Ctx, person: string | null): Promise<boolean> {
+  ctx.sop2 ??= {};
+  const k = person ?? "";
+  if (!(k in ctx.sop2)) ctx.sop2[k] = await rpc<boolean>(ctx, "dela_sop_two_on", { p_person: person }).catch(() => false) === true;
+  return ctx.sop2[k];
+}
 // deno-lint-ignore no-explicit-any
 async function sopFlag(ctx: Ctx, m: any, person: string | null | undefined, side: string | null | undefined) {
   const sw = m?.switches as Record<string, boolean> | undefined;
+  if (person && side && sw && !sw.sop_two_types && await sopTwo(ctx, person)) sw.sop_two_types = true;
   if (person && side && sw && !sw.sop_one_document && await sopOne(ctx, person)) sw.sop_one_document = true;
 }
 // The chart on a document of this type for this person: a Workflow by swimlane_editor; an SOP only when the new SOP
@@ -3958,7 +3978,7 @@ async function docBoxWrite(ctx: Ctx) {
 }
 
 async function docSplit(ctx: Ctx, s: Session, cur: Record<string, any>, body: DocBody, firm: DocFirm) {
-  const ai = await runAi(ctx, s, `docsplit:${cur.playbook.id}:${cur.playbook.version}`, SPLIT_SYSTEM, [{ role: "user", content: "The SOP:\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
+  const ai = await runAi(ctx, s, `docsplit:${cur.playbook.id}:${cur.playbook.version}`, withTypes(SPLIT_SYSTEM, await sopTwo(ctx, s.person_id)), [{ role: "user", content: "The SOP:\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
   if (!ai.ok) return json(ctx, ai);
   const j = readJson(ai.text);
   const parts = (Array.isArray(j?.documents) ? j!.documents : []).map((d: unknown) => normalizeDoc({ ...(d as object), type: "sop", lifecycle: body.lifecycle, role_kinds: body.role_kinds })).filter((d: DocBody) => d.title && d.steps.length).slice(0, 4);
@@ -3998,8 +4018,21 @@ async function docChangeType(ctx: Ctx) {
   await rpc(ctx, "dela_doc_conversion_seen", { p_person: s.person_id, p_id: id });
   if (body.type === type) return json(ctx, { ok: true, duplicate: true });
   const firm = await docFirm(ctx, s);
+  // Step 134 release 2: nothing becomes a Workflow or the older Playbook type any more, and an older judgment document
+  // or a Workflow becomes an SOP part by part, in code: no Dela AI, no Dela AI actions, nothing reworded
+  const two = await sopTwo(ctx, s.person_id);
+  if (two && livingType(type) !== type) return json(ctx, { ok: false, reason: "type_retired" });
+  if (two && (body.type === "playbook" || body.type === "workflow") && type === "sop") {
+    const sop = carryPeople(body, carryImages(body, body.type === "playbook" ? judgmentToSop(body) : workflowToSop(body)));
+    const saved = await docSave(ctx, s, id, cur!.playbook.version, sop, body, "Changed to an SOP", "edited", firm);
+    // Two clicks at once: the second finds the document already an SOP and answers as a repeat, with no error and no second version
+    if (!(saved as Record<string, unknown>).ok) { const again = await docCurrent(ctx, s, id); if (again.body?.type === "sop") return json(ctx, { ok: true, duplicate: true }); }
+    return json(ctx, saved);
+  }
+  // The page offered a change with no Dela AI actions; with the switch off since then, that promise cannot be kept
+  if (ctx.body.no_ai === true) return json(ctx, { ok: false, reason: "switch_off" });
   let next: DocBody = normalizeDoc({ ...body, type });
-  const ai = await runAi(ctx, s, `doctype:${id}:${cur!.playbook.version}:${type}`, convertSystem(type), [{ role: "user", content: "The document now (as " + TYPE_INFO[body.type].label + "):\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
+  const ai = await runAi(ctx, s, `doctype:${id}:${cur!.playbook.version}:${type}`, convertSystem(type, two), [{ role: "user", content: "The document now (as " + TYPE_INFO[body.type].label + "):\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
   if (ai.ok) { const read = readDocAnswer(readJson(ai.text)); if (read.body) next = { ...read.body, type, title: body.title || read.body.title, lifecycle: body.lifecycle || read.body.lifecycle }; }
   next = carryPeople(body, carryImages(body, noHelpHomePaths(normalizeDoc(codeFix(codeFix(next, "judgment", firm.people), "attorney_a", firm.people)))));
   return json(ctx, await docSave(ctx, s, id, cur!.playbook.version, next, body, "Type changed to " + TYPE_INFO[type].label, "ai_change", firm));
@@ -4076,17 +4109,19 @@ async function docConvert(ctx: Ctx, id: string) {
   const src = await rpc<Record<string, any> | null>(ctx, "dela_doc_convert_source", { p_id: id });
   if (!src || src.doc_type || isDoc(src.body)) return { ok: true };
   const v1 = normalize(src.body);
-  let type: DocType = classifyLegacy(v1).type, reason = classifyLegacy(v1).reason, lifecycle = guessLifecycle([v1.title, v1.outcome, v1.when_to_use].join(" "));
+  // Step 134 release 2: once the switch is open to everyone, an older playbook is never typed Workflow or Playbook
+  const two = await sopTwo(ctx, null);
+  let type: DocType = (two ? livingType(classifyLegacy(v1).type) : classifyLegacy(v1).type) as DocType, reason = classifyLegacy(v1).reason, lifecycle = guessLifecycle([v1.title, v1.outcome, v1.when_to_use].join(" "));
   const key = lawfectaKey(ctx, "openai");
   const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
   let body: DocBody | null = null;
   if (key) {
     try {
-      const t = await chat(f(ctx), "openai", key, model, TYPE_CHECK_SYSTEM, [{ role: "user", content: playbookText(v1) }], true);
+      const t = await chat(f(ctx), "openai", key, model, two ? TYPE_CHECK_SYSTEM2 : TYPE_CHECK_SYSTEM, [{ role: "user", content: playbookText(v1) }], true);
       const j = readJson(t.text);
-      if (j && (PROCESS_TYPES as string[]).includes(j.type)) { type = j.type; reason = String(j.reason ?? reason).slice(0, 300); }
+      if (j && (PROCESS_TYPES as string[]).includes(j.type)) { type = (two ? livingType(j.type) : j.type) as DocType; reason = String(j.reason ?? reason).slice(0, 300); }
       if (j && /^(INT|ENG|MAT|DOC|BIL|CLS|ADM)$/.test(String(j.lifecycle))) lifecycle = j.lifecycle;
-      const c = await chat(f(ctx), "openai", key, model, convertSystem(type), [{ role: "user", content: "The playbook:\n" + JSON.stringify(v1) }], true);
+      const c = await chat(f(ctx), "openai", key, model, convertSystem(type, two), [{ role: "user", content: "The playbook:\n" + JSON.stringify(v1) }], true);
       const read = readDocAnswer(readJson(c.text));
       if (read.body) body = { ...read.body, type };
     } catch { /* the rules in code decide below */ }
@@ -6369,7 +6404,10 @@ async function delegationView(ctx: Ctx, s: Session, id: string): Promise<Record<
   const hours = d.delegation.kind === "setup" ? Math.max(rec?.hours_each ?? 4, 2) : (rec?.hours_each ?? (t.minutes ? t.minutes * (rec?.share ?? 0.3) / 60 : 1));
   const budget = suggestBudget(hours, Number(await setting(ctx, "automate.rate_low_cents", "4000")) || 4000, Number(await setting(ctx, "automate.rate_high_cents", "7500")) || 7500,
     Number(await setting(ctx, "gig.min_budget_cents", "25000")) || 25000, Number(await setting(ctx, "fee.client_bps", "500")) || 500, Number(await setting(ctx, "fees.floor_cents_per_party", "1000")) || 1000);
-  return { ...d, recommendation: rec ?? null, kpis, budget, hours: Math.round(hours * 10) / 10,
+  // Step 134 release 2: "kpis" always carries defaults, so the page cannot tell them from saved ones. This says which were saved.
+  const savedK = (d.delegation.kpis && typeof d.delegation.kpis === "object" ? d.delegation.kpis : {}) as Record<string, any>;
+  const kpis_saved = { checklist: Array.isArray(savedK.checklist) && savedK.checklist.length > 0, done: String(savedK.done ?? "").trim() !== "" };
+  return { ...d, recommendation: rec ?? null, kpis, kpis_saved, budget, hours: Math.round(hours * 10) / 10,
     parent_steps: body.steps.map((st, i) => ({ n: i + 1, text: st.text, attorney_decides: st.attorney_decides, judgment: !st.not_judgment && looksLikeJudgment(st.text), chosen: steps.includes(i + 1) })) };
 }
 async function delegationStart(ctx: Ctx) {
@@ -6558,7 +6596,13 @@ export function gigBoxNote(db: DocBody, part: GigPart): string {
   put("kpis", "How the firm measures this work (KPIs)", kpis.join("; "));
   if (!boxShared(db, "timing")) put("timing", "Timing", one(part.ok ? gigTimingFor(db, part.nos) : part.timing));
   if (!boxShared(db, "quality_check")) put("quality_check", "Quality check", part.quality_check.map(one).filter(Boolean).join("; "));
-  return (open.length ? "\n\nMore from the firm's SOP, which the freelancer will also see. Use it to describe the task and to make the milestones clear:\n" + open.join("\n") : "")
+  // Step 134 release 2: the sample language and the scenarios of judgment guidance, by their ticks
+  put("scripts", "Scripts and templates", db.scripts.map(one).filter(Boolean).join("; "));
+  put("examples", "Examples", db.examples.map(one).filter(Boolean).join("; "));
+  // What nobody does without the attorney stays with the firm: the freelancer sees it, and no milestone hands it over
+  const never = db.hard_limits.map(one).filter(Boolean);
+  return (never.length ? "\n\nNever without the Attorney. The firm keeps these decisions. The hired freelancer sees this list in their copy of the SOP. Never write a task or a milestone that has the freelancer do or decide any of them; where the work reaches one, the milestone says in general words that the freelancer stops and asks the attorney. A gig can be read before anyone is hired, so never copy these lines into the gig, and never give their amounts, names or numbers:\n" + never.map((x) => "- " + x.slice(0, 400)).join("\n") : "")
+    + (open.length ? "\n\nMore from the firm's SOP, which the freelancer will also see. Use it to describe the task and to make the milestones clear:\n" + open.join("\n") : "")
     + (closed.length ? "\n\nFor your reading only. The firm does not share these parts with the freelancer. Use them to make the task, the outcome and the milestones fit, in your own general words. Never quote them, and never give their numbers, names or targets:\n" + closed.join("\n") : "");
 }
 // Step 134 (AI review 118): the words of the boxes the firm does not share with the freelancer, for the check of Dela
@@ -6571,6 +6615,9 @@ export function gigBoxPrivate(db: DocBody, part: GigPart): string[] {
   if (!boxShared(db, "kpis")) for (const k of db.kpis) { if (one(k.name).length >= 4) out.push(one(k.name)); if (one(k.target).length >= 2) out.push(one(k.target)); if (one(k.baseline).length >= 2 && /\d/.test(k.baseline)) out.push(one(k.baseline)); }
   if (!boxShared(db, "quality_check")) for (const q of db.quality_check) out.push(...lines(q, 12));
   if (!boxShared(db, "scope")) out.push(...lines(db.scope, 16));
+  if (!boxShared(db, "scripts")) for (const q of db.scripts) out.push(...lines(q, 16));
+  if (!boxShared(db, "examples")) for (const q of db.examples) out.push(...lines(q, 16));
+  for (const q of db.hard_limits) out.push(...lines(q, 16)); // a gig is read before anyone is hired: these lines never go into it word for word
   if (!boxShared(db, "timing")) { out.push(...lines(part.ok ? gigTimingFor(db, part.nos) : part.timing, 12)); out.push(...lines(db.timing, 12)); }
   return [...new Set(out.map((x) => x.toLowerCase()))];
 }
@@ -12576,7 +12623,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /documents/related/suggest": return await docSuggest(ctx);
       case "POST /documents/firm/role": return await docFirmRoleAdd(ctx);
       case "GET /documents/role-categories": return await docRoleCategories(ctx);
-      case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist; return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: STARTERS, kpi_examples: KPI_EXAMPLES }); }
+      case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist; const two = await sopTwo(ctx, s.person_id); if (two) { delete types.workflow; delete types.playbook; } return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: two ? STARTERS.map((x) => ({ ...x, type: livingType(x.type) })) : STARTERS, kpi_examples: KPI_EXAMPLES }); }
       case "POST /documents/draft": return await docDraft(ctx);
       case "POST /documents/check": return await docCheck(ctx);
       case "POST /documents/fix": return await docFix(ctx);

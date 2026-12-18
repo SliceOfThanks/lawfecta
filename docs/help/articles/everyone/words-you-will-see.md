@@ -3,7 +3,7 @@ slug: words-you-will-see
 title: Words you will see in Dela AI
 audience: everyone
 wave: 4
-revised: 30
+revised: 30, 78
 kind: glossary
 screen: ""
 sort: 95
@@ -28,7 +28,7 @@ Read any screen with confidence.
 7. **Bench:** a list of trusted freelancers for repeat work. See [Your trusted bench](help:trusted-bench).
 8. **Match-ready:** a freelancer attorneys can find. See [Become match-ready](help:become-match-ready).
 9. **Dela AI actions:** your monthly allowance for the AI helpers. See [Dela AI actions and your usage](help:dela-actions-and-usage).
-10. **SOP, Workflow, Policy, Playbook:** the four document types. See [The Library and the four document types](help:library-and-document-types).
+10. **SOP, Policy:** the two document types you write. Workflow and Playbook are older types: a document that has one still opens and works. See [SOP or Policy: the two types you write, and older Workflows and Playbooks](help:sop-or-policy).
 11. **RACI:** who is Responsible, Accountable, Consulted and Informed for each step. On a document it is the card "Who does what", with "(RACI chart)" beside the title.
 12. **KPI:** a measure of whether a process works.
 

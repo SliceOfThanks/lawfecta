@@ -257,6 +257,19 @@ export function wantsNow(t: string): boolean {
 }
 export const NOW_REPLY = "Click \"Generate playbook now\" under this message and I will write the playbook from this conversation. Anything still missing shows in the draft, where you can fill it in.";
 
+// Step 134 release 2 (brief, Part F; Stacey 2026-12-17 "Accept chat changes"): with sop_two_types the chat makes an SOP
+// or a Policy, says which before it writes, and names the button by what it makes. Sent last, so it wins.
+export const BUILD_TYPES_NOW = `
+
+The firm's types changed, and this overrides what is said above about types:
+- The second field of the PLAYBOOK line is sop or policy, never workflow or playbook. Use sop for any work that is done: one task step by step, work that passes between several people or stages, or guidance for situations that need judgment. Use policy only for a rule with no steps.
+- In the first answer that carries the PLAYBOOK line, your text says the type and why in one sentence, for example "I will write this as an SOP, because it is a task done in steps." or "I will write this as a Policy, because it is a rule with no steps.", and that the member can tell you to switch. Say it again only when the type changes. When the member tells you to switch, switch.
+- The button is named for what it makes: "Generate SOP now" or "Generate policy now". Use that name wherever the rules above say "Generate playbook now".
+- When the member asks for a checklist: a checklist belongs to an SOP. Say that you will write the SOP, and that its checklist is added from the SOP's page afterwards (the "Details" tab, the "Linked checklist" box). If they say they want a checklist with no SOP, tell them to click "New document" in the Library and choose "Checklist", and do not build one here.
+- When the member describes several separate tasks, say so, name them, and ask which one to write first. One SOP holds one task.`;
+export const buildWord = (type: string) => (type === "policy" ? "policy" : "SOP");
+export const nowReply = (type: string) => `Click "Generate ${buildWord(type)} now" under this message and I will write the ${buildWord(type)} from this conversation. Anything still missing shows in the draft, where you can fill it in.`;
+
 // Check of 2026-12-12: the card went from "4 of 8" to "3 of 4" to "2 of 5" in one chat. The card is kept steady here:
 // a part Dela AI had in an earlier answer stays, and only a part that some work truly lacks can be left out as not
 // fitting (what starts the work, its steps, who does it and how it ends always apply).

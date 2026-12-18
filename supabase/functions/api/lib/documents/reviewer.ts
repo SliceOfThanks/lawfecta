@@ -63,6 +63,10 @@ export function buildPacket(body0: DocBody, audience: string, opts: { oneDoc?: b
     add("before_you_start", "Before you start", lines(body.before_you_start));
     add("steps", "Steps", stepsText(false));
     add("decisions", "Decision points and escalation", decisions());
+    // Step 134 release 2: judgment guidance is an SOP; its parts are sent only when they hold something
+    if (lines(body.hard_limits)) add("hard_limits", "Never without the Attorney", lines(body.hard_limits));
+    if (lines(body.scripts)) add("scripts", "Scripts and templates", lines(body.scripts));
+    if (lines(body.examples)) add("examples", "Examples", lines(body.examples));
     add("timing", "Timing", plain(body.timing));
     add("quality_check", "Quality check", join(lines(body.quality_check), pair("Reviewed by (role)", body.quality_reviewer_role)));
     add("done_when", "Done when", join(plain(body.done_when), pair("Saved in", body.saved_in)));

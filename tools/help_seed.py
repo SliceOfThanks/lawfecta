@@ -61,6 +61,11 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 76 adds no article: step 134 opened to everyone. The SOP page article names the "Linked checklist" box
          # and both advice headings of the "Review" tab; the swimlane chart article says an SOP has the chart too
          "76": ROOT / "supabase" / "migrations" / "0652_help_sop_page_open.sql",
+         "77": ROOT / "supabase" / "migrations" / "0654_help_sop_or_policy.sql",
+         # Wave 78 adds no article: step 134 release 2 opened to everyone. Six articles say a firm writes SOPs and
+         # Policies, that Workflow and Playbook are older types with "Change to an SOP", and name the chat's buttons
+         # "Generate SOP now" and "Generate policy now"
+         "78": ROOT / "supabase" / "migrations" / "0655_help_two_types_revised.sql",
          # Wave 70 adds no article: services, articles, promotions and reviews are tabs of the freelancer Profile page,
          # and "Profile documents" is in its section menu (step 129)
          "70": ROOT / "supabase" / "migrations" / "0545_help_profile_tabs.sql",
