@@ -124,13 +124,22 @@ const FLOW = { schema: 2, type: "workflow", title: "Client intake", lifecycle: "
     ok((await type(J)).v === 2 && (await sql(`select body->>'type' t from playbook_versions where playbook_id = '${J}' and version = 1`))[0].t === "playbook", "as a new version, with the version before kept");
     await p.locator(".dela-host").locator(".dp-page").first().waitFor({ timeout: 15000 });
     ok(await until(async () => { const x = await seen(p); return x.heads.includes("Purpose") && x.neverItems.join("|").includes("Write off more than $500") && !x.older; }, 15000), "the page is now the SOP page, with the hard limit under \"Never without the Attorney\" and no notice");
+    // Stacey's check of 2026-12-18: after the change the header said "All changes saved" while the "Review" tab said
+    // "You have unsaved changes." Nothing is unsaved after "Change to an SOP".
+    // "Save" tells the truth about it: with nothing unsaved it makes no new version
+    await p.waitForTimeout(1500);
+    await dela(p).locator("#dp-save").click();
+    await p.waitForTimeout(2500);
+    ok((await type(J)).v === 2, "after \"Change to an SOP\" the page holds nothing unsaved: \"Save\" makes no new version (version " + (await type(J)).v + ")");
     await s.ctx.close(); s = null;
 
     // ---------- A Workflow: the same button ----------
     s = await open(browser, ATT, url(W)); p = s.page; st = await seen(p);
     ok(/This is a Workflow, an older document type/.test(st.older) && /"Starts when" becomes "Trigger"/.test(st.older), "a Workflow says so and says where its parts go: " + st.older.slice(0, 120));
     await dela(p).locator("#st-to-sop").click();
+    const toastSeen = p.locator(".dela-host").first().evaluate((el) => new Promise((res) => { const r = el.shadowRoot || el; const t0 = Date.now(); const tick = () => { const m = /Now an? [A-Za-z]+/.exec(r.textContent || ""); if (m) res(m[0]); else if (Date.now() - t0 > 15000) res(""); else setTimeout(tick, 100); }; tick(); }));
     ok(await until(async () => (await type(W)).t === "sop", 15000), "one click makes the Workflow an SOP");
+    ok((await toastSeen) === "Now an SOP", "the message reads \"Now an SOP\": " + (await toastSeen));
     const wb = (await sql(`select body from playbook_versions where playbook_id = '${W}' and version = 2`))[0].body;
     ok(wb.trigger === "A new inquiry arrives." && wb.done_when === "The engagement letter is signed." && wb.steps.map((x) => x.stage).join("|") === "Inquiry|Conflicts|Decision", "\"Starts when\", \"Finished when\" and the stages moved: " + wb.trigger + " / " + wb.done_when);
     await s.ctx.close(); s = null;

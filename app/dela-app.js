@@ -20782,7 +20782,10 @@
   // What is typed is kept by itself as the member's own working copy; a version is made by Save, by sending for review
   // or approving, and on leaving the document.
   function dpOn() { return !!(lib.pb && lib.pb.editor_v2 && lib.pb.body && lib.pb.body.schema === 2); }
-  function dpJson() { var c = JSON.parse(JSON.stringify(lib.doc || {})); delete c._id; return JSON.stringify(c); }
+  // Stacey's check of 2026-12-18: a list with nothing in it gets one empty line to type in ("Before you start" after
+  // "Change to an SOP"), and that empty line alone made the page say "You have unsaved changes." An empty line in a
+  // list of plain lines is not a change, and it is never saved.
+  function dpJson() { var c = JSON.parse(JSON.stringify(lib.doc || {})); delete c._id; Object.keys(c).forEach(function (k) { if (Array.isArray(c[k]) && c[k].indexOf("") >= 0) c[k] = c[k].filter(function (x) { return x !== ""; }); }); return JSON.stringify(c); }
   function dpState() {
     var key = lib.pb.playbook.id + ":" + lib.pb.playbook.version;
     if (!lib.dp || lib.dp.key !== key) {
@@ -25447,7 +25450,7 @@
   function changeType(t, free) {
     var send = { id: lib.pb.playbook.id, type: t };
     if (free) send.no_ai = true; // "Change to an SOP" promised no Dela AI actions: the server refuses when it could not keep that
-    return api.post("/documents/type", send).then(function (r) { if (!r.ok) { if (r.reason === "switch_off") { D.toast(app, "This page is out of date. Reload it and try again. Nothing was changed.", true); return; } throw r; } lib.doc = null; openPlaybook(lib.pb.playbook.id, "read"); D.toast(app, "Now a " + DOC_TYPE_WORDS[t]); }).catch(pbFail);
+    return api.post("/documents/type", send).then(function (r) { if (!r.ok) { if (r.reason === "switch_off") { D.toast(app, "This page is out of date. Reload it and try again. Nothing was changed.", true); return; } throw r; } lib.doc = null; openPlaybook(lib.pb.playbook.id, "read"); D.toast(app, (t === "sop" ? "Now an " : "Now a ") + DOC_TYPE_WORDS[t]); }).catch(pbFail);
   }
 
   function docSave(note, then) {
