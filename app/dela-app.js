@@ -463,7 +463,7 @@
       return h("button", { class: "nl-sub-b", type: "button", "aria-current": g[0] === tab ? "page" : null, onclick: function () { if (g[0] !== tab) { goTab(g[0]); window.scrollTo(0, 0); } } }, g[1]);
     }));
   }
-  function goTab(key) { if (artEd.open && artUnsaved()) { artEd.ask(function () { goTab(key); }); return; } if (key !== "profile" && artEd.open) { artEd.open = false; window.onbeforeunload = null; } if (tab === "library" && key !== "library") dpLeave(); if (key !== "library") lib2Forget(); closeMore(); if (key === "delegate" || key === "ask") dw.page = "chat"; tab = key; if (key === "inbox") { talk.thread = null; talk.openReply = null; } if (key === "meetings") talk.meeting = null; draw(); }
+  function goTab(key) { if (artEd.open && artUnsaved()) { artEd.ask(function () { goTab(key); }); return; } if (key !== "profile" && artEd.open) { artEd.open = false; window.onbeforeunload = null; } if (tab === "library" && key !== "library") dpLeave(); if (key !== "library") lib2Forget(); if (key !== "profile" && prof) prof.liKeep = null; closeMore(); if (key === "delegate" || key === "ask") dw.page = "chat"; tab = key; if (key === "inbox") { talk.thread = null; talk.openReply = null; } if (key === "meetings") talk.meeting = null; draw(); }
   function navItem(t, folded) {
     return h("button", { class: "nl-item", type: "button", "aria-current": t[0] === tab || SUBPARENT[tab] === t[0] ? "page" : null, "aria-label": folded ? t[1] : null, "data-tip": t[1], onclick: function () { goTab(t[0]); } },
       icon(ICON_FOR[t[0]] || "chev"), h("span", { class: "lbl", text: t[1] }));
@@ -6447,8 +6447,16 @@
     // bottom of the screen for 4 seconds, which the ChatGPT check missed, and the same address sent again said nothing
     // that explained why nothing changed.
     var msg = h("p", { class: "small", id: "li-msg", role: "status", "aria-live": "polite" });
-    function say(text, bad) { msg.textContent = text; msg.className = "small notice" + (bad ? " bad" : ""); }
+    // Fix (Stacey's check of step 140, 2026-12-18): the message is kept with the page, so it is still there when the
+    // card is drawn again, and an answer that arrives after a redraw goes to the card on the screen, not the old one.
+    // It was lost when the page drew the card again while LinkedIn's answer was on its way.
+    function say(text, bad) {
+      prof.liKeep = { text: text, bad: !!bad };
+      var live = msg.isConnected ? msg : profEl.querySelector("#li-msg") || msg;
+      live.textContent = text; live.className = "small notice" + (bad ? " bad" : "");
+    }
     if (prof.liMsg) { say(prof.liMsg, prof.liMsgBad); prof.liMsg = ""; prof.liMsgBad = false; }
+    else if (prof.liKeep) { msg.textContent = prof.liKeep.text; msg.className = "small notice" + (prof.liKeep.bad ? " bad" : ""); }
     // The address in the box as the server wants it, or "" after saying what is wrong with it
     function readUrl() {
       var u = url.value.trim();
