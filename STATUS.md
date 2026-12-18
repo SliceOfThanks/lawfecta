@@ -22,7 +22,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Independent review: GitHub issue 125. Its must-fix (help revisions only together with the switch) was met: 0655 and the switch went in one step. Tests strengthened in 8905b3e7. Left open: a checklist cleared on purpose and saved comes back filled from the SOP's KPIs (before, it came back as the default lines).
 - The help article "journey-firm-business" was not rewritten by 0655: its text on the site differs from the first text (last changed 2026-11-29), so the migration left it alone. It still says "review KPIs on your Workflows".
 - Change log entry given to Stacey (top of docs/CHANGELOG.md). No hand-off document (Stacey: not needed). No check file (Stacey 2026-12-18: no more testing, release it).
-- Still in the test attorney's Library (member 2396): "TEST 134 Handling a fee dispute" and "TEST 134 Client intake", both now SOPs. Removing them needs Stacey's words.
+- The two test documents "TEST 134 Handling a fee dispute" and "TEST 134 Client intake" were removed from the test attorney's Library (member 2396) on Stacey's word, 2026-12-18, with the app's own delete-draft function.
 
 ## Step 134 release 2 on the site for the Lawfecta Team first, 2026-12-18 (release record 52), now superseded by the entry above
 - Live code 9c11b18e, api 256, migrations 0653 and 0654, switch sop_two_types at "staff" (the Lawfecta Team and listed test accounts; the owner and the test attorney have it).
