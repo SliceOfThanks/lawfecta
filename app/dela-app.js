@@ -20638,9 +20638,10 @@
       var fromKpis = null, pd0 = stOn() && !locked3 && lib.pb && lib.pb.playbook && (!v.parent || !v.parent.id || v.parent.id === lib.pb.playbook.id) ? docWork() : null;
       if (pd0 && pd0.type === "sop") {
         var kl = (pd0.kpis || []).filter(function (x) { return String(x.name || "").trim(); }).map(function (x) { return String(x.name).trim() + (String(x.target || "").trim() ? ": " + String(x.target).trim() : ""); }), used = [];
-        if (kl.length && !(k.checklist || []).length) { chk.value = kl.join("\n"); used.push("the \"KPIs\" box"); }
-        if (!k.done && String(pd0.done_when || "").trim()) { done.value = fmtPlain(pd0.done_when); used.push("\"Done when\""); }
-        if (used.length) fromKpis = h("p", { class: "small", id: "dg-from-kpis", role: "note", text: "Started from this SOP's " + used.join(" and ") + ". Change anything, then save. Nothing is saved yet." });
+        var ks = v.kpis_saved || null; // the server sends defaults in k, so "saved" comes from its own flag; an older server sends none and nothing is filled
+        if (kl.length && ks && !ks.checklist) { chk.value = kl.join("\n"); used.push("the \"KPIs\" box"); }
+        if (ks && !ks.done && String(pd0.done_when || "").trim()) { done.value = fmtPlain(pd0.done_when); used.push("\"Done when\""); }
+        if (used.length) fromKpis = h("p", { class: "small", id: "dg-from-kpis", role: "note", text: "Started from " + used.join(" and ") + " of this SOP. Change anything, then save. Nothing is saved yet." });
       }
       var s3 = h("div", null, fromKpis, h("p", { class: "small muted", text: "These become the SOP's quality check and the rubric Dela AI's milestone check scores the gig against. No client information." }),
         h("div", { class: "row" }, field("Turnaround (business days)", days), field("Accuracy target (%)", acc)), field("Quality checklist, one per line", chk), field("What done means", done));

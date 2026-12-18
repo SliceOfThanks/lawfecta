@@ -6404,7 +6404,10 @@ async function delegationView(ctx: Ctx, s: Session, id: string): Promise<Record<
   const hours = d.delegation.kind === "setup" ? Math.max(rec?.hours_each ?? 4, 2) : (rec?.hours_each ?? (t.minutes ? t.minutes * (rec?.share ?? 0.3) / 60 : 1));
   const budget = suggestBudget(hours, Number(await setting(ctx, "automate.rate_low_cents", "4000")) || 4000, Number(await setting(ctx, "automate.rate_high_cents", "7500")) || 7500,
     Number(await setting(ctx, "gig.min_budget_cents", "25000")) || 25000, Number(await setting(ctx, "fee.client_bps", "500")) || 500, Number(await setting(ctx, "fees.floor_cents_per_party", "1000")) || 1000);
-  return { ...d, recommendation: rec ?? null, kpis, budget, hours: Math.round(hours * 10) / 10,
+  // Step 134 release 2: "kpis" always carries defaults, so the page cannot tell them from saved ones. This says which were saved.
+  const savedK = (d.delegation.kpis && typeof d.delegation.kpis === "object" ? d.delegation.kpis : {}) as Record<string, any>;
+  const kpis_saved = { checklist: Array.isArray(savedK.checklist) && savedK.checklist.length > 0, done: String(savedK.done ?? "").trim() !== "" };
+  return { ...d, recommendation: rec ?? null, kpis, kpis_saved, budget, hours: Math.round(hours * 10) / 10,
     parent_steps: body.steps.map((st, i) => ({ n: i + 1, text: st.text, attorney_decides: st.attorney_decides, judgment: !st.not_judgment && looksLikeJudgment(st.text), chosen: steps.includes(i + 1) })) };
 }
 async function delegationStart(ctx: Ctx) {
