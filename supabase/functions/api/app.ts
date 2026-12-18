@@ -68,6 +68,7 @@ import { casePrompt, DISPUTE_NOTE, DRAFT_SYSTEM as DISPUTE_DRAFT_SYSTEM, readDra
 import { carryScreenshots, CHAT_SYSTEM, DRAFT_SYSTEM, FILL_SYSTEM, IMPORT_SYSTEM, missingSystem, playbookText, readJson, readPlaybook } from "./lib/playbooks/ai.ts";
 import { FORM_LIMITS } from "./lib/limits.ts";
 import { notConnected, type TrialBd, type TrialCandidate } from "./lib/trial/bd.ts";
+import { addressFits, authorizeUrl, linkedinPerson, namesMatch, type LinkedInPerson } from "./lib/profiles/linkedin.ts";
 import { liveBd } from "./lib/trial/bd-live.ts";
 import { checkMember, runTrial, type Allowance, type MemberOutcome, type RunDeps, type TrialStore } from "./lib/trial/run.ts";
 import { trialEmail } from "./lib/trial/rules.ts";
@@ -4481,6 +4482,60 @@ async function recDaily(ctx: Ctx) {
 
 const verifyHash = (t: string) => sha256Hex("dela-verify:" + t);
 
+// ---------- Step 140: Connect LinkedIn (docs/briefs/step-140-connect-linkedin.md) ----------
+// The member signs in on LinkedIn's own page and comes back to /dela with a one-use code. DELA trades the code for the
+// name on that LinkedIn account and compares it with the profile name. The database decides (a match passes the check,
+// anything else goes to the Lawfecta Team). DELA keeps the name and a hash of the LinkedIn account number, nothing else.
+const linkedinStateHash = (t: string) => sha256Hex("dela-linkedin-state:" + t);
+const linkedinAccountHash = (sub: string) => sha256Hex("dela-linkedin-account:" + sub);
+
+async function linkedinConnectStart(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  const clientId = ctx.deps.env("LINKEDIN_CLIENT_ID");
+  if (!clientId || !ctx.deps.env("LINKEDIN_CLIENT_SECRET")) return json(ctx, { ok: false, reason: "connect_not_ready" });
+  // LinkedIn sends the member back to the DELA page of the site they are on (one of the allowed sites, never another)
+  const origin = ctx.req.headers.get("origin") ?? "";
+  if (!origins(ctx.deps).includes(origin)) throw new HttpError(400, "bad_request");
+  const redirect = origin + "/dela";
+  const state = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_begin", { p_person: s.person_id, p_url: str(ctx.body.url, 300), p_state_hash: await linkedinStateHash(state), p_redirect: redirect });
+  if (!r?.ok || r.duplicate) return json(ctx, r);
+  return json(ctx, { ok: true, go: authorizeUrl(clientId, redirect, state) });
+}
+
+async function linkedinConnectFinish(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  const hash = await linkedinStateHash(need(str(ctx.body.state, 200)));
+  const done = (r: Record<string, any> | null) => json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r);
+  const finish = (result: string, account: string | null, name: string | null, why: string | null) =>
+    rpc<Record<string, any>>(ctx, "dela_linkedin_connect_finish", { p_person: s.person_id, p_state_hash: hash, p_result: result, p_account: account, p_li_name: name, p_why: why });
+  const open = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_open", { p_person: s.person_id, p_state_hash: hash });
+  if (!open?.ok) return json(ctx, open);
+  // Answered already (the page loaded twice): the first answer again, and LinkedIn is not asked a second time
+  if (open.done) return done(await finish("cancelled", null, null, null));
+  const code = str(ctx.body.code, 2000);
+  if (!code) return done(await finish("cancelled", null, null, null));
+  let who: LinkedInPerson;
+  try {
+    who = await linkedinPerson(f(ctx), ctx.deps.env("LINKEDIN_CLIENT_ID"), ctx.deps.env("LINKEDIN_CLIENT_SECRET"), String(open.redirect_uri), code);
+  } catch (e) {
+    const why = String((e as Error)?.message ?? "");
+    // LinkedIn takes a code once. When the page sent the answer twice at the same moment, the other request has the
+    // result by now: give that one, not "LinkedIn did not accept that sign-in" (AI review issue 123)
+    if (why === "linkedin_refused") {
+      const again = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_open", { p_person: s.person_id, p_state_hash: hash }).catch(() => null);
+      if (again?.ok && again.done) return done(await finish("cancelled", null, null, null));
+    }
+    return json(ctx, { ok: false, reason: why === "linkedin_refused" ? "linkedin_refused" : "linkedin_unreachable" });
+  }
+  // The name first, then the address typed: LinkedIn does not say which address the account has
+  const why = !namesMatch(String(open.first_name ?? ""), String(open.last_name ?? ""), who.given, who.family) ? "name_differs"
+    : !addressFits(String(open.url ?? ""), who.family) ? "address_differs" : "";
+  return done(await finish("signed_in", await linkedinAccountHash(who.sub), who.name, why));
+}
+
 async function requiredFor(ctx: Ctx, side: Side): Promise<string[]> {
   const r = await rpc<unknown>(ctx, "dela_setting", { p_key: "profile.required." + side });
   return Array.isArray(r) ? r.map(String) : [];
@@ -4695,7 +4750,7 @@ async function profileGet(ctx: Ctx) {
   // Stacey 2026-12-01: the "Your articles" card on the profile editor, with the same links as the profile's Articles tab
   const articlesOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
   const articleCard = articlesOn ? { articles_on: true, ...(await articleLinks(ctx, s.person_id)) } : { articles_on: false };
-  // Step 112: the "Your promotions" card, behind the switch fl_promotions, with the same plan rule as articles
+  // Step 140: the "Your promotions" card, behind the switch fl_promotions, with the same plan rule as articles
   const promotionsOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
   const promoCard = promotionsOn ? { promotions_on: true, ...(await promotionLinks(ctx, s.person_id)) } : { promotions_on: false };
   return json(ctx, { ...r, two_way: twoWay, listing_pulled: pulled, listing_held: pullHeld, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, ...promoCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
@@ -6813,7 +6868,7 @@ async function freelancerProfile(ctx: Ctx) {
   if (!r?.ok) return json(ctx, r);
   await withPhotos(ctx, [r]);
   const posts = await bdMemberPosts(ctx, Number(r.bd_member_id) || 0);
-  // Step 112b: the website's post numbers go only to the member on their own page (for Edit and Remove)
+  // Step 140b: the website's post numbers go only to the member on their own page (for Edit and Remove)
   const promo = await bdPromotions(ctx, Number(r.bd_member_id) || 0, posts, String(r.person_id) === s.person_id && s.side === "freelancer");
   const community = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
   const arts = community ? await bdArticles(ctx, Number(r.bd_member_id) || 0, posts) : null;
@@ -6822,7 +6877,7 @@ async function freelancerProfile(ctx: Ctx) {
     promo.list = promo.list.map((x) => ({ ...x, title: stripContact(x.title).text, text: stripContact(x.text).text }));
   }
   delete r.bd_member_id;
-  // Step 112: on their own page a freelancer gets the links to add and manage promotions (switch fl_promotions)
+  // Step 140: on their own page a freelancer gets the links to add and manage promotions (switch fl_promotions)
   const isOwn = String(r.person_id) === s.person_id;
   // The Promotions tab itself follows the viewer's switch too: off, the page is as before (promotions inside Services)
   const promoTab = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
@@ -6841,10 +6896,10 @@ async function articleLinks(ctx: Ctx, person: string) {
   return { articles_write: String(l.write || ""), articles_manage: String(l.manage || ""), articles_min_plan: l.can_write ? "" : String(l.min_plan || ""), articles_upgrade: l.can_write ? "" : String(l.upgrade || "") };
 }
 
-// Step 112: the member's own links to add and manage promotions on the website, only when their plan may add one
+// Step 140: the member's own links to add and manage promotions on the website, only when their plan may add one
 // (settings bd.promotions_plans, bd.promotions_no_bd_plans, bd.promotions_write_path, bd.promotions_manage_path).
 async function promotionLinks(ctx: Ctx, person: string) {
-  // Step 112b: promotions are written in DELA (the promotion form); the website's member pages are never linked
+  // Step 140b: promotions are written in DELA (the promotion form); the website's member pages are never linked
   const none = { promotions_can_write: false, promotions_write: "", promotions_manage: "", promotions_min_plan: "", promotions_upgrade: "" };
   if (!person) return none;
   const l = await rpc<Record<string, any> | null>(ctx, "dela_promotion_links", { p_person: person }).catch(() => null);
@@ -6852,7 +6907,7 @@ async function promotionLinks(ctx: Ctx, person: string) {
   return { ...none, promotions_can_write: l.can_write === true, promotions_min_plan: l.can_write ? "" : String(l.min_plan || ""), promotions_upgrade: l.can_write ? "" : String(l.upgrade || "") };
 }
 
-// ---------- Step 112b: promotions written in DELA ----------
+// ---------- Step 140b: promotions written in DELA ----------
 // Stacey 2026-12-11: "all on platform post types need to be built into /dela". A freelancer adds, changes and removes a
 // promotion on a DELA screen; DELA saves it to the website as a Promotion post (bd.promotions_data_id) through the
 // website's API. The website stays the one record: DELA keeps only request ids (one click makes one promotion).
@@ -12699,6 +12754,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /licenses/confirm": { const s = await attorney(ctx); return json(ctx, await rpc(ctx, "dela_license_email_confirm", { p_person: s.person_id, p_token_hash: await verifyHash(str(ctx.body.token, 200)) })); }
       case "POST /licenses/action": { const s = await attorney(ctx); const r = await rpc<Record<string, any>>(ctx, "dela_license_action", { p_person: s.person_id, p_license: uuid(ctx.body.id), p_action: str(ctx.body.action, 20) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
       case "POST /linkedin/submit": { const s = await memberSide(ctx); if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only"); const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_submit", { p_person: s.person_id, p_url: str(ctx.body.url, 300) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
+      case "POST /linkedin/connect/start": return await linkedinConnectStart(ctx);
+      case "POST /linkedin/connect/finish": return await linkedinConnectFinish(ctx);
       case "POST /worker": return await worker(ctx);
       case "POST /release/claim": return await releaseCi(ctx, "claim");
       case "POST /release/finish": return await releaseCi(ctx, "finish");

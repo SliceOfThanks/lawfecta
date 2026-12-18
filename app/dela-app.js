@@ -782,6 +782,9 @@
   // One profile box (what is missing, and what still stands between the member and invitations), what needs attention,
   // work, and Ask DELA as one line. Every number comes from me.home (dela_home_counts); nothing is estimated.
   var profileJump = null, profileJumpKey = null;
+  // Step 140: set when the page opens on the way back from LinkedIn's sign-in (dela?code=...&state=...)
+  var liBack = null;
+  function liConnectOn() { return !!(me && (me.switches || {}).linkedin_connect); }
   var SECTION_FOR = { practice_areas: "prof-areas", summary: "pf-sec-summary", experience: "pf-sec-experience", education: "pf-sec-experience", services: "pf-sec-services", software: "pf-sec-services", timezone: "pf-sec-work", capacity: "pf-sec-work", acknowledged: "pf-sec-work", city: "pf-sec-contact", state: "pf-sec-contact", phone: "pf-sec-contact", website: "pf-sec-contact", jurisdictions: "pf-sec-practice" };
   // Step 130c: the one Profile menu (switch profile_menu) is drawn only with the new header (switch profile_header) on.
   // The header's banner says whether attorneys can find the member, which the old strip and the right column said
@@ -897,6 +900,8 @@
     if (k === "photo") { goProfile(nx.section || "pf-sec-basics", "photo"); return; }
     if (k === "agency") { goTab("agency"); return; }
     if (k === "waiting") { if (btn) goTab("work"); return; }
+    // Step 140: with "Connect LinkedIn" on, the check is done in one place, the "LinkedIn check" card on the Profile page
+    if (k === "linkedin" && liConnectOn()) { goProfile("sec-verify"); return; }
     if (k === "license") {
       if (nx.section) { goProfile(nx.section); return; }
       licenseAsk("post", function (res) { if (res === "verified" || res === "sent") { D.toast(app, res === "verified" ? "Your license is verified." : "Sent. The Lawfecta Team usually answers within " + checkDaysText() + "."); refresh(); } });
@@ -953,7 +958,10 @@
     if (nx.reason) body.appendChild(h("p", { class: "small", id: "home-next-reason", text: "The Lawfecta Team said: " + nx.reason }));
     var go = nx.button ? h("button", { class: "blue", type: "button", id: "home-next-go" }, nx.button) : null;
     if (go) go.addEventListener("click", function () { nudgeGo(me.next, go, false); });
-    if (nx.kind === "linkedin") {
+    if (nx.kind === "linkedin" && liConnectOn()) {
+      if (go) go.textContent = "Open my LinkedIn check";
+      body.appendChild(h("p", { class: "small", id: "home-next-connect", text: "Sign in to LinkedIn there to pass the check right away." }));
+    } else if (nx.kind === "linkedin") {
       var li = h("input", { type: "url", id: "home-next-li", class: "st-in", placeholder: "https://www.linkedin.com/in/your-name", autocomplete: "url", value: nx.url || "" });
       li.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); nudgeGo(me.next, go, false); } });
       body.appendChild(field("LinkedIn profile address", li, "Open your own LinkedIn profile and copy the address from the top of the browser."));
@@ -6071,7 +6079,7 @@
     if (st.readiness === "restricted") { k = "paused"; title = "Matching paused"; say = (READY_WORDS.freelancer || {}).restricted; go = "Contact support"; }
     else if (profLeft.length) { k = "incomplete"; say = "Finish your profile so attorneys can find you."; go = profLeft[0].key === "services" ? "Add services" : "Continue setup"; goTo = profLeft[0].jump; }
     else if (checkStep && !checkStep.done && (ver === "rejected" || ver === "expired")) { k = "verify_fix"; say = ver === "expired" ? "Your LinkedIn check is out of date. Renew it." : li.reason ? "Your LinkedIn check needs a correction: " + li.reason : "Your LinkedIn check needs a correction."; go = "Review details"; goTo = "sec-verify"; }
-    else if (checkStep && !checkStep.done && ver !== "pending") { k = "verify_start"; say = "Ask the Lawfecta Team to check your LinkedIn profile."; go = "Start the LinkedIn check"; goTo = "sec-verify"; }
+    else if (checkStep && !checkStep.done && ver !== "pending") { k = "verify_start"; say = liConnectOn() ? "Sign in to LinkedIn to pass your LinkedIn check right away." : "Ask the Lawfecta Team to check your LinkedIn profile."; go = "Start the LinkedIn check"; goTo = "sec-verify"; }
     else if (availStep && st.availability === "unavailable") { k = "unavailable"; say = "You've chosen not to take new work."; go = "Update availability"; goTo = "sec-availability"; }
     else if (availStep && !availStep.done) { k = "stale"; say = "Confirm you're taking new work." + (st.availability_confirmed_at ? " Last confirmed " + D.date(st.availability_confirmed_at) + (st.availability_due_at && !fresh ? "; it ran out on " + D.date(st.availability_due_at) : "") + "." : ""); go = "Confirm availability"; goTo = "sec-availability"; }
     else if (checkStep && !checkStep.done) { k = "pending"; say = "The Lawfecta Team is reviewing your information."; go = "View status"; goTo = "sec-verify"; }
@@ -6418,27 +6426,80 @@
   function linkedinCard() {
     var r = prof.data, set = r.settings, li = r.linkedin;
     var card = h("div", { class: "card" }, h("h2", { text: "LinkedIn check" }));
-    if (!set.verification_on) { card.appendChild(h("p", { text: "LinkedIn checks open soon." })); return card; }
-    card.appendChild(h("p", { class: "small muted", text: "The Lawfecta Team checks that the name on your LinkedIn profile matches your Dela AI profile, and that LinkedIn shows its verified badge. We never ask for ID documents or a passport." }));
+    if (!set.verification_on) {
+      card.appendChild(h("p", { text: "LinkedIn checks open soon." }));
+      // Back from LinkedIn while the checks were turned off: the member is told, and the one-use code is dropped
+      if (liBack) { liBack = null; card.appendChild(h("p", { class: "notice bad", id: "li-back-off", role: "alert", text: "LinkedIn checks were turned off while you were signing in, so nothing changed. Please try again later." })); }
+      return card;
+    }
+    var connect = liConnectOn();
+    card.appendChild(h("p", { class: "small muted", id: "li-intro", text: connect
+      ? "Sign in to LinkedIn to pass this check right away. LinkedIn shares your name and profile photo with Dela AI. Dela AI keeps only your name. When it is the same as the name on your Dela AI profile, and the address below is your own profile, the check passes at once. Dela AI never sees your LinkedIn password and never posts anything. We never ask for ID documents or a passport."
+      : "The Lawfecta Team checks that the name on your LinkedIn profile matches your Dela AI profile, and that LinkedIn shows its verified badge. We never ask for ID documents or a passport." }));
     if (li) {
       card.appendChild(h("div", { class: "row" }, h("span", { class: "grow small", text: li.url }), h("span", { class: "badge " + (li.status === "verified" ? "ready" : li.status === "pending" ? "held" : "bad"), text: LIC_WORDS[li.status] || li.status })));
       if (li.reason) card.appendChild(h("p", { class: "notice", text: li.reason }));
     }
     var url = h("input", { type: "url", "aria-label": "LinkedIn profile address", style: "width:100%", placeholder: "linkedin.com/in/your-name" });
     url.value = li ? li.url : prof.body.linkedin || "";
-    var go = h("button", { class: li && li.status === "verified" ? "ghost small" : "blue small" }, li ? "Send for a new check" : "Ask for the check");
+    var go = h("button", { class: connect || (li && li.status === "verified") ? "ghost small" : "blue small", id: "li-by-hand" }, li ? "Send for a new check" : "Ask for the check");
     // Fix (step 98 check, 2026-11-29): the answer to the button stays in the card under it. It was only a box at the
     // bottom of the screen for 4 seconds, which the ChatGPT check missed, and the same address sent again said nothing
     // that explained why nothing changed.
     var msg = h("p", { class: "small", id: "li-msg", role: "status", "aria-live": "polite" });
     function say(text, bad) { msg.textContent = text; msg.className = "small notice" + (bad ? " bad" : ""); }
-    if (prof.liMsg) { say(prof.liMsg); prof.liMsg = ""; }
-    go.addEventListener("click", function () {
+    if (prof.liMsg) { say(prof.liMsg, prof.liMsgBad); prof.liMsg = ""; prof.liMsgBad = false; }
+    // The address in the box as the server wants it, or "" after saying what is wrong with it
+    function readUrl() {
       var u = url.value.trim();
       if (u && !/^https?:/i.test(u)) u = "https://" + u;
       u = u.replace(/^http:/i, "https:");
       // The same rule as the server (dela_linkedin_submit): a LinkedIn profile address, linkedin.com/in/your-name
-      if (!/^https:[/][/]([a-z]{2,3}[.])?linkedin[.]com[/]in[/][A-Za-z0-9_%-]{3,100}[/]?$/i.test(u)) { say(D.errorText("bad_linkedin"), true); D.toast(app, D.errorText("bad_linkedin"), true); return; }
+      if (!/^https:[/][/]([a-z]{2,3}[.])?linkedin[.]com[/]in[/][A-Za-z0-9_%-]{3,100}[/]?$/i.test(u)) { say(D.errorText("bad_linkedin"), true); D.toast(app, D.errorText("bad_linkedin"), true); return ""; }
+      return u;
+    }
+    // Step 140: "Connect LinkedIn". The member signs in on LinkedIn's own page and comes back here; the answer is
+    // shown in this card (liAnswer). The by-hand button stays for members who cannot or will not sign in.
+    var liGo = null;
+    if (connect) {
+      liGo = h("button", { class: li && li.status === "verified" ? "ghost small" : "blue small", type: "button", id: "li-connect" }, "Connect LinkedIn");
+      liGo.addEventListener("click", function () {
+        var u = readUrl();
+        if (!u) return;
+        // Leaving for LinkedIn reloads this page, so typed changes are saved first
+        if (prof.dirty) { say("Save your profile first, then press \"Connect LinkedIn\". You leave this page for a moment to sign in on LinkedIn.", true); return; }
+        liGo.disabled = true; go.disabled = true;
+        api.post("/linkedin/connect/start", { url: u }).then(function (x) {
+          if (x.ok === false) throw new Error(x.reason);
+          if (x.duplicate) { liGo.disabled = false; go.disabled = false; say("This LinkedIn address is already checked and verified. Nothing more is needed."); return; }
+          // Only LinkedIn's own sign-in page is ever opened from here
+          if (String(x.go || "").indexOf("https://www.linkedin.com/oauth/") !== 0) throw new Error("server_error");
+          say("Taking you to LinkedIn to sign in...");
+          location.href = x.go;
+        }).catch(function (e) { liGo.disabled = false; go.disabled = false; say(D.errorText(e && e.message ? e.message : String(e)), true); });
+      });
+    }
+    if (liBack) {
+      var back = liBack; liBack = null;
+      say("Checking with LinkedIn...");
+      api.post("/linkedin/connect/finish", back.code ? { state: back.state, code: back.code } : { state: back.state, error: back.error || "cancelled" }).then(function (x) {
+        if (x.ok === false) throw new Error(x.reason);
+        var words = x.outcome === "verified" ? "Your LinkedIn check has passed. You signed in to LinkedIn and the name matches your Dela AI profile."
+          : x.outcome === "cancelled" ? "The LinkedIn sign-in was cancelled. Nothing changed. Press \"Connect LinkedIn\" to try again."
+          : x.outcome === "unchanged" ? "Your LinkedIn check is still verified and nothing changed. The sign-in could not confirm the new address by itself. To change your LinkedIn address, type it in the box and press \"Send for a new check\"."
+          : x.reason === "account_in_use" ? "You signed in to LinkedIn, but that LinkedIn account was already used for another Dela AI member, so the Lawfecta Team will check it by hand. You get a notice when the check is done."
+          : x.reason === "address_in_use" ? "You signed in to LinkedIn, but another Dela AI member already uses that LinkedIn address, so the Lawfecta Team will check it by hand. You get a notice when the check is done."
+          : x.reason === "address_differs" ? "You signed in to LinkedIn and the name matches, but the LinkedIn address you typed does not show that name, so the Lawfecta Team will check it by hand, usually within " + checkDaysText() + ". You get a notice when the check is done."
+          : "You signed in to LinkedIn, but the name on LinkedIn is not the same as the name on your Dela AI profile, so the Lawfecta Team will check it by hand, usually within " + checkDaysText() + ". You get a notice when the check is done.";
+        if (x.outcome === "verified") D.toast(app, "Your LinkedIn check has passed");
+        if (x.outcome === "cancelled" || x.outcome === "unchanged") { say(words); return; }
+        prof.liMsg = words; loadProfile();
+        if (x.outcome === "verified") api.get("/me").then(function (r) { if (r && r.me) { me = r.me; } }).catch(function () { /* Home reads it again when opened */ });
+      }).catch(function (e) { say(D.errorText(e && e.message ? e.message : String(e)), true); });
+    }
+    go.addEventListener("click", function () {
+      var u = readUrl();
+      if (!u) return;
       go.disabled = true;
       api.post("/linkedin/submit", { url: u }).then(function (x) {
         go.disabled = false;
@@ -6453,7 +6514,8 @@
       }).catch(function (e) { go.disabled = false; say(D.errorText(e && e.message ? e.message : String(e)), true); err(e); });
     });
     card.appendChild(field("LinkedIn profile address", url));
-    card.appendChild(h("div", { class: "row" }, go));
+    card.appendChild(h("div", { class: "row" }, liGo, go));
+    if (connect) card.appendChild(h("p", { class: "small muted", id: "li-by-hand-note", text: "Not able to sign in to LinkedIn here? \"" + go.textContent + "\" sends your address to the Lawfecta Team, who check it by hand, usually within " + checkDaysText() + "." }));
     card.appendChild(msg);
     return card;
   }
@@ -29937,6 +29999,15 @@
   try {
     var want = new URLSearchParams(location.search).get("tab");
     if (want && /^[a-z]+$/.test(want)) tab = want;
+    // Step 140: back from LinkedIn's sign-in (dela?code=...&state=..., or dela?error=...&state=... when the member
+    // said no there). The "LinkedIn check" card on the Profile page gives the answer; the code is taken out of the
+    // address at once so a reload or a copied link does not carry it.
+    var liQ = new URLSearchParams(location.search), liState = liQ.get("state");
+    if (liState && /^[A-Za-z0-9_-]{20,200}$/.test(liState) && (liQ.get("code") || liQ.get("error"))) {
+      liBack = { state: liState, code: String(liQ.get("code") || "").slice(0, 2000), error: String(liQ.get("error") || "").slice(0, 100) };
+      tab = "profile"; profileJump = "sec-verify";
+      try { history.replaceState(null, "", location.pathname + "?tab=profile"); } catch (e3) { /* the address stays */ }
+    }
     // The Usage page on the member dashboard (/account/usage) shows the usage view
     if (location.pathname.indexOf("/account/usage") >= 0) tab = "usage";
     // A document link from a notice or a test (dela?tab=library&pb=ID) opens that document
