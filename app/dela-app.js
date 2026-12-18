@@ -3037,6 +3037,11 @@
     }
     return box;
   }
+  // Step 134 release 2 (sop_two_types): the chat writes an SOP or a Policy, the button is named for it, and the member
+  // can switch the type on the card without another question to Dela AI
+  var dwTypePick = {};
+  function dwGenType(b) { var t = (chat && dwTypePick[chat.id]) || (b && b.type) || "sop"; return typeof stOn === "function" && stOn() ? (t === "policy" ? "policy" : "sop") : t; }
+  function dwGenWord(b) { return typeof stOn === "function" && stOn() ? (dwGenType(b) === "policy" ? "policy" : "SOP") : "playbook"; }
   function dwBuild() {
     for (var i = chat.messages.length - 1; i >= 0; i--) { var m = chat.messages[i]; if (m.role === "assistant" && m.meta && m.meta.build) return m.meta.build; }
     return null;
@@ -3067,7 +3072,7 @@
     var end = function () { dw.genBusy = false; };
     api.get("/library").then(function (L) {
       if (!L || !L.org_id) throw new Error("library_off");
-      return api.post("/documents/draft", { org_id: L.org_id, type: b.type || "sop", request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, answers: { name: title } }).then(function (r) {
+      return api.post("/documents/draft", { org_id: L.org_id, type: dwGenType(b), type_agreed: typeof stOn === "function" && stOn() ? true : undefined, request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, answers: { name: title } }).then(function (r) {
         end();
         if (r && r.ok) {
           dw.genReq = null; lib.org = L.org_id;
@@ -3158,7 +3163,7 @@
         if (gigDoc) { gigs.newFrom = gigDoc.id; gigs.wiz = { doc: gigDoc.id }; gigs.fromDw = true; tab = "projects"; draw(); window.scrollTo(0, 0); } else dwGo("gigs");
       } }, icon("doc"), "Prepare gig draft"));
       // Step 118a: with the conversation on, one click writes the playbook from this chat, at any point in it
-      if (convOn()) acts.push(h("button", { class: meta.build ? "blue" : "ghost", type: "button", id: "aw-gen", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your playbook..." : "Generate playbook now"));
+      if (convOn()) acts.push(h("button", { class: meta.build ? "blue" : "ghost", type: "button", id: "aw-gen", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your " + dwGenWord(meta.build) + "..." : "Generate " + dwGenWord(meta.build) + " now"));
       else if (w.library) acts.push(h("button", { class: "ghost", type: "button", id: "aw-draft", onclick: function () {
         var c0 = chat.list.filter(function (x) { return x.id === chat.id; })[0]; lib.fromChat = { id: chat.id, title: c0 ? c0.title : "this chat", text: chatTranscript() }; goTab("library");
       } }, icon("book"), "Save as a playbook draft"));
@@ -3318,7 +3323,9 @@
         (build.open || []).length ? h("div", { class: "dw-build-open", id: "dw-build-open" }, h("b", { class: "small", text: "Still to confirm" }),
           h("ul", null, build.open.map(function (o) { return h("li", { text: o }); })),
           h("p", { class: "small muted", style: "margin:4px 0 0", text: "These are marked \"To confirm\" in the draft. Dela AI does not guess them." })) : null,
-        h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your playbook..." : "Generate playbook now"),
+        stOn() ? h("p", { class: "small", id: "dw-build-type", style: "margin:0 0 8px" }, h("span", { text: "Dela AI will write this as " + (dwGenType(build) === "policy" ? "a Policy (a rule with no steps). " : "an SOP (work that is done, in steps or with decisions). ") }),
+          h("button", { class: "linkish", type: "button", id: "dw-build-type-b", onclick: function () { dwTypePick[chat.id] = dwGenType(build) === "policy" ? "sop" : "policy"; drawWs(); } }, dwGenType(build) === "policy" ? "Write an SOP instead" : "Write a policy instead")) : null,
+        h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your " + dwGenWord(build) + "..." : "Generate " + dwGenWord(build) + " now"),
         h("p", { class: "small muted", style: "margin:8px 0 0", text: "You can generate it at any time. Anything Dela AI does not have yet shows in the draft's quality panel, so you can add it later." })));
     }
     if (chat.drafts.length) side.push(h("section", { class: "card", id: "aw-drafts" }, h("h2", { text: "Drafts from this chat" }), h("ul", { class: "aw-docs" }, chat.drafts.map(function (d) {
@@ -3329,7 +3336,7 @@
     side.push(h("section", { class: "card dw-next", id: "aw-next", "aria-labelledby": "dw-next-h" },
       h("div", { class: "dw-ctx-top" }, icon("bulb"), h("h2", { id: "dw-next-h", text: "What happens next?" })),
       h("p", { id: "dw-next-p", text: named ? "Review the suggested tasks, adjust as needed, and prepare a gig draft for your review. Nothing is published or shared until you decide to proceed."
-        : build ? "Answer Dela AI's question, or click \"Generate playbook now\". Dela AI writes a draft for you to review. Nothing is approved, published or shared until you decide."
+        : build ? "Answer Dela AI's question, or click \"Generate " + dwGenWord(build) + " now\". Dela AI writes a draft for you to review. Nothing is approved, published or shared until you decide."
         : nSel ? "Ask a follow-up, or ask Dela AI which steps of the selected playbook someone else could do. Nothing is published or shared until you decide to proceed."
         : "Ask a follow-up, or click \"Manage sources\" and select a playbook so Dela AI answers from your own process. Suggestions are not approvals, and nothing is shared until you decide." })));
     chatEl.appendChild(h("div", { class: "dw-wrap" }, h("div", { class: "dw-2" }, box, h("div", { class: "dw-side" }, side))));
@@ -20280,7 +20287,7 @@
         if (!sg.ok) throw sg;
         D.clear(out);
         var starter = sg.starter ? (st.starters || []).filter(function (x) { return x.id === sg.starter.id; })[0] : null;
-        var others = h("div", { class: "row", style: "flex-wrap:wrap;margin-top:8px", hidden: true }, ["sop", "workflow", "playbook", "policy"].filter(function (t) { return t !== sg.type; }).map(function (t) {
+        var others = h("div", { class: "row", style: "flex-wrap:wrap;margin-top:8px", hidden: true }, ["sop", "workflow", "playbook", "policy"].filter(function (t) { return t !== sg.type && st.types[t]; }).map(function (t) {
           return h("button", { class: "ghost small", type: "button", title: st.types[t].line, onclick: function () { use(t, null, sg); } }, st.types[t].label);
         }));
         out.appendChild(h("div", { class: "card soft", id: "lib-suggest" }, h("h3", { style: "margin-top:0", text: "Dela AI suggests: " + sg.label }),
@@ -20304,8 +20311,8 @@
   }
 
   function pickWhat(host, st) {
-    host.appendChild(h("p", { class: "muted", text: "Pick what to build. Each type has its own job: the policy sets the rules, the workflow shows the map, each box on the map gets an SOP, and the playbook covers the forks in the road." }));
-    host.appendChild(h("div", { class: "kv" }, ["sop", "workflow", "playbook", "policy"].map(function (t) {
+    host.appendChild(h("p", { class: "muted", id: "doc-pick-lead", text: stOn() ? "Pick what to build. An SOP is work that is done, in steps or with decisions. A policy is a rule with no steps. For a checklist, go back to \"New playbook\" and choose \"Checklist\"." : "Pick what to build. Each type has its own job: the policy sets the rules, the workflow shows the map, each box on the map gets an SOP, and the playbook covers the forks in the road." }));
+    host.appendChild(h("div", { class: "kv" }, ["sop", "workflow", "playbook", "policy"].filter(function (t) { return st.types[t]; }).map(function (t) {
       var info = st.types[t];
       return h("div", { role: "button", tabindex: "0", style: "cursor:pointer", onclick: function () { DOC.flow = { type: t }; newDocument(); } },
         h("b", { text: info.label }), h("div", { class: "small", text: info.line }), h("div", { class: "small muted", text: "For example: " + info.example }));
@@ -20618,7 +20625,16 @@
       done.value = k.done || "";
       var locked3 = sop && sop.status === "approved";
       [days, acc, chk, done].forEach(function (x) { x.disabled = locked3; });
-      var s3 = h("div", null, h("p", { class: "small muted", text: "These become the SOP's quality check and the rubric Dela AI's milestone check scores the gig against. No client information." }),
+      // Step 134 release 2: the attorney types KPIs once. With nothing saved here yet, the checklist starts from the
+      // SOP's "KPIs" box and "What done means" from its "Done when". Nothing is saved until the attorney saves.
+      var fromKpis = null, pd0 = stOn() && !locked3 && lib.pb && lib.pb.playbook && (!v.parent || !v.parent.id || v.parent.id === lib.pb.playbook.id) ? docWork() : null;
+      if (pd0 && pd0.type === "sop") {
+        var kl = (pd0.kpis || []).filter(function (x) { return String(x.name || "").trim(); }).map(function (x) { return String(x.name).trim() + (String(x.target || "").trim() ? ": " + String(x.target).trim() : ""); }), used = [];
+        if (kl.length && !(k.checklist || []).length) { chk.value = kl.join("\n"); used.push("the \"KPIs\" box"); }
+        if (!k.done && String(pd0.done_when || "").trim()) { done.value = fmtPlain(pd0.done_when); used.push("\"Done when\""); }
+        if (used.length) fromKpis = h("p", { class: "small", id: "dg-from-kpis", role: "note", text: "Started from this SOP's " + used.join(" and ") + ". Change anything, then save. Nothing is saved yet." });
+      }
+      var s3 = h("div", null, fromKpis, h("p", { class: "small muted", text: "These become the SOP's quality check and the rubric Dela AI's milestone check scores the gig against. No client information." }),
         h("div", { class: "row" }, field("Turnaround (business days)", days), field("Accuracy target (%)", acc)), field("Quality checklist, one per line", chk), field("What done means", done));
       if (!locked3) s3.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () {
         var body = { kpis: { turnaround_days: Number(days.value), accuracy_pct: Number(acc.value), checklist: lines(chk.value), done: done.value }, stage: Math.max(stage, 4) };
@@ -23651,12 +23667,12 @@
           { rowWord: "Step", apply: function (f) { if (d.steps[f.row - 1]) { d.steps[f.row - 1].text = f.suggestion; dpChanged(); } }, canApply: function (f) { return f.field === "step" && !!f.row; } })], "dp-steps-sec"));
       if (one) {
         slDpPageSop(page, d, ro);
-        page.appendChild(dpSec("Decision points and escalation", [dpDecisions(d, ro)]));
+        page.appendChild(dpSec("Decision points and escalation", [dpDecisions(d, ro)].concat(stNever(d, ro))));
         if (ro) trStepChips(page, d);
         page.appendChild(dpSec("Done when", [dpText(d, "done_when", "Done when", { multi: true, rich: true, ro: ro, ph: "What finished looks like" }), dpPair("Saved in", dpText(d, "saved_in", "Saved in", { ro: ro, ph: "Where the result is kept" }))]));
         soBoxes(d, ro);
       } else {
-      page.appendChild(dpSec("Decision points and escalation", [dpDecisions(d, ro)]));
+      page.appendChild(dpSec("Decision points and escalation", [dpDecisions(d, ro)].concat(stNever(d, ro))));
       page.appendChild(dpSec("Timing", [dpTimeRules(d, ro)])); if (ro) trStepChips(page, d);
       page.appendChild(dpSec("Quality check", [dpList(d, "quality_check", "Quality check", { ro: ro, ph: "How someone checks it was done right" }), dpPair("Reviewed by", ro ? h("span", { class: "dp-t", id: "dp-reviewed-by", text: roleWho(d.quality_reviewer_role, d.quality_reviewer_person) || "Not chosen yet." }) : rolePicker({ d: d, obj: d, role: "quality_reviewer_role", person: "quality_reviewer_person", label: "Reviewed by" }))]));
       page.appendChild(dpSec("Done when", [dpText(d, "done_when", "Done when", { multi: true, rich: true, ro: ro, ph: "What finished looks like" }), dpPair("Saved in", dpText(d, "saved_in", "Saved in", { ro: ro, ph: "Where the result is kept" }))]));
@@ -23702,9 +23718,25 @@
   // box is used by Dela AI and by exports whether it is open or shut; an empty one is never a fault of the document.
   function soOn() { return !!(me && (me.switches || {}).sop_one_document); }
   function soDoc(d) { return soOn() && !!d && d.type === "sop"; }
+  // Step 134 release 2 (switch sop_two_types): a firm writes SOPs and Policies. "Workflow" and the older "Playbook"
+  // type are no longer offered, and judgment guidance is an SOP ("Never without the Attorney" on the page, "Scripts
+  // and templates" and "Examples" as boxes).
+  function stOn() { return !!(me && (me.switches || {}).sop_two_types); }
+  var ST_TYPES = ["sop", "policy"];
+  function stTypes(cur) { var all = ["sop", "workflow", "playbook", "policy"]; return stOn() ? all.filter(function (t) { return ST_TYPES.indexOf(t) >= 0 || t === cur; }) : all; }
+  var ST_NEVER = "Never without the Attorney";
+  // On the page, under "Decision points and escalation": shown on every SOP that has an entry, and to an editor the switch reaches
+  function stNever(d, ro) {
+    var has = (d.hard_limits || []).some(function (x) { return String(x || "").trim(); });
+    if (!has && (ro || !stOn())) return [];
+    return [h("h3", { class: "dp-h3 st-never-h", id: "st-never-h", style: "margin:14px 0 4px", text: ST_NEVER }),
+      ro ? null : h("p", { class: "small muted", id: "st-never-n", text: "What nobody does or agrees to without the attorney. It is always on the page, the freelancer you hire always sees it, and a gig never hands these decisions over." }),
+      dpList(d, "hard_limits", ST_NEVER, { ro: ro, ph: "For example: agree to a settlement amount" })];
+  }
+  function stBoxList(d) { return SO_BOXES.filter(function (b) { return (b[0] !== "scripts" && b[0] !== "examples") || stOn() || soFilled(d, b[0]); }); }
   // Shown to the hired freelancer unless the firm says otherwise (the same list as BOX_SHARE_DEFAULT on the server)
-  var SO_SHARE = { timing: true, quality_check: true, scope: true, kpis: false };
-  var SO_BOXES = [["checklist", "Linked checklist"], ["timing", "Timing"], ["quality_check", "Quality check"], ["kpis", "KPIs"], ["scope", "Scope"], ["related_links", "Related documents"], ["change_log", "Change log"]];
+  var SO_SHARE = { timing: true, quality_check: true, scope: true, kpis: false, scripts: true, examples: true };
+  var SO_BOXES = [["checklist", "Linked checklist"], ["timing", "Timing"], ["quality_check", "Quality check"], ["kpis", "KPIs"], ["scope", "Scope"], ["scripts", "Scripts and templates"], ["examples", "Examples"], ["related_links", "Related documents"], ["change_log", "Change log"]];
   var SO_WRITE = { scope: 1, quality_check: 1, kpis: 1 };
   var SO_ERR = { setting_missing: "Dela AI cannot write this right now. Nothing was used. Please tell the Lawfecta Team.", steps_first: "Add at least one step first, so Dela AI has something to read.", not_an_sop: "Only an SOP has these boxes.", feature_off: "This is not turned on for your account." };
   function soShared(d, k) { return d.box_share && typeof d.box_share[k] === "boolean" ? d.box_share[k] : SO_SHARE[k] === true; }
@@ -23718,6 +23750,7 @@
     if (k === "quality_check") return (d.quality_check || []).some(function (x) { return String(x || "").trim(); }) || !!d.quality_reviewer_role;
     if (k === "kpis") return (d.kpis || []).some(function (x) { return String(x.name || "").trim(); });
     if (k === "scope") return !!String(d.scope || "").trim();
+    if (k === "scripts" || k === "examples") return (d[k] || []).some(function (x) { return String(x || "").trim(); });
     if (k === "related_links") return (d.related_links || []).length > 0;
     if (k === "change_log") return soChanges().length > 0;
     if (k === "checklist") return !!soCkLink();
@@ -23730,6 +23763,8 @@
     if (k === "quality_check") { var nq = (d.quality_check || []).filter(function (x) { return String(x || "").trim(); }).length; return nq ? plural(nq, "check") : "reviewer chosen"; }
     if (k === "kpis") return String((d.kpis || []).filter(function (x) { return String(x.name || "").trim(); }).length);
     if (k === "related_links") return plural((d.related_links || []).length, "link");
+    if (k === "scripts") return plural((d.scripts || []).filter(function (x) { return String(x || "").trim(); }).length, "script");
+    if (k === "examples") return plural((d.examples || []).filter(function (x) { return String(x || "").trim(); }).length, "example");
     if (k === "change_log") return plural(soChanges().length, "change");
     if (k === "checklist") return "linked";
     return "added";
@@ -23782,6 +23817,8 @@
     if (k === "quality_check") return [dpList(d, "quality_check", "Quality check", { ro: ro, ph: "How someone checks it was done right" }), dpPair("Reviewed by", ro ? h("span", { class: "dp-t", id: "dp-reviewed-by", text: roleWho(d.quality_reviewer_role, d.quality_reviewer_person) || "Not chosen yet." }) : rolePicker({ d: d, obj: d, role: "quality_reviewer_role", person: "quality_reviewer_person", label: "Reviewed by" }))];
     if (k === "kpis") return [ro ? null : h("p", { class: "small muted", text: "How your firm knows this work is going well. Optional. Dela AI reads them when it drafts a gig and its milestones." }), soKpis(d, ro)];
     if (k === "scope") return [dpText(d, "scope", "Scope", { multi: true, rich: true, ro: ro, ph: "What it covers, and what it does not" })];
+    if (k === "scripts") return [ro ? null : h("p", { class: "small muted", text: "Sample language the person can use: an email, a phone script, a clause. Use made-up names such as [Client Name]." }), dpList(d, "scripts", "Scripts and templates", { ro: ro, ph: "Sample language, an email or a clause" })];
+    if (k === "examples") return [ro ? null : h("p", { class: "small muted", text: "Short made-up scenarios that show a good call. Never a real client or matter." }), dpList(d, "examples", "Examples", { ro: ro, ph: "A short made-up scenario and what was done" })];
     if (k === "related_links") return [dpRelated(d, ro), ro ? null : h("p", { class: "small muted", text: "A document of your firm is named to a freelancer only when you attach it to the gig." })];
     if (k === "change_log") return [soChangeLog(), h("p", { class: "small muted", text: "Your firm's own record. It is not shared with the freelancer." })];
     return [h("p", { class: "small muted so-ck-wait", text: "Loading the linked checklist..." })];
@@ -23800,7 +23837,7 @@
   function soBoxes(d, ro) {
     var P = lib.pb.playbook, pid = P.id, open = soOpenSet(pid), edit = !ro;
     var wrap = h("div", { class: "so-boxes" + (ro ? " ro" : ""), id: "so-boxes" });
-    var keys = SO_BOXES.filter(function (b) { return b[0] === "checklist" ? ckOn() && (lib.view === "read" || lib.view === "approved") : edit || soFilled(d, b[0]); });
+    var keys = stBoxList(d).filter(function (b) { return b[0] === "checklist" ? ckOn() && (lib.view === "read" || lib.view === "approved") : edit || soFilled(d, b[0]); });
     if (edit) wrap.appendChild(h("p", { class: "small muted so-lead", id: "so-lead", text: "Extra parts of this SOP. Open a box to read it or fill it in. All are optional. Dela AI and exports use a filled box whether it is open or closed." }));
     // Fix (AI review 122): the sensitive data notice sits where people type, here too
     if (edit) wrap.appendChild(h("p", { class: "small muted so-sens", id: "so-sens", role: "note", text: "A link to your firm's own storage is fine. Never enter sensitive data: " + SENSITIVE_KINDS + "." }));
@@ -23847,7 +23884,7 @@
       wrap.addEventListener("change", function (e) { if (e.target.closest && e.target.closest(".so-export")) return; dpTouch(); var bx = e.target.closest ? e.target.closest(".so-box") : null; if (bx) soRefresh(bx.getAttribute("data-box")); });
       // Which parts go into an export: this person's choice, kept on this browser
       var out = soLeaveOut(), ex = h("details", { class: "so-export", id: "so-export" }, h("summary", { text: "What an export includes" }), h("p", { class: "small muted", text: "An export always has the seven sections on the page and the chart. Untick a box to leave it out of your exports. An empty box is never exported." }));
-      SO_BOXES.forEach(function (b) {
+      stBoxList(d).forEach(function (b) {
         if (b[0] === "checklist") return;
         var c = h("input", { type: "checkbox", id: "so-ex-" + b[0], checked: out.indexOf(b[0]) < 0 ? true : null });
         c.addEventListener("change", function () { var now = soLeaveOut().filter(function (x) { return x !== b[0]; }); if (!c.checked) now.push(b[0]); try { localStorage.setItem("dela-so-export", JSON.stringify(now)); } catch (e) { /* no storage: this visit only */ } });
@@ -25077,7 +25114,8 @@
         AV ? h("span", null, " ", h("button", { class: "ghost small", type: "button", id: "dp-view-approved", onclick: function () { dpThen(function () { lib.view = "approved"; drawDocument(); window.scrollTo(0, 0); }); } }, "View the approved version")) : null));
     }
     else if (AV && lib.editDraft === P.id) libEl.appendChild(h("div", { class: "notice", role: "note", text: "New draft. Your first change makes version " + (P.version + 1) + " as a draft; the approved version " + P.approved_version + " stays in use until the draft is approved." }));
-    if (lib.suggested && lib.suggested.type !== d.type) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "Dela AI thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
+    var stOld1 = edit ? stOlderNotice(d, dpThen) : null; if (stOld1) libEl.appendChild(stOld1);
+    if (lib.suggested && lib.suggested.type !== d.type && !(stOn() && ST_TYPES.indexOf(lib.suggested.type) < 0)) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "Dela AI thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
       h("button", { class: "blue small", type: "button", onclick: function () { var t = lib.suggested.type; lib.suggested = null; dpThen(function () { changeType(t); }); } }, "Switch to " + DOC_TYPE_WORDS[lib.suggested.type]),
       h("button", { class: "ghost small", type: "button", onclick: function () { lib.suggested = null; dpRedraw(); } }, "Keep " + DOC_TYPE_WORDS[d.type])));
     (lib.docNotices || []).forEach(function (n) { libEl.appendChild(h("p", { class: "notice ok", text: n })); });
@@ -25138,7 +25176,7 @@
       if (d.type === "workflow") pd.appendChild(kpiCards(d, edit));
       pd.appendChild(changeLogCard());
       if (edit) {
-        var tsel = h("select", { "aria-label": "Change the type" }, ["sop", "workflow", "playbook", "policy"].map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
+        var tsel = h("select", { "aria-label": "Change the type" }, stTypes(d.type).map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
         var tg1 = typeGuide(tsel, d.type);
         pd.appendChild(h("div", { class: "card", id: "doc-type-card" }, h("h3", { style: "margin-top:0;display:flex;gap:8px;align-items:center" }, "Type", tg1.tip), P.converted ? h("p", { class: "small", text: "Dela AI moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }) : null,
           h("div", { class: "row" }, tsel, h("button", { class: "ghost small", type: "button", onclick: function () { if (tsel.value !== d.type) dpThen(function () { changeType(tsel.value); }); } }, "Change type"),
@@ -25257,12 +25295,13 @@
       AV ? h("span", null, " ", h("button", { class: "ghost small", type: "button", onclick: function () { lib.view = "approved"; drawDocument(); } }, "View the approved version")) : null));
     else if (AV && lib.editDraft === P.id) libEl.appendChild(h("div", { class: "notice", role: "note", text: "New draft. Your first save makes version " + (P.version + 1) + " as a draft; the approved version " + P.approved_version + " stays in use until the draft is approved." }));
     if (P.converted) {
-      var tsel = h("select", { "aria-label": "Change the type" }, ["sop", "workflow", "playbook", "policy"].map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
+      var tsel = h("select", { "aria-label": "Change the type" }, stTypes(d.type).map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
       libEl.appendChild(h("div", { class: "notice ok" }, h("p", { style: "margin:0 0 6px", text: "Dela AI moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }),
         h("div", { class: "row" }, tsel, h("button", { class: "blue small", type: "button", onclick: function () { changeType(tsel.value); } }, "Change type"),
           h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/documents/conversion-seen", { id: P.id }).then(function () { openPlaybook(P.id); }).catch(pbFail); } }, "The type is right")), typeGuide(tsel, d.type).below));
     }
-    if (lib.suggested && lib.suggested.type !== d.type) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "Dela AI thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
+    var stOld2 = edit ? stOlderNotice(d, function (fn) { fn(); }) : null; if (stOld2) libEl.appendChild(stOld2);
+    if (lib.suggested && lib.suggested.type !== d.type && !(stOn() && ST_TYPES.indexOf(lib.suggested.type) < 0)) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "Dela AI thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
       h("button", { class: "blue small", type: "button", onclick: function () { var t = lib.suggested.type; lib.suggested = null; changeType(t); } }, "Switch to " + DOC_TYPE_WORDS[lib.suggested.type]),
       h("button", { class: "ghost small", type: "button", onclick: function () { lib.suggested = null; drawDocument(); } }, "Keep " + DOC_TYPE_WORDS[d.type])));
     (lib.docNotices || []).forEach(function (n) { libEl.appendChild(h("p", { class: "notice ok", text: n })); });
@@ -25351,6 +25390,7 @@
   // type has no place for. Nothing here changes what the button does.
   function typeChangeLine(from, to) {
     var a = DOC_TYPE_SECTIONS[from] || [], b = DOC_TYPE_SECTIONS[to] || [], W = DOC_TYPE_WORDS[to], aW = (to === "sop" ? "an " : "a ") + W;
+    if (stOn() && to === "sop" && (from === "playbook" || from === "workflow")) return stToSopLine(from);
     var has = function (list, k) { return list.some(function (x) { return x[0] === k; }); };
     var stay = b.filter(function (x) { return has(a, x[0]); }).map(function (x) { return x[1]; });
     var aside = a.filter(function (x) { return !has(b, x[0]); }).map(function (x) { return x[1]; });
@@ -25359,8 +25399,25 @@
       + (aside.length ? "Set aside, because " + aW + " has no such section: " + aside.join(", ") + ". " : "")
       + "The version you have now stays under \"Versions\".";
   }
+  // Step 134 release 2: an older Playbook-type document or a Workflow becomes an SOP part by part, with no Dela AI
+  function stToSopLine(from) {
+    return "If you change this to SOP: each part moves to its place in an SOP and it is saved as a new version. Nothing is reworded and no Dela AI actions are used. "
+      + (from === "playbook" ? "\"Situations covered\" becomes \"Trigger\". \"Guiding principles\" becomes \"Purpose\". \"Preferred approach\" becomes \"Steps\". \"Acceptable fallbacks\" and \"Escalation\" go under \"Decision points and escalation\". \"Hard limits\" becomes \"" + ST_NEVER + "\". \"Scripts and templates\" and \"Examples\" become boxes under \"Details\". "
+        : "\"Starts when\" becomes \"Trigger\". \"Finished when\" becomes \"Done when\". Each stage becomes a step that starts a phase with the stage's name. Target times go to the \"Timing\" box. The KPIs, the chart, the handoffs and the linked documents stay. ")
+      + "The version you have now stays under \"Versions\".";
+  }
+  // The notice on an older-type document, for someone who may edit it
+  function stOlderNotice(d, then) {
+    if (!stOn() || !d || (d.type !== "playbook" && d.type !== "workflow")) return null;
+    var W = DOC_TYPE_WORDS[d.type];
+    return h("div", { class: "notice", id: "st-older", role: "note" },
+      h("p", { style: "margin:0 0 6px", text: "This is a " + W + ", an older document type. It still works as it is. New documents are SOPs or Policies." }),
+      h("p", { class: "small", style: "margin:0 0 8px", text: stToSopLine(d.type).replace("If you change this to SOP: each", "\"Change to an SOP\": each") }),
+      h("button", { class: "blue small", type: "button", id: "st-to-sop", onclick: function () { then(function () { changeType("sop"); }); } }, "Change to an SOP"));
+  }
   function typeGuide(tsel, cur) {
-    var tipText = "The type decides which sections a document has. SOP: the steps of one task. Workflow: the stages of a process across several people. Playbook: guidance for a situation that needs judgment. Policy: a rule everyone follows."
+    var tipText = stOn() ? "The type decides which sections a document has. SOP: work that is done, in steps or with decisions. Policy: a rule everyone follows. Workflow and Playbook are older types: a document that has one still works, and you can change it to an SOP here."
+      + ((me.switches || {}).flex_gigs ? " Only SOPs and Workflows can become a Flex Gig." : "") : "The type decides which sections a document has. SOP: the steps of one task. Workflow: the stages of a process across several people. Playbook: guidance for a situation that needs judgment. Policy: a rule everyone follows."
       + ((me.switches || {}).flex_gigs ? " Only SOPs and Workflows can become a Flex Gig." : "");
     var tip = h("span", { class: "rv-tip", id: "doc-type-tip", tabindex: "0", role: "img", "aria-label": "About the types: " + tipText, title: tipText, text: "i" });
     var line = h("p", { class: "small", id: "doc-type-line", style: "margin:8px 0 0" }), warn = h("p", { class: "small muted", id: "doc-type-warn", role: "status", style: "margin:6px 0 0" });

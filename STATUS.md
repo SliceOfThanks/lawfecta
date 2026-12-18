@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 134 release 2, 2026-12-18: SOP and Policy only (built, not on the site)
+- Built on the branch claude/beautiful-wright-ewjag3, not released. Switch sop_two_types (migration 0653, off). Help article sop-or-policy (migration 0654).
+- No automatic conversion (Stacey 2026-12-18). A Workflow or an older Playbook-type document stays and shows a notice with "Change to an SOP" (done in code, no Dela AI actions).
+- New documents and the chat offer SOP or Policy only. Judgment guidance is an SOP: "Never without the Attorney" on the page, boxes "Scripts and templates" and "Examples". The chat card says the type and the button reads "Generate SOP now" or "Generate policy now". "Delegate" starts from the KPIs box.
+- Tests: supabase/functions/api/sop_two_test.ts, tests/pw/sop-two-test.js.
+- Next: GitHub Tests, AI review, release to the Lawfecta Team, check file for Stacey.
+
 ## Step 134, 2026-12-17: one process document, the SOP. RELEASE 1 IS ON THE SITE (2026-12-17), switch sop_one_document at "staff" (the Lawfecta Team only), branch claude/beautiful-wright-ewjag3
 - THE SITE NOW RUNS 3014dca9d0536647818b787e758ab8c774a86cd5 (step 135, 7c2e752d, plus step 134 release 1). Release record 48. api function 254, pinned to that commit. Migrations 0650_sop_one_document and 0651_help_sop_one_document applied (0651 fetched from jsDelivr inside the database and checked by sha256 928b65d2... before it ran). GitHub Tests run 49997243853 passed on that commit. Health read after: ok, code_version 3014dca9. Switch sop_one_document set to "staff" with dela_admin_set_switch. A LATER RELEASE FROM ANY CHAT MUST CONTAIN 3014dca9.
 - Who has the page at "staff": the Lawfecta Team (the owner). The four test accounts do NOT: dela_test_member reads test_members, and none of the four has a live row there (read 2026-12-17). So the check file uses the owner. Stacey 2026-12-17: "Add test attorney". Done with dela_test_member_set (plan att_pro, 30 days, until 2027-01-16): the test attorney (website member 2396) now has the new SOP page and the swimlane chart at "staff". The entry ends by itself; renew it the same way if a check needs it later. The other three test accounts have no entry.

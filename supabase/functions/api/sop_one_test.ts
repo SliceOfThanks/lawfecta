@@ -42,7 +42,7 @@ Deno.test("model: an SOP keeps its chart and its share ticks; other types do not
 });
 
 Deno.test("model: what is shared by default, and a tick that overrides it", () => {
-  assertEquals(BOX_SHARE_DEFAULT, { timing: true, quality_check: true, scope: true, kpis: false });
+  assertEquals(BOX_SHARE_DEFAULT, { timing: true, quality_check: true, scope: true, kpis: false, scripts: true, examples: true });
   const plain = sop();
   assertEquals(["timing", "quality_check", "scope", "kpis", "change_log"].map((k) => boxShared(plain, k)), [true, true, true, false, false]);
   const ticked = sop({ box_share: { kpis: true, timing: false } });

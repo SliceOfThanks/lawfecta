@@ -2,6 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-18): step 134 release 2 built, waiting for release
+- Release 1 (the SOP page) and the swimlane chart open to everyone once GitHub Tests pass on the merged version.
+- Release 2 (switch sop_two_types) is built and tested locally. Next: GitHub Tests, AI review, release to the Lawfecta Team, check file docs/tests/step-134-release-2-chatgpt-prompt.md.
+- Needs work later: older help articles that name Workflow and Playbook as types, when sop_two_types opens to everyone. Several SOPs in one Playbook waits for step 131.
+
 ## Newest (2026-12-17): step 140, Connect LinkedIn, built and tested on the live code 3014dca (steps 134 and 135 included), GitHub Tests passed on d231a9d, not released (migrations 0700 and 0701; switch linkedin_connect off)
 Brief docs/briefs/step-140-connect-linkedin.md. A freelancer signs in on LinkedIn from the "LinkedIn check" card and the check passes at once when the names match; anything else goes to the Team. Stacey 2026-12-17: the LinkedIn developer app ("Lawfecta Dela") is made and she says the two keys are in Supabase (not seen working yet). Next: GitHub Tests, AI review, release with the switch off (read the live commit first; other chats are releasing), then her check with the owner account, then the switch to "Access list" and "Everyone". Needs real use: PILOT_CHECKS 140-1 to 140-3.
 

@@ -258,3 +258,16 @@ Kept, with the reason:
 - The check for repeated private words finds the same words, not a rewording. The help article now says so and tells the attorney to read the gig before posting.
 - 8 quality checks and 3 KPIs from Dela AI stay in code, marked as a deliberate exception: they shape an answer and are not business numbers.
 - Not added: a test of "Change the chart with Dela AI" on an SOP and a test with a member's own AI key on the box route. Both routes are the ones Workflows and "Improve this section" already use and test.
+
+## Release 2: decided during the build (2026-12-18)
+Stacey 2026-12-18: "build release 2 of step 134 while we wait - we do not need 'Old Workflows convert to SOPs automatically.'" So nothing converts by itself.
+- Question: what happens to the Workflows and the older Playbook-type documents a firm already has? Answer (Claude, acceleration mode): they stay as they are, open and can be edited. A notice at the top of the page says it is an older document type and offers the button "Change to an SOP". That change is done in code, part by part, saved as a new version, with no Dela AI and no Dela AI actions.
+- Question: one switch or the release 1 switch? Answer: a new switch, sop_two_types, off at release and then "Lawfecta Team". Release 1 can open to everyone without it.
+- Question: are "Scripts and templates" and "Examples" shared with the freelancer? Answer: yes by default, each with its own tick, like "Scope".
+- Question: where does "Never without the Attorney" live? Answer: on the page under "Decision points and escalation", never a box, always shared with the freelancer. A gig draft is told that no milestone hands those decisions over.
+- Question: an SOP that is mostly judgment has few steps. Answer: the check "Steps (at least 3)" passes with at least one step when decision points and "Never without the Attorney" together have three or more lines.
+- Question: does switching the type on the chat card cost an action? Answer: no. Counting actions per conversation is its own step.
+- Question: what does "Delegate" take from the SOP? Answer: when nothing is saved there yet, the quality checklist starts from the "KPIs" box (name and target) and "What done means" from "Done when". Turnaround and accuracy numbers are not guessed.
+- Waiting for step 131 (the Playbook container): several SOPs written from one chat into one Playbook, and "Always use this checklist". Until then Dela AI asks which task to write first.
+- Help article: "SOP or Policy: the two types you write, and older Workflows and Playbooks" (sop-or-policy, switch sop_two_types). Older articles that name Workflow and Playbook as types are revised when the switch opens to everyone.
+

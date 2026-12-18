@@ -142,12 +142,13 @@ export type DocBody = {
 // Step 134 (docs/briefs/step-134-sop-one-document.md): the parts of an SOP that are boxes under "Details", not sections
 // on the page, and whether each is shown to the hired freelancer unless the firm says otherwise. An empty box is
 // never a fault of the document, and a filled one is used by Dela AI and by exports whether it is open or shut.
-export const SOP_BOXES = ["timing", "quality_check", "kpis", "scope", "related_links", "change_log"] as const;
+// Step 134 release 2: "Scripts and templates" and "Examples" (what judgment guidance held) are boxes of an SOP too
+export const SOP_BOXES = ["timing", "quality_check", "kpis", "scope", "scripts", "examples", "related_links", "change_log"] as const;
 export type SopBox = typeof SOP_BOXES[number];
-export const BOX_LABEL: Record<SopBox, string> = { timing: "Timing", quality_check: "Quality check", kpis: "KPIs", scope: "Scope", related_links: "Related documents", change_log: "Change log" };
+export const BOX_LABEL: Record<SopBox, string> = { timing: "Timing", quality_check: "Quality check", kpis: "KPIs", scope: "Scope", scripts: "Scripts and templates", examples: "Examples", related_links: "Related documents", change_log: "Change log" };
 // Related documents have no tick: a document of the firm is named to a freelancer only when it is attached to the gig
 // and the change log is the firm's own record and is never handed over
-export const BOX_SHARE_DEFAULT: Record<string, boolean> = { timing: true, quality_check: true, scope: true, kpis: false };
+export const BOX_SHARE_DEFAULT: Record<string, boolean> = { timing: true, quality_check: true, scope: true, kpis: false, scripts: true, examples: true };
 export const boxShared = (b: Pick<DocBody, "box_share">, key: string): boolean => (b.box_share && typeof b.box_share[key] === "boolean" ? b.box_share[key] : BOX_SHARE_DEFAULT[key] === true);
 export function readBoxShare(v: unknown): Record<string, boolean> | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
@@ -161,6 +162,8 @@ export function boxFilled(b: DocBody, key: string, changes = 0): boolean {
   if (key === "quality_check") return b.quality_check.length > 0 || !!b.quality_reviewer_role;
   if (key === "kpis") return b.kpis.length > 0;
   if (key === "scope") return !!b.scope;
+  if (key === "scripts") return b.scripts.length > 0;
+  if (key === "examples") return b.examples.length > 0;
   if (key === "related_links") return b.related_links.length > 0;
   if (key === "change_log") return changes > 0;
   return false;
@@ -172,8 +175,38 @@ export function withoutBoxes(b: DocBody, keys: string[]): DocBody {
   if (keys.includes("quality_check")) { o.quality_check = []; o.quality_reviewer_role = ""; delete o.quality_reviewer_person; }
   if (keys.includes("kpis")) o.kpis = [];
   if (keys.includes("scope")) o.scope = "";
+  if (keys.includes("scripts")) o.scripts = [];
+  if (keys.includes("examples")) o.examples = [];
   if (keys.includes("related_links")) o.related_links = [];
   return o;
+}
+
+// Step 134 release 2 (brief, Part E): what nobody does without the attorney. Always on the page of an SOP that has an
+// entry, in every export and in the freelancer's copy; never a box.
+export const NEVER_WITHOUT = "Never without the Attorney";
+// The types a member can make or change a document into once "Workflow" and the older "Playbook" type are retired
+export const LIVING_TYPES: DocType[] = ["sop", "policy", "checklist"];
+export const livingType = (t: string): string => (t === "workflow" || t === "playbook" ? "sop" : t);
+// An older judgment document as an SOP, part by part (brief, Part E). Nothing is written by Dela AI and nothing is lost:
+// every line moves to the SOP part named in the table, and the version before stays under "Versions".
+export function judgmentToSop(b: DocBody): DocBody {
+  const lines = (t: string) => t.split(/\n+/).map((x) => x.replace(/^\s*(?:\d+[.)]|[-*])\s+/, "").trim()).filter(Boolean);
+  const role = b.owner_role || b.roles[0] || "";
+  const steps = [...b.steps, ...lines(b.preferred).map((text) => ({ text, role }))];
+  const decisions = [...b.decisions,
+    ...b.fallbacks.map((f) => ({ if: "the preferred approach does not fit", then: "Staff may do this without asking: " + f, attorney_decides: false, escalate_to: "" })),
+    ...b.escalation.map((e) => ({ if: e.issue, then: "Escalate" + (e.how_fast ? " (" + e.how_fast + ")" : "") + ".", attorney_decides: false, escalate_to: e.decider_role }))];
+  return normalizeDoc({ ...b, type: "sop", trigger: b.trigger || b.situations.join("; "), purpose: b.purpose || b.principles.join(" "), steps, decisions,
+    situations: [], principles: [], preferred: "", fallbacks: [], escalation: [], box_share: { ...BOX_SHARE_DEFAULT } });
+}
+
+// A Workflow as an SOP, part by part (brief, Part B table), when its editor clicks "Change to an SOP". "Starts when"
+// becomes "Trigger", "Finished when" becomes "Done when", each stage is a step that starts a phase of that name, the
+// target times go to the "Timing" box, and the KPIs, the linked documents, the chart and the handoffs stay as they are.
+export function workflowToSop(b: DocBody): DocBody {
+  const times = b.steps.map((st, i) => (st.target_time ? (st.stage || "Step " + (i + 1)) + ": " + st.target_time : "")).filter(Boolean);
+  return normalizeDoc({ ...b, type: "sop", trigger: b.trigger || b.start_point, done_when: b.done_when || b.end_point,
+    owner_role: b.owner_role || b.process_owner_role, timing: b.timing || times.join("; "), start_point: "", end_point: "", box_share: { ...BOX_SHARE_DEFAULT } });
 }
 
 // The sections of each type, in order (labels as members and exports show them)
@@ -197,7 +230,7 @@ const PART_SECTION: Record<string, string[]> = { purpose: ["purpose"], scope: ["
   quality_check: ["quality_check"], quality_reviewer_role: ["quality_check"], done_when: ["done_when"], saved_in: ["done_when"], related_links: ["related_links"],
   rules_must: ["rules"], rules_must_not: ["rules"], exceptions: ["exceptions"], exceptions_role: ["exceptions"], start_point: ["start_end"], end_point: ["start_end"],
   process_owner_role: ["owner"], kpis: ["kpis"], situations: ["situations"], principles: ["principles"], preferred: ["preferred"], fallbacks: ["fallbacks"],
-  hard_limits: ["hard_limits"], escalation: ["escalation"], scripts: ["scripts"], examples: ["examples"], items: ["items"] };
+  hard_limits: ["hard_limits", "decisions"], escalation: ["escalation"], scripts: ["scripts"], examples: ["examples"], items: ["items"] };
 // A proposed change keeps, as they are now, the parts this type of document has no section for
 export function keepUnshown<T extends Record<string, any>>(now: T, change: T): T {
   const shown = new Set((SECTIONS[(now as any).type as DocType] ?? []).map((x) => x.key));
@@ -657,7 +690,9 @@ export type CheckContext = { systems: string[]; maxWords: number; maxConsulted: 
   // Step 134: the new SOP page reaches the reader, so the parts that are boxes ("Scope", "Timing", "Quality check",
   // "Related documents") are optional, and an SOP with more steps than sopLongSteps gets a suggestion to split it
   // (null or left out: no suggestion). Left out everywhere else: the checks are then the ones from before.
-  oneDoc?: boolean; sopLongSteps?: number | null };
+  oneDoc?: boolean; sopLongSteps?: number | null;
+  // Step 134 release 2: judgment guidance is an SOP, so few steps are not a fault when its decisions are written
+  judgment?: boolean };
 
 // The self-check (Sections 2, 3 and 5 of the guide, and the build prompt). Blocking items stop every export, approval and gig.
 export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; blocking: number; attention: number; words: number } {
@@ -672,7 +707,7 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   if (b.type === "sop") {
     // Step 134: with the new SOP page, the boxes under "Details" are optional; the seven sections on the page are not
     need("Purpose", !!b.purpose); if (!c.oneDoc) need("Scope", !!b.scope); need("Trigger", !!b.trigger || b.triggers.length > 0); need("Roles", b.roles.length > 0); need("Before you start", b.before_you_start.length > 0);
-    need("Steps (at least 3)", b.steps.length >= 3); need("Decision points and escalation", b.decisions.length > 0); if (!c.oneDoc) need("Quality check", b.quality_check.length > 0);
+    need("Steps (at least 3)", b.steps.length >= 3 || (!!c.judgment && b.steps.length >= 1 && b.decisions.length + b.hard_limits.length >= 3)); need("Decision points and escalation", b.decisions.length > 0); if (!c.oneDoc) need("Quality check", b.quality_check.length > 0);
     need("Done when", !!b.done_when); if (!c.oneDoc) need("Related links", b.related_links.length > 0);
   } else if (b.type === "workflow") {
     need("Process owner", !!b.process_owner_role); need("Start point", !!b.start_point); need("End point", !!b.end_point); need("Stages (at least 3)", b.steps.length >= 3);
@@ -1062,7 +1097,7 @@ export function freelancerCopy(b0: DocBody, nos: number[] | null): DocBody {
   // Fix (AI review 118): the freelancer's file follows "Share with the freelancer" too. A box the firm does not share
   // is not in it; the KPIs are in no file of a document saved before the ticks existed, as before.
   if (db.type === "sop") {
-    const out = db.box_share ? ["timing", "quality_check", "scope", "kpis"].filter((k) => !boxShared(db, k)) : ["kpis"];
+    const out = db.box_share ? ["timing", "quality_check", "scope", "kpis", "scripts", "examples"].filter((k) => !boxShared(db, k)) : ["kpis"];
     Object.assign(db, withoutBoxes(db, out));
     delete db.box_share;
   }
@@ -1123,11 +1158,14 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
     const sl = b.swimlane?.boxes.length ? b.swimlane : null;
     if (sl) out.push({ title: "Swimlane chart", table: swimlaneTable(sl), svg: swimlaneSvg(sl) });
     out.push({ title: "Decision points and escalation", items: decisions });
+    if (b.hard_limits.length) out.push({ title: NEVER_WITHOUT, items: b.hard_limits });
     out.push({ title: "Done when", paras: [b.done_when + (b.saved_in ? " Saved in: " + b.saved_in + "." : "")] });
     if (has("scope")) out.push({ title: "Scope", paras: [b.scope] });
     if (has("timing")) out.push(timingBlock);
     if (has("quality_check")) out.push({ title: "Quality check", items: [...b.quality_check, ...(b.quality_reviewer_role ? ["Reviewed by: " + b.quality_reviewer_role] : [])] });
     if (has("kpis")) out.push(kpiBlock);
+    if (has("scripts")) out.push({ title: "Scripts and templates", items: b.scripts });
+    if (has("examples")) out.push({ title: "Examples", items: b.examples });
     if (has("related_links")) out.push({ title: "Related documents", items: links });
     if (has("change_log")) out.push({ title: "Change log", table: { head: ["Date", "What changed", "Who", "Approved by"], rows: m.changes.map((c) => [c.at, c.what, c.by, c.approved_by]) } });
     return out;
@@ -1137,6 +1175,7 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
     out.push({ title: "Before you start", items: b.before_you_start, images: b.section_images.before_you_start ?? [] }, { title: "Steps", items: b.steps.map((st) => stepLine(st, b)), numbered: true, itemImages: b.steps.map((st) => st.images) });
     const r = raciTable(b); if (r) out.push(r);
     out.push({ title: "Decision points and escalation", items: decisions });
+    if (b.hard_limits.length) out.push({ title: NEVER_WITHOUT, items: b.hard_limits });
     out.push({ title: "Timing", paras: timeRules.length ? [...timeRules, ...(b.time_rules_recheck_months ? ["Check these rules again every " + b.time_rules_recheck_months + (b.time_rules_recheck_months === 1 ? " month." : " months.")] : [])]
       : [b.no_deadlines ? NO_DEADLINES_TEXT : b.timing] });
     out.push({ title: "Quality check", items: [...b.quality_check, ...(b.quality_reviewer_role ? ["Reviewed by: " + b.quality_reviewer_role] : [])] });
