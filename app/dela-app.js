@@ -25413,7 +25413,8 @@
     return h("div", { class: "notice", id: "st-older", role: "note" },
       h("p", { style: "margin:0 0 6px", text: "This is a " + W + ", an older document type. It still works as it is. New documents are SOPs or Policies." }),
       h("p", { class: "small", style: "margin:0 0 8px", text: stToSopLine(d.type).replace("If you change this to SOP: each", "\"Change to an SOP\": each") }),
-      h("button", { class: "blue small", type: "button", id: "st-to-sop", onclick: function () { then(function () { changeType("sop"); }); } }, "Change to an SOP"));
+      h("p", { class: "small", id: "st-older-who", style: "margin:0 0 8px", text: d.type === "playbook" ? "Who sees it afterwards: an SOP can become a gig. \"" + ST_NEVER + "\" is always shown to a freelancer you hire. \"Scripts and templates\" and \"Examples\" start not shared; tick \"Share with the freelancer\" in each box to share them." : "Who sees it afterwards: the same people as now. The \"Timing\" box is shared with a freelancer you hire unless you untick \"Share with the freelancer\"." }),
+      h("button", { class: "blue small", type: "button", id: "st-to-sop", onclick: function (e) { var b = e.currentTarget; if (b.disabled) return; b.disabled = true; then(function () { var p = changeType("sop", true); if (p && p.then) p.then(function () { b.disabled = false; }); }); } }, "Change to an SOP"));
   }
   function typeGuide(tsel, cur) {
     var tipText = stOn() ? "The type decides which sections a document has. SOP: work that is done, in steps or with decisions. Policy: a rule everyone follows. Workflow and Playbook are older types: a document that has one still works, and you can change it to an SOP here."
@@ -25435,8 +25436,10 @@
     return { tip: tip, below: below };
   }
 
-  function changeType(t) {
-    api.post("/documents/type", { id: lib.pb.playbook.id, type: t }).then(function (r) { if (!r.ok) throw r; lib.doc = null; openPlaybook(lib.pb.playbook.id, "read"); D.toast(app, "Now a " + DOC_TYPE_WORDS[t]); }).catch(pbFail);
+  function changeType(t, free) {
+    var send = { id: lib.pb.playbook.id, type: t };
+    if (free) send.no_ai = true; // "Change to an SOP" promised no Dela AI actions: the server refuses when it could not keep that
+    return api.post("/documents/type", send).then(function (r) { if (!r.ok) { if (r.reason === "switch_off") { D.toast(app, "This page is out of date. Reload it and try again. Nothing was changed.", true); return; } throw r; } lib.doc = null; openPlaybook(lib.pb.playbook.id, "read"); D.toast(app, "Now a " + DOC_TYPE_WORDS[t]); }).catch(pbFail);
   }
 
   function docSave(note, then) {

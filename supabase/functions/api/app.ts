@@ -53,7 +53,7 @@ import { highlightsOnly, keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, T
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
 import { BOX_SHARE_DEFAULT, SOP_BOXES, boxShared, judgmentToSop, workflowToSop, livingType, type Kpi } from "./lib/documents/model.ts";
-import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
+import { keepUnshown, keepLimits, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
   carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, triggerField, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
 import { normalizeSwimlane, readSwimlaneAnswer, swimDropEmptyLanes, SWIMLANE_SYSTEM, swimlanePrompt, swimOver, type SwimLimits } from "./lib/documents/swimlane.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
@@ -2357,7 +2357,7 @@ async function pbChat(ctx: Ctx) {
     const j2 = readJson(ai2.text);
     const reply2 = plainText(String(j2?.reply ?? "").slice(0, 6000) || (j2 ? "" : ai2.text.slice(0, 6000)));
     // A part this type of document has no section for stays as it is (check of 2026-12-12)
-    const ch = j2?.change && typeof j2.change === "object" ? keepUnshown(db, carryPeople(db, carryImages(db, normalizeDoc({ ...(j2.change as object), type: db.type })))) : null;
+    const ch = j2?.change && typeof j2.change === "object" ? keepLimits(db, j2.change, keepUnshown(db, carryPeople(db, carryImages(db, normalizeDoc({ ...(j2.change as object), type: db.type }))))) : null;
     if (!ch || dela_rank(cur.role) < 3) return json(ctx, { ok: true, reply: reply2 || "(no answer)", source: ai2.source, suggestion_id: null });
     // Nothing a person can see would change: no suggestion is made, and the answer says which sections there are
     if (sameDoc(withoutImages(ch), withoutImages(db))) return json(ctx, { ok: true, source: ai2.source, suggestion_id: null,
@@ -4024,8 +4024,13 @@ async function docChangeType(ctx: Ctx) {
   if (two && livingType(type) !== type) return json(ctx, { ok: false, reason: "type_retired" });
   if (two && (body.type === "playbook" || body.type === "workflow") && type === "sop") {
     const sop = carryPeople(body, carryImages(body, body.type === "playbook" ? judgmentToSop(body) : workflowToSop(body)));
-    return json(ctx, await docSave(ctx, s, id, cur!.playbook.version, sop, body, "Changed to an SOP", "edited", firm));
+    const saved = await docSave(ctx, s, id, cur!.playbook.version, sop, body, "Changed to an SOP", "edited", firm);
+    // Two clicks at once: the second finds the document already an SOP and answers as a repeat, with no error and no second version
+    if (!(saved as Record<string, unknown>).ok) { const again = await docCurrent(ctx, s, id); if (again.body?.type === "sop") return json(ctx, { ok: true, duplicate: true }); }
+    return json(ctx, saved);
   }
+  // The page offered a change with no Dela AI actions; with the switch off since then, that promise cannot be kept
+  if (ctx.body.no_ai === true) return json(ctx, { ok: false, reason: "switch_off" });
   let next: DocBody = normalizeDoc({ ...body, type });
   const ai = await runAi(ctx, s, `doctype:${id}:${cur!.playbook.version}:${type}`, convertSystem(type, two), [{ role: "user", content: "The document now (as " + TYPE_INFO[body.type].label + "):\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
   if (ai.ok) { const read = readDocAnswer(readJson(ai.text)); if (read.body) next = { ...read.body, type, title: body.title || read.body.title, lifecycle: body.lifecycle || read.body.lifecycle }; }
@@ -6593,7 +6598,7 @@ export function gigBoxNote(db: DocBody, part: GigPart): string {
   put("examples", "Examples", db.examples.map(one).filter(Boolean).join("; "));
   // What nobody does without the attorney stays with the firm: the freelancer sees it, and no milestone hands it over
   const never = db.hard_limits.map(one).filter(Boolean);
-  return (never.length ? "\n\nNever without the Attorney. The firm keeps these decisions. The freelancer sees this list. Never write a task or a milestone that has the freelancer do or decide any of them; where the work reaches one, the milestone says the freelancer stops and asks the attorney:\n" + never.map((x) => "- " + x.slice(0, 400)).join("\n") : "")
+  return (never.length ? "\n\nNever without the Attorney. The firm keeps these decisions. The hired freelancer sees this list in their copy of the SOP. Never write a task or a milestone that has the freelancer do or decide any of them; where the work reaches one, the milestone says in general words that the freelancer stops and asks the attorney. A gig can be read before anyone is hired, so never copy these lines into the gig, and never give their amounts, names or numbers:\n" + never.map((x) => "- " + x.slice(0, 400)).join("\n") : "")
     + (open.length ? "\n\nMore from the firm's SOP, which the freelancer will also see. Use it to describe the task and to make the milestones clear:\n" + open.join("\n") : "")
     + (closed.length ? "\n\nFor your reading only. The firm does not share these parts with the freelancer. Use them to make the task, the outcome and the milestones fit, in your own general words. Never quote them, and never give their numbers, names or targets:\n" + closed.join("\n") : "");
 }
@@ -6609,6 +6614,7 @@ export function gigBoxPrivate(db: DocBody, part: GigPart): string[] {
   if (!boxShared(db, "scope")) out.push(...lines(db.scope, 16));
   if (!boxShared(db, "scripts")) for (const q of db.scripts) out.push(...lines(q, 16));
   if (!boxShared(db, "examples")) for (const q of db.examples) out.push(...lines(q, 16));
+  for (const q of db.hard_limits) out.push(...lines(q, 16)); // a gig is read before anyone is hired: these lines never go into it word for word
   if (!boxShared(db, "timing")) { out.push(...lines(part.ok ? gigTimingFor(db, part.nos) : part.timing, 12)); out.push(...lines(db.timing, 12)); }
   return [...new Set(out.map((x) => x.toLowerCase()))];
 }

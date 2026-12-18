@@ -103,16 +103,21 @@ const FLOW = { schema: 2, type: "workflow", title: "Client intake", lifecycle: "
     await s.ctx.close(); s = null;
 
     // An SOP that already has an entry shows it
+    // The "Type" list is under the "More options" button, "Details"
+    const details = async () => { await dela(p).locator("#ew-more").click(); await dela(p).locator(".ew-menu-i", { hasText: /^Details$/ }).click(); await dela(p).locator("select[aria-label='Change the type']").waitFor({ timeout: 8000 }).catch(() => null); return await seen(p); };
     s = await open(browser, ATT, url(N)); p = s.page; st = await seen(p);
     ok(st.neverItems.join("|").includes("Change an hourly rate"), "an SOP with an entry shows it on the page: " + st.neverItems.join("|"));
-    ok(JSON.stringify(st.types) === JSON.stringify(["SOP", "Policy"]) || st.types.length === 0, "the type list offers \"SOP\" and \"Policy\" only: " + st.types.join(", "));
+    st = await details();
+    ok(JSON.stringify(st.types) === JSON.stringify(["SOP", "Policy"]), "the type list offers \"SOP\" and \"Policy\" only: " + st.types.join(", "));
     await s.ctx.close(); s = null;
 
     // ---------- An older Playbook-type document: "Change to an SOP" ----------
     s = await open(browser, ATT, url(J)); p = s.page; st = await seen(p);
     ok(/This is a Playbook, an older document type\. It still works as it is\. New documents are SOPs or Policies\./.test(st.older) && st.toSop, "an older Playbook-type document says so and offers \"Change to an SOP\": " + st.older.slice(0, 140));
     ok(/"Hard limits" becomes "Never without the Attorney"/.test(st.older) && /no Dela AI actions are used/.test(st.older), "it says where each part goes and that no Dela AI actions are used");
-    ok(st.types.length === 0 || (st.types.includes("Playbook") && !st.types.includes("Workflow")), "its type list keeps its own type and adds no other older type: " + st.types.join(", "));
+    ok(/"Never without the Attorney" is always shown to a freelancer you hire\. "Scripts and templates" and "Examples" start not shared/.test(st.older), "it says who sees the parts afterwards");
+    st = await details();
+    ok(JSON.stringify(st.types) === JSON.stringify(["SOP", "Playbook", "Policy"]), "its type list keeps its own type and adds no other older type: " + st.types.join(", "));
     await p.screenshot({ path: path.join(SHOTS, "sop-two-older.png") });
     await dela(p).locator("#st-to-sop").click();
     ok(await until(async () => (await type(J)).t === "sop", 15000), "one click makes it an SOP");
@@ -145,6 +150,11 @@ const FLOW = { schema: 2, type: "workflow", title: "Client intake", lifecycle: "
     ok(await until(async () => (await dela(p).locator("#dw-build-go").count()) === 1 && (await dela(p).locator("#dw-build-go").innerText()).trim() === "Generate policy now", 5000), "after \"Write a policy instead\" the button reads \"Generate policy now\", and the page is drawn once");
     ok((await dela(p).locator("#dw-build-type").innerText()).includes("a Policy (a rule with no steps)") && (await dela(p).locator("#dw-build-type-b").innerText()).trim() === "Write an SOP instead", "and the card says a Policy, with the way back");
     await p.screenshot({ path: path.join(SHOTS, "sop-two-chat.png") });
+    // AI review of 2026-12-18 (issue 124): the button's name is not enough. What it sends is what is written.
+    const sentReq = p.waitForRequest((q) => q.url().includes("/documents/draft") && q.method() === "POST", { timeout: 20000 }).catch(() => null);
+    await dela(p).locator("#dw-build-go").click();
+    const sent = await sentReq, sentBody = sent ? JSON.parse(sent.postData() || "{}") : {};
+    ok(sentBody.type === "policy" && sentBody.type_agreed === true, "\"Generate policy now\" asks the server for a policy the member agreed to: " + JSON.stringify({ type: sentBody.type, type_agreed: sentBody.type_agreed }));
     await s.ctx.close(); s = null;
 
     // ---------- Switch off: the page from before ----------

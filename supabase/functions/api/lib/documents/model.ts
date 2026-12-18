@@ -189,15 +189,18 @@ export const LIVING_TYPES: DocType[] = ["sop", "policy", "checklist"];
 export const livingType = (t: string): string => (t === "workflow" || t === "playbook" ? "sop" : t);
 // An older judgment document as an SOP, part by part (brief, Part E). Nothing is written by Dela AI and nothing is lost:
 // every line moves to the SOP part named in the table, and the version before stays under "Versions".
+const both = (a: string, b: string, sep: string) => { const x = (a || "").trim(), y = (b || "").trim(); return !x ? y : !y || x.includes(y) ? x : x + sep + y; };
 export function judgmentToSop(b: DocBody): DocBody {
   const lines = (t: string) => t.split(/\n+/).map((x) => x.replace(/^\s*(?:\d+[.)]|[-*])\s+/, "").trim()).filter(Boolean);
   const role = b.owner_role || b.roles[0] || "";
-  const steps = [...b.steps, ...lines(b.preferred).map((text) => ({ text, role }))];
+  const steps = [...b.steps, ...lines(b.preferred).map((text) => ({ text, role, ...(role ? { raci: { [role]: "A" } } : {}) }))];
   const decisions = [...b.decisions,
     ...b.fallbacks.map((f) => ({ if: "the preferred approach does not fit", then: "Staff may do this without asking: " + f, attorney_decides: false, escalate_to: "" })),
     ...b.escalation.map((e) => ({ if: e.issue, then: "Escalate" + (e.how_fast ? " (" + e.how_fast + ")" : "") + ".", attorney_decides: false, escalate_to: e.decider_role }))];
-  return normalizeDoc({ ...b, type: "sop", trigger: b.trigger || b.situations.join("; "), purpose: b.purpose || b.principles.join(" "), steps, decisions,
-    situations: [], principles: [], preferred: "", fallbacks: [], escalation: [], box_share: { ...BOX_SHARE_DEFAULT } });
+  // Nothing is dropped: where the SOP part already holds words, the older part is added after them. An older
+  // Playbook-type document could never become a gig, so its scripts and examples start not shared with a freelancer.
+  return normalizeDoc({ ...b, type: "sop", trigger: both(b.trigger, b.situations.join("; "), " "), purpose: both(b.purpose, b.principles.join(" "), " "), steps, decisions,
+    situations: [], principles: [], preferred: "", fallbacks: [], escalation: [], box_share: { ...BOX_SHARE_DEFAULT, scripts: false, examples: false } });
 }
 
 // A Workflow as an SOP, part by part (brief, Part B table), when its editor clicks "Change to an SOP". "Starts when"
@@ -205,7 +208,7 @@ export function judgmentToSop(b: DocBody): DocBody {
 // target times go to the "Timing" box, and the KPIs, the linked documents, the chart and the handoffs stay as they are.
 export function workflowToSop(b: DocBody): DocBody {
   const times = b.steps.map((st, i) => (st.target_time ? (st.stage || "Step " + (i + 1)) + ": " + st.target_time : "")).filter(Boolean);
-  return normalizeDoc({ ...b, type: "sop", trigger: b.trigger || b.start_point, done_when: b.done_when || b.end_point,
+  return normalizeDoc({ ...b, type: "sop", trigger: both(b.trigger, b.start_point, " "), done_when: both(b.done_when, b.end_point, " "),
     owner_role: b.owner_role || b.process_owner_role, timing: b.timing || times.join("; "), start_point: "", end_point: "", box_share: { ...BOX_SHARE_DEFAULT } });
 }
 
@@ -237,6 +240,11 @@ export function keepUnshown<T extends Record<string, any>>(now: T, change: T): T
   const out: Record<string, any> = { ...change };
   for (const [part, secs] of Object.entries(PART_SECTION)) if (part in now && !secs.some((k) => shown.has(k))) out[part] = (now as any)[part];
   return out as T;
+}
+// Review of 2026-12-18: a chat edit by Dela AI that leaves "hard_limits" out must not empty "Never without the
+// Attorney". The list changes only when the answer itself carries one.
+export function keepLimits<T extends Record<string, any>>(now: T, raw: unknown, change: T): T {
+  return Array.isArray((raw as any)?.hard_limits) ? change : { ...change, hard_limits: (now as any).hard_limits };
 }
 // Whether two documents hold the same words, whatever order their parts are listed in
 const sorted = (v: any): any => Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v;
@@ -707,6 +715,7 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   if (b.type === "sop") {
     // Step 134: with the new SOP page, the boxes under "Details" are optional; the seven sections on the page are not
     need("Purpose", !!b.purpose); if (!c.oneDoc) need("Scope", !!b.scope); need("Trigger", !!b.trigger || b.triggers.length > 0); need("Roles", b.roles.length > 0); need("Before you start", b.before_you_start.length > 0);
+    // rules-ok: 1 step and 3 lines are part of what the check "Steps (at least 3)" means for an SOP that is mostly judgment, like the 3 in its name; not a business number
     need("Steps (at least 3)", b.steps.length >= 3 || (!!c.judgment && b.steps.length >= 1 && b.decisions.length + b.hard_limits.length >= 3)); need("Decision points and escalation", b.decisions.length > 0); if (!c.oneDoc) need("Quality check", b.quality_check.length > 0);
     need("Done when", !!b.done_when); if (!c.oneDoc) need("Related links", b.related_links.length > 0);
   } else if (b.type === "workflow") {

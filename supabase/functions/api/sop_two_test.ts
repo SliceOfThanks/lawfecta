@@ -10,7 +10,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { gigBoxNote, gigBoxPrivate, handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
-import { blocks, boxFilled, boxShared, checkDoc, freelancerCopy, judgmentToSop, keepUnshown, livingType, NEVER_WITHOUT, normalizeDoc, withoutBoxes, workflowToSop, type CheckContext, type DocMeta } from "./lib/documents/model.ts";
+import { blocks, boxFilled, boxShared, checkDoc, freelancerCopy, judgmentToSop, keepLimits, keepUnshown, livingType, NEVER_WITHOUT, normalizeDoc, withoutBoxes, workflowToSop, type CheckContext, type DocMeta } from "./lib/documents/model.ts";
 import { draftSystem, convertSystem, TYPE_CHECK_SYSTEM, TYPE_CHECK_SYSTEM2, TYPES_NOW, withTypes, FIX_SYSTEM } from "./lib/documents/ai.ts";
 import { BUILD_TYPES_NOW, buildWord, nowReply } from "./lib/ai/ask.ts";
 import { buildPacket } from "./lib/documents/reviewer.ts";
@@ -42,7 +42,26 @@ Deno.test("Change to an SOP, judgment guidance: every part lands where the table
   assertEquals(sop.hard_limits, before.hard_limits, "the hard limits are kept word for word");
   assertEquals([sop.scripts, sop.examples], [before.scripts, before.examples]);
   assertEquals([sop.situations, sop.principles, sop.preferred, sop.fallbacks, sop.escalation], [[], [], "", [], []], "the old parts are empty, because they moved");
-  assertEquals(sop.box_share?.scripts, true);
+  assertEquals([sop.box_share?.scripts, sop.box_share?.examples, sop.box_share?.scope], [false, false, true], "scripts and examples of a document no freelancer ever saw start not shared");
+});
+
+// AI review of 2026-12-18 (issue 124): a part that moves into a field that already holds words is added, never dropped
+Deno.test("Change to an SOP keeps both texts when the SOP part is already filled", () => {
+  const j = judgmentToSop(judgment({ trigger: "A fee is questioned.", purpose: "Settle fee questions fairly." }));
+  assertEquals(j.trigger, "A fee is questioned. A client questions an invoice; A client refuses to pay");
+  assertEquals(j.purpose, "Settle fee questions fairly. Keep the client. Never argue by email.");
+  const w = workflowToSop({ ...flow(), trigger: "Someone calls.", done_when: "The file is open." });
+  assertEquals([w.trigger, w.done_when], ["Someone calls. A new inquiry arrives.", "The file is open. The engagement letter is signed."]);
+  assertEquals(workflowToSop({ ...flow(), trigger: "A new inquiry arrives." }).trigger, "A new inquiry arrives.", "the same words are not written twice");
+});
+
+// AI review of 2026-12-18 (issue 124): an answer from Dela AI that leaves the list out does not empty it
+Deno.test("a chat edit that carries no hard limits keeps the ones the SOP has", () => {
+  const now = judgmentToSop(judgment());
+  const raw = { title: now.title, purpose: "Shorter." };
+  assertEquals(keepLimits(now, raw, normalizeDoc({ ...raw, type: "sop" })).hard_limits, now.hard_limits);
+  assertEquals(keepLimits(now, { ...raw, hard_limits: ["Write off more than $500"] }, normalizeDoc({ ...raw, hard_limits: ["Write off more than $500"], type: "sop" })).hard_limits, ["Write off more than $500"], "a list in the answer is taken");
+  assert(FIX_SYSTEM.length > 0);
 });
 
 Deno.test("Change to an SOP, a Workflow: Starts when, Finished when, stages, target times and KPIs", () => {
@@ -55,11 +74,13 @@ Deno.test("Change to an SOP, a Workflow: Starts when, Finished when, stages, tar
 });
 
 Deno.test("boxes: Scripts and templates and Examples are filled, shared by default, left out when unticked", () => {
-  const sop = judgmentToSop(judgment());
+  const conv = judgmentToSop(judgment());
+  const sop = { ...conv, box_share: undefined } as typeof conv; // an SOP written as an SOP: the defaults apply
   assertEquals([boxFilled(sop, "scripts"), boxFilled(sop, "examples"), boxShared(sop, "scripts"), boxShared(sop, "examples")], [true, true, true, true]);
+  assertEquals([boxShared(conv, "scripts"), boxShared(conv, "examples")], [false, false], "after Change to an SOP they start not shared");
   const bare = withoutBoxes(sop, ["scripts", "examples"]);
   assertEquals([bare.scripts, bare.examples, bare.hard_limits.length], [[], [], 2], "leaving the boxes out never takes the hard limits");
-  const kept = freelancerCopy({ ...sop, box_share: { ...sop.box_share!, scripts: false } }, null);
+  const kept = freelancerCopy({ ...sop, box_share: { ...conv.box_share!, scripts: false, examples: true } }, null);
   assertEquals([kept.scripts, kept.examples.length, kept.hard_limits], [[], 1, sop.hard_limits], "the freelancer's copy follows the ticks and always has what stays with the attorney");
 });
 
@@ -104,7 +125,8 @@ Deno.test("gig draft: what stays with the attorney is named, and an unshared scr
   assert(note.includes("Never without the Attorney") && note.includes("Write off more than $500") && note.includes("stops and asks the attorney"), note.slice(0, 300));
   assert(note.indexOf("For your reading only") > 0 && note.indexOf("Scripts and templates") > note.indexOf("For your reading only"), "an unshared script is for reading only");
   assert(note.indexOf("Examples:") < note.indexOf("For your reading only"), "a shared example may be used");
-  assert(gigBoxPrivate(sop, part).some((w) => w.includes("may i walk you through the invoice")), "its words are checked against the draft");
+  assert(gigBoxPrivate(sop, part).some((w) => w.toLowerCase().includes("may i walk you through the invoice")), "its words are checked against the draft");
+  assert(note.includes("never copy these lines into the gig") && gigBoxPrivate(sop, part).some((w) => w.toLowerCase().includes("write off more than $500")), "a gig is read before anyone is hired: the lines are not copied into it");
 });
 
 // ---------- What Dela AI is told ----------
@@ -127,8 +149,8 @@ Deno.test("chat: the button is named for what it makes, Dela AI says the type fi
 
 // ---------- Through the api ----------
 const LAWFECTA = "sk-lawfecta" + "C".repeat(40); // rules-ok: a made-up test key
-const asked: string[] = [];
-let draftAnswer = "";
+const asked: string[] = [], chatAsked: string[] = [];
+let draftAnswer = "", chatAnswer = "";
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   if (url.startsWith("https://api.openai.com/v1/models")) return Response.json({ data: [{ id: "gpt-5.4-mini" }] });
@@ -137,6 +159,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   const system = String(body.messages[0].content);
   let text = JSON.stringify(body.response_format && system.includes("legal operations tool") ? { client_info: false, kinds: [] } : {});
   if (system.startsWith("You are Dela AI, the document assistant inside Lawfecta, writing one")) { asked.push(system); text = draftAnswer; }
+  else if (system.includes("While building a playbook, every answer ends with these lines")) { chatAsked.push(system); text = chatAnswer; }
   else if (system.startsWith("You are Dela AI")) asked.push(system);
   return Response.json({ model: body.model, choices: [{ message: { content: text } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
 }) as typeof fetch;
@@ -161,12 +184,12 @@ async function member(k: number, plan: string, name: string): Promise<M> {
   return { token, id, bd };
 }
 const credits = async (m: M) => Number((await one("select coalesce(sum(used + reserved), 0)::int n from quota_usage where feature_key = 'ai.runs' and person_id in ($1, dela_quota_subject($1, 'attorney', 'ai.runs'))", [m.id])).n);
-const SWITCHES = ["document_standard", "playbook_library", "ai_generation", "document_editor_v2", "sop_one_document", "sop_two_types", "client_details_allowed", "byok", "editor_workspace", "library_checklists"];
+const SWITCHES = ["document_standard", "playbook_library", "ai_generation", "document_editor_v2", "sop_one_document", "sop_two_types", "client_details_allowed", "byok", "editor_workspace", "library_checklists", "ask_dela_workspace", "dela_conversation", "dela_workspace_v2"];
 let att: M, viewer: M, org = "", JUD = "", FLOW = "", POL = "";
 // deno-lint-ignore no-explicit-any
 let switchesWas: any[] = [];
 const make = async (type: string, body: Record<string, unknown>) => {
-  const id = (await one(`insert into playbooks (org_id, title, status, current_version, completeness, request_id, created_by, doc_type, lifecycle) values ($1, $2, 'draft', 1, 80, $3, $4, $5, 'INT') returning id`, [org, body.title, "sop2-" + RUN + "-" + type, att.id, type])).id;
+  const id = (await one(`insert into playbooks (org_id, title, status, current_version, completeness, request_id, created_by, doc_type, lifecycle) values ($1, $2, 'draft', 1, 80, $3, $4, $5, 'INT') returning id`, [org, body.title, "sop2-" + RUN + "-" + type + "-" + crypto.randomUUID().slice(0, 8), att.id, type])).id;
   await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [id, JSON.stringify(body), att.id]);
   return id as string;
 };
@@ -251,13 +274,43 @@ Deno.test("api: Change to an SOP. In code, no Dela AI, no Dela AI actions, a new
   const j = (await get(JUD)).body;
   assertEquals([j.hard_limits, j.scripts.length, j.trigger], [["Write off more than $500", "Threaten collections"], 1, "A client questions an invoice; A client refuses to pay"]);
   assertEquals((await toType(att, JUD, "sop")).body.duplicate, true, "a second click changes nothing");
+  assertEquals([j.box_share.scripts, j.box_share.examples], [false, false], "not shared with a freelancer until the attorney ticks it");
   assert(!(await get(JUD)).check.items.some((i: { status: string; detail: string }) => i.status !== "pass" && String(i.detail).includes("Steps (at least 3)")), "two steps with written decisions pass");
 });
 
-Deno.test("api: with the switch off again, an SOP that holds hard limits still exports them", async () => {
+Deno.test("api: two clicks at once on Change to an SOP give one new version and no error", async () => {
+  const id = await make("workflow", { ...flow(), title: "Client intake twice" });
+  asked.length = 0;
+  const rs = await Promise.all([toType(att, id, "sop"), toType(att, id, "sop")]);
+  assertEquals(rs.map((r) => r.body.ok), [true, true], JSON.stringify(rs.map((r) => r.body)).slice(0, 300));
+  const g = await get(id);
+  assertEquals([g.body.type, g.playbook.version, asked.length], ["sop", 2, 0]);
+});
+
+Deno.test("api: the chat with the switch on. Told SOP or Policy only, a card typed Workflow is kept as SOP", async () => {
+  await pool.query("update feature_switches set state = 'everyone' where key = any ($1)", [["ask_dela_workspace", "dela_conversation", "dela_workspace_v2"]]);
+  chatAnswer = "You take the call and open the matter.\n\nPLAYBOOK: Client intake | workflow | HAVE: trigger, steps | NA: none | OFFER: none | MODE: now | TOOLS: none | OPEN: none | RULES: none | READY: no\nQUESTION: Who answers the call?";
+  chatAsked.length = 0;
+  const r = (await call("POST", "/ai/chat/send", att.token, { content: "Help me build a playbook for how we take in a new client", request_id: "two-chat-1" })).body;
+  assertEquals(r.ok, true, JSON.stringify(r).slice(0, 400));
+  assert(chatAsked.length > 0 && chatAsked.every((x) => x.includes(BUILD_TYPES_NOW)), "the two-type instruction goes with every call");
+  const saved = await one("select meta from ai_messages where chat_id = $1 and role = 'assistant' order by created_at desc limit 1", [r.chat_id]);
+  assertEquals(saved.meta.build.type, "sop", JSON.stringify(saved.meta.build).slice(0, 200));
+  const now = (await call("POST", "/ai/chat/send", att.token, { content: "Generate the playbook now", request_id: "two-chat-2", chat_id: r.chat_id })).body;
+  assertEquals(now.ok, true, JSON.stringify(now).slice(0, 300));
+  const last = await one("select content from ai_messages where chat_id = $1 and role = 'assistant' order by created_at desc limit 1", [r.chat_id]);
+  assert(String(last.content).includes("Generate SOP now"), String(last.content).slice(0, 200));
+});
+
+Deno.test("api: with the switch off again, Change to an SOP from an open page is refused, and hard limits still export", async () => {
+  const id = await make("workflow", { ...flow(), title: "Client intake later" });
   await pool.query("update feature_switches set state = 'off' where key = 'sop_two_types'");
-  const md = await call("GET", "/documents/export?id=" + JUD + "&format=md", att.token).catch(() => null);
-  if (md && md.body && typeof md.body.text === "string") assert(md.body.text.includes(NEVER_WITHOUT));
+  const before = await credits(att); asked.length = 0;
+  assertEquals((await call("POST", "/documents/type", att.token, { id, type: "sop", no_ai: true })).body, { ok: false, reason: "switch_off" });
+  assertEquals([asked.length, await credits(att) - before, (await get(id)).body.type], [0, 0, "workflow"], "nothing used and nothing changed");
+  const md = (await call("POST", "/playbooks/export", att.token, { id: JUD, format: "md", which: "draft", request_id: crypto.randomUUID() })).body;
+  assertEquals(md.ok, true, JSON.stringify(md).slice(0, 300));
+  assert(String(md.text).includes(NEVER_WITHOUT) && String(md.text).includes("Write off more than $500"), String(md.text).slice(0, 300));
   const st = (await call("GET", "/documents/starters", att.token)).body;
   assert(st.types.workflow, "the older types are offered again");
 });

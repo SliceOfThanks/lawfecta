@@ -22,7 +22,7 @@ Workflow and Playbook are older types. A document that has one of them still ope
 1. Go to the Library. Click "New playbook" at the top right.
 2. Click "Draft with Dela AI". Describe the work in a sentence and click "Next". Dela AI suggests "SOP" or "Policy" and says why. Click "Use this", or click "Choose another type" to pick the other one.
 3. To change an older document: open a Workflow or an older Playbook-type document from the Library. A notice at the top of the page says it is an older document type. Click "Change to an SOP" in that notice.
-4. Read the new SOP. Every part has moved to its place, it is saved as a new version, and no Dela AI actions were used. The version from before is under "More options", "Versions".
+4. Read the new SOP. Every part has moved to its place, it is saved as a new version, and no Dela AI actions were used. Where an SOP part already held words, the older part is added after them. The version from before is under "More options", "Versions".
 5. On any SOP, scroll to the heading "Decision points and escalation", past the steps. Under the decision points is the heading "Never without the Attorney". Add one line for each thing nobody does or agrees to without the attorney.
 6. In the "Ask Dela AI" panel at the right, click the "Details" tab. Open the box "Scripts and templates" to add sample language, and the box "Examples" to add short made-up scenarios. Each has the tick "Share with the freelancer".
 7. In a chat with Dela AI, look at the card "Your playbook so far" at the right. Near the bottom it says "Dela AI will write this as an SOP" or "as a Policy". Click "Write a policy instead" or "Write an SOP instead" to switch. Then click "Generate SOP now" or "Generate policy now".
@@ -39,6 +39,8 @@ Every process of your firm is an SOP that a new person can follow, every rule is
 
 ## Rules and common mistakes
 - A document cannot be changed into a Workflow or a Playbook. The "Type" list offers "SOP" and "Policy", and the type a document already has.
+- An older Playbook-type document could never become a gig. An SOP can. After "Change to an SOP", "Never without the Attorney" is shown to a freelancer you hire, and the boxes "Scripts and templates" and "Examples" start not shared. Tick "Share with the freelancer" in each box to share them.
+- A gig can be read before anyone is hired. Dela AI is told never to copy a "Never without the Attorney" line into a gig, and a gig draft that repeats one word for word is not used. Read the gig before you post it.
 - "Change to an SOP" moves your words. It does not rewrite them. Read the steps afterwards: each line of "Preferred approach" became one step, assigned to the document''s owner until you say who does it.
 - "Never without the Attorney" is never a box and has no tick. It is always shared with the freelancer.
 - Never enter sensitive data in a script or an example: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Use made-up names such as [Client Name].
