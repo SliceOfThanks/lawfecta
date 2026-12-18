@@ -4677,6 +4677,16 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
   if (!r.exists || !s.bd_member_id || !await listingHere(ctx, s.person_id, s.side)) return same;
   if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "bd_profile_sync", p_person: s.person_id }).catch(() => false)) return same;
   const st = await rpc<Record<string, any>>(ctx, "dela_profile_sync_state", { p_person: s.person_id, p_side: s.side });
+  // Fix (GitHub Tests run 49977950772): the profile was saved again between this request's two reads (the form opened
+  // twice at the same moment, and the other request already took the page's edit). Nothing is left to take then, and
+  // this request would answer with the older words and the older version. Answer with what is saved now.
+  if (st?.exists && Number(st.version) !== Number(r.version)) {
+    const again = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+    if (!again?.ok) return same;
+    r.version = again.version; r.missing = again.missing; r.score = again.score;
+    if (again.state) r.state = again.state;
+    body = same.body = normalizeProfile(again.body);
+  }
   // A save on its way to the page, or one that failed, wins: the page is read again after it arrives
   if (!st?.exists || st.bd_state === "waiting" || st.bd_state === "failed") return same;
   const map = await twoWayMap(ctx, s.person_id, s.side, (await rpc<BdMap>(ctx, "dela_setting", { p_key: "bd.profile_map" }).catch(() => null)) ?? {});

@@ -918,6 +918,47 @@ Deno.test("step 116: the form and the public page reflect one another", async ()
   }
 });
 
+Deno.test("Fix (GitHub Tests run 49977950772): a form that opens while another one takes the public page's edit shows the edit too, with the same version", async () => {
+  // The check "opened twice at the same moment" in step 116 failed by chance, in GitHub and on a local run. When the
+  // second request had read the profile before the first one saved the page's edit, and read what DELA remembers of
+  // the page after it, it found nothing left to take and answered with the older words and the older version.
+  // Here that order happens every time: a whole first request runs at the moment the second one asks what DELA
+  // remembers of the page.
+  const was = (await pool.query("select key, state from feature_switches where key in ('bd_profile_sync', 'profile_two_way', 'profile_contact_rule')")).rows;
+  await pool.query("update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_two_way', 'profile_contact_rule')");
+  bdMode = "ok"; bdKeeps = true;
+  for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+  try {
+    // The form and the public page hold the same words
+    let cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals((await call("POST", "/profile/save", fl.token, { body: { ...cur.body, headline: "Before the two forms" }, version: cur.version })).body.ok, true);
+    await worker(1);
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.headline, cur.listing_pulled], ["Before the two forms", []]);
+    // The member edits the public page, then the form opens twice
+    bdEdits.position = "Edited on the website, two forms open";
+    let between = false, first: Record<string, any> = {};
+    const second = await (await handle(new Request("http://localhost/functions/v1/api/profile", { method: "GET", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token } }), {
+      ...deps,
+      rpc: async (fn, args) => {
+        if (fn === "dela_profile_sync_state" && !between) { between = true; first = (await call("GET", "/profile", fl.token)).body; }
+        return await rpc(fn, args);
+      },
+    })).json();
+    assertEquals(between, true, "the first form opened in between");
+    assertEquals([first.body.headline, first.listing_pulled, first.version], ["Edited on the website, two forms open", ["Headline"], cur.version + 1], "the first form takes the edit");
+    assertEquals([second.body.headline, second.version], [first.body.headline, first.version], "the second form shows the edit and the same version");
+    assertEquals(second.listing_pulled, [], "the edit is taken once");
+    // A save from the second form is accepted: it holds the version that is saved now
+    assertEquals((await call("POST", "/profile/save", fl.token, { body: { ...second.body, city: "Austin" }, version: second.version })).body.ok, true);
+  } finally {
+    bdKeeps = false; bdMode = "ok";
+    for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+    for (const w of was) await pool.query("update feature_switches set state = $2 where key = $1", [w.key, w.state]);
+    await pool.query("delete from jobs where kind = 'bd_profile_push' and status = 'queued'").catch(() => {});
+  }
+});
+
 Deno.test("step 117: a freelancer's categories match between the form and the public page", async () => {
   const was = (await pool.query("select key, state from feature_switches where key in ('bd_profile_sync', 'profile_two_way')")).rows;
   await pool.query("update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_two_way')");
