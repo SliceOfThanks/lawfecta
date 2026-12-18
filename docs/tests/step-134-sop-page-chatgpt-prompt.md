@@ -43,7 +43,7 @@ GROUP 1: THE OWNER
 
 3. The outline has two groups. Find: the "Outline" list at the left.
    Expect: a small grey heading in capital letters, "ON THE PAGE", with these eight lines under it, in this order: "Purpose", "Trigger", "Roles", "Before you start", "Steps", "Swimlane chart", "Decision points and escalation", "Done when".
-   Expect: lower in the same list, a second small grey heading in capital letters, "MORE DETAILS", with these lines under it: "Timing", "Quality check", "KPIs", "Scope", "Related documents", "Change log". (Scroll the list down if needed.)
+   Expect: lower in the same list, a second small grey heading in capital letters, "MORE DETAILS", with these lines under it: "Linked checklist", "Timing", "Quality check", "KPIs", "Scope", "Related documents", "Change log". (Scroll the list down if needed.)
 
 4. The page holds the seven sections. Find: the white page in the middle, under the big title "Closing a matter".
    Do: scroll the middle of the page from top to bottom, slowly.
@@ -57,19 +57,19 @@ GROUP 1: THE OWNER
 6. The Details tab. Do: in that row of tabs, click "Details".
    Expect: a grey paragraph that starts "Extra parts of this SOP. Open a box to read it or fill it in. All are optional."
    Expect: under it, a second grey paragraph that starts "A link to your firm's own storage is fine. Never enter sensitive data:".
-   Expect: under that, a column of small boxes, each one line high, with these names in bold: "Timing", "Quality check", "KPIs", "Scope", "Related documents", "Change log". After each name are a few grey words (for example "not added").
+   Expect: under that, a column of small boxes, each one line high, with these names in bold: "Linked checklist", "Timing", "Quality check", "KPIs", "Scope", "Related documents", "Change log". After each name are a few grey words (for example "not added").
 
 7. Open the KPIs box. Do: in that column, click the box named "KPIs" once.
    Expect: the box opens downward and shows its contents.
    Find: near the bottom of the open box, a tick box with the words "Share with the freelancer".
-   Expect: the tick box is NOT ticked, and the grey line under it reads "Not shared with the freelancer."
+   Expect: the tick box is NOT ticked, and the grey line under it reads "The freelancer does not see these. Dela AI still reads them to shape a gig and its milestones."
    Do: do not tick it. Click the name "KPIs" once more.
    Expect: the box closes to one line again.
 
 8. Open the Scope box. Do: in the same column, click the box named "Scope" once.
    Expect: the box opens and shows a few sentences of text.
    Find: near the bottom of the open box, the tick box "Share with the freelancer".
-   Expect: the tick box IS ticked, and the grey line under it reads "Shared with the freelancer you hire."
+   Expect: the tick box IS ticked, and the grey line under it reads "The freelancer you hire sees this."
    Do: do not change it. Click the name "Scope" once more to close the box.
 
 9. The outline opens a box. Do: in the "Outline" list at the left, under "MORE DETAILS", click "Quality check".
