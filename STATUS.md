@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 134 release 1 open to everyone, 2026-12-18 (release record 50)
+- Live code 9d995beac4fae63a994b73435a450608ec63cc40 (contains step 140, ed4703b). Migration 0652 applied. Api stays 255.
+- Switches sop_one_document and swimlane_editor are "everyone" (Stacey 2026-12-18: "Open both to everyone").
+- Read back from the database and the health link: both switches "everyone", health ok on the new code, the SOP page guide holds "Linked checklist". Not looked at in a member's browser yet.
+- Change log entry given to Stacey. No hand-off document (Stacey: "hand-off document not needed"); the file stays in docs/handoff unsent.
+- Any chat that releases next must build on 9d995be.
+
 ## Step 134 release 2, 2026-12-18: SOP and Policy only (built, not on the site)
 - Built on the branch claude/beautiful-wright-ewjag3, not released. Switch sop_two_types (migration 0653, off). Help article sop-or-policy (migration 0654).
 - No automatic conversion (Stacey 2026-12-18). A Workflow or an older Playbook-type document stays and shows a notice with "Change to an SOP" (done in code, no Dela AI actions).

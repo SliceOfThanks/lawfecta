@@ -3,7 +3,7 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 ## Newest (2026-12-18): step 134 release 2 built, waiting for release
-- Release 1 (the SOP page) and the swimlane chart open to everyone once GitHub Tests pass on the merged version.
+- Release 1 (the SOP page) and the swimlane chart are open to everyone (release record 50, live code 9d995be).
 - Release 2 (switch sop_two_types) is built and tested locally. Next: GitHub Tests, AI review, release to the Lawfecta Team, check file docs/tests/step-134-release-2-chatgpt-prompt.md.
 - Needs work later: older help articles that name Workflow and Playbook as types, when sop_two_types opens to everyone. Several SOPs in one Playbook waits for step 131.
 
