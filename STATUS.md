@@ -7,7 +7,6 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-<<<<<<< HEAD
 ## Step 134 release 1 open to everyone, 2026-12-18 (release record 50)
 - Live code 9d995beac4fae63a994b73435a450608ec63cc40 (contains step 140, ed4703b). Migration 0652 applied. Api stays 255.
 - Switches sop_one_document and swimlane_editor are "everyone" (Stacey 2026-12-18: "Open both to everyone").
@@ -21,11 +20,9 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - New documents and the chat offer SOP or Policy only. Judgment guidance is an SOP: "Never without the Attorney" on the page, boxes "Scripts and templates" and "Examples". The chat card says the type and the button reads "Generate SOP now" or "Generate policy now". "Delegate" starts from the KPIs box.
 - Tests: supabase/functions/api/sop_two_test.ts, tests/pw/sop-two-test.js.
 - Next: GitHub Tests, AI review, release to the Lawfecta Team, check file for Stacey.
-=======
 ## Step 140, 2026-12-18: Connect LinkedIn, RELEASED AND OPEN TO EVERYONE (migrations 0700_linkedin_connect and 0701_help_connect_linkedin, api version 255), branch claude/eloquent-meitner-5t5w4c
 - THE SITE NOW RUNS ed4703be85b8b61704bc7528ef780a1af0b9c794 (steps 134 and 135 included). Release record 49. GitHub Tests run 50200914044 passed on that commit. Stacey 2026-12-18: "Release Connect LinkedIn". How it was released: both migrations applied through the Supabase connector from the files jsDelivr serves for the commit, each checked against the tested copy by sha256; dela_code_pull, dela_code_release, dela_code_seal; api deployed as version 255 with its imports pinned to the commit; health check answered on the new code. The switch linkedin_connect is off: members see no change. Next: Stacey's word to put the switch on "Access list", then the check file and her own real LinkedIn sign-in (pilot check 140-1), then "Everyone" on her word, with the change log entry and the hand-off document at that point.
 - Stacey 2026-12-18, after the release: "release 'Connect LinkedIn' button. I setup linkedin as instructed, and users can message re a bug if it doesnt work". The switch linkedin_connect went from off to "Everyone" the same day (dela_admin_set_switch, actor the owner), without the "Access list" trial. Change log entry added (docs/CHANGELOG.md), hand-off docs/handoff/release-step140-connect-linkedin.md, check file docs/tests/step-140-connect-linkedin-chatgpt-prompt.md (owner account, never signs in to LinkedIn, only "Cancel"). Still unproven: the two LinkedIn keys and a real sign-in (pilot check 140-1). The HelpCrunch copy was not rebuilt: tools/helpcrunch_export.py stops on eight guides of other features with no place in SECTIONS.
->>>>>>> 3a264a35
 
 ## Step 134, 2026-12-17: one process document, the SOP. RELEASE 1 IS ON THE SITE (2026-12-17), switch sop_one_document at "staff" (the Lawfecta Team only), branch claude/beautiful-wright-ewjag3
 - THE SITE NOW RUNS 3014dca9d0536647818b787e758ab8c774a86cd5 (step 135, 7c2e752d, plus step 134 release 1). Release record 48. api function 254, pinned to that commit. Migrations 0650_sop_one_document and 0651_help_sop_one_document applied (0651 fetched from jsDelivr inside the database and checked by sha256 928b65d2... before it ran). GitHub Tests run 49997243853 passed on that commit. Health read after: ok, code_version 3014dca9. Switch sop_one_document set to "staff" with dela_admin_set_switch. A LATER RELEASE FROM ANY CHAT MUST CONTAIN 3014dca9.
