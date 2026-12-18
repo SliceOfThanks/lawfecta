@@ -149,8 +149,8 @@ Deno.test("chat: the button is named for what it makes, Dela AI says the type fi
 
 // ---------- Through the api ----------
 const LAWFECTA = "sk-lawfecta" + "C".repeat(40); // rules-ok: a made-up test key
-const asked: string[] = [], chatAsked: string[] = [];
-let draftAnswer = "", chatAnswer = "";
+const asked: string[] = [], chatAsked: string[] = [], typeAsked: string[] = [], convertAsked: string[] = [];
+let draftAnswer = "", chatAnswer = "", typeAnswer = "", convertAnswer = "";
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   if (url.startsWith("https://api.openai.com/v1/models")) return Response.json({ data: [{ id: "gpt-5.4-mini" }] });
@@ -160,6 +160,10 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   let text = JSON.stringify(body.response_format && system.includes("legal operations tool") ? { client_info: false, kinds: [] } : {});
   if (system.startsWith("You are Dela AI, the document assistant inside Lawfecta, writing one")) { asked.push(system); text = draftAnswer; }
   else if (system.includes("While building a playbook, every answer ends with these lines")) { chatAsked.push(system); text = chatAnswer; }
+  // The move of an older-format playbook (docConvert): the type check, then the rewrite. Without an answer set, both
+  // answer {} as before
+  else if (system.startsWith("You classify one existing law firm document")) { typeAsked.push(system); if (typeAnswer) text = typeAnswer; }
+  else if (system.startsWith("You are Dela AI, rewriting an existing law firm playbook")) { asked.push(system); convertAsked.push(system); if (convertAnswer) text = convertAnswer; }
   else if (system.startsWith("You are Dela AI")) asked.push(system);
   return Response.json({ model: body.model, choices: [{ message: { content: text } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
 }) as typeof fetch;
@@ -300,6 +304,35 @@ Deno.test("api: the chat with the switch on. Told SOP or Policy only, a card typ
   assertEquals(now.ok, true, JSON.stringify(now).slice(0, 300));
   const last = await one("select content from ai_messages where chat_id = $1 and role = 'assistant' order by created_at desc limit 1", [r.chat_id]);
   assert(String(last.content).includes("Generate SOP now"), String(last.content).slice(0, 200));
+});
+
+Deno.test("api: an older-format playbook is moved as an SOP whatever type the check answers, asked with the two-type check, and its hard limits stay", async () => {
+  const limits = ["Write off more than $500", "Threaten collections"];
+  for (const answered of ["workflow", "playbook"]) {
+    const title = "Fee dispute, older format (" + answered + ")";
+    // A playbook that never had a type, in the format from before the document standard (no "schema": 2)
+    const legacy = { title, outcome: "The client pays or a plan is agreed", when_to_use: "A client questions an invoice", steps: [{ text: "Call the client within one business day", who: "Paralegal" }, { text: "Depending on the client, consider whether to offer one of the fallbacks", who: "Paralegal" }, { text: "Approve any change to the invoice", who: "Attorney", tag: "keep" }], checks: ["The call is noted on the matter"], never_delegate: limits, deliverables: "A paid invoice or a signed payment plan" };
+    const id = (await one(`insert into playbooks (org_id, title, status, current_version, completeness, request_id, created_by) values ($1, $2, 'draft', 1, 100, $3, $4) returning id`, [org, title, "sop2-" + RUN + "-legacy-" + crypto.randomUUID().slice(0, 8), att.id])).id as string;
+    await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [id, JSON.stringify(legacy), att.id]);
+    assertEquals((await one("select doc_type from playbooks where id = $1", [id])).doc_type, null, "it starts without a type");
+    typeAnswer = JSON.stringify({ type: answered, lifecycle: "BIL", reason: "It offers options and crosses roles." });
+    convertAnswer = JSON.stringify({ document: { type: answered, title, lifecycle: "BIL", owner_role: "Attorney", roles: ["Attorney", "Paralegal"], purpose: "Settle a fee dispute and keep the client.", trigger: "A client questions an invoice.",
+      steps: [{ text: "Call the client within one business day.", role: "Paralegal", raci: { Paralegal: "R", Attorney: "A" }, basis: "said" }, { text: "Walk the client through the invoice.", role: "Paralegal", raci: { Paralegal: "R", Attorney: "A" }, basis: "said" }, { text: "Approve any change to the invoice.", role: "Attorney", raci: { Attorney: "R,A" }, attorney_decides: true, basis: "said" }],
+      decisions: [{ if: "the client still refuses to pay", then: "Stop and tell the Attorney.", attorney_decides: true, escalate_to: "Attorney" }], hard_limits: limits, done_when: "The invoice is paid or a payment plan is signed." }, questions: [], notices: [] });
+    typeAsked.length = 0; convertAsked.length = 0;
+    const r = (await call("POST", "/documents/convert-now", att.token, { id })).body;
+    assertEquals(r, { ok: true, version: 2 }, answered + ": " + JSON.stringify(r).slice(0, 300));
+    assertEquals(typeAsked, [TYPE_CHECK_SYSTEM2], answered + ": the type check that knows SOP and Policy only, once");
+    assert(typeAsked[0] !== TYPE_CHECK_SYSTEM, "not the check that offers the older types");
+    assertEquals(convertAsked, [convertSystem("sop", true)], answered + ": the rewrite was asked for as an SOP, with the two-type instruction");
+    const g = await get(id);
+    assertEquals([g.playbook.doc_type, g.body.type, g.body.schema, g.playbook.version], ["sop", "sop", 2, 2], answered + ": typed SOP, never " + answered);
+    assertEquals(g.body.hard_limits, limits, answered + ": the hard limits of the answer stay");
+    const saved = await one("select p.doc_type, v.body->>'type' t, v.body->'hard_limits' h from playbooks p join playbook_versions v on v.playbook_id = p.id and v.version = p.current_version where p.id = $1", [id]);
+    assertEquals([saved.doc_type, saved.t, saved.h], ["sop", "sop", limits], answered + ": and so in the database");
+    assertEquals((await one("select count(*)::int n, (min(body->>'schema')) s from playbook_versions where playbook_id = $1 and version = 1", [id])), { n: 1, s: null }, "the older version stays as it was");
+  }
+  typeAnswer = ""; convertAnswer = "";
 });
 
 Deno.test("api: with the switch off again, Change to an SOP from an open page is refused, and hard limits still export", async () => {
