@@ -6426,10 +6426,15 @@
   function linkedinCard() {
     var r = prof.data, set = r.settings, li = r.linkedin;
     var card = h("div", { class: "card" }, h("h2", { text: "LinkedIn check" }));
-    if (!set.verification_on) { card.appendChild(h("p", { text: "LinkedIn checks open soon." })); return card; }
+    if (!set.verification_on) {
+      card.appendChild(h("p", { text: "LinkedIn checks open soon." }));
+      // Back from LinkedIn while the checks were turned off: the member is told, and the one-use code is dropped
+      if (liBack) { liBack = null; card.appendChild(h("p", { class: "notice bad", id: "li-back-off", role: "alert", text: "LinkedIn checks were turned off while you were signing in, so nothing changed. Please try again later." })); }
+      return card;
+    }
     var connect = liConnectOn();
     card.appendChild(h("p", { class: "small muted", id: "li-intro", text: connect
-      ? "Sign in to LinkedIn to pass this check right away. LinkedIn tells Dela AI the name on your account. When it is the same as the name on your Dela AI profile, the check passes at once. Dela AI never sees your LinkedIn password and never posts anything. We never ask for ID documents or a passport."
+      ? "Sign in to LinkedIn to pass this check right away. LinkedIn shares your name and profile photo with Dela AI. Dela AI keeps only your name. When it is the same as the name on your Dela AI profile, and the address below is your own profile, the check passes at once. Dela AI never sees your LinkedIn password and never posts anything. We never ask for ID documents or a passport."
       : "The Lawfecta Team checks that the name on your LinkedIn profile matches your Dela AI profile, and that LinkedIn shows its verified badge. We never ask for ID documents or a passport." }));
     if (li) {
       card.appendChild(h("div", { class: "row" }, h("span", { class: "grow small", text: li.url }), h("span", { class: "badge " + (li.status === "verified" ? "ready" : li.status === "pending" ? "held" : "bad"), text: LIC_WORDS[li.status] || li.status })));
@@ -6481,10 +6486,13 @@
         if (x.ok === false) throw new Error(x.reason);
         var words = x.outcome === "verified" ? "Your LinkedIn check has passed. You signed in to LinkedIn and the name matches your Dela AI profile."
           : x.outcome === "cancelled" ? "The LinkedIn sign-in was cancelled. Nothing changed. Press \"Connect LinkedIn\" to try again."
+          : x.outcome === "unchanged" ? "Your LinkedIn check is still verified and nothing changed. The sign-in could not confirm the new address by itself. To change your LinkedIn address, type it in the box and press \"Send for a new check\"."
           : x.reason === "account_in_use" ? "You signed in to LinkedIn, but that LinkedIn account was already used for another Dela AI member, so the Lawfecta Team will check it by hand. You get a notice when the check is done."
+          : x.reason === "address_in_use" ? "You signed in to LinkedIn, but another Dela AI member already uses that LinkedIn address, so the Lawfecta Team will check it by hand. You get a notice when the check is done."
+          : x.reason === "address_differs" ? "You signed in to LinkedIn and the name matches, but the LinkedIn address you typed does not show that name, so the Lawfecta Team will check it by hand, usually within " + checkDaysText() + ". You get a notice when the check is done."
           : "You signed in to LinkedIn, but the name on LinkedIn is not the same as the name on your Dela AI profile, so the Lawfecta Team will check it by hand, usually within " + checkDaysText() + ". You get a notice when the check is done.";
         if (x.outcome === "verified") D.toast(app, "Your LinkedIn check has passed");
-        if (x.outcome === "cancelled") { say(words); return; }
+        if (x.outcome === "cancelled" || x.outcome === "unchanged") { say(words); return; }
         prof.liMsg = words; loadProfile();
         if (x.outcome === "verified") api.get("/me").then(function (r) { if (r && r.me) { me = r.me; } }).catch(function () { /* Home reads it again when opened */ });
       }).catch(function (e) { say(D.errorText(e && e.message ? e.message : String(e)), true); });

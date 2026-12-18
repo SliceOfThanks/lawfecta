@@ -3456,7 +3456,10 @@
           h("b", { text: c.name + " (" + c.bd_member_id + ")" }), h("div", { class: "small", text: "Name on the Dela AI profile: " + (c.profile_name || "not filled in") }),
           // Step 140: the member signed in to LinkedIn ("Connect LinkedIn") and DELA could not pass the check by itself
           c.method === "connect" ? h("div", { class: "notice small", "data-li-connect": c.id, text: "The member signed in to LinkedIn. Name on that LinkedIn account: " + (c.linkedin_name || "not given") + ". "
-            + (c.why === "account_in_use" ? "That LinkedIn account already passed the check for another member, so Dela AI left this one for you." : "It is not the same as the name on the Dela AI profile, so Dela AI left this one for you.") }) : null,
+            + (c.why === "account_in_use" ? "That LinkedIn account was already used by another member, so Dela AI left this one for you."
+              : c.why === "address_in_use" ? "The name matches, but another member already uses this LinkedIn address, so Dela AI left this one for you."
+              : c.why === "address_differs" ? "The name matches, but the address below does not carry that last name. The sign-in does not say which address the account has, so check that this profile is theirs."
+              : "It is not the same as the name on the Dela AI profile, so Dela AI left this one for you.") }) : null,
           // Only a LinkedIn address becomes a link; anything else shows as plain text (AI review 0.9.0, security 4)
           h("div", { class: "small" }, /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i.test(String(c.url || "")) ? h("a", { href: c.url, target: "_blank", rel: "noopener noreferrer", text: c.url }) : h("span", { text: String(c.url || "") })),
           h("label", { style: "font-weight:400;display:flex;gap:8px" }, nm, h("span", { text: "The name on LinkedIn matches" })),

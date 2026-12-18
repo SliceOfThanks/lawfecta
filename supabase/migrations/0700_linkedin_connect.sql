@@ -11,7 +11,8 @@ on conflict (key) do nothing;
 
 insert into settings (key, value, label, section, unit, status, source, note) values
   ('verify.linkedin_connect_minutes', '15'::jsonb, 'Connect LinkedIn: minutes a member has to finish the LinkedIn sign-in', 'Profiles and verification', 'minutes', 'R', 'Step 140 brief, question 9 (Claude, acceleration mode)', 'After this the member presses "Connect LinkedIn" again.'),
-  ('verify.linkedin_connect_tries_per_day', '5'::jsonb, 'Connect LinkedIn: sign-ins a member may start in a day', 'Profiles and verification', 'a day', 'R', 'Step 140 brief, question 9 (Claude, acceleration mode)', 'The same number as by-hand checks a day.')
+  ('verify.linkedin_connect_tries_per_day', '5'::jsonb, 'Connect LinkedIn: sign-ins a member may start in a day', 'Profiles and verification', 'a day', 'R', 'Step 140 brief, question 9 (Claude, acceleration mode)', 'The same number as by-hand checks a day.'),
+  ('verify.linkedin_connect_keep_days', '30'::jsonb, 'Connect LinkedIn: days a sign-in try is kept', 'Profiles and verification', 'days', 'R', 'Step 140, AI review issue 123 (Claude, acceleration mode)', 'Older tries are removed. The result stays in the LinkedIn check and its history.')
 on conflict (key) do nothing;
 
 -- team: a person on the Lawfecta Team decides. connect: the member signed in to LinkedIn.
@@ -32,7 +33,7 @@ create table if not exists linkedin_connects (
   state_hash text not null unique,
   url text not null,
   redirect_uri text not null,
-  outcome text not null default '' check (outcome in ('', 'verified', 'team', 'cancelled', 'refused')),
+  outcome text not null default '' check (outcome in ('', 'verified', 'team', 'cancelled', 'refused', 'unchanged')),
   reason text not null default '',
   check_id uuid,
   created_at timestamptz not null default now(),
@@ -40,6 +41,7 @@ create table if not exists linkedin_connects (
   used_at timestamptz
 );
 create index if not exists linkedin_connects_person on linkedin_connects (person_id, created_at desc);
+create index if not exists linkedin_connects_created on linkedin_connects (created_at);
 alter table linkedin_connects enable row level security;
 revoke all on linkedin_connects from public, anon, authenticated;
 
@@ -53,8 +55,12 @@ begin
   if not dela_switch_on('linkedin_connect', p_person) then return jsonb_build_object('ok', false, 'reason', 'connect_off'); end if;
   if v_url !~* '^https://([a-z]{2,3}[.])?linkedin[.]com/in/[A-Za-z0-9_%-]{3,100}/?$' then return jsonb_build_object('ok', false, 'reason', 'bad_linkedin'); end if;
   if length(coalesce(p_state_hash, '')) < 32 or coalesce(p_redirect, '') !~ '^https?://[^ ]+/dela$' then return jsonb_build_object('ok', false, 'reason', 'bad_request'); end if;
+  -- One press at a time for a member, so the day's limit is counted exactly (AI review issue 123)
+  perform 1 from people where id = p_person for update;
   select * into c from linkedin_checks where person_id = p_person and status <> 'withdrawn' order by created_at desc limit 1;
   if c.id is not null and c.status = 'verified' and dela_linkedin_same(c.url, v_url) then return jsonb_build_object('ok', true, 'duplicate', true, 'status', 'verified'); end if;
+  -- Old tries are not kept: the result lives in linkedin_checks and the verification history
+  delete from linkedin_connects where created_at < now() - make_interval(days => greatest(dela_int_setting('verify.linkedin_connect_keep_days', 30), 2));
   if (select count(*) from linkedin_connects where person_id = p_person and created_at > now() - interval '1 day') >= dela_int_setting('verify.linkedin_connect_tries_per_day', 5) then
     return jsonb_build_object('ok', false, 'reason', 'too_many');
   end if;
@@ -72,23 +78,31 @@ declare k linkedin_connects; b jsonb;
 begin
   select * into k from linkedin_connects where state_hash = p_state_hash and person_id = p_person;
   if k.id is null then return jsonb_build_object('ok', false, 'reason', 'connect_expired'); end if;
+  if k.used_at is not null and k.outcome = 'refused' then return jsonb_build_object('ok', false, 'reason', k.reason); end if;
   if k.used_at is not null then return jsonb_build_object('ok', true, 'done', true, 'outcome', k.outcome, 'reason', k.reason); end if;
   if k.expires_at < now() then return jsonb_build_object('ok', false, 'reason', 'connect_expired'); end if;
   select body into b from member_profiles where person_id = p_person and side = 'freelancer';
-  return jsonb_build_object('ok', true, 'done', false, 'redirect_uri', k.redirect_uri,
+  return jsonb_build_object('ok', true, 'done', false, 'redirect_uri', k.redirect_uri, 'url', k.url,
     'first_name', coalesce(b->>'first_name', ''), 'last_name', coalesce(b->>'last_name', ''));
 end $$;
 revoke all on function dela_linkedin_connect_open(uuid, text) from public, anon, authenticated;
 
 -- The answer. p_result: signed_in (LinkedIn gave a name) or cancelled (the member said no on LinkedIn).
--- p_account is a hash of the LinkedIn account number, never the number itself. p_match is the name comparison
--- (supabase/functions/api/lib/profiles/linkedin.ts). One sign-in gives one answer: a second call returns the first.
-create or replace function dela_linkedin_connect_finish(p_person uuid, p_state_hash text, p_result text, p_account text, p_li_name text, p_match boolean) returns jsonb
+-- p_account is a hash of the LinkedIn account number, never the number itself. p_why is what the api found
+-- (supabase/functions/api/lib/profiles/linkedin.ts): '' when the LinkedIn name is the profile name and the address
+-- typed carries that last name, 'name_differs' or 'address_differs' otherwise. One sign-in gives one answer: a second
+-- call returns the first.
+-- What a sign-in proves: the member holds a LinkedIn account in their own name. LinkedIn does not say which profile
+-- address that account has, so these also go to a person on the Lawfecta Team: an address whose handle does not carry
+-- the last name, an address another member already uses, and a LinkedIn account another member has used.
+-- A member who is verified already keeps that check unless the new sign-in passes (AI review issue 123).
+create or replace function dela_linkedin_connect_finish(p_person uuid, p_state_hash text, p_result text, p_account text, p_li_name text, p_why text) returns jsonb
 language plpgsql set search_path = public, extensions, pg_temp as $$
-declare k linkedin_connects; c linkedin_checks; v_why text; v_taken boolean; v_reason text := ''; v_outcome text; v_name text := left(btrim(coalesce(p_li_name, '')), 200);
+declare k linkedin_connects; c linkedin_checks; o record; v_why text; v_reason text := ''; v_outcome text; v_name text := left(btrim(coalesce(p_li_name, '')), 200); v_has boolean;
 begin
   select * into k from linkedin_connects where state_hash = p_state_hash and person_id = p_person for update;
   if k.id is null then return jsonb_build_object('ok', false, 'reason', 'connect_expired'); end if;
+  if k.used_at is not null and k.outcome = 'refused' then return jsonb_build_object('ok', false, 'reason', k.reason); end if;
   if k.used_at is not null then
     return jsonb_build_object('ok', true, 'duplicate', true, 'outcome', k.outcome, 'reason', k.reason,
       'status', (select status from linkedin_checks where id = k.check_id));
@@ -98,7 +112,9 @@ begin
     update linkedin_connects set used_at = now(), outcome = 'cancelled' where id = k.id;
     return jsonb_build_object('ok', true, 'outcome', 'cancelled');
   end if;
-  if p_result <> 'signed_in' or length(coalesce(p_account, '')) < 32 then return jsonb_build_object('ok', false, 'reason', 'bad_request'); end if;
+  if p_result <> 'signed_in' or length(coalesce(p_account, '')) < 32 or coalesce(p_why, 'x') not in ('', 'name_differs', 'address_differs') then
+    return jsonb_build_object('ok', false, 'reason', 'bad_request');
+  end if;
   -- Permission is checked again now: the profile may be on hold, or a switch turned off, since the button was pressed
   v_why := dela_profile_editable(p_person, 'freelancer');
   if v_why = '' and not dela_switch_on('freelancer_verification', p_person) then v_why := 'verification_off'; end if;
@@ -107,10 +123,26 @@ begin
     update linkedin_connects set used_at = now(), outcome = 'refused', reason = v_why where id = k.id;
     return jsonb_build_object('ok', false, 'reason', v_why);
   end if;
-  v_taken := exists (select 1 from linkedin_checks x where x.li_account = p_account and x.person_id <> p_person and x.status = 'verified');
-  if v_taken then v_reason := 'account_in_use'; elsif p_match is not true then v_reason := 'name_differs'; end if;
+  -- Two members finishing with the same LinkedIn account at the same moment wait for each other here
+  perform pg_advisory_xact_lock(hashtextextended('dela-linkedin-account:' || p_account, 0));
+  -- A LinkedIn account that any other member has ever used here, whatever became of that check, needs a person
+  if exists (select 1 from linkedin_checks x where x.li_account = p_account and x.person_id <> p_person) then v_reason := 'account_in_use';
+  elsif p_why <> '' then v_reason := p_why;
+  elsif exists (select 1 from linkedin_checks x where x.person_id <> p_person and x.status <> 'withdrawn' and dela_linkedin_same(x.url, k.url)) then v_reason := 'address_in_use';
+  end if;
 
-  update linkedin_checks set status = 'withdrawn' where person_id = p_person and status in ('pending', 'needs_more', 'verified');
+  v_has := exists (select 1 from linkedin_checks where person_id = p_person and status = 'verified');
+  if v_reason <> '' and v_has then
+    -- Verified already and this sign-in did not pass: nothing changes. A person decides a change of address
+    -- ("Send for a new check"), never this function.
+    perform dela_audit('system', null, 'linkedin_connect_unchanged', 'person', p_person::text, jsonb_build_object('why', v_reason));
+    update linkedin_connects set used_at = now(), outcome = 'unchanged', reason = v_reason where id = k.id;
+    return jsonb_build_object('ok', true, 'outcome', 'unchanged', 'status', 'verified', 'reason', v_reason);
+  end if;
+
+  for o in update linkedin_checks set status = 'withdrawn' where person_id = p_person and status in ('pending', 'needs_more', 'verified') returning id loop
+    perform dela_verify_event('linkedin', o.id, p_person, 'member', p_person, 'withdrawn', jsonb_build_object('why', 'replaced by a LinkedIn sign-in'));
+  end loop;
   insert into linkedin_checks (person_id, url, method, li_name, li_account) values (p_person, k.url, 'connect', v_name, p_account) returning * into c;
   perform dela_verify_event('linkedin', c.id, p_person, 'member', p_person, 'submitted', jsonb_build_object('method', 'linkedin_sign_in'));
   if v_reason = '' then
@@ -128,7 +160,9 @@ begin
     perform dela_verify_event('linkedin', c.id, p_person, 'system', null, 'sent_to_team', jsonb_build_object('method', 'linkedin_sign_in', 'why', v_reason, 'linkedin_name', v_name));
     if (select status from linkedin_checks where id = c.id) = 'pending' then
       perform dela_alert('verification', 'A freelancer LinkedIn profile is waiting for a check',
-        case v_reason when 'account_in_use' then 'The member signed in to LinkedIn, but that LinkedIn account already passed the check for another member.'
+        case v_reason when 'account_in_use' then 'The member signed in to LinkedIn, but that LinkedIn account was already used by another member.'
+          when 'address_in_use' then 'The member signed in to LinkedIn, but another member already uses that LinkedIn address.'
+          when 'address_differs' then 'The member signed in to LinkedIn and the name matches, but the LinkedIn address typed does not carry that last name.'
           else 'The member signed in to LinkedIn, but the name on LinkedIn is not the name on the Dela AI profile.' end || ' Open the admin area, Verification.', 'lisub:' || c.id);
     end if;
   end if;
@@ -138,7 +172,7 @@ begin
   return jsonb_build_object('ok', true, 'outcome', v_outcome, 'status', c.status, 'reason', case when v_outcome = 'team' then v_reason else '' end,
     'state', dela_profile_refresh(p_person, 'freelancer'));
 end $$;
-revoke all on function dela_linkedin_connect_finish(uuid, text, text, text, text, boolean) from public, anon, authenticated;
+revoke all on function dela_linkedin_connect_finish(uuid, text, text, text, text, text) from public, anon, authenticated;
 
 -- The Team's list (admin area, Verification): a check that came from a LinkedIn sign-in shows the name LinkedIn gave
 -- and why it needs a person. Everything else is as before.

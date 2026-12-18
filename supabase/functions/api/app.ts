@@ -68,7 +68,7 @@ import { casePrompt, DISPUTE_NOTE, DRAFT_SYSTEM as DISPUTE_DRAFT_SYSTEM, readDra
 import { carryScreenshots, CHAT_SYSTEM, DRAFT_SYSTEM, FILL_SYSTEM, IMPORT_SYSTEM, missingSystem, playbookText, readJson, readPlaybook } from "./lib/playbooks/ai.ts";
 import { FORM_LIMITS } from "./lib/limits.ts";
 import { notConnected, type TrialBd, type TrialCandidate } from "./lib/trial/bd.ts";
-import { authorizeUrl, linkedinPerson, namesMatch, type LinkedInPerson } from "./lib/profiles/linkedin.ts";
+import { addressFits, authorizeUrl, linkedinPerson, namesMatch, type LinkedInPerson } from "./lib/profiles/linkedin.ts";
 import { liveBd } from "./lib/trial/bd-live.ts";
 import { checkMember, runTrial, type Allowance, type MemberOutcome, type RunDeps, type TrialStore } from "./lib/trial/run.ts";
 import { trialEmail } from "./lib/trial/rules.ts";
@@ -4509,8 +4509,8 @@ async function linkedinConnectFinish(ctx: Ctx) {
   if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
   const hash = await linkedinStateHash(need(str(ctx.body.state, 200)));
   const done = (r: Record<string, any> | null) => json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r);
-  const finish = (result: string, account: string | null, name: string | null, match: boolean | null) =>
-    rpc<Record<string, any>>(ctx, "dela_linkedin_connect_finish", { p_person: s.person_id, p_state_hash: hash, p_result: result, p_account: account, p_li_name: name, p_match: match });
+  const finish = (result: string, account: string | null, name: string | null, why: string | null) =>
+    rpc<Record<string, any>>(ctx, "dela_linkedin_connect_finish", { p_person: s.person_id, p_state_hash: hash, p_result: result, p_account: account, p_li_name: name, p_why: why });
   const open = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_open", { p_person: s.person_id, p_state_hash: hash });
   if (!open?.ok) return json(ctx, open);
   // Answered already (the page loaded twice): the first answer again, and LinkedIn is not asked a second time
@@ -4522,10 +4522,18 @@ async function linkedinConnectFinish(ctx: Ctx) {
     who = await linkedinPerson(f(ctx), ctx.deps.env("LINKEDIN_CLIENT_ID"), ctx.deps.env("LINKEDIN_CLIENT_SECRET"), String(open.redirect_uri), code);
   } catch (e) {
     const why = String((e as Error)?.message ?? "");
+    // LinkedIn takes a code once. When the page sent the answer twice at the same moment, the other request has the
+    // result by now: give that one, not "LinkedIn did not accept that sign-in" (AI review issue 123)
+    if (why === "linkedin_refused") {
+      const again = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_open", { p_person: s.person_id, p_state_hash: hash }).catch(() => null);
+      if (again?.ok && again.done) return done(await finish("cancelled", null, null, null));
+    }
     return json(ctx, { ok: false, reason: why === "linkedin_refused" ? "linkedin_refused" : "linkedin_unreachable" });
   }
-  const match = namesMatch(String(open.first_name ?? ""), String(open.last_name ?? ""), who.given, who.family);
-  return done(await finish("signed_in", await linkedinAccountHash(who.sub), who.name, match));
+  // The name first, then the address typed: LinkedIn does not say which address the account has
+  const why = !namesMatch(String(open.first_name ?? ""), String(open.last_name ?? ""), who.given, who.family) ? "name_differs"
+    : !addressFits(String(open.url ?? ""), who.family) ? "address_differs" : "";
+  return done(await finish("signed_in", await linkedinAccountHash(who.sub), who.name, why));
 }
 
 async function requiredFor(ctx: Ctx, side: Side): Promise<string[]> {

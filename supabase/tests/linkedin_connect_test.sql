@@ -12,7 +12,7 @@ begin;
 
 do $$
 declare
-  fl uuid; f2 uuid; f3 uuid; staff uuid; r jsonb; li uuid; n int; i int;
+  fl uuid; f2 uuid; f3 uuid; f4 uuid; staff uuid; r jsonb; li uuid; n int; i int;
   u1 text := 'https://www.linkedin.com/in/fay-connect'; acct1 text := repeat('a', 64); acct2 text := repeat('b', 64);
   h1 text := repeat('1', 64); h2 text := repeat('2', 64); h3 text := repeat('3', 64); h4 text := repeat('4', 64); h5 text := repeat('5', 64); back text := 'https://www.lawfecta.co/dela';
 begin
@@ -41,9 +41,9 @@ begin
   r := dela_linkedin_connect_open(fl, h1);
   perform t_ok((r->>'ok')::boolean and r->>'first_name' = 'Fay' and r->>'last_name' = 'Connect' and r->>'redirect_uri' = back, 'coming back, Dela AI knows the profile name and the return address');
   perform t_ok(dela_linkedin_connect_open(f2, h1)->>'reason' = 'connect_expired', 'another member cannot use this sign-in');
-  perform t_ok(dela_linkedin_connect_finish(f2, h1, 'signed_in', acct2, 'Gus Other', true)->>'reason' = 'connect_expired', 'and cannot finish it');
-  perform t_ok(dela_linkedin_connect_finish(fl, h1, 'signed_in', 'x', 'Fay Connect', true)->>'reason' = 'bad_request', 'a sign-in without a LinkedIn account is refused');
-  r := dela_linkedin_connect_finish(fl, h1, 'signed_in', acct1, 'Fay Connect', true);
+  perform t_ok(dela_linkedin_connect_finish(f2, h1, 'signed_in', acct2, 'Gus Other', '')->>'reason' = 'connect_expired', 'and cannot finish it');
+  perform t_ok(dela_linkedin_connect_finish(fl, h1, 'signed_in', 'x', 'Fay Connect', '')->>'reason' = 'bad_request', 'a sign-in without a LinkedIn account is refused');
+  r := dela_linkedin_connect_finish(fl, h1, 'signed_in', acct1, 'Fay Connect', '');
   perform t_ok((r->>'ok')::boolean and r->>'outcome' = 'verified' and r->>'status' = 'verified', 'a matching name passes the check');
   select id into li from linkedin_checks where person_id = fl and status = 'verified';
   perform t_ok((select method = 'connect' and name_matches and decided_by is null and li_name = 'Fay Connect' and li_account = acct1 from linkedin_checks where id = li), 'the check records the sign-in, and no staff person decided it');
@@ -54,7 +54,7 @@ begin
   perform t_ok(not exists (select 1 from notifications where title = 'A freelancer LinkedIn profile is waiting for a check' and dedupe_key like 'lisub:' || li || '%'), 'the Team is not asked');
 
   -- ---------- 3. The same answer twice is one check ----------
-  r := dela_linkedin_connect_finish(fl, h1, 'signed_in', acct1, 'Fay Connect', true);
+  r := dela_linkedin_connect_finish(fl, h1, 'signed_in', acct1, 'Fay Connect', '');
   perform t_ok((r->>'duplicate')::boolean and r->>'outcome' = 'verified', 'a second answer returns the first');
   perform t_ok((dela_linkedin_connect_open(fl, h1)->>'done')::boolean, 'and the page knows it is done');
   perform t_ok((select count(*) from linkedin_checks where person_id = fl) = 1, 'one check was made');
@@ -63,7 +63,7 @@ begin
 
   -- ---------- 4. A name that differs goes to the Team, never refused ----------
   perform dela_linkedin_connect_begin(f2, 'https://www.linkedin.com/in/gus-other', h2, back);
-  r := dela_linkedin_connect_finish(f2, h2, 'signed_in', acct2, 'Augustus Different', false);
+  r := dela_linkedin_connect_finish(f2, h2, 'signed_in', acct2, 'Augustus Different', 'name_differs');
   perform t_ok((r->>'ok')::boolean and r->>'outcome' = 'team' and r->>'status' = 'pending' and r->>'reason' = 'name_differs', 'a different name waits for the Team');
   r := dela_admin_verify(staff);
   perform t_ok((select x->>'method' = 'connect' and x->>'linkedin_name' = 'Augustus Different' and x->>'why' = 'name_differs' from jsonb_array_elements(r->'linkedin') x where x->>'bd_member_id' = '99202'), 'the Team sees the LinkedIn name and why');
@@ -72,7 +72,7 @@ begin
 
   -- ---------- 5. One LinkedIn account cannot pass for two members ----------
   perform dela_linkedin_connect_begin(f3, 'https://www.linkedin.com/in/hal-third', h3, back);
-  r := dela_linkedin_connect_finish(f3, h3, 'signed_in', acct1, 'Hal Third', true);
+  r := dela_linkedin_connect_finish(f3, h3, 'signed_in', acct1, 'Hal Third', '');
   perform t_ok(r->>'outcome' = 'team' and r->>'reason' = 'account_in_use', 'an account that passed for another member goes to the Team');
 
   -- ---------- 6. Cancelled and expired ----------
@@ -82,12 +82,12 @@ begin
   perform dela_linkedin_connect_begin(f3, 'https://www.linkedin.com/in/hal-third', h5, back);
   update linkedin_connects set expires_at = now() - interval '1 minute' where state_hash = h5;
   perform t_ok(dela_linkedin_connect_open(f3, h5)->>'reason' = 'connect_expired', 'a sign-in that took too long has run out');
-  perform t_ok(dela_linkedin_connect_finish(f3, h5, 'signed_in', acct2, 'Hal Third', true)->>'reason' = 'connect_expired', 'and cannot be finished');
+  perform t_ok(dela_linkedin_connect_finish(f3, h5, 'signed_in', acct2, 'Hal Third', '')->>'reason' = 'connect_expired', 'and cannot be finished');
 
   -- ---------- 7. The switch turned off while the member was on LinkedIn ----------
   update linkedin_connects set expires_at = now() + interval '5 minutes' where state_hash = h5;
   update feature_switches set state = 'off' where key = 'linkedin_connect';
-  perform t_ok(dela_linkedin_connect_finish(f3, h5, 'signed_in', acct2, 'Hal Third', true)->>'reason' = 'connect_off', 'permission is checked again at the answer');
+  perform t_ok(dela_linkedin_connect_finish(f3, h5, 'signed_in', acct2, 'Hal Third', '')->>'reason' = 'connect_off', 'permission is checked again at the answer');
   update feature_switches set state = 'everyone' where key = 'linkedin_connect';
 
   -- ---------- 8. The daily limit comes from the setting ----------
@@ -101,6 +101,47 @@ begin
   perform t_ok((select method from linkedin_checks where id = (select id from linkedin_checks where person_id = f2 order by created_at desc limit 1)) = 'connect', 'a sign-in check is marked connect');
   r := dela_linkedin_submit(f2, 'https://www.linkedin.com/in/gus-other-new');
   perform t_ok((r->>'ok')::boolean and (select method from linkedin_checks where person_id = f2 and status = 'pending') = 'team', 'a by-hand check is still made, marked team');
+
+  -- ---------- 10. A refused answer stays refused (AI review issue 123) ----------
+  perform t_ok(dela_linkedin_connect_finish(f3, h5, 'signed_in', acct2, 'Hal Third', '')->>'reason' = 'connect_off' and dela_linkedin_connect_open(f3, h5)->>'reason' = 'connect_off', 'a refused sign-in answers with its reason again, never as a check for the Team');
+  perform t_ok(dela_linkedin_connect_finish(fl, h1, 'signed_in', acct1, 'Fay Connect', 'made_up')->>'duplicate' = 'true', 'an answered sign-in ignores what comes after');
+
+  -- ---------- 11. A verified member keeps "Verified" unless the new sign-in passes ----------
+  select id into li from linkedin_checks where person_id = fl and status = 'verified';
+  perform dela_linkedin_connect_begin(fl, 'https://www.linkedin.com/in/fay-other-address', repeat('6', 64), back);
+  r := dela_linkedin_connect_finish(fl, repeat('6', 64), 'signed_in', repeat('d', 64), 'Fay Married', 'name_differs');
+  perform t_ok((r->>'ok')::boolean and r->>'outcome' = 'unchanged' and r->>'reason' = 'name_differs', 'a verified member whose new sign-in does not pass is told nothing changed');
+  perform t_ok((select status from linkedin_checks where id = li) = 'verified' and (select count(*) from linkedin_checks where person_id = fl and status <> 'withdrawn') = 1, 'the verified check is untouched and no new check was made');
+  perform t_ok(dela_profile_get(fl, 'freelancer')->'state'->>'verification' = 'verified', 'the profile still shows verified');
+  perform t_ok(exists (select 1 from audit_log where action = 'linkedin_connect_unchanged' and object_id = fl::text), 'the try is in the audit log');
+  perform dela_linkedin_connect_begin(fl, 'https://www.linkedin.com/in/fay-connect-2', repeat('7', 64), back);
+  r := dela_linkedin_connect_finish(fl, repeat('7', 64), 'signed_in', repeat('d', 64), 'Fay Connect', '');
+  perform t_ok(r->>'outcome' = 'verified' and (select status from linkedin_checks where id = li) = 'withdrawn', 'a new address that passes replaces the old check');
+  perform t_ok(exists (select 1 from verification_events where subject_id = li and action = 'withdrawn' and detail->>'why' = 'replaced by a LinkedIn sign-in'), 'and the old check has a line in its history saying why it ended');
+
+  -- ---------- 12. The address typed: another member's, or one that does not carry the name ----------
+  insert into people (bd_member_id, display_name, email) values (99205, 'Fay Connect', 'ivy140@login.invalid') returning id into f4;
+  perform dela_ensure_side(f4, 'freelancer', 'fl_free', 'staff_grant');
+  perform dela_profile_save(f4, jsonb_build_object('side', 'freelancer', 'body', '{"first_name":"Fay","last_name":"Connect"}'::jsonb, 'missing', '[]'::jsonb, 'version', 0));
+  perform dela_linkedin_connect_begin(f4, 'https://www.linkedin.com/in/fay-connect-2/', repeat('8', 64), back);
+  r := dela_linkedin_connect_finish(f4, repeat('8', 64), 'signed_in', repeat('c', 64), 'Fay Connect', '');
+  perform t_ok(r->>'outcome' = 'team' and r->>'reason' = 'address_in_use', 'a member who types another member''s LinkedIn address, under the same name, goes to the Team');
+  perform t_ok((select x->>'why' = 'address_in_use' from jsonb_array_elements(dela_admin_verify(staff)->'linkedin') x where x->>'bd_member_id' = '99205'), 'and the Team sees why');
+  perform dela_linkedin_connect_begin(f4, 'https://www.linkedin.com/in/some-business-page', repeat('9', 64), back);
+  r := dela_linkedin_connect_finish(f4, repeat('9', 64), 'signed_in', repeat('c', 64), 'Fay Connect', 'address_differs');
+  perform t_ok(r->>'outcome' = 'team' and r->>'reason' = 'address_differs', 'an address that does not carry the last name goes to the Team');
+
+  -- ---------- 13. A LinkedIn account another member used stays theirs after their check ended ----------
+  perform dela_linkedin_submit(fl, 'https://www.linkedin.com/in/fay-by-hand');
+  perform t_ok(not exists (select 1 from linkedin_checks where person_id = fl and status = 'verified'), 'the first member''s sign-in check has ended');
+  perform dela_linkedin_connect_begin(f4, 'https://www.linkedin.com/in/fay-connect-own', repeat('0', 64), back);
+  r := dela_linkedin_connect_finish(f4, repeat('0', 64), 'signed_in', acct1, 'Fay Connect', '');
+  perform t_ok(r->>'outcome' = 'team' and r->>'reason' = 'account_in_use', 'the same LinkedIn account does not pass for a second member');
+
+  -- ---------- 14. Old tries are removed ----------
+  update linkedin_connects set created_at = now() - make_interval(days => dela_int_setting('verify.linkedin_connect_keep_days', 30) + 1) where state_hash = h1;
+  perform dela_linkedin_connect_begin(f4, 'https://www.linkedin.com/in/fay-connect-own', repeat('e', 64), back);
+  perform t_ok(not exists (select 1 from linkedin_connects where state_hash = h1) and exists (select 1 from linkedin_checks where li_account = acct1), 'a try older than the setting is removed; the check and its history stay');
 end $$;
 rollback;
 select 'linkedin connect tests passed' as result;

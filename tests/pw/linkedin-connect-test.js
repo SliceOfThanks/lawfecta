@@ -144,6 +144,19 @@ const cardText = (page) => card(page).innerText();
     await p.screenshot({ path: path.join(SHOTS, "linkedin-connect-admin.png"), fullPage: true });
     await s.ctx.close();
 
+    // ---------- 4b. Verified already: a sign-in that does not pass changes nothing (AI review issue 123) ----------
+    s = await open(browser, 2611); p = s.page;
+    await waitFor(p, "Sign in to LinkedIn to pass this check right away");
+    c = await cardText(p);
+    ok(c.includes("LinkedIn shares your name and profile photo with Dela AI. Dela AI keeps only your name."), "the card says what LinkedIn shares and what Dela AI keeps");
+    linkedin[2611] = { code: "Cora.Newname.acct-2611" };
+    await card(p).getByLabel("LinkedIn profile address", { exact: true }).fill("linkedin.com/in/cora-newname");
+    await card(p).getByRole("button", { name: "Connect LinkedIn", exact: true }).click();
+    await waitFor(p, "Your LinkedIn check is still verified and nothing changed.", 20000);
+    row = (await sql("select c.status, c.url from linkedin_checks c join people pe on pe.id = c.person_id where pe.bd_member_id = 2611 and c.status <> 'withdrawn'"))[0];
+    ok(row.status === "verified" && row.url === "https://linkedin.com/in/cora-connect", "a verified member keeps the verified check when the new sign-in does not pass");
+    await s.ctx.close();
+
     // ---------- 5. With the "Profile sections" menu (step 130c): the way back from LinkedIn opens "LinkedIn check" ----------
     await sql(`insert into feature_switches (key, label, gate) values ('profile_menu', 'Freelancer Profile: one Profile sections menu (step 130c)', 'test') on conflict (key) do nothing;
       update feature_switches set state = 'everyone' where key in ('profile_menu', 'profile_header', 'profile_tabs');
@@ -162,6 +175,23 @@ const cardText = (page) => card(page).innerText();
     await waitFor(p, "Your LinkedIn check has passed. You signed in to LinkedIn and the name matches your Dela AI profile.", 20000);
     ok(await card(p).isVisible() && /verified/i.test(await cardText(p)), "with the Profile sections menu, the member comes back to the \"LinkedIn check\" part and sees it passed");
     await p.screenshot({ path: path.join(SHOTS, "linkedin-connect-menu.png"), fullPage: true });
+    await s.ctx.close();
+
+    // ---------- 6. The address typed is not the member's own: the name matches, the Team looks ----------
+    await sql(`insert into people (bd_member_id, display_name, email) values (2615, 'Faye Honest', 'faye140@login.invalid') on conflict do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = 2615), 'freelancer', 'fl_free', 'staff_grant');
+      insert into access_list (bd_member_id, channel) values (2615, 'access') on conflict do nothing;
+      select dela_profile_save((select id from people where bd_member_id = 2615), '{"side":"freelancer","body":{"first_name":"Faye","last_name":"Honest","headline":"Intake help"},"missing":[],"version":0}'::jsonb); select 1`);
+    s = await open(browser, 2615); p = s.page;
+    linkedin[2615] = { code: "Faye.Honest.acct-2615" };
+    await p.goto(`${BASE}/page/DELA-App?uid=2615&plan=&tab=profile`);
+    await text(p);
+    await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; const b = r.querySelector("#pfb-go"); if (b) b.click(); });
+    await waitFor(p, "Sign in to LinkedIn to pass this check right away");
+    await card(p).getByLabel("LinkedIn profile address", { exact: true }).fill("linkedin.com/in/a-well-known-paralegal");
+    await card(p).getByRole("button", { name: "Connect LinkedIn", exact: true }).click();
+    await waitFor(p, "the LinkedIn address you typed does not show that name, so the Lawfecta Team will check it by hand", 20000);
+    ok((await sql("select c.status from linkedin_checks c join people pe on pe.id = c.person_id where pe.bd_member_id = 2615 and c.status <> 'withdrawn'"))[0].status === "pending", "someone else's address does not pass by a sign-in to one's own account");
     await s.ctx.close();
 
     await sql(`update feature_switches set state = 'off' where key in ('linkedin_connect', 'profile_menu', 'profile_header', 'profile_tabs');

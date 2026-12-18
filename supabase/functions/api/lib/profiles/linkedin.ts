@@ -87,3 +87,19 @@ export function namesMatch(profileFirst: string, profileLast: string, liGiven: s
   // First name: the first word of each (a middle name on one side does not matter)
   return sameFirst(pf[0], lf[0]) || pf.join("") === lf.join("");
 }
+
+// ---------- The address typed ----------
+// LinkedIn's sign-in gives a name, never the profile address of the account (AI review issue 123). So the address the
+// member typed is checked against the name LinkedIn gave: its handle (linkedin.com/in/joe-rapuano-358010207) must
+// carry the last name, or one full word of it of three letters or more. An address that does not (a business page
+// name, another person's handle) is "no", which only means a person on the Lawfecta Team looks at it.
+export function addressFits(url: string, liFamily: string): boolean {
+  const m = /linkedin\.com\/in\/([^/?#]+)/i.exec(String(url ?? ""));
+  if (!m) return false;
+  let handle = m[1];
+  try { handle = decodeURIComponent(handle); } catch { /* the handle as typed */ }
+  const letters = handle.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, "");
+  const family = nameWords(liFamily);
+  if (!letters || !family.length) return false;
+  return (family.join("").length >= 2 && letters.includes(family.join(""))) || family.some((w) => w.length >= 3 && letters.includes(w));
+}

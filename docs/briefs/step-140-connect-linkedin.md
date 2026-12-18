@@ -67,3 +67,30 @@ Members are ready for matches the same day they sign up. The Team stops doing ro
 
 ## AI review
 Recorded at release.
+
+## AI review of this step (GitHub issue 123, 2026-12-18) and what was done
+
+Must fix, done before the release:
+- The sign-in proves the member holds a LinkedIn account in their name. LinkedIn does not say which profile address that account has. So an address is passed by a sign-in only when its handle carries the last name LinkedIn gave (lib/profiles/linkedin.ts, addressFits) and no other member uses that address. Otherwise the check goes to the Lawfecta Team with the reason shown ("address_differs", "address_in_use"). What stays true and Stacey should know: a person who makes a LinkedIn account in someone else's name, uses that name on Dela AI and types an address that carries it can still pass, the same as with the by-hand check, which also cannot tell who typed an address. The by-hand check asks for LinkedIn's verified badge; the sign-in does not (question 1).
+- GitHub Tests on the commit to release: named in the release record.
+
+Should fix, done:
+- A verified member keeps "Verified" when a new sign-in does not pass (outcome "unchanged", nothing is ended). Tests in all three files.
+- The card and the help article say what LinkedIn shares: "LinkedIn shares your name and profile photo with Dela AI. Dela AI keeps only your name."
+- Home's card and its jump to the "LinkedIn check" card have a browser test (tests/pw/nudges-test.js).
+
+Worth knowing, done:
+- A LinkedIn account any other member has used, whatever became of that check, goes to the Team; two members finishing with one account at the same moment wait for each other.
+- The day's limit is counted with the member's row held.
+- A check ended by a new sign-in gets a "withdrawn" line in its history with the reason.
+- A refused sign-in answered twice says its reason again, never "the Team will check it". When the page sends the answer twice at the same moment, the second gets the first's result.
+- Coming back from LinkedIn while LinkedIn checks were turned off shows a message.
+- Tries older than verify.linkedin_connect_keep_days (30) are removed at the next press; the result stays in the check and its history.
+- The API test puts the switches back and removes its sign-ins, staff role and access rows.
+
+Not done, with the reason:
+- The two numbers in config/decisions.json: settings added after the Decision Sheet are seeded by their migration with status "R" (as verify.target_business_days is); the sheet is not the list of every setting.
+- linkedin_connects in the member move: the move makes new people from the old website's members and moves no rows between people; linkedin_checks is not in it either.
+- A list of sign-in passes in the admin area, Verification: the admin page shows no "recent" list today. For the roadmap, with pilot check 140-2.
+- A test member's sign-in: the check passes by the test-account rule the moment it is made (step 95), so no notice is sent. Stacey's pilot check uses the owner account.
+
