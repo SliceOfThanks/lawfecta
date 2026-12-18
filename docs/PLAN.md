@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-18): test numbers that cannot clash and the Profile form opened twice (built and tested on claude/nice-ramanujan-vivhw1, not released)
+- Done: the two causes of the chance failure in GitHub Tests run 49977950772 are fixed (STATUS.md, top), and a third one found while proving it (the documents test depended on the order in which older playbooks are converted). API test files take their made-up website numbers from tests/lib/test_numbers.ts, a rule in tools/rules_check.py keeps numbers from the clock out, and the Profile form opened twice at the same moment now shows what is saved (supabase/functions/api/app.ts, with its test).
+- Testing: the whole API list on fresh databases, several times, no failure. GitHub Tests on the pushed branch.
+- Waiting on Stacey: her go to release (an api deploy; no migration, no switch, nothing new on any screen). It can also go out with the next release from another chat that merges this branch.
+- Needs work later: the browser tests (tests/pw) and the SQL tests still use fixed member numbers picked by hand. Those do not come from the clock, so they cannot clash by chance, only when someone picks a number already used.
+
 ## Newest (2026-12-18): step 134 release 2 built, waiting for release
 - Release 1 (the SOP page) and the swimlane chart are open to everyone (release record 50, live code 9d995be).
 - Release 2 (switch sop_two_types) is built and tested locally. Next: GitHub Tests, AI review, release to the Lawfecta Team, check file docs/tests/step-134-release-2-chatgpt-prompt.md.
@@ -113,7 +119,7 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 - Fixed from Stacey's one ChatGPT check: the rule lines on the playbook card, the Source link, the sticky focus, side questions, "No rules apply", the action count by the message box. No second check file (Stacey tests once).
 - Needs real use: PILOT_CHECKS 122-8 and 122-9.
 - Waiting on Stacey: her words to open dela_training and tool_web_search to members.
-- Next build (left from the AI review): the search limits as settings, the "in 24 hours" wording, extra tests (RLS on tool_finds, reviewer role, focus in a new chat), and test member numbers that can clash by chance between test files.
+- Next build (left from the AI review): the search limits as settings, the "in 24 hours" wording, extra tests (RLS on tool_finds, reviewer role, focus in a new chat). (Test member numbers that could clash by chance between test files: done 2026-12-18, see the top of this plan.)
 
 ## Earlier (2026-12-13): step 122 is LIVE (code 0c176a49, api 238, release record 28)
 Testing: Stacey's one ChatGPT check, docs/tests/step-122-chatgpt-prompt.md (owner login). dela_training and tool_web_search are "staff"; they open to members after her check.
