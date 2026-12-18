@@ -14,7 +14,17 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Change log entry given to Stacey. No hand-off document (Stacey: "hand-off document not needed"); the file stays in docs/handoff unsent.
 - Any chat that releases next must build on 9d995be.
 
-## Step 134 release 2 on the site for the Lawfecta Team, 2026-12-18 (release record 52)
+## Step 134 release 2 open to everyone, 2026-12-18 (release record 54)
+- Live code 35bf4a50, api 257, migration 0655 (six older help articles revised, wave 78), switch sop_two_types at "everyone". Health ok on that code.
+- Record 53 (36e34e9) came first: it put this release and step 140 fix 1 (the LinkedIn card fix) on the site together after the two releases crossed.
+- Stacey's check of release 2: 9 of 9 passed (report attached to record 52). Her two notes are fixed: the false "You have unsaved changes" after "Change to an SOP", and the message "Now an SOP".
+- Found by the new browser test and fixed: "3. Metrics and KPIs" in a delegation never started from the SOP's "KPIs" box and "Done when", because the server always sent default KPIs. The server now sends kpis_saved.
+- Independent review: GitHub issue 125. Its must-fix (help revisions only together with the switch) was met: 0655 and the switch went in one step. Tests strengthened in 8905b3e7. Left open: a checklist cleared on purpose and saved comes back filled from the SOP's KPIs (before, it came back as the default lines).
+- The help article "journey-firm-business" was not rewritten by 0655: its text on the site differs from the first text (last changed 2026-11-29), so the migration left it alone. It still says "review KPIs on your Workflows".
+- Change log entry given to Stacey (top of docs/CHANGELOG.md). No hand-off document (Stacey: not needed). No check file (Stacey 2026-12-18: no more testing, release it).
+- Still in the test attorney's Library (member 2396): "TEST 134 Handling a fee dispute" and "TEST 134 Client intake", both now SOPs. Removing them needs Stacey's words.
+
+## Step 134 release 2 on the site for the Lawfecta Team first, 2026-12-18 (release record 52), now superseded by the entry above
 - Live code 9c11b18e, api 256, migrations 0653 and 0654, switch sop_two_types at "staff" (the Lawfecta Team and listed test accounts; the owner and the test attorney have it).
 - The releases crossed with step 140 fix 1 (3a264a3, record 51, one minute earlier): its LinkedIn card fix in app/dela-app.js is not served until the merged commit 36e34e9 is released, after GitHub Tests pass on it.
 - Independent review: GitHub issue 124, fixes in 9c11b18e. Before the switch opens to everyone: a browser test for "Delegate" starting from KPIs, and a test for the automatic typing of older-format playbooks.
