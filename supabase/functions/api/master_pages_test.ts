@@ -8,6 +8,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const WORKER = "test-worker-secret-master-0123456789abcdef";
 let site: "ok" | "refuse" = "ok", topicsRefused = false;
@@ -44,10 +45,10 @@ async function get(path: string, m: M) {
 const worker = () => handle(new Request("http://localhost/functions/v1/api/worker", { method: "POST", headers: { "x-dela-worker": WORKER } }), deps);
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(n: number, plan: string): Promise<M> {
-  const bd = 8_300_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Master " + n])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -64,7 +65,9 @@ const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(
 const SW = ["talent_search", "profiles", "community", "master_pages", "hide_last_names"];
 let was: Array<{ key: string; state: string }> = [], siteUrl: unknown = null;
 let att: M, nurse: M, family: M, away: M, plain: M;
-const CLAIM = 8_399_999_000 + RUN;
+const CLAIM = await numberBlock();
+// This file's own post numbers on the stand-in website: POSTS + 1 to POSTS + 28
+const POSTS = await numberBlock();
 const mineOnly = (rows: Array<Record<string, any>>) => rows.filter((x) => [nurse.id, family.id, away.id, plain.id].includes(x.person_id));
 const titles = (rows: Array<Record<string, any>>) => mineOnly(rows).map((x) => x.title);
 
@@ -88,8 +91,8 @@ Deno.test("setup", async () => {
   await readyFreelancer(away, { ...base, headline: "Not taking work", categories: ["s327"], services: [{ title: "Hidden service", for_whom: "", price_from_cents: 100, price_to_cents: null, unit: "fixed" }] });
   await pool.query("update member_profiles set availability = 'unavailable' where person_id = $1 and side = 'freelancer'", [away.id]);
   await readyFreelancer(plain, { ...base, headline: "No services listed", services: [] });
-  const P = (id: string, m: number, o: Record<string, string>) => ({ post_id: String(RUN * 100 + Number(id)), data_id: "7", user_id: String(m), post_status: "1", post_category: "Category 1", post_content: "", ...o });
-  const A = (id: string, m: number, o: Record<string, string>) => ({ post_id: String(RUN * 100 + Number(id)), data_id: "15", user_id: String(m), post_status: "1", post_content: "<p>Words.</p>", ...o });
+  const P = (id: string, m: number, o: Record<string, string>) => ({ post_id: String(POSTS + Number(id)), data_id: "7", user_id: String(m), post_status: "1", post_category: "Category 1", post_content: "", ...o });
+  const A = (id: string, m: number, o: Record<string, string>) => ({ post_id: String(POSTS + Number(id)), data_id: "15", user_id: String(m), post_status: "1", post_content: "<p>Words.</p>", ...o });
   posts = [
     P("1", nurse.bd, { post_title: "Free rush upgrade", post_content: "<p>On your first chronology.</p><p>Call 512-555-0199 or write to nurse@example.com.</p><script>x()</script>", post_promo: "RUSH", post_expire_date: "20991231235900", post_live_date: "20261119090000" }),
     P("2", family.bd, { post_title: "15% off a custody package", post_promo: "", post_expire_date: day(1) + "235900", post_live_date: "20261117090000" }),
@@ -218,7 +221,7 @@ Deno.test("Blog: in order of posting, topics from the website's own list, for bo
 });
 
 Deno.test("Events: every member with Community sees what is coming up, soonest first, by the website's event categories", async () => {
-  const E = (id: string, m: number | string, o: Record<string, string>) => ({ post_id: String(RUN * 100 + Number(id)), data_id: "8", user_id: String(m), post_status: "1", post_content: "<p>Details.</p>", post_category: "Category 1", ...o });
+  const E = (id: string, m: number | string, o: Record<string, string>) => ({ post_id: String(POSTS + Number(id)), data_id: "8", user_id: String(m), post_status: "1", post_content: "<p>Details.</p>", post_category: "Category 1", ...o });
   const staff = await member(6, "att_free");
   await pool.query("insert into staff_roles (person_id, role) values ($1, 'support')", [staff.id]);
   posts = posts.concat([
@@ -234,7 +237,7 @@ Deno.test("Events: every member with Community sees what is coming up, soonest f
   ]);
   await pool.query("update bd_posts_state set tried_at = now() - interval '2 hours'");
   await get("/master/events", att); await worker();
-  const mine = (rows: Array<Record<string, any>>) => rows.filter((x) => Math.floor(Number(x.post_id) / 100) === RUN);
+  const mine = (rows: Array<Record<string, any>>) => rows.filter((x) => Number(x.post_id) >= POSTS && Number(x.post_id) < POSTS + 100);
   for (const who of [att, plain, away]) {
     const r = await get("/master/events?limit=50", who);
     assertEquals(r.ok, true, JSON.stringify(r));

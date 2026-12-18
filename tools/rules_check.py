@@ -38,6 +38,10 @@ SECRETS = [
 ]
 KEY_WORDS = re.compile(r"plainKey|ciphertext|AI_KEY_ENCRYPTION_SECRET|OPENAI_API_KEY|ANTHROPIC_API_KEY")
 EM_DASH = "—"
+# The API test files share one database. A made-up website number (member, post, category) built from the clock can be
+# the number another test file built: GitHub Tests run 49977950772 failed that way (tests/lib/test_numbers.ts).
+# Caught: a number of six digits or more plus the clock value (RUN, R or Date.now()), and the clock value times a number.
+CLOCK_NUMBER = re.compile(r"\b[0-9][0-9_]{5,}\s*\+\s*\(?\s*(RUN\b|R\b|Date\.now\(\))|\b(RUN|R)\s*\*\s*[0-9]|Date\.now\(\)\s*%\s*[0-9_]+\s*\)\s*\*\s*[0-9]")
 SKIP_DIRS = {".git", "node_modules", "shots", "docs/specs"}
 TEXT_EXT = {".php", ".js", ".mjs", ".ts", ".sql", ".md", ".json", ".yml", ".yaml", ".py", ".sh", ".html", ".css", ".toml", ".txt"}
 
@@ -205,6 +209,14 @@ def check(files):
                 m = re.search(r"uses:\s*([^\s#]+)", line)
                 if m and "@" not in m.group(1) and not m.group(1).startswith("./"):
                     add(f, n, "pin-versions", f"{m.group(1)} must name a version.")
+
+        # Test numbers come from the test database, never from the clock (fixed stays fixed: run 49977950772)
+        if f.endswith("_test.ts"):
+            for n, line in enumerate(lines, 1):
+                if "rules-ok:" in line or line.strip().startswith("//"):
+                    continue
+                if CLOCK_NUMBER.search(line):
+                    add(f, n, "test-number-from-clock", "A made-up website number (member, post, category) is not built from the clock: another test file can pick the same one. Take a block from tests/lib/test_numbers.ts: const BD = await numberBlock(); then BD + n.")
 
         # Plain writing for Stacey: no em dashes in what she reads
         if (f.startswith("docs/") or f in ("STATUS.md", "CLAUDE.md") or (f.startswith(("app/", "admin/", "shared/")) and f.endswith(".js"))):

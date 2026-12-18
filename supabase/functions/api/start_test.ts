@@ -8,8 +8,10 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { experienceFromNotes, readStart } from "./lib/profiles/start.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const LAWFECTA = "sk-lawfecta" + "S".repeat(40); // rules-ok: a made-up test key
 const asked: string[] = [];
 let aiDown = false;
@@ -39,7 +41,7 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function member(n: number, plan: string) {
-  const bd = 7_500_000_000 + RUN * 10 + n; // a range no other test file uses
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Start " + n, `st${RUN}n${n}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

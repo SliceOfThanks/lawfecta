@@ -10,6 +10,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { gigBoxNote, gigBoxPrivate, handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 import { blocks, boxFilled, boxShared, checkDoc, freelancerCopy, judgmentToSop, keepLimits, keepUnshown, livingType, NEVER_WITHOUT, normalizeDoc, withoutBoxes, workflowToSop, type CheckContext, type DocMeta } from "./lib/documents/model.ts";
 import { draftSystem, convertSystem, TYPE_CHECK_SYSTEM, TYPE_CHECK_SYSTEM2, TYPES_NOW, withTypes, FIX_SYSTEM } from "./lib/documents/ai.ts";
 import { BUILD_TYPES_NOW, buildWord, nowReply } from "./lib/ai/ask.ts";
@@ -176,10 +177,11 @@ async function call(method: string, path: string, session: string, body?: unknow
 // deno-lint-ignore no-explicit-any
 const one = async (q: string, a: unknown[] = []): Promise<any> => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 // Member numbers: this file's own block (2_660_000_000 and up), far from every other test file's
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 2_660_000_000 + RUN * 10 + k;
+  const bd = BD + k;
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `sop2${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, 'attorney', $2, 'staff_grant')", [id, plan]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);

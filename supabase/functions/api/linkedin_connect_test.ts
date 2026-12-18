@@ -7,10 +7,12 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { addressFits, authorizeUrl, namesMatch, nameWords } from "./lib/profiles/linkedin.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const CLIENT = "li-test-client", SECRET = "li-test-secret-0000"; // rules-ok: made-up test keys
 // What the stand-in LinkedIn answers for each one-use code
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const people: Record<string, { sub: string; given_name: string; family_name: string; name: string }> = {
   "code-fran": { sub: "li-sub-fran-" + RUN, given_name: "Fran", family_name: "Lancer", name: "Fran Lancer" },
   "code-other-name": { sub: "li-sub-olga-" + RUN, given_name: "Olga", family_name: "Someone-Else", name: "Olga Someone-Else" },
@@ -50,7 +52,7 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 
 async function member(n: number, plan: string, first: string, last: string) {
-  const bd = 8_200_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, first + " " + last, `li${n}-${RUN}@login.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

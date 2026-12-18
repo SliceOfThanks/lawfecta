@@ -90,6 +90,26 @@ class RulesTest(unittest.TestCase):
     def test_plain_writing(self):
         self.assertEqual(self.rules({"docs/x.md": "This " + chr(0x2014) + " that"}), ["plain-writing"])
 
+    def test_test_numbers_do_not_come_from_the_clock(self):
+        # Fix (GitHub Tests run 49977950772): nudges_test.ts and library_areas_test.ts built the same member numbers
+        # from the clock, 36.000 seconds apart, and the run failed with a duplicate key. Every form the tests used is caught.
+        t = "supabase/functions/api/x_test.ts"
+        for bad in ["const bd = 8_600_000 + RUN * 10 + n;", "const BASE = 9_700_000 + RUN * 10;", "const old = 7_000_000 + RUN;",
+                    "const bd = 7_000_000 + (Date.now() % 1000000);", "let nextPost = 900_000_000 + (Date.now() % 1000000) * 100;",
+                    "const NEW0 = 9_600_000 + (Date.now() % 100000) * 10;", "const p = { post_id: String(RUN * 100 + Number(id)) };",
+                    "const R = Date.now() % 1000000, N = 810000 + R;", "await q('insert ...', [8_950_000 + (Date.now() % 40000), 'x']);"]:
+            self.assertEqual(self.rules({t: bad + "\n"}), ["test-number-from-clock"], bad)
+        self.assertEqual(self.rules({"tests/php/x_test.ts": "const bd = 8_600_000 + RUN * 10 + n;\n"}), ["test-number-from-clock"])
+        # The right form, and the clock where no number is made from it: a name, an email, a port, an address
+        ok = ('import { numberBlock } from "../../../tests/lib/test_numbers.ts";\nconst RUN = Date.now() % 1000000;\n'
+              'const BD = await numberBlock();\nconst bd = BD + n;\nconst NAME = "Partner " + RUN;\nconst mail = `cp${RUN}n9@test.invalid`;\n'
+              'const PORT = 18000 + (Date.now() % 1000);\nconst ip = "198.51.100." + (RUN % 250);\nconst late = Date.now() + 86400000 * 3;\n'
+              '// was: 8_600_000 + RUN * 10 + n\n')
+        self.assertEqual(self.rules({t: ok}), [])
+        # Only test files are read for this rule
+        self.assertEqual(self.rules({"supabase/functions/api/x.ts": "const n = 1_000_000 + RUN * 10;\n"}), [])
+        self.assertEqual(self.rules({t: "const n = 1_000_000 + RUN * 10; // rules-ok: a made-up invoice number, used by this file alone\n"}), [])
+
     def test_rules_ok_marker(self):
         self.assertEqual(self.rules({"app/x.js": "x = '$5'; // rules-ok: example in a help text"}), [])
 

@@ -12,6 +12,7 @@ import { completeness, dayIn, normalize, removesReview, toCsv } from "./lib/play
 import { readJson } from "./lib/playbooks/ai.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "P".repeat(40); // rules-ok: a made-up test key
 const FULL = {
@@ -131,9 +132,9 @@ async function call(method: string, path: string, session: string, body?: unknow
   return { status: res.status, body: await res.json() };
 }
 
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 async function member(n: number, plan: string): Promise<{ token: string; bd: number; id: string }> {
-  const bd = 6_000_000 + RUN * 10 + n;
+  const bd = BD + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Person " + n])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, plan.startsWith("att") ? "attorney" : "freelancer", plan]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
@@ -967,7 +968,7 @@ Deno.test("check of 2026-12-12: the member's words that ask for the playbook now
 });
 
 Deno.test("step 122b: a playbook chat gets the guidance of its own kind of work only, the state rule that fits, and keeps a focus the member chose", async () => {
-  const R = Date.now() % 1000000, N = 810000 + R, MK = "p" + N, HR = "p" + (N + 1000000), MKN = "Brandwork q" + R, HRN = "Peoplework q" + R;
+  const R = Date.now() % 1000000, N = await numberBlock(), MK = "p" + N, HR = "p" + (N + 1), MKN = "Brandwork q" + R, HRN = "Peoplework q" + R;
   const sw = (await pool.query("select key, state from feature_switches where key in ('ask_dela_workspace', 'dela_conversation', 'dela_training')")).rows;
   try {
     await pool.query("update feature_switches set state = 'everyone' where key in ('ask_dela_workspace', 'dela_conversation')");
@@ -1022,7 +1023,7 @@ Deno.test("step 122b: a playbook chat gets the guidance of its own kind of work 
 });
 
 Deno.test("step 122 fix (check of 2026-12-13): one line per rule, a confirmation lands on the rule itself, the focus and the title stay", async () => {
-  const R = Date.now() % 1000000, N = 820000 + R, MK = "p" + N, HR = "p" + (N + 1000000), MKN = "Brandwork f" + R, HRN = "Peoplework f" + R;
+  const R = Date.now() % 1000000, N = await numberBlock(), MK = "p" + N, HR = "p" + (N + 1), MKN = "Brandwork f" + R, HRN = "Peoplework f" + R;
   const sw = (await pool.query("select key, state from feature_switches where key in ('ask_dela_workspace', 'dela_conversation', 'dela_training')")).rows;
   try {
     await pool.query("update feature_switches set state = 'everyone' where key in ('ask_dela_workspace', 'dela_conversation', 'dela_training')");
@@ -1195,7 +1196,7 @@ Deno.test("Fix step 135 (Stacey 2026-12-17): with the document standard on, /pla
     assertEquals((await pool.query("select count(*)::int n from playbooks where org_id = $1 and request_id like $2", [org, "s135-no-%"])).rows[0].n, 0, "nothing was saved for them");
     // An agency's Library, from the freelancer side: the same route, the same current format
     await set("agency_hiring", "everyone");
-    const abd = 6_000_000 + RUN * 10 + 9;
+    const abd = BD + 9;
     const aid = (await pool.query("insert into people (bd_member_id, display_name) values ($1, 'Person 9, agency owner') returning id", [abd])).rows[0].id;
     await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [aid]);
     await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [abd]);
