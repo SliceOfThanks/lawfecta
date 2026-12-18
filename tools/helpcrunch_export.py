@@ -42,9 +42,8 @@ SECTIONS = [
      ["plans-and-limits", "change-plan"]),
     ("Attorney FAQs", "Dela AI: Getting started", "The first steps for attorneys and firms, and the questions attorneys ask most.",
      ["quick-start-attorney", "journey-solo-attorney", "journey-firm-business", "get-set-up", "verify-your-license", "firm-details", "customize-home", "faq-attorney"]),
-    # "swimlane-chart" goes back here, after "pictures-in-documents", when swimlane_editor opens to everyone (held until then)
     ("Attorney FAQs", "Dela AI: Library and documents", "Write, check, approve and share your firm's policies, workflows, SOPs and playbooks.",
-     ["library-and-document-types", "create-a-document", "link-workflows", "quality-check", "review-approve-versions", "library-roles", "pictures-in-documents", "export-a-document", "import-from-scribe", "record-a-process", "files", "automate-or-delegate"]),
+     ["library-and-document-types", "create-a-document", "sop-page-layout", "link-workflows", "quality-check", "review-approve-versions", "library-roles", "pictures-in-documents", "swimlane-chart", "export-a-document", "import-from-scribe", "record-a-process", "files", "automate-or-delegate"]),
     ("Attorney FAQs", "Dela AI: Hiring freelancers", "Post a gig, find the right freelancer, compare proposals and keep a trusted bench.",
      ["post-a-gig", "check-the-scope", "find-talent", "bookmarks-tags-notes", "compare-proposals-and-hire", "trusted-bench"]),
     ("Attorney FAQs", "Dela AI: Paying for work", "Review and pay milestones, ask for changes, cancel and get refunds.",
