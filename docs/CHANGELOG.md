@@ -23,6 +23,22 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-18 · Version step 140 fix 1 · Connect LinkedIn: the message after a cancelled sign-in now shows
+For: freelancers (and agency owners, for their own freelancer profile)
+Where: Live (www.lawfecta.co), for everyone.
+
+Summary: When you pressed "Connect LinkedIn" and then cancelled on LinkedIn's page, you came back to your Profile page and the "LinkedIn check" card said nothing. Nothing had gone wrong and nothing had changed, but the page did not tell you so. The card now always shows its message.
+
+What is fixed:
+- After you cancel on LinkedIn, the "LinkedIn check" card on the Profile page (https://www.lawfecta.co/dela?tab=profile, Freelancer workspace) shows, under its buttons: The LinkedIn sign-in was cancelled. Nothing changed. Press "Connect LinkedIn" to try again. Why it helps: you know right away that your check is as it was and that you can try again.
+- The same fix covers every other message of that card after a LinkedIn sign-in, for example "Your LinkedIn check is still verified and nothing changed." for a member who is already verified. The message stays in the card while you are on the Profile page.
+
+Things to know:
+- Nothing changes in how the check works. A cancelled sign-in never changed your check, before or after this fix.
+- There is nothing to turn on and nothing to do.
+
+Help Center: "Pass the LinkedIn check with Connect LinkedIn" (https://www.lawfecta.co/dela?tab=help&article=connect-linkedin). The article did not change. The older article "The LinkedIn check" (https://www.lawfecta.co/dela?tab=help&article=linkedin-check) now points to it.
+
 ## 2026-12-18 · Version step 140 · Connect LinkedIn: pass the LinkedIn check by signing in to LinkedIn
 For: freelancers (and agency owners, for their own freelancer profile)
 Where: Live (www.lawfecta.co), for everyone.
