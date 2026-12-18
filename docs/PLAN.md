@@ -2,7 +2,7 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-18): step 140, Connect LinkedIn, released to the site as ed4703b with the switch linkedin_connect off (release record 49, api 255, migrations 0700 and 0701). Waiting on Stacey: her word for "Access list", then the check file and her real LinkedIn sign-in, then "Everyone"
+## Newest (2026-12-18): step 140, Connect LinkedIn, released to the site as ed4703b and open to everyone since 2026-12-18 by Stacey's word (release record 49, api 255, migrations 0700 and 0701). Waiting on Stacey: the ChatGPT check file and her own real LinkedIn sign-in (pilot check 140-1)
 Brief docs/briefs/step-140-connect-linkedin.md. A freelancer signs in on LinkedIn from the "LinkedIn check" card and the check passes at once when the names match; anything else goes to the Team. Stacey 2026-12-17: the LinkedIn developer app ("Lawfecta Dela") is made and she says the two keys are in Supabase (not seen working yet). Next: GitHub Tests, AI review, release with the switch off (read the live commit first; other chats are releasing), then her check with the owner account, then the switch to "Access list" and "Everyone". Needs real use: PILOT_CHECKS 140-1 to 140-3.
 
 ## Newest (2026-12-17): step 135, a new document is always saved in the current format (RELEASED 2026-12-17, record 47, live commit 7c2e752d; waits for Stacey's check report)
