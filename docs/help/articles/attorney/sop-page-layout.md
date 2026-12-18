@@ -3,6 +3,7 @@ slug: sop-page-layout
 title: How an SOP page is laid out
 audience: attorney
 wave: 75
+revised: 76
 kind: article
 switch: sop_one_document
 screen: library
@@ -19,7 +20,7 @@ An SOP (standard operating procedure) is the document that says how one piece of
 - The document, in the middle. It has seven sections, in this order: "Purpose", "Trigger", "Roles", "Before you start", "Steps", "Decision points and escalation" and "Done when". The section "Swimlane chart" sits between "Steps" and "Decision points and escalation".
 - **Ask Dela AI**, at the right, with the tabs **Chat**, **Review**, **Details** and **Delegate**.
 
-The seven sections are what a person needs to read to do the work right. Everything else is a box under **Details**: "Timing", "Quality check", "KPIs", "Scope", "Related documents" and "Change log". A box is a small card that stays folded to one line until you open it. Every box is optional. An empty box is never a fault of the document and never stops approval.
+The seven sections are what a person needs to read to do the work right. Everything else is a box under **Details**: "Linked checklist", "Timing", "Quality check", "KPIs", "Scope", "Related documents" and "Change log". "Linked checklist" is where the checklist attached to this SOP shows, or "not linked" when there is none (see [Write a checklist and link it to an SOP](help:write-a-checklist-and-link-it-to-an-sop)). A box is a small card that stays folded to one line until you open it. Every box is optional. An empty box is never a fault of the document and never stops approval.
 
 A filled box is still used when it is folded. Dela AI reads it when it drafts a gig and its milestones, and an export includes it.
 
@@ -39,7 +40,7 @@ A filled box is still used when it is folded. Dela AI reads it when it drafts a 
 7. Group steps into phases, if the work has them. In "Steps", click the three dots at the right of a step (it reads "More actions" when you point at it), then click **Start a phase here**. A phase name appears above that step: type it, for example "Draft" or "File and serve". The steps under it belong to that phase until the next phase name. To take a name away, open the same menu and click **Remove the phase name**. Phases are optional.
 8. Draw the chart. Scroll to the section "Swimlane chart", under "Steps". Click **Use my steps** to draw it from your steps at no cost: one lane for each role, and one column for each phase, or for each step where no phase is named. Or click **✦ Draw it with Dela AI**. You can then change the chart by hand or by chat. See [Draw and change a swimlane chart](help:swimlane-chart).
 9. Keep the chart up to date. When you change the steps after the chart was drawn from them, a line in the section says "Your steps changed since this chart was drawn." Click **Update from my steps** to draw it again, or change the chart by hand.
-10. See what to fix. In **Ask Dela AI**, click the tab **Review**, the second tab. The number on the tab is how many things there are to look at. At the top is "Must fix before approval", with the things that stop approval. Under it is "Dela AI suggests", which is advice. "Changes waiting for your OK" appears only when Dela AI has proposed a change to the text that waits for your "Accept" or "Reject".
+10. See what to fix. In **Ask Dela AI**, click the tab **Review**, the second tab. The number on the tab is how many things there are to look at. At the top is "Must fix before approval", with the things that stop approval. Under it are "Suggestions (optional)" and "Dela AI suggests", which are advice. "Changes waiting for your OK" appears only when Dela AI has proposed a change to the text that waits for your "Accept" or "Reject".
 11. Choose what your exports include. At the bottom of the **Details** tab, click **What an export includes** and untick any box you want left out of your exports. Then export from **More options** at the top right of the page. See [Export a document](help:export-a-document).
 
 ## The goal

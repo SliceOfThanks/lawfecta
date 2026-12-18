@@ -3,18 +3,18 @@ slug: swimlane-chart
 title: Draw and change a swimlane chart
 audience: attorney
 wave: 47
-revised: 52
+revised: 52, 76
 kind: article
 switch: swimlane_editor
 screen: library
 sort: 28
-summary: On a Workflow document, Dela AI draws the swimlane chart for you. Change it by chat, or by hand: drag boxes, add lanes and stages, connect steps. It saves with the document and shows in its exports.
+summary: On a Workflow or an SOP, Dela AI draws the swimlane chart for you. Change it by chat, or by hand: drag boxes, add lanes and stages, connect steps. It saves with the document and shows in its exports.
 ---
 ## What this guide covers
 How to draw the swimlane chart of a Workflow with Dela AI or from your own stages, change it by chat or by hand, open it full screen when it is wide, fold the section away, and get the chart into your exports.
 
 ## What it is
-Every Workflow document in your **Library** has a section **Swimlane chart**, about a third of the way down the document, between "Start and end points" and "Stages, handoffs, target times and linked SOPs".
+Every Workflow document in your **Library** has a section **Swimlane chart**, about a third of the way down the document, between "Start and end points" and "Stages, handoffs, target times and linked SOPs". An SOP has the same section, between "Steps" and "Decision points and escalation". On an SOP the chart is drawn from its steps: the free button reads **Use my steps**, each lane is a role, and each column is a phase, or a step where no phase is named. Everything else on this page works the same way on an SOP. See [How an SOP page is laid out](help:sop-page-layout).
 
 A swimlane chart is a map of the workflow. Each lane (a row) is a role, for example "Paralegal" or "Attorney". Each column is a stage, for example "Inquiry" or "Conflicts". Each box is a piece of work, placed in the lane of the role that does it and the column of the stage it belongs to. Arrows show what happens next.
 
