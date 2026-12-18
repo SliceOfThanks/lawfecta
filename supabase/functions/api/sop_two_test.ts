@@ -308,6 +308,7 @@ Deno.test("api: the chat with the switch on. Told SOP or Policy only, a card typ
 
 Deno.test("api: an older-format playbook is moved as an SOP whatever type the check answers, asked with the two-type check, and its hard limits stay", async () => {
   const limits = ["Write off more than $500", "Threaten collections"];
+  try {
   for (const answered of ["workflow", "playbook"]) {
     const title = "Fee dispute, older format (" + answered + ")";
     // A playbook that never had a type, in the format from before the document standard (no "schema": 2)
@@ -332,7 +333,7 @@ Deno.test("api: an older-format playbook is moved as an SOP whatever type the ch
     assertEquals([saved.doc_type, saved.t, saved.h], ["sop", "sop", limits], answered + ": and so in the database");
     assertEquals((await one("select count(*)::int n, (min(body->>'schema')) s from playbook_versions where playbook_id = $1 and version = 1", [id])), { n: 1, s: null }, "the older version stays as it was");
   }
-  typeAnswer = ""; convertAnswer = "";
+  } finally { typeAnswer = ""; convertAnswer = ""; }
 });
 
 Deno.test("api: with the switch off again, Change to an SOP from an open page is refused, and hard limits still export", async () => {

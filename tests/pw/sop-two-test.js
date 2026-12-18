@@ -128,6 +128,10 @@ const FLOW = { schema: 2, type: "workflow", title: "Client intake", lifecycle: "
     // "You have unsaved changes." Nothing is unsaved after "Change to an SOP".
     // "Save" tells the truth about it: with nothing unsaved it makes no new version
     await p.waitForTimeout(1500);
+    await dela(p).locator("#ew-tab-review").click().catch(() => null);
+    await p.waitForTimeout(800);
+    const hostText = await p.evaluate(() => { const r = document.querySelector(".dela-host"); return ((r && r.shadowRoot ? r.shadowRoot : r) || document.body).textContent || ""; });
+    ok(hostText.indexOf("You have unsaved changes.") < 0, "after \"Change to an SOP\" the \"Review\" tab does not say \"You have unsaved changes.\"");
     await dela(p).locator("#dp-save").click();
     await p.waitForTimeout(2500);
     ok((await type(J)).v === 2, "after \"Change to an SOP\" the page holds nothing unsaved: \"Save\" makes no new version (version " + (await type(J)).v + ")");
