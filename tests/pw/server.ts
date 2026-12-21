@@ -375,7 +375,9 @@ async function fakeArea(u: string, opts: RequestInit): Promise<Response | null> 
   return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(a) } }], usage: { prompt_tokens: 40, completion_tokens: 12 } });
 }
 // Step 143: gen-wait-test.js makes Dela AI slow, or fail, when it writes a document from a chat, with POST
-// /test/draftwait: a number of milliseconds ("12000"), "down", or "down:<milliseconds>" (wait, then fail). Only the
+// /test/draftwait: a number of milliseconds ("12000"), "down", "down:<milliseconds>" (wait, then fail), or "hold" (the
+// draft waits until the test posts another value: "" lets it be written, "down" makes it fail; two minutes at most).
+// With "hold" a test decides when the document is ready, so no check depends on how fast the machine is. Only the
 // request that writes the draft is touched (its system prompt opens as draftSystem does); after the wait it is answered
 // as before. Empty (the default): nothing waits, so no other suite changes.
 let draftWait = "";
@@ -383,6 +385,11 @@ async function fakeDraftWait(u: string, opts: RequestInit): Promise<Response | n
   if (!draftWait || !u.startsWith("https://api.openai.com/v1/chat/completions") || typeof opts.body !== "string") return null;
   const body = JSON.parse(opts.body);
   if (!String(body?.messages?.[0]?.content ?? "").startsWith("You are Dela AI, the document assistant inside Lawfecta, writing one ")) return null;
+  if (draftWait === "hold") {
+    const until = Date.now() + 120000;
+    while (draftWait === "hold" && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
+    return draftWait === "down" ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
+  }
   const [first, second] = draftWait.split(":"), down = first === "down", wait = Number(down ? second : first);
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   return down ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
