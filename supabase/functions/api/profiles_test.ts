@@ -1176,6 +1176,11 @@ Deno.test("step 130f: the address given for the LinkedIn check is the profile's 
     assert(!p.state.missing.includes("linkedin"));
     assertEquals(p.version, v1 + 1, "one new version, so an open form sees the change");
     assertEquals(p.body.headline, "Billing specialist", "nothing else in the profile changed");
+    // AI review 128: a form opened before the check holds the older version. Its save is refused as "changed elsewhere"
+    // and nothing is lost on the server; the page itself reads the new version when the check answers (profile-menu-test.js)
+    r = (await call("POST", "/profile/save", a.token, { body: { ...base, headline: "Typed before the check" }, version: v1 })).body;
+    assertEquals(r.reason, "changed_elsewhere");
+    assertEquals((await call("GET", "/profile", a.token)).body.body.linkedin, urlA);
     // The same address again changes nothing
     r = (await call("POST", "/linkedin/submit", a.token, { url: urlA })).body;
     assertEquals(r.duplicate, true);
@@ -1203,6 +1208,24 @@ Deno.test("step 130f: the address given for the LinkedIn check is the profile's 
     assertEquals(r.ok, true, JSON.stringify(r));
     assert(!r.state.missing.includes("linkedin"));
     assertEquals((await call("GET", "/profile", b.token)).body.body.linkedin, urlB);
+    // AI review 128: the address kept from a check never goes to the public listing (step 67's rule), also on a save
+    // that updates the listing
+    await pool.query("update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_contact_rule')");
+    const urlF = "https://www.linkedin.com/in/fran-lancer-130f";
+    assertEquals((await call("POST", "/linkedin/submit", fl.token, { url: urlF })).body.ok, true);
+    const curF = (await call("GET", "/profile", fl.token)).body;
+    assertEquals(curF.body.linkedin, urlF);
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...curF.body, hours: "Weekday afternoons, step 130f" }, version: curF.version, directory: true })).body;
+    assertEquals(r.ok, true, JSON.stringify(r));
+    bdCalls.length = 0;
+    await worker(2);
+    const putF = bdCalls.filter((c) => c.url.endsWith("/api/v2/user/update"));
+    assert(putF.length > 0, "the listing is updated by the save");
+    for (const c of putF) {
+      assert(!c.body.toLowerCase().includes("linkedin"), "no LinkedIn address in what the listing is sent: " + c.body.slice(0, 300));
+      assertEquals([new URLSearchParams(c.body).get("website"), new URLSearchParams(c.body).get("booking_link")], [null, null]);
+    }
+    await pool.query("update feature_switches set state = 'off' where key = 'bd_profile_sync'");
     // 3. An attorney's profile is not touched by any of this: the LinkedIn box there is the attorney's own
     const c = await member(63, "att_free");
     r = (await call("POST", "/profile/save", c.token, { body: { first_name: "Ann", last_name: "Torney", firm_name: "Torney Law", practice_areas: ["Family law"], jurisdictions: ["TX"], city: "Austin", state: "TX", website: "https://torneylaw.example", booking_link: "https://book.example/ann" }, version: 0 })).body;

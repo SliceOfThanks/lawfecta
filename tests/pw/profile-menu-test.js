@@ -496,20 +496,69 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     ok(noLinks.web === 0 && noLinks.book === 0 && noLinks.li === 0 && !noLinks.words, "step 130f: the freelancer's form has no Website, Booking link or LinkedIn profile address box: " + JSON.stringify(noLinks));
     ok(noLinks.phone === 1 && noLinks.city === 1 && noLinks.ack === 1, "step 130f: \"Contact details\" keeps City and Business phone, and \"Work hours & agreement\" keeps the agreement: " + JSON.stringify(noLinks));
     {
-      // The required item "LinkedIn profile address" is filled in "LinkedIn check": its checklist row opens that part
-      const missWas = (await sql(`select to_json(missing)::text m from member_profiles where person_id = ${PID(FL)} and side = 'freelancer'`))[0].m;
-      await sql(`update member_profiles set missing = array_append(array_remove(missing, 'linkedin'), 'linkedin') where person_id = ${PID(FL)} and side = 'freelancer'; select dela_profile_refresh(${PID(FL)}, 'freelancer')`);
-      const s3 = await open(browser, FL), p3 = s3.page;
-      await $(p3, "#pf-menu").waitFor({ timeout: 10000 });
-      const mk = (await readMenu(p3)).items.filter((i) => i.id === "verify" || i.id === "basics").map((i) => i.id + ":" + (i.mark || ""));
-      await showAll(p3);
-      await $(p3, "#pf-checklist li.pfb-row[data-key=linkedin] .pfb-act").click();
-      const at = await until(async () => await current(p3) === "verify");
-      const liBox = await sr(p3, `const c = r.querySelector("#sec-verify"); return { card: !!c && c.getClientRects().length > 0, box: !!c && c.querySelectorAll("input[type=url]").length, form: r.querySelectorAll("[data-pf='linkedin']").length, workOpen: r.querySelector("#pf-sec-work").open };`);
-      ok(at && liBox.card && liBox.box === 1 && liBox.form === 0, "step 130f: the checklist's \"LinkedIn profile address\" row opens \"LinkedIn check\", where the one address box is: " + JSON.stringify([await current(p3), liBox, mk]));
-      ok(liBox.workOpen === false, "step 130f: a missing LinkedIn address does not unfold \"Work hours & agreement\" (its box is not there): " + JSON.stringify(liBox));
-      await s3.ctx.close();
-      await sql(`update member_profiles set missing = array(select json_array_elements_text('${missWas}'::json)) where person_id = ${PID(FL)} and side = 'freelancer'; select dela_profile_refresh(${PID(FL)}, 'freelancer')`);
+      // Lin has every required item but the LinkedIn address, and no LinkedIn check. The item is filled in "LinkedIn
+      // check": the orange dot sits there, the checklist row opens it, and the address given there completes the item.
+      const LIN = 12819, LI_URL = "https://www.linkedin.com/in/lin-kedd-130f";
+      const BODY_LIN = { ...BODY2, first_name: "Lin", last_name: "Kedd", software: ["Clio"], linkedin: "", website: "", booking_link: "" };
+      await sql(`insert into people (bd_member_id, display_name, email) values (${LIN}, 'Lin Kedd', 'lin@login.invalid') on conflict do nothing;
+        select dela_ensure_side(${PID(LIN)}, 'freelancer', 'fl_pro', 'staff_grant');
+        insert into member_profiles (person_id, side, body, missing, score, availability, availability_confirmed_at) values (${PID(LIN)}, 'freelancer', '${JSON.stringify(BODY_LIN)}', '{linkedin}', 0, 'available', now())
+          on conflict (person_id, side) do update set body = excluded.body, missing = excluded.missing, availability = 'available', availability_confirmed_at = now();
+        delete from linkedin_checks where person_id = ${PID(LIN)};
+        select dela_profile_refresh(${PID(LIN)}, 'freelancer');
+        insert into access_list (bd_member_id, channel) select ${LIN}, 'access' where not exists (select 1 from access_list a where a.bd_member_id = ${LIN} and a.channel = 'access' and a.revoked_at is null); select 1`);
+      const linRow = async () => (await sql(`select body->>'linkedin' li, body->>'headline' hl, coalesce(body->>'website', '') web, coalesce(body->>'booking_link', '') book, to_json(missing)::text m from member_profiles where person_id = ${PID(LIN)} and side = 'freelancer'`))[0];
+      let s3 = await open(browser, LIN), p3 = s3.page;
+      try {
+        await $(p3, "#pf-menu").waitFor({ timeout: 10000 });
+        const mk = {}; (await readMenu(p3)).items.forEach((i) => { mk[i.id] = i.mark || ""; });
+        ok(mk.verify === "need" && mk.basics === "", "step 130f: a missing LinkedIn address puts the orange dot on \"LinkedIn check\", not on \"Basics\": " + JSON.stringify([mk.basics, mk.verify]));
+        await showAll(p3);
+        await $(p3, "#pf-checklist li.pfb-row[data-key=linkedin] .pfb-act").click();
+        const at = await until(async () => await current(p3) === "verify");
+        const liBox = await sr(p3, `const c = r.querySelector("#sec-verify"); return { card: !!c && c.getClientRects().length > 0, box: !!c && c.querySelectorAll("input[type=url]").length, form: r.querySelectorAll("[data-pf='linkedin']").length, workOpen: r.querySelector("#pf-sec-work").open };`);
+        ok(at && liBox.card && liBox.box === 1 && liBox.form === 0, "step 130f: the checklist's \"LinkedIn profile address\" row opens \"LinkedIn check\", where the one address box is: " + JSON.stringify([await current(p3), liBox]));
+        ok(liBox.workOpen === false, "step 130f: a missing LinkedIn address does not unfold \"Work hours & agreement\" (its box is not there): " + JSON.stringify(liBox));
+        // AI review 128: typing in Basics, then asking for the check, then "Save changes" keeps the typing and saves once
+        await $(p3, "#pf-go-basics").click();
+        await $(p3, "#pf-sec-basics [data-pf='headline']").fill("Billing paralegal, typed before the check");
+        await $(p3, "#pf-go-verify").click();
+        await $(p3, "#sec-verify input[type=url]").fill(LI_URL);
+        await $(p3, "#li-by-hand").click();
+        await waitFor(p3, "Sent to the Lawfecta Team", 10000);
+        let row = await linRow();
+        ok(row.li === LI_URL && row.m === "[]" && row.hl !== "Billing paralegal, typed before the check", "step 130f: asking for the check keeps its address as the profile's LinkedIn address and completes the item; the typing is not saved yet: " + JSON.stringify(row));
+        await $(p3, "#pf-go-basics").click();
+        const typed = await $(p3, "#pf-sec-basics [data-pf='headline']").inputValue();
+        ok(typed === "Billing paralegal, typed before the check", "step 130f: the headline typed before the check is still in its box: " + typed);
+        await $(p3, "#pf-sec-basics").locator("xpath=ancestor::*[contains(@class,'card')][1]").getByRole("button", { name: "Save changes", exact: true }).click();
+        const savedOk = await until(async () => (await linRow()).hl === "Billing paralegal, typed before the check");
+        row = await linRow();
+        ok(savedOk && row.li === LI_URL && row.m === "[]", "step 130f: \"Save changes\" after the check saves the typing at the first click (no older-copy refusal) and keeps the address: " + JSON.stringify(row));
+        const mk2 = {}; (await readMenu(p3)).items.forEach((i) => { mk2[i.id] = i.mark || ""; });
+        ok(mk2.verify === "wait" && mk2.basics === "", "step 130f: with the check sent, \"LinkedIn check\" shows the clock and nothing is marked in \"Basics\": " + JSON.stringify([mk2.basics, mk2.verify]));
+        // "Fill from listing": the test website's listing has a website (listinglaw.com). It is never brought into the profile.
+        await $(p3, "#pf-fill").click();
+        await waitFor(p3, "from your listing", 10000).catch(() => waitFor(p3, "Your listing had nothing new", 5000));
+        const dirty = await sr(p3, `return !!r.querySelector("#pf-sec-basics");`);
+        await $(p3, "#pf-sec-basics").locator("xpath=ancestor::*[contains(@class,'card')][1]").getByRole("button", { name: "Save changes", exact: true }).click();
+        await new Promise((res) => setTimeout(res, 1500));
+        row = await linRow();
+        ok(dirty && row.web === "" && row.book === "" && row.li === LI_URL, "step 130f: \"Fill from listing\" and a save bring no website, booking link or other LinkedIn address into the freelancer's profile: " + JSON.stringify(row));
+        await s3.ctx.close();
+        // With LinkedIn checks turned off there is no "LinkedIn check" to type the address in, so the box is back in the form
+        await sql(`update member_profiles set body = body || '{"linkedin":""}', missing = '{linkedin}' where person_id = ${PID(LIN)} and side = 'freelancer'; delete from linkedin_checks where person_id = ${PID(LIN)}; select dela_profile_refresh(${PID(LIN)}, 'freelancer')`);
+        const backVer = await setSwitches({ freelancer_verification: "off" });
+        try {
+          s3 = await open(browser, LIN); p3 = s3.page;
+          await $(p3, "#pf-menu").waitFor({ timeout: 10000 });
+          const off = await sr(p3, `return { box: r.querySelectorAll("#pf-sec-work [data-pf='linkedin']").length, web: r.querySelectorAll("[data-pf='website']").length };`);
+          ok(off.box === 1 && off.web === 0, "step 130f: with LinkedIn checks turned off, the LinkedIn address box is in \"Work hours & agreement\" so the required item can still be filled: " + JSON.stringify(off));
+        } finally { await backVer(); }
+      } finally {
+        await s3.ctx.close().catch(() => null);
+        await sql(`delete from linkedin_checks where person_id = ${PID(LIN)}; delete from member_profiles where person_id = ${PID(LIN)}; select 1`);
+      }
     }
     ok(bas.save.trim() === "Save changes" && bas.next === 0 && bas.fillDesc === "pf-fill-note", "the button is \"Save changes\", there is no \"Next:\" link, and the fill button is described by its note: " + JSON.stringify([bas.save, bas.next, bas.fillDesc]));
     ok(bas.sum && !bas.summarySec && bas.sumAfterHead, "Summary is in Basics, under Headline, and has no section of its own");

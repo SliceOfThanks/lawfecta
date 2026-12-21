@@ -47,3 +47,13 @@ Freelancer login, Profile, "Basics": "Contact details" shows four boxes and no "
 - app/dela-app.js (formCard, secFor, pfItemDest, the banner's row link, "Fill from listing"), supabase/functions/api/app.ts (profileLinkedinKeep, the two LinkedIn routes, profileSave).
 - supabase/functions/api/profiles_test.ts "step 130f"; tests/pw/profile-menu-test.js (206 checks); supabase/tests/help_profile_mockup_test.sql (the help chain through 0705).
 - Help: docs/help/articles/freelancer/profile-menu.md (wave 81, migration 0705_help_profile_no_links.sql).
+
+## AI review (GitHub issue 128, base bff037f9)
+No security and no payment finding. Done from it:
+- Typing in Basics, then "Ask for the check", then "Save changes": works at the first click, because the page reads the new version when the check answers. Now a browser check; the server check shows a copy that was not refreshed is refused as "changed elsewhere" and loses nothing.
+- The address kept from a check never goes to the public listing: a server check with the listing update and step 67's rule on.
+- Browser checks added: the orange dot on "LinkedIn check" (not on "Basics"), "Fill from listing" brings in no website, booking link or LinkedIn address, and with LinkedIn checks turned off the box is back in "Work hours & agreement".
+- "Connect LinkedIn" keeps the address too: checked in linkedin_connect_test.ts.
+- The browser block uses a member of its own (Lin, 12819) and always cleans up.
+Left as it is: a withdrawn check is never read at the first save, because the profile read leaves withdrawn checks out already; Home's LinkedIn step opens "LinkedIn check" as before (unchanged code, linkedin-connect-test.js).
+Rollback note: going back past this version brings the three boxes back; then also put the guide "Find your way around your Profile" back to version 2 in the admin area, Help tab.
