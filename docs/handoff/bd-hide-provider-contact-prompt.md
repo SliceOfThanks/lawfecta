@@ -1,3 +1,5 @@
+NOT IN USE (Stacey 2026-12-21): the website's search results page is being sent to /dela from another chat, so this prompt is not run. Kept in case the public listing pages are ever shown again.
+
 Site: www.lawfecta.co (Brilliant Directories).
 
 Goal: freelancer and agency listings must not show contact details to the public. Hide them. Do not delete them.
@@ -9,6 +11,9 @@ What to change:
    - Website (the "Visit Website" line)
    - Booking or appointment link (the "Schedule Appointment" line)
    - Social links (LinkedIn, Facebook, Instagram, X or Twitter, YouTube and any other)
+   - Email address, and any contact or message form that sends outside Dela AI
+   - Street address
+   Hide every other contact item that is not in the "Keep showing" list below, and report what it was.
    Use the plan's display settings if they exist. If a plan has no setting for one of these, remove that line from the search results template and from the listing page "Contact Information" section instead, and tell me which template you changed.
 3. Keep showing: name, company name, photo, headline, description, city, state, categories, reviews.
 
