@@ -4,7 +4,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-18): test numbers that cannot clash and the Profile form opened twice (built and tested on claude/nice-ramanujan-vivhw1, not released)
 - Done: the two causes of the chance failure in GitHub Tests run 49977950772 are fixed (STATUS.md, top), and a third one found while proving it (the documents test depended on the order in which older playbooks are converted). API test files take their made-up website numbers from tests/lib/test_numbers.ts, a rule in tools/rules_check.py keeps numbers from the clock out, and the Profile form opened twice at the same moment now shows what is saved (supabase/functions/api/app.ts, with its test).
-- Testing: the whole API list on fresh databases, several times, no failure. GitHub Tests on the pushed branch.
+- Testing: the whole API list on fresh databases, several times, no failure, again on 2026-12-21 with the live code 1b7f64dd merged in. GitHub Tests on the pushed branch.
 - Waiting on Stacey: her go to release (an api deploy; no migration, no switch, nothing new on any screen). It can also go out with the next release from another chat that merges this branch.
 - Needs work later: the browser tests (tests/pw) and the SQL tests still use fixed member numbers picked by hand. Those do not come from the clock, so they cannot clash by chance, only when someone picks a number already used.
 ## Newest (2026-12-14): step 133, choose the AI models in the admin area (OpenAI and Claude, main and secondary)
