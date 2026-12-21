@@ -51,7 +51,7 @@ const BODY3 = { first_name: "Fay", last_name: "Free", headline: "Family law para
 // A required item a later setting could add, which the page has no name or place for (AI review 112, gap 2)
 const NEW_KEY = "court_admissions";
 // hcMovedNote in app/dela-app.js with the menu on, word for word
-const MOVED_NOTE = "Ask Dela AI is now built into the places where you work. Ask how something works in the box below. For writing help, use \"✦ Write with Dela AI\" on your Profile, \"✦ Draft my proposal with Dela AI\" on a gig, and \"✦ Draft an article with Dela AI\" under \"Articles\" in the menu of your Profile.";
+const MOVED_NOTE = "Ask Dela AI is now built into the places where you work. Ask how something works in the box below. For writing help, use \"✦ Write with Dela AI\" on your Profile, \"✦ Draft my proposal with Dela AI\" on a gig, and \"✦ Draft an article with Dela AI\" under \"Articles\" in the menu of your Profile, when your plan includes articles.";
 
 async function open(browser, uid, opts) {
   opts = opts || {};
