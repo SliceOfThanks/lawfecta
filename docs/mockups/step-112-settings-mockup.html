@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock-up: Settings in four tabs (step 112)</title>
+<style>
+:root{color-scheme:light;--ink:#23212a;--muted:#595461;--accent:#822248;--line:#e5dce1;--paper:#fff;--tint:#fbf1f5}
+*{box-sizing:border-box}
+body{margin:0;background:#f8f6f8;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+h1,h2,h3,p{margin:0}
+.bar{background:#23212a;color:#fff;padding:14px 20px}
+.bar h1{font-size:1.15rem}
+.bar p{font-size:.9rem;color:#d9d3dc;margin-top:4px;max-width:90ch}
+.ctl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:.9rem}
+.ctl label{display:flex;gap:6px;align-items:center}
+.ctl select{font:inherit;padding:4px 8px;border-radius:6px}
+.screens{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.screens button{background:#3a3743;color:#fff;border:1px solid #555;border-radius:20px;padding:6px 14px;font:inherit;font-size:.9rem;cursor:pointer}
+.screens button[aria-pressed=true]{background:#fff;color:#23212a;font-weight:700}
+.legend{display:flex;gap:10px;flex-wrap:wrap;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line);font-size:.85rem;align-items:center}
+.chip{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;border-radius:4px;padding:2px 7px;border:1px solid}
+.chip.new{background:#e4f5e9;color:#17602f;border-color:#8fcca3}
+.chip.revised{background:#fff3d6;color:#7a5200;border-color:#e2c26f}
+.chip.moved{background:#e3eefc;color:#1b4a8a;border-color:#9dbde8}
+.chip.kept{background:#eeeef0;color:#484550;border-color:#c3c1c9}
+.chip.removed{background:#fde7e7;color:#8f1d1d;border-color:#e3a3a3}
+.frame{max-width:1050px;margin:22px auto;background:#f8f6f8;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.app-head{background:var(--paper);border-bottom:1px solid var(--line);padding:14px 26px;display:flex;gap:22px;align-items:center}
+.brand{font-weight:800;letter-spacing:.11em;color:var(--accent)}
+.app-head small{margin-left:auto;color:var(--muted)}
+.app-main{padding:26px}
+.app-main>h1{font-size:2rem;line-height:1.15;margin-bottom:8px}
+.muted,small{color:var(--muted)}
+small{display:block}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:24px}
+.tabs button{background:transparent;border:0;border-bottom:3px solid transparent;color:var(--accent);font:inherit;font-weight:650;padding:8px 13px;cursor:pointer}
+.tabs button[aria-current]{border-bottom-color:var(--accent)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:22px;margin-top:16px}
+.card h2{font-size:1.2rem;line-height:1.25}
+.card h3{font-size:1rem;margin-top:14px}
+.card p{margin-top:7px}
+.home-card{background:var(--tint);display:flex;gap:24px;align-items:center;justify-content:space-between}
+.home-card p{max-width:55ch}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid .card{margin-top:0}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--accent);padding:7px 13px;font-weight:650}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.quiet{background:transparent;border-color:transparent}
+.btn.danger{color:#a11a1a}
+.status{font-size:.84rem;border-radius:30px;background:#f2edf0;padding:3px 10px;font-weight:650;white-space:nowrap}
+.status.ok{background:#e4f5e9;color:#17602f}
+.status.bad{background:#fde7e7;color:#8f1d1d}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.kv div{font-size:.88rem;color:var(--muted)}
+.kv b{display:block;color:var(--ink);font-size:1rem}
+.notice{border-radius:10px;padding:10px 14px;margin-top:12px;background:#f2edf0}
+.notice.bad{background:#fde7e7;color:#6e1515}
+.notice.ok{background:#e4f5e9;color:#114a24}
+label.field,legend{font-weight:650;display:block;margin-top:14px}
+fieldset{border:0;padding:0;margin:0}
+label.option{display:inline-block;margin-right:16px;margin-top:4px}
+.in{display:block;font:inherit;margin-top:5px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#fff;color:var(--ink);width:min(100%,420px)}
+details{margin-top:10px}
+summary{color:var(--accent);font-weight:650;cursor:pointer}
+ol{padding-left:24px;margin:10px 0 0}li+li{margin-top:6px}
+a{color:var(--accent);font-weight:650}
+.link-line{margin-top:18px;color:var(--accent);font-weight:650}
+.addr{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.addr .in{margin-top:0;flex:1;min-width:220px;color:var(--muted)}
+/* change notes */
+.note{display:flex;gap:8px;align-items:flex-start;font-size:.86rem;margin-top:16px;margin-bottom:6px;color:#3b3843}
+.note+.card,.note+details.card{margin-top:0}
+.note .chip{flex:none;margin-top:2px}
+.ghost{border:2px dashed #e3a3a3;background:#fff8f8;border-radius:16px;padding:16px 22px;margin-top:16px;color:#6e1515}
+.ghost h2{font-size:1.05rem;text-decoration:line-through}
+.ghost p{margin-top:5px;font-size:.92rem}
+body.nonotes .note,body.nonotes .ghost,body.nonotes .legend{display:none}
+.states{background:#fff;border:1px dashed #9a94a3;border-radius:10px;padding:10px 14px;margin-bottom:6px;font-size:.88rem}
+.states b{display:block;margin-bottom:6px}
+.states button{font:inherit;font-size:.85rem;border:1px solid #c3c1c9;background:#fff;border-radius:16px;padding:3px 11px;margin:2px 3px 2px 0;cursor:pointer}
+.states button[aria-pressed=true]{background:#23212a;color:#fff;border-color:#23212a}
+body.nonotes .states{display:none}
+table{border-collapse:collapse;width:100%;background:#fff;margin-top:14px;font-size:.92rem}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f2edf0}
+[hidden]{display:none!important}
+@media(max-width:680px){.app-main{padding:16px}.grid{grid-template-columns:1fr}.home-card{display:block}.card{padding:18px}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Mock-up: Settings in four tabs (step 112)</h1>
+  <p>Shows the words and the layout proposed for Lawfecta (www.lawfecta.co). Nothing here is built yet. Colours and fonts are stand-ins; the real pages use Dela AI's own styles. Numbers, dates and key endings are samples.</p>
+  <div class="ctl">
+    <label><input type="checkbox" id="notes" checked> Show change notes</label>
+    <label>Workspace <select id="side"><option value="attorney">Attorney</option><option value="freelancer">Freelancer</option></select></label>
+  </div>
+  <div class="screens" id="screens"></div>
+</div>
+<div class="legend">
+  <span><span class="chip new">New</span> did not exist</span>
+  <span><span class="chip revised">Revised</span> words or layout changed</span>
+  <span><span class="chip moved">Moved</span> same card, new tab</span>
+  <span><span class="chip kept">Kept</span> unchanged</span>
+  <span><span class="chip removed">Removed</span> goes away</span>
+</div>
+<div class="frame">
+  <div class="app-head"><span class="brand">LAWFECTA</span><small id="where"></small></div>
+  <div class="app-main" id="main"></div>
+</div>
+<script>
+var S = { screen: "provider", side: "attorney", ai: "lawfecta", setupProv: "openai", app: "none" };
+var SCREENS = [["home", "Home card"], ["general", "General"], ["subscription", "Subscription"], ["provider", "AI Provider"], ["apps", "Connected Apps"], ["map", "What moves where"]];
+var WHERE = { home: "Home: www.lawfecta.co/dela", general: "Settings, General: www.lawfecta.co/dela?tab=ai", subscription: "Settings, Subscription: www.lawfecta.co/dela?tab=subscription", provider: "Settings, AI Provider: www.lawfecta.co/dela?tab=provider (new link)", apps: "Settings, Connected Apps: www.lawfecta.co/dela?tab=apps (new link)", map: "Today's Settings page, top to bottom" };
+function $(id) { return document.getElementById(id); }
+function note(kind, text) { var label = { "new": "New", revised: "Revised", moved: "Moved", kept: "Kept", removed: "Removed" }[kind]; return '<div class="note"><span class="chip ' + kind + '">' + label + '</span><span>' + text + '</span></div>'; }
+function ghost(title, text) { return '<div class="ghost"><span class="chip removed">Removed</span><h2>' + title + '</h2><p>' + text + '</p></div>'; }
+function card(title, body, extra) { return '<div class="card' + (extra ? " " + extra : "") + '">' + (title ? '<h2>' + title + '</h2>' : '') + body + '</div>'; }
+function states(label, key, list) { return '<div class="states"><b>' + label + '</b>' + list.map(function (s) { return '<button data-set="' + key + '" data-val="' + s[0] + '" aria-pressed="' + (S[key] === s[0]) + '">' + s[1] + '</button>'; }).join("") + '</div>'; }
+function tabs(cur) { return '<h1>Settings</h1><p class="muted">These settings are for your ' + S.side + ' workspace only.</p>' + note("revised", 'Tab row. Today: "Settings · Subscription". "Settings" is renamed "General" so it no longer repeats the page heading, and two tabs are added.') + '<div class="tabs" style="margin-top:16px">' + [["general", "General"], ["subscription", "Subscription"], ["provider", "AI Provider"], ["apps", "Connected Apps"]].map(function (t) { return '<button data-go="' + t[0] + '"' + (t[0] === cur ? ' aria-current="page"' : '') + '>' + t[1] + '</button>'; }).join("") + '</div>'; }
+
+function home() {
+  return '<h1>Home</h1>' +
+    note("revised", 'Replaces the card "Do you already use ChatGPT or Claude?" and its four buttons ("Yes, ChatGPT", "Yes, Claude", "No, use Lawfecta\'s AI", "Not now"). One benefit, one main button. The provider is chosen in Settings.') +
+    '<div class="card home-card"><div><h2>Save your included Dela AI actions</h2><p>Keep working in Lawfecta with your own OpenAI or Claude API key. Your provider bills you for those requests, so they don’t use the Dela AI actions included in your plan.</p><small>Lawfecta AI is ready to use with your plan.</small></div>' +
+    '<div class="actions"><button class="btn primary" data-go="provider" data-ai="setup">Set up my API key</button><button class="btn quiet">Not now</button></div></div>' +
+    note("new", '"Set up my API key" opens Settings, AI Provider with the form already open. It changes nothing by itself: Lawfecta AI stays active until a key passes its test.') +
+    note("revised", '"Not now" closes the card for good. Today it comes back on the next visit. Setup stays in Settings, AI Provider.') +
+    note("new", 'Not shown to members on a plan with unlimited Dela AI actions (the benefit would not be true for them). As today, also not shown to members who have a key, members covered by a firm key, or while own keys are switched off.') +
+    note("kept", 'Place: above "Ask Dela AI" on a computer, under Home\'s own cards on a phone.') +
+    card("Ask Dela AI", '<p class="muted">Plan a task or build a playbook.</p>');
+}
+
+function general() {
+  var k = function (t, s) { return note("kept", s || "Same card, same words, same place in the order.") + card(t, '<p class="muted">As today.</p>'); };
+  return tabs("general") +
+    k("Account and security") + k("Appearance") + k("Suggestions and alerts") +
+    ghost('Heading "AI and messages"', "No longer needed: AI has its own tab.") +
+    k("Messages", 'Same card. It used to sit between the AI cards; now it follows "Suggestions and alerts".') +
+    k("Emails") +
+    k("What Dela AI knows about you", 'Same card. It is about you, so it stays on General. "DELA" in its words becomes "Dela AI".') +
+    k("What Dela AI has learned about you", 'Same card, stays on General. "DELA" in its words becomes "Dela AI".') +
+    note("kept", "Stays folded closed at the bottom, for members who have webhooks.") +
+    '<details class="card"><summary>Advanced: webhooks</summary><p class="muted">As today.</p></details>';
+}
+
+function subscription() {
+  return tabs("subscription") + note("kept", "Nothing changes on this tab.") + card("Your plan", '<p class="muted">As today.</p>');
+}
+
+var PROV = { openai: { name: "OpenAI", full: "OpenAI (ChatGPT)", bill: ["Sign in to the OpenAI API platform and set up API billing.", "Open OpenAI billing", "https://platform.openai.com/settings/organization/billing/overview"], key: ["Create and copy a secret API key.", "OpenAI API keys", "https://platform.openai.com/api-keys"] },
+  anthropic: { name: "Claude", full: "Anthropic (Claude)", bill: ["Sign in to Claude Console and set up API billing.", "Claude API billing help", "https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage"], key: ["Create and copy a Developer API key.", "Claude Console API keys", "https://platform.claude.com/keys/api-keys"] } };
+
+function keyForm(err) {
+  var p = PROV[S.setupProv];
+  return '<fieldset><legend>Choose a provider</legend>' +
+    '<label class="option"><input type="radio" name="prov" value="openai"' + (S.setupProv === "openai" ? " checked" : "") + '> OpenAI (ChatGPT)</label>' +
+    '<label class="option"><input type="radio" name="prov" value="anthropic"' + (S.setupProv === "anthropic" ? " checked" : "") + '> Anthropic (Claude)</label></fieldset>' +
+    '<label class="field">API key</label><input class="in" type="password" value="samplesample" readonly>' +
+    '<small style="margin-top:6px">An API key lets Dela AI send eligible requests to the provider you choose. Paste it here only. Never send it to anyone by email or chat, the Lawfecta Team included.</small>' +
+    (err ? '<p class="notice bad" role="alert"><b>' + p.name + ' couldn’t verify this key.</b> Check the key and selected provider, then try again. Nothing was saved, and what you had before is still active.</p>' : '') +
+    '<details' + (err ? "" : " open") + '><summary>How do I get a key?</summary><ol><li>' + p.bill[0] + ' <a href="' + p.bill[2] + '" target="_blank" rel="noopener noreferrer">' + p.bill[1] + ' (new tab)</a></li><li>' + p.key[0] + ' <a href="' + p.key[2] + '" target="_blank" rel="noopener noreferrer">' + p.key[1] + ' (new tab)</a></li><li>Return here, paste your key, and select <b>Test and activate</b>.</li></ol></details>' +
+    '<label class="field">Use this key for</label><select class="in" style="width:auto"><option>All AI tasks</option><option>Chat and documents only</option></select>' +
+    '<small style="margin-top:6px">With "Chat and documents only", every other AI task runs on Lawfecta AI and uses your included Dela AI actions.</small>' +
+    '<small style="margin-top:10px">Dela AI tests the key, then stores it encrypted. Only the last 4 characters are shown, and the Lawfecta Team cannot see it.</small>' +
+    '<div class="actions"><button class="btn primary" data-ai="own">Test and activate</button><button class="btn quiet" data-ai="lawfecta">Cancel</button></div>' +
+    '<small>While the test runs, the button is off and this line reads "Testing API key…".</small>';
+}
+
+function provider() {
+  var s = S.ai, own = s === "own" || s === "attention", html = tabs("provider");
+  html += states("Try each state of this tab:", "ai", [["lawfecta", "1. Lawfecta AI active"], ["setup", "2. Setup open"], ["rejected", "3. Key rejected"], ["own", "4. Own key active"], ["attention", "5. Key needs attention"], ["saved", "6. Key saved, not in use"]]);
+  html += '<h1 style="font-size:1.6rem">AI Provider</h1><p class="muted">Choose what powers Dela AI when you work in Lawfecta.</p>';
+  // Lawfecta AI card
+  html += note("revised", 'Replaces the card "Which AI DELA uses" and its two round buttons. The provider in use carries the label "Active". The count of actions left and the reset day are the live numbers already shown today. "Lawfecta\'s AI" becomes "Lawfecta AI" everywhere in the app.');
+  var law = '<div class="row"><h2>Lawfecta AI</h2><span class="status' + (own ? '">Not in use' : ' ok">Active') + '</span></div>' +
+    '<p><b>38 of 50 Dela AI actions left this month</b></p><small>Resets on the 1st of each month (Pacific time).</small>';
+  if (s === "saved") law += '<p class="notice ok"><b>Lawfecta AI is active.</b> Future requests use the Dela AI actions included in your plan.</p>';
+  if (own) law += '<p class="muted">' + (s === "own" ? "Requests run by OpenAI leave these actions available." : "Nothing runs on Lawfecta AI unless you choose it.") + '</p><div class="actions"><button class="btn" data-ai="saved">Use Lawfecta AI</button></div>';
+  html += card("", law);
+  if (own) html += note("new", '"Use Lawfecta AI" is a button the member presses, with the count of actions left right above it. Dela AI never moves to Lawfecta AI by itself (unchanged rule). The key stays saved.');
+  // Own key card
+  if (s === "lawfecta") {
+    html += note("revised", 'Replaces three things: the round button "Use my own key", the line "To add your own OpenAI or Claude key, choose Use my own key above", and the empty "Your own key" card. One card, one button.');
+    html += card("Use your own API key", '<p>Use OpenAI or Claude for eligible Dela AI tasks and save your included Dela AI actions.</p><small>API billing is separate from your ChatGPT or Claude subscription.</small><div class="actions"><button class="btn primary" data-ai="setup">Set up my API key</button></div>');
+  } else if (s === "setup" || s === "rejected") {
+    html += note("revised", 'The form. Today the provider is picked twice (buttons on the steps card and a drop-down in the form); now once, and it switches the steps and the test together. "Save and test" becomes "Test and activate". "Your key" becomes "API key".');
+    html += card("Use your own API key", '<p>Use OpenAI or Claude for eligible Dela AI tasks and save your included Dela AI actions.</p><small>API billing is separate from your ChatGPT or Claude subscription.</small>' + keyForm(s === "rejected"));
+    html += note("revised", '"How do I get a key?" replaces the separate card "Get your OpenAI (ChatGPT) key" with its five steps. Three steps, for the chosen provider only. It starts open when the form is opened from Home, closed after an error.');
+    html += ghost('"It takes about 5 minutes", "ordinary use costs cents a day", "buy the smallest credit"', "No price or time promises: the provider sets both.");
+    if (s === "rejected") html += note("kept", 'Other messages in the same place, as today: a key from the other provider ("That looks like a Claude key. Choose Anthropic (Claude) above."), a billing problem ("OpenAI declined the test because of a billing issue. Check API billing or available credits, then try again." with the billing link), and the provider not answering ("We couldn’t test your key right now. Try again.").');
+  } else if (own) {
+    html += note("revised", 'The "Your own key" card with the provider as its heading and the "Active" label. "Replace" becomes "Replace API key", "Remove" becomes "Remove key", "Test it" becomes "Test key".');
+    var body = '<div class="row"><h2>OpenAI (ChatGPT)</h2><span class="status ' + (s === "own" ? 'ok">Active' : 'bad">Needs attention') + '</span></div>';
+    body += s === "own" ? '<p><b>OpenAI is active.</b> Requests run by OpenAI leave your included Dela AI actions available.</p>' : '<p class="notice bad" role="alert"><b>OpenAI needs attention.</b> This key has not worked since Dec 18, 2026: your account with the provider is out of credit or has no billing set up.</p>';
+    body += '<div class="kv"><div>Key<b>ending 4f2a</b></div><div>Used for<b>All AI tasks</b></div><div>Status<b>' + (s === "own" ? "Working" : "Not working") + '</b></div></div>';
+    body += '<div class="actions">' + (s === "attention" ? '<a class="btn" href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">Open OpenAI billing (new tab)</a>' : '') + '<button class="btn">Test key</button><button class="btn" data-ai="setup">Replace API key</button><button class="btn danger" data-ai="lawfecta">Remove key</button></div>';
+    html += card("", body);
+    if (s === "attention") html += note("new", "The billing link shows only when the provider gave billing as the cause.");
+  } else if (s === "saved") {
+    html += note("new", "A state the attached design did not have. Switching back to Lawfecta AI keeps the key saved (it already works this way). The member can use it again in one click or remove it.");
+    html += card("", '<div class="row"><h2>OpenAI (ChatGPT)</h2><span class="status">Saved, not in use</span></div><div class="kv"><div>Key<b>ending 4f2a</b></div><div>Used for<b>All AI tasks</b></div></div><div class="actions"><button class="btn primary" data-ai="own">Use this key again</button><button class="btn" data-ai="setup">Replace API key</button><button class="btn danger" data-ai="lawfecta">Remove key</button></div>');
+  }
+  html += note("moved", "From the old Settings page. Shown only to a Business owner, or to a member whose owner added a key. The attached design left it out.") +
+    card("Firm key", '<p class="muted">Everyone in your firm can use this key. A person’s own key is used first.</p><div class="actions"><button class="btn">Set up a firm key</button></div>');
+  html += note("moved", "From the old Settings page. Same numbers.") +
+    card("This month", '<div class="kv"><div>AI tasks on your key<b>0</b></div><div>Text read and written on your key<b>0 tokens</b></div><div>AI tasks on Lawfecta AI<b>12</b></div><div>Included Dela AI actions used<b>12</b></div></div><small style="margin-top:10px">Your provider’s billing page shows the exact cost of what ran on your key.</small>');
+  html += note("moved", "From the old Settings page. It belongs here because of its second sentence.") +
+    card("Talking to the AI", '<p>Press Talk in any AI chat, say what you need, and press Stop. Your words appear in the box so you can fix them before you press Send.</p><small>Claude keys cannot turn speech into text, so members on a Claude key use Lawfecta AI for Talk, which uses included Dela AI actions.</small>');
+  html += note("new", "A link to the other tab, so a member in the wrong place gets to the right one.") + '<p class="link-line"><a href="#" data-go="apps">Want to work from ChatGPT or Claude? Go to Connected Apps.</a></p>';
+  return html;
+}
+
+var GUIDE = { ChatGPT: { steps: ["On ChatGPT web, open <b>Plugins</b> and choose <b>Add custom MCP server</b>. In the older layout, look for <b>Apps</b>, then <b>Create</b>.", "Name it <b>Lawfecta Dela AI</b>, paste the connector address, and follow the sign-in prompts. If asked how to sign in, choose OAuth.", "Lawfecta opens: sign in if asked, read what it can do, and click <b>Approve</b>."], help: "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt", open: "https://chatgpt.com", avail: "Custom setup requires a supported ChatGPT workspace." },
+  Claude: { steps: ["In Claude, open <b>Customize</b>, then <b>Connectors</b>. Choose <b>Add</b>, then <b>Custom</b>, then <b>Web</b>.", "Name it <b>Lawfecta Dela AI</b>, paste the connector address, and continue through the sign-in settings.", "Lawfecta opens: sign in if asked, read what it can do, and click <b>Approve</b>."], help: "https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities", open: "https://claude.ai", avail: "" } };
+
+function apps() {
+  var att = S.side === "attorney", html = tabs("apps");
+  html += states("Try each state of this tab:", "app", [["none", "1. Nothing connected"], ["ChatGPT", "2. Setting up ChatGPT"], ["Claude", "3. Setting up Claude"], ["connected", "4. Claude connected"]]);
+  html += '<h1 style="font-size:1.6rem">Connected Apps</h1>';
+  html += note("revised", 'Replaces the single card "Use DELA in ChatGPT and Claude" at the bottom of Settings. The first sentence is different for attorneys and freelancers (switch "Workspace" at the top to see both); the attached design only had the attorney one.');
+  html += '<p>' + (att ? "Connect Dela AI to ChatGPT or Claude to read your Dela AI documents, save drafts, and suggest edits from a conversation. You review and accept suggested edits in Lawfecta." : "Connect Dela AI to ChatGPT or Claude to read your gigs, jobs and messages and save proposal and reply drafts from a conversation. You check and send them in Lawfecta.") + '</p>';
+  html += '<small>You sign in with Lawfecta to approve access. A connected app cannot pay, hire, sign, send messages, delete anything or see your passwords or API keys.</small>';
+  html += '<p class="notice" role="note">Never enter sensitive data in Dela AI, and that includes what you type in ChatGPT or Claude for Dela AI. Keep it in your own storage.</p>';
+  html += note("kept", "The two lines above (what an app cannot do, and the sensitive data notice) are on the page today and stay.");
+  html += note("new", 'One card for each app, with its status and one button. "Connected" shows only after Lawfecta has recorded the approval.');
+  var con = S.app === "connected";
+  html += '<div class="grid" style="margin-top:16px">' +
+    '<div class="card"><div class="row"><h2>ChatGPT</h2><span class="status">Not connected</span></div><div class="actions"><button class="btn" data-app="ChatGPT">Set up ChatGPT</button></div></div>' +
+    '<div class="card"><div class="row"><h2>Claude</h2><span class="status' + (con ? ' ok">Connected' : '">Not connected') + '</span></div>' + (con ? '<small style="margin-top:8px">' + (att ? "Attorney" : "Freelancer") + ' workspace. Connected Dec 3, 2026. Last used Dec 20, 2026.</small><div class="actions"><a class="btn" href="https://claude.ai" target="_blank" rel="noopener noreferrer">Open Claude (new tab)</a><button class="btn danger" data-app="none">Disconnect</button></div>' : '<div class="actions"><button class="btn" data-app="Claude">Set up Claude</button></div>') + '</div></div>';
+  if (con) {
+    html += note("kept", '"Disconnect" asks first ("Disconnect Claude? It stops working with Dela AI right away. You can connect it again later.") and works at once, as today.');
+    html += note("new", "A first thing to try, shown once the app is connected. It only reads.") + card("Try it", '<p>In Claude, select <b>Lawfecta Dela AI</b> and ask: “What can you see in my Dela AI workspace?”</p>');
+    html += note("kept", 'An app connected under another name (for example an older "Lawfecta DELA" connection) is listed here with its own "Disconnect". Shown only when there is one.') + card("Other connected apps", '<p class="muted">None.</p>');
+  }
+  if (S.app === "ChatGPT" || S.app === "Claude") {
+    var g = GUIDE[S.app];
+    html += note("revised", "One panel for the chosen app. Today both sets of steps are open at once under the address. The address stays visible beside the copy button, as today, so it can also be selected by hand.");
+    html += '<div class="card"><div class="row"><h2>Set up ' + S.app + '</h2><button class="btn quiet" data-app="none">Close setup</button></div>' +
+      (g.avail ? '<small style="margin-top:6px">' + g.avail + '</small>' : '') +
+      '<div class="addr"><button class="btn primary" id="copy">Copy connector address</button><input class="in" readonly value="(your connector address shows here)" aria-label="Dela AI connector address"><small role="status" id="copied"></small></div>' +
+      '<ol>' + g.steps.map(function (t) { return '<li>' + t + '</li>'; }).join("") + '</ol>' +
+      '<p class="muted">Missing the setup option? Check your app’s plan and workspace permissions, or ask your workspace admin.</p>' +
+      '<div class="actions"><a class="btn" href="' + g.open + '" target="_blank" rel="noopener noreferrer">Open ' + S.app + ' (new tab)</a><button class="btn" data-app="connected">Check connection</button><a href="' + g.help + '" target="_blank" rel="noopener noreferrer">' + S.app + ' setup guide (new tab)</a></div></div>';
+    html += note("revised", 'Steps rewritten to the menus in the attached file. The connector is named "Lawfecta Dela AI" (today "Lawfecta DELA"). Apps already connected keep working.');
+    html += note("new", '"Check connection" reloads the status. The status also reloads when the member comes back to this tab from the other app. (The attached design had "Continue setup" after a cancelled approval; Lawfecta is not told when someone gives up in the other app, so that cannot be shown truthfully.)');
+    html += ghost('"If you do not see a Create button, turn on Developer mode under Advanced settings"', "Replaced by the one line about plan and workspace permissions and the link to the app's own guide.");
+  }
+  html += note("new", "A link to the other tab.") + '<p class="link-line"><a href="#" data-go="provider">Want to use your own API key inside Lawfecta? Go to AI Provider.</a></p>';
+  return html;
+}
+
+function map() {
+  var rows = [
+    ['Tab row "Settings · Subscription"', '"General · Subscription · AI Provider · Connected Apps"', "revised"],
+    ["Account and security", "General", "kept"], ["Appearance", "General", "kept"], ["Suggestions and alerts", "General", "kept"],
+    ['Heading "AI and messages"', "Gone", "removed"],
+    ['"Which AI DELA uses" (two round buttons)', 'AI Provider: "Lawfecta AI" card with "Active", and the buttons "Use Lawfecta AI" and "Use this key again"', "revised"],
+    ['Line "To add your own key, choose Use my own key above" and the button "Show me the steps to get a key"', 'Gone. "Set up my API key" opens the form.', "removed"],
+    ['"Get your OpenAI (ChatGPT) key" (own card, five steps, own provider buttons)', 'AI Provider: "How do I get a key?" inside the form, three steps', "revised"],
+    ['"Your own key"', 'AI Provider: part of "Use your own API key"', "revised"],
+    ["Firm key", "AI Provider", "moved"], ["This month", "AI Provider", "moved"], ["Talking to the AI", "AI Provider", "moved"],
+    ["What DELA knows about you", "General", "kept"], ["What DELA has learned about you", "General", "kept"], ["Messages", "General", "kept"], ["Emails", "General", "kept"],
+    ['"Use DELA in ChatGPT and Claude" (one long card)', "Connected Apps: two app cards, one setup panel, the connected list", "revised"],
+    ["Advanced: webhooks", "General, at the bottom", "kept"],
+    ['Home: "Do you already use ChatGPT or Claude?" (four buttons)', 'Home: "Save your included Dela AI actions" (two buttons)', "revised"],
+    ['Ask Dela AI: button "Add my own key" when actions run out', "Opens AI Provider with the form open", "revised"],
+    ['Approval page: "Open Settings, find the card Use DELA in ChatGPT and Claude and click Disconnect"', '"Open Settings, Connected Apps, and click Disconnect"', "revised"],
+    ['"Lawfecta\'s AI" (13 places, including "Answered with Lawfecta\'s AI" under an answer)', '"Lawfecta AI"', "revised"],
+    ["Links to www.lawfecta.co/dela?tab=ai", "Still open Settings, on General", "kept"],
+    ["A switch for the new layout", 'settings_tabs: off, then the Lawfecta Team, then everyone. Off shows today\'s page.', "new"]];
+  var lab = { "new": "New", revised: "Revised", moved: "Moved", kept: "Kept", removed: "Removed" };
+  return '<h1>What moves where</h1><p class="muted">Today Settings is one page with up to 14 cards. Nothing about a member\'s provider, key, scope, usage or connections changes; only where it is shown and how it is worded.</p><table><tr><th>Today</th><th>After</th><th>Change</th></tr>' +
+    rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td><span class="chip ' + r[2] + '">' + lab[r[2]] + '</span></td></tr>'; }).join("") + '</table>';
+}
+
+var VIEW = { home: home, general: general, subscription: subscription, provider: provider, apps: apps, map: map };
+function draw() {
+  $("screens").innerHTML = SCREENS.map(function (s) { return '<button data-go="' + s[0] + '" aria-pressed="' + (S.screen === s[0]) + '">' + s[1] + '</button>'; }).join("");
+  $("where").textContent = WHERE[S.screen];
+  $("main").innerHTML = VIEW[S.screen]();
+}
+document.addEventListener("click", function (e) {
+  var t = e.target.closest("[data-go],[data-set],[data-ai],[data-app],#copy");
+  if (!t) return;
+  if (t.id === "copy") { $("copied").textContent = "Address copied"; return; }
+  if (t.tagName === "A" && !t.dataset.go) return;
+  e.preventDefault();
+  if (t.dataset.set) S[t.dataset.set] = t.dataset.val;
+  if (t.dataset.ai) S.ai = t.dataset.ai;
+  if (t.dataset.app) S.app = t.dataset.app;
+  if (t.dataset.go) { S.screen = t.dataset.go; window.scrollTo(0, 0); }
+  draw();
+});
+document.addEventListener("change", function (e) {
+  if (e.target.name === "prov") { S.setupProv = e.target.value; draw(); }
+  if (e.target.id === "side") { S.side = e.target.value; draw(); }
+  if (e.target.id === "notes") document.body.classList.toggle("nonotes", !e.target.checked);
+});
+draw();
+</script>
+</body>
+</html>
