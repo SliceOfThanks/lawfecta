@@ -230,7 +230,7 @@ Deno.test("a writing that fails after the page was told to wait: a failed job an
   const l = await jobs(att);
   assertEquals([l.jobs.length, l.jobs[0].status, l.jobs[0].reason, l.jobs[0].result, l.jobs[0].playbook_id, await docsOf(org, "fail1")], [1, "failed", "ai_failed", null, null, 0], JSON.stringify(l));
   const n = (await notes(att, "in_app")).slice(was);
-  assertEquals(n.map((x: { title: string; body: string; link: string }) => [x.title, x.body, x.link]), [["Your SOP could not be written", "Nothing was saved. Open the chat and click the Generate button again.", "/dela?tab=ask"]]);
+  assertEquals(n.map((x: { title: string; body: string; link: string }) => [x.title, x.body, x.link]), [["Your SOP could not be written", "Nothing was saved. Open the chat and click the Generate button again.", "/dela?tab=delegate"]]);
   // Generate again with the same request: the failed job starts again and this time is written
   draftAnswer = sopDraft("Conflict check");
   const release2 = holdAi();

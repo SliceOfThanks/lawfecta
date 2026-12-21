@@ -87,7 +87,7 @@ begin
 
   -- ---------- 7. Failed in the background ----------
   r := dela_draft_job_finish(j3, 2, false, 'ai_failed', jsonb_build_object('ok', false, 'reason', 'ai_failed'), false);
-  perform t_ok(r->>'status' = 'failed' and (select count(*) from notifications where person_id = att and title = 'Your SOP could not be written' and link = '/dela?tab=ask'
+  perform t_ok(r->>'status' = 'failed' and (select count(*) from notifications where person_id = att and title = 'Your SOP could not be written' and link = '/dela?tab=delegate'
     and body = 'Nothing was saved. Open the chat and click the Generate button again.') = 1, 'a failed writing is told, with a link to the chat');
   r := dela_draft_jobs_list(att, 'attorney');
   perform t_ok(exists (select 1 from jsonb_array_elements(r->'jobs') x where (x->>'id')::uuid = j3 and x->>'status' = 'failed' and x->>'reason' = 'ai_failed' and x->'result' = 'null'::jsonb),

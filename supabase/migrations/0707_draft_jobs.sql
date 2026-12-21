@@ -104,7 +104,7 @@ begin
         v_n := dela_notify(jsonb_build_object('person_id', j.person_id, 'side', j.side, 'kind', 'playbook', 'email', v_away,
           'title', 'Your ' || v_word || ' could not be written',
           'body', 'Nothing was saved. Open the chat and click the Generate button again.',
-          'link', '/dela?tab=ask', 'dedupe_key', 'draftjob:' || j.id::text || ':' || j.attempt));
+          'link', case when j.side = 'attorney' then '/dela?tab=delegate' else '/dela?tab=ask' end, 'dedupe_key', 'draftjob:' || j.id::text || ':' || j.attempt));
       end if;
       v_mail := nullif(v_n->>'email_id', '')::uuid;
     exception when others then
