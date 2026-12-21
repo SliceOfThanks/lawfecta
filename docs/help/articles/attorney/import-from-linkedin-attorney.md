@@ -67,7 +67,7 @@ Your profile sections are filled with text you have read, and the page says "Pro
 - Nothing is saved until you click the Save button on your profile. If you close the panel, or leave the page before you save, your profile stays as it was.
 - Dela AI never replaces text you wrote unless you tick that section.
 - Free imports for each workspace: {num:profile.import_free}. After that, each import uses {num:ai.credits.profile_import} Dela AI actions (see [Dela AI actions and your usage](help:dela-actions-and-usage)). The line next to **Read my profile** says whether this import is free. An import is counted only when Dela AI gives you a draft.
-- You can import up to {num:profile.import_per_day} times a day.
+- You can import up to {num:profile.import_per_day} times in 24 hours.
 - The file must be a PDF of up to {num:profile.import_max_mb} MB and {num:profile.import_max_pages} pages, with no password on it.
 - Upload your own profile. When the name in the file differs from the name on your Dela AI profile, the panel shows both names. Tick **This is my own LinkedIn profile** and click **Read my profile** again to go on.
 - Your profile is public. Leave out client names and case details. Dela AI is told to leave them out, and you should still check each section.
@@ -85,7 +85,7 @@ Your profile sections are filled with text you have read, and the page says "Pro
 - **"Tick "This is my own LinkedIn profile" to go on":** you clicked **Read my profile** without the tick.
 - **"This may include client information."** Other members and website visitors read your profile. Take the client information out of your LinkedIn profile or your text and try again. If there is none, click **It has no client information**.
 - **"This looks like sensitive data"**: the import stops. Sensitive data never goes in Dela AI. Take it out of your LinkedIn profile or your text and try again.
-- **"You have reached today's limit"**: you can import again tomorrow. Until then, **✦ Write with Dela AI** next to a box still works.
+- **"You have reached the limit of {num:profile.import_per_day} imports in 24 hours."** The limit counts your imports in the last 24 hours. You can import again when the oldest of them is more than 24 hours old. Until then, **✦ Write with Dela AI** next to a box still works.
 - **"You have used this month's included Dela AI actions. Add your own AI key in AI settings, or upgrade your plan."** This shows after you click **Read my profile**, with "Nothing was changed." The links "AI settings" and "upgrade your plan" open those pages. A free import does not use any actions.
 - **"Dela AI could not read it this time. Nothing was changed. Try again."** The AI did not answer or its answer could not be used. Nothing was counted. Click **Read my profile** again.
 - **"Dela AI found nothing new to add to your profile. Your profile was not changed."** Everything in the file is already on your profile. Click "Close".

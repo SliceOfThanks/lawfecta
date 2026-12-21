@@ -3,6 +3,9 @@
 // place, in both layouts. The panel's three steps, every refusal in plain words, "Use this file anyway", the name tick,
 // the review ticks, "Add to my profile" (only ticked sections, nothing saved until the save button), Cancel, a double
 // click, the attorney review (never a license, bar number or state), "Get started" screen 1, and the keyboard.
+// AI review 129: a member who may not import (on hold, or settings.import.on false) has neither button; the limit is
+// worded as "in 24 hours"; on "Get started" a member who moves on while Dela AI reads finds screen 2 unchanged, and a
+// member whose profile already has text is told that importing replaces it.
 // The answers of /profile/import and /profile/import-text are played by this file (the reading of a PDF and the AI are
 // tested in the API tests); everything else is the real api on the local test database.
 // Needs tools/dbtest.sh, then tests/pw/server.ts on port 8787.   node tests/pw/linkedin-import-test.js
@@ -18,7 +21,7 @@ let passed = 0;
 function ok(cond, msg) { if (!cond) throw new Error("FAILED: " + msg); passed++; console.log("ok", msg); }
 async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) }); return (await r.json()).rows; }
 
-const FL = 2631, ATT = 2632, NEW = 2633;
+const FL = 2631, ATT = 2632, NEW = 2633, HELD = 2634;
 const PDF = { name: "Profile.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% a stand-in for LinkedIn's PDF\n") };
 const FL_DRAFT = {
   headline: "Freelance litigation paralegal for small plaintiff firms, 9 years",
@@ -42,8 +45,11 @@ const ATT_DRAFT = {
 const good = (draft) => ({ ok: true, source: "pdf", linkedin: true, draft, questions: ["Which states' courts have you filed in?", "Do you take rush work?"], free_left: 0, cost: 2 });
 
 // What the stand-in import answers next for each member (a list, used in order; the last one repeats), and what was sent
-const answers = {}, sent = [];
-async function open(browser, uid, more) {
+// slow: how long the stand-in takes to answer for a member (default 500 ms)
+// got: the last real answer of GET /profile for each member
+const answers = {}, sent = [], slow = {}, got = {};
+// noImport: GET /profile is the real answer with settings.import.on turned to false (a member who may not import)
+async function open(browser, uid, more, noImport) {
   const ctx = await browser.newContext({ viewport: { width: 1240, height: 900 } });
   await ctx.addInitScript(() => { try { localStorage.setItem("dela_pf_all", "1"); } catch (e) { /* no storage */ } });
   const page = await ctx.newPage();
@@ -61,8 +67,19 @@ async function open(browser, uid, more) {
     const list = answers[uid] || [];
     const next = list.length > 1 ? list.shift() : list[0];
     // Slow enough for the waiting screen and for a second click to land while it runs
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, slow[uid] || 500));
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(next || { ok: false, reason: "ai_failed" }) });
+  });
+  page.on("response", async (res) => {
+    if (res.request().method() !== "GET" || !new URL(res.url()).pathname.endsWith("/api/profile")) return;
+    const j = await res.json().catch(() => null);
+    if (j && j.settings) got[uid] = j;
+  });
+  if (noImport) await page.route((u) => u.pathname.endsWith("/api/profile"), async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const res = await route.fetch(), j = await res.json();
+    if (j && j.settings && j.settings.import) j.settings.import.on = false;
+    route.fulfill({ response: res, json: j });
   });
   await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=` + (more || "&tab=profile"));
   await text(page);
@@ -117,11 +134,12 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
     ok(before.linkedin_import === "off", "the switch linkedin_import starts off");
     await sql(`update feature_switches set state = 'everyone' where key in ('profiles', 'freelancer_verification', 'ai_generation');
       update feature_switches set state = 'off' where key in ('linkedin_import', 'profile_menu', 'profile_header', 'profile_tabs', 'skills_layout', 'new_layout', 'guided_onboarding');
-      insert into people (bd_member_id, display_name, email) values (${FL}, 'Jordan Avery', 'jordan141@login.invalid'), (${ATT}, 'Morgan Reyes', 'morgan141@login.invalid'), (${NEW}, 'Nia Newcomer', 'nia141@login.invalid') on conflict do nothing;
+      insert into people (bd_member_id, display_name, email) values (${FL}, 'Jordan Avery', 'jordan141@login.invalid'), (${ATT}, 'Morgan Reyes', 'morgan141@login.invalid'), (${NEW}, 'Nia Newcomer', 'nia141@login.invalid'), (${HELD}, 'Harper Held', 'harper141@login.invalid') on conflict do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = ${HELD}), 'freelancer', 'fl_free', 'staff_grant');
       select dela_ensure_side((select id from people where bd_member_id = ${FL}), 'freelancer', 'fl_free', 'staff_grant');
       select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'attorney', 'att_free', 'staff_grant');
       select dela_ensure_side((select id from people where bd_member_id = ${NEW}), 'freelancer', 'fl_free', 'staff_grant');
-      insert into access_list (bd_member_id, channel) values (${FL}, 'access'), (${ATT}, 'access'), (${NEW}, 'access') on conflict do nothing;
+      insert into access_list (bd_member_id, channel) values (${FL}, 'access'), (${ATT}, 'access'), (${NEW}, 'access'), (${HELD}, 'access') on conflict do nothing;
       select dela_profile_save((select id from people where bd_member_id = ${FL}), '{"side":"freelancer","body":{"first_name":"Jordan","last_name":"Avery","summary":"Paralegal with litigation experience. Available part time.","linkedin":"https://www.linkedin.com/in/jordan-avery-141"},"missing":[],"version":0}'::jsonb);
       select dela_profile_save((select id from people where bd_member_id = ${ATT}), '{"side":"attorney","body":{"first_name":"Morgan","last_name":"Reyes"},"missing":[],"version":0}'::jsonb); select 1`);
 
@@ -167,7 +185,7 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
     ok(t.includes("A PDF up to " + set["profile.import_max_mb"] + " MB."), "step 2 names the size limit from settings: " + set["profile.import_max_mb"] + " MB");
     ok(t.includes("Dela AI reads the file and does not keep it. Your email, phone and links are left out. Do not upload a file with client names or case details."), "step 2 says the file is not kept and what to leave out");
     ok(await panel(p).locator("#imp-sensitive").count() === 1 && (await panel(p).locator("#imp-sensitive").innerText()).length > 40, "the sensitive data notice is shown where the file is chosen");
-    ok(t.includes("This import is free. After that each import uses " + set["ai.credits.profile_import"] + " Dela AI actions.") && t.includes("You can import up to " + set["profile.import_per_day"] + " times a day."), "the cost line is built from settings (free now, then " + set["ai.credits.profile_import"] + " actions, " + set["profile.import_per_day"] + " a day)");
+    ok(t.includes("This import is free. After that each import uses " + set["ai.credits.profile_import"] + " Dela AI actions.") && t.includes("You can import up to " + set["profile.import_per_day"] + " times in 24 hours.") && !t.includes("a day"), "the cost line is built from settings (free now, then " + set["ai.credits.profile_import"] + " actions, " + set["profile.import_per_day"] + " times in 24 hours)");
     ok(await panel(p).getByRole("button", { name: "Choose the PDF", exact: true }).count() === 1 && await read(p).count() === 1, "step 2 has \"Choose the PDF\" and \"Read my profile\"");
     // Nothing chosen yet
     await read(p).click();
@@ -189,7 +207,11 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
       [{ ok: false, reason: "too_many_pages" }, "That PDF has too many pages. The most is " + set["profile.import_max_pages"] + " pages."],
       [{ ok: false, reason: "pdf_protected" }, "That PDF is locked with a password. Save it again without a password, then choose it."],
       [{ ok: false, reason: "no_text" }, "Dela AI found no words in that PDF. It may be a scan or a picture."],
-      [{ ok: false, reason: "import_daily_limit" }, "You have reached today's limit of " + set["profile.import_per_day"] + " imports. Try again tomorrow."],
+      [{ ok: false, reason: "import_daily_limit" }, "You have reached the limit of " + set["profile.import_per_day"] + " imports in 24 hours. Try again later."],
+      // A hold that starts while the panel is open: the words used everywhere for a member on hold
+      [{ ok: false, reason: "on_hold" }, "Some actions are paused on your account. Contact the Lawfecta Team."],
+      [{ ok: false, reason: "profiles_off" }, "Profiles open soon."],
+      [{ ok: false, reason: "no_side" }, "Choose your Dela AI workspace first."],
       [{ ok: false, reason: "no_credits_left" }, "You have used this month's included Dela AI actions."],
       [{ ok: false, reason: "ai_failed" }, "Dela AI could not read it this time. Nothing was changed. Try again."],
       [{ ok: false, reason: "import_off" }, "Import from LinkedIn is not open for your account right now."],
@@ -202,6 +224,7 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
       await panelSays(p, words);
       ok(sent.length === n + 1 && await panel(p).locator("#imp-msg[role=alert]").count() === 1, answer.reason + ": \"" + words + "\"");
     }
+    ok(!/tomorrow|today/i.test(await panelText(p)), "no refusal says \"today\" or \"tomorrow\": the limit counts the last 24 hours");
     answers[FL] = [{ ok: false, reason: "no_credits_left" }];
     await read(p).click();
     await panelSays(p, "upgrade your plan");
@@ -355,8 +378,94 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
     await p.keyboard.press("Escape");
     await s.ctx.close();
 
+    // ---------- 8b. A member who may not import has neither button (AI review 129) ----------
+    // On hold, for real: GET /profile says settings.import.on false
+    await sql(`insert into holds (scope_type, scope_id, rule, reason, severity) values ('person', (select id from people where bd_member_id = ${HELD})::text, 'test_hold', 'step 141 browser test', 'high'); select 1`);
+    s = await open(browser, HELD); p = s.page;
+    await dela(p).locator("[data-pf='headline']").waitFor({ timeout: 15000 });
+    ok(!!got[HELD] && !!got[HELD].settings && got[HELD].settings.import.on === false && got[HELD].settings.import.per_day > 0, "for a member on hold, GET /profile itself says settings.import.on is false");
+    ok(await dela(p).locator("#pf-import").count() === 0 && await dela(p).locator("#pf-fill").count() === 0, "a freelancer on hold: no \"Import from LinkedIn\" and no \"Fill from my Lawfecta listing\" on the Profile page");
+    t = await text(p);
+    ok(!t.includes("Import from LinkedIn") && !t.includes("Fill from") && !t.includes("Dela AI fills your profile from the PDF"), "and no words about either button are on the page");
+    await s.ctx.close();
+    // The layout with the Profile menu
+    await sql("update feature_switches set state = 'everyone' where key in ('profile_menu', 'profile_header', 'profile_tabs', 'skills_layout'); select 1");
+    s = await open(browser, HELD); p = s.page;
+    await dela(p).locator("#pf-sec-basics .pf-sec-h").waitFor({ timeout: 15000 });
+    ok(await dela(p).locator("#pf-import").count() === 0 && await dela(p).locator("#pf-fill").count() === 0 && await dela(p).locator("#pf-import-note, #pf-fill-note").count() === 0, "on hold, with the Profile menu: the \"Basics\" heading has neither button and no hint for one");
+    await s.ctx.close();
+    // The same when GET /profile says settings.import.on is false, on both sides and in both layouts
+    s = await open(browser, FL, null, true); p = s.page;
+    await dela(p).locator("#pf-sec-basics .pf-sec-h").waitFor({ timeout: 15000 });
+    ok(await dela(p).locator("#pf-import").count() === 0 && await dela(p).locator("#pf-fill").count() === 0, "settings.import.on false, freelancer, with the Profile menu: neither button");
+    await s.ctx.close();
+    s = await open(browser, ATT, null, true); p = s.page;
+    await attForm(p);
+    await dela(p).locator("#pf-sec-basics .pf-sec-h").waitFor({ timeout: 15000 });
+    ok(await dela(p).locator("#pf-import").count() === 0 && await dela(p).locator("#pf-fill").count() === 0, "settings.import.on false, attorney, with the Profile menu: neither button");
+    await s.ctx.close();
+    await sql("update feature_switches set state = 'off' where key in ('profile_menu', 'profile_header', 'profile_tabs', 'skills_layout'); select 1");
+    s = await open(browser, FL, null, true); p = s.page;
+    await dela(p).locator("[data-pf='headline']").waitFor({ timeout: 15000 });
+    ok(await dela(p).locator("#pf-import").count() === 0 && await dela(p).locator("#pf-fill").count() === 0 && !(await text(p)).includes("Import from LinkedIn"), "settings.import.on false, freelancer: neither button");
+    await s.ctx.close();
+    s = await open(browser, ATT, null, true); p = s.page;
+    await dela(p).getByRole("tab", { name: "Profile", exact: true }).click().catch(() => null);
+    await dela(p).locator("[data-pf='headline']").waitFor({ timeout: 15000 });
+    ok(await dela(p).locator("#pf-import").count() === 0 && await dela(p).locator("#pf-fill").count() === 0, "settings.import.on false, attorney: neither button");
+    await s.ctx.close();
+    // The same members still have the button when they may import
+    s = await open(browser, FL); p = s.page;
+    await waitFor(p, "Import from LinkedIn");
+    ok(await dela(p).locator("#pf-import").count() === 1, "and a freelancer who may import still has \"Import from LinkedIn\"");
+    await s.ctx.close();
+
     // ---------- 9. "Get started", screen 1 (freelancers) ----------
     await sql("update feature_switches set state = 'everyone' where key in ('guided_onboarding', 'new_layout'); select 1");
+    // A member who may not import: screen 1 is as it was before the import
+    s = await open(browser, NEW, "&tab=start", true); p = s.page;
+    t = await waitFor(p, "Tell Dela AI about your work");
+    ok(await dela(p).locator("#st-import").count() === 0 && !t.includes("Import from LinkedIn") && !t.includes("or write it here") && t.includes("Paste your LinkedIn About or your resume, or write a few lines."), "\"Get started\" for a member who may not import: no \"Import from LinkedIn\", and the old line about pasting");
+    await s.ctx.close();
+    // The member moves on while Dela AI reads: the answer changes nothing on the next screen
+    s = await open(browser, NEW, "&tab=start"); p = s.page;
+    await waitFor(p, "Tell Dela AI about your work");
+    answers[NEW] = [good(FL_DRAFT)]; slow[NEW] = 3000;
+    await toUpload(p, "#st-import");
+    ok(await panel(p).locator("#imp-replaces").count() === 0, "a member with an empty profile is not told that importing replaces text");
+    let nSent = sent.length;
+    await read(p).click();
+    await panelSays(p, "Dela AI is reading your profile. About 20 seconds.");
+    const skip = dela(p).locator("#st-skip-draft");
+    ok((await skip.innerText()).trim() === "Skip this and fill in each screen myself", "screen 1 has the link \"Skip this and fill in each screen myself\"");
+    // The panel covers the page, so the link is clicked from the page's own code, as a script or a slow device could
+    await skip.evaluate((el) => el.click());
+    await dela(p).locator("#st-headline").waitFor({ timeout: 15000 });
+    ok(await dela(p).locator("#st-headline").inputValue() === "", "the member is on screen 2 with an empty headline while Dela AI still reads");
+    await dela(p).locator("#st-headline").fill("My own headline");
+    await panel(p).waitFor({ state: "detached", timeout: 15000 });
+    await p.waitForTimeout(400);
+    ok(sent.length === nSent + 1 && await dela(p).locator("#st-headline").inputValue() === "My own headline" && !(await text(p)).includes(FL_DRAFT.summary), "the answer arrived after the member moved on: screen 2 is unchanged (the headline they typed is still there, nothing from the file)");
+    await s.ctx.close();
+    // The same when the member closes the panel while it reads and then skips
+    await sql("delete from start_progress where person_id = (select id from people where bd_member_id = " + NEW + "); select 1");
+    s = await open(browser, NEW, "&tab=start"); p = s.page;
+    await waitFor(p, "Tell Dela AI about your work");
+    await toUpload(p, "#st-import");
+    nSent = sent.length;
+    await read(p).click();
+    await panelSays(p, "Dela AI is reading your profile. About 20 seconds.");
+    await panel(p).locator("#imp-x").click();
+    await dela(p).getByRole("button", { name: "Skip this and fill in each screen myself", exact: true }).click();
+    await dela(p).locator("#st-headline").waitFor({ timeout: 15000 });
+    const was = await dela(p).locator("#st-headline").inputValue();
+    await p.waitForTimeout(3600);
+    const now = await dela(p).locator("#st-headline").inputValue();
+    ok(sent.length === nSent + 1 && await panel(p).count() === 0, "closing the panel while Dela AI reads, then skipping: the file went once and the panel stays closed");
+    ok(now === was && now !== FL_DRAFT.headline && !(await text(p)).includes(FL_DRAFT.summary), "and screen 2 is unchanged when the answer arrives (headline: \"" + now + "\")");
+    await s.ctx.close();
+    slow[NEW] = 0;
+    await sql("delete from start_progress where person_id = (select id from people where bd_member_id = " + NEW + "); select 1");
     s = await open(browser, NEW, "&tab=start"); p = s.page;
     t = await waitFor(p, "Tell Dela AI about your work");
     ok(t.includes("Import your LinkedIn profile, or write a few lines. Dela AI writes your profile from it.") && t.includes("or write it here"), "screen 1 says to import the LinkedIn profile or write a few lines");
@@ -370,6 +479,19 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
     await dela(p).locator("#st-headline").waitFor({ timeout: 15000 });
     ok(await panel(p).count() === 0 && await dela(p).locator("#st-headline").inputValue() === FL_DRAFT.headline, "the file drafts screen 2: the headline is \"" + FL_DRAFT.headline + "\"");
     await p.screenshot({ path: path.join(SHOTS, "linkedin-import-7-get-started.png") });
+    await s.ctx.close();
+    // A member whose profile already has a headline is told that importing replaces it
+    await sql(`delete from start_progress where person_id = (select id from people where bd_member_id = ${NEW});
+      select dela_profile_save((select id from people where bd_member_id = ${NEW}), jsonb_build_object('side', 'freelancer', 'missing', '[]'::jsonb,
+        'version', coalesce((select mp.version from member_profiles mp join people pe on pe.id = mp.person_id where pe.bd_member_id = ${NEW} and mp.side = 'freelancer'), 0),
+        'body', coalesce((select mp.body from member_profiles mp join people pe on pe.id = mp.person_id where pe.bd_member_id = ${NEW} and mp.side = 'freelancer'), '{}'::jsonb) || '{"first_name":"Nia","last_name":"Newcomer","headline":"Paralegal for family law firms"}'::jsonb)); select 1`);
+    ok((await body(NEW, "freelancer")).headline === "Paralegal for family law firms", "the new member now has a saved headline");
+    s = await open(browser, NEW, "&tab=start"); p = s.page;
+    await waitFor(p, "Tell Dela AI about your work");
+    await toUpload(p, "#st-import");
+    t = await panelText(p);
+    ok(t.includes("Your profile already has text. Importing replaces the headline, summary, experience, tools and services on the next screens.") && await panel(p).locator("#imp-replaces").count() === 1, "\"Get started\" with a headline already there: the upload step says importing replaces the text on the next screens");
+    await p.keyboard.press("Escape");
     await s.ctx.close();
     // Attorneys' "Get started" has no import button
     s = await open(browser, ATT, "&tab=start"); p = s.page;

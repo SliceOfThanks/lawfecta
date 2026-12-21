@@ -64,7 +64,7 @@ How it writes, freelancers: for an attorney deciding whom to hire. It leads with
 - Two clicks, or the page sends twice: the second request gets the first answer (same file and member), one use is counted.
 - The AI is down or the answer is unusable: "Dela AI could not read it this time. Nothing was changed. Try again." No use is counted.
 - Out of Dela AI actions: the panel says so before the upload and links to the plan page. The first import is free.
-- Many imports in a day: stopped at the day's limit, until tomorrow.
+- Many imports in a day: stopped at the limit, which counts the last 24 hours.
 - On a phone: LinkedIn offers "Save to PDF" on a computer. The panel has "Paste the text instead" for phones.
 - The member closes the panel or leaves the page: nothing was changed.
 - The switch is turned off while the panel is open: the upload is refused when it arrives (permission is checked at that moment).
@@ -95,7 +95,7 @@ Existing: the main AI and secondary (step 133), the sensitive data and client in
 6. Does it choose categories? Answer: it suggests a main category and specialties from the website's existing list, ticked like any other section. It never makes a category.
 7. Does it set prices? Answer: never. Services come with a title and "For whom"; the member adds prices.
 8. "Conversion-focused" against the rule "no hype": which wins? Answer: both hold. It sells with facts: the firm work first, then years, roles and tools. No superlatives and nothing that is not in the file.
-9. What does it cost the member? Answer: the first import is free, later ones 2 Dela AI actions, 5 a day at most. All three are settings.
+9. What does it cost the member? Answer: the first import is free, later ones 2 Dela AI actions, 5 in 24 hours at most. All three are settings.
 10. Is the PDF kept? Answer: no. Read, used, dropped.
 11. Does a name that differs stop the import? Answer: no. The member confirms it is their own profile. The LinkedIn check is the proof of identity, not this.
 12. Does the import pass or start the LinkedIn check? Answer: no. They stay separate so a file can never verify a person.

@@ -46,7 +46,7 @@ select t_ok((select count(*) from help_articles where slug in ('import-from-link
     and body like '%{num:profile.import_max_mb} MB%' and body like '%{num:profile.import_max_pages} pages%') = 2,
   'the free imports, the cost, the day limit and the file limits are read from settings in both guides');
 select t_ok((select count(*) from help_articles where slug in ('import-from-linkedin', 'import-from-linkedin-attorney')
-    and body ~ '[0-9]+ (MB|pages|Dela AI actions|times a day)') = 0,
+    and body ~ '[0-9]+ (MB|pages|Dela AI actions|times in 24 hours|imports in 24 hours)') = 0,
   'no limit or cost is typed in by hand');
 
 -- 3. Who sees them: the member's side, and only while the switch is on
@@ -80,7 +80,7 @@ begin
   foreach k in array keys loop
     perform t_ok(dela_setting_text(k, '') ~ '^[0-9]+$', 'the setting ' || k || ' exists and is a number (migration 0710)');
   end loop;
-  perform t_ok(r->'article'->>'body' like '%up to ' || dela_setting_text('profile.import_per_day', '') || ' times a day%'
+  perform t_ok(r->'article'->>'body' like '%up to ' || dela_setting_text('profile.import_per_day', '') || ' times in 24 hours%'
     and r->'article'->>'body' like '%a PDF of up to ' || dela_setting_text('profile.import_max_mb', '') || ' MB and ' || dela_setting_text('profile.import_max_pages', '') || ' pages%'
     and r->'article'->>'body' like '%each import uses ' || dela_setting_text('ai.credits.profile_import', '') || ' Dela AI actions%'
     and r->'article'->>'body' like '%Free imports for each workspace: ' || dela_setting_text('profile.import_free', '') || '.%',

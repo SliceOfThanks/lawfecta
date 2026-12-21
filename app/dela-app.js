@@ -6637,8 +6637,10 @@
     // Step 130c (Stacey's mock-up): with the menu, the button sits at the right of the Basics heading
     // Step 141 (Stacey 2026-12-21): with linkedin_import on, "Import from LinkedIn" takes this place on both sides and
     // "Fill from listing" is not shown. The form and the listing stay in step both ways (step 116), so nothing is lost.
-    var impOn = liImportOn();
-    var impBtn = !impOn ? null : pm ? h("button", { class: "ghost small pf-fill-m", id: "pf-import", type: "button", "aria-describedby": "pf-import-note", title: IMP_HINT }, icon("upload"), h("span", { text: "Import from LinkedIn" }))
+    // AI review 129: the button shows only when this member may import (settings.import.on: not on hold, a profile
+    // they can edit). With the switch on and no permission there is no button at all: the old one is gone for everyone.
+    var impOn = liImportOn(), impMay = liImportMay((r.settings || {}).import);
+    var impBtn = !impMay ? null : pm ? h("button", { class: "ghost small pf-fill-m", id: "pf-import", type: "button", "aria-describedby": "pf-import-note", title: IMP_HINT }, icon("upload"), h("span", { text: "Import from LinkedIn" }))
       : h("button", { class: "ghost small", id: "pf-import", type: "button" }, "Import from LinkedIn");
     if (impBtn) impBtn.addEventListener("click", function () {
       linkedinImport({ opener: impBtn, set: (r.settings || {}).import || {}, body: prof.body, linkedin: prof.body.linkedin, areas: r.practice_areas || [],
@@ -6650,8 +6652,9 @@
           D.toast(app, "Added " + n + (n === 1 ? " section" : " sections") + " from LinkedIn. Check " + (n === 1 ? "it" : "them") + ", then click \"" + save.textContent + "\".");
         } });
     });
-    var topBtn = impBtn || fill, topId = impOn ? "pf-import-note" : "pf-fill-note";
-    if (pm) {
+    var topBtn = impOn ? impBtn : fill, topId = impOn ? "pf-import-note" : "pf-fill-note";
+    if (!topBtn) { /* the switch is on and this member may not import: no button and no hint */ }
+    else if (pm) {
       var bHead = secs.basics.querySelector(".pf-sec-h");
       bHead.appendChild(h("span", { class: "grow" })); bHead.appendChild(topBtn);
       // Step 130e: the hint is the button's description (read by screen readers, shown on hover), not a line of its own
@@ -6983,6 +6986,9 @@
   // ticked, "Get started" drafts its next screens. Stacey 2026-12-21: with the switch on the button takes the place of
   // "Fill from listing" on both sides ("we are moving away from this", "Remove it for attorneys too").
   function liImportOn() { return !!(me && (me.switches || {}).linkedin_import); }
+  // set is settings.import from GET /profile: its "on" says whether this member may import (the switch, not on hold,
+  // a profile they can edit). The button is shown only then (AI review 129).
+  function liImportMay(set) { return liImportOn() && !!set && set.on === true; }
   var IMP_HINT = "Dela AI fills your profile from the PDF LinkedIn makes of your profile. You review everything first. Nothing is saved until you save.";
   function impActions(n) { return n + (n === 1 ? " Dela AI action" : " Dela AI actions"); }
   // A service from the file never has a price: the member adds it
@@ -6999,7 +7005,10 @@
     if (k === "tell_us_more") return "That is too short to write a profile from. Paste more of your LinkedIn profile: your About, experience, education and skills.";
     if (k === "not_linkedin") return "This does not look like LinkedIn's PDF.";
     if (k === "name_differs") return "The name in this " + (text ? "text" : "file") + " is \"" + String(r.file_person || "") + "\". The name on your profile is \"" + String(r.profile_person || "") + "\".";
-    if (k === "import_daily_limit") return "You have reached today's limit" + (day > 0 ? " of " + day + (day === 1 ? " import" : " imports") : "") + ". Try again tomorrow.";
+    // The limit counts the last 24 hours, not the calendar day (AI review 129), so the words never say "tomorrow"
+    if (k === "import_daily_limit") return "You have reached the limit of " + (day > 0 ? day + (day === 1 ? " import" : " imports") : "imports") + " in 24 hours. Try again later.";
+    // The button is hidden for these members; this is for a hold that starts while the panel is open
+    if (k === "on_hold" || k === "profiles_off" || k === "no_side") return D.errorText(k);
     if (k === "looks_like_client_info") return ciNote(r, "This may include client information.");
     // A member's own AI key that failed keeps its own words (which key, and that nothing ran on Lawfecta's AI)
     if (k === "ai_failed" && r.source && r.source !== "lawfecta") return failText(r);
@@ -7078,7 +7087,7 @@
       var free = Number(set.free_left), cost = Number(set.cost), day = Number(set.per_day), t = "";
       if (free > 0) t = "This import is free." + (cost > 0 ? " After that each import uses " + impActions(cost) + "." : "");
       else if (cost > 0) t = "This import uses " + impActions(cost) + ".";
-      if (day > 0) t += (t ? " " : "") + "You can import up to " + day + (day === 1 ? " time" : " times") + " a day.";
+      if (day > 0) t += (t ? " " : "") + "You can import up to " + day + (day === 1 ? " time" : " times") + " in 24 hours.";
       return t;
     }
     function pick(f) {
@@ -28406,7 +28415,7 @@
     });
     // Step 141: the freelancer's LinkedIn PDF drafts the next screens the way the notes do. There is no review step
     // in the panel here: screens 2 and 3 are the review, and every word on them can be changed.
-    var impOn = liImportOn();
+    var impOn = liImportMay(start.imp);
     var impBtn = impOn ? h("button", { class: "ghost st-import-btn", type: "button", id: "st-import" }, icon("upload"), h("span", { text: "Import from LinkedIn" })) : null;
     if (impBtn) impBtn.addEventListener("click", function () {
       if (start.busy) return;

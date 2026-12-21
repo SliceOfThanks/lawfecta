@@ -3,6 +3,9 @@
 // on both sides with a stand-in for the AI: every refusal, contact details never reach the AI or the draft, the name
 // rule, a file that is not LinkedIn's, pasted text, the free first import and the cost after it, the day's limit, the
 // same file twice, an AI failure, and the two sides kept apart.
+// AI review of step 141 (issue 129): two different files at the same moment (one free import), a refusal after the AI
+// ran (the Dela AI actions come back), a member on their own AI key, an upload that does not say its size, and a
+// member on hold.
 // The sample files are in tests/fixtures/linkedin (made by tools/make_linkedin_fixtures.mjs; the people are made up).
 // Run after tools/dbtest.sh:   deno test -A supabase/functions/api/linkedin_import_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
@@ -16,6 +19,7 @@ import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "L".repeat(40); // rules-ok: a made-up test key
+const MEMBER_KEY = "sk-proj-member" + "m".repeat(40); // rules-ok: a made-up test key
 const RUN = Date.now() % 1000000;
 const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const CAT = await numberBlock(); // and its own website category numbers
@@ -60,16 +64,27 @@ const ATT_ANSWER = {
   questions: ["How many outside freelancers do you work with at a time?"],
 };
 let aiMode: "ok" | "down" | "junk" | "empty" = "ok";
-const aiCalls: Array<{ system: string; user: string }> = [];
+// The member's own key is refused by the provider while this is true
+let ownKeyBad = false;
+// Runs while the AI is "reading" an import: what changes between the moment a file arrives and the moment it is counted
+let duringAi: (() => Promise<unknown>) | null = null;
+// A text that carries these words is one the AI fails on, whatever else is sent at the same moment
+const AI_FAILS_ON = "translated maritime salvage filings";
+const aiCalls: Array<{ system: string; user: string; key: string }> = [];
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const key = (new Headers(init.headers ?? (input instanceof Request ? input.headers : {})).get("authorization") ?? "").replace("Bearer ", "");
+  // The check a key gets when a member saves it
+  if (url.endsWith("/models")) return Response.json({ data: [{ id: "gpt-5.4-mini", created: 1760000000 }] });
   if (url.endsWith("/chat/completions")) {
     const body = JSON.parse(String(init.body));
     const system = String(body.messages[0].content), user = String(body.messages.at(-1).content);
     const reply = (out: unknown) => Response.json({ model: body.model, choices: [{ message: { content: typeof out === "string" ? out : JSON.stringify(out) } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
     if (!system.includes("own LinkedIn profile")) return reply(system.includes("write their profile") ? { headline: "A headline", summary: "A summary." } : {});
-    aiCalls.push({ system, user });
-    if (aiMode === "down") return new Response("upstream", { status: 503 });
+    aiCalls.push({ system, user, key });
+    if (duringAi) await duringAi();
+    if (key === MEMBER_KEY && ownKeyBad) return Response.json({ error: { code: "invalid_api_key" } }, { status: 401 });
+    if (aiMode === "down" || user.includes(AI_FAILS_ON)) return new Response("upstream", { status: 503 });
     if (aiMode === "junk") return reply("Sorry, I cannot help with that.");
     if (aiMode === "empty") return reply({ headline: "", summary: "", experience: "", questions: ["What do you do?"] });
     return reply(system.includes("an attorney's profile") ? ATT_ANSWER : FL_ANSWER);
@@ -86,7 +101,7 @@ const storage: Storage = {
   remove: (ps) => { ps.forEach((p) => objects.delete(p)); return Promise.resolve(); },
   put: (p, b) => { objects.set(p, b); return Promise.resolve(); },
 };
-const deps: Deps = { rpc, env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
+const deps: Deps = { rpc, env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com", AI_KEY_ENCRYPTION_SECRET: "test-encryption-secret-0123456789abcdefghijkl" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
 
 async function call(method: string, path: string, session: string, body?: unknown) {
   const res = await handle(new Request("http://localhost/functions/v1/api" + path, {
@@ -123,7 +138,13 @@ const imports = async (m: M, side?: string) => Number((await one("select count(*
 const actions = async (m: M, side: string) => Number((await one("select coalesce(sum(used), 0) u from quota_usage where person_id = $1 and side = $2 and feature_key = 'ai.runs'", [m.id, side])).u);
 const reserved = async (m: M) => Number((await one("select coalesce(sum(reserved), 0) r from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [m.id])).r);
 const setSetting = (key: string, value: number) => pool.query("update settings set value = $2::jsonb where key = $1", [key, String(value)]);
-const SWITCHES = "('profiles', 'ai_generation', 'linkedin_import', 'client_details_allowed', 'skills_layout', 'profile_contact_rule')";
+const SWITCHES = "('profiles', 'ai_generation', 'linkedin_import', 'client_details_allowed', 'skills_layout', 'profile_contact_rule', 'byok')";
+// What the database holds for a member's imports: finished ones, and places still held (none once a request has answered)
+const rows = async (m: M, side = "freelancer") => (await pool.query("select free, actions, name_ticked, done_at is not null as done, answer->>'source' as source from linkedin_imports where person_id = $1 and side = $2 order by done_at", [m.id, side])).rows as Array<{ free: boolean; actions: number; name_ticked: boolean; done: boolean; source: string }>;
+const freeLeft = async (token: string) => Number((await call("GET", "/profile", token)).body.settings.import.free_left);
+// A profile text of this member's own, different each time it is called with a different line
+const words = (line: string) => "Jordan Avery\nParalegal\n" + (line + " ").repeat(6);
+const extra: M[] = [];
 const text = async (b: Uint8Array) => { const r = await pdfLines(b, 300); if (!r.ok) throw new Error(r.reason); return r; };
 
 // ---------- The rules in plain code ----------
@@ -237,12 +258,14 @@ Deno.test("the AI's answer is cut down to the draft the page may show", () => {
 // ---------- The journey ----------
 
 let fl: M, att: M, duo: M, duoAtt: string, late: M, firm: M;
+let backupBefore: unknown = null;
 let switchesBefore: Array<{ key: string; state: string }> = [];
 let settingsBefore: Array<{ key: string; value: unknown }> = [];
 Deno.test("setup", async () => {
   switchesBefore = (await pool.query(`select key, state from feature_switches where key in ${SWITCHES}`)).rows;
   settingsBefore = (await pool.query("select key, value from settings where key in ('profile.import_free', 'ai.credits.profile_import', 'profile.import_per_day', 'profile.import_max_mb', 'profile.import_max_pages')")).rows;
-  await pool.query(`update feature_switches set state = 'everyone' where key in ('profiles', 'ai_generation', 'skills_layout')`);
+  backupBefore = (await one("select value from settings where key = 'ai.byok_backup_credits'"))?.value ?? null;
+  await pool.query(`update feature_switches set state = 'everyone' where key in ('profiles', 'ai_generation', 'skills_layout', 'byok')`);
   await pool.query(`update feature_switches set state = 'off' where key in ('linkedin_import', 'client_details_allowed', 'profile_contact_rule')`);
   // The website's categories for this test: one main category with two specialties, one that is switched off, and
   // one main category with a specialty of its own
@@ -302,6 +325,38 @@ Deno.test("files that are refused, each with its reason, and none counted", asyn
   assertEquals((await paste(fl.token, { text: "I am a paralegal." })).reason, "tell_us_more", "pasted text that is too short");
   assertEquals((await paste(fl.token, {})).reason, "tell_us_more", "no text at all");
   assertEquals([aiCalls.length - n, await imports(fl), objects.size], [0, 0, 0], "the AI read nothing, nothing was counted, nothing was stored");
+  assertEquals([await freeLeft(fl.token), (await rows(fl)).length], [1, 0], "no refusal left a held place: the free import is still there");
+});
+
+Deno.test("an upload that does not say how big it is: read in pieces and stopped at the limit", async () => {
+  await setSetting("profile.import_max_mb", 1);
+  const n = aiCalls.length, c0 = await imports(fl);
+  let sent = 0, stopped = false;
+  // 40 MB offered in pieces of 64 KB, with no content-length: the server must stop reading soon after 1 MB
+  const stream = (total: number, start?: Uint8Array) => new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (sent >= total) { c.close(); return; }
+      const piece = new Uint8Array(65536);
+      if (sent === 0 && start) piece.set(start);
+      sent += piece.length;
+      c.enqueue(piece);
+    },
+    cancel() { stopped = true; },
+  }, { highWaterMark: 1 });
+  const send = async (body: BodyInit) => {
+    const req = new Request("http://localhost/functions/v1/api/profile/import", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token, "content-type": "application/pdf" }, body });
+    assertEquals(req.headers.get("content-length"), null, "the request does not say its size");
+    return (await (await handle(req, deps)).json()) as Record<string, any>;
+  };
+  const big = await send(stream(40 * 1048576, new TextEncoder().encode("%PDF-1.4\n")));
+  assertEquals([big.ok, big.reason, big.max_mb], [false, "file_too_big", 1], JSON.stringify(big));
+  assert(stopped && sent <= 1048576 + 4 * 65536, "the server stopped reading just past the limit: it took " + sent + " bytes of 40 MB");
+  // A small file sent the same way is read whole and judged as any file
+  sent = 0; stopped = false;
+  const small = await send(stream(3 * 65536, new TextEncoder().encode("%PDF-1.4\nnot really a pdf")));
+  assertEquals([small.reason, sent], ["not_pdf", 3 * 65536], "under the limit the whole file is read");
+  await setSetting("profile.import_max_mb", 5);
+  assertEquals([aiCalls.length - n, await imports(fl) - c0], [0, 0], "nothing reached the AI and nothing is held or counted");
 });
 
 Deno.test("the name rule: another person's profile asks for the tick, and never refuses by itself", async () => {
@@ -315,6 +370,10 @@ Deno.test("the name rule: another person's profile asks for the tick, and never 
   assertEquals([inv.reason, inv.file_person], ["name_differs", "Northgate Office Supply"], JSON.stringify(inv));
   const ok = await upload(late.token, INVOICE, "anyway=1&mine=1");
   assertEquals([ok.ok, ok.linkedin, ok.free_left], [true, false, 0], "with both ticks the file is used, and the answer says it is not LinkedIn's");
+  // The tick is recorded with the import, so the Lawfecta Team can find it later. The name in the file is not kept.
+  assertEquals((await rows(late)).map((x) => [x.done, x.name_ticked]), [[true, true]], "the import records that the name differed and the member ticked the box");
+  assert(!JSON.stringify((await pool.query("select * from linkedin_imports where person_id = $1", [late.id])).rows.map((x: Record<string, unknown>) => ({ ...x, answer: null }))).includes("Northgate"), "the name in the file is stored nowhere on the import");
+  assertEquals([(await rows(fl)).length, (await rows(att, "attorney")).length], [0, 0], "a refusal for the name leaves no held place behind");
   assertEquals(Number((await one("select count(*) n from linkedin_checks where person_id = any($1::uuid[])", [[fl.id, late.id, att.id]])).n), 0, "an import never starts or passes the LinkedIn check");
 });
 
@@ -340,6 +399,7 @@ Deno.test("a freelancer's first import: free, the draft for review, and no conta
   assertEquals([await imports(fl, "freelancer"), await actions(fl, "freelancer") - a0, await reserved(fl)], [1, 0, 0], "one import counted, and the first uses no Dela AI actions");
   const row = await one("select kind, free, actions, length(file_hash) h from linkedin_imports where person_id = $1", [fl.id]);
   assertEquals([row.kind, row.free, row.actions, row.h], ["pdf", true, 0, 64]);
+  assertEquals((await rows(fl)).map((x) => x.name_ticked), [false], "the name matched, so no tick is recorded");
   assertEquals(objects.size, 0, "the PDF was not stored");
   const saved = (await call("GET", "/profile", fl.token)).body;
   assertEquals([saved.body.headline, saved.body.summary, saved.body.skills, saved.settings.import.free_left], ["", "", [], 0], "nothing is on the profile: the member reviews and saves");
@@ -390,6 +450,9 @@ Deno.test("pasted text: the same checks and the same draft", async () => {
   assert(!CONTACT.test(aiCalls.at(-1)!.user) && aiCalls.length - n === 1, "contact details are taken out of pasted text too");
   const mine = await paste(duo.token, { text: (await text(TAYLOR)).text, mine: true });
   assertEquals(mine.ok, true, "with the tick the member goes on");
+  assertEquals((await rows(duo)).map((x) => x.name_ticked), [false, true], "and only that import records the tick");
+  const own = await paste(duo.token, { text: words("Subpoena preparation and service tracking for litigation teams."), mine: true });
+  assertEquals([own.ok, (await rows(duo)).at(-1)!.name_ticked], [true, false], "the tick sent with a file in the member's own name records nothing");
 });
 
 Deno.test("sensitive data and client information stop an import before the AI", async () => {
@@ -411,6 +474,7 @@ Deno.test("sensitive data and client information stop an import before the AI", 
   assertEquals((await paste(duo.token, { text: base + "\nI summarize medical records for personal injury files.", ci: true })).ok, true);
   await pool.query(`update feature_switches set state = 'off' where key = 'client_details_allowed'`);
   assertEquals([aiCalls.length - n, await imports(duo) - c0], [2, 2], "only the two confirmed texts reached the AI and were counted");
+  assert((await rows(duo)).every((x) => x.done), "a text that was stopped holds no place");
 });
 
 Deno.test("an attorney's import: written for freelancers, never a license or a state", async () => {
@@ -476,21 +540,184 @@ Deno.test("an AI failure or an unusable answer counts nothing and uses no Dela A
   await pool.query(`update feature_switches set state = 'everyone' where key = 'ai_generation'`);
 });
 
-Deno.test("the day's limit, for each side on its own", async () => {
-  const made = await imports(fl, "freelancer");
-  await setSetting("profile.import_per_day", made);
-  const n = aiCalls.length;
-  const text = "Jordan Avery\nParalegal\n" + "Intake calls and scheduling for a four-attorney employment practice. ".repeat(5);
-  const r = await paste(fl.token, { text });
-  assertEquals([r.ok, r.reason, r.per_day], [false, "import_daily_limit", made], JSON.stringify(r));
-  assertEquals((await upload(fl.token, new Uint8Array([1, 2, 3]))).reason, "import_daily_limit", "the limit is said before the file is looked at");
-  assertEquals(await upload(fl.token, JORDAN), { ...first, cost: 2 }, "a file answered today still gets its answer");
-  assertEquals([aiCalls.length - n, await imports(fl, "freelancer")], [0, made], "the AI read nothing and nothing was counted");
-  // The attorney side of another member, and of the same person, is not at its limit
-  assertEquals((await call("GET", "/profile", duoAtt)).body.settings.import.per_day, made);
-  if (made > 1) assertEquals((await paste(duoAtt, { text: "Jordan Avery\nAttorney\n" + "A two-lawyer family law firm that hands off billing and intake. ".repeat(5) })).ok, true, "the attorney side of a person is counted by itself");
+Deno.test("two different files at the same moment: one free import, the other costs the setting, none charged without a draft", async () => {
+  await setSetting("ai.credits.profile_import", 3);
+  // Two pasted texts at once from a member who has one free import
+  const two = await member(7, "fl_free", "Jordan", "Avery"); extra.push(two);
+  let n = aiCalls.length;
+  const [x, y] = await Promise.all([paste(two.token, { text: words("Deposition digests for a products liability practice.") }), paste(two.token, { text: words("Calendar and deadline control for a busy appellate practice.") })]);
+  assertEquals([x.ok, y.ok, aiCalls.length - n], [true, true, 2], JSON.stringify([x, y]).slice(0, 300));
+  let got = await rows(two);
+  assertEquals(got.map((r) => [r.done, r.free, r.actions]).sort(), [[true, false, 3], [true, true, 0]], "exactly one free import; the other is recorded with the cost in the setting");
+  assertEquals([await actions(two, "freelancer"), await reserved(two), await freeLeft(two.token)], [3, 0, 0], "the member used the setting's cost once, for the import that was not free");
+  // A PDF in one tab and pasted text in the other
+  const mix = await member(8, "fl_free", "Jordan", "Avery"); extra.push(mix);
+  const [p, t] = await Promise.all([upload(mix.token, JORDAN), paste(mix.token, { text: words("Billing review and pre-bill clean-up for a five-attorney firm.") })]);
+  assertEquals([p.ok, t.ok], [true, true]);
+  got = await rows(mix);
+  assertEquals([got.filter((r) => r.free).length, got.length, got.reduce((a, r) => a + r.actions, 0), await actions(mix, "freelancer"), await reserved(mix)], [1, 2, 3, 3, 0], "one free, one at the setting's cost, whichever arrived first");
+  // Three at once, and the AI fails on one of them: that one is not counted, not charged, and holds nothing afterwards
+  const three = await member(9, "fl_free", "Jordan", "Avery"); extra.push(three);
+  n = aiCalls.length;
+  const out = await Promise.all([
+    paste(three.token, { text: words("I have " + AI_FAILS_ON + " for admiralty firms.") }),
+    paste(three.token, { text: words("Trust account reconciliation every month for solo attorneys.") }),
+    paste(three.token, { text: words("Client intake calls and conflict checks for an immigration firm.") }),
+  ]);
+  assertEquals([out.map((r) => r.ok), out[0].reason, aiCalls.length - n], [[false, true, true], "ai_failed", 3], JSON.stringify(out).slice(0, 300));
+  got = await rows(three);
+  const freeRows = got.filter((r) => r.free).length, paid = got.reduce((a, r) => a + r.actions, 0);
+  assertEquals([got.length, got.every((r) => r.done)], [2, true], "two imports counted; the failed one left no held place");
+  assert(freeRows <= 1, "never more than one free import");
+  assertEquals(paid, 3 * (2 - freeRows), "every import that was not free is recorded at the setting's cost");
+  assertEquals([await actions(three, "freelancer"), await reserved(three)], [paid, 0], "the member's Dela AI actions are exactly those of the drafts they got: nothing for the failed one");
+  assertEquals(await freeLeft(three.token), 1 - freeRows, "a free import claimed by the failed request is given back");
+  // Whatever happened, the next import settles it: the free one if it is still there, the cost if not
+  const next = await paste(three.token, { text: words("Medical record requests and follow-up for injury files.") });
+  assertEquals([next.ok, next.free_left, (await rows(three)).filter((r) => r.free).length], [true, 0, 1], "in the end the member had exactly one free import");
+  await setSetting("ai.credits.profile_import", 2);
+});
+
+Deno.test("a refusal when the import is counted, after the AI ran, gives the Dela AI actions back", async () => {
+  // fl used its free import above, so each import here costs the setting (2) on Lawfecta's key
+  const a0 = await actions(fl, "freelancer"), c0 = await imports(fl);
+  let n = aiCalls.length;
+  // 1. The switch is turned off while the AI is reading
+  duringAi = () => pool.query(`update feature_switches set state = 'off' where key = 'linkedin_import'`);
+  const off = await paste(fl.token, { text: words("Exhibit lists and witness binders for employment trials.") });
+  duringAi = null;
+  await pool.query(`update feature_switches set state = 'everyone' where key = 'linkedin_import'`);
+  assertEquals([off.ok, off.reason, aiCalls.length - n], [false, "import_off", 1], "the AI ran, then the import was refused: " + JSON.stringify(off));
+  assertEquals([await actions(fl, "freelancer") - a0, await reserved(fl), await imports(fl) - c0], [0, 0, 0], "the member's Dela AI actions are unchanged, nothing is reserved, nothing is counted or held");
+  // 2. The member is put on hold while the AI is reading
+  n = aiCalls.length;
+  duringAi = () => pool.query("insert into holds (scope_type, scope_id, rule, reason, severity) values ('person', $1, 'test_hold_141', 'step 141 test', 'high')", [fl.id]);
+  const hold = await paste(fl.token, { text: words("Lien resolution letters and settlement statements.") });
+  duringAi = null;
+  await pool.query("delete from holds where scope_id = $1 and rule = 'test_hold_141'", [fl.id]);
+  assertEquals([hold.ok, hold.reason, aiCalls.length - n], [false, "on_hold", 1], JSON.stringify(hold));
+  assertEquals([await actions(fl, "freelancer") - a0, await reserved(fl), await imports(fl) - c0], [0, 0, 0], "on hold in between: the actions are given back too");
+  // 3. The day fills up while the AI is reading: the request's own held place is lost (as when it ran past its 10
+  // minutes) and the limit is reached when its draft arrives
+  n = aiCalls.length;
+  const perDay = Number((await one("select count(*) n from linkedin_imports where person_id = $1 and side = 'freelancer' and created_at > now() - interval '1 day' and done_at is not null", [fl.id])).n);
+  duringAi = async () => {
+    await pool.query("delete from linkedin_imports where person_id = $1 and done_at is null", [fl.id]);
+    await setSetting("profile.import_per_day", perDay);
+  };
+  const full = await paste(fl.token, { text: words("Probate inventories and accountings for estate attorneys.") });
+  duringAi = null;
   await setSetting("profile.import_per_day", 5);
-  assertEquals((await paste(fl.token, { text })).ok, true, "a higher limit in the setting applies at once");
+  assertEquals([full.ok, full.reason, full.per_day, aiCalls.length - n], [false, "import_daily_limit", perDay, 1], JSON.stringify(full));
+  assertEquals([await actions(fl, "freelancer") - a0, await reserved(fl), await imports(fl) - c0], [0, 0, 0], "the limit reached in between: the actions are given back and nothing is counted");
+  // 4. A free import refused the same way is still free afterwards
+  const free = await member(10, "fl_free", "Jordan", "Avery"); extra.push(free);
+  duringAi = () => pool.query(`update feature_switches set state = 'off' where key = 'linkedin_import'`);
+  const lost = await upload(free.token, JORDAN);
+  duringAi = null;
+  await pool.query(`update feature_switches set state = 'everyone' where key = 'linkedin_import'`);
+  assertEquals([lost.reason, await imports(free), await actions(free, "freelancer"), await freeLeft(free.token)], ["import_off", 0, 0, 1], "refused at the end: no import, no actions, and the free import is back");
+  // The same texts afterwards are fresh imports that work and cost the setting once each
+  const again = await paste(fl.token, { text: words("Exhibit lists and witness binders for employment trials.") });
+  assertEquals([again.ok, await actions(fl, "freelancer") - a0, await imports(fl) - c0, await reserved(fl)], [true, 2, 1, 0], "a later try is counted once and costs the setting once");
+});
+
+Deno.test("a member on their own AI key: no Dela AI actions, the free import stays, and never Lawfecta's key unless they say so", async () => {
+  const own = await member(11, "fl_free", "Jordan", "Avery"); extra.push(own);
+  const saved = (await call("POST", "/ai/key", own.token, { provider: "openai", key: MEMBER_KEY, request_id: crypto.randomUUID() })).body;
+  assertEquals(saved.ok, true, JSON.stringify(saved));
+  // 1. An import that works, on the member's key
+  let n = aiCalls.length;
+  const ok = await paste(own.token, { text: words("Document review and privilege logs for commercial cases.") });
+  assertEquals([ok.ok, ok.source, ok.free_left, ok.cost], [true, "own_key", 1, 2], JSON.stringify(ok).slice(0, 300));
+  assertEquals([aiCalls.length - n, aiCalls.at(-1)!.key], [1, MEMBER_KEY], "the AI was asked once, with the member's key");
+  assertEquals((await rows(own)).map((r) => [r.done, r.free, r.actions, r.source]), [[true, false, 0, "own_key"]], "recorded as not free with 0 actions");
+  assertEquals([await actions(own, "freelancer"), await reserved(own), await freeLeft(own.token)], [0, 0, 1], "no Dela AI actions, and the free import is still left");
+  // 2. The key fails: the member is told, and Lawfecta's key is never tried in its place
+  ownKeyBad = true;
+  n = aiCalls.length;
+  const bad = await paste(own.token, { text: words("Summaries of expert reports for construction defect cases.") });
+  ownKeyBad = false;
+  assertEquals([bad.ok, bad.reason, bad.code, bad.source], [false, "ai_failed", "bad_key", "own_key"], "the reason is kept: " + JSON.stringify(bad));
+  assertEquals([aiCalls.length - n, aiCalls.slice(n).every((c) => c.key === MEMBER_KEY)], [1, true], "one try on the member's key, none on Lawfecta's");
+  assertEquals([(await rows(own)).length, await actions(own, "freelancer"), await freeLeft(own.token)], [1, 0, 1], "nothing counted, nothing held, no actions, the free import still left");
+  // 3. "Use Lawfecta credits this time" on an upload (once=1 in the address): Lawfecta's key, and now the free import is used
+  n = aiCalls.length;
+  const once = await upload(own.token, JORDAN, "once=1");
+  assertEquals([once.ok, once.source, once.free_left, aiCalls.at(-1)!.key, aiCalls.length - n], [true, "lawfecta", 0, LAWFECTA, 1], JSON.stringify(once).slice(0, 300));
+  assertEquals([(await rows(own)).map((r) => [r.free, r.actions]), await actions(own, "freelancer")], [[[false, 0], [true, 0]], 0], "this one is the free import, on Lawfecta's key");
+  // 4. The same choice on pasted text, with the free import used: the setting's cost, once
+  const paid = await paste(own.token, { text: words("Scheduling orders and case management statements."), lawfecta_once: true });
+  assertEquals([paid.ok, paid.source, aiCalls.at(-1)!.key], [true, "lawfecta", LAWFECTA]);
+  assertEquals([(await rows(own)).at(-1)!.actions, await actions(own, "freelancer"), await reserved(own)], [2, 2, 0], "on Lawfecta's key after the free one: the setting's cost");
+  // 5. Without the flag the member is back on their own key, and "once=0" or any other value is not the flag
+  n = aiCalls.length;
+  const back = await upload(own.token, MORGAN, "once=0&mine=1");
+  assertEquals([back.ok, back.source, aiCalls.at(-1)!.key, await actions(own, "freelancer")], [true, "own_key", MEMBER_KEY, 2], "only once=1 is the choice; anything else stays on the member's key");
+  // 6. Where Lawfecta does not offer its key to members with their own, the flag is refused and nothing runs
+  await pool.query("insert into settings (key, value, label, section, unit, status, source, note) values ('ai.byok_backup_credits', 'false'::jsonb, 'test', 'test', '', 'C', 'test', '') on conflict (key) do update set value = 'false'::jsonb");
+  n = aiCalls.length;
+  const c0 = await imports(own);
+  const no = await paste(own.token, { text: words("Notices of appearance and substitution of counsel."), lawfecta_once: true });
+  assertEquals([no.ok, no.reason, aiCalls.length - n, await imports(own) - c0, await actions(own, "freelancer")], [false, "no_backup_credits", 0, 0, 2], JSON.stringify(no));
+  if (backupBefore === null) await pool.query("delete from settings where key = 'ai.byok_backup_credits'");
+  else await pool.query("update settings set value = $1::jsonb where key = 'ai.byok_backup_credits'", [JSON.stringify(backupBefore)]);
+  // 7. A member with no key of their own: once=1 changes nothing about what the import costs
+  const plain = await member(12, "fl_free", "Jordan", "Avery"); extra.push(plain);
+  const p1 = await upload(plain.token, JORDAN, "once=1");
+  const p2 = await paste(plain.token, { text: words("Requests for production and meet and confer letters."), lawfecta_once: true });
+  assertEquals([p1.source, p2.source, (await rows(plain)).map((r) => [r.free, r.actions]), await actions(plain, "freelancer")], ["lawfecta", "lawfecta", [[true, 0], [false, 2]], 2], "the first is free, the second costs the setting: the flag gives nothing away");
+  await call("POST", "/ai/key/remove", own.token, {});
+});
+
+Deno.test("a member who may not import is told so before the button is shown", async () => {
+  const held = await member(13, "fl_free", "Jordan", "Avery"); extra.push(held);
+  assertEquals((await call("GET", "/profile", held.token)).body.settings.import.on, true);
+  await pool.query("insert into holds (scope_type, scope_id, rule, reason, severity) values ('person', $1, 'test_hold_141', 'step 141 test', 'high')", [held.id]);
+  const n = aiCalls.length;
+  const p = (await call("GET", "/profile", held.token)).body;
+  assertEquals([p.settings.import.on, p.settings.import.free_left, p.settings.import.cost], [false, 1, 2], "on hold: the profile read says the member may not import, with the numbers as they are");
+  assertEquals([(await upload(held.token, JORDAN)).reason, (await paste(held.token, { text: words("Anything at all.") })).reason], ["on_hold", "on_hold"], "and both ways in refuse with the reason");
+  assertEquals([aiCalls.length - n, await imports(held)], [0, 0], "nothing reached the AI and nothing is held");
+  await pool.query("delete from holds where scope_id = $1 and rule = 'test_hold_141'", [held.id]);
+  assertEquals((await call("GET", "/profile", held.token)).body.settings.import.on, true, "the hold lifted: the member may import again");
+});
+
+Deno.test("the day's limit, for each side on its own", async () => {
+  // This test makes its own imports: one person with both workspaces, and a limit of 2 a day
+  const day = await member(14, "fl_free", "Jordan", "Avery"); extra.push(day);
+  await pool.query("select dela_ensure_side($1, 'attorney', 'att_free', 'staff_grant')", [day.id]);
+  await pool.query("select dela_profile_save($1, $2)", [day.id, JSON.stringify({ side: "attorney", body: { first_name: "Jordan", last_name: "Avery" }, missing: [], version: 0 })]);
+  const dayAtt = await session(day.id, "attorney");
+  const other = await member(15, "fl_free", "Jordan", "Avery"); extra.push(other);
+  const made = 2;
+  await setSetting("profile.import_per_day", made);
+  const firstOfDay = await upload(day.token, JORDAN);
+  assertEquals([firstOfDay.ok, (await paste(day.token, { text: words("Court filings and service of process in three counties.") })).ok, await imports(day, "freelancer")], [true, true, made], "two imports today on the freelancer side");
+  const n = aiCalls.length, a0 = await actions(day, "freelancer");
+  const text = "Jordan Avery\nParalegal\n" + "Intake calls and scheduling for a four-attorney employment practice. ".repeat(5);
+  const r = await paste(day.token, { text });
+  assertEquals([r.ok, r.reason, r.per_day], [false, "import_daily_limit", made], JSON.stringify(r));
+  assertEquals((await upload(day.token, new Uint8Array([1, 2, 3]))).reason, "import_daily_limit", "the limit is said before the file is looked at");
+  assertEquals(await upload(day.token, JORDAN), firstOfDay, "a file answered today still gets its answer");
+  // Several more sent at the same moment at the limit: every one is refused before the AI runs
+  const many = await Promise.all([1, 2, 3].map((i) => paste(day.token, { text: text + " Tab " + i + "." })));
+  assertEquals(many.map((x) => x.reason), ["import_daily_limit", "import_daily_limit", "import_daily_limit"]);
+  assertEquals([aiCalls.length - n, await imports(day, "freelancer"), await actions(day, "freelancer") - a0, await reserved(day)], [0, made, 0, 0], "the AI read nothing, nothing was counted or held, and no Dela AI actions were used");
+  // The attorney side of the same person, and another member, are not at their limit
+  assertEquals((await call("GET", "/profile", dayAtt)).body.settings.import.per_day, made);
+  assertEquals((await paste(dayAtt, { text: "Jordan Avery\nAttorney\n" + "A two-lawyer family law firm that hands off billing and intake. ".repeat(5) })).ok, true, "the attorney side of a person is counted by itself");
+  assertEquals([await imports(day, "attorney"), await imports(day, "freelancer")], [1, made], "on the attorney side only");
+  assertEquals((await paste(other.token, { text })).ok, true, "another member is not at the limit either");
+  // One place left and two different files at the same moment: one gets it, the other is refused before the AI
+  await setSetting("profile.import_per_day", made + 1);
+  const n2 = aiCalls.length;
+  const race = await Promise.all([paste(day.token, { text: text + " First tab." }), paste(day.token, { text: text + " Second tab." })]);
+  assertEquals([race.map((x) => x.ok).sort(), race.find((x) => !x.ok)!.reason, aiCalls.length - n2, await imports(day, "freelancer"), await reserved(day)], [[false, true], "import_daily_limit", 1, made + 1, 0],
+    "the last place of the day goes to one request; the AI runs once");
+  assertEquals(await actions(day, "freelancer") - a0, 2, "and the member used Dela AI actions for the one draft they got");
+  await setSetting("profile.import_per_day", 5);
+  assertEquals((await paste(day.token, { text })).ok, true, "a higher limit in the setting applies at once");
 });
 
 Deno.test("the switch turned off while the panel is open: the upload is refused when it arrives", async () => {
@@ -509,7 +736,10 @@ Deno.test("put back", async () => {
   for (const s of settingsBefore) await pool.query("update settings set value = $2::jsonb where key = $1", [s.key, JSON.stringify(s.value)]);
   await pool.query("delete from bd_categories where key = any($1::text[])", [[topKey, subA, subB, subOff, "p" + (CAT + 2), subElse]]);
   assertEquals(objects.size, 0, "no file was stored at any point");
-  const all = [fl, att, duo, late, firm];
+  assertEquals([duringAi, ownKeyBad], [null, false]);
+  const left = Number((await one("select count(*) n from linkedin_imports where done_at is null and person_id = any($1::uuid[])", [[fl, att, duo, late, firm, ...extra].map((m) => m.id)])).n);
+  assertEquals(left, 0, "no request of this file left a held place behind");
+  const all = [fl, att, duo, late, firm, ...extra];
   await pool.query("delete from sessions where person_id = any($1)", [all.map((m) => m.id)]);
   await pool.query("delete from access_list where bd_member_id = any($1)", [all.map((m) => m.bd)]);
   await pool.end();

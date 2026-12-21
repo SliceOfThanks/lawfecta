@@ -334,7 +334,7 @@
       needs_completed_gig: "This opens after you have completed a gig with this freelancer. Canceled, refunded or disputed gigs do not count.",
       // Step 141, "Import from LinkedIn": the panel adds the limits from settings; these are the words without them
       not_pdf: "That file is not a PDF.", too_many_pages: "That PDF has too many pages.", pdf_protected: "That PDF is locked with a password. Save it again without a password, then choose it.", no_text: "Dela AI found no words in that PDF. It may be a scan or a picture.",
-      not_linkedin: "This does not look like LinkedIn's PDF.", name_differs: "The name in this file is not the name on your profile.", import_daily_limit: "You have reached today's limit of imports. Try again tomorrow.",
+      not_linkedin: "This does not look like LinkedIn's PDF.", name_differs: "The name in this file is not the name on your profile.", import_daily_limit: "You have reached the limit of imports in 24 hours. Try again later.",
       sensitive_data: "This looks like sensitive data (a Social Security number or ITIN, a government ID number, an account or card number, or a password). Sensitive data never goes in Dela AI. Keep it in your own storage and share a link instead.",
       swimlane_too_big: "The swimlane chart is over its size limit, so this change was not saved. Remove some lanes, stages, boxes or arrows, or shorten a box, and it saves again.",
       note_required: "Add a note saying why.", bad_amount: "Enter a number of actions from 1 to 100,000.",
