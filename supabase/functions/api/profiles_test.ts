@@ -951,6 +951,23 @@ Deno.test("Fix (GitHub Tests run 49977950772): a form that opens while another o
     assertEquals(second.listing_pulled, [], "the edit is taken once");
     // A save from the second form is accepted: it holds the version that is saved now
     assertEquals((await call("POST", "/profile/save", fl.token, { body: { ...second.body, city: "Austin" }, version: second.version })).body.ok, true);
+    // AI review, GitHub issue 127. A form that opens alone reads the profile once: the second read is only for a
+    // profile that was saved in between
+    const open = async (through: (fn: string, args: Record<string, unknown>) => Promise<unknown>) =>
+      await (await handle(new Request("http://localhost/functions/v1/api/profile", { method: "GET", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token } }), { ...deps, rpc: through as typeof rpc })).json();
+    let reads = 0;
+    const alone = await open(async (fn, args) => { if (fn === "dela_profile_get") reads++; return await rpc(fn, args); });
+    assertEquals([alone.ok, alone.body.city, reads], [true, "Austin", 1], "one form alone reads the profile once");
+    // The same order with a save from another form in between, and no edit on the public page: the form that was
+    // opening shows the saved words and holds the saved version
+    let saved: Record<string, any> = {};
+    between = false;
+    const third = await open(async (fn, args) => {
+      if (fn === "dela_profile_sync_state" && !between) { between = true; saved = (await call("POST", "/profile/save", fl.token, { body: { ...alone.body, headline: "Saved from the other form" }, version: alone.version })).body; }
+      return await rpc(fn, args);
+    });
+    assertEquals([saved.ok, saved.version], [true, alone.version + 1], "the other form saved in between");
+    assertEquals([third.body.headline, third.version, third.listing_pulled], ["Saved from the other form", saved.version, []], "the form that was opening shows what the other form saved");
   } finally {
     bdKeeps = false; bdMode = "ok";
     for (const k of Object.keys(bdEdits)) delete bdEdits[k];

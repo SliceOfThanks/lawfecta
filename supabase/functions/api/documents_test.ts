@@ -410,8 +410,12 @@ Deno.test("older playbooks: the type check converts them, the old version stays,
   // left behind are converted first. Before, they were converted in the same pass as this test's playbook, in an order
   // the database does not promise (every job had the same time), and there are more than 30 of them now. When this
   // test's playbook went first, it fell off the Team's list of the 30 newest conversions, which the last check reads.
+  // The worker takes every kind of waiting job, 100 a round, so it runs until no conversion is waiting, and the test
+  // says so plainly when that ever stops being true (AI review, GitHub issue 127).
   await pool.query("select dela_doc_convert_queue()");
-  await worker();
+  const waiting = async () => (await one("select count(*)::int n from jobs where kind = 'doc_convert' and status in ('queued', 'delayed')")).n;
+  for (let round = 0; round < 6 && await waiting() > 0; round++) await worker();
+  assertEquals(await waiting(), 0, "the older playbooks earlier test files left are converted before this test adds its own");
   const old = (await one(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, request_id, created_by) values ($1, 'Open a matter', 'approved', 1, 1, 100, 'legacy1', $2) returning id`, [org, att.id])).id;
   await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [old, legacy, att.id]);
   await pool.query("select dela_doc_convert_queue()");

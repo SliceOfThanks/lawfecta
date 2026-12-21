@@ -100,10 +100,18 @@ class RulesTest(unittest.TestCase):
                     "const R = Date.now() % 1000000, N = 810000 + R;", "await q('insert ...', [8_950_000 + (Date.now() % 40000), 'x']);"]:
             self.assertEqual(self.rules({t: bad + "\n"}), ["test-number-from-clock"], bad)
         self.assertEqual(self.rules({"tests/php/x_test.ts": "const bd = 8_600_000 + RUN * 10 + n;\n"}), ["test-number-from-clock"])
+        # Other ways to write the same mistake (AI review, GitHub issue 127): another clock, a random number, the
+        # number after the clock value, and a start number kept under a name
+        for bad in ["const bd = 7_000_000 + (new Date().getTime() % 1000000);", "const bd = 7_000_000 + Math.floor(performance.now());",
+                    "const bd = 7_000_000 + Math.floor(Math.random() * 1000000);", "const bd = Math.floor(Math.random() * 1e6) + 7_000_000;",
+                    "const bd = (Date.now() % 1000000) + 7_000_000;", "const bd = RUN + 7_000_000;",
+                    "const START = 8_600_000;\nconst bd = START + RUN + n;", "const base = 8_600_000, k = 2;\nconst bd = base + (Date.now() % 1000);"]:
+            self.assertEqual(self.rules({t: bad + "\n"}), ["test-number-from-clock"], bad)
         # The right form, and the clock where no number is made from it: a name, an email, a port, an address
         ok = ('import { numberBlock } from "../../../tests/lib/test_numbers.ts";\nconst RUN = Date.now() % 1000000;\n'
               'const BD = await numberBlock();\nconst bd = BD + n;\nconst NAME = "Partner " + RUN;\nconst mail = `cp${RUN}n9@test.invalid`;\n'
               'const PORT = 18000 + (Date.now() % 1000);\nconst ip = "198.51.100." + (RUN % 250);\nconst late = Date.now() + 86400000 * 3;\n'
+              'const DAY = 86400000;\nconst soon = Date.now() + DAY;\nconst label = prefix + RUN;\nconst pick = Math.floor(Math.random() * 3);\n'
               '// was: 8_600_000 + RUN * 10 + n\n')
         self.assertEqual(self.rules({t: ok}), [])
         # Only test files are read for this rule

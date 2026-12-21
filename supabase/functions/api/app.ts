@@ -4791,7 +4791,7 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
   // Fix (GitHub Tests run 49977950772): the profile was saved again between this request's two reads (the form opened
   // twice at the same moment, and the other request already took the page's edit). Nothing is left to take then, and
   // this request would answer with the older words and the older version. Answer with what is saved now.
-  if (st?.exists && Number(st.version) !== Number(r.version)) {
+  if (st?.exists && st.version != null && Number(st.version) !== Number(r.version)) {
     const again = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
     if (!again?.ok) return same;
     r.version = again.version; r.missing = again.missing; r.score = again.score;
