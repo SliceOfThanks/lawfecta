@@ -107,6 +107,20 @@ Existing: the main AI and secondary (step 133), the sensitive data and client in
 19. Does the attorney import cost the same? Answer: yes, the same settings. Each side has its own free first import and its own count, because the sides never mix.
 16. What is the order with the waiting step 130e (the Profile page mock-up, built, not released)? Answer: 130e changes the same "Basics" section, so this step is built on top of it, after it is released or merged.
 
+## As built (2026-12-21), where it differs from the plan above
+- Both sides: Profile page, "Basics" section, button "Import from LinkedIn" in place of "Fill from listing" when the switch linkedin_import is on. Attorneys import on the Profile page only; freelancers also on "Get started", screen 1.
+- "Get started" has no review step in the panel: the file drafts screens 2 and 3 (headline, summary, experience, tools, services), which are the review. Education, skills and the category are filled only from the Profile page.
+- The review leaves out a section that would not change. "Looks like LinkedIn's PDF" is said on the review, after the file is read.
+- Client information: when the text looks like client information, the member confirms "It has no client information" inside the panel (no browser pop-up).
+- The cost and the day limit are said on the upload step. When the member has no Dela AI actions left, they learn it after "Read my profile", with links to their AI settings and plans.
+- Kept for a day: the draft Dela AI wrote (not the file, not its text), so the same file sent twice within a day returns the same answer and is not charged twice. This departs from "a count only" in the plan. Stacey can ask for the draft to be dropped.
+- Virus scan: the file goes through the same scan as other uploads; where no scanner is set, the upload is still read (the file is never stored).
+- Pasted text is never refused as "not a LinkedIn file"; under 200 characters it answers "tell us more".
+- The name tick is skipped when the file shows no clear name.
+- An attorney's firm name and role are suggested only when those boxes are empty.
+- Help: two new articles (freelancer "Import your profile from LinkedIn", attorney the same for firms), shown only with the switch. The older article freelancer/profile-menu.md still says "Fill from listing" until the switch goes to Everyone; its revision is prepared for that day.
+- Sample files for tests: tests/fixtures/linkedin (made by tools/make_linkedin_fixtures.mjs). No real LinkedIn PDF has been read yet: PILOT_CHECKS 141-1.
+
 ## Success looks like
 Owner account, one login, the Freelancer workspace and then the Attorney workspace (the check file gives two sample LinkedIn PDFs made for the test):
 - Switch off: "Basics" shows "Fill from listing". Switch on: it shows "Import from LinkedIn".

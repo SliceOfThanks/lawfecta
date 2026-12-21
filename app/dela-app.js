@@ -6635,12 +6635,28 @@
       }).catch(function (e) { fill.disabled = false; err(e); });
     });
     // Step 130c (Stacey's mock-up): with the menu, the button sits at the right of the Basics heading
+    // Step 141 (Stacey 2026-12-21): with linkedin_import on, "Import from LinkedIn" takes this place on both sides and
+    // "Fill from listing" is not shown. The form and the listing stay in step both ways (step 116), so nothing is lost.
+    var impOn = liImportOn();
+    var impBtn = !impOn ? null : pm ? h("button", { class: "ghost small pf-fill-m", id: "pf-import", type: "button", "aria-describedby": "pf-import-note", title: IMP_HINT }, icon("upload"), h("span", { text: "Import from LinkedIn" }))
+      : h("button", { class: "ghost small", id: "pf-import", type: "button" }, "Import from LinkedIn");
+    if (impBtn) impBtn.addEventListener("click", function () {
+      linkedinImport({ opener: impBtn, set: (r.settings || {}).import || {}, body: prof.body, linkedin: prof.body.linkedin, areas: r.practice_areas || [],
+        saveName: function () { return save.textContent; },
+        done: function (n) {
+          prof.dirty = true;
+          drawProfile();
+          var again = app.querySelector("#pf-import"); if (again) again.focus();
+          D.toast(app, "Added " + n + (n === 1 ? " section" : " sections") + " from LinkedIn. Check " + (n === 1 ? "it" : "them") + ", then click \"" + save.textContent + "\".");
+        } });
+    });
+    var topBtn = impBtn || fill, topId = impOn ? "pf-import-note" : "pf-fill-note";
     if (pm) {
       var bHead = secs.basics.querySelector(".pf-sec-h");
-      bHead.appendChild(h("span", { class: "grow" })); bHead.appendChild(fill);
+      bHead.appendChild(h("span", { class: "grow" })); bHead.appendChild(topBtn);
       // Step 130e: the hint is the button's description (read by screen readers, shown on hover), not a line of its own
-      card.appendChild(h("p", { class: "sr", id: "pf-fill-note", text: "Fills only empty boxes from your Lawfecta listing. Nothing is saved until you save." }));
-    } else card.appendChild(h("div", { class: "row" }, fill, h("span", { class: "small muted", text: "Fills only empty boxes. Nothing is saved until you save." })));
+      card.appendChild(h("p", { class: "sr", id: topId, text: impOn ? IMP_HINT : "Fills only empty boxes from your Lawfecta listing. Nothing is saved until you save." }));
+    } else card.appendChild(h("div", { class: "row" }, topBtn, h("span", { class: "small muted", text: impOn ? IMP_HINT : "Fills only empty boxes. Nothing is saved until you save." })));
     // Step 116: boxes that were changed on the public page since the form was last open
     if (r.two_way && (r.listing_pulled || []).length) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-pulled", text: "Updated from your public page: " + r.listing_pulled.join(", ") + ". These boxes were changed on your public page, so the form now shows the same. Never put ID numbers, account numbers, health details or passwords in your profile." }));
     if (r.two_way && r.listing_held) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-held", text: "A change on your public page was not copied into this form, because it looks like it holds sensitive or client information. Open your public page and take it out." }));
@@ -6959,6 +6975,331 @@
     box.appendChild(listEl);
     box.appendChild(h("button", { class: "ghost small", onclick: function () { if (prof.body.services.length >= lim("services_max")) return; prof.body.services.push({ title: "", for_whom: "", price_from_cents: null, price_to_cents: null, unit: "fixed" }); prof.dirty = true; drawList(); } }, "Add a service"));
     return box;
+  }
+
+  // ---------- Step 141: Import from LinkedIn (docs/briefs/step-141-import-from-linkedin.md) ----------
+  // The member hands over the PDF LinkedIn makes of their own profile (or pastes its text) and DELA sorts it into the
+  // profile sections. The panel writes nothing by itself: the Profile page shows a review and fills only what is
+  // ticked, "Get started" drafts its next screens. Stacey 2026-12-21: with the switch on the button takes the place of
+  // "Fill from listing" on both sides ("we are moving away from this", "Remove it for attorneys too").
+  function liImportOn() { return !!(me && (me.switches || {}).linkedin_import); }
+  var IMP_HINT = "Dela AI fills your profile from the PDF LinkedIn makes of your profile. You review everything first. Nothing is saved until you save.";
+  function impActions(n) { return n + (n === 1 ? " Dela AI action" : " Dela AI actions"); }
+  // A service from the file never has a price: the member adds it
+  function impService(sv) { return { title: String(sv.title || "").trim(), for_whom: String(sv.for_whom || "").trim(), price_from_cents: null, price_to_cents: null, unit: "fixed" }; }
+  // The words for each refusal. The limits come from the profile's settings, never from here.
+  function impWords(r, set, text) {
+    var k = r && r.reason, mb = Number(set.max_mb), pages = Number(set.max_pages), day = Number(set.per_day);
+    if (k === "import_off") return "Import from LinkedIn is not open for your account right now.";
+    if (k === "not_pdf") return "That file is not a PDF. On LinkedIn, click \"More\", then \"Save to PDF\", and choose that file.";
+    if (k === "file_too_big") return "That file is too big." + (mb > 0 ? " Choose a PDF up to " + mb + " MB." : "");
+    if (k === "too_many_pages") return "That PDF has too many pages." + (pages > 0 ? " The most is " + pages + " pages." : "");
+    if (k === "pdf_protected") return "That PDF is locked with a password. Save it again without a password, then choose it.";
+    if (k === "no_text") return "Dela AI found no words in that PDF. It may be a scan or a picture. Use the PDF LinkedIn makes, or paste the text instead.";
+    if (k === "tell_us_more") return "That is too short to write a profile from. Paste more of your LinkedIn profile: your About, experience, education and skills.";
+    if (k === "not_linkedin") return "This does not look like LinkedIn's PDF.";
+    if (k === "name_differs") return "The name in this " + (text ? "text" : "file") + " is \"" + String(r.file_person || "") + "\". The name on your profile is \"" + String(r.profile_person || "") + "\".";
+    if (k === "import_daily_limit") return "You have reached today's limit" + (day > 0 ? " of " + day + (day === 1 ? " import" : " imports") : "") + ". Try again tomorrow.";
+    if (k === "looks_like_client_info") return ciNote(r, "This may include client information.");
+    // A member's own AI key that failed keeps its own words (which key, and that nothing ran on Lawfecta's AI)
+    if (k === "ai_failed" && r.source && r.source !== "lawfecta") return failText(r);
+    if (k === "ai_failed" || k === "ai_unclear" || k === "ai_busy" || k === "import_failed" || !k) return "Dela AI could not read it this time. Nothing was changed. Try again.";
+    return failText(r);
+  }
+  // o: opener (the button), set (settings.import), body (the profile as it stands), linkedin (the saved address),
+  //    areas (Lawfecta's practice areas), saveName() (this page's save button), done(n) after "Add to my profile";
+  //    or draft(d, questions) on "Get started", where the next screens are the review
+  function linkedinImport(o) {
+    var set = o.set || {}, att = me.side === "attorney", inStart = !!o.draft;
+    var st = { step: 1, mode: "pdf", file: null, text: "", busy: false, flags: {}, ask: null, res: null, secs: [], closed: false, say: "" };
+    var opener = o.opener || dwRoot().activeElement;
+    var back = h("div", { class: "dw-modal-back", id: "imp-back" });
+    var title = h("h2", { class: "grow", id: "imp-h", style: "margin:0", tabindex: "-1" });
+    var steps = h("ol", { class: "imp-steps", "aria-label": "Steps" });
+    var body = h("div", { class: "imp-body" });
+    var dlg = h("div", { class: "dw-modal imp-modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "imp-h", id: "imp" },
+      h("div", { class: "row", style: "align-items:flex-start;gap:12px" }, title,
+        h("button", { class: "ghost small", type: "button", id: "imp-x", "aria-label": "Close", onclick: function () { close(); } }, "Close ", icon("close"))), steps, body);
+    back.appendChild(dlg);
+    // quiet: the page behind was drawn again, so its own code puts the keyboard where it belongs
+    function close(quiet) {
+      st.closed = true;
+      if (back.parentNode) back.parentNode.removeChild(back);
+      document.removeEventListener("keydown", esc, true);
+      if (quiet) return;
+      var to = opener && opener.isConnected ? opener : opener && opener.id ? app.querySelector("#" + opener.id) : null;
+      if (to && to.focus) to.focus();
+    }
+    function esc(e) { if (e.key === "Escape" && !st.closed) { e.preventDefault(); e.stopPropagation(); close(); } }
+    document.addEventListener("keydown", esc, true);
+    dlg.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") return;
+      var fs = [].slice.call(dlg.querySelectorAll("a[href],button:not([disabled]),input:not([type=file]),select,textarea")).filter(function (n) { return n.offsetParent !== null; });
+      var first = fs[0], lastEl = fs[fs.length - 1], act = dwRoot().activeElement;
+      if (!first) { e.preventDefault(); return; }
+      if (e.shiftKey && (act === first || act === title)) { e.preventDefault(); lastEl.focus(); } else if (!e.shiftKey && act === lastEl) { e.preventDefault(); first.focus(); }
+    });
+    var names = function () { var a = ["Get your LinkedIn PDF", st.mode === "text" ? "Paste it" : "Upload it"]; return inStart ? a : a.concat(["Review"]); };
+    function foot() { var f = h("div", { class: "imp-foot" }); [].slice.call(arguments).forEach(function (n) { if (n) f.appendChild(n); }); return f; }
+    function note(text, id) { return h("p", { class: "dw-note imp-note", role: "note", id: id || null }, h("span", { class: "dw-i", "aria-hidden": "true", text: "i" }), h("span", { text: text })); }
+    function paint(focus) {
+      D.clear(steps); D.clear(body);
+      var at = st.busy ? 3 : st.step;
+      title.textContent = at === 3 && !st.busy ? "Review what Dela AI wrote" : "Import from LinkedIn";
+      names().forEach(function (n, i) {
+        var done = i + 1 < at, on = i + 1 === at;
+        steps.appendChild(h("li", { class: done ? "done" : on ? "on" : "", "aria-current": on ? "step" : null }, done ? h("span", { "aria-hidden": "true", text: "✓ " }) : (i + 1) + ". ", n, done ? h("span", { class: "sr", text: " (done)" }) : null));
+      });
+      if (st.busy) waiting(); else if (st.step === 1) getIt(); else if (st.step === 2) upload(); else review();
+      var to = focus === "msg" ? body.querySelector("#imp-msg") : focus ? body.querySelector(focus) : null;
+      (to || title).focus();
+    }
+
+    // 1. Where the PDF comes from. DELA never visits LinkedIn: the member opens their own profile there.
+    function getIt() {
+      var url = "https://www.linkedin.com/in/";
+      try { var u = new URL(String(o.linkedin || "").trim()); if (u.protocol === "https:" && (u.hostname === "linkedin.com" || u.hostname.slice(-13) === ".linkedin.com")) url = u.href; } catch (e) { /* no saved address: LinkedIn's own profile page */ }
+      body.appendChild(h("p", { text: "LinkedIn makes a PDF of your own profile. It takes three clicks." }));
+      body.appendChild(h("ol", { class: "imp-how" },
+        h("li", null, "Click ", h("a", { class: "imp-open", id: "imp-open", href: url, target: "_blank", rel: "noopener noreferrer" }, "Open my LinkedIn profile", h("span", { "aria-hidden": "true", text: " ↗" })), " ", h("span", { class: "small muted", text: "(opens in a new tab)" })),
+        h("li", null, "On LinkedIn, under your name, click ", h("b", { text: "\"More\"" }), "."),
+        h("li", null, "Click ", h("b", { text: "\"Save to PDF\"" }), ". The file goes to your Downloads folder.")));
+      body.appendChild(h("div", { class: "imp-li", role: "img", "aria-label": "What you will see on LinkedIn: the \"More\" button under your name, and \"Save to PDF\" in its menu" },
+        h("div", { class: "small muted", style: "margin-bottom:6px", text: "What you will see on LinkedIn" }),
+        h("div", { class: "imp-li-bar" }, h("span", { class: "f", text: "Open to" }), h("span", { text: "Add profile section" }), h("span", { class: "hit", text: "More" })),
+        h("div", { class: "imp-li-menu" }, h("div", { text: "Send profile in a message" }), h("div", { class: "hit", text: "Save to PDF" }), h("div", { text: "Build a resume" }), h("div", { text: "About this profile" }))));
+      body.appendChild(foot(
+        h("button", { class: "blue", type: "button", id: "imp-have", onclick: function () { st.mode = "pdf"; st.step = 2; paint(); } }, "I have the PDF"),
+        h("button", { class: "linkish", type: "button", id: "imp-paste", onclick: function () { st.mode = "text"; st.step = 2; st.ask = null; paint("#imp-text"); } }, "On a phone? Paste the text instead")));
+    }
+
+    // 2. The file or the pasted text, with every refusal in plain words
+    function costLine() {
+      var free = Number(set.free_left), cost = Number(set.cost), day = Number(set.per_day), t = "";
+      if (free > 0) t = "This import is free." + (cost > 0 ? " After that each import uses " + impActions(cost) + "." : "");
+      else if (cost > 0) t = "This import uses " + impActions(cost) + ".";
+      if (day > 0) t += (t ? " " : "") + "You can import up to " + day + (day === 1 ? " time" : " times") + " a day.";
+      return t;
+    }
+    function pick(f) {
+      if (!f || st.busy) return;
+      var pdf = f.type === "application/pdf" || String(f.name || "").toLowerCase().slice(-4) === ".pdf";
+      var mb = Number(set.max_mb);
+      st.flags = {}; st.say = "";
+      // The server checks again; these two are caught here so a wrong file is not sent at all
+      if (!pdf) { st.file = null; st.ask = { reason: "not_pdf" }; }
+      else if (mb > 0 && f.size > mb * 1024 * 1024) { st.file = null; st.ask = { reason: "file_too_big" }; }
+      else { st.file = f; st.ask = null; }
+      paint(st.ask ? "msg" : "#imp-read");
+    }
+    function why() {
+      var r = st.ask, k = r.reason, box = h("div", { class: "notice imp-msg", id: "imp-msg", role: "alert", tabindex: "-1" });
+      if (k === "no_credits_left") {
+        // The same words as everywhere, with "AI settings" and "upgrade your plan" as links (as ewCreditsNote does)
+        var words = D.errorText("no_credits_left"), a = "AI settings", b = "upgrade your plan", ia = words.indexOf(a), ib = words.indexOf(b);
+        var link = function (id, key, text) { return h("a", { id: id, href: location.pathname + "?tab=" + key, onclick: function (ev) { ev.preventDefault(); close(true); if (key === "subscription") subTab = "plan"; goTab(key); } }, text); };
+        var p = h("p", { style: "margin:0" });
+        if (ia < 0 || ib < ia) p.appendChild(h("span", { text: words }));
+        else {
+          p.appendChild(h("span", { text: words.slice(0, ia) })); p.appendChild(link("imp-link-ai", "ai", a));
+          p.appendChild(h("span", { text: words.slice(ia + a.length, ib) })); p.appendChild(link("imp-link-plan", att && !NL() ? "usage" : "subscription", b));
+          p.appendChild(h("span", { text: words.slice(ib + b.length) }));
+        }
+        p.appendChild(h("span", { text: " Nothing was changed." }));
+        box.appendChild(p);
+        return box;
+      }
+      box.appendChild(h("p", { style: "margin:0", text: impWords(r, set, st.mode === "text") }));
+      if (k === "not_linkedin" && r.can_use_anyway !== false && st.file) {
+        box.appendChild(h("p", { style: "margin:8px 0", text: "If it is your resume or another file about your own work, Dela AI can still write your profile from it." }));
+        box.appendChild(h("button", { class: "ghost small", type: "button", id: "imp-anyway", onclick: function () { st.flags.anyway = true; send(); } }, "Use this file anyway"));
+      }
+      if (k === "name_differs") {
+        var mine = h("input", { type: "checkbox", id: "imp-mine" });
+        mine.checked = !!st.flags.mine;
+        mine.addEventListener("change", function () { st.flags.mine = mine.checked; var s = body.querySelector("#imp-say"); if (s) s.textContent = ""; });
+        box.appendChild(h("label", { class: "imp-tick", for: "imp-mine" }, mine, h("span", { text: "This is my own LinkedIn profile" })));
+        box.appendChild(h("p", { class: "small", style: "margin:6px 0 0", text: "Tick the box and click \"Read my profile\" to go on. This does not change your LinkedIn check." }));
+      }
+      if (k === "looks_like_client_info") {
+        box.appendChild(h("p", { style: "margin:8px 0", text: "Other members and website visitors read your profile. Take the client information out, or confirm there is none." }));
+        box.appendChild(h("button", { class: "ghost small", type: "button", id: "imp-ci", onclick: function () { st.flags.ci = true; send(); } }, "It has no client information"));
+      }
+      return box;
+    }
+    function upload() {
+      var text = st.mode === "text";
+      var say = h("p", { class: "small", id: "imp-say", role: "status", text: st.say });
+      if (text) {
+        var ta = h("textarea", { id: "imp-text", rows: "9", style: "width:100%", "aria-describedby": "imp-text-hint" });
+        ta.value = st.text;
+        ta.addEventListener("input", function () { st.text = ta.value; st.flags = {}; say.textContent = ""; });
+        body.appendChild(h("label", { for: "imp-text", class: "imp-lab", text: "The text of your LinkedIn profile" }));
+        body.appendChild(ta);
+        body.appendChild(h("p", { class: "small muted", id: "imp-text-hint", text: "On LinkedIn, open your own profile. Copy your About, experience, education and skills, and paste them here. Leave out your email and phone." }));
+      } else {
+        var input = h("input", { type: "file", accept: "application/pdf,.pdf", style: "display:none", id: "imp-file", "aria-label": "Choose your LinkedIn PDF" });
+        input.addEventListener("change", function () { if (input.files.length) pick(input.files[0]); });
+        var mb = Number(set.max_mb);
+        var drop = h("div", { class: "imp-drop", id: "imp-drop" }, h("div", { style: "font-weight:700", text: st.file ? "Drop another PDF here" : "Drop the PDF here" }), h("div", { class: "small muted", style: "margin:4px 0 10px", text: "or" }),
+          h("button", { class: "ghost", type: "button", id: "imp-choose", onclick: function () { input.click(); } }, st.file ? "Choose another PDF" : "Choose the PDF"),
+          h("div", { class: "small muted", style: "margin-top:10px", text: mb > 0 ? "A PDF up to " + mb + " MB." : "A PDF." }), input);
+        drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
+        drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
+        drop.addEventListener("drop", function (e) { e.preventDefault(); drop.classList.remove("over"); var fs = e.dataTransfer && e.dataTransfer.files; if (fs && fs.length) pick(fs[0]); });
+        body.appendChild(drop);
+        if (st.file) {
+          var kb = Math.max(1, Math.round(st.file.size / 1024));
+          body.appendChild(h("div", { class: "imp-file", id: "imp-chosen" }, h("span", { class: "imp-pdf", "aria-hidden": "true", text: "PDF" }), h("div", null, h("b", { text: st.file.name }), h("div", { class: "small muted", text: kb >= 1024 ? (Math.round(kb / 102.4) / 10) + " MB" : kb + " KB" }))));
+        }
+      }
+      if (st.ask) body.appendChild(why());
+      body.appendChild(note(text ? "Dela AI reads the text and does not keep it. Your email, phone and links are left out. Do not paste text with client names or case details."
+        : "Dela AI reads the file and does not keep it. Your email, phone and links are left out. Do not upload a file with client names or case details.", "imp-keep"));
+      // The sensitive data notice, shown where people upload or type
+      body.appendChild(h("p", { class: "small muted", role: "note", id: "imp-sensitive", text: me.notice ? String(me.notice) : "Never put sensitive data in Dela AI: " + SENSITIVE_KINDS + "." }));
+      if (inStart && (String(o.body.headline || "").trim() || String(o.body.summary || "").trim())) body.appendChild(h("p", { class: "small", id: "imp-replaces", text: "Your profile already has text. Importing replaces the headline, summary, experience, tools and services on the next screens." }));
+      var read = h("button", { class: "blue", type: "button", id: "imp-read" }, "Read my profile");
+      read.addEventListener("click", function () {
+        if (st.busy) return;
+        var stop = "";
+        if (text && !st.text.trim()) stop = "Paste the text of your LinkedIn profile first.";
+        else if (!text && !st.file) stop = "Choose the PDF first.";
+        else if (st.ask && st.ask.reason === "name_differs" && !st.flags.mine) stop = "Tick \"This is my own LinkedIn profile\" to go on, or " + (text ? "paste your own profile." : "choose another file.");
+        if (stop) { st.say = stop; say.textContent = stop; var bad = body.querySelector(text && !st.text.trim() ? "#imp-text" : !text && !st.file ? "#imp-choose" : "#imp-mine"); if (bad) bad.focus(); return; }
+        send();
+      });
+      var cost = costLine();
+      body.appendChild(foot(read, cost ? h("span", { class: "small muted", id: "imp-cost", text: cost }) : null));
+      body.appendChild(say);
+      body.appendChild(h("div", { class: "imp-more" }, h("button", { class: "linkish", type: "button", id: "imp-swap", onclick: function () { st.mode = text ? "pdf" : "text"; st.ask = null; st.say = ""; st.flags = {}; paint(text ? "#imp-choose" : "#imp-text"); } }, text ? "Have the PDF? Upload it instead" : "On a phone? Paste the text instead"),
+        h("button", { class: "linkish", type: "button", id: "imp-back-1", onclick: function () { st.step = 1; paint(); } }, "Back to step 1")));
+    }
+    function waiting() {
+      body.appendChild(h("p", { style: "font-weight:700", id: "imp-wait", role: "status", text: "Dela AI is reading your profile. About 20 seconds." }));
+      body.appendChild(h("ul", { class: "imp-prog" }, ["Checking the file", "Leaving out contact details", "Sorting it into your profile sections", att ? "Rewriting for freelancers who may work with your firm" : "Rewriting for attorneys who are hiring"].map(function (t) { return h("li", { text: t }); })));
+      body.appendChild(note(inStart ? "Nothing is on your profile yet. You check everything on the next screens." : "Nothing is on your profile yet. You review everything on the next screen."));
+    }
+    // One request at a time: a second click while it runs does nothing
+    function send() {
+      if (st.busy) return;
+      st.busy = true; st.say = "";
+      paint();
+      var f = st.flags, q = ["mine", "anyway", "ci"].filter(function (k) { return f[k]; }).map(function (k) { return k + "=1"; });
+      var p = st.mode === "text" ? api.post("/profile/import-text", { text: st.text, mine: !!f.mine, ci: !!f.ci })
+        : api.raw("/profile/import" + (q.length ? "?" + q.join("&") : ""), st.file, "application/pdf");
+      p.then(function (r) {
+        if (st.closed) return;
+        if (!r || r.ok !== true) { st.busy = false; st.step = 2; st.ask = r && r.reason ? r : { reason: "import_failed" }; paint("msg"); return; }
+        if (typeof r.free_left === "number") set.free_left = r.free_left;
+        if (typeof r.cost === "number") set.cost = r.cost;
+        var d = r.draft || {};
+        if (Array.isArray(d.services)) d.services = d.services.map(impService).filter(function (sv) { return sv.title; });
+        if (inStart) { close(true); o.draft(d, r.questions || []); return; }
+        st.res = r;
+        // The category names come from the website's list the Profile page already reads
+        return (att ? Promise.resolve(null) : loadCats().catch(function () { return null; })).then(function (idx) {
+          if (st.closed) return;
+          sections(d, idx && idx.ok ? idx : null);
+          st.busy = false; st.step = 3; st.ask = null;
+          paint();
+        });
+      }).catch(function () { if (st.closed) return; st.busy = false; st.step = 2; st.ask = { reason: "import_failed" }; paint("msg"); });
+    }
+
+    // 3. Review. A box that is empty on the profile starts ticked; one that has text or items shows "Now" beside what
+    // came from the file and starts unticked, so nothing the member wrote is replaced without their tick.
+    function chips(list) { return h("div", null, list.map(function (t) { return h("span", { class: "imp-chip", text: t }); })); }
+    function words(list) { var out = [], seen = {}; (Array.isArray(list) ? list : []).forEach(function (t) { t = String(t || "").trim(); var k = t.toLowerCase(); if (t && !seen[k]) { seen[k] = true; out.push(t); } }); return out; }
+    function same(a, b) { return a.length === b.length && a.every(function (t, i) { return t === b[i]; }); }
+    function sections(d, idx) {
+      var b = o.body, secs = [];
+      var add = function (s) { s.tick = !s.filled; secs.push(s); };
+      var cap = function (list, key) { var n = lim(key); return n === Infinity ? list : list.slice(0, n); };
+      var textSec = function (key, name) {
+        var v = String(d[key] || "").trim(), cur = String(b[key] === null || b[key] === undefined ? "" : b[key]).trim();
+        if (!v || v === cur) return;
+        add({ key: key, name: name, filled: !!cur, has: "You already wrote one", now: cur ? h("div", { class: "imp-text", text: cur }) : null, from: h("div", { class: "imp-text", text: v }), write: function () { b[key] = v; } });
+      };
+      var listSec = function (key, name, vals, tag) {
+        var cur = words(b[key]);
+        if (!vals.length || same(vals, cur)) return;
+        add({ key: key, name: name, tag: tag, filled: !!cur.length, has: "You already have some", now: cur.length ? chips(cur) : null, from: chips(vals), write: function () { b[key] = vals.slice(); if (key === "software") b.software_none = false; } });
+      };
+      var svcLines = function (list) { return h("div", null, list.map(function (sv) { return h("div", null, h("b", { text: sv.title }), sv.for_whom ? h("span", { class: "muted", text: " · " + sv.for_whom }) : null); })); };
+      textSec("headline", "Headline"); textSec("summary", "Summary"); textSec("experience", "Experience"); textSec("education", "Education");
+      if (att) {
+        // Only Lawfecta's own practice areas, whatever the answer holds
+        var known = o.areas || [];
+        listSec("practice_areas", "Practice areas", cap(words(d.practice_areas).filter(function (a) { return known.indexOf(a) >= 0; }), "practice_areas_max"), "From Lawfecta's list");
+        listSec("software", "Tech tools", cap(words(d.software), "software_max"));
+        // The firm's name and the role are offered only for a box that is empty
+        var fn = String(b.firm_name || "").trim() ? "" : String(d.firm_name || "").trim(), fr = String(b.firm_role || "").trim() ? "" : String(d.firm_role || "").trim();
+        if (fn || fr) add({ key: "firm", name: "Firm", filled: false, from: h("div", null, fn ? h("span", null, "Firm name: ", h("b", { text: fn })) : null, fn && fr ? " · " : null, fr ? h("span", null, "Your role at the firm: ", h("b", { text: fr })) : null), write: function () { if (fn) b.firm_name = fn; if (fr) b.firm_role = fr; } });
+      } else {
+        listSec("skills", "Skills", words(d.skills));
+        listSec("software", "Tech tools", cap(words(d.software), "software_max"));
+        var svc = cap(Array.isArray(d.services) ? d.services : [], "services_max"), curSvc = (Array.isArray(b.services) ? b.services : []).filter(function (sv) { return String(sv.title || "").trim(); });
+        if (svc.length) add({ key: "services", name: "Services", tag: "You add the prices", filled: !!curSvc.length, has: "You already have some", now: curSvc.length ? svcLines(curSvc) : null, from: svcLines(svc), write: function () { b.services = svc.map(impService); } });
+        // Categories only from the website's own list: a key the list does not have is dropped, never made
+        if (idx) {
+          var top = idx.byKey[d.category_top] && idx.byKey[d.category_top].level === 1 ? d.category_top : "";
+          var subs = words(d.categories).filter(function (k) { return idx.byKey[k] && idx.byKey[k].level > 1; }).slice(0, idx.max);
+          var curSubs = words(b.categories).filter(function (k) { return idx.byKey[k]; });
+          var curTop = b.category_top && idx.byKey[b.category_top] ? b.category_top : curSubs[0] ? idx.byKey[curSubs[0]].top : "";
+          var showTop = top || (subs[0] ? idx.byKey[subs[0]].top : "");
+          var catLine = function (t, list) { return h("div", null, t ? h("span", null, "Main category: ", h("b", { text: idx.byKey[t].name })) : null, t && list.length ? " · " : null, list.length ? h("span", null, "Specialties: ", list.map(function (k) { return h("span", { class: "imp-chip", text: idx.byKey[k].name }); })) : null); };
+          if ((top || subs.length) && !(same(subs, curSubs) && (!top || top === curTop))) {
+            // The same main category with no specialties yet counts as empty: the tick only adds to it
+            var catFilled = !!curSubs.length || !!(curTop && top && curTop !== top);
+            add({ key: "category", name: "Category", tag: "From Lawfecta's list", filled: catFilled, has: "You already have some", now: catFilled ? catLine(curTop, curSubs) : null, from: catLine(showTop, subs), write: function () { if (top) b.category_top = top; b.categories = subs.slice(); } });
+          }
+        }
+      }
+      st.secs = secs;
+    }
+    function review() {
+      var r = st.res || {}, from = r.linkedin === false ? "From your file" : "From LinkedIn";
+      var msg = h("p", { class: "small", id: "imp-say", role: "status" });
+      if (!st.secs.length) {
+        body.appendChild(h("p", { id: "imp-none", text: "Dela AI found nothing new to add to your profile. Your profile was not changed." }));
+        if (att) body.appendChild(attNote());
+        body.appendChild(foot(h("button", { class: "blue", type: "button", id: "imp-cancel", onclick: function () { close(); } }, "Close")));
+        return;
+      }
+      // The server says whether the file is the one LinkedIn makes, so the mark is shown once it has been read
+      if (r.linkedin === true && st.mode === "pdf" && st.file) body.appendChild(h("div", { class: "imp-file", id: "imp-chosen" }, h("span", { class: "imp-pdf", "aria-hidden": "true", text: "PDF" }), h("b", { class: "grow", text: st.file.name }), h("span", { class: "badge", id: "imp-looks", text: "Looks like LinkedIn's PDF" })));
+      body.appendChild(h("p", { class: "notice imp-warn", role: "note", id: "imp-warn", text: "Check every word. Dela AI used only what is in your " + (r.linkedin === false ? "file" : "LinkedIn profile") + ". Leave out client names and case details. Untick anything you do not want." }));
+      st.secs.forEach(function (s) {
+        var cb = h("input", { type: "checkbox", id: "imp-t-" + s.key });
+        cb.checked = s.tick;
+        cb.addEventListener("change", function () { s.tick = cb.checked; msg.textContent = ""; });
+        body.appendChild(h("div", { class: "imp-sec", "data-sec": s.key },
+          h("label", { class: "imp-sec-t", for: "imp-t-" + s.key }, cb, h("span", { text: s.name }), h("span", { class: "grow" }),
+            s.tag ? h("span", { class: "badge off", text: s.tag }) : null, h("span", { class: s.filled ? "badge off" : "badge", text: s.filled ? s.has : "Empty on your profile" })),
+          s.filled ? h("div", { class: "imp-sec-b imp-two" }, h("div", { class: "imp-now" }, h("b", { text: "Now" }), s.now), h("div", { class: "imp-from" }, h("b", { text: from }), s.from)) : h("div", { class: "imp-sec-b" }, s.from)));
+      });
+      var qs = words(r.questions).slice(0, 4);
+      if (qs.length) body.appendChild(h("p", { class: "dw-note imp-note", role: "note", id: "imp-asks" }, h("span", { class: "dw-i", "aria-hidden": "true", text: "i" }),
+        h("span", null, h("b", { text: "Dela AI asks:" }), " " + qs.join(" "), h("span", { class: "muted", text: att ? " Answering these in your Summary helps freelancers decide to work with you." : " Answering these in your Summary helps attorneys choose you." }))));
+      if (att) body.appendChild(attNote());
+      var addBtn = h("button", { class: "blue", type: "button", id: "imp-add" }, "Add to my profile");
+      addBtn.addEventListener("click", function () {
+        if (st.closed) return;
+        var picks = st.secs.filter(function (s) { return s.tick; });
+        if (!picks.length) { msg.textContent = "Tick at least one section, or click \"Cancel\"."; return; }
+        picks.forEach(function (s) { s.write(); });
+        close(true);
+        o.done(picks.length);
+      });
+      body.appendChild(foot(addBtn, h("button", { class: "ghost", type: "button", id: "imp-cancel", onclick: function () { close(); } }, "Cancel"),
+        h("span", { class: "small muted", id: "imp-unsaved", text: "Nothing is saved until you click \"" + o.saveName() + "\" on your profile." })));
+      body.appendChild(msg);
+    }
+    // The license is never read from a file: the Lawfecta Team verifies it
+    function attNote() { return h("p", { class: "dw-note imp-note", role: "note", id: "imp-not-filled" }, h("span", { class: "dw-i", "aria-hidden": "true", text: "i" }), h("span", null, h("b", { text: "Not filled from LinkedIn:" }), " your license, bar number and the states you are licensed in. The Lawfecta Team verifies those with the state bar.")); }
+    app.appendChild(back);
+    paint();
   }
 
   function draftHelper() {
@@ -27670,6 +28011,7 @@
       start.version = Number(p.version) || 0;
       start.lists = { areas: p.practice_areas || [], tools: p.tech_tools || [], zones: p.timezones || [], groups: p.tech_groups || [], regions: (p.settings || {}).regions || [] };
       start.linkedin = p.linkedin || null;
+      start.imp = (p.settings || {}).import || {};
       start.avatars = p.avatars && p.avatars.base ? p.avatars : { base: "", files: [] };
       start.photoUrl = p.photo_view_url || ""; start.photoSource = p.photo_source || "";
       start.state = p.state || {};
@@ -28062,19 +28404,37 @@
         startGo(2);
       }).catch(function (e) { start.busy = false; go.removeAttribute("aria-busy"); wrong(D.errorText(e && e.message ? e.message : "ai_failed")); });
     });
+    // Step 141: the freelancer's LinkedIn PDF drafts the next screens the way the notes do. There is no review step
+    // in the panel here: screens 2 and 3 are the review, and every word on them can be changed.
+    var impOn = liImportOn();
+    var impBtn = impOn ? h("button", { class: "ghost st-import-btn", type: "button", id: "st-import" }, icon("upload"), h("span", { text: "Import from LinkedIn" })) : null;
+    if (impBtn) impBtn.addEventListener("click", function () {
+      if (start.busy) return;
+      linkedinImport({ opener: impBtn, set: start.imp || {}, body: b, linkedin: b.linkedin,
+        draft: function (d, questions) {
+          // The member has moved on, or the page was left: nothing is changed under them
+          if (start.step !== 1 || !start.el || !start.el.contains(impBtn)) return;
+          d.questions = questions;
+          startApplyDraft(d);
+          start.confirm = false;
+          dwSay("Dela AI drafted your profile from LinkedIn. Check every word on the next screens.");
+          startGo(2);
+        } });
+    });
     var ways = [["st-way-linkedin", "c-blue", "profile", "Paste my LinkedIn About", "Open your LinkedIn profile, copy the About section, and paste it here.", "Paste your LinkedIn About section here."],
       ["st-way-resume", "c-teal", "doc", "Paste my resume", "Copy the text of your resume and paste it here. Leave out your address and phone.", "Paste the text of your resume here. Leave out your address and phone number."],
       ["st-way-own", "c-peach", "pencil", "Describe it in my own words", "What you do, for whom, how long, the tools you use and what you charge.", ""]];
     return h("div", { class: "dw-first" },
       h("div", { class: "dw-first-top" },
-        h("section", { class: "dw-hero", "aria-labelledby": "st-h" }, h("div", { class: "dw-hero-t" }, h("h2", { id: "st-h", tabindex: "-1", text: START_STEPS[0][0] }), h("p", { text: START_STEPS[0][1] })), dwHeroArt()),
+        h("section", { class: "dw-hero", "aria-labelledby": "st-h" }, h("div", { class: "dw-hero-t" }, h("h2", { id: "st-h", tabindex: "-1", text: START_STEPS[0][0] }), h("p", { id: "st-sub", text: impOn ? "Import your LinkedIn profile, or write a few lines. Dela AI writes your profile from it." : START_STEPS[0][1] })), dwHeroArt()),
         h("section", { class: "card dw-ctxcard", "aria-labelledby": "st-what-h" }, h("div", { class: "dw-ctx-top" }, icon("list"), h("h2", { id: "st-what-h", text: "What Dela AI writes for you" })),
           h("ul", { class: "st-list" }, ["Your headline and summary", "Your practice areas and tools", "The services attorneys can hire you for", "Your experience, in a few lines"].map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })),
           h("p", { class: "hsub", text: "You check every word before attorneys see it." }))),
       h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "About your work" },
         h("div", { class: "st-two" }, field("First name", first), field("Last name", last)),
         startPhoto(),
-        h("div", { class: "dw-composer" }, h("label", { for: "st-notes", class: "st-label", text: "About your work" }), notes,
+        h("div", { class: "dw-composer" }, impBtn ? h("div", { class: "st-import" }, impBtn, h("p", { class: "hsub", id: "st-import-or", text: "or write it here" })) : null,
+          h("label", { for: "st-notes", class: "st-label", text: "About your work" }), notes,
           start.notesFromListing ? h("p", { class: "hsub muted", id: "st-notes-from", text: "Your About text from your profile. Edit it, or draft your profile from it." }) : null,
           h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details, and never ID numbers, account numbers or passwords. No phone number, email or links either: Dela AI takes contact details out of a profile." }),
           status,

@@ -130,6 +130,35 @@ async function pdfText(b: Uint8Array): Promise<string> {
   return String(text ?? "").trim();
 }
 
+// Step 141 (Import from LinkedIn): the words of a PDF line by line, its page count, and the line in the largest
+// letters on page 1 (on LinkedIn's "Save to PDF" file that is the person's name). A file locked with a password, a
+// file that cannot be read and a file with more pages than allowed each say so. Nothing is kept.
+export type PdfLines = { ok: true; text: string; pages: number; biggest: string } | { ok: false; reason: "protected" | "damaged" | "too_many_pages"; pages?: number };
+export async function pdfLines(b: Uint8Array, maxPages: number): Promise<PdfLines> {
+  try {
+    const doc = await getDocumentProxy(new Uint8Array(b));
+    const pages = doc.numPages;
+    if (pages > Math.min(Math.max(maxPages, 1), MAX_PDF_PAGES)) return { ok: false, reason: "too_many_pages", pages };
+    let text = "", biggest = "", top = 0;
+    for (let n = 1; n <= pages && text.length < MAX_TEXT; n++) {
+      const tc = await (await doc.getPage(n)).getTextContent();
+      for (const raw of tc.items as Array<{ str?: string; height?: number; hasEOL?: boolean }>) {
+        const str = String(raw.str ?? ""), h = Number(raw.height ?? 0);
+        text += str + (raw.hasEOL ? "\n" : "");
+        if (n === 1 && /\p{L}/u.test(str)) {
+          if (h > top + 0.5) { top = h; biggest = str; }
+          else if (Math.abs(h - top) <= 0.5 && biggest.length < 200) biggest += " " + str;
+        }
+      }
+      text += "\n";
+    }
+    return { ok: true, text: text.slice(0, MAX_TEXT).trim(), pages, biggest: biggest.replace(/\s+/g, " ").trim() };
+  } catch (e) {
+    const name = String((e as { name?: unknown })?.name ?? "");
+    return { ok: false, reason: name === "PasswordException" || /password/i.test(String(e)) ? "protected" : "damaged" };
+  }
+}
+
 // Text for the AI. Images have none here; the AI looks at them directly when a member asks.
 export async function readText(ext: string, b: Uint8Array): Promise<string> {
   let t = "";
