@@ -4,10 +4,11 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { claimPick, claimPrepareCheck, handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 100000;
 const KEY = "site-test-key";
-const BASE = 9_700_000 + RUN * 10;
+const BASE = await numberBlock();
 let siteDown = false;
 const members = new Map<number, Record<string, unknown>>();
 const updates: Array<{ id: number; fields: Record<string, string> }> = [];

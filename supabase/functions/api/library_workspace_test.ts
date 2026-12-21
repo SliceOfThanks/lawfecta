@@ -6,6 +6,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { firstSentence, purposeLine, suggestStructure } from "./lib/documents/cards.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const ENV: Record<string, string> = { BD_SHARED_SECRET: "x".repeat(40), DELA_ORIGINS: "https://lawfecta.com" };
 const deps: Deps = { rpc, env: (k) => ENV[k] ?? "", fetch: (() => { throw new Error("no outside calls"); }) as typeof fetch };
@@ -16,9 +17,9 @@ async function call(method: string, path: string, session: string, body?: unknow
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 async function member(n: number): Promise<{ token: string; id: string }> {
-  const bd = 8_500_000 + RUN * 10 + n;
+  const bd = BD + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Lib " + n, `lw${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
@@ -35,7 +36,10 @@ async function doc(org: string, by: string, title: string, body: Record<string, 
 const setSwitch = (state: string) => pool.query("update feature_switches set state = $1 where key = 'library_workspace'", [state]);
 
 let att = { token: "", id: "" }, org = "";
+let found: { key: string; state: string }[] = [];
 Deno.test("setup", async () => {
+  // Keep the switches as found, so later suites see them unchanged.
+  found = (await pool.query("select key, state from feature_switches where key in ('playbook_library', 'document_standard', 'library_workspace')")).rows;
   await pool.query("update feature_switches set state = 'everyone' where key in ('playbook_library', 'document_standard')");
   att = await member(1);
   org = (await call("GET", "/library", att.token)).body.org_id;
@@ -80,7 +84,7 @@ Deno.test("the approved version's purpose is shown while a new draft is open", a
   assertEquals(p.purpose, "Approved purpose.");
 });
 
-Deno.test("What would you like to document? DELA suggests the structure in code, with a matching starter", async () => {
+Deno.test("What would you like to document? Dela AI suggests the structure in code, with a matching starter", async () => {
   const conflict = (await call("POST", "/documents/suggest", att.token, { text: "How we check for conflicts before accepting a new client" })).body;
   assertEquals([conflict.ok, conflict.type, conflict.starter?.id, conflict.group], [true, "sop", "int-conflict", "Client intake"]);
   assert(conflict.reason.includes("step-by-step procedure (SOP)"));
@@ -94,5 +98,6 @@ Deno.test("What would you like to document? DELA suggests the structure in code,
 
 Deno.test("teardown", async () => {
   await setSwitch("off");
+  for (const f of found) await pool.query("update feature_switches set state = $1 where key = $2", [f.state, f.key]);
   await pool.end();
 });

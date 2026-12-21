@@ -8,7 +8,15 @@ Rules: front matter with slug, title, audience, summary; the six required sectio
 (help:slug) point at an article that exists; pictures (shot:slug/n.png) are listed in tools/help_shots.mjs; every
 **bold** name in "How to use it" appears in the member app's code, so the steps name real buttons and cards.
 The seed inserts new articles only (on conflict do nothing): after that the admin Help tab is where articles change.
+
+An article whose wave's seed is already applied somewhere keeps that seed byte for byte. To change its text, edit the
+article and add "revised: <wave>" (a later wave) to its front matter: the earlier seed keeps the text it was released
+with (copied from that seed file), and the later wave's seed updates the title, summary and body on the site only where
+the article still has the text it was seeded with (the Team has not changed it in the admin Help tab), with a version.
+An article revised a second time lists every wave, oldest first ("revised: 9, 12"): the earlier waves' seeds keep their
+update byte for byte, and the newest wave's update also applies where the article still has an earlier update's text.
 """
+import hashlib
 import json
 import pathlib
 import re
@@ -17,7 +25,61 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ARTICLES = ROOT / "docs" / "help" / "articles"
 # Each wave of articles gets its own seed migration, so a released migration never changes
-SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT / "supabase" / "migrations" / "0180_help_attorney.sql", "4": ROOT / "supabase" / "migrations" / "0185_help_members.sql", "5": ROOT / "supabase" / "migrations" / "0190_help_claim.sql", "6": ROOT / "supabase" / "migrations" / "0194_help_refer.sql", "7": ROOT / "supabase" / "migrations" / "0231_help_freelancer_writing.sql", "8": ROOT / "supabase" / "migrations" / "0234_help_library_areas.sql"}
+SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT / "supabase" / "migrations" / "0180_help_attorney.sql", "4": ROOT / "supabase" / "migrations" / "0185_help_members.sql", "5": ROOT / "supabase" / "migrations" / "0190_help_claim.sql", "6": ROOT / "supabase" / "migrations" / "0194_help_refer.sql", "7": ROOT / "supabase" / "migrations" / "0231_help_freelancer_writing.sql", "8": ROOT / "supabase" / "migrations" / "0234_help_library_areas.sql", "9": ROOT / "supabase" / "migrations" / "0237_help_library_sources.sql", "10": ROOT / "supabase" / "migrations" / "0242_help_freelancer_helpers.sql", "11": ROOT / "supabase" / "migrations" / "0244_help_library_checklists.sql", "12": ROOT / "supabase" / "migrations" / "0246_help_library_twelve_areas.sql", "13": ROOT / "supabase" / "migrations" / "0256_help_article_editor.sql", "14": ROOT / "supabase" / "migrations" / "0267_help_profile_two_way.sql", "15": ROOT / "supabase" / "migrations" / "0258_help_article_review.sql", "21": ROOT / "supabase" / "migrations" / "0298_help_library_invites.sql", "22": ROOT / "supabase" / "migrations" / "0291_help_promotions.sql", "20": ROOT / "supabase" / "migrations" / "0276_help_categories_two_way.sql", "18": ROOT / "supabase" / "migrations" / "0281_help_dela_conversation.sql", "19": ROOT / "supabase" / "migrations" / "0283_help_editor_workspace.sql", "23": ROOT / "supabase" / "migrations" / "0311_help_independent_review.sql",
+         "24": ROOT / "supabase" / "migrations" / "0312_help_suggested_edits.sql",
+         "27": ROOT / "supabase" / "migrations" / "0330_help_editor_mockups.sql",
+         "28": ROOT / "supabase" / "migrations" / "0332_help_simple_page.sql",
+         "29": ROOT / "supabase" / "migrations" / "0334_help_document_types.sql",
+         # Wave 30 adds no article: it brings six articles in line with the document page of step 119h (new names)
+         "30": ROOT / "supabase" / "migrations" / "0336_help_document_page_names.sql",
+         "31": ROOT / "supabase" / "migrations" / "0337_help_document_stages.sql",
+         # Wave 32 adds no article: it brings two articles in line with the renamed review settings (step 119h fixes)
+         "32": ROOT / "supabase" / "migrations" / "0345_help_review_setting_names.sql",
+         "40": ROOT / "supabase" / "migrations" / "0370_help_step_122.sql",
+         # Wave 41 adds no article: the tools card of Ask Dela AI was renamed and gained a toggle and a picker (step 122d)
+         "41": ROOT / "supabase" / "migrations" / "0381_help_step_122d.sql",
+         # Wave 42 adds no article: pictures and several-part drafts in the chat beside a document, and optional menu paths (step 125)
+         "42": ROOT / "supabase" / "migrations" / "0411_help_step125.sql",
+         "45": ROOT / "supabase" / "migrations" / "0396_help_promotion_editor.sql",
+         "65": ROOT / "supabase" / "migrations" / "0525_help_profile_menu_links.sql",
+         # Wave 47: the swimlane chart editor on Workflow documents (step 126); 45 is step 112b, 46 is step 124 (held)
+         "47": ROOT / "supabase" / "migrations" / "0391_help_swimlane_chart.sql",
+         # Wave 52 adds no article: the swimlane chart article after Stacey's third check (step 126e): full screen,
+         # lane names that stay in view, scrolling while dragging, the "Downloaded" message, no empty lanes from
+         # Dela AI's drawing and the chart's own landscape page in the PDF
+         "52": ROOT / "supabase" / "migrations" / "0393_help_swimlane_126e.sql",
+         "49": ROOT / "supabase" / "migrations" / "0461_help_library_headings.sql",
+         # Wave 48: a Workflow's "Start and end points" links it to what starts it and what comes next (step 126)
+         "48": ROOT / "supabase" / "migrations" / "0441_help_workflow_links.sql",
+         # Wave 62: the status banner at the top of the freelancer Profile page (step 130, switch profile_header)
+         "62": ROOT / "supabase" / "migrations" / "0521_help_profile_header.sql",
+         # Wave 66: one "Profile sections" menu on the freelancer Profile page (step 130c, switch profile_menu), and the
+         # banner's checklist in milestones with "Help" beside the page (a revision of wave 62's article)
+         "66": ROOT / "supabase" / "migrations" / "0523_help_profile_menu.sql",
+         # Wave 56: the freelancer Services & skills section in order, main category, specialties, tasks (step 128)
+         "56": ROOT / "supabase" / "migrations" / "0481_help_services_skills.sql",
+         # Wave 76 adds no article: step 134 opened to everyone. The SOP page article names the "Linked checklist" box
+         # and both advice headings of the "Review" tab; the swimlane chart article says an SOP has the chart too
+         "76": ROOT / "supabase" / "migrations" / "0652_help_sop_page_open.sql",
+         "77": ROOT / "supabase" / "migrations" / "0654_help_sop_or_policy.sql",
+         # Wave 78 adds no article: step 134 release 2 opened to everyone. Six articles say a firm writes SOPs and
+         # Policies, that Workflow and Playbook are older types with "Change to an SOP", and name the chat's buttons
+         # "Generate SOP now" and "Generate policy now"
+         "78": ROOT / "supabase" / "migrations" / "0655_help_two_types_revised.sql",
+         # Wave 70 adds no article: services, articles, promotions and reviews are tabs of the freelancer Profile page,
+         # and "Profile documents" is in its section menu (step 129)
+         "70": ROOT / "supabase" / "migrations" / "0545_help_profile_tabs.sql",
+         # Wave 46: "Generate with Dela AI" on a new checklist and headings inside a checklist (step 124)
+         "46": ROOT / "supabase" / "migrations" / "0641_help_checklist_generate.sql",
+         # Wave 71: "Connect LinkedIn" on the freelancer's LinkedIn check (step 140)
+         "71": ROOT / "supabase" / "migrations" / "0701_help_connect_linkedin.sql",
+         # Wave 75: how an SOP page is laid out, its boxes under "Details" and the one "Review" tab (step 134, switch sop_one_document)
+         "75": ROOT / "supabase" / "migrations" / "0651_help_sop_one_document.sql",
+         # Wave 79 adds no article: "The LinkedIn check" points to "Connect LinkedIn", the faster way in the same card (step 140)
+         "79": ROOT / "supabase" / "migrations" / "0702_help_linkedin_check_connect.sql",
+         # Wave 80 adds no article: the two Profile guides after the page was brought in line with Stacey's mock-up of
+         # 2026-12-20 (step 130e): five milestones, one flat menu, "Edit name", "Change photo" and "Save changes"
+         "80": ROOT / "supabase" / "migrations" / "0704_help_profile_mockup.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
@@ -78,6 +140,14 @@ def check(arts):
             errors.append(f"{where}: the file name must be the slug")
         if a.get("wave") not in SEEDS:
             errors.append(f"{where}: wave must be one of {sorted(SEEDS)} (add a new seed file to SEEDS for a new wave)")
+        revs = revs_of(a)
+        if revs and (any(r not in SEEDS or not r.isdigit() for r in revs) or not a.get("wave", "").isdigit()
+                     or [int(r) for r in revs] != sorted({int(r) for r in revs}) or int(revs[0]) <= int(a["wave"])):
+            errors.append(f"{where}: revised must be waves in {sorted(SEEDS)} after the article's own wave, oldest first")
+        elif revs and a.get("wave") in SEEDS and frozen(a["wave"], s) is None:
+            errors.append(f"{where}: revised, but {SEEDS[a['wave']].relative_to(ROOT)} has no seeded text for {s}")
+        elif any(frozen_revision(r, s) is None for r in revs[:-1]):
+            errors.append(f"{where}: revised lists an earlier wave whose seed has no update for {s}")
         if a.get("audience") not in AUDIENCES:
             errors.append(f"{where}: audience must be one of {sorted(AUDIENCES)}")
         if a.get("kind", "article") not in KINDS:
@@ -133,10 +203,92 @@ def q(v):
     return "'" + str(v).replace("'", "''") + "'"
 
 
-def sql(arts, wave):
+HEAD = "insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ("
+TAIL = ") on conflict (slug) do nothing;"
+
+
+def frozen(wave, slug):
+    """The insert an already-released seed made for this article, exactly as it is in that seed file (None if absent)."""
+    path = SEEDS.get(wave)
+    if not path or not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8")
+    start = text.find(HEAD + q(slug) + ", ")
+    if start < 0:
+        return None
+    end = text.find(TAIL, start)
+    return None if end < 0 else text[start:end + len(TAIL)]
+
+
+def revs_of(a):
+    """The waves that revised this article, oldest first ("revised: 9, 12")."""
+    return [r.strip() for r in a.get("revised", "").split(",") if r.strip()]
+
+
+REV_HEAD = "-- {}: new text from docs/help/articles, only where the article still has the text it was seeded with"
+REV_TAIL = "and not exists (select 1 from help_article_versions v where v.slug = a.slug and v.version = a.version) on conflict do nothing;\n"
+
+
+def frozen_revision(wave, slug):
+    """The update an already-released seed made to this article, exactly as it is in that seed file (None if absent)."""
+    path = SEEDS.get(wave)
+    if not path or not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8")
+    start = text.find(REV_HEAD.format(slug) + "\n")
+    if start < 0:
+        return None
+    end = text.find(REV_TAIL, start)
+    return None if end < 0 else text[start:end + len(REV_TAIL)]
+
+
+def unquote(text, at):
+    """The SQL string that starts at text[at] (a single quote): its value and the place just after it."""
+    out, i = [], at + 1
+    while True:
+        j = text.index("'", i)
+        out.append(text[i:j])
+        if text[j:j + 2] == "''":
+            out.append("'")
+            i = j + 2
+        else:
+            return "".join(out), j + 1
+
+
+def revised_text(block):
+    """Title, summary and body that a released update wrote."""
+    vals = []
+    at = 0
+    for name in ("set title = ", ", summary = ", ", body = "):
+        at = block.index(name, at) + len(name)
+        v, at = unquote(block, at)
+        vals.append(v)
+    return vals
+
+
+def revision(a, earlier=()):
+    """The update a later wave makes to an article whose text changed after its own seed was applied. earlier: the
+    released updates of earlier waves; the article may also still hold one of those texts."""
+    first = "(select v.snapshot->>'{}' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1)"
+    return [f"-- {a['slug']}: new text from docs/help/articles, only where the article still has the text it was seeded with",
+            "update help_articles a set title = " + q(a["title"]) + ", summary = " + q(a["summary"]) + ", body = " + q(a["body"])
+            + ", version = a.version + 1, last_checked = current_date, updated_at = now()",
+            "where a.slug = " + q(a["slug"]) + (" and ((" if earlier else " and ") + "a.title = " + first.format("title") + " and a.summary = " + first.format("summary")
+            + " and a.body = " + first.format("body")
+            + "".join(") or (a.title = " + q(t) + " and a.summary = " + q(su) + " and md5(a.body) = " + q(hashlib.md5(b.encode("utf-8")).hexdigest())
+                      for t, su, b in (revised_text(e) for e in earlier)) + ("))" if earlier else "") + ";",
+            "insert into help_article_versions (slug, version, snapshot, action)",
+            "select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = " + q(a["slug"]) + " and a.body = " + q(a["body"]),
+            "and not exists (select 1 from help_article_versions v where v.slug = a.slug and v.version = a.version) on conflict do nothing;", ""]
+
+
+def sql(arts, wave, revised=()):
     out = [f"-- Step 99: Help Center articles, wave {wave}. GENERATED by tools/help_seed.py from docs/help/articles. Do not edit by hand.",
            "-- New articles only: an article the Team has already saved or changed in the admin Help tab is left alone.", ""]
     for a in sorted(arts, key=lambda x: x["slug"]):
+        if a.get("revised"):
+            out.append(frozen(wave, a["slug"]) or "")
+            continue
         plans = [p.strip() for p in a.get("plans", "").split(",") if p.strip()]
         sw = a.get("switch") or ""
         out.append("insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ("
@@ -146,6 +298,12 @@ def sql(arts, wave):
                                 "'published'", str(int(a.get("sort", "100") or 100))])
                    + ") on conflict (slug) do nothing;")
     out.append("")
+    for a in sorted(revised, key=lambda x: x["slug"]):
+        revs = revs_of(a)
+        if wave != revs[-1]:
+            out += (frozen_revision(wave, a["slug"]) or "").split("\n")
+        else:
+            out += revision(a, [frozen_revision(r, a["slug"]) or "" for r in revs[:-1]])
     out.append("insert into help_article_versions (slug, version, snapshot, action)")
     out.append("select a.slug, a.version, dela_help_row(a), 'created' from help_articles a")
     out.append("where not exists (select 1 from help_article_versions v where v.slug = a.slug) on conflict do nothing;")
@@ -155,7 +313,7 @@ def sql(arts, wave):
 def main(argv):
     arts, errors = load()
     errors += check(arts)
-    texts = {w: sql([a for a in arts if a.get("wave") == w], w) for w in SEEDS}
+    texts = {w: sql([a for a in arts if a.get("wave") == w], w, [a for a in arts if w in revs_of(a)]) for w in SEEDS}
     if "--check" in argv:
         for w, out in SEEDS.items():
             if not out.exists() or out.read_text(encoding="utf-8") != texts[w]:

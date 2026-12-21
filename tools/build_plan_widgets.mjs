@@ -48,7 +48,7 @@ const ROLES = {
     feature: "business", badge: "For firms",
     names: { free: "Free", plus: "Plus", pro: "Pro", business: "Business" },
     blurbs: {
-      free: "Try DELA and post your first Flex Gig.",
+      free: "Try Dela AI and post your first Flex Gig.",
       plus: "For solo attorneys who delegate often.",
       pro: "For busy practices with steady delegation.",
       business: "For firms with a team.",
@@ -57,7 +57,7 @@ const ROLES = {
   },
   freelancer: {
     key: "fl", side: "freelancer", tab: "Freelancers", title: "Plans for freelancers",
-    intro: "Find attorney clients, send proposals and get paid through DELA. Pick the plan that fits your business.",
+    intro: "Find attorney clients, send proposals and get paid through Dela AI. Pick the plan that fits your business.",
     feature: "pro", badge: "Popular choice",
     names: { free: "Free", plus: "Plus", pro: "Pro", business: "Business" },
     blurbs: {
@@ -70,7 +70,7 @@ const ROLES = {
   },
   agency: {
     key: "ag", side: "freelancer", tab: "Agencies", title: "Plans for agencies",
-    intro: "Run your legal support agency on DELA: win attorney clients, share the work with your team and get paid in one place.",
+    intro: "Run your legal support agency on Dela AI: win attorney clients, share the work with your team and get paid in one place.",
     feature: "business", badge: "For agencies",
     names: { free: "Free", plus: "Plus", pro: "Pro", business: "Business (agency)" },
     blurbs: {
@@ -190,8 +190,8 @@ function notes(d, role) {
 <li>The platform fee is ${pct(oneFee(d, role.side))} on every plan. It is charged on each engagement, separately for each side, with a minimum of ${floor} per side. It is charged once per engagement, not per milestone.</li>
 <li>Business includes ${seats} team seats, the owner included. Extra seats are ${seat} a month each.</li>
 <li>New members get a ${trialDays} day free trial of ${esc(trialTier)}.</li>
-<li>Your ${who} plan is separate from any other DELA plan you hold. Each side has its own plan, fees and limits.</li>
-<li>Do not put confidential client information in DELA. Members are responsible for what they enter.</li>
+<li>Your ${who} plan is separate from any other Dela AI plan you hold. Each side has its own plan, fees and limits.</li>
+<li>Do not put confidential client information in Dela AI. Members are responsible for what they enter.</li>
 </ul></div>`;
 }
 
@@ -269,7 +269,7 @@ function widget(d, { name, id, varName, roles, heroTitle, heroText }) {
     ? `<div class="dp-seg" role="group" aria-label="Who are you">${roles.map((r, i) => `<button type="button" data-show="${r.key}" aria-pressed="${i === 0}">${esc(r.tab)}</button>`).join("")}</div>`
     : "";
   const periodSeg = `<div class="dp-seg" role="group" aria-label="Billing period"><button type="button" data-period="monthly" aria-pressed="true">Monthly</button><button type="button" data-period="yearly" aria-pressed="false">Yearly<span class="dp-save">2 months free</span></button></div>`;
-  return `<!-- ${name}: DELA plans widget for Brilliant Directories.
+  return `<!-- ${name}: Dela AI plans widget for Brilliant Directories.
      Made by tools/build_plan_widgets.mjs from config/decisions.json (sheet ${d.sheet_version}, updated ${d.updated}).
      Do not edit prices here. When a price or limit changes in the Decision Sheet, Claude makes a new copy of this widget. -->
 ${linkBlock(varName, codes, roleWords)}
@@ -288,10 +288,10 @@ ${script(id, varName, multi)}
 
 export function build(d = loadDecisions()) {
   return {
-    "DELA-Plans-Attorney.html": widget(d, { name: "DELA-Plans-Attorney", id: "dela-plans-att", varName: "delaPlansAttLinks", roles: [ROLES.attorney], heroTitle: "DELA plans for attorneys", heroText: "Simple monthly plans. Pay yearly and get two months free." }),
-    "DELA-Plans-Freelancer.html": widget(d, { name: "DELA-Plans-Freelancer", id: "dela-plans-fl", varName: "delaPlansFlLinks", roles: [ROLES.freelancer], heroTitle: "DELA plans for freelancers", heroText: "Simple monthly plans. Pay yearly and get two months free." }),
-    "DELA-Plans-Agency.html": widget(d, { name: "DELA-Plans-Agency", id: "dela-plans-ag", varName: "delaPlansAgLinks", roles: [ROLES.agency], heroTitle: "DELA plans for agencies", heroText: "Simple monthly plans. Pay yearly and get two months free." }),
-    "DELA-Plans-All.html": widget(d, { name: "DELA-Plans-All", id: "dela-plans-all", varName: "delaPlansAllLinks", roles: [ROLES.attorney, ROLES.freelancer, ROLES.agency], heroTitle: "DELA plans", heroText: "Choose who you are to see your plans. Pay yearly and get two months free." }),
+    "DELA-Plans-Attorney.html": widget(d, { name: "DELA-Plans-Attorney", id: "dela-plans-att", varName: "delaPlansAttLinks", roles: [ROLES.attorney], heroTitle: "Dela AI plans for attorneys", heroText: "Simple monthly plans. Pay yearly and get two months free." }),
+    "DELA-Plans-Freelancer.html": widget(d, { name: "DELA-Plans-Freelancer", id: "dela-plans-fl", varName: "delaPlansFlLinks", roles: [ROLES.freelancer], heroTitle: "Dela AI plans for freelancers", heroText: "Simple monthly plans. Pay yearly and get two months free." }),
+    "DELA-Plans-Agency.html": widget(d, { name: "DELA-Plans-Agency", id: "dela-plans-ag", varName: "delaPlansAgLinks", roles: [ROLES.agency], heroTitle: "Dela AI plans for agencies", heroText: "Simple monthly plans. Pay yearly and get two months free." }),
+    "DELA-Plans-All.html": widget(d, { name: "DELA-Plans-All", id: "dela-plans-all", varName: "delaPlansAllLinks", roles: [ROLES.attorney, ROLES.freelancer, ROLES.agency], heroTitle: "Dela AI plans", heroText: "Choose who you are to see your plans. Pay yearly and get two months free." }),
   };
 }
 
@@ -315,7 +315,7 @@ function planLabel(d, code) {
 export function handoff(d, files) {
   const L = [];
   const priceRow = (side) => d.plans.tiers.map((t) => `${d.plans.tier_names[t]} ${money(d.plans[side].monthly_cents[t])} a month`).join(", ");
-  L.push("# DELA plan widgets: setup handoff for ChatGPT", "");
+  L.push("# Dela AI plan widgets: setup handoff for ChatGPT", "");
   L.push(`Made by tools/build_plan_widgets.mjs from config/decisions.json (sheet ${d.sheet_version}, updated ${d.updated}). Do not edit this file by hand.`, "");
   L.push("## 1. Instructions for ChatGPT", "");
   L.push("You are helping Stacey, the owner of Lawfecta, add four pricing widgets to her Brilliant Directories (BD) website. Stacey is not technical. Walk her through one step at a time and wait for her to say each step is done before giving the next one.", "");
@@ -337,7 +337,7 @@ export function handoff(d, files) {
   L.push(`- Platform fee: ${pct(oneFee(d, "attorney"))} for attorneys and ${pct(oneFee(d, "freelancer"))} for freelancers and agencies, on every plan. No plan lowers it.`, "");
   L.push("Each plan has a button. The button goes to the signup link for that plan (section 3).", "");
   L.push("## 3. What to replace and where", "");
-  L.push("Where: at the very top of each widget's code there is a block that starts with the words `SIGNUP LINKS (change these)`. Under it is a short list, one line per plan. Every link starts as `\"/join\"` (the website's join page) because the DELA membership plans are not set up on the website yet.", "");
+  L.push("Where: at the very top of each widget's code there is a block that starts with the words `SIGNUP LINKS (change these)`. Under it is a short list, one line per plan. Every link starts as `\"/join\"` (the website's join page) because the Dela AI membership plans are not set up on the website yet.", "");
   L.push("What: replace `/join` between the quotes with the signup page for that plan on www.lawfecta.co. Use only the part after the website name, starting with a slash. For example, if the signup page is www.lawfecta.co/checkout/7, the line becomes `fl_plus: \"/checkout/7\",`. If Stacey does not have a plan's signup page yet, leave that line as `\"/join\"`.", "");
   L.push("Stacey can find a plan's signup page in the BD admin where her membership plans are listed (Membership Plans). The exact link depends on how each plan is set up, so ask her to open the plan's signup page on the website, copy the address from the browser, and paste it to you. Then give her back the finished line, using only the part after the website name.", "");
   for (const w of WIDGET_INFO) {

@@ -206,7 +206,7 @@
       },
       "status": "C",
       "source": "Stacey 2026-12-01 (freelancer and agency plans: Free 50, Plus 200, Pro 600, Business 1,500); attorney plans Stacey 2026-11-06 (step 9b); before: Stacey 2026-11-10",
-      "note": "Shown to members as DELA actions. Credits are weighted by AI cost; they are not a number of playbooks or conversations. Calls on the member's own key do not use credits. values_by_side holds each side's numbers; values is what the committed pricing widget files show (25, 100, 300, 1,000); Stacey updates her installed widgets by hand from docs/handoffs/DELA-AI-Credits-Per-Plan.md and the widget files are not rebuilt (Stacey 2026-12-01). The plans use values_by_side. Attorney Business is shared by the firm. Freelancer and agency seats each count their own. Stacey 2026-11-10: approved for beta; review after one month of real AI cost.",
+      "note": "Shown to members as Dela AI actions. Credits are weighted by AI cost; they are not a number of playbooks or conversations. Calls on the member's own key do not use credits. values_by_side holds each side's numbers; values is what the committed pricing widget files show (25, 100, 300, 1,000); Stacey updates her installed widgets by hand from docs/handoffs/DELA-AI-Credits-Per-Plan.md and the widget files are not rebuilt (Stacey 2026-12-01). The plans use values_by_side. Attorney Business is shared by the firm. Freelancer and agency seats each count their own. Stacey 2026-11-10: approved for beta; review after one month of real AI cost.",
       "values_by_side": {
         "attorney": {
           "free": 50,
@@ -585,12 +585,12 @@
         },
         {
           "key": "bd.plan_aliases",
-          "label": "More BD plans that give a DELA plan (BD plan number to DELA plan)",
+          "label": "More BD plans that give a Dela AI plan (BD plan number to Dela AI plan)",
           "value": {
             "10": "fl_pro",
             "11": "fl_business"
           },
-          "unit": "BD plan ID to DELA plan",
+          "unit": "BD plan ID to Dela AI plan",
           "status": "C",
           "source": "Stacey 2026-11-08",
           "note": "Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the Lawfecta site's (www.lawfecta.co); lawfecta.com has its own numbers, set on Live before launch."
@@ -715,6 +715,15 @@
           "source": "C-11"
         },
         {
+          "key": "gig.milestones.max",
+          "label": "Most milestones in one Flex Gig's plan",
+          "value": 8,
+          "unit": "milestones",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "Milestones past this number are not saved on a gig. The milestones suggested from a document's steps are joined so they fit."
+        },
+        {
           "key": "gig.multiple_hires_default",
           "label": "Allow more than one hire per gig by default",
           "value": false,
@@ -728,7 +737,7 @@
       "items": [
         {
           "key": "milestone.pass_score",
-          "label": "Passing score for the DELA milestone check",
+          "label": "Passing score for the Dela AI milestone check",
           "value": 90,
           "unit": "out of 100",
           "status": "C",
@@ -1109,6 +1118,30 @@
           "source": "Stacey 2026-10-25"
         },
         {
+          "key": "ai.secondary_on",
+          "label": "If the main AI fails, use the secondary AI",
+          "value": false,
+          "status": "C",
+          "source": "Stacey 2026-12-13 (step 133: the secondary steps in automatically)",
+          "note": "On Lawfecta's key only. Starts off; the owner turns it on in the admin area, AI and files, AI models."
+        },
+        {
+          "key": "ai.secondary_within_seconds",
+          "label": "The secondary AI steps in only when the main AI failed within this many seconds",
+          "value": 40,
+          "unit": "seconds",
+          "status": "O",
+          "source": "Claude 2026-12-14 (step 133 brief, acceleration mode)"
+        },
+        {
+          "key": "ai.models.new_days",
+          "label": "Days a newly released model is marked \"New\" in the model list",
+          "value": 14,
+          "unit": "days",
+          "status": "O",
+          "source": "Claude 2026-12-14 (step 133 brief, acceleration mode)"
+        },
+        {
           "key": "ai.byok_providers",
           "label": "Keys members can bring",
           "value": [
@@ -1134,7 +1167,7 @@
         },
         {
           "key": "meetings.transcript_training",
-          "label": "Using transcripts to improve DELA",
+          "label": "Using transcripts to improve Dela AI",
           "value": "separate_opt_in",
           "status": "G",
           "source": "C-02 and Stacey 2026-10-25"
@@ -1149,7 +1182,7 @@
         },
         {
           "key": "email.provider",
-          "label": "Who sends DELA email",
+          "label": "Who sends Dela AI email",
           "value": "brevo",
           "status": "C",
           "source": "Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-10-25; Claude is checking whether BD can be triggered from Supabase"
@@ -1161,7 +1194,7 @@
           "unit": "",
           "status": "C",
           "source": "Stacey 2026-11-12: the page opens the whole Brilliant Directories member dashboard, which members should not be sent into",
-          "note": "DELA's Account and security card links here. Sign-in belongs to the Lawfecta website; DELA never stores a password."
+          "note": "Dela AI's Account and security card links here. Sign-in belongs to the Lawfecta website; Dela AI never stores a password."
         },
         {
           "key": "account.change_password_path",
@@ -1170,7 +1203,7 @@
           "unit": "",
           "status": "C",
           "source": "Stacey 2026-11-12: the page opens the whole Brilliant Directories member dashboard, which members should not be sent into",
-          "note": "DELA's Account and security card links here."
+          "note": "Dela AI's Account and security card links here."
         },
         {
           "key": "account.forgot_password_path",
@@ -1179,7 +1212,7 @@
           "unit": "",
           "status": "C",
           "source": "Stacey 2026-11-12: for a signed-in member the page lands in the Brilliant Directories member dashboard",
-          "note": "DELA's Account and security card links here."
+          "note": "Dela AI's Account and security card links here."
         },
         {
           "key": "account.google_sign_in",
@@ -1192,7 +1225,7 @@
         },
         {
           "key": "email.postal_address",
-          "label": "Postal address shown at the bottom of every DELA email",
+          "label": "Postal address shown at the bottom of every Dela AI email",
           "value": "Lawfecta, 967 Kendall Dr Ste A, #271, San Bernardino, CA 92407",
           "unit": "",
           "status": "C",
@@ -1201,7 +1234,7 @@
         },
         {
           "key": "access.mode",
-          "label": "Who can open DELA",
+          "label": "Who can open Dela AI",
           "value": "access_list",
           "status": "C",
           "source": "Stacey 2026-10-25",
@@ -1260,7 +1293,7 @@
         {
           "key": "agency.extra_seats",
           "label": "Extra seats beyond the plan",
-          "value": "The Lawfecta Team raises one agency's seat limit by hand; BD bills extra seats until DELA can",
+          "value": "The Lawfecta Team raises one agency's seat limit by hand; BD bills extra seats until Dela AI can",
           "unit": "",
           "status": "C",
           "source": "Stacey 2026-11-05 (agencies brief, step 7d)",
@@ -1363,7 +1396,7 @@
         },
         {
           "key": "automate.rate_low_cents",
-          "label": "Low end of the hourly rate DELA uses to suggest a delegated gig's budget",
+          "label": "Low end of the hourly rate Dela AI uses to suggest a delegated gig's budget",
           "value": 4000,
           "unit": "cents an hour",
           "status": "C",
@@ -1372,7 +1405,7 @@
         },
         {
           "key": "automate.rate_high_cents",
-          "label": "High end of the hourly rate DELA uses to suggest a delegated gig's budget",
+          "label": "High end of the hourly rate Dela AI uses to suggest a delegated gig's budget",
           "value": 7500,
           "unit": "cents an hour",
           "status": "C",
@@ -1393,16 +1426,16 @@
         },
         {
           "key": "tools.free_reads_per_firm",
-          "label": "Tool readings per firm that do not use the member's DELA actions",
+          "label": "Tool readings per firm that do not use the member's Dela AI actions",
           "value": 20,
           "unit": "readings",
           "status": "R",
           "source": "Claude 2026-11-29 (step 96b-2, acceleration mode)",
-          "note": "Reading is free at onboarding so the first document can name the real steps. After this many, \"Read again\" uses DELA actions like any other AI task."
+          "note": "Reading is free at onboarding so the first document can name the real steps. After this many, \"Read again\" uses Dela AI actions like any other AI task."
         },
         {
           "key": "tools.pages_per_tool",
-          "label": "Most help pages DELA reads for one tool at a time",
+          "label": "Most help pages Dela AI reads for one tool at a time",
           "value": 5,
           "unit": "pages",
           "status": "R",
@@ -1411,7 +1444,7 @@
         },
         {
           "key": "tools.pages_per_firm_day",
-          "label": "Most help pages DELA reads for one firm in a day",
+          "label": "Most help pages Dela AI reads for one firm in a day",
           "value": 60,
           "unit": "pages",
           "status": "R",
@@ -1420,7 +1453,7 @@
         },
         {
           "key": "tools.page_max_kb",
-          "label": "Largest part of one help page DELA reads",
+          "label": "Largest part of one help page Dela AI reads",
           "value": 600,
           "unit": "KB",
           "status": "R",
@@ -1429,7 +1462,7 @@
         },
         {
           "key": "tools.fetch_seconds",
-          "label": "Longest DELA waits for one help page",
+          "label": "Longest Dela AI waits for one help page",
           "value": 8,
           "unit": "seconds",
           "status": "R",
@@ -1438,7 +1471,7 @@
         },
         {
           "key": "tools.read_seconds",
-          "label": "Longest DELA spends reading one tool's help pages",
+          "label": "Longest Dela AI spends reading one tool's help pages",
           "value": 60,
           "unit": "seconds",
           "status": "R",
@@ -1447,7 +1480,7 @@
         },
         {
           "key": "tools.max_redirects",
-          "label": "Most redirects DELA follows for one help page",
+          "label": "Most redirects Dela AI follows for one help page",
           "value": 3,
           "unit": "redirects",
           "status": "R",
@@ -1461,7 +1494,7 @@
           "unit": "MB",
           "status": "R",
           "source": "Claude 2026-11-29 (step 96b-3, acceleration mode)",
-          "note": "The same as the file storage limit and the most DELA can send to speech to text at once. A longer video goes in as its transcript or captions file."
+          "note": "The same as the file storage limit and the most Dela AI can send to speech to text at once. A longer video goes in as its transcript or captions file."
         },
         {
           "key": "tools.materials_per_tool",
@@ -1474,7 +1507,7 @@
         },
         {
           "key": "tools.material_video_minutes",
-          "label": "Most minutes of one video or recording DELA learns from",
+          "label": "Most minutes of one video or recording Dela AI learns from",
           "value": 90,
           "unit": "minutes",
           "status": "R",
@@ -1483,16 +1516,16 @@
         },
         {
           "key": "tools.review_months",
-          "label": "How often DELA reviews what it knows about each tool",
+          "label": "How often Dela AI reviews what it knows about each tool",
           "value": 6,
           "unit": "months",
           "status": "R",
           "source": "Stacey 2026-11-29 (every 6 months)",
-          "note": "DELA reads each confirmed help site again, with its changelog, release notes and roadmap, and updates the note every firm uses."
+          "note": "Dela AI reads each confirmed help site again, with its changelog, release notes and roadmap, and updates the note every firm uses."
         },
         {
           "key": "tools.review_pages_per_source",
-          "label": "Most pages DELA reads for one tool in a review",
+          "label": "Most pages Dela AI reads for one tool in a review",
           "value": 8,
           "unit": "pages",
           "status": "R",
@@ -1509,17 +1542,44 @@
           "note": "Reviews are free for firms. The tools not reviewed when the cap is reached wait for the next day."
         },
         {
+          "key": "ai.tools.find_cost_actions",
+          "label": "Dela AI actions one \"Find it for me\" uses",
+          "value": 1,
+          "unit": "actions",
+          "status": "R",
+          "source": "Stacey 2026-12-12 (step 122c, \"Find it for me\")",
+          "note": "Shown before every use. Charged only when Dela AI found a help site and started reading it. A member on their own AI key uses that key and no Dela AI actions."
+        },
+        {
+          "key": "ai.tools.search_max_results",
+          "label": "Most web addresses Dela AI looks at in one \"Find it for me\"",
+          "value": 5,
+          "unit": "addresses",
+          "status": "R",
+          "source": "Stacey 2026-12-12 (step 122c, \"Find it for me\")",
+          "note": "Only public https addresses are looked at, best match first."
+        },
+        {
+          "key": "ai.tools.search_per_day",
+          "label": "Most \"Find it for me\" searches for one firm in a day",
+          "value": 20,
+          "unit": "searches",
+          "status": "R",
+          "source": "Stacey 2026-12-12 (step 122c, \"Find it for me\")",
+          "note": "Keeps the cost known and stops a loop of searches."
+        },
+        {
           "key": "guide.ai_replies_per_day",
-          "label": "Free answers a member can get from the DELA guide each day",
+          "label": "Free answers a member can get from the Dela AI guide each day",
           "value": 20,
           "unit": "answers a day",
           "status": "C",
           "source": "Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief)",
-          "note": "Lawfecta's key; does not use DELA actions. The work the guide leads to counts as usual."
+          "note": "Lawfecta's key; does not use Dela AI actions. The work the guide leads to counts as usual."
         },
         {
           "key": "guide.snooze_hours",
-          "label": "Hours the DELA guide stays closed after the member pauses it",
+          "label": "Hours the Dela AI guide stays closed after the member pauses it",
           "value": 24,
           "unit": "hours",
           "status": "C",
@@ -1560,7 +1620,7 @@
       "items": [
         {
           "key": "ai.credits.check_scope",
-          "label": "DELA actions for one run of \"✦ Check the scope\" on a gig draft (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Check the scope\" on a gig draft (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1569,7 +1629,7 @@
         },
         {
           "key": "ai.credits.compare_proposals",
-          "label": "DELA actions for one run of \"✦ Compare these proposals\" (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Compare these proposals\" (Lawfecta's key only)",
           "value": 2,
           "unit": "credits",
           "status": "C",
@@ -1578,7 +1638,7 @@
         },
         {
           "key": "ai.credits.agreement_check",
-          "label": "DELA actions for one run of \"✦ Check this for me\" on an agreement (attorney or freelancer) (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Check this for me\" on an agreement (attorney or freelancer) (Lawfecta's key only)",
           "value": 2,
           "unit": "credits",
           "status": "C",
@@ -1587,7 +1647,7 @@
         },
         {
           "key": "ai.credits.acceptance_criteria",
-          "label": "DELA actions for one run of \"✦ Improve acceptance criteria\" on a milestone (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Improve acceptance criteria\" on a milestone (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1596,7 +1656,7 @@
         },
         {
           "key": "ai.credits.monthly_scope",
-          "label": "DELA actions for one run of \"✦ Check monthly scope\" (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Check monthly scope\" (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1605,7 +1665,7 @@
         },
         {
           "key": "ai.credits.proposal_check",
-          "label": "DELA actions for one run of \"✦ Check my proposal\" (freelancer) (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Check my proposal\" (freelancer) (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1614,7 +1674,7 @@
         },
         {
           "key": "ai.credits.check_steps",
-          "label": "DELA actions for one run of \"✦ Check these steps\" in a document (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Check these steps\" in a document (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1623,7 +1683,7 @@
         },
         {
           "key": "ai.credits.improve_section",
-          "label": "DELA actions for one run of \"✦ Improve this section\" in a document (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Improve this section\" in a document (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1632,7 +1692,7 @@
         },
         {
           "key": "ai.credits.explain_findings",
-          "label": "DELA actions for one run of \"✦ Explain these findings\" on the quality check (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Explain these findings\" on the quality check (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1641,7 +1701,7 @@
         },
         {
           "key": "ai.credits.describe_firm",
-          "label": "DELA actions for one run of \"✦ Help me describe my firm\" (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Help me describe my firm\" (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1650,7 +1710,7 @@
         },
         {
           "key": "ai.credits.improve_request",
-          "label": "DELA actions for one run of \"✦ Improve my request\" in Ask DELA (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Improve my request\" in Ask Dela AI (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1659,7 +1719,7 @@
         },
         {
           "key": "ai.credits.find_fit",
-          "label": "DELA actions for one run of \"✦ Help me find a fit\" in Talent (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Help me find a fit\" in Talent (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1668,7 +1728,7 @@
         },
         {
           "key": "ai.credits.agenda",
-          "label": "DELA actions for one run of \"✦ Draft an agenda\" for a meeting (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Draft an agenda\" for a meeting (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1677,7 +1737,7 @@
         },
         {
           "key": "ai.credits.review_draft",
-          "label": "DELA actions for one run of \"✦ Help me write a review\" (Lawfecta's key only)",
+          "label": "Dela AI actions for one run of \"✦ Help me write a review\" (Lawfecta's key only)",
           "value": 1,
           "unit": "credits",
           "status": "C",
@@ -1691,7 +1751,7 @@
           "unit": "proposals",
           "status": "C",
           "source": "Stacey 2026-11-10 (undecided numbers answers); was: Claude suggestion",
-          "note": "Keeps one comparison inside one DELA run."
+          "note": "Keeps one comparison inside one Dela AI run."
         },
         {
           "key": "appearance.default",
@@ -1701,6 +1761,145 @@
           "status": "C",
           "source": "Stacey 2026-11-06 (Phase 4 answers)",
           "note": "Members change it in the account menu: Match my device, Light or Dark. The same choice in the admin area."
+        },
+        {
+          "key": "ai.conversation.free_questions_per_chat",
+          "label": "Questions Dela AI may ask in one chat, while building a document, that do not count as a Dela AI action",
+          "value": 8,
+          "unit": "questions",
+          "status": "R",
+          "source": "Claude 2026-12-11 (step 118a), waiting for Stacey",
+          "note": "Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count. Not used by the chat beside a document since step 125 (Stacey 2026-12-13: questions there are free until the month's limit is used)."
+        },
+        {
+          "key": "ai.conversation.free_questions_per_month",
+          "label": "Free questions from Dela AI for one member in one calendar month, over all chats",
+          "value": 60,
+          "unit": "questions",
+          "status": "R",
+          "source": "Claude 2026-12-11 (step 118a), waiting for Stacey",
+          "note": "Stops a member from opening new chats to keep the questions free. 0 makes every answer count."
+        },
+        {
+          "key": "ai.conversation.free_question_max_chars",
+          "label": "Longest answer from Dela AI that can be a free question",
+          "value": 700,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-11 (step 118a), waiting for Stacey",
+          "note": "A longer answer counts as one Dela AI action, so a full answer can never pass as a question."
+        },
+        {
+          "key": "documents.chat.memory_messages",
+          "label": "Earlier messages of a document's chat that Dela AI is given with each new message",
+          "value": 12,
+          "unit": "messages",
+          "status": "R",
+          "source": "Claude 2026-12-12 (step 119h, the guiding chat), waiting for Stacey",
+          "note": "More messages let Dela AI remember more of the chat and make each answer cost more to produce. 0 gives it no earlier messages. The free questions in this chat use the three settings of the conversation in Ask Dela AI (ai.conversation.*)."
+        },
+        {
+          "key": "documents.chat.max_parts",
+          "label": "Parts of a document (steps or sections) one draft from Dela AI may change",
+          "value": 4,
+          "unit": "parts",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "A plain answer such as \"the receptionist does every step and the attorney approves\" changes the owner, the roles and the steps. All parts are added as one version and undone together."
+        },
+        {
+          "key": "documents.chat.also_max",
+          "label": "Other parts Dela AI may suggest working on next after a draft",
+          "value": 3,
+          "unit": "parts",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Shown under the draft as \"Work on ... next\" buttons. A button opens the chat on that part, and Dela AI speaks first. 0 shows none."
+        },
+        {
+          "key": "documents.chat.images_per_message",
+          "label": "Pictures a member may attach to one message in the chat beside a document",
+          "value": 3,
+          "unit": "pictures",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Each picture goes through the same upload and client information check as a picture in a step. Pictures make an answer cost more to produce."
+        },
+        {
+          "key": "documents.chat.free_left_show",
+          "label": "The chat beside a document says how many free questions are left once this many or fewer are left this month",
+          "value": 10,
+          "unit": "questions",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Above this number the chat says nothing about free questions. At 0 it says Dela AI now writes a draft from what the member told it."
+        },
+        {
+          "key": "documents.chat.pictures_free",
+          "label": "A message with pictures may be a free question from Dela AI",
+          "value": false,
+          "unit": "yes or no",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Off: when a message has pictures, a short question from Dela AI uses 1 Dela AI action on Lawfecta's key, because a picture costs much more to read. A draft that cannot be used stays free either way."
+        },
+        {
+          "key": "ai.training.max_chars",
+          "label": "Most training text, in characters, Dela AI is sent for one answer",
+          "value": 6000,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-12 (step 122b), waiting for Stacey",
+          "note": "The Live training entries of the chat's categories are cut to this length together. State rules are sent in full after them."
+        },
+        {
+          "key": "ai.training.max_categories",
+          "label": "Most top-level categories one chat with Dela AI can use training material from",
+          "value": 2,
+          "unit": "categories",
+          "status": "R",
+          "source": "Claude 2026-12-12 (step 122b), waiting for Stacey",
+          "note": "Dela AI picks the categories from the conversation and shows them as its focus. The member can change them."
+        },
+        {
+          "key": "review.independent.min_chars",
+          "label": "Shortest document, in characters of its own text, that the independent review \"Can someone new follow this?\" reads",
+          "value": 200,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-11 (step 121), waiting for Stacey",
+          "note": "A shorter document gets \"Review incomplete: not enough written yet\" with no AI call and no Dela AI action used. 0 reviews any document."
+        },
+        {
+          "key": "review.independent.weights",
+          "label": "Weights of the eight review criteria in the score of the independent review (they add up to 100)",
+          "value": {
+            "outcome": 15,
+            "trigger": 15,
+            "roles": 15,
+            "sequence": 20,
+            "exceptions": 15,
+            "timing": 5,
+            "quality": 10,
+            "resources": 5
+          },
+          "unit": "points",
+          "status": "R",
+          "source": "Stacey's handoff 2026-12-11 (proposed weights, to be validated before the score is shown)",
+          "note": "Used only when the switch independent_review_score is on. Sufficient counts in full, partial counts half, missing or contradictory counts nothing, and a criterion that does not apply is left out."
+        },
+        {
+          "key": "review.independent.bands",
+          "label": "Words shown beside the score of the independent review: the lowest score for each",
+          "value": {
+            "ready": 90,
+            "nearly_ready": 75,
+            "needs_work": 50
+          },
+          "unit": "points",
+          "status": "C",
+          "source": "Stacey 2026-12-12 (step 119f, four bands)",
+          "note": "90 to 100 reads Ready, 75 to 89 Nearly ready, 50 to 74 Needs work, and anything lower Not ready. A blocking gap caps the words at Needs work whatever the score."
         }
       ]
     },
@@ -1709,7 +1908,7 @@
       "items": [
         {
           "key": "privacy.ai_client_details_reminder",
-          "label": "Remind members before client details go to DELA's AI on Lawfecta's key",
+          "label": "Remind members before client details go to Dela AI on Lawfecta's key",
           "value": true,
           "unit": "",
           "status": "C",
@@ -1719,7 +1918,7 @@
         {
           "key": "data.notice_text_sensitive",
           "label": "Page notice when client details are allowed (sensitive data rule)",
-          "value": "DELA is for operations work. Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Keep it in your own storage. To share it with someone working on a job, add a secure link to the job, never to DELA's AI. You are responsible for what you enter.",
+          "value": "Dela AI is for operations work. Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Keep it in your own storage. To share it with someone working on a job, add a secure link to the job, never to Dela AI. You are responsible for what you enter.",
           "unit": "",
           "status": "C",
           "source": "Stacey 2026-11-07 (step 9c answers)",
@@ -1816,7 +2015,7 @@
         },
         {
           "key": "referrals.credit_expiry_months",
-          "label": "Months after DELA opens before unused referral credit expires",
+          "label": "Months after Dela AI opens before unused referral credit expires",
           "value": 12,
           "unit": "months",
           "status": "C",
@@ -1869,7 +2068,7 @@
       "items": [
         {
           "key": "catalog.sheet_csv_url",
-          "label": "Published CSV link of the Tech catalog Google Sheet's \"Tools\" tab (empty: DELA does not read a sheet)",
+          "label": "Published CSV link of the Tech catalog Google Sheet's \"Tools\" tab (empty: Dela AI does not read a sheet)",
           "value": "",
           "unit": "",
           "status": "R",
@@ -1878,7 +2077,7 @@
         },
         {
           "key": "catalog.sheet_sync_minutes",
-          "label": "How often DELA reads the Tech catalog Google Sheet",
+          "label": "How often Dela AI reads the Tech catalog Google Sheet",
           "value": 60,
           "unit": "minutes",
           "status": "R",
@@ -1905,7 +2104,7 @@
         },
         {
           "key": "catalog.sheet_max_kb",
-          "label": "Largest Tech catalog sheet DELA reads",
+          "label": "Largest Tech catalog sheet Dela AI reads",
           "value": 1024,
           "unit": "KB",
           "status": "R",
@@ -1914,7 +2113,7 @@
         },
         {
           "key": "catalog.sheet_fetch_seconds",
-          "label": "Longest DELA waits for Google to send the Tech catalog sheet",
+          "label": "Longest Dela AI waits for Google to send the Tech catalog sheet",
           "value": 20,
           "unit": "seconds",
           "status": "R",
@@ -1923,12 +2122,407 @@
         },
         {
           "key": "catalog.suggest_batch",
-          "label": "Most suggested tools DELA sends to the sheet in one go",
+          "label": "Most suggested tools Dela AI sends to the sheet in one go",
           "value": 50,
           "unit": "suggestions",
           "status": "R",
           "source": "Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode)",
           "note": "The rest go with the next read."
+        }
+      ]
+    },
+    {
+      "title": "Library",
+      "items": [
+        {
+          "key": "library.source_suggestions",
+          "label": "Source files Dela AI suggests once an area is chosen",
+          "value": 3,
+          "unit": "files",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff: at most three suggestions)",
+          "note": "The best matches in the chosen area, before the member searches. \"Find more in this area\" shows the rest."
+        },
+        {
+          "key": "library.source_max",
+          "label": "Source files a member can choose for one draft",
+          "value": 3,
+          "unit": "files",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff: up to three selected files for this release)",
+          "note": "A request with more is refused. The server checks each file again when Dela AI drafts."
+        },
+        {
+          "key": "library.source_page",
+          "label": "Files on one page of \"Find more in this area\"",
+          "value": 10,
+          "unit": "files",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, acceleration mode)",
+          "note": "A short list with pages, as the handoff asks."
+        },
+        {
+          "key": "library.search_max",
+          "label": "Results in each group (Playbooks, Files) of one Library search",
+          "value": 50,
+          "unit": "results",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, acceleration mode)",
+          "note": "More matches show \"More results: add a word to narrow the search\"."
+        },
+        {
+          "key": "library.area_suggest_daily",
+          "label": "Times one person may click \"Ask Dela AI to suggest an area\" in a day on Lawfecta's key",
+          "value": 20,
+          "unit": "suggestions",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b review: the free suggestion needs a cap)",
+          "note": "Counted per person per day (UTC). The suggestion made with a new draft is not counted. Members on their own key have no cap."
+        },
+        {
+          "key": "library.area_wait_seconds",
+          "label": "Longest wait for Dela AI's area answer",
+          "value": 20,
+          "unit": "seconds",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b review)",
+          "note": "After this the draft is kept without an area and the member chooses one."
+        },
+        {
+          "key": "ai.credits.area",
+          "label": "Dela AI actions for one area suggestion",
+          "value": 0,
+          "unit": "credits",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for)",
+          "note": "Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key."
+        },
+        {
+          "key": "library.checklist_max_items",
+          "label": "Most items in one checklist",
+          "value": 100,
+          "unit": "items",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff, step 109c brief)",
+          "note": "A checklist with more items cannot be approved. Dela AI keeps items short: one action each."
+        },
+        {
+          "key": "library.checklist_item_max_chars",
+          "label": "Longest checklist item",
+          "value": 200,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff, step 109c brief)",
+          "note": "A longer item is flagged by the quality check and blocks approval until it is shortened."
+        },
+        {
+          "key": "documents.time_rules.recheck_months",
+          "label": "Choices for \"Check this rule again every\" under Timing",
+          "value": [
+            6,
+            12
+          ],
+          "unit": "months",
+          "status": "R",
+          "source": "Plan of 2026-12-12 (section W), waiting for Stacey's yes",
+          "note": "The numbers of months offered for a document's time rules. \"No reminder\" is always offered. A value that is not on this list is not saved."
+        },
+        {
+          "key": "documents.roles.max",
+          "label": "Most roles in one document",
+          "value": 20,
+          "unit": "roles",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "A document that already holds this many roles takes no more: the role picker says so and asks to remove one first."
+        },
+        {
+          "key": "documents.roles.name_max_chars",
+          "label": "Longest name of a role",
+          "value": 60,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "A longer name is cut to this length when it is typed or saved, in a document and in the firm profile."
+        },
+        {
+          "key": "documents.firm_roles.max",
+          "label": "Most roles in a firm profile",
+          "value": 30,
+          "unit": "roles",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "When the firm profile already holds this many roles, \"Save this role for the firm\" is refused with a plain line that names the number. Saving the firm profile keeps the first roles up to this number."
+        },
+        {
+          "key": "documents.time_rules.max",
+          "label": "Most time rules in one document",
+          "value": 30,
+          "unit": "time rules",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "Time rules past this number are not saved."
+        },
+        {
+          "key": "documents.triggers.max",
+          "label": "Most triggers in one document",
+          "value": 20,
+          "unit": "triggers",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "Triggers past this number are not saved."
+        },
+        {
+          "key": "documents.role_titles",
+          "label": "Job titles for the member categories in the role picker",
+          "value": {},
+          "unit": "",
+          "status": "O",
+          "source": "Plan of 2026-12-12 (section Y), waiting for Stacey's list",
+          "note": "A category name and the job title its role gets, for example {\"Paralegal Services\":\"Paralegal\"}. A category that is not listed keeps its own name."
+        },
+        {
+          "key": "ai.credits.milestones_from_checklist",
+          "label": "Dela AI actions for one \"Suggest milestones from the checklist\"",
+          "value": "same_as_gig_draft",
+          "unit": "credits",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (step 109c brief, question 10: the same as drafting milestones today)",
+          "note": "same_as_gig_draft means it costs what the gig draft costs (ai.credits.chat), read when it runs. A number here replaces it. Lawfecta's key only; nothing is counted on the member's own key."
+        },
+        {
+          "key": "playbooks.suggest_missing_max",
+          "label": "Suggestions in one \"What am I missing?\" answer",
+          "value": 5,
+          "unit": "suggestions",
+          "status": "C",
+          "source": "Stacey 2026-12-11",
+          "note": "Dela AI is asked for this many and the list is cut to it. Kept between 1 and 8."
+        },
+        {
+          "key": "library.invite_days",
+          "label": "Days a Library invitation link works",
+          "value": 14,
+          "unit": "days",
+          "status": "C",
+          "source": "Stacey 2026-12-11",
+          "note": "After this the invitation shows as expired and the administrator sends a new one. The link works once."
+        },
+        {
+          "key": "library.invites_waiting_max",
+          "label": "Most Library invitations waiting at once in one Library",
+          "value": 10,
+          "unit": "invitations",
+          "status": "C",
+          "source": "Stacey 2026-12-11",
+          "note": "An administrator cancels one before sending another. Waiting invitations also hold a seat or a guest place."
+        },
+        {
+          "key": "ai.credits.swimlane_create",
+          "label": "Dela AI actions for drawing a swimlane chart with Dela AI",
+          "value": 2,
+          "unit": "credits",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved in the step 126 chat)",
+          "note": "\"✦ Draw it with Dela AI\" on a Workflow document. Lawfecta's key only; nothing on the member's own key. A chart Dela AI could not draw costs nothing. \"Use my stages\" is free."
+        },
+        {
+          "key": "ai.credits.swimlane_change",
+          "label": "Dela AI actions for one change to a swimlane chart in the chat",
+          "value": 1,
+          "unit": "credits",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved in the step 126 chat)",
+          "note": "Each message sent in \"Change the chart with Dela AI\". Lawfecta's key only; nothing on the member's own key. An answer Dela AI could not use costs nothing."
+        },
+        {
+          "key": "swimlane.max_lanes",
+          "label": "Most lanes (roles) in one swimlane chart",
+          "value": 12,
+          "unit": "lanes",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "\"+ Lane\" stops at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.max_stages",
+          "label": "Most stages (columns) in one swimlane chart",
+          "value": 20,
+          "unit": "stages",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "\"+ Stage\" stops at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.max_boxes",
+          "label": "Most boxes in one swimlane chart",
+          "value": 80,
+          "unit": "boxes",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "Steps and decisions together. \"+ Box\" and \"◇ Decision\" stop at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.max_arrows",
+          "label": "Most arrows in one swimlane chart",
+          "value": 120,
+          "unit": "arrows",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "\"→ Connect\" stops at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.box_chars",
+          "label": "Longest text in one box of a swimlane chart",
+          "value": 120,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "A longer text is cut to this length when it is typed or when Dela AI draws the chart."
+        },
+        {
+          "key": "library.heading_max_steps",
+          "label": "Most documents under one Library heading",
+          "value": 50,
+          "unit": "documents",
+          "status": "O",
+          "source": "Claude 2026-12-14 (step 127 brief, acceleration mode)",
+          "note": "A heading is one process in order. A longer list is refused with a plain message; with the setting missing nothing is saved."
+        },
+        {
+          "key": "documents.sop_long_steps",
+          "label": "Steps in one SOP before Dela AI suggests splitting it",
+          "value": 15,
+          "unit": "steps",
+          "status": "C",
+          "source": "Stacey 2026-12-17 (step 134 brief, question 4: use your recommendations)",
+          "note": "An SOP with more steps than this gets a suggestion in the Review tab to split it into SOPs in one Playbook. Advice only: it never blocks approval. With the setting missing the suggestion is not made."
+        }
+      ]
+    },
+    {
+      "title": "Community articles",
+      "items": [
+        {
+          "key": "articles.max_chars",
+          "label": "Longest community article, in characters (with its marks)",
+          "value": 20000,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "About 3,000 words."
+        },
+        {
+          "key": "articles.min_chars",
+          "label": "Shortest community article that can be published, in characters",
+          "value": 40,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "A draft can be shorter. Counted without the marks."
+        },
+        {
+          "key": "articles.max_pictures",
+          "label": "Pictures in one community article",
+          "value": 10,
+          "unit": "pictures",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": ""
+        },
+        {
+          "key": "articles.max_videos",
+          "label": "Videos in one community article",
+          "value": 5,
+          "unit": "videos",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "YouTube, Vimeo and Loom only."
+        },
+        {
+          "key": "articles.picture_max_kb",
+          "label": "Largest picture in a community article",
+          "value": 5120,
+          "unit": "KB",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "PNG or JPG."
+        },
+        {
+          "key": "articles.uploads_daily",
+          "label": "Article pictures one member can upload in a day",
+          "value": 30,
+          "unit": "pictures",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "Counted per member per day (UTC). Stops Dela AI being used as free picture hosting."
+        },
+        {
+          "key": "articles.unsaved_picture_hours",
+          "label": "Hours an uploaded picture shows before it is saved in an article",
+          "value": 24,
+          "unit": "hours",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed."
+        },
+        {
+          "key": "articles.review",
+          "label": "Lawfecta Team reviews community articles before they go live",
+          "value": true,
+          "status": "C",
+          "source": "Stacey 2026-12-11 (step 117)",
+          "note": "Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which Dela AI cannot read. On: an article from Dela AI goes to the website as a draft and shows \"Waiting for review\" until the Team approves it in Manage Posts."
+        }
+      ]
+    },
+    {
+      "title": "Promotions",
+      "items": [
+        {
+          "key": "promotions.title_max",
+          "label": "Longest promotion title, in characters",
+          "value": 100,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": ""
+        },
+        {
+          "key": "promotions.text_max",
+          "label": "Longest promotion text, in characters",
+          "value": 600,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "About 100 words."
+        },
+        {
+          "key": "promotions.code_max",
+          "label": "Longest promotion code, in characters",
+          "value": 30,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "Letters, numbers and dashes."
+        },
+        {
+          "key": "promotions.max_days",
+          "label": "Latest end date of a promotion, in days from today",
+          "value": 365,
+          "unit": "days",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "Every promotion has an end date, so none stays up forever."
+        },
+        {
+          "key": "promotions.max_current",
+          "label": "Current promotions one freelancer can have at a time",
+          "value": 5,
+          "unit": "promotions",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
+          "note": "Ended and removed promotions do not count."
         }
       ]
     }
@@ -1941,7 +2535,7 @@
     },
     {
       "key": "ai_generation",
-      "label": "DELA AI help",
+      "label": "Dela AI help",
       "gate": "Step 2"
     },
     {
@@ -1961,7 +2555,7 @@
     },
     {
       "key": "transcript_training_use",
-      "label": "Use transcripts to improve DELA",
+      "label": "Use transcripts to improve Dela AI",
       "gate": "Separate opt-in and legal review"
     },
     {
@@ -2032,11 +2626,11 @@
     {
       "key": "agency_extra_seats",
       "label": "In-app purchase of extra agency seats",
-      "gate": "DELA bills seats itself"
+      "gate": "Dela AI bills seats itself"
     },
     {
       "key": "automate_delegate",
-      "label": "Automate or delegate: DELA finds steps in an approved document to automate or hand to a freelancer",
+      "label": "Automate or delegate: Dela AI finds steps in an approved document to automate or hand to a freelancer",
       "gate": "Step 4d tested"
     },
     {
@@ -2046,7 +2640,7 @@
     },
     {
       "key": "onboarding_widget",
-      "label": "The DELA guide: a proactive chat on the Dashboard for attorneys and freelancers (step 13)",
+      "label": "The Dela AI guide: a proactive chat on the Dashboard for attorneys and freelancers (step 13)",
       "gate": "Stacey turns it on for Live"
     },
     {
@@ -2075,6 +2669,36 @@
       "gate": "Stacey reviews it on the test site (step 109a)"
     },
     {
+      "key": "library_headings",
+      "label": "Headings in the Library: group documents into one ordered process (step 127)",
+      "gate": "Stacey reviews it on the site (step 127)"
+    },
+    {
+      "key": "library_sources",
+      "label": "Library: Dela AI suggests the area, source files by area, search inside files (step 109b; needs library_areas)",
+      "gate": "Stacey reviews it on the test site (step 109b)"
+    },
+    {
+      "key": "library_checklists",
+      "label": "Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas)",
+      "gate": "Stacey reviews it on the test site (step 109c)"
+    },
+    {
+      "key": "checklist_generate",
+      "label": "Checklists: \"Generate with Dela AI\" from the SOP, and headings inside a checklist (step 124; needs library_checklists)",
+      "gate": "Stacey reviews it on Lawfecta (www.lawfecta.co) with the step 124 check file"
+    },
+    {
+      "key": "tool_web_search",
+      "label": "\"Find it for me\": Dela AI searches the web for a tool's help center and reads it (step 122c)",
+      "gate": "Stacey reads the step 122c check report first"
+    },
+    {
+      "key": "tool_picker",
+      "label": "Ask Dela AI: pick the tools for a playbook from the firm's tools and the tool list, search, \"Add tool\" (step 122d)",
+      "gate": "Stacey says who gets it (step 122d)"
+    },
+    {
       "key": "library_workspace",
       "label": "The plain-language Library: cards, plain categories, \"What would you like to document?\"",
       "gate": "Stacey reviews it on computer and phone (step 8b Part B, question B10)"
@@ -2093,6 +2717,46 @@
       "key": "referrals",
       "label": "Refer and earn (member referral credit and affiliates)",
       "gate": "Lawyer review of the program terms before everyone"
+    },
+    {
+      "key": "dela_conversation",
+      "label": "Ask Dela AI builds a document as a conversation: questions about what is missing, and a button to generate it now (step 118a)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "guided_document_chat",
+      "label": "Ask Dela AI beside a document remembers the conversation, works on one step or section, asks one question at a time and writes a draft to add with one click (step 119h)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "editor_workspace",
+      "label": "An open document shows an outline, Ask Dela AI beside the page, the four stages and a full screen (step 119a)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "independent_review",
+      "label": "The independent review \"Can someone new follow this?\": an AI that knows nothing about the firm reads a document and lists what a new person could not follow (step 121)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "independent_review_score",
+      "label": "Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers",
+      "gate": "Stacey decides after the pilot"
+    },
+    {
+      "key": "dela_training",
+      "label": "Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "doc_chat_pictures",
+      "label": "Ask Dela AI beside a document: \"Add a picture\" in the chat (step 125)",
+      "gate": "Stacey 2026-12-13: release when tests pass"
+    },
+    {
+      "key": "workflow_links",
+      "label": "Library: a workflow's \"Start and end points\" lists what starts it (\"Starts when\", including another document being finished), \"Finished when\" and \"Next after this is done\", and the links show on both documents (step 126)",
+      "gate": "Stacey checks it on the site with the Lawfecta Team, then opens it to everyone"
     }
   ]
 }

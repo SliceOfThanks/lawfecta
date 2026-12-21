@@ -8,6 +8,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const env: Record<string, string> = { DELA_ORIGINS: "https://lawfecta.com", BD_API_KEY: "bd_test_key" }; // rules-ok: a made-up test key
 const bdPlans = new Map<number, number>();
@@ -35,9 +36,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, source = "staff_grant"): Promise<M> {
-  const bd = 9_300_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Usage " + k, `us${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, $4)", [id, side, plan, source]);
@@ -195,7 +197,7 @@ Deno.test("plan sync: BD's plan applies; a plan set by hand is kept; a failed BD
 
 // Stacey 2026-11-08: BD plan 10 gives Freelancer Pro and plan 11 Freelancer Agency Business, next to plans 8 and 9.
 // plans.bd_plan_id holds one number per DELA plan; setting bd.plan_aliases holds the others.
-Deno.test("plan aliases: a second BD plan number gives the same DELA plan; the plan table's own number wins", async () => {
+Deno.test("plan aliases: a second BD plan number gives the same Dela AI plan; the plan table's own number wins", async () => {
   const seeded = (await one("select value from settings where key = 'bd.plan_aliases'")).value;
   assertEquals(seeded, { "10": "fl_pro", "11": "fl_business" }, "Stacey's answer is in the seed");
   const before = seeded;

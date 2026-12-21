@@ -49,7 +49,7 @@ export function casePrompt(c: CaseFacts): string {
     "Links shared: " + (c.evidence.length ? c.evidence.slice(0, 20).map((e) => "the " + e.role + ": " + clip(e.label, 120)).join("; ") : "none"),
     "Offers: " + (c.offers.length ? c.offers.slice(-6).map((o) => "the " + o.from_role + " offered " + money(o.release_cents) + " to the freelancer (" + o.status + ")").join("; ") : "none"),
   ];
-  if (c.check) lines.push("DELA's milestone check: " + clip(c.check.status, 40) + (typeof c.check.score === "number" ? ", score " + c.check.score : "") + (c.check.statement ? ". The freelancer's delivery note: " + clip(c.check.statement, 800) : ""));
+  if (c.check) lines.push("Dela AI's milestone check: " + clip(c.check.status, 40) + (typeof c.check.score === "number" ? ", score " + c.check.score : "") + (c.check.statement ? ". The freelancer's delivery note: " + clip(c.check.statement, 800) : ""));
   return lines.join("\n");
 }
 

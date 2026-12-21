@@ -8,8 +8,10 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const deps: Deps = { rpc, env: (k) => ({ DELA_ORIGINS: "https://lawfecta.com" } as Record<string, string>)[k] ?? "", fetch: (() => Promise.resolve(new Response("{}", { status: 404 }))) as typeof fetch };
 async function call(method: string, path: string, session: string, body?: unknown) {
   const res = await handle(new Request("http://localhost/functions/v1/api" + path, { method, headers: { origin: "https://lawfecta.com", "x-dela-session": session, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }), deps);
@@ -17,7 +19,7 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function member(n: number, plan: string) {
-  const bd = 7_400_000_000 + RUN * 10 + n; // a range no other test file uses
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Custom " + n, `cp${RUN}n${n}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -30,7 +32,7 @@ type M = Awaited<ReturnType<typeof member>>;
 let owner: M, support: M, att: M, att2: M, fl: M;
 const fee = async (m: M, side = m.side) => (await one("select dela_plan_fee_bps($1, $2) f", [m.id, side])).f;
 const NAME = "Partner " + RUN;
-const BD_PLAN = 9_000_000 + RUN;
+const BD_PLAN = await numberBlock();
 let code = "";
 
 Deno.test("setup", async () => {
@@ -116,14 +118,14 @@ Deno.test("never more than the standard fee, and the standard fee again after th
 Deno.test("a website plan linked to it gives the plan at sign-in, and takes it away when the website plan changes", async () => {
   const link = async (b: Record<string, unknown>) => (await call("POST", "/admin/custom-plans/link", owner.token, { code, ...b })).body.data;
   const taken = (await one("select bd_plan_id from plans where bd_plan_id is not null limit 1"))?.bd_plan_id;
-  if (taken) assertEquals((await link({ bd_plan_id: taken, base_code: "att_plus" })).reason, "bd_plan_in_use", "a website plan that already gives a DELA plan is left alone");
-  assertEquals((await link({ bd_plan_id: BD_PLAN, base_code: "fl_plus" })).reason, "bad_plan", "the DELA plan must be of the same side");
+  if (taken) assertEquals((await link({ bd_plan_id: taken, base_code: "att_plus" })).reason, "bd_plan_in_use", "a website plan that already gives a Dela AI plan is left alone");
+  assertEquals((await link({ bd_plan_id: BD_PLAN, base_code: "fl_plus" })).reason, "bad_plan", "the Dela AI plan must be of the same side");
   assertEquals((await call("POST", "/admin/custom-plans/link", support.token, { code, bd_plan_id: BD_PLAN, base_code: "att_plus" })).status, 403);
   const l = await link({ bd_plan_id: BD_PLAN, base_code: "att_plus" });
   assertEquals([l.ok, Number(l.plan.bd_plan_id), l.plan.base_name], [true, BD_PLAN, "Attorney Plus"]);
   assertEquals((await one("select (dela_plan_for_bd($1)).code c", [BD_PLAN])).c, "att_plus");
   // A member whose website plan is the linked one
-  const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Custom Linked', $2) returning id", [7_400_000_000 + RUN * 10 + 9, `cp${RUN}n9@test.invalid`])).id;
+  const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Custom Linked', $2) returning id", [BD + 9, `cp${RUN}n9@test.invalid`])).id;
   const s = (await one("select dela_plan_sync_apply($1, $2) r", [p, BD_PLAN])).r;
   assertEquals([s.ok, s.to], [true, "att_plus"]);
   const sp = await one("select plan_code, plan_source, custom_plan, custom_source from side_profiles where person_id = $1 and side = 'attorney'", [p]);

@@ -34,7 +34,7 @@ Your gig is live and your bench gets the first look.
 - The first gig needs the owner's verification and the Team's business check. It goes live by itself when they are done.
 
 ## If something goes wrong
-- **"Ready to go live when your agency's checks are done":** nothing to do; DELA posts it and tells you.
+- **"Ready to go live when your agency's checks are done":** nothing to do; Dela AI posts it and tells you.
 
 ## Related
 - [Your agency's business details and check](help:business-check)
