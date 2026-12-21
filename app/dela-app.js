@@ -6590,7 +6590,7 @@
       var pmOrder = ["basics", "services", "experience", "docs"];
       SEC = SEC.filter(function (s) { return pmOrder.indexOf(s[0]) >= 0; }).map(function (s) { return s[0] === "services" ? ["services", "Services & skills", true] : s; })
         .sort(function (x, y) { return pmOrder.indexOf(x[0]) - pmOrder.indexOf(y[0]); });
-      var miss0 = (r.state || {}).missing || [], subNeeds = { work: ["timezone", "capacity", "acknowledged"], contact: ["city", "state", "phone", "firm_name"] };
+      var miss0 = (r.state || {}).missing || [], subNeeds = { work: ["timezone", "capacity", "acknowledged"], contact: ["city", "state", "firm_name"] };
       if (!prof.subOpen) prof.subOpen = {};
       Object.keys(subName).forEach(function (k) {
         var open = prof.subOpen[k] !== undefined ? prof.subOpen[k] : miss0.indexOf("everything") >= 0 ? k === "work" : subNeeds[k].some(function (x) { return miss0.indexOf(x) >= 0; });
@@ -6627,7 +6627,7 @@
         var n = 0;
         Object.keys(x.fields).forEach(function (k) {
           var v = x.fields[k], cur = prof.body[k];
-          if (me.side === "freelancer" && pfMenuOn() && (k === "website" || k === "booking_link" || k === "linkedin")) return;
+          if (me.side === "freelancer" && pfMenuOn() && (k === "phone" || k === "website" || k === "booking_link" || k === "linkedin")) return;
           var empty = cur === null || cur === undefined || cur === "" || (Array.isArray(cur) && !cur.length);
           // The photo always follows the listing; it counts only when it changed
           // Asking for the listing again also lets its photo come back after "Use the default picture" (step 107)
@@ -6724,11 +6724,12 @@
     sec("contact");
     card.appendChild(textIn("city", "City", { required: need("city"), help: "The city you work from." }));
     card.appendChild(textIn("state", "State", { required: need("state"), placeholder: "TX", help: "Two letters, for example TX or CA." }));
-    card.appendChild(textIn("phone", "Business phone", { required: need("phone"), help: "A work number. Members contact you through Lawfecta, so this is shown only where your listing shows it." }));
-    // Step 130f (Stacey 2026-12-21: "remove these from freelancers, this allows them to go off platform"): with the one
-    // Profile menu a freelancer has no "Website", no "Booking link" and no "LinkedIn profile address" box in the form.
-    // The LinkedIn address is typed only in "LinkedIn check", which keeps it for the Lawfecta Team.
+    // Step 130f (Stacey 2026-12-21: "remove these from freelancers, this allows them to go off platform", then "Remove the
+    // business phone box too"): with the one Profile menu a freelancer has no "Business phone", no "Website", no
+    // "Booking link" and no "LinkedIn profile address" box in the form. The LinkedIn address is typed only in
+    // "LinkedIn check", which keeps it for the Lawfecta Team.
     var noLinks = side === "freelancer" && pfMenuOn();
+    if (!noLinks) card.appendChild(textIn("phone", "Business phone", { required: need("phone"), help: "A work number. Members contact you through Lawfecta, so this is shown only where your listing shows it." }));
     if (!noLinks) card.appendChild(textIn("website", "Website", { required: need("website"), help: "Your own or your firm's website, starting with https://" }));
     if (side === "attorney") card.appendChild(textIn("linkedin", "LinkedIn profile address", {}));
     if (!noLinks) card.appendChild(textIn("booking_link", "Booking link", { help: "A Calendly, TidyCal or similar link, if you use one.", hint: "A page where people book time with you, if you have one." }));

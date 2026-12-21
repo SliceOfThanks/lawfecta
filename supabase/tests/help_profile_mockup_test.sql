@@ -26,7 +26,7 @@ select t_ok((select snapshot->>'body' from help_article_versions where slug = 'p
 select t_ok((select md5(snapshot->>'body') from help_article_versions where slug = 'profile-menu' and version = 2) = 'ccfba972725a66c1e7237d0edf36ec8b',
   'the text 0705 starts from for profile-menu is the text the site has (version 2)');
 select t_ok((select version from help_articles where slug = 'profile-menu') = 3
-  and (select body from help_articles where slug = 'profile-menu') like '%Your profile has no box for a website, a booking link or a LinkedIn address.%'
+  and (select body from help_articles where slug = 'profile-menu') like '%Your profile has no box for a phone number, a website, a booking link or a LinkedIn address.%'
   and (select body from help_articles where slug = 'profile-menu') like '%**Edit name**%',
   '0705 writes the new text of profile-menu (no link boxes) as version 3');
 select t_ok((select version from help_articles where slug = 'profile-status-banner') = 3

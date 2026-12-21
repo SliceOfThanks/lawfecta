@@ -33,7 +33,7 @@ Marks next to an item show how it stands:
 - One line under **Summary**: "Your profile is public: anyone can open your Lawfecta directory page. Leave out client names, case details and confidential client information."
 - The **Draft with Dela AI** box, headed "Let Dela AI draft your headline, summary and services".
 - **Work hours & agreement**, a line you click to open. It holds your time zone, your usual hours, your hours a week, the states you will not work for and the profile agreement. It is already open when one of its required items is missing.
-- **Contact details**, a line you click to open. It holds your company or agency name, your city, your state and your business phone.
+- **Contact details**, a line you click to open. It holds your company or agency name, your city and your state.
 - **Save changes**, at the bottom right.
 
 Where things are now:
@@ -84,7 +84,7 @@ No item in **Profile sections** has an orange dot, **Work availability** and **L
 - **Work availability** and **Meeting hours** are different. **Work availability** says whether you take new work, and it counts for matching. **Meeting hours** sets when attorneys can book a call with you. Meeting hours never mark you as available for work.
 - Your profile documents save on their own when you upload one or change who sees it, so **Documents** has no **Save changes** button.
 - **Change photo**, **Edit name**, **Work hours & agreement** and **Contact details** only open and fold a part of **Basics**. They never save.
-- Your profile has no box for a website, a booking link or a LinkedIn address. Attorneys message you and book calls with you through Lawfecta, so the work, the agreement and the payment stay protected. Your LinkedIn address is typed only in **LinkedIn check**, and only the Lawfecta Team sees it.
+- Your profile has no box for a phone number, a website, a booking link or a LinkedIn address. Attorneys message you and book calls with you through Lawfecta, so the work, the agreement and the payment stay protected. Your LinkedIn address is typed only in **LinkedIn check**, and only the Lawfecta Team sees it.
 - Your profile is public. Do not include confidential client information, client names or case details. Never put sensitive data in it: Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
 - The menu lists only the items your account has, so another freelancer can see different items.
 
@@ -96,7 +96,7 @@ No item in **Profile sections** has an orange dot, **Work availability** and **L
 - **You cannot find your time zone, your hours a week or the profile agreement:** in **Basics**, click **Work hours & agreement** near the bottom.
 - **You cannot find your contact details:** in **Basics**, click **Contact details** near the bottom.
 - **You cannot find the LinkedIn profile address box:** click **LinkedIn check** in the menu. The address is typed there, for the check.
-- **You cannot find the Website or Booking link box:** freelancer profiles do not have them. Attorneys reach you through **Send message** and **Book a call** on Lawfecta.
+- **You cannot find the Business phone, Website or Booking link box:** freelancer profiles do not have them. Attorneys reach you through **Send message** and **Book a call** on Lawfecta.
 - **You cannot find your services and prices:** click **Services & skills**. They are under **Your services**, below your skills.
 - **You cannot find "Your availability":** click **Work availability**.
 - **You cannot find the card with your match-ready steps, or "Matching & verification":** click **LinkedIn check**. The card is below the LinkedIn check.
@@ -141,7 +141,7 @@ Marks next to an item show how it stands:
 - One line under **Summary**: "Your profile is public: anyone can open your Lawfecta directory page. Leave out client names, case details and confidential client information."
 - The **Draft with Dela AI** box, headed "Let Dela AI draft your headline, summary and services".
 - **Work hours & agreement**, a line you click to open. It holds your time zone, your usual hours, your hours a week, the states you will not work for and the profile agreement. It is already open when one of its required items is missing.
-- **Contact details**, a line you click to open. It holds your company or agency name, your city, your state and your business phone.
+- **Contact details**, a line you click to open. It holds your company or agency name, your city and your state.
 - **Save changes**, at the bottom right.
 
 Where things are now:
@@ -192,7 +192,7 @@ No item in **Profile sections** has an orange dot, **Work availability** and **L
 - **Work availability** and **Meeting hours** are different. **Work availability** says whether you take new work, and it counts for matching. **Meeting hours** sets when attorneys can book a call with you. Meeting hours never mark you as available for work.
 - Your profile documents save on their own when you upload one or change who sees it, so **Documents** has no **Save changes** button.
 - **Change photo**, **Edit name**, **Work hours & agreement** and **Contact details** only open and fold a part of **Basics**. They never save.
-- Your profile has no box for a website, a booking link or a LinkedIn address. Attorneys message you and book calls with you through Lawfecta, so the work, the agreement and the payment stay protected. Your LinkedIn address is typed only in **LinkedIn check**, and only the Lawfecta Team sees it.
+- Your profile has no box for a phone number, a website, a booking link or a LinkedIn address. Attorneys message you and book calls with you through Lawfecta, so the work, the agreement and the payment stay protected. Your LinkedIn address is typed only in **LinkedIn check**, and only the Lawfecta Team sees it.
 - Your profile is public. Do not include confidential client information, client names or case details. Never put sensitive data in it: Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
 - The menu lists only the items your account has, so another freelancer can see different items.
 
@@ -204,7 +204,7 @@ No item in **Profile sections** has an orange dot, **Work availability** and **L
 - **You cannot find your time zone, your hours a week or the profile agreement:** in **Basics**, click **Work hours & agreement** near the bottom.
 - **You cannot find your contact details:** in **Basics**, click **Contact details** near the bottom.
 - **You cannot find the LinkedIn profile address box:** click **LinkedIn check** in the menu. The address is typed there, for the check.
-- **You cannot find the Website or Booking link box:** freelancer profiles do not have them. Attorneys reach you through **Send message** and **Book a call** on Lawfecta.
+- **You cannot find the Business phone, Website or Booking link box:** freelancer profiles do not have them. Attorneys reach you through **Send message** and **Book a call** on Lawfecta.
 - **You cannot find your services and prices:** click **Services & skills**. They are under **Your services**, below your skills.
 - **You cannot find "Your availability":** click **Work availability**.
 - **You cannot find the card with your match-ready steps, or "Matching & verification":** click **LinkedIn check**. The card is below the LinkedIn check.

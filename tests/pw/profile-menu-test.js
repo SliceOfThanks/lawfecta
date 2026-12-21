@@ -440,8 +440,8 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     await waitFor(p, "Profile and verification");
     ok(await $(p, "#pf-menu").count() === 0 && await $(p, ".pf-tabs[role=tablist]").count() === 1, "attorney workspace: no new menu, the attorney tabs as before");
     // Step 130f is for freelancers only: the attorney's form keeps Website, LinkedIn profile address and Booking link
-    const attLinks = await sr(p, `const q = (x) => r.querySelectorAll(x).length; return [q("[data-pf='website']"), q("[data-pf='linkedin']"), q("[data-pf='booking_link']")];`);
-    ok(attLinks.join(",") === "1,1,1", "step 130f: the attorney's form keeps its Website, LinkedIn profile address and Booking link boxes: " + attLinks.join(","));
+    const attLinks = await sr(p, `const q = (x) => r.querySelectorAll(x).length; return [q("[data-pf='phone']"), q("[data-pf='website']"), q("[data-pf='linkedin']"), q("[data-pf='booking_link']")];`);
+    ok(attLinks.join(",") === "1,1,1,1", "step 130f: the attorney's form keeps its Business phone, Website, LinkedIn profile address and Booking link boxes: " + attLinks.join(","));
     await s.ctx.close();
 
     // ---------- Freelancer with the menu: the layout ----------
@@ -491,10 +491,10 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     // Step 130f (Stacey 2026-12-21, "this allows them to go off platform"): a freelancer's form has no "Website", no
     // "Booking link" and no "LinkedIn profile address" box. The agreement and the business phone stay where they were.
     const noLinks = await sr(p, `const q = (x) => r.querySelectorAll(x).length; const t = (x) => r.querySelector(x).textContent;
-      return { web: q("[data-pf='website']"), book: q("[data-pf='booking_link']"), li: q("[data-pf='linkedin']"), phone: q("#pf-sec-contact [data-pf='phone']"), city: q("#pf-sec-contact [data-pf='city']"),
-        ack: q("#pf-sec-work [data-pf='acknowledged']"), words: /website|booking link|linkedin/i.test(t("#pf-sec-contact") + " " + t("#pf-sec-work")) };`);
-    ok(noLinks.web === 0 && noLinks.book === 0 && noLinks.li === 0 && !noLinks.words, "step 130f: the freelancer's form has no Website, Booking link or LinkedIn profile address box: " + JSON.stringify(noLinks));
-    ok(noLinks.phone === 1 && noLinks.city === 1 && noLinks.ack === 1, "step 130f: \"Contact details\" keeps City and Business phone, and \"Work hours & agreement\" keeps the agreement: " + JSON.stringify(noLinks));
+      return { web: q("[data-pf='website']"), book: q("[data-pf='booking_link']"), li: q("[data-pf='linkedin']"), phone: q("[data-pf='phone']"), city: q("#pf-sec-contact [data-pf='city']"),
+        ack: q("#pf-sec-work [data-pf='acknowledged']"), words: /website|booking link|linkedin|phone/i.test(t("#pf-sec-contact") + " " + t("#pf-sec-work")) };`);
+    ok(noLinks.web === 0 && noLinks.book === 0 && noLinks.li === 0 && noLinks.phone === 0 && !noLinks.words, "step 130f: the freelancer's form has no Business phone, Website, Booking link or LinkedIn profile address box: " + JSON.stringify(noLinks));
+    ok(noLinks.city === 1 && noLinks.ack === 1, "step 130f: \"Contact details\" keeps City, and \"Work hours & agreement\" keeps the agreement: " + JSON.stringify(noLinks));
     {
       // Lin has every required item but the LinkedIn address, and no LinkedIn check. The item is filled in "LinkedIn
       // check": the orange dot sits there, the checklist row opens it, and the address given there completes the item.
@@ -507,7 +507,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         delete from linkedin_checks where person_id = ${PID(LIN)};
         select dela_profile_refresh(${PID(LIN)}, 'freelancer');
         insert into access_list (bd_member_id, channel) select ${LIN}, 'access' where not exists (select 1 from access_list a where a.bd_member_id = ${LIN} and a.channel = 'access' and a.revoked_at is null); select 1`);
-      const linRow = async () => (await sql(`select body->>'linkedin' li, body->>'headline' hl, coalesce(body->>'website', '') web, coalesce(body->>'booking_link', '') book, to_json(missing)::text m from member_profiles where person_id = ${PID(LIN)} and side = 'freelancer'`))[0];
+      const linRow = async () => (await sql(`select body->>'linkedin' li, body->>'headline' hl, coalesce(body->>'website', '') web, coalesce(body->>'booking_link', '') book, coalesce(body->>'phone', '') ph, to_json(missing)::text m from member_profiles where person_id = ${PID(LIN)} and side = 'freelancer'`))[0];
       let s3 = await open(browser, LIN), p3 = s3.page;
       try {
         await $(p3, "#pf-menu").waitFor({ timeout: 10000 });
@@ -544,7 +544,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         await $(p3, "#pf-sec-basics").locator("xpath=ancestor::*[contains(@class,'card')][1]").getByRole("button", { name: "Save changes", exact: true }).click();
         await new Promise((res) => setTimeout(res, 1500));
         row = await linRow();
-        ok(dirty && row.web === "" && row.book === "" && row.li === LI_URL, "step 130f: \"Fill from listing\" and a save bring no website, booking link or other LinkedIn address into the freelancer's profile: " + JSON.stringify(row));
+        ok(dirty && row.web === "" && row.book === "" && row.ph === "" && row.li === LI_URL, "step 130f: \"Fill from listing\" and a save bring no phone, website, booking link or other LinkedIn address into the freelancer's profile: " + JSON.stringify(row));
         await s3.ctx.close();
         // With LinkedIn checks turned off there is no "LinkedIn check" to type the address in, so the box is back in the form
         await sql(`update member_profiles set body = body || '{"linkedin":""}', missing = '{linkedin}' where person_id = ${PID(LIN)} and side = 'freelancer'; delete from linkedin_checks where person_id = ${PID(LIN)}; select dela_profile_refresh(${PID(LIN)}, 'freelancer')`);
@@ -963,8 +963,8 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         await each("older layout: the page", JO, async (pg) => {
           await $(pg, "#pf-ready").waitFor({ timeout: 10000 });
           ok(await $(pg, "#pf-menu").count() === 0 && await $(pg, "#pf-banner").count() === 0 && await $(pg, "#pf-nav-work").count() === 1, "(the older layout: no menu, no banner, the inner menu of the form)");
-          const old = await sr(pg, `const q = (x) => r.querySelectorAll(x).length; return [q("[data-pf='website']"), q("[data-pf='booking_link']")];`);
-          ok(old.join(",") === "1,1", "step 130f: the older layout is as it was (Website and Booking link are still in its form) until the new page is on: " + old.join(","));
+          const old = await sr(pg, `const q = (x) => r.querySelectorAll(x).length; return [q("[data-pf='phone']"), q("[data-pf='website']"), q("[data-pf='booking_link']")];`);
+          ok(old.join(",") === "1,1,1", "step 130f: the older layout is as it was (Business phone, Website and Booking link are still in its form) until the new page is on: " + old.join(","));
         });
         await each("older layout: Home's \"Headline\" with another section open", JO, async (pg) => {
           await $(pg, "#pf-nav-work").waitFor({ timeout: 10000 });
