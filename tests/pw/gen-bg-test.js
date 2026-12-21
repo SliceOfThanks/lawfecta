@@ -7,6 +7,11 @@
 // document. A job seen in another tab loses its pop-up here. A writing that fails, or does not finish in time, gives
 // the "could not be written" pop-up with the reason. With gen_background off, in the browser or only on the server
 // ("background_off"), the page behaves as in release 1.
+// What the AI review found for release 1 holds for a background writing too: the card shows only in the chat it is
+// written from and another chat gets one waiting line, also for a writing taken over after a reload; one request is
+// kept for each chat; a member with two workspaces sees nothing of one in the other, and nothing of it is marked
+// seen there; "Sign out" clears what is kept and the page stops asking the server. A writing answered at once while
+// the member had already left the chat keeps its pop-up, which only this browser has.
 // The stand-in AI answers at once, so POST /test/draftwait (tests/pw/server.ts) makes the draft slow or makes it fail.
 // Real widgets, api and database. Needs tools/dbtest.sh, then tests/pw/server.ts.
 //   node tests/pw/gen-bg-test.js      (BASE=http://127.0.0.1:<port> for a server on another port)
@@ -23,14 +28,17 @@ function ok(cond, msg) { if (!cond) throw new Error("FAILED: " + msg); passed++;
 async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) }); const j = await r.json(); if (j.error) throw new Error("sql: " + j.error); return j.rows; }
 // How long Dela AI takes to write the draft: milliseconds, "down" (it fails), "down:<milliseconds>", or "" (at once)
 async function draftWait(mode) { await fetch(BASE + "/test/draftwait", { method: "POST", body: String(mode) }); }
-const ATT = 5847;
+// ATT: an attorney. BOTH: a member with an Attorney and a Freelancer workspace.
+const ATT = 5847, BOTH = 5848;
+const FIRM = '{"size":"2-5","practice_areas":["Family law"],"jurisdictions":"Texas","roles":[{"name":"Attorney","kind":"attorney"},{"name":"Paralegal","kind":"staff"}],"systems":{"practice_management":["Clio"]}}';
+const OTHER_LINE = "Dela AI is writing a document from another chat. You can generate this one when it is done.";
 const TITLE = "Closing a matter"; // the title the stand-in AI gives the chat's playbook
 const WIDE = { viewport: { width: 1500, height: 950 }, deviceScaleFactor: 2 };
 const LEAVE = (word) => "You can leave this page or close Lawfecta. Dela AI tells you when your " + word + " is ready: in the bottom left corner of the page, in Notifications, and by email if you have left.";
 const KEEP = "Keep this browser tab open. You can open other pages in Dela AI or work in other tabs: Dela AI tells you here when your SOP is ready.";
 
 // Every request the page sends to the api is noted: "POST /documents/draft/start"
-async function pageIn(ctx, tab) {
+async function pageIn(ctx, tab, uid) {
   const page = await ctx.newPage();
   page.log = [];
   page.on("request", (q) => { const u = new URL(q.url()); if (u.pathname.startsWith("/api/")) page.log.push(q.method() + " " + u.pathname.slice(4)); });
@@ -39,14 +47,14 @@ async function pageIn(ctx, tab) {
   page.on("dialog", (d) => { if (d.type() === "beforeunload") page.leaveAsked++; d.accept().catch(() => null); });
   await page.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ path: path.join(ROOT, u.pathname.split("@")[1].split("/").slice(1).join("/")), contentType: "application/javascript" }); });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
-  await page.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=${tab || "home"}`);
+  await page.goto(`${BASE}/page/DELA-App?uid=${uid || ATT}&plan=&tab=${tab || "home"}`);
   await page.locator(".dela-host").locator(".nl-side").waitFor({ state: "attached", timeout: 20000 });
   await page.waitForTimeout(700);
   return page;
 }
-async function open(browser) {
+async function open(browser, uid) {
   const ctx = await browser.newContext(WIDE);
-  const page = await pageIn(ctx);
+  const page = await pageIn(ctx, "home", uid);
   await toChat(page);
   return { ctx, page };
 }
@@ -57,8 +65,8 @@ async function toChat(page) {
   await page.waitForTimeout(500);
 }
 // The whole page loaded again, on another page of Dela AI
-async function loadAgain(page, tab) {
-  await page.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=${tab}`);
+async function loadAgain(page, tab, uid) {
+  await page.goto(`${BASE}/page/DELA-App?uid=${uid || ATT}&plan=&tab=${tab}`);
   await dela(page).locator(".nl-side").waitFor({ state: "attached", timeout: 20000 });
   await page.waitForTimeout(1500);
 }
@@ -78,8 +86,9 @@ const seen = (page) => inShadow(page, (r) => {
   const one = (s) => r.querySelector(s), vis = (e) => !!e && e.getClientRects().length > 0, txt = (e) => (e ? e.textContent || "" : "").trim();
   const card = one("[data-gen=card]"), side = [].slice.call(r.querySelectorAll(".nl-gen")).filter(vis)[0] || null;
   const pops = [].slice.call(r.querySelectorAll("#gen-pops .gen-pop"));
+  const others = [].slice.call(r.querySelectorAll(".gen-other")).filter(vis).map((e) => ({ id: e.id, text: txt(e) }));
   const toasts = [].slice.call(r.querySelectorAll(".toast")).filter(vis).map(txt);
-  return { card: vis(card), cardCount: r.querySelectorAll("[data-gen=card]").length, head: card ? txt(card.querySelector(".gen-top b")) : "", stage: card ? txt(card.querySelector("[data-gen=stage]")) : "",
+  return { card: vis(card), cardId: card ? card.id : "", others: others, typed: (one("#dw-msg") || {}).value || "", cardCount: r.querySelectorAll("[data-gen=card]").length, head: card ? txt(card.querySelector(".gen-top b")) : "", stage: card ? txt(card.querySelector("[data-gen=stage]")) : "",
     left: card ? txt(card.querySelector("[data-gen=left]")) : "", keep: card ? txt(card.querySelector(".gen-keep")) : "", same: !!(card && card.__seenByTest),
     side: !!side, sideText: side ? txt(side.querySelector(".g-top")) : "", sideSub: side ? txt(side.querySelector(".g-sub")) : "",
     aw: txt(one("#aw-gen")), awOff: !!(one("#aw-gen") || {}).disabled, go: txt(one("#dw-build-go")), goOff: !!(one("#dw-build-go") || {}).disabled,
@@ -96,13 +105,25 @@ const keep = (page, k, v) => page.evaluate(([key, val]) => { if (val === null) l
 const menu = (page, name) => dela(page).locator(".nl-side .nl-item", { hasText: name }).first();
 const count = (page, what) => page.log.filter((x) => x === what).length;
 // A new chat in which Dela AI has a playbook to write: the "Generate SOP now" buttons are on the page afterwards
-async function newChat(page) {
-  await dela(page).locator("#dw-msg").fill("Please write down how we close a matter.");
+const FIRST = "Please write down how we close a matter.", SECOND = "Second chat: please write down how we close a matter.";
+async function newChat(page, text) {
+  await dela(page).locator("#dw-msg").fill(text || FIRST);
   await dela(page).getByRole("button", { name: "Send" }).first().click();
   await dela(page).locator("#aw-gen").waitFor({ timeout: 20000 });
   await dela(page).locator("#dw-build-go").waitFor({ timeout: 20000 });
   await page.waitForTimeout(300);
 }
+// An earlier chat is opened again from "Chats & pages": the second chat by its own words, the first by not having them
+async function openChatAgain(page, second) {
+  await dela(page).locator("#dw-pages").click();
+  const rows = dela(page).locator("#dw-pages-list button").filter({ hasText: /close a matter|Closing a matter/i });
+  await (second ? rows.filter({ hasText: "Second chat" }) : rows.filter({ hasNotText: "Second chat" })).first().click();
+  await dela(page).locator("#aw-gen").waitFor({ timeout: 15000 });
+  await page.waitForTimeout(400);
+}
+const member = async (uid, name, side, plan) => sql(`insert into people (bd_member_id, display_name, email) values (${uid}, '${name}', '${uid}@test.invalid') on conflict (bd_member_id) do nothing;
+  select dela_ensure_side((select id from people where bd_member_id = ${uid}), '${side}', '${plan}', 'staff_grant');
+  insert into access_list (bd_member_id, channel) select ${uid}, 'access' where not exists (select 1 from access_list where bd_member_id = ${uid} and channel = 'access' and revoked_at is null); select 1`);
 // The click on "Generate SOP now", and what the server answered to POST /documents/draft/start
 async function generate(page, button) {
   const answer = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/documents/draft/start" && r.request().method() === "POST", { timeout: 30000 });
@@ -140,7 +161,8 @@ function countdowns(est) {
     await sql(`update doc_draft_jobs set seen_at = coalesce(seen_at, now()) where person_id = '${me.att}'; select 1`);
     const docs = async () => Number((await sql(`select count(*)::int n from playbooks where org_id = '${me.org}' and title = '${TITLE}'`))[0].n);
     const jobs = async () => Number((await sql(`select count(*)::int n from doc_draft_jobs where person_id = '${me.att}'`))[0].n);
-    const job = async (id) => (await sql(`select status, reason, attempt, playbook_id, seen_at is not null as seen, notified_at is not null as told, doc_type from doc_draft_jobs where id = '${id}'`))[0];
+    const job = async (id) => (await sql(`select status, reason, attempt, playbook_id, seen_at is not null as seen, notified_at is not null as told, doc_type, side from doc_draft_jobs where id = '${id}'`))[0];
+    const fromChat = async (chatId) => Number((await sql(`select count(*)::int n from playbooks where from_chat = '${chatId}'`))[0].n);
 
     // ---------- 1. The member stays on the chat: pending, the page asks again and again, the SOP opens by itself ----------
     s = await open(browser);
@@ -376,7 +398,259 @@ function countdowns(est) {
     await s.ctx.close(); s = null;
     await sql(`update settings set value = '${JSON.stringify(wasTimeout[0].value)}'::jsonb where key = '${TIMEOUT}'; select 1`);
 
-    // ---------- 7. The server says the background is off ("background_off"): the page falls back to release 1 ----------
+    // ---------- 7. Another chat opened while Dela AI writes in the background ----------
+    // The card belongs to the chat the document is written from. Another chat shows one waiting line and its buttons
+    // wait; when the writing ends they work again in place. The same holds for a writing taken over after a reload.
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await keep(p, "req", null); await keep(p, "pops", null);
+    await draftWait("hold");
+    g = await generate(p);
+    const A7 = g.sent.from_chat, idA7 = g.sent.request_id, job7a = g.got.job.id;
+    ok(g.got.pending === true && typeof A7 === "string" && A7.length > 10, "chat A: a writing starts in the background");
+    let map = await kept(p, "req");
+    ok(map && Object.keys(map).length === 1 && map[A7] && map[A7].req === idA7, "in the background too, the request is kept under its own chat");
+    ok(await until(async () => (await seen(p)).keep === LEAVE("SOP"), 5000), "chat A shows the card");
+    await dela(p).locator("#chat-new").click();
+    await p.waitForTimeout(400);
+    st = await seen(p);
+    ok(!st.card && st.side && st.sideText === "Writing your SOP", "a new chat shows no card; the menu line still says \"Writing your SOP\"");
+    await newChat(p, SECOND);
+    st = await seen(p);
+    ok(!st.card && st.cardCount === 0, "chat B, opened while chat A's SOP is written, shows no card");
+    ok(st.aw === "Generate SOP now" && st.awOff && st.go === "Generate SOP now" && st.goOff, "its two buttons keep their name \"Generate SOP now\" and wait: " + JSON.stringify([st.aw, st.awOff, st.go, st.goOff]));
+    ok(st.others.length === 1 && st.others[0].id === "dw-gen-other" && st.others[0].text === OTHER_LINE, "one line under the button says why: " + JSON.stringify(st.others));
+    await dela(p).locator("#dw-gen-other").scrollIntoViewIfNeeded();
+    await axe(p, "another chat while Dela AI writes in the background", ".dela");
+    await inShadow(p, (r) => { r.querySelector("#aw-gen").click(); r.querySelector("#dw-build-go").click(); });
+    await p.waitForTimeout(600);
+    ok(count(p, "POST /documents/draft/start") === 1 && count(p, "POST /documents/draft") === 0, "a click on the waiting button asks for nothing");
+    await dela(p).locator(".nl-gen").click();
+    ok(await until(async () => { const x = await seen(p); return x.card && x.cardId === "dw-gen-card" && x.aw === "Writing your SOP..." && !x.others.length && x.keep === LEAVE("SOP"); }, 10000), "a click on the menu line opens chat A, with its card and \"Writing your SOP...\"");
+    await openChatAgain(p, true);
+    st = await seen(p);
+    ok(!st.card && st.others.length === 1 && st.awOff && st.aw === "Generate SOP now", "back in chat B: no card, the line and the waiting button");
+    await dela(p).locator("#dw-msg").fill("half a sentence");
+    await draftWait("");
+    ok(await until(async () => (await seen(p)).pops.length === 1, 25000), "chat A's SOP is ready while chat B is open: the corner pop-up appears");
+    st = await seen(p);
+    ok(st.pops[0].head === "Your SOP is ready" && st.pops[0].go === "Open SOP" && st.msg && !st.doc, "\"Your SOP is ready\" with \"Open SOP\", and chat B stays open");
+    ok(st.aw === "Generate SOP now" && !st.awOff && st.go === "Generate SOP now" && !st.goOff && !st.others.length && !st.side, "chat B's buttons work again and the line is gone");
+    ok(st.typed === "half a sentence", "what the member was typing in chat B is still there: " + st.typed);
+    j = await job(job7a);
+    ok(j.status === "ready" && !j.seen, "the job is ready and not seen: the member has not opened the SOP");
+    ok((await kept(p, "req")) === null && (await fromChat(A7)) === 1, "chat A's kept request is cleared, and chat A has one document");
+    await dela(p).locator(".gen-pop-x").click();
+    ok(await until(async () => (await job(job7a)).seen, 5000), "the close button marks the job seen");
+    await dela(p).locator("#dw-msg").fill("");
+    // Chat B's SOP is being written when the page is loaded again: the writing is taken over from the server
+    await draftWait("hold");
+    g = await generate(p);
+    const B7 = g.sent.from_chat, job7b = g.got.job.id;
+    ok(g.got.pending === true && B7 !== A7 && g.sent.request_id !== idA7, "chat B starts a writing of its own, with its own request");
+    p.log.length = 0;
+    await p.reload();
+    await dela(p).locator(".nl-side").waitFor({ state: "attached", timeout: 20000 });
+    ok(await until(async () => (await seen(p)).side, 8000), "after a reload the menu line comes back");
+    await toChat(p);
+    await openChatAgain(p, false);
+    st = await seen(p);
+    ok(!st.card && st.cardCount === 0 && st.others.length === 1 && st.others[0].text === OTHER_LINE, "after the reload chat A, which is not being written, shows no card and the waiting line: " + JSON.stringify(st.others));
+    ok(st.aw === "Generate SOP now" && st.awOff && st.goOff, "and its buttons wait");
+    await openChatAgain(p, true);
+    st = await seen(p);
+    ok(st.card && st.cardId === "dw-gen-card" && st.cardCount === 1 && st.keep === LEAVE("SOP") && st.aw === "Writing your SOP..." && !st.others.length, "chat B, which is being written, shows the card and \"Writing your SOP...\"");
+    await openChatAgain(p, false);
+    await dela(p).locator("#dw-msg").fill("still typing");
+    await draftWait("");
+    ok(await until(async () => (await seen(p)).pops.length === 1, 25000), "chat B's SOP is ready while chat A is open: the corner pop-up appears");
+    st = await seen(p);
+    ok(st.msg && !st.doc && !st.awOff && !st.goOff && !st.others.length && !st.side && !st.card, "chat A stays open, its buttons work again and the line is gone");
+    ok(st.typed === "still typing", "what the member was typing in chat A is still there: " + st.typed);
+    ok(count(p, "POST /documents/draft/start") === 0 && count(p, "POST /documents/draft") === 0, "since the reload nothing was started again");
+    j = await job(job7b);
+    ok(j.status === "ready" && !j.seen && (await kept(p, "req")) === null, "the job is ready and not seen, and chat B's kept request is cleared");
+    await dela(p).locator(".gen-pop-go").click();
+    ok(await until(async () => (await seen(p)).doc, 15000), "\"Open SOP\" opens the SOP");
+    ok(await until(async () => (await job(job7b)).seen, 5000) && (await fromChat(B7)) === 1, "the job is seen and chat B has one document");
+    await s.ctx.close(); s = null;
+
+    // ---------- 8. One kept request for each chat, in the background too ----------
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await keep(p, "req", null);
+    await draftWait("hold");
+    g = await generate(p);
+    const A8 = g.sent.from_chat, idA8 = g.sent.request_id, job8 = g.got.job.id;
+    ok(g.got.pending === true, "chat A: a writing starts");
+    await draftWait("down");
+    ok(await until(async () => (await seen(p)).toasts.length > 0, 30000), "it fails while the member is on the chat");
+    map = await kept(p, "req");
+    ok(map && Object.keys(map).length === 1 && map[A8] && map[A8].req === idA8, "after the failure chat A's request stays kept");
+    await draftWait("");
+    await dela(p).locator("#chat-new").click();
+    await p.waitForTimeout(400);
+    await newChat(p, SECOND);
+    g = await generate(p);
+    const B8 = g.sent.from_chat;
+    ok(B8 !== A8 && g.sent.request_id !== idA8 && g.got.ok === true && !g.got.pending && typeof g.got.id === "string", "chat B asks with a request of its own and gets its SOP at once");
+    ok(await until(async () => (await seen(p)).doc, 15000), "chat B's SOP opens");
+    map = await kept(p, "req");
+    ok(map && Object.keys(map).length === 1 && map[A8] && map[A8].req === idA8, "finishing chat B's document removes chat B's kept request only: chat A's is still kept");
+    await toChat(p);
+    await openChatAgain(p, false);
+    g = await generate(p);
+    ok(g.sent.from_chat === A8 && g.sent.request_id === idA8 && g.got.job.id === job8, "\"Generate SOP now\" in chat A again sends chat A's same request and gets the same job");
+    ok(await until(async () => (await seen(p)).doc, 15000), "its SOP opens");
+    j = await job(job8);
+    ok(j.status === "ready" && j.attempt === 2 && (await fromChat(A8)) === 1 && (await fromChat(B8)) === 1, "one job on its second attempt, and one document for each chat");
+    ok((await kept(p, "req")) === null, "nothing is kept any more");
+    // A request kept by the first build of this step (one entry, for one chat) is still read
+    await toChat(p);
+    await openChatAgain(p, false);
+    await keep(p, "req", { chat: A8, req: "kept-by-the-first-build", at: Date.now() });
+    await draftWait("hold");
+    g = await generate(p);
+    ok(g.sent.from_chat === A8 && g.sent.request_id === "kept-by-the-first-build", "a request kept in the older form is sent again for its chat");
+    await draftWait("");
+    ok(await until(async () => (await seen(p)).doc, 25000), "and its SOP opens");
+    ok((await kept(p, "req")) === null, "the kept request is cleared");
+    await s.ctx.close(); s = null;
+
+    // ---------- 9. A member with two workspaces: a background writing of one never shows in the other ----------
+    // The server lists the jobs of one workspace. While the member is in the other one, this tab lets the writing go:
+    // nothing of it shows there, nothing is marked seen, and its own workspace shows it again.
+    await member(BOTH, "Bo Background", "attorney", "att_business");
+    await member(BOTH, "Bo Background", "freelancer", "fl_free");
+    const bo = (await sql(`select (select id from people where bd_member_id = ${BOTH}) id, dela_side_org((select id from people where bd_member_id = ${BOTH}), 'attorney') org`))[0];
+    await sql(`select dela_doc_firm_save('${bo.id}', '${FIRM}'::jsonb)`);
+    await sql(`update doc_draft_jobs set seen_at = coalesce(seen_at, now()) where person_id = '${bo.id}'; select 1`);
+    const boDocs = async () => Number((await sql(`select count(*)::int n from playbooks where org_id = '${bo.org}' and title = '${TITLE}'`))[0].n);
+    const boJobs = async () => Number((await sql(`select count(*)::int n from doc_draft_jobs where person_id = '${bo.id}'`))[0].n);
+    const before9 = await boDocs(), jobs9 = await boJobs();
+    s = await open(browser, BOTH); p = s.page;
+    const side = (name) => dela(p).locator(".nl-seg button", { hasText: name });
+    const toSide = async (name) => { await side(name).click(); return until(async () => (await side(name).getAttribute("aria-pressed")) === "true", 10000); };
+    await newChat(p);
+    await keep(p, "req", null); await keep(p, "pops", null);
+    await draftWait("hold");
+    g = await generate(p);
+    const A9 = g.sent.from_chat, id9 = g.sent.request_id, job9 = g.got.job.id;
+    ok(g.got.pending === true && (await job(job9)).side === "attorney", "a member with both workspaces starts an SOP in the Attorney workspace");
+    ok(await until(async () => (await seen(p)).keep === LEAVE("SOP"), 5000), "the card shows");
+    let reads9 = count(p, "GET /documents/draft/jobs");
+    ok(await toSide("Freelancer"), "the member switches to the Freelancer workspace while Dela AI writes");
+    ok(await until(async () => count(p, "GET /documents/draft/jobs") > reads9, 8000), "the page asks for the Freelancer workspace's own writings");
+    await p.waitForTimeout(1200);
+    st = await seen(p);
+    ok(!st.side && !st.card && !st.pops.length, "the Freelancer workspace shows no \"Writing your SOP\" line, no card and no pop-up");
+    ok(!(await asksBeforeLeaving(p)), "and the browser asks nothing when the tab is closed");
+    j = await job(job9);
+    ok(j.status === "working" && !j.seen, "on the server the job is still being written, and not seen");
+    // Back in the Attorney workspace while it is still written: the writing is shown again
+    ok(await toSide("Attorney"), "the member switches back to the Attorney workspace");
+    ok(await until(async () => { const x = await seen(p); return x.side && x.sideText === "Writing your SOP"; }, 10000), "the menu line \"Writing your SOP\" comes back, without loading the page again");
+    await dela(p).locator(".nl-gen").click();
+    ok(await until(async () => { const x = await seen(p); return x.card && x.cardCount === 1 && x.keep === LEAVE("SOP") && x.aw === "Writing your SOP..."; }, 10000), "and it opens the chat with its card");
+    // In the Freelancer workspace when the SOP is ready
+    ok(await toSide("Freelancer"), "the member switches to the Freelancer workspace again");
+    await p.waitForTimeout(1200);
+    await draftWait("");
+    ok(await until(async () => (await job(job9)).status === "ready", 25000), "the SOP is ready while the member is in the Freelancer workspace");
+    await comesBack(p);
+    await p.waitForTimeout(5000);
+    st = await seen(p);
+    ok(!st.pops.length && !st.doc && !st.side, "nothing of it shows in the Freelancer workspace, also after the page asked the server again");
+    j = await job(job9);
+    ok(!j.seen && j.told, "the job is not marked seen there, and the member got the notification");
+    map = await kept(p, "req");
+    ok(map && map[A9] && map[A9].req === id9 && !((await kept(p, "pops")) || []).length, "its request stays kept and no pop-up is kept in the browser");
+    ok(await toSide("Attorney"), "the member switches back to the Attorney workspace");
+    ok(await until(async () => (await seen(p)).pops.length === 1, 10000), "the pop-up shows there, without loading the page again");
+    st = await seen(p);
+    ok(st.pops[0].head === "Your SOP is ready" && st.pops[0].line === TITLE && st.pops[0].go === "Open SOP" && !st.doc, "it reads \"Your SOP is ready\" with the title");
+    ok((await kept(p, "req")) === null && !(await job(job9)).seen, "the kept request is cleared now, and the job is still not seen");
+    // The pop-up belongs to the Attorney workspace: the Freelancer workspace hides it and does not take it away
+    ok(await toSide("Freelancer"), "the member switches to the Freelancer workspace with the pop-up showing");
+    await p.waitForTimeout(600);
+    await comesBack(p);
+    await p.waitForTimeout(1500);
+    ok(!(await seen(p)).pops.length && !(await job(job9)).seen, "the Freelancer workspace does not show it, and the job stays not seen");
+    ok(await toSide("Attorney"), "back in the Attorney workspace");
+    ok(await until(async () => (await seen(p)).pops.length === 1, 10000), "the pop-up is there again");
+    await dela(p).locator(".gen-pop-go").click();
+    ok(await until(async () => (await seen(p)).doc, 15000), "\"Open SOP\" opens the SOP in the attorney's Library");
+    st = await seen(p);
+    ok(st.at === "Library" && st.docTitle.indexOf(TITLE) >= 0 && !st.pops.length, "on the Library page of the Attorney workspace, and the pop-up is gone");
+    ok(await until(async () => (await job(job9)).seen, 5000), "the job is marked seen now");
+    ok((await boDocs()) === before9 + 1 && (await boJobs()) === jobs9 + 1, "one document and one job in all");
+    await s.ctx.close(); s = null;
+
+    // ---------- 10. "Sign out" while Dela AI writes: what is kept leaves the browser and the page stops asking ----------
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await draftWait("hold");
+    g = await generate(p);
+    const job10 = g.got.job.id;
+    ok(g.got.pending === true, "a writing starts in the background");
+    ok(await until(async () => count(p, "GET /documents/draft/jobs") >= 3, 12000), "the page asks how the writing stands");
+    const keys10 = () => p.evaluate(() => Object.keys(localStorage).filter((k) => k.indexOf("dela.gen.") === 0));
+    ok((await keys10()).indexOf("dela.gen.req") >= 0, "the browser keeps this chat's request: " + (await keys10()).join(", "));
+    // The sign-out request is held for nine seconds, so the page is still there for two more of its usual reads
+    await p.route("**/api/sign-out", async (route) => { await new Promise((r) => setTimeout(r, 9000)); route.continue().catch(() => null); });
+    await dela(p).locator("button.avatar").click();
+    await dela(p).getByRole("menuitem", { name: "Sign out" }).click();
+    await p.waitForTimeout(300);
+    const reads10 = count(p, "GET /documents/draft/jobs");
+    await p.waitForTimeout(8200);
+    ok(p.url().includes("/page/DELA-App"), "the page is still open while the sign-out is on its way");
+    ok(count(p, "GET /documents/draft/jobs") === reads10, "after \"Sign out\" the page no longer asks the server about writings (" + reads10 + " reads before, " + count(p, "GET /documents/draft/jobs") + " after)");
+    ok((await keys10()).length === 0, "and no entry starting with \"dela.gen.\" is left in the browser: " + JSON.stringify(await keys10()));
+    await p.waitForURL((u) => !u.pathname.includes("/page/DELA-App"), { timeout: 20000 });
+    await p.waitForLoadState("domcontentloaded");
+    ok((await keys10()).length === 0, "nothing was kept again before the page left");
+    j = await job(job10);
+    ok(j.status === "working" && !j.seen, "on the server the writing goes on, and is not seen");
+    await draftWait("");
+    ok(await until(async () => (await job(job10)).status === "ready", 25000), "Dela AI finishes it after the member signed out");
+    j = await job(job10);
+    ok(!j.seen && j.told, "and the member is told by a notification: the job stays not seen until they open it");
+    await s.ctx.close(); s = null;
+    await sql(`update doc_draft_jobs set seen_at = coalesce(seen_at, now()) where id = '${job10}'; select 1`);
+
+    // ---------- 11. Answered at once, but the member had already left the chat ----------
+    // The server marks a job it answers at once as seen, so it never lists it: the pop-up is this browser's alone. It
+    // must stay when the page asks the server again, and be kept for a reload, as in release 1.
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await keep(p, "req", null); await keep(p, "pops", null);
+    const before11 = await docs();
+    await draftWait(1500);
+    const answer11 = p.waitForResponse((r) => new URL(r.url()).pathname === "/api/documents/draft/start" && r.request().method() === "POST", { timeout: 30000 });
+    const asked11 = p.waitForRequest((q) => new URL(q.url()).pathname === "/api/documents/draft/start", { timeout: 30000 });
+    await dela(p).locator("#aw-gen").click();
+    await asked11;
+    await menu(p, "Projects").click();
+    const got11 = await (await answer11).json();
+    ok(got11.ok === true && !got11.pending && typeof got11.id === "string" && got11.job && got11.job.status === "ready", "the server answers the click at once with the SOP, after the member went to \"Projects\"");
+    ok(await until(async () => (await seen(p)).pops.length === 1, 10000), "a pop-up appears: \"Your SOP is ready\"");
+    ok((await job(got11.job.id)).seen, "on the server that job is already seen, so the server will not list it");
+    await comesBack(p);
+    await p.waitForTimeout(1500);
+    st = await seen(p);
+    ok(st.pops.length === 1 && st.pops[0].head === "Your SOP is ready" && st.pops[0].line === TITLE, "the pop-up stays after the page asked the server again");
+    let k11 = (await kept(p, "pops")) || [];
+    ok(k11.length === 1 && k11[0].id === got11.id && k11[0].side === "attorney" && k11[0].who === me.att, "it is kept in this browser for this member's Attorney workspace");
+    await loadAgain(p, "home");
+    st = await seen(p);
+    ok(st.pops.length === 1 && st.pops[0].head === "Your SOP is ready" && st.pops[0].go === "Open SOP", "after the page is loaded again the pop-up is back");
+    await dela(p).locator(".gen-pop-go").click();
+    ok(await until(async () => (await seen(p)).doc, 15000), "\"Open SOP\" opens the SOP");
+    ok(await until(async () => !(await seen(p)).pops.length, 5000) && !((await kept(p, "pops")) || []).length, "the pop-up is gone and no longer kept");
+    ok((await docs()) === before11 + 1, "one document was written");
+    await s.ctx.close(); s = null;
+
+    // ---------- 12. The server says the background is off ("background_off"): the page falls back to release 1 ----------
     s = await open(browser); p = s.page;
     await newChat(p);
     await keep(p, "secs", [30]); await keep(p, "req", null);
@@ -404,7 +678,7 @@ function countdowns(est) {
     ok((await docs()) === before7 + 1 && (await jobs()) === jobs7, "one document was written and no job was made");
     await s.ctx.close(); s = null;
 
-    // ---------- 8. gen_background off when the page loads: release 1, and the server is never asked about jobs ----------
+    // ---------- 13. gen_background off when the page loads: release 1, and the server is never asked about jobs ----------
     s = await open(browser); p = s.page;
     await newChat(p);
     await keep(p, "secs", [30]); await keep(p, "req", null); await keep(p, "pops", null);

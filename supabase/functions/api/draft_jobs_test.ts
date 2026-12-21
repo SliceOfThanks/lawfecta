@@ -148,6 +148,7 @@ Deno.test("a slow writing: pending, then working in the list, then ready with th
   assertEquals([r.ok, r.pending, r.id, r.job.request_id, r.job.status, typeof r.job.started_at, r.job.estimate_seconds > 0], [true, true, undefined, "slow1", "working", "string", true], JSON.stringify(r));
   let l = await jobs(att);
   assertEquals([l.ok, l.jobs.length, l.jobs[0].id, l.jobs[0].status, l.jobs[0].result, l.jobs[0].doc_type, l.jobs[0].title, l.estimate_seconds > 0], [true, 1, r.job.id, "working", null, "sop", "Bill a matter", true], JSON.stringify(l));
+  assertEquals(l.side, "attorney", "the list says which workspace it is for");
   // The same request while it is being written: the same job, and the AI is not asked again
   const again = await start(att, org, "Bill a matter", "slow1");
   assertEquals([again.ok, again.pending, again.job.id, again.job.status], [true, true, r.job.id, "working"], JSON.stringify(again));

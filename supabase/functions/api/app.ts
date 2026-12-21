@@ -3813,7 +3813,10 @@ async function docDraftJobs(ctx: Ctx) {
   if (!sided || !await rpc<boolean>(ctx, "dela_switch_on", { p_key: "gen_background", p_person: s.person_id })) {
     return json(ctx, { ok: true, jobs: [], estimate_seconds: await rpc<number>(ctx, "dela_draft_job_estimate", {}) });
   }
-  return json(ctx, await rpc(ctx, "dela_draft_jobs_list", { p_person: s.person_id, p_side: s.side }));
+  // "side": the workspace this list is for. A member with two workspaces may switch while the page asks, so the
+  // browser is told which workspace it got and never shows one workspace's writings in the other.
+  const list = await rpc<Record<string, unknown>>(ctx, "dela_draft_jobs_list", { p_person: s.person_id, p_side: s.side });
+  return json(ctx, { ...(list ?? {}), side: s.side });
 }
 
 // POST /documents/draft/seen: the member saw the result. Someone else's job answers not_found, as a missing one does.
