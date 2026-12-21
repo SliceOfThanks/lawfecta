@@ -13,7 +13,7 @@ const { chromium } = require("playwright");
 const path = require("path");
 const fs = require("fs");
 
-const BASE = "http://127.0.0.1:8787";
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = process.env.SHOTS || path.join(__dirname, "shots");
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -66,7 +66,7 @@ const axe = async (page, what, within) => {
   ok(v.length === 0, "accessibility rules pass on " + what + (v.length ? ": " + v.join(" ### ") : ""));
 };
 const A = 5971, B = 5972, FLX = 5973, OWNER = 5974, OLD = 5975;
-const KEYS = "'profiles', 'ai_generation', 'new_layout', 'attorney_verification', 'freelancer_verification', 'flex_gigs', 'guided_onboarding', 'document_standard', 'playbook_library', 'talent_search', 'gig_chat', 'library_workspace', 'document_editor_v2'";
+const KEYS = "'profiles', 'ai_generation', 'new_layout', 'attorney_verification', 'freelancer_verification', 'flex_gigs', 'guided_onboarding', 'document_standard', 'playbook_library', 'talent_search', 'gig_chat', 'library_workspace', 'document_editor_v2', 'gen_progress'";
 const NOTES = "We are a family law firm of three attorneys in Austin, Texas. We handle divorce and custody in Texas state courts. We use Clio, LawPay and CaseTool Pro.";
 const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, request_id)
   select dela_side_org(${person(bd)}, 'attorney'), ${person(bd)}, pb.id, 1, '${title}', '{"title": "${title}", "task": "Answer each new inquiry the same day.", "outcome": "Every inquiry logged", "steps": ["Log it", "Reply"]}', 50000, 80000, '${req}'
@@ -202,7 +202,19 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     ok((await pressed(p, "#st-task-1")) === "true" && (await pressed(p, "#st-task-2")) === "false", "a task card is chosen with one click");
     await axe(p, "the attorney's screen 4");
     await p.screenshot({ path: path.join(SHOTS, "96b-4-off-your-desk.png"), fullPage: true });
-    await dela(p).locator("#st-next").click();
+    // Step 143 (switch gen_progress): while the first document is written, a countdown shows under the status line.
+    // Dela AI takes four seconds here (POST /test/draftwait), so the line can be seen.
+    await fetch(BASE + "/test/draftwait", { method: "POST", body: "4000" });
+    try {
+      await dela(p).locator("#st-next").click();
+      await dela(p).locator("#st-doc-left").waitFor({ timeout: 3000 });
+      const w = await sr(p, "var a = r.querySelector('#st-doc-status'), b = r.querySelector('#st-doc-left'); return { status: a.textContent, left: b.textContent, under: a.nextElementSibling === b, hidden: b.getAttribute('aria-hidden') }");
+      ok(w.under && /^About (\d+ seconds|\d+ minutes?) left$/.test(w.left) && w.hidden === "true" && w.status.includes("Keep this page open until it is ready."), "while the first document is written a countdown shows under the status line: " + w.left + " / " + w.status);
+      t = await waitFor(p, "Step 5 of 5", 20000);
+      ok(!(await sr(p, "return !!r.querySelector('#st-doc-left')")), "the countdown is gone once the document is ready");
+    } finally {
+      await fetch(BASE + "/test/draftwait", { method: "POST", body: "" });
+    }
     t = await waitFor(p, "Step 5 of 5", 20000);
     ok(t.includes("Your first document is ready") && t.includes("A draft in your Library.") && t.includes("Open it") && t.includes("Find someone to do this") && t.includes("Do this later"), "the first document is ready, with its three buttons: " + t.slice(t.indexOf("Step 5"), t.indexOf("Step 5") + 600).replace(/\n/g, " | "));
     ok(t.includes("Checked before you post a gig, write to a freelancer or book a call.") && t.includes("Firm basics") && t.includes("Firm details for paid work") && t.includes("Asked at your first agreement.") && t.includes("CaseTool Pro"), "the license is not asked here; the firm's tools are listed");

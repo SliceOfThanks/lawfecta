@@ -3140,6 +3140,8 @@
     gen.job = { chat: forChat, word: word, title: title, at: Date.now(), est: genEstimate() };
     clearInterval(gen.timer);
     gen.timer = setInterval(genTick, 1000);
+    // The line in the left menu shows at once, not at the first tick a second later
+    gen.side.forEach(genSideOne);
     window.addEventListener("beforeunload", genLeaveAsk);
   }
   // The writing ended. ok: the middle of this browser's last five writings is the next estimate.
