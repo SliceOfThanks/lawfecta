@@ -113,7 +113,7 @@ Revise "How the independent review score is worked out", "Check whether someone 
 ## Answers used for the build (2026-12-21)
 Stacey said "go" with no changes, so the build used the recommended answer to questions 1, 2, 3 and 6.
 - Question 4 (a finer scale): not built. It changes a number members see, so it waits for Stacey's words.
-- Question 5 (how the finishing pass counts against Dela AI actions): not decided, so nothing about limits changed. Preparing the quick answers card and preparing the finishing pass each count as one chat answer (setting ai.credits.chat). Writing the finishing pass into the document counts as one draft in the chat beside a document (setting ai.credits.playbook), as any draft there does today. A pass that only sets who the document is written for uses no action.
+- Question 5 (how the finishing pass counts against Dela AI actions): not decided, so no new charge ships (AI review of the step, 2026-12-21). Preparing the quick answers card and preparing the questions of the finishing pass use no Dela AI action: each has its own setting, ai.credits.quick_answers and ai.credits.finish_plan, both 0 and open for Stacey's decision. One member can have them prepared for free 30 times a day (setting documents.chat.free_checks_per_day, proposed); past that the draft is written with no card and the pass asks its questions without suggestions. If Stacey sets a cost above 0, the preparation is skipped when the member's actions would not cover it and the write that follows. Writing the finishing pass into the document counts as one draft in the chat beside a document (setting ai.credits.playbook), as any draft there does today. A pass that only sets who the document is written for uses no action.
 
 ## Two more causes found while building
 - The server never received what the chat had settled. The page sent the conversation as plain text and nothing else, so "does not apply" and the open points were lost. The draft now reads the saved chat and its build card.
@@ -123,12 +123,18 @@ Stacey said "go" with no changes, so the build used the recommended answer to qu
 Each fix made in the chat beside a document is one draft (setting ai.credits.playbook) plus a review. Eleven findings fixed one at a time is up to eleven drafts. The finishing pass is one draft.
 
 ## What was built
-- Switch chat_to_draft (off at release). Settings documents.chat.quick_answers_max and documents.chat.finish_max_parts. Migrations 0720, 0721, 0722 (help wave 84).
+- Switch chat_to_draft (off at release). Settings documents.chat.quick_answers_max, documents.chat.finish_max_parts, ai.credits.quick_answers, ai.credits.finish_plan and documents.chat.free_checks_per_day. Migrations 0720, 0721, 0722 (help wave 84).
 - Release 1: the draft reads the chat's build card; "written for" is saved on the document (body.audience) and the review uses it; "Outside service" is a new choice; a point marked not applicable is written as a sentence; open points are marked once as "[To confirm: ...]"; no invented steps; the card says what was written and sorts what is left into four groups.
 - Release 2: the card "Quick answers before I write it" after "Generate SOP now" (route POST /ai/chat/quick-answers). It never blocks writing. No suggestion for a legal deadline, court rule, statute or ethics rule.
 - Release 3: "Finish this with Dela AI" (routes POST /documents/finish/plan and the finish mode of POST /playbooks/chat): one point at a time, one change, one undo, the score before and after.
 - Help: "Finish a draft with Dela AI" (new) and four revised articles.
-- Tests: chat_to_draft_test.ts (19), chat_to_draft_finish_test.ts (13), chat_to_draft_test.sql, tests/pw/c2d-quick-test.js (45 checks), tests/pw/c2d-finish-test.js (58 checks).
+- Tests: chat_to_draft_test.ts (21), chat_to_draft_finish_test.ts (15), chat_to_draft_test.sql, tests/pw/c2d-quick-test.js (53 checks), tests/pw/c2d-finish-test.js (70 checks).
 
 ## Found by the tests after the parts were joined
 Undo of a finishing pass left "written for" in place. Fixed before release (lib/documents/guide.ts undoPatch, lib/documents/model.ts carryPeople); the two tests that caught it now pass.
+
+## Changed after the AI review of the step (2026-12-21)
+- No new charge: the two preparation calls read their own settings (0), a missing setting turns the feature off, and a daily number caps the free preparations (table ai_free_checks, migration 0721).
+- Every text of a finish request that is told to Dela AI goes through the sensitive data check, each answer's title included, and an answer that points at no placeholder or finding of the document is dropped.
+- A kept plan of a finishing pass is cleared out after a day and is not handed back once the document has a newer version.
+- Not done: giving an action back when the page went on without the quick answers. At 0 nothing is lost. At a cost above 0 it would let a request read the card and then report it as unused, so it is left for the decision on the charge.

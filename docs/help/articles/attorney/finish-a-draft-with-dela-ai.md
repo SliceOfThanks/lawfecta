@@ -67,7 +67,7 @@ A draft that states every answer you gave, with nothing left under "needed befor
 - "Does not apply" is written into the document as a plain sentence at the place it belongs. Whoever approves the document reads that sentence and can disagree with it.
 - The review still reads only the document. Nothing from your chat or from the finishing pass is given to the reviewer. An answer counts in the review because it is now written on the page.
 - Nothing is added to the document until you click **Add to playbook**. Adding saves a new draft version. It approves nothing.
-- The finishing pass counts against your Dela AI actions as one change in the chat beside a document does. Preparing the questions, on the quick answers card and at the start of the pass, counts as one chat answer.
+- Writing your answers into the document counts against your Dela AI actions as one change in the chat beside a document does. Preparing the questions, on the quick answers card and at the start of the pass, uses no Dela AI actions.
 - The before and after line shows only when an earlier version of the document was reviewed with a score, and the newest review is of the document as it stands now.
 - **Finish this with Dela AI** shows only when you may edit the document, something is left, and the review on the card is of the document as it stands now.
 

@@ -23,8 +23,10 @@ async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POS
 const ATT = 5771;
 const QA = "/ai/chat/quick-answers", DRAFT = "/documents/draft";
 
-async function open(browser) {
+async function open(browser, qaWait) {
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 }, deviceScaleFactor: 1 });
+  // Only this test shortens how long the page waits for the check before it writes without it
+  if (qaWait) await ctx.addInitScript((ms) => { window.__delaQaWait = ms; }, qaWait);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
   page.on("dialog", (d) => d.accept());
@@ -218,7 +220,7 @@ const asks = (sent) => sent.filter((x) => x.what === "qa");
     ok(asks(s.sent).length === 1 && drafts(s.sent).length === 1 && !("quick_answers" in drafts(s.sent)[0].body), "one failed check, one draft request, no quick answers");
     await s.ctx.close(); s = null;
 
-    // A refusal (for example no Dela AI actions left for the check) and an empty list go straight on as well
+    // An empty list (nothing to ask, or the day's free preparations are used up) goes straight on as well
     s = await open(browser); p = s.page; n0 = await docs();
     await chatWith(p, "Run six. Please write down how we close a matter.");
     const none = (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, points: [], source: "lawfecta" }) });
@@ -240,6 +242,41 @@ const asks = (sent) => sent.filter((x) => x.what === "qa");
     await dela(p).locator("#dw-build-go").click();
     ok(await written(p, n0), "a second click while the check is slow writes the draft without waiting");
     ok(drafts(s.sent).length === 1 && !("quick_answers" in drafts(s.sent)[0].body), "and sends no quick answers");
+    await s.ctx.close(); s = null;
+
+    // ---------- A slow check and no second click: the page waits its time, then writes by itself (AI review, Tests 5) ----------
+    s = await open(browser, 2500); p = s.page; n0 = await docs();
+    await chatWith(p, "Run nine. Please write down how we close a matter.");
+    await p.route("**" + QA, stuck);
+    await dela(p).locator("#aw-gen").click();
+    await p.waitForTimeout(900);
+    c = await card(p);
+    ok(c.gen.under === "Checking what is left..." && drafts(s.sent).length === 0 && asks(s.sent).length === 1 && (await docs()) === n0, "one click, a check that does not answer: the page waits and has written nothing yet");
+    ok(await written(p, n0), "when the wait runs out the draft is written with no second click");
+    ok(asks(s.sent).length === 1 && drafts(s.sent).length === 1 && !("quick_answers" in drafts(s.sent)[0].body) && !(await card(p)).on, "one check, one draft request, no quick answers and no card");
+    await s.ctx.close(); s = null;
+
+    // ---------- No Dela AI actions left: the card still comes, and the draft is refused with the limit's words (AI review, Tests 1) ----------
+    s = await open(browser); p = s.page; n0 = await docs();
+    await chatWith(p, "Run ten. Please write down how we close a matter.");
+    const left = async () => (await sql(`select (e->>'remaining')::int r from jsonb_array_elements(dela_entitlements('${me.att}', 'attorney')) e where e->>'key' = 'ai.runs'`))[0].r;
+    const quota = (await sql(`select id, used from quota_usage where feature_key = 'ai.runs' and person_id in ('${me.att}', dela_quota_subject('${me.att}', 'attorney', 'ai.runs')) and period_start = dela_period_start('month') order by used desc limit 1`))[0];
+    ok(!!quota && (await left()) > 0, "the member has Dela AI actions, and a count to change");
+    await sql(`update quota_usage set used = used + ${await left()} where id = ${quota.id}; select 1`);
+    try {
+      ok((await left()) === 0, "the member now has no Dela AI actions left");
+      await dela(p).locator("#aw-gen").click();
+      await dela(p).locator("#qa-card").waitFor({ timeout: 20000 });
+      c = await card(p);
+      ok(c.on && c.points.length >= 1 && asks(s.sent).length === 1 && (await left()) === 0, "with no actions left the quick answers card still comes: preparing it uses none (" + c.points.length + " points)");
+      await dela(p).locator("#qa-skip").click();
+      let said = "";
+      ok(await until(async () => { said = await inShadow(p, (r) => [].slice.call(r.querySelectorAll(".toast.bad")).map((t) => t.textContent).join(" | ")); return drafts(s.sent).length === 1 && /Dela AI actions/.test(said); }, 20000),
+        "the draft itself is refused, and the page says the month's Dela AI actions are used: " + said);
+      await p.waitForTimeout(500);
+      c = await card(p);
+      ok((await docs()) === n0 && c.on && !c.goOff && !c.skipOff, "no document was written, and the card stays with its buttons ready");
+    } finally { await sql(`update quota_usage set used = ${quota.used} where id = ${quota.id}; select 1`); }
     await s.ctx.close(); s = null;
 
     // ---------- The firm profile page in between: the answers are kept and nothing is asked twice ----------

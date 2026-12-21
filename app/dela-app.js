@@ -3008,7 +3008,9 @@
   function qaOn() { return !!((me.switches || {}).chat_to_draft && convOn()); }
   // How long the page waits for the points before it writes without them, and how close two clicks count as one.
   // Both are about the screen only: what the card may hold comes from the server (documents.chat.quick_answers_max).
-  var dwQa = {}, QA_WAIT_MS = 30000, QA_TWICE_MS = 700; // rules-ok: waiting times of the page, not business numbers
+  // The browser test shortens the wait through a value on the window that only its own page sets (as __delaHcWait
+  // does for the help chat); nothing on the site sets it, and no screen shows it.
+  var dwQa = {}, QA_WAIT_MS = Number(window.__delaQaWait) || 30000, QA_TWICE_MS = 700; // rules-ok: waiting times of the page, not business numbers
   function dwQaNow() { return qaOn() && chat.id ? dwQa[chat.id] || null : null; }
   function dwQaHere(forChat) { return chat.id === forChat && dwOnAsk() && dw.page === "chat" && !!chatEl; }
   function dwQaMine() { return chat.messages.filter(function (m) { return m.role === "user"; }).length; }

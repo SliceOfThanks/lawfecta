@@ -162,6 +162,18 @@ async function member(k: number, plan: string, name: string): Promise<M> {
   return { token, id, bd };
 }
 const credits = async (m: M) => Number((await one("select coalesce(sum(used + reserved), 0)::int n from quota_usage where feature_key = 'ai.runs' and person_id in ($1, dela_quota_subject($1, 'attorney', 'ai.runs'))", [m.id])).n);
+// Leaves the member exactly n Dela AI actions for this month, and gives back a function that puts the count back
+async function leave(m: M, n: number): Promise<() => Promise<void>> {
+  const left = async () => Number((await one("select (e->>'remaining')::int r from jsonb_array_elements(dela_entitlements($1, 'attorney')) e where e->>'key' = 'ai.runs'", [m.id])).r);
+  const row = await one("select id, used from quota_usage where feature_key = 'ai.runs' and person_id in ($1, dela_quota_subject($1, 'attorney', 'ai.runs')) and period_start = dela_period_start('month') order by used desc limit 1", [m.id]);
+  assert(row, "the member has used Dela AI this month, so there is a row to change");
+  await pool.query("update quota_usage set used = used + $2 where id = $1", [row.id, await left() - n]);
+  assertEquals(await left(), n);
+  return async () => { await pool.query("update quota_usage set used = $2 where id = $1", [row.id, row.used]); };
+}
+const freeChecks = async (m: M) => Number((await one("select count(*)::int n from ai_free_checks where person_id = $1", [m.id])).n);
+const setValue = (key: string, value: unknown) => pool.query("update settings set value = $2::jsonb where key = $1", [key, JSON.stringify(value)]);
+const valueOf = async (key: string) => (await one("select value from settings where key = $1", [key])).value;
 const ON = ["document_standard", "playbook_library", "ai_generation", "document_editor_v2", "editor_workspace", "ask_dela_workspace", "dela_conversation", "dela_workspace_v2"];
 const OFF = ["chat_to_draft", "client_details_allowed", "byok", "sop_two_types", "library_sources"];
 let att: M, other: M, org = "", otherOrg = "";
@@ -278,7 +290,7 @@ Deno.test("api: switch on. The draft is written from the chat's own record, with
   assertEquals(b.audience, "Outside service", "who the document is written for is saved");
   assertEquals(b.skipped, ["What done looks like", "Steps the attorney must decide or approve", "What goes wrong today"], "skipped follows the chat: what it has or what does not apply is not skipped");
   assertEquals((await call("GET", "/playbooks/get?id=" + r.id, att.token)).body.body.audience, "Outside service", "and the page gets it");
-  assertEquals((await one("select count(*)::int n from playbooks where id = $1 and from_chat = $2", [r.id, chat]).catch(() => ({ n: 1 }))).n, 1);
+  assertEquals((await one("select count(*)::int n from playbooks where id = $1 and from_chat = $2", [r.id, chat])).n, 1, "the document keeps which chat it came from");
   FIRST = r.id;
   // A second click with the same request: the same document, no second one
   const n0 = (await one("select count(*)::int n from playbooks where org_id = $1", [org])).n;
@@ -385,9 +397,11 @@ Deno.test("api: quick answers over the setting are cut, bad ones dropped, and se
   }
 });
 
-Deno.test("api: the quick answers card. Points read strictly, one Dela AI action, given back when the answer cannot be used", async () => {
+Deno.test("api: the quick answers card. Points read strictly, no Dela AI action for preparing it, and nothing counted when the answer cannot be used", async () => {
   const max = Number((await one("select dela_setting_text('documents.chat.quick_answers_max', '') v")).v);
-  const cost = Number((await one("select dela_setting_text('ai.credits.chat', '1') v")).v) || 1;
+  // What preparing the card costs is its own setting, 0 at release: no Dela AI action until Stacey decides
+  const cost = Number(await valueOf("ai.credits.quick_answers"));
+  assertEquals(cost, 0);
   const chat = await mkChat(att, TALK);
   quickAnswer = JSON.stringify({ points: [
     { question: "Where is the booking link kept?", choices: ["I will paste the link", "I will add it later"], suggest: "", kind: "where" },
@@ -404,7 +418,7 @@ Deno.test("api: the quick answers card. Points read strictly, one Dela AI action
   let before = await credits(att);
   const r = (await call("POST", "/ai/chat/quick-answers", att.token, { chat_id: chat, request_id: "qa-1" })).body;
   assertEquals(r.ok, true, JSON.stringify(r).slice(0, 300));
-  assertEquals(await credits(att) - before, cost, "one Dela AI action, like one chat answer");
+  assertEquals(await credits(att) - before, cost, "preparing the card uses no Dela AI action");
   assertEquals(Object.keys(r).sort(), ["ok", "points", "source"]);
   assertEquals(r.source, "lawfecta");
   assertEquals(r.points.length, max, "at most the setting's number");
@@ -443,6 +457,89 @@ Deno.test("api: the quick answers card. Points read strictly, one Dela AI action
   } finally {
     await pool.query("update feature_switches set state = 'everyone' where key = 'ai_generation'");
   }
+});
+
+// AI review of the step (Payments and limits 1 to 4, Tests 1)
+Deno.test("api: preparing the card with no Dela AI actions left, past the day's free preparations, with a setting missing, and at a cost above 0", async () => {
+  const chat = await mkChat(att, TALK);
+  quickAnswer = JSON.stringify({ points: [{ question: "What should the Filevine note say?", choices: [], suggest: "", kind: "open" }] });
+  const ask = async (id: string) => (await call("POST", "/ai/chat/quick-answers", att.token, { chat_id: chat, request_id: id })).body;
+  // No Dela AI actions left: the card still comes and nothing is counted; the draft itself is refused cleanly
+  let back = await leave(att, 0);
+  try {
+    quicks.length = 0; drafts.length = 0;
+    const before = await credits(att), fc = await freeChecks(att);
+    const r = await ask("qa-zero");
+    assertEquals([r.ok, r.points.length, r.source, quicks.length, await credits(att) - before, await freeChecks(att) - fc], [true, 1, "lawfecta", 1, 0, 1], JSON.stringify(r).slice(0, 300));
+    const d = (await draft(att, { from_chat: chat })).body;
+    assertEquals([d.ok, d.reason, drafts.length, await credits(att) - before], [false, "no_credits_left", 0, 0], JSON.stringify(d).slice(0, 300));
+  } finally { await back(); }
+  // The day's number of free preparations is used up: no card, Dela AI is not asked, and the page writes the draft at once
+  const perDay = await valueOf("documents.chat.free_checks_per_day");
+  await setValue("documents.chat.free_checks_per_day", await freeChecks(att));
+  try {
+    quicks.length = 0;
+    const before = await credits(att), fc = await freeChecks(att);
+    assertEquals([await ask("qa-cap"), quicks.length, await credits(att) - before, await freeChecks(att) - fc], [{ ok: true, points: [], source: "" }, 0, 0, 0]);
+    // Another member has their own count
+    const theirs = await mkChat(other, TALK);
+    assertEquals((await call("POST", "/ai/chat/quick-answers", other.token, { chat_id: theirs, request_id: "qa-cap-other" })).body.points.length, 1);
+  } finally { await setValue("documents.chat.free_checks_per_day", perDay); }
+  // Either setting missing or not a whole number: the card is off, and no number in the code stands in for it
+  for (const [key, bad] of [["ai.credits.quick_answers", null], ["ai.credits.quick_answers", "one"], ["ai.credits.quick_answers", 0.5], ["documents.chat.free_checks_per_day", null], ["documents.chat.free_checks_per_day", -3]] as Array<[string, unknown]>) {
+    const keep = await valueOf(key);
+    if (bad === null) await pool.query("update settings set key = $1 || '.gone' where key = $1", [key]); else await setValue(key, bad);
+    try {
+      quicks.length = 0;
+      assertEquals([await ask("qa-noset-" + crypto.randomUUID()), quicks.length], [{ ok: false, reason: "feature_off" }, 0], key + " = " + JSON.stringify(bad));
+    } finally { if (bad === null) await pool.query("update settings set key = $1 where key = $1 || '.gone'", [key]); else await setValue(key, keep); }
+  }
+  // A cost above 0 (Stacey's decision, not made yet): counted as any Dela AI call, given back when the answer cannot
+  // be used, and skipped when the member's actions would not cover the card AND the draft that follows it
+  const write = Number(await valueOf("ai.credits.playbook"));
+  assert(write > 0);
+  await setValue("ai.credits.quick_answers", 2);
+  try {
+    quicks.length = 0;
+    let before = await credits(att), fc = await freeChecks(att);
+    assertEquals([(await ask("qa-paid")).points.length, quicks.length, await credits(att) - before, await freeChecks(att) - fc], [1, 1, 2, 0], "with enough left the card is prepared and counted, and it is no free preparation");
+    quickAnswer = "no json at all"; before = await credits(att);
+    assertEquals([(await ask("qa-paid-bad")).reason, await credits(att) - before], ["ai_failed", 0], "an answer Dela AI throws away is given back");
+    quickAnswer = JSON.stringify({ points: [{ question: "What should the Filevine note say?", choices: [], suggest: "", kind: "open" }] });
+    back = await leave(att, 2 + write - 1);
+    try {
+      quicks.length = 0; drafts.length = 0; before = await credits(att);
+      assertEquals([await ask("qa-lean"), quicks.length, await credits(att) - before], [{ ok: true, points: [], source: "" }, 0, 0], "not enough for both: no card and nothing counted");
+      draftAnswer = doc({ audience: "Outside service" });
+      const d = (await draft(att, { from_chat: chat })).body;
+      assertEquals([d.ok, drafts.length, await credits(att) - before], [true, 1, write], "so the draft the member asked for is still written: " + JSON.stringify(d).slice(0, 200));
+    } finally { await back(); }
+    back = await leave(att, 2 + write);
+    try {
+      quicks.length = 0; before = await credits(att);
+      assertEquals([(await ask("qa-both")).points.length, quicks.length, await credits(att) - before], [1, 1, 2], "exactly enough for both: prepared and counted");
+    } finally { await back(); }
+  } finally { await setValue("ai.credits.quick_answers", 0); }
+  assertEquals([await valueOf("ai.credits.quick_answers"), await valueOf("documents.chat.free_checks_per_day")], [0, perDay]);
+});
+
+// AI review of the step (Tests 6): one person with both sides. The two sides never mix.
+Deno.test("api: a chat from the same person's Freelancer side is never read on the Attorney side", async () => {
+  await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_free', 'staff_grant')", [att.id]);
+  const mine = (await one("insert into ai_chats (person_id, side, title) values ($1, 'freelancer', 'My freelance process') returning id", [att.id])).id as string;
+  for (const [role, content, meta] of [["user", "MY FREELANCER SIDE WORDS about invoicing my clients."], ["assistant", "Understood.", { build: build({ title: "Freelance invoicing", open: ["MY FREELANCER OPEN POINT"] }) }]] as Msg[])
+    await pool.query("insert into ai_messages (chat_id, role, content, source, meta) values ($1, $2, $3, $4, $5)", [mine, role, content, role === "assistant" ? "lawfecta" : "", JSON.stringify(meta ?? {})]);
+  assertEquals((await one("select count(*)::int n from ai_chats where id = $1 and person_id = $2 and side = 'freelancer'", [mine, att.id])).n, 1);
+  quicks.length = 0;
+  assertEquals((await call("POST", "/ai/chat/quick-answers", att.token, { chat_id: mine, request_id: "side-1" })).body, { ok: false, reason: "not_found" });
+  assertEquals(quicks.length, 0, "Dela AI is not asked");
+  draftAnswer = doc({ audience: "Bookkeeper" }); drafts.length = 0;
+  const r = (await draft(att, { from_chat: mine, text: "Me: my attorney side words about intake", quick_answers: [{ question: "Q?", answer: "QUICK WORDS", how: "said" }] })).body;
+  assertEquals([r.ok, r.from_chat, "c2d" in r], [true, false, false], "the older path, with no c2d in the answer: " + JSON.stringify(r).slice(0, 300));
+  const { system, user } = drafts[0];
+  assert(!user.includes("MY FREELANCER SIDE WORDS") && !user.includes("MY FREELANCER OPEN POINT") && !user.includes("What the chat settled") && !user.includes("QUICK WORDS"), "nothing of the other side's chat");
+  assert(user.includes("Me: my attorney side words about intake") && !system.includes("audience"));
+  assertEquals((await one("select count(*)::int n from playbooks where id = $1 and from_chat is not null", [r.id])).n, 0, "and the document is not tied to that chat");
 });
 
 Deno.test("api: switch off again. Everything is as before, and a document that has an audience keeps it", async () => {

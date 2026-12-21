@@ -7,6 +7,8 @@
 // 4  the pass: a failing start, the points, "Back", the summary, a refused write, one request for two clicks, the draft
 //    card, "Add to playbook", the review that follows and the score before and after, "Undo", a finding set aside
 // 5  "Cancel" keeps nothing, and "Nothing is left to answer."
+// 6  no Dela AI actions left: the questions still come, the write is refused with the limit message, the answers stay
+// 7  the document changes while a pass is open: the pass closes with its message and writes nothing
 // Real widgets, api and database; the AI is the stand-in in tests/pw/server.ts.
 // Needs tools/dbtest.sh, then tests/pw/server.ts (port 8787, or BASE=http://127.0.0.1:<port>).   node tests/pw/c2d-finish-test.js
 // SHOTS=<folder> also saves pictures of the card and the pass, in light and in dark.
@@ -391,6 +393,60 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     await go(DOC.title);
     st = await pass(p);
     ok(!st.on && st.chat && !st.say, "and the first document then shows its chat again: opening another document closed the pass");
+
+    // ---------- 6. No Dela AI actions left (AI review of the step, Tests 1) ----------
+    // Preparing the questions uses no action, so they still come, with Dela AI's suggestions. Writing the answers
+    // into the document does: it is refused, the pass keeps the answers and the page shows the limit message.
+    const left = async () => (await sql(`select (e->>'remaining')::int r from jsonb_array_elements(dela_entitlements('${ids.att}', 'attorney')) e where e->>'key' = 'ai.runs'`))[0].r;
+    const quota = (await sql(`select id, used from quota_usage where feature_key = 'ai.runs' and person_id in ('${ids.att}', dela_quota_subject('${ids.att}', 'attorney', 'ai.runs')) and period_start = dela_period_start('month') order by used desc limit 1`))[0];
+    ok(!!quota && (await left()) > 0, "the member has Dela AI actions, and a count to change");
+    const v6 = (await saved()).version, rows6 = await chatRows(), plans6 = plans.length, writes6 = writes.length;
+    await sql(`update quota_usage set used = used + ${await left()} where id = ${quota.id}; select 1`);
+    try {
+      ok((await left()) === 0, "the member now has no Dela AI actions left");
+      await start();
+      if ((await pass(p)).box === null) { await dela(p).locator("#fin-later").click(); await p.waitForTimeout(150); }
+      st = await pass(p);
+      ok(plans.length === plans6 + 1 && st.sug.startsWith("Dela AI suggests: ") && st.sug.length > 20 && (await left()) === 0, "with no actions left the questions still come, with Dela AI's suggestion: " + st.sug);
+      await dela(p).locator("#fin-box").fill("The office manager approves the closing.");
+      await dela(p).locator("#fin-save").click();
+      await p.waitForTimeout(150);
+      for (let i = 0; i < 12 && !(await pass(p)).sum; i++) { await dela(p).locator("#fin-later").click(); await p.waitForTimeout(120); }
+      st = await pass(p);
+      ok(/^1 of \d+ answered\./.test(st.sum) && st.list.length === 1, "one point is answered: " + st.sum);
+      const sum6 = st.sum;
+      await dela(p).locator("#fin-write").click();
+      await dela(p).locator("#fin-pass #fin-say").waitFor({ timeout: 20000 });
+      ok(await until(async () => /Limit reached/.test(await inShadow(p, (r) => r.textContent)), 10000), "the write is refused and the page shows \"Limit reached\"");
+      const popup = await inShadow(p, (r) => { const m = r.querySelector('.dela-modal[aria-label="Limit reached"]'); return m ? m.textContent : ""; });
+      ok(popup.includes("You've used this month's Dela AI actions."), "it says the month's Dela AI actions are used: " + popup.slice(0, 160));
+      await dela(p).locator(".dela-modal").getByRole("button", { name: "Not now", exact: true }).click();
+      st = await pass(p);
+      ok(st.on && st.err.includes("Dela AI actions") && st.sum === sum6 && st.list.length === 1 && st.list[0].endsWith("Your answer: The office manager approves the closing.") && st.buttons[0] === "Write these into the document",
+        "the pass stays open with the answer kept, the limit message and \"Write these into the document\" ready: " + st.err);
+      ok(writes.length === writes6 + 1 && (await chatRows()) === rows6 && (await saved()).version === v6, "one request was sent, and nothing was written to the chat or the document");
+    } finally { await sql(`update quota_usage set used = ${quota.used} where id = ${quota.id}; select 1`); }
+    // With actions again the same answers are written: nothing has to be typed twice
+    await dela(p).locator("#fin-write").click();
+    await dela(p).locator('#gc-chat .gc-card[data-status="open"]').first().waitFor({ timeout: 40000 });
+    ok(!(await pass(p)).on && writes.length === writes6 + 2 && writes[writes.length - 1].request_id === writes[writes.length - 2].request_id && (await saved()).version === v6, "with actions again, the same press writes the draft (same request id); the document waits for \"Add to playbook\"");
+
+    // ---------- 7. The document changes while a pass is open (AI review of the step, Tests 4) ----------
+    // A colleague saves a new version. The pass belongs to the version it started from: it closes with its message
+    // and writes nothing.
+    await start();
+    if ((await pass(p)).box === null) { await dela(p).locator("#fin-later").click(); await p.waitForTimeout(150); }
+    await dela(p).locator("#fin-box").fill("An answer to the earlier version.");
+    await dela(p).locator("#fin-save").click();
+    await p.waitForTimeout(150);
+    ok((await pass(p)).on, "a pass is open with an answer in it");
+    const rows7 = await chatRows(), writes7 = writes.length, body7 = (await saved()).body;
+    await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${pb}', ${v6 + 1}, '${JSON.stringify({ ...body7, purpose: "Close every matter the same way, as a colleague now words it." }).replace(/'/g, "''")}', '${ids.att}');
+      update playbooks set current_version = ${v6 + 1} where id = '${pb}'; select 1`);
+    await go(DOC.title);
+    ok(await until(async () => { const x = await pass(p); return !x.on && x.chat && x.say === "The document changed, so the finishing pass closed. Your answers were not written. Start it again from the card \"Can someone new follow this?\"."; }, 15000),
+      "when the document has a newer version the pass closes and says so: " + (await pass(p)).say);
+    ok(writes.length === writes7 && (await chatRows()) === rows7 && (await saved()).version === v6 + 1 && (await saved()).body.purpose === "Close every matter the same way, as a colleague now words it.", "nothing of the pass was sent or written: the document is the colleague's version");
     await s.ctx.close(); s = null;
 
     console.log("\nAll " + passed + " checks passed.");

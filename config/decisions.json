@@ -2415,6 +2415,33 @@
           "status": "R",
           "source": "Claude 2026-12-21 (step 142 brief, Stacey's go)",
           "note": "What is left after that many is counted and stays for the next pass. All answers are added as one version and undone together. With the setting missing the pass is not offered. The ordinary chat beside a document keeps its own limit (documents.chat.max_parts)."
+        },
+        {
+          "key": "ai.credits.quick_answers",
+          "label": "Dela AI actions to prepare the quick answers card before a draft from a chat (Lawfecta's key only)",
+          "value": 0,
+          "unit": "credits",
+          "status": "O",
+          "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
+          "note": "Dela AI actions used to prepare the quick answers card (0 = none). Stacey decides. Writing the draft counts as it always has. With the setting missing the card is not shown and the draft is written at once."
+        },
+        {
+          "key": "ai.credits.finish_plan",
+          "label": "Dela AI actions to prepare the questions of one \"Finish this with Dela AI\" pass (Lawfecta's key only)",
+          "value": 0,
+          "unit": "credits",
+          "status": "O",
+          "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
+          "note": "Dela AI actions used to prepare the questions of the finishing pass (0 = none). Stacey decides. Writing the answers into the document counts as one draft in the chat beside a document, as it always has. With the setting missing the pass is not offered."
+        },
+        {
+          "key": "documents.chat.free_checks_per_day",
+          "label": "Times a day one member can have Dela AI prepare quick answers or finishing questions without using an action",
+          "value": 30,
+          "unit": "times",
+          "status": "R",
+          "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
+          "note": "How many times a day one member can have Dela AI prepare quick answers or finishing questions without using an action. Past that number the draft is written at once with no card, and the finishing pass asks its questions without Dela AI's suggestions. With the setting missing neither is offered."
         }
       ]
     },

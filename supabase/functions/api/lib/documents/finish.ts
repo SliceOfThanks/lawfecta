@@ -177,6 +177,18 @@ export function readFinish(raw: unknown, max: number): Finish | null {
   return answers.length || audience ? { answers, audience } : null;
 }
 
+// AI review of the step (Security 1). Only the answers that point at something of this document: a placeholder still
+// in it, or a finding of its newest review. The page always sends such a pointer; a request made by hand that names
+// anything else has that answer dropped, so its title and question never reach Dela AI.
+export function knownAnswers(answers: Answer[], leftovers: Array<{ id: string }>, findings: Array<{ id?: unknown }>): Answer[] {
+  return answers.filter((a) => a.source === "leftover" ? leftovers.some((l) => l.id === a.ref) : a.source === "finding" && findings.some((f) => String(f?.id ?? "") === a.ref));
+}
+// Every text of a finish request that is told to Dela AI, for the sensitive data check: the member's message (their
+// answers, with the question or title of each) and each answer's title and question on their own lines
+export function finishChecked(f: Finish): string {
+  return [finishMessage(f), ...f.answers.flatMap((a) => [a.title, a.question])].filter(Boolean).join("\n");
+}
+
 export const NA_WORDS = "Does not apply.";
 // The member's message as the chat keeps it: their answers, one line each
 export function finishMessage(f: Finish): string {
