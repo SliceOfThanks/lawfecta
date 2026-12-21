@@ -134,6 +134,21 @@ const BODY = (first) => JSON.stringify({ first_name: first, last_name: "Nudge", 
     ok(t.includes("One thing left") && t.includes("Send your LinkedIn profile for the check") && t.includes("within 2 business days"), "a link for something done in between says so and shows the next thing: " + t.replace(/\n/g, " | "));
     ok((await sr(p, "return r.querySelector('#home-next-li').value")) === LI, "the LinkedIn address from the profile is ready to send");
     ok(!(await p.evaluate(() => location.search)).includes("next="), "the link's request is taken off the address");
+    // Step 140: with "Connect LinkedIn" on, Home sends the member to the "LinkedIn check" card, where the sign-in is
+    await s.ctx.close();
+    await sql("update feature_switches set state = 'everyone' where key = 'linkedin_connect'; select 1");
+    s = await open(browser, FL, "&tab=home&side=freelancer"); p = s.page;
+    await dela(p).locator("#home-next-card").waitFor({ timeout: 10000 });
+    t = await card(p);
+    ok(t.includes("Open my LinkedIn check") && t.includes("Sign in to LinkedIn there to pass the check right away.") && (await sr(p, "return !r.querySelector('#home-next-li')")), "with Connect LinkedIn on, Home's card has one button to the LinkedIn check and no address box: " + t.replace(/\n/g, " | "));
+    await dela(p).locator("#home-next-go").click();
+    t = await waitFor(p, "Sign in to LinkedIn to pass this check right away", 8000);
+    ok((await sr(p, "return !!r.querySelector('#sec-verify #li-connect')")), "the button opens the Profile page at the \"LinkedIn check\" card with \"Connect LinkedIn\"");
+    ok(Number((await sql(`select count(*)::int n from linkedin_checks where person_id = ${person(FL)}`))[0].n) === 0, "and nothing was sent by that click");
+    await s.ctx.close();
+    await sql("update feature_switches set state = 'off' where key = 'linkedin_connect'; select 1");
+    s = await open(browser, FL, "&tab=home&side=freelancer"); p = s.page;
+    await dela(p).locator("#home-next-card").waitFor({ timeout: 10000 });
     // Sent in place; a double click sends one check
     await dela(p).locator("#home-next-go").dblclick();
     await waitFor(p, "Confirm that you are available for new work", 8000);

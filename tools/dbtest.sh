@@ -30,3 +30,10 @@ for t in supabase/tests/*.sql; do
   psql -q -d $DB -v ON_ERROR_STOP=1 -f "$t"
   echo "passed $t"
 done
+# Step 135 (AI review issue 120): the test database runs as the site runs. Migration 0680 creates the lock
+# current_format_lock off, so that a release changes nothing until the switch is turned on; the database tests above
+# ran with that state. From here on it is on, so every API test and browser test that follows (they use this database)
+# fails if a build saves a document in the older format while the document standard is on. A test that needs such a
+# save turns the lock off itself and puts it back.
+psql -q -d $DB -v ON_ERROR_STOP=1 -c "update feature_switches set state = 'everyone' where key = 'current_format_lock'"
+echo "current_format_lock is on for the API and browser tests"
