@@ -5684,7 +5684,7 @@
     var wrap = h("div", { style: "margin-top:6px" });
     var open = h("button", { class: "ghost small ai-btn", type: "button" }, "✦ Write with Dela AI");
     open.addEventListener("click", function () {
-      if (wrap.childNodes.length > 1) { wrap.removeChild(wrap.lastChild); return; }
+      var was = wrap.querySelector(".helpbox"); if (was) { wrap.removeChild(was); return; }
       var notes = h("textarea", { rows: 3, style: "width:100%", "aria-label": "Facts for Dela AI about your " + label.toLowerCase(), placeholder: "A few facts for Dela AI, for example where you worked, for how long, what you did. Leave empty to improve what the box says now." });
       var msg = h("div", { role: "status", class: "small" });
       var go = h("button", { class: "blue small", type: "button" }, "Write it");
@@ -5718,7 +5718,12 @@
       prof.body[key] = opts.list ? t.split(",").map(function (x) { return x.trim(); }).filter(Boolean) : opts.type === "number" ? (t === "" ? null : Number(t)) : t;
       prof.dirty = true;
     });
-    return field(label + (opts.required ? "" : " (optional)"), el, opts.hint, opts.help, opts.ai && (me.switches || {}).ai_generation ? writeWithDela(key, label, el) : null);
+    var ai = opts.ai && (me.switches || {}).ai_generation ? writeWithDela(key, label, el) : null;
+    var f = field(label + (opts.required ? "" : " (optional)"), el, opts.hint, opts.help, ai);
+    // Step 130e (Stacey's mock-up of 2026-12-20): with the Profile menu, "Write with Dela AI" sits at the right of the
+    // box's label; the facts box it opens stays under the box
+    if (ai && pfMenuOn()) { var aiBtn = ai.querySelector(".ai-btn"); if (aiBtn) { aiBtn.className = "linkish ai-btn pf-ai-link"; f.firstChild.appendChild(h("span", { class: "grow" })); f.firstChild.appendChild(aiBtn); } }
+    return f;
   }
 
   function drawProfile() {
@@ -5776,6 +5781,12 @@
     function pickTab(k, focus) {
       prof.tab = k;
       TABS.forEach(function (t, i) { var on = t[0] === k; if (!pm) { tabBtns[i].setAttribute("aria-selected", String(on)); tabBtns[i].setAttribute("tabindex", on ? "0" : "-1"); } panels[t[0]].style.display = all || on ? "" : "none"; if (on && focus && !pm) tabBtns[i].focus(); });
+      // Step 130e (Stacey's mock-up of 2026-12-20): with the menu, "Services & skills" is one part: the categories and
+      // skills of the form, and under them the services with prices. A link that names either one opens both.
+      if (pm && panels.services && form && form.pfGo) {
+        if (k === "services") { panels["public"].style.display = ""; form.pfGo("services", false); }
+        else if (k === "public" && prof.sec === "services") panels.services.style.display = "";
+      }
       syncCur();
     }
     // With the menu: the menu at the left, the open part at the right (the menu goes in once the form is drawn)
@@ -5784,7 +5795,8 @@
     else { profEl.appendChild(bar); TABS.forEach(function (t) { profEl.appendChild(panels[t[0]]); }); }
     function section(el, id) { el.id = id; return el; }
     // ----- The public profile: the section menu, the form, and what is published where -----
-    var form = section(formCard(), "sec-profile");
+    var form = null;
+    form = section(formCard(), "sec-profile");
     if (pm) pfMenu(form, panels, st, mGrid, mMain, pickTab, function (f) { syncCur = f; });
     var nav = h("nav", { class: "card pf-nav", "aria-label": "Profile sections" }, h("p", { class: "pf-nav-h", text: "Profile sections" }));
     var navBtns = {};
@@ -5805,6 +5817,7 @@
     form.pfGo = function (k, focus) {
       if (!navBtns[k]) k = form.pfSecs[0][0];
       prof.sec = k; form.pfShow(k, all);
+      if (pm && panels.services) panels.services.style.display = all || k === "services" || prof.tab === "services" ? "" : "none";
       form.pfSecs.forEach(function (s) { if (s[0] === k) navBtns[s[0]].setAttribute("aria-current", "true"); else navBtns[s[0]].removeAttribute("aria-current"); });
       syncCur();
       if (focus) { var hd = form.querySelector("#pf-sec-h-" + k); if (hd) { hd.setAttribute("tabindex", "-1"); hd.focus({ preventScroll: true }); form.scrollIntoView({ block: "nearest" }); } }
@@ -5838,12 +5851,13 @@
       if (docSec) { var dc = section(docsCard(), "sec-docs"); dc.className = "pf-docs"; var dh = dc.querySelector("h2"); if (dh) dh.remove(); docSec.appendChild(dc); }
       if (form.pfSvc) {
         var svcMsg = h("p", { role: "status", class: "small", id: "pf-svc-msg" });
-        var svcSave = h("button", { class: "blue", type: "button", id: "pf-svc-save" }, form.pfToListing ? "Save services and update my directory listing" : "Save services");
+        var svcSave = h("button", { class: "blue" + (pm ? " pf-save-m" : ""), type: "button", id: "pf-svc-save" }, pm ? "Save changes" : form.pfToListing ? "Save services and update my directory listing" : "Save services");
         svcSave.addEventListener("click", function () { form.pfSave(false, svcSave, svcMsg); });
         panels.services.appendChild(section(h("div", { class: "card" }, h("h2", { text: "Your services" }),
           h("p", { class: "muted", style: "margin-top:0", text: "Attorneys see your services and prices on your profile and in the Services directory." }),
           h("p", { class: "notice", role: "note", id: "pf-svc-notice", text: "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members. Do not include confidential client information, client names or case details." }), form.pfSvc,
-          h("div", { class: "row", style: "margin-top:12px;gap:12px;flex-wrap:wrap;align-items:center" }, svcSave, form.pfUnsavedSvc),
+          pm ? h("div", { class: "row pf-save", style: "margin-top:12px;gap:12px;flex-wrap:wrap;align-items:center" }, h("span", { class: "grow" }), form.pfUnsavedSvc, svcSave)
+            : h("div", { class: "row", style: "margin-top:12px;gap:12px;flex-wrap:wrap;align-items:center" }, svcSave, form.pfUnsavedSvc),
           h("p", { class: "small muted", style: "margin:6px 0 0", text: form.pfToListing ? "Saves your whole profile, including any other unsaved changes, and updates your directory listing." : "Saves your whole profile, including any other unsaved changes." }), svcMsg), "pf-svc"));
       }
       var pp = r.prepared_posts, ppA = pp && (pp.articles || []).length && panels.articles, ppP = pp && (pp.promotions || []).length && panels.promotions;
@@ -5922,8 +5936,10 @@
   var PFB_BOX = { capacity: "[data-pf='capacity_hours_week']", timezone: "#pf-tz", photo: "#photo-upload" };
   // Step 130c: the milestones of the checklist, in their order when done. A required item a later setting adds, and any
   // item not named here, goes to "Profile information", so it is always listed and always counted.
-  var PFB_MS = [["info", "Profile information"], ["skills", "Services & skills"], ["exp", "Professional experience"], ["work", "Work hours & agreement"], ["li", "LinkedIn verification"], ["avail", "Work availability"]];
-  var PFB_MS_OF = { practice_areas: "skills", services: "skills", software: "skills", categories: "skills", experience: "exp", education: "exp", timezone: "work", capacity: "work", acknowledged: "work", linkedin: "li" };
+  // Step 130e (Stacey's mock-up of 2026-12-20): five milestones. Time zone, hours a week and the agreement are counted in
+  // "Profile information" (their boxes sit in Basics with the menu).
+  var PFB_MS = [["info", "Profile information"], ["skills", "Services & skills"], ["exp", "Professional experience"], ["li", "LinkedIn verification"], ["avail", "Work availability"]];
+  var PFB_MS_OF = { practice_areas: "skills", services: "skills", software: "skills", categories: "skills", experience: "exp", education: "exp", linkedin: "li" };
   function pfbMs(s) { return s.group === "avail" ? "avail" : s.group === "check" ? "li" : PFB_MS_OF[s.key] || "info"; }
   // The line under a milestone: what is next in it, in the member's words
   function pfbMsNote(m, first, st, ver) {
@@ -5942,11 +5958,17 @@
     services: "svc", experience: "experience", education: "experience", timezone: "work", capacity: "work", acknowledged: "work", linkedin: "work", city: "contact", state: "contact", phone: "contact", website: "contact", firm_name: "contact", booking_link: "contact" };
   // The marks: "need" (a required item is empty), "done" (availability confirmed, LinkedIn check passed), "wait" (being checked).
   // Optional parts get no mark.
+  // Step 130e: with the menu, the work hours, the agreement and the contact details are in Basics, and the services with
+  // prices are in "Services & skills"
+  function pfItemDest(key) {
+    var d = PF_ITEM_DEST[key] || "basics";
+    return pfMenuOn() ? (d === "work" || d === "contact" ? "basics" : d === "svc" ? "services" : d) : d;
+  }
   function pfMenuMarks(st) {
     var marks = {};
     if (!st || !st.readiness) return marks;
     readinessSteps(st).forEach(function (s) {
-      if (s.group === "profile") { if (!s.done) marks[PF_ITEM_DEST[s.key] || "basics"] = "need"; }
+      if (s.group === "profile") { if (!s.done) marks[pfItemDest(s.key)] = "need"; }
       else if (s.group === "check") marks.verify = s.done ? "done" : st.verification === "pending" ? "wait" : "need";
       else if (s.group === "avail") marks.avail = s.done ? "done" : "need";
     });
@@ -5954,21 +5976,21 @@
   }
   function pfMenu(form, panels, st, grid, main, pickTab, setSync) {
     var secName = {}; form.pfSecs.forEach(function (s) { secName[s[0]] = s[1].replace(" (optional)", ""); });
-    var G1 = "Your profile", G2 = "Getting matched", G3 = "Meetings", G4 = "More on your listing", dests = [];
+    // Step 130e (Stacey's mock-up of 2026-12-20): one flat list in her order and with her names. "Services & skills" is
+    // the categories and skills with the services under them; the work hours, the agreement and the contact details are
+    // in Basics. What the mock-up does not draw (articles, promotions, reviews) follows under "More".
+    var MORE = "More", dests = [];
     var add = function (id, label, ic, g, sec, panel) { dests.push({ id: id, label: label, icon: ic, group: g, sec: sec || null, panel: panel || "public" }); };
-    add("basics", "Basics", "profile", G1, "basics");
-    if (secName.services) add("services", secName.services, "grid", G1, "services");
-    if (panels.services && form.pfSvc) add("svc", "Services", "work", G1, null, "services");
-    if (secName.experience) add("experience", secName.experience, "library", G1, "experience");
-    if (secName.contact) add("contact", secName.contact, "inbox", G1, "contact");
-    if (secName.docs) add("docs", secName.docs, "files", G1, "docs");
-    if (panels.avail) add("avail", "Work availability", "clock", G2, null, "avail");
-    if (secName.work) add("work", secName.work, "list", G2, "work");
-    if (panels.match) add("verify", "LinkedIn check", "shield", G2, null, "match");
-    if (panels.meet) add("meet", "Meeting hours", "meet", G3, null, "meet");
-    if (panels.articles) add("articles", "Articles", "book", G4, null, "articles");
-    if (panels.promotions) add("promotions", "Promotions", "target", G4, null, "promotions");
-    if (panels.reviews) add("reviews", "Reviews", "chat", G4, null, "reviews");
+    add("basics", "Basics", "profile", "", "basics");
+    if (secName.services) add("services", "Services & skills", "grid", "", "services");
+    if (secName.experience) add("experience", "Experience", "work", "", "experience");
+    if (panels.avail) add("avail", "Work availability", "meet", "", null, "avail");
+    if (panels.meet) add("meet", "Meeting hours", "clock", "", null, "meet");
+    if (panels.match) add("verify", "LinkedIn check", "shield", "", null, "match");
+    if (secName.docs) add("docs", "Documents", "files", "", "docs");
+    if (panels.articles) add("articles", "Articles", "book", MORE, null, "articles");
+    if (panels.promotions) add("promotions", "Promotions", "target", MORE, null, "promotions");
+    if (panels.reviews) add("reviews", "Reviews", "chat", MORE, null, "reviews");
     var marks = pfMenuMarks(st), btns = {}, lastG = "";
     var menu = h("nav", { class: "card pf-nav pf-menu", id: "pf-menu", "aria-label": "Profile sections" }, h("p", { class: "pf-nav-h", text: "Profile sections" }));
     var go = function (d, focus) {
@@ -5980,16 +6002,16 @@
       main.scrollIntoView({ block: "nearest" });
     };
     dests.forEach(function (d) {
-      if (d.group !== lastG) { menu.appendChild(h("h3", { class: "pf-menu-g", text: d.group })); lastG = d.group; }
+      if (d.group && d.group !== lastG) { menu.appendChild(h("h3", { class: "pf-menu-g", text: d.group })); lastG = d.group; }
       var mk = marks[d.id];
       btns[d.id] = h("button", { type: "button", id: "pf-go-" + d.id, "data-mark": mk || null, onclick: function () { go(d, true); } }, icon(d.icon), h("span", { class: "grow", text: d.label }),
-        mk ? h("span", { class: "pf-mk pf-mk-" + mk, "aria-hidden": "true" }, mk === "done" ? icon("check") : mk === "wait" || d.id === "avail" ? icon("clock") : h("span", { class: "pf-dot" })) : null,
+        mk ? h("span", { class: "pf-mk pf-mk-" + mk, "aria-hidden": "true" }, mk === "done" ? icon("check") : mk === "wait" ? icon("clock") : h("span", { class: "pf-dot" })) : null,
         mk ? h("span", { class: "sr", text: mk === "done" ? " (done)" : mk === "wait" ? " (in progress)" : " (needs attention)" }) : null);
       menu.appendChild(btns[d.id]);
     });
     grid.insertBefore(menu, main);
     setSync(function () {
-      var id = prof.tab === "public" ? prof.sec : PF_PANEL_DEST[prof.tab];
+      var id = prof.tab === "public" || prof.tab === "services" ? prof.sec : PF_PANEL_DEST[prof.tab];
       Object.keys(btns).forEach(function (k) { if (k === id) btns[k].setAttribute("aria-current", "true"); else btns[k].removeAttribute("aria-current"); });
     });
   }
@@ -6012,7 +6034,7 @@
     // The box may sit in a section or tab of the form that is not open (a link that names only the form, such as Home's
     // "Headline", while "Work hours" was open): that section and tab open first (review of e4b19501)
     if (own && prof.reveal) prof.reveal(own);
-    else if (key && el.id === "sec-profile" && el.pfGo) el.pfGo(PF_ITEM_DEST[key] || "basics", false);
+    else if (key && el.id === "sec-profile" && el.pfGo) el.pfGo(pfItemDest(key), false);
     // A box folded away inside the section (step 128's "Tech tools" box) opens first, so the cursor can reach the item
     for (var up = own; up && up !== el; up = up.parentNode) if (up.tagName === "DETAILS") up.open = true;
     return { el: el, own: own };
@@ -6058,8 +6080,7 @@
         hcLoadScreens(); hcShowPanel((hc.screens && hc.screens[HC_PAGE.profile || "profile"]) || "profile-status-banner", "pfb-help");
       } }, icon("help"), " Help") : null);
     wrap.appendChild(crumbs);
-    wrap.appendChild(h("div", { class: "pfb-top" }, h("div", { class: "grow" }, h("h1", { id: "pfb-title", text: "Edit profile" }),
-      h("p", { class: "muted", id: "pfb-who", text: "Your freelancer profile. Save each section as you go." })), btns));
+    wrap.appendChild(h("div", { class: "pfb-top" }, h("div", { class: "grow" }, h("h1", { id: "pfb-title", text: "Edit profile" })), btns));
     var ban = h("section", { class: "pfb", id: "pf-banner", "aria-labelledby": "pfb-h" });
     wrap.appendChild(ban);
     // No state from the server: say so and offer Retry. Never a guessed visibility or a false zero.
@@ -6088,7 +6109,7 @@
     else if (checkStep && !checkStep.done && (ver === "rejected" || ver === "expired")) { k = "verify_fix"; say = ver === "expired" ? "Your LinkedIn check is out of date. Renew it." : li.reason ? "Your LinkedIn check needs a correction: " + li.reason : "Your LinkedIn check needs a correction."; go = "Review details"; goTo = "sec-verify"; }
     else if (checkStep && !checkStep.done && ver !== "pending") { k = "verify_start"; say = liConnectOn() ? "Sign in to LinkedIn to pass your LinkedIn check right away." : "Ask the Lawfecta Team to check your LinkedIn profile."; go = "Start the LinkedIn check"; goTo = "sec-verify"; }
     else if (availStep && st.availability === "unavailable") { k = "unavailable"; say = "You've chosen not to take new work."; go = "Update availability"; goTo = "sec-availability"; }
-    else if (availStep && !availStep.done) { k = "stale"; say = "Confirm you're taking new work." + (st.availability_confirmed_at ? " Last confirmed " + D.date(st.availability_confirmed_at) + (st.availability_due_at && !fresh ? "; it ran out on " + D.date(st.availability_due_at) : "") + "." : ""); go = "Confirm availability"; goTo = "sec-availability"; }
+    else if (availStep && !availStep.done) { k = "stale"; say = "Confirm your availability so attorneys can find you." + (st.availability_confirmed_at ? " Last confirmed " + D.date(st.availability_confirmed_at) + (st.availability_due_at && !fresh ? "; it ran out on " + D.date(st.availability_due_at) : "") + "." : ""); go = "Confirm availability"; goTo = "sec-availability"; }
     else if (checkStep && !checkStep.done) { k = "pending"; say = "The Lawfecta Team is reviewing your information."; go = "View status"; goTo = "sec-verify"; }
     else if (st.readiness === "match_ready") { k = "ready"; title = "Visible in Talent"; say = "Attorneys can find and invite you."; go = "Preview profile"; }
     else { k = "pending"; say = (READY_WORDS.freelancer || {})[st.readiness] || "The Lawfecta Team is reviewing your information."; go = "View status"; goTo = "sec-verify"; }
@@ -6099,6 +6120,15 @@
       if (k === "ready") { openLiveProfile(); return; }
       pfbJump(goTo, k === "incomplete" ? profLeft[0].key : null);
     } }, go, k === "ready" || k === "paused" ? null : h("span", { "aria-hidden": "true", text: " →" }));
+    var focusKey = { incomplete: profLeft.length ? profLeft[0].key : "", verify_fix: "check", verify_start: "check", pending: "check", unavailable: "avail", stale: "avail" }[k];
+    // Step 130c (Stacey's mock-up and the design review of 2026-12-14): the steps sit in a few milestones, folded, so the
+    // list stays short. A milestone is done only when every step in it is done.
+    // Step 130e (Stacey 2026-12-20): the banner counts the milestones ("4 of 5 complete"), as her mock-up does; a
+    // milestone that is not done says which step is next and how many of its steps are done.
+    var ms = PFB_MS.map(function (m) { var x = steps.filter(function (s) { return pfbMs(s) === m[0]; }); return { key: m[0], title: m[1], steps: x, left: x.filter(function (s) { return !s.done; }) }; })
+      .filter(function (m) { return m.steps.length; });
+    ms.forEach(function (m) { m.done = !m.left.length; m.now = m.left.some(function (s) { return s.key === focusKey; }); });
+    done = ms.filter(function (m) { return m.done; }).length; total = ms.length;
     var pct = total ? Math.round(done * 100 / total) : 0, countText = done + " of " + total + " complete";
     var listId = "pf-checklist";
     var keep = null; try { keep = localStorage.getItem("dela_pf_check"); } catch (e) { keep = null; }
@@ -6114,7 +6144,6 @@
       goBtn));
     // The checklist: every step the account really has, what needs attention first
     var list = h("div", { class: "pfb-list", id: listId });
-    var focusKey = { incomplete: profLeft.length ? profLeft[0].key : "", verify_fix: "check", verify_start: "check", pending: "check", unavailable: "avail", stale: "avail" }[k];
     var actWord = function (s) { return s.group === "profile" ? "Edit" : s.group === "avail" ? "Update availability" : ver === "pending" || ver === "verified" ? "View status" : ver === "rejected" || ver === "expired" ? "Review details" : "Start the LinkedIn check"; };
     var goStep = function (s) { pfbJump(s.jump, s.group === "profile" ? s.key : null); };
     var itemRow = function (s) {
@@ -6125,22 +6154,20 @@
           !s.done && s.note ? h("span", { class: "small muted pfb-note", text: s.note }) : null),
         h("button", { class: "linkish pfb-act", type: "button", "aria-label": word + ": " + s.label, onclick: function () { goStep(s); } }, word, !s.done && s.group !== "profile" ? h("span", { "aria-hidden": "true", text: " →" }) : null));
     };
-    // Step 130c (Stacey's mock-up and the design review of 2026-12-14): the steps sit in a few milestones, folded, so the
-    // list stays short. A milestone is done only when every step in it is done; the count above still counts the steps.
-    // Its button goes straight to its first step that is not done, and "Show all requirements" opens every milestone.
-    var ms = PFB_MS.map(function (m) { var x = steps.filter(function (s) { return pfbMs(s) === m[0]; }); return { key: m[0], title: m[1], steps: x, left: x.filter(function (s) { return !s.done; }) }; })
-      .filter(function (m) { return m.steps.length; });
-    ms.forEach(function (m) { m.done = !m.left.length; m.now = m.left.some(function (s) { return s.key === focusKey; }); });
+    // A milestone's button goes straight to its first step that is not done, and "Show all requirements" (inside "How
+    // matching works") opens every milestone.
     var msOrder = ms.filter(function (m) { return m.now; }).concat(ms.filter(function (m) { return !m.now && !m.done; }), ms.filter(function (m) { return m.done; }));
     if (!prof.checkMs) prof.checkMs = {};
     var opens = [], allBtn = h("button", { class: "linkish pfb-all", type: "button", id: "pfb-all", "aria-controls": ms.map(function (m) { return "pfb-ms-items-" + m.key; }).join(" ") });
     var allOpen = function () { return ms.every(function (m) { return !!prof.checkMs[m.key]; }); };
     var paintAll = function () { var on = allOpen(); allBtn.textContent = on ? "Show milestones only" : "Show all requirements"; allBtn.setAttribute("aria-expanded", on ? "true" : "false"); };
     list.appendChild(h("ul", { class: "pfb-rows pfb-mss" }, msOrder.map(function (m) {
-      var first = m.left[0] || m.steps[0], word = actWord(first);
+      // A done "LinkedIn verification" opens the check itself ("View status"), not the box of the LinkedIn address
+      var first = m.left[0] || (m.key === "li" ? m.steps.filter(function (s) { return s.group === "check"; })[0] : null) || m.steps[0], word = actWord(first);
       var items = h("ul", { class: "pfb-rows pfb-items", id: "pfb-ms-items-" + m.key }, m.left.concat(m.steps.filter(function (s) { return s.done; })).map(itemRow));
       var note = pfbMsNote(m, first, st, ver);
-      var more = m.steps.length > 1 ? h("button", { class: "linkish pfb-more", type: "button", id: "pfb-more-" + m.key, "aria-controls": items.id }) : null;
+      // Step 130e: one action per row, as in the mock-up. Only a milestone with something left offers its items
+      var more = m.steps.length > 1 && !m.done ? h("button", { class: "linkish pfb-more", type: "button", id: "pfb-more-" + m.key, "aria-controls": items.id }) : null;
       var li = h("li", { class: "pfb-ms" + (m.done ? " pfb-done" : " pfb-attn") + (m.now ? " pfb-now" : ""), "data-ms": m.key },
         h("div", { class: "pfb-ms-row" },
           h("span", { class: "pfb-mark", "aria-hidden": "true" }, m.done ? icon("check") : m.key === "avail" ? icon("clock") : icon("alert")),
@@ -6160,9 +6187,9 @@
     })));
     allBtn.addEventListener("click", function () { var on = !allOpen(); opens.forEach(function (f) { f(on); }); paintAll(); });
     paintAll();
-    list.appendChild(h("div", { class: "pfb-allrow" }, allBtn));
-    list.appendChild(h("details", { class: "pfb-how", id: "pfb-how" }, h("summary", null, icon("help"), h("span", { text: "How matching works" })),
-      h("p", { class: "small", text: "Attorneys find you in Talent, see you in gig matches and can invite you only while you are match-ready. That takes three things: every required profile item is filled, the Lawfecta Team's LinkedIn check has passed, and you confirmed " + (st.availability_days ? "in the last " + st.availability_days + " days " : "recently ") + "that you can take work. Changing your meeting hours never marks you as available for work. If any one lapses, you leave Talent until it is fixed. Work you already have is not affected." })));
+    list.appendChild(h("details", { class: "pfb-how", id: "pfb-how" }, h("summary", null, icon("help"), h("span", { class: "grow", text: "How matching works" }), h("span", { class: "pfb-how-chev", "aria-hidden": "true", text: "⌄" })),
+      h("p", { class: "small", text: "Attorneys find you in Talent, see you in gig matches and can invite you only while you are match-ready. That takes three things: every required profile item is filled, the Lawfecta Team's LinkedIn check has passed, and you confirmed " + (st.availability_days ? "in the last " + st.availability_days + " days " : "recently ") + "that you can take work. Changing your meeting hours never marks you as available for work. If any one lapses, you leave Talent until it is fixed. Work you already have is not affected." }),
+      h("div", { class: "pfb-allrow" }, allBtn)));
     ban.appendChild(list);
     var paint = function () {
       toggle.textContent = prof.checkOpen ? "Hide checklist " : "View checklist ";
@@ -6552,26 +6579,42 @@
     if (pt && (me.switches || {}).skills_layout) SEC = SEC.map(function (s) { return s[0] === "services" ? ["services", "Categories & skills", true] : s; });
     if (pt && r.settings && r.settings.documents_on) SEC = SEC.concat([["docs", "Profile documents", false]]);
     // Step 130c (Stacey's mock-up): Summary sits in Basics with the headline, and the parts follow the menu's order
+    // Step 130e (Stacey's mock-up of 2026-12-20): "Work hours & agreement" and "Contact details" are folded boxes at the
+    // bottom of Basics, and the categories and skills are "Services & skills", which also shows the services with prices
+    var subName = { work: "Work hours & agreement", contact: "Contact details" }, sub = {};
     if (pm) {
-      var pmOrder = ["basics", "services", "experience", "contact", "docs", "work"];
-      SEC = SEC.filter(function (s) { return s[0] !== "summary"; }).sort(function (x, y) { return pmOrder.indexOf(x[0]) - pmOrder.indexOf(y[0]); });
+      var pmOrder = ["basics", "services", "experience", "docs"];
+      SEC = SEC.filter(function (s) { return pmOrder.indexOf(s[0]) >= 0; }).map(function (s) { return s[0] === "services" ? ["services", "Services & skills", true] : s; })
+        .sort(function (x, y) { return pmOrder.indexOf(x[0]) - pmOrder.indexOf(y[0]); });
+      var miss0 = (r.state || {}).missing || [], subNeeds = { work: ["timezone", "capacity", "acknowledged", "linkedin"], contact: ["city", "state", "phone", "website", "firm_name"] };
+      if (!prof.subOpen) prof.subOpen = {};
+      Object.keys(subName).forEach(function (k) {
+        var open = prof.subOpen[k] !== undefined ? prof.subOpen[k] : miss0.indexOf("everything") >= 0 ? k === "work" : subNeeds[k].some(function (x) { return miss0.indexOf(x) >= 0; });
+        sub[k] = h("details", { class: "pf-sub", id: "pf-sec-" + k, open: open }, h("summary", { id: "pf-sec-h-" + k }, h("span", { class: "grow", text: subName[k] }), h("span", { class: "pf-sub-chev", "aria-hidden": "true", text: "⌄" })));
+        sub[k].addEventListener("toggle", function () { prof.subOpen[k] = sub[k].open; });
+      });
     }
     var wrap = h("div", { class: "card pf-form" + (pm ? " pf-form-m" : "") }), secs = {}, cur = null;
     SEC.forEach(function (s) {
       secs[s[0]] = h("section", { class: "pf-sec", id: "pf-sec-" + s[0], "data-sec": s[0], "aria-label": s[1].replace(" (optional)", "") + " section" },
-        h("div", { class: "row pf-sec-h" }, h("h2", { id: "pf-sec-h-" + s[0], text: s[1].replace(" (optional)", "") }), h("span", { class: "badge", text: s[2] ? (side === "attorney" ? "Needed to post and hire" : "Required for matching") : "Optional" })));
+        h("div", { class: "row pf-sec-h" }, h("h2", { id: "pf-sec-h-" + s[0], text: s[1].replace(" (optional)", "") }),
+          // Step 130e: with the menu its marks say what is needed, so the heading has no pill (the mock-up has none)
+          pm ? null : h("span", { class: "badge", text: s[2] ? (side === "attorney" ? "Needed to post and hire" : "Required for matching") : "Optional" })));
       wrap.appendChild(secs[s[0]]);
     });
-    var sec = function (k) { cur = secs[k] || (pm && k === "summary" ? secs.basics : null); };
+    var sec = function (k) { cur = secs[k] || sub[k] || (pm && k === "summary" ? secs.basics : null); };
     var card = { appendChild: function (n) { if (n) cur.appendChild(n); return n; } };
     sec("basics");
-    var pubNote = h("p", { class: "notice", role: "note", id: pm ? "pf-pub-note" : null, text: "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members. Do not include confidential client information, client names or case details." });
-    // Step 130c: with the menu, the notice sits just above Headline, the first box members write in that is shown to
-    // everyone, so it is read before typing (the sensitive data rule; AI review 111 moved it up from under Summary)
+    // Step 130e (Stacey's mock-up of 2026-12-20): with the menu, the notice is one short line under Summary. Headline and
+    // Summary both carry it as their description, so a screen reader says it when the cursor enters either box (the
+    // sensitive data rule: the notice is shown where people type; AI review 111 asked that it is met before typing)
+    var pubNote = pm ? h("p", { class: "small muted pf-pub-line", role: "note", id: "pf-pub-note", text: "Your profile is public: anyone can open your Lawfecta directory page. Leave out client names, case details and confidential client information." })
+      : h("p", { class: "notice", role: "note", text: "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members. Do not include confidential client information, client names or case details." });
     if (!pm) card.appendChild(pubNote);
     // Stacey 2026-12-11: "add back the Fill from my Lawfecta listing until I reinstruct to remove it" (removed in
     // step 115 the same day). It fills only empty boxes from the listing; nothing is saved until the member saves.
-    var fill = h("button", { class: "ghost small", id: "pf-fill" }, "Fill from my Lawfecta listing");
+    var fill = pm ? h("button", { class: "ghost small pf-fill-m", id: "pf-fill", type: "button", "aria-describedby": "pf-fill-note", title: "Fills only empty boxes from your Lawfecta listing. Nothing is saved until you save." }, icon("doc"), " Fill from listing")
+      : h("button", { class: "ghost small", id: "pf-fill" }, "Fill from my Lawfecta listing");
     fill.addEventListener("click", function () {
       fill.disabled = true;
       api.get("/profile/from-directory").then(function (x) {
@@ -6595,7 +6638,8 @@
     if (pm) {
       var bHead = secs.basics.querySelector(".pf-sec-h");
       bHead.appendChild(h("span", { class: "grow" })); bHead.appendChild(fill);
-      card.appendChild(h("p", { class: "small muted pf-fill-note", text: "\"Fill from my Lawfecta listing\" fills only empty boxes. Nothing is saved until you save." }));
+      // Step 130e: the hint is the button's description (read by screen readers, shown on hover), not a line of its own
+      card.appendChild(h("p", { class: "sr", id: "pf-fill-note", text: "Fills only empty boxes from your Lawfecta listing. Nothing is saved until you save." }));
     } else card.appendChild(h("div", { class: "row" }, fill, h("span", { class: "small muted", text: "Fills only empty boxes. Nothing is saved until you save." })));
     // Step 116: boxes that were changed on the public page since the form was last open
     if (r.two_way && (r.listing_pulled || []).length) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-pulled", text: "Updated from your public page: " + r.listing_pulled.join(", ") + ". These boxes were changed on your public page, so the form now shows the same. Never put ID numbers, account numbers, health details or passwords in your profile." }));
@@ -6624,7 +6668,20 @@
     var whoName = function () { return ((prof.body.first_name || "") + " " + (prof.body.last_name || "")).trim(); };
     var whoN = pm ? h("b", { class: "pf-who-n", id: "pf-who-n", text: whoName() || "Your name" }) : null;
     if (pm) secs.basics.addEventListener("input", function () { whoN.textContent = whoName() || "Your name"; });
-    card.appendChild(h("div", { class: "row" + (pm ? " pf-who" : ""), style: "margin:8px 0;gap:12px" }, pic, h("div", null, pm ? h("div", { class: "pf-who-t" }, whoN, h("span", { class: "small muted", text: "Freelancer" })) : null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, h("button", { class: "ghost small", type: "button", id: "photo-upload", onclick: function () { photoIn.click(); } }, shownPhoto ? "Change photo" : "Upload a photo"), useDefault), h("div", null, photoMsg), prof.photoPending ? h("div", { id: "photo-pending", class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:6px" }, h("strong", { class: "small", text: prof.photoPending }), h("button", { class: "blue small", type: "button", onclick: function () { doSave(false); } }, "Save my picture"), h("span", { class: "small muted", text: "This saves your whole profile, the same as the Save button at the bottom of this page." })) : null), photoIn));
+    var uploadBtn = h("button", { class: "ghost small", type: "button", id: "photo-upload", onclick: function () { photoIn.click(); } }, shownPhoto ? "Upload another photo" : "Upload a photo");
+    var photoBox = null;
+    if (pm) {
+      // Step 130e (Stacey's mock-up of 2026-12-20): the name beside the picture, "Change photo" at the right, which opens
+      // the upload button and the ready-made pictures, and "Edit name" under the name, which opens the two name boxes
+      photoBox = h("details", { class: "pf-photo-box", id: "pf-photo-box", open: !!prof.avatarsOpen || !shownPhoto },
+        h("summary", { id: "pf-photo-sum" }, h("span", { text: shownPhoto ? "Change photo" : "Add a photo" }), h("span", { "aria-hidden": "true", text: " ⌄" })),
+        h("div", { class: "pf-photo-in" }, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, uploadBtn, useDefault), h("div", null, photoMsg)));
+      photoBox.addEventListener("toggle", function () { prof.avatarsOpen = photoBox.open; });
+      card.appendChild(h("div", { class: "pf-who-wrap" },
+        h("div", { class: "row pf-who", style: "gap:16px" }, pic, h("div", { class: "pf-who-t", id: "pf-who-t" }, whoN, h("span", { class: "small muted", text: "Freelancer" }))),
+        prof.photoPending ? h("div", { id: "photo-pending", class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:6px" }, h("strong", { class: "small", text: prof.photoPending }), h("button", { class: "blue small", type: "button", onclick: function () { doSave(false); } }, "Save my picture"), h("span", { class: "small muted", text: "This saves your whole profile, the same as the Save button at the bottom of this page." })) : null, photoIn, photoBox));
+    } else
+    card.appendChild(h("div", { class: "row" + (pm ? " pf-who" : ""), style: "margin:8px 0;gap:12px" }, pic, h("div", null, pm ? h("div", { class: "pf-who-t" }, whoN, h("span", { class: "small muted", text: "Freelancer" })) : null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, (uploadBtn.textContent = shownPhoto ? "Change photo" : "Upload a photo", uploadBtn), useDefault), h("div", null, photoMsg), prof.photoPending ? h("div", { id: "photo-pending", class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:6px" }, h("strong", { class: "small", text: prof.photoPending }), h("button", { class: "blue small", type: "button", onclick: function () { doSave(false); } }, "Save my picture"), h("span", { class: "small muted", text: "This saves your whole profile, the same as the Save button at the bottom of this page." })) : null), photoIn));
     // The ready-made pictures: one compact, folded group of choices (arrow keys move, Space or Enter picks)
     if (av.files.length) {
       var grid = h("div", { class: "av-grid", role: "radiogroup", "aria-label": "Ready-made pictures" });
@@ -6641,14 +6698,20 @@
         grid.appendChild(o); return o;
       });
       // Michelle's sign-up test (2026-12-04): with no photo at all, the ready-made pictures are shown open beside "Upload a photo"
-      card.appendChild(h("details", { id: "prof-avatars", class: "av-box", open: !!prof.avatarsOpen || !shownPhoto }, h("summary", { style: "cursor:pointer;font-weight:700", text: (shownPhoto ? "Or choose a ready-made picture (" : "Add a photo: upload one, or choose a ready-made picture (") + av.files.length + ")" }),
+      if (pm) photoBox.lastChild.appendChild(h("div", { id: "prof-avatars", class: "av-box" }, h("p", { style: "font-weight:700;margin:10px 0 0", text: "Or choose a ready-made picture (" + av.files.length + ")" }),
+        h("p", { class: "small muted", style: "margin:6px 0", text: "A ready-made picture is an illustration. It is never treated as a photo of you or as proof of who you are. The same picture shows on Talent, your profile and your conversations." }), grid));
+      else card.appendChild(h("details", { id: "prof-avatars", class: "av-box", open: !!prof.avatarsOpen || !shownPhoto }, h("summary", { style: "cursor:pointer;font-weight:700", text: (shownPhoto ? "Or choose a ready-made picture (" : "Add a photo: upload one, or choose a ready-made picture (") + av.files.length + ")" }),
         h("p", { class: "small muted", style: "margin:6px 0", text: "A ready-made picture is an illustration. It is never treated as a photo of you or as proof of who you are. The same picture shows on Talent, your profile and your conversations." }), grid));
     }
     var fnIn = textIn("first_name", "First name", { required: need("first_name"), help: "Your first name as you want members to see it." });
     var lnIn = textIn("last_name", "Last name", { required: need("last_name"), help: "Your last name as you want members to see it." });
-    if (pm) card.appendChild(h("div", { class: "pf-2col" }, fnIn, lnIn));
+    if (pm) {
+      var nameMissing = !String(b.first_name || "").trim() || !String(b.last_name || "").trim();
+      var names = h("details", { class: "pf-names", id: "pf-names", open: prof.namesOpen !== undefined ? prof.namesOpen || nameMissing : nameMissing }, h("summary", { id: "pf-names-sum", text: "Edit name" }), h("div", { class: "pf-2col" }, fnIn, lnIn));
+      names.addEventListener("toggle", function () { prof.namesOpen = names.open; });
+      secs.basics.querySelector("#pf-who-t").appendChild(names);
+    }
     else { card.appendChild(h("h3", { text: "About you" })); card.appendChild(fnIn); card.appendChild(lnIn); }
-    if (pm) card.appendChild(pubNote);
     card.appendChild(textIn("headline", "Headline", { required: need("headline"), ai: true, help: "One short line under your name: your role and the main kind of work you do. For example: " + (side === "attorney" ? "Family law attorney for Texas families." : "Litigation paralegal for small firms."), placeholder: side === "attorney" ? "Family law attorney in Austin" : "Litigation paralegal, e-filing and discovery" }));
     sec(side === "attorney" ? "basics" : "contact");
     card.appendChild(textIn("firm_name", side === "attorney" ? "Firm name" : "Company or agency", { required: need("firm_name"), help: side === "attorney" ? "The firm name clients and courts know you by." : "Your business name, if you work through one. Leave empty if you work under your own name." }));
@@ -6707,6 +6770,10 @@
     sec("summary"); var bio = card, bioX = { appendChild: function (n) { sec("experience"); return card.appendChild(n); } };
     void bioOpen;
     bio.appendChild(textIn("summary", "Summary", { area: true, rows: 5, required: need("summary"), ai: true, help: side === "attorney" ? "A short paragraph about your practice: what you handle, for whom, and how you like to work with support staff." : "A short paragraph about you: the work you do, for which kinds of firms, how you work and what you are known for. No client names or case details." }));
+    if (pm) {
+      bio.appendChild(pubNote);
+      ["headline", "summary"].forEach(function (k) { var e = secs.basics.querySelector("[data-pf='" + k + "']"); if (e) e.setAttribute("aria-describedby", ((e.getAttribute("aria-describedby") || "") + " pf-pub-note").trim()); });
+    }
     bioX.appendChild(textIn("experience", "Experience", { area: true, required: need("experience"), ai: true, help: "Your roles or kinds of work, newest first, one per line, with years. For example: " + (side === "attorney" ? "Founding attorney, Smith Family Law, 2019 to now." : "Senior paralegal, family law firm, 2019 to now.") }));
     bioX.appendChild(textIn("education", "Education", { area: true, rows: 3, required: need("education"), ai: true, help: "Degrees, certificates and courses, one per line, with the school and year. For example: " + (side === "attorney" ? "J.D., University of Texas School of Law, 2012." : "Paralegal certificate, Austin Community College, 2018.") }));
     sec(side === "attorney" ? "practice" : "services");
@@ -6745,6 +6812,7 @@
     }
     sec("summary");
     card.appendChild(draftHelper());
+    if (pm) Object.keys(sub).forEach(function (k) { secs.basics.appendChild(sub[k]); });
     // The foot of the card: the directory choice (shown in the column at the right on a wide screen) and the Save row
     var foot = h("div", { class: "pf-foot" }), dirBox = h("div", { class: "pf-dir" });
     wrap.appendChild(foot); foot.appendChild(dirBox); cur = dirBox;
@@ -6760,7 +6828,9 @@
       if (toListing) card.appendChild(h("p", { class: "small muted", id: "pf-two-way", text: r.two_way ? "This form and your public page always match: a change saved in either place shows in the other. After you clear a box and save, check your public page, and tell the Lawfecta Team in Help if it is still there." : "Clearing a box here does not clear it on your listing. To take something off your listing, ask the Lawfecta Team in Help." }));
     }
     // The Save button says where the change goes (UX review R02)
-    var save = h("button", { class: "blue" }, toListing ? "Save and update my directory listing" : "Save");
+    // Step 130e (Stacey's mock-up): with the menu the button is "Save changes" at the right; the line above it says
+    // that every save updates the directory listing
+    var save = h("button", { class: "blue" + (pm ? " pf-save-m" : "") }, pm ? "Save changes" : toListing ? "Save and update my directory listing" : "Save");
     var dirList = h("p", { class: "small muted", id: "directory-fields", text: toListing && (r.directory_fields || []).length ? "These boxes also change on your directory listing: " + r.directory_fields.join(", ") + "." : "" });
     function doSave(confirmed, btn, out) {
       btn = btn || save; out = out || msg;
@@ -6796,7 +6866,8 @@
     function dirtyWord() { return !prof.dirty ? "" : prof.saving ? "Saving..." : "Unsaved changes"; }
     var markDirty = function () { unsaved.textContent = dirtyWord(); };
     wrap.addEventListener("input", markDirty); wrap.addEventListener("change", markDirty); wrap.addEventListener("click", function () { setTimeout(markDirty, 0); });
-    card.appendChild(h("div", { class: "row pf-save", style: "margin-top:12px;gap:12px;flex-wrap:wrap;align-items:center" }, save, unsaved, h("span", { class: "grow" }), nextBtn));
+    if (pm) card.appendChild(h("div", { class: "row pf-save", style: "margin-top:12px;gap:12px;flex-wrap:wrap;align-items:center" }, h("span", { class: "grow" }), unsaved, save));
+    else card.appendChild(h("div", { class: "row pf-save", style: "margin-top:12px;gap:12px;flex-wrap:wrap;align-items:center" }, save, unsaved, h("span", { class: "grow" }), nextBtn));
     markDirty();
     card.appendChild(msg);
     // Which section shows. With "all" every section is on the page at once (the automated tests of the older steps use it).
@@ -6813,7 +6884,9 @@
       if (!secs[key]) key = SEC[0][0];
       SEC.forEach(function (s) { secs[s[0]].style.display = all || s[0] === key ? "" : "none"; });
       // Profile documents save on their own: the form's Save row is not shown with them
-      foot.style.display = key === "docs" && !all ? "none" : "";
+      // Step 130e: "Services & skills" with the menu ends with the services and their own "Save changes", so the form's
+      // Save row is not shown a second time above them
+      foot.style.display = (key === "docs" || (pm && key === "services" && !!wrap.pfSvc)) && !all ? "none" : "";
       var at = SEC.map(function (s) { return s[0]; }).indexOf(key), nx = SEC[at + 1];
       nextBtn.style.display = nx && !all ? "" : "none";
       if (nx) { nextBtn.textContent = "Next: " + nx[1].replace(" (optional)", "") + " →"; nextBtn.onclick = function () { if (wrap.pfGo) wrap.pfGo(nx[0], true); }; }
