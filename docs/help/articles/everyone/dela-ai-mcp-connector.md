@@ -39,11 +39,11 @@ You set it up in the box **Use Dela AI inside ChatGPT or Claude (MCP)**, the sec
    - Type the name **Lawfecta Dela AI** and paste your MCP address.
    - The app sends you to Lawfecta. Click **Approve**, then come back to this page.
 ![Screen 3: the four steps for the app you chose](shot:dela-ai-mcp-connector/3.png)
-6. Click **I approved it**. Dela AI checks for the approval. If it is not there yet, the page says so and offers **Check again**.
+6. Click **I approved it**. Dela AI checks for the approval. If it is not there yet, the page says "Lawfecta has not received the approval yet." and the button becomes **Check again**.
 7. The page says "ChatGPT is connected" (or "Claude is connected"). Click **Done**. The second box on **AI options** now shows **On** and names the app.
 8. Try it. In ChatGPT or Claude, choose Lawfecta Dela AI and ask: "What can you see in my Dela AI workspace?"
 
-To disconnect: on the **AI options** tab, in the second box, click the **Disconnect** button for that app. It stops at once.
+To disconnect: on the **AI options** tab, in the second box, click the button that says "Disconnect" and the app's name (it reads "Disconnect ChatGPT" or "Disconnect Claude"), and confirm in the small pop-up. It stops at once.
 
 To add a second app: click **Connect another app** in the same box.
 
@@ -78,10 +78,10 @@ If you have an Attorney workspace and a Freelancer workspace, the connection use
 
 ## If something goes wrong
 - **You cannot find the menu on screen 3:** your ChatGPT or Claude plan may not allow custom MCP connectors, or your workspace admin may need to turn it on. The box "Can't find the menu in step 2?" on that screen links to the app's own guide.
-- **You clicked "I approved it" and the page says the approval is not there yet:** go back to ChatGPT or Claude, finish adding the connector and click **Approve** on Lawfecta's page, then click **Check again**.
+- **You clicked "I approved it" and the page says "Lawfecta has not received the approval yet.":** go back to ChatGPT or Claude, finish adding the connector and click **Approve** on Lawfecta's page, then click **Check again**.
 - **The approval page says the request ran out or was already answered:** start again from ChatGPT or Claude.
 - **The approval page says the connector is not open for your account or not in your plan:** it is not available to you yet. Dela AI on the website still works.
-- **You want to stop it:** open **Settings**, then **AI options**, and click **Disconnect** in the second box.
+- **You want to stop it:** open **Settings**, then **AI options**, and in the second box click the button that names the app, for example **Disconnect Claude**.
 
 ## Related
 - [AI options: what Dela AI runs on](help:ai-options)

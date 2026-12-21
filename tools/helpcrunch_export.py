@@ -31,11 +31,14 @@ IMAGES = ROOT / "docs" / "images" / "help"
 HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "profile_header", "profile_menu", "settings_tabs"}
 
 # Category > Section > guides, in the order a reader needs them
+# Step 143 (switch settings_tabs, held): when it is on for everyone, take it out of HELD_SWITCHES and place
+# "settings-three-tabs" after "settings-and-account", and "ai-options", "own-api-key", "dela-ai-mcp-connector" after
+# "dela-in-chatgpt-claude" (docs/handoff/release-step-143-ai-options.md, sections 3 and 5)
 SECTIONS = [
     ("Platform Overview", "Getting started with Dela AI", "What Dela AI is, how to move around it, and the words it uses.",
-     ["what-is-dela", "switching-sides", "words-you-will-see", "act-on-a-notice", "notifications-and-emails", "inbox-and-messages", "meetings-and-calls", "settings-and-account", "settings-three-tabs", "community"]),
+     ["what-is-dela", "switching-sides", "words-you-will-see", "act-on-a-notice", "notifications-and-emails", "inbox-and-messages", "meetings-and-calls", "settings-and-account", "community"]),
     ("Platform Overview", "Dela AI", "Ask Dela AI, what it knows about you, its monthly actions, and using your own AI key.",
-     ["ask-dela", "teach-dela", "dela-actions-and-usage", "own-ai-key", "dela-in-chatgpt-claude", "ai-options", "own-api-key", "dela-ai-mcp-connector", "webhooks"]),
+     ["ask-dela", "teach-dela", "dela-actions-and-usage", "own-ai-key", "dela-in-chatgpt-claude", "webhooks"]),
     ("Platform Overview", "Dela AI: money, agreements and safety", "Fees, agreements, disputes, reviews, and the rules that keep everyone safe.",
      ["fees-minimums-refunds", "agreements-and-signing", "monthly-and-repeat-work", "disputes-and-chargebacks", "reviews", "off-platform-rule", "sensitive-data"]),
     ("Platform Overview", "Dela AI plans", "What each plan includes and how to change it.",

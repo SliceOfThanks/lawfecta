@@ -153,7 +153,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     ok(await state(p) === "ready", "nothing set up: the status box is \"ready\"");
     t = await boxText(p, "aio-status");
     ok(t.includes("Dela AI is ready to use") && t.includes("You have " + limit + " of " + limit + " Dela AI actions left this month. They reset on the 1st."), "it says how many Dela AI actions are left, read from the plan: " + t.replace(/\n/g, " | "));
-    ok(t.includes("You don\u2019t need to set anything up.") && t.includes("Need more actions? See plans."), "it says nothing needs setting up and links to the plans");
+    ok(t.includes("You don't need to set anything up.") && t.includes("Need more actions? See plans."), "it says nothing needs setting up and links to the plans");
     ok(await dela(p).locator("#aio .aio-sect").innerText() === "Two optional extras" && (await text(p)).includes("For members who already use ChatGPT or Claude. Skip both if that is not you."), "the two extras have their small heading and line");
 
     // ---------- 4. The connector box: opens soon, then off with its button ----------
@@ -212,7 +212,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     t = await go(s, "tab=home");
     await dela(p).locator("#key-have").waitFor({ state: "visible", timeout: 10000 });
     t = await boxText(p, "key-have");
-    ok(t.includes("Have an OpenAI or Claude API key?") && t.includes("Dela AI can run on it, so your included Dela AI actions are saved. An API key is separate from a ChatGPT or Claude subscription.") && t.includes("No key? You don\u2019t need one. Dela AI already works with your plan."), "Home: the card asks about an API key in the approved words");
+    ok(t.includes("Have an OpenAI or Claude API key?") && t.includes("Dela AI can run on it, so your included Dela AI actions are saved. An API key is separate from a ChatGPT or Claude subscription.") && t.includes("No key? You don't need one. Dela AI already works with your plan."), "Home: the card asks about an API key in the approved words");
     ok(!(await has(p, "#key-ask")) && (await dela(p).locator("#key-have button").allInnerTexts()).join("|") === "Show me how|Not now", "Home: two buttons, Show me how and Not now, and the old question is gone");
     await dela(p).locator("#key-have").screenshot({ path: path.join(SHOTS, "143-home-card.png") });
     await shot(p, "143-home.png");
@@ -348,7 +348,8 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     p = s.page;
     await boxes(p);
     t = await boxText(p, "aio-status");
-    ok(await state(p) === "own" && t.includes("Dela AI is running on your Claude account") && t.includes("Anthropic bills you for what you use."), "a Claude key: running on your Claude account, billed by Anthropic");
+    ok(await state(p) === "own" && t.includes("Dela AI is running on your Claude account") && t.includes("Anthropic bills you for what runs on your key."), "a Claude key: running on your Claude account, billed by Anthropic");
+    ok(!t.includes("included Dela AI actions are saved"), "a key used for chat and documents only, with Talk on a Claude key: the status box does not say all included actions are saved: " + t.replace(/\n/g, " | "));
     await dela(p).locator("#aio-key-manage summary").click();
     t = await boxText(p, "aio-key");
     ok(t.includes("Using your Claude key ending 2222.") && t.includes("Used for: chat and documents only.") && t.includes("Talk (speaking in place of typing) still uses your included actions with a Claude key."), "a Claude key: what it is used for, and the Talk line");
@@ -356,6 +357,17 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     await go(s, "tab=aioptions");
     await boxes(p);
     ok(!(await boxText(p, "aio-key")).includes("Talk (speaking"), "with Talk switched off the Talk line is not shown");
+    ok(!(await boxText(p, "aio-status")).includes("included Dela AI actions are saved"), "chat and documents only, Talk off: still no claim that the included actions are saved");
+    await sql(`update ai_keys set use_for = 'all' where person_id = ${person(CLD)} and status <> 'removed'; select 1`);
+    await go(s, "tab=aioptions");
+    await boxes(p);
+    t = await boxText(p, "aio-status");
+    ok(t.includes("Anthropic bills you for what you use.") && t.includes("included Dela AI actions are saved."), "a Claude key for all AI tasks with Talk off: the included actions are saved");
+    await sw("voice_input", "everyone");
+    await go(s, "tab=aioptions");
+    await boxes(p);
+    t = await boxText(p, "aio-status");
+    ok(t.includes("Anthropic bills you for what runs on your key.") && !t.includes("are saved"), "a Claude key for all AI tasks with Talk on: Talk still uses included actions, so no claim that they are saved");
     await sw("voice_input", "everyone");
     await s.ctx.close();
 
@@ -377,7 +389,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     t = await boxText(p, "aio-app");
     ok(await chip(p, "app") === "On" && t.includes("Claude is connected through the Dela AI MCP connector."), "a connected app: On, and the app by name");
     ok(/Attorney workspace, connected [A-Z][a-z]{2} \d{1,2}, \d{4}, (last used [A-Z][a-z]{2} \d{1,2}, \d{4}|not used yet)\./.test(t), "it says the workspace, when it was connected and when it was last used: " + t.replace(/\n/g, " | "));
-    ok(t.includes("In Claude, choose Lawfecta Dela AI and ask: \u201cWhat can you see in my Dela AI workspace?\u201d"), "it gives a first thing to try");
+    ok(t.includes("In Claude, choose Lawfecta Dela AI and ask: \"What can you see in my Dela AI workspace?\""), "it gives a first thing to try");
     ok((await dela(p).locator("#aio-app .aio-app-disconnect").allInnerTexts()).join("|") === "Disconnect Claude" && await dela(p).locator("#aio-app-another").innerText() === "Connect another app", "the buttons are Disconnect Claude and Connect another app");
     await shot(p, "143-ai-options-connected.png");
     await dela(p).locator("#aio-app-another").click();
@@ -400,6 +412,19 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     }
     await dela(p).locator("#aio-app-connect").waitFor({ timeout: 10000 });
     ok(await chip(p, "app") === "Off" && (await sql(`select count(*)::int n from mcp_connections where person_id = ${person(ATT)} and revoked_at is null`))[0].n === 0, "Disconnect: the app is gone from the list and its connection is ended");
+    // A connection made in the member's other workspace is listed, and does not turn this workspace on
+    await sql(`insert into mcp_connections (person_id, side, client_id, client_name) select person_id, 'freelancer', client_id, 'ChatGPT' from mcp_connections where person_id = ${person(ATT)} limit 1; select 1`);
+    await go(s, "tab=aioptions");
+    await boxes(p);
+    t = await boxText(p, "aio-app");
+    ok(await chip(p, "app") === "Off" && t.includes("ChatGPT is connected through the Dela AI MCP connector.") && t.includes("Freelancer workspace, connected"), "an app connected to the other workspace: listed with its workspace, and this workspace stays Off");
+    ok((await has(p, "#aio-app-connect")) && !(await has(p, "#aio-app-try")) && !(await has(p, "#aio-app-another")) && t.includes("Chat in ChatGPT or Claude as usual") && t.includes("Good for") && !t.includes("choose Lawfecta Dela AI and ask"), "an app connected to the other workspace only: this workspace still gets the facts and \"Connect ChatGPT or Claude\", and no \"try it\" line");
+    await sql(`insert into mcp_connections (person_id, side, client_id, client_name) select person_id, 'attorney', client_id, 'Claude' from mcp_connections where person_id = ${person(ATT)} limit 1; select 1`);
+    await go(s, "tab=aioptions");
+    await boxes(p);
+    t = await boxText(p, "aio-app");
+    ok(await chip(p, "app") === "On" && (await dela(p).locator("#aio-app .aio-app-disconnect").allInnerTexts()).sort().join("|") === "Disconnect ChatGPT|Disconnect Claude" && (await boxText(p, "aio-app-try")) === "In Claude, choose Lawfecta Dela AI and ask: \"What can you see in my Dela AI workspace?\"" && (await has(p, "#aio-app-another")) && !(await has(p, "#aio-app-connect")), "one app in each workspace: both are listed, this workspace is On, and the \"try it\" line names only this workspace's app");
+    await sql(`update mcp_connections set revoked_at = now() where person_id = ${person(ATT)} and revoked_at is null; select 1`);
     // The connect page without a request points to AI options
     t = await go(s, "tab=connect");
     t = await waitFor(p, "How to disconnect");
@@ -423,7 +448,6 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     await dela(p).getByRole("button", { name: "Add my own key" }).click();
     await waitFor(p, "Which company is your API key with?");
     ok(new URL(p.url()).searchParams.get("tab") === "aioptions" && new URL(p.url()).searchParams.get("open") === "key", "Ask Dela AI: Add my own key opens the key setup on AI options");
-    await sql(`delete from quota_usage where person_id = ${person(ATT)} and feature_key = 'ai.runs'; select 1`);
     await s.ctx.close();
 
     // ---------- 14. Freelancer: its own wording, the Home card, and no card once a key is saved ----------
@@ -435,6 +459,16 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     ok(!t.includes("Dela AI documents"), "freelancer: nothing about the attorney's documents");
     ok((await text(p)).includes("These settings are for your Freelancer workspace only.") || (await text(p)).includes("These settings are for your freelancer workspace only."), "freelancer: the page says it is for the freelancer workspace");
     await shot(p, "143-ai-options-freelancer.png");
+    // A setup left open closes when the member goes to another page: coming back shows the three boxes
+    await dela(p).locator("#aio-key-setup").click();
+    await waitFor(p, "Which company is your API key with?");
+    ok(new URL(p.url()).searchParams.get("open") === "key", "the key setup is open, and the address says so");
+    await dela(p).locator(".nl-side .nl-item").filter({ hasText: /^Home$/ }).first().click();
+    await dela(p).locator("#key-have").waitFor({ state: "visible", timeout: 10000 });
+    await dela(p).locator(".nl-side .nl-item").filter({ hasText: /^Settings$/ }).first().click();
+    await dela(p).locator("#nl-sub").getByRole("button", { name: "AI options", exact: true }).click();
+    await boxes(p);
+    ok(!(await has(p, "#kw")) && (await has(p, "#aio-app")) && (await has(p, "#aio-key-setup")) && new URL(p.url()).searchParams.get("open") === null, "open the key setup, go to Home, come back to AI options: the three boxes show, not the setup");
     await go(s, "tab=home");
     await dela(p).locator("#key-have").waitFor({ state: "visible", timeout: 10000 });
     ok(true, "freelancer: Home has the card");
@@ -478,6 +512,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     t = await boxText(p, "aio-key");
     ok(await state(p) === "ready" && await chip(p, "key") === "Off" && t.includes("Your firm has a Claude key ending 9999. It is not in use for you: Dela AI is using the actions included in your plan."), "firm member on the included actions: the firm key is named and not in use");
     ok(!(await has(p, "#aio-key-setup")) && await dela(p).locator("#aio-key-on").innerText() === "Turn on", "firm member: no setup button, and Turn on");
+    ok((await dela(p).locator("#aio-key .aio-acts").first().locator("button").allInnerTexts()).join("|") === "Turn on|Use my own key instead", "firm member on the included actions: \"Use my own key instead\" is next to Turn on");
     await dela(p).locator("#aio-key-on").click();
     await waitFor(p, "Using your firm's Claude key ending 9999.");
     ok(await state(p) === "firm" && await chip(p, "key") === "On", "firm member after Turn on: the status box is \"firm\"");
@@ -494,6 +529,21 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     t = await boxText(p, "aio-status");
     ok(await state(p) === "attention" && t.includes("Your firm's Claude key stopped working.") && t.includes("until your firm owner fixes the key or you switch to the actions included in your plan."), "firm key stopped working, member: who fixes it and what the member can do");
     ok((await dela(p).locator("#aio-status .aio-acts > *").allInnerTexts()).join("|") === "Use my included actions", "firm member: the only way out is Use my included actions");
+    // A member covered by the firm key can still add a key of their own, which is used first
+    ok((await dela(p).locator("#aio-key .aio-acts").first().locator("button").allInnerTexts()).join("|") === "Turn off|Use my own key instead", "firm member using the firm key: \"Use my own key instead\" is next to Turn off");
+    await dela(p).locator("#aio-key-own").click();
+    await waitFor(p, "Which company is your API key with?");
+    await dela(p).locator("#kw-openai").click();
+    await dela(p).locator("#kw-have").click();
+    await dela(p).locator("#kw-key").waitFor();
+    ok(!(await has(p, "#kw-who")), "firm member adding their own key: no \"Who can use this key\" choice");
+    await dela(p).locator("#kw-key").fill(MEMBER_OPENAI);
+    await dela(p).locator("#kw-test").click();
+    await waitFor(p, "Dela AI now runs on your OpenAI account.");
+    await dela(p).locator("#kw-done").click();
+    await boxes(p);
+    const memKey = await keyNow(MEM, "attorney");
+    ok(await state(p) === "own" && (await boxText(p, "aio-key")).includes("Using your OpenAI key ending " + MEMBER_OPENAI.slice(-4) + ".") && memKey && memKey.last4 === MEMBER_OPENAI.slice(-4) && !(await has(p, "#aio-key-own")), "firm member: their own key is saved and used before the firm's, and the button is gone");
     await s.ctx.close();
     // The owner: the firm key is listed apart, with Replace key and Remove key
     s = await open(browser, OWN, "tab=aioptions");
@@ -505,6 +555,18 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     await dela(p).locator("#aio-firm-remove").click();
     await dela(p).locator("#aio-key-setup").waitFor({ timeout: 10000 });
     ok((await sql(`select count(*)::int n from ai_keys where scope = 'org' and org_id = dela_side_org(${person(OWN)}, 'attorney') and status <> 'removed'`))[0].n === 0, "firm owner: Remove key removes the firm key");
+    // Someone who may manage a firm key for their own firm, covered by another firm's key: that key is not theirs to replace or remove
+    await sql(`insert into org_members (org_id, person_id, member_role) select dela_side_org(${person(CLD)}, 'attorney'), ${person(OWN)}, 'member'
+        where not exists (select 1 from org_members where org_id = dela_side_org(${person(CLD)}, 'attorney') and person_id = ${person(OWN)});
+      insert into ai_keys (id, scope, org_id, provider, ciphertext, last4, added_by) values (gen_random_uuid(), 'org', dela_side_org(${person(CLD)}, 'attorney'), 'openai', 'not-a-real-key', '7777', ${person(CLD)}); select 1`);
+    const otherFirm = (await sql(`select dela_ai_state(${person(OWN)}, 'attorney') s`))[0].s;
+    ok(otherFirm.may_manage_firm_key === true && otherFirm.firm_key && otherFirm.firm_key.last4 === "7777" && otherFirm.firm_key.mine === false, "the Business owner may manage a firm key, and is covered by another firm's key that is not theirs");
+    await go(s, "tab=aioptions");
+    await boxes(p);
+    await dela(p).locator("#aio-key-manage summary").click();
+    t = await boxText(p, "aio-key-manage");
+    ok(t.includes("Your firm owner added this key for the team.") && !t.includes("Everyone in your firm can use this key.") && (await dela(p).locator("#aio-firm button").allInnerTexts()).join("|") === "Test key" && !(await has(p, "#aio-firm-replace")) && !(await has(p, "#aio-firm-remove")), "another firm's key: Test key only, no Replace key or Remove key, even for someone who may manage their own firm's key");
+    await sql(`delete from ai_keys where scope = 'org' and org_id = dela_side_org(${person(CLD)}, 'attorney'); delete from org_members where person_id = ${person(OWN)} and org_id = dela_side_org(${person(CLD)}, 'attorney'); select 1`);
     await s.ctx.close();
 
     // ---------- 17. Phone width and dark appearance ----------
@@ -547,6 +609,9 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     process.exitCode = 1;
   } finally {
     if (unlRow) await setLimit(unlRow.v, unlRow.q).catch(() => {});
+    // The month's used actions of section 13, and the firm of section 16, are put back even when a check failed
+    await sql(`delete from quota_usage where person_id = ${person(ATT)} and feature_key = 'ai.runs'; select 1`).catch(() => {});
+    await sql(`delete from ai_keys where scope = 'org' and org_id = dela_side_org(${person(CLD)}, 'attorney'); delete from org_members where person_id = ${person(OWN)} and org_id = dela_side_org(${person(CLD)}, 'attorney'); select 1`).catch(() => {});
     if (before) for (const k of Object.keys(before)) await sql(`update feature_switches set state = '${before[k]}' where key = '${k}'; select 1`).catch(() => {});
     await browser.close();
   }

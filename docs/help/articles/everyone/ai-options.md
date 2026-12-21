@@ -47,19 +47,19 @@ You can have both on at the same time. They do different jobs.
 
 When your own key is on, the first box says "Dela AI is running on your OpenAI account" (or your Claude account) and shows the included actions you are saving.
 
-If your firm owner set up a key for the firm, the first box says "Dela AI is running on your firm's OpenAI account. Your firm owner set this up." You have nothing to set up.
+If your firm owner set up a key for the firm and it is on for you, the first box has the heading "Dela AI is running on your firm's OpenAI account" and says "Your firm owner set this up." If the third box says your firm has a key that "is not in use for you", click **Turn on** in that box to use the firm's key. Dela AI never turns it on for you.
 
 Need more actions? The first box has the link "Need more actions? See plans."
 
 ## Rules and common mistakes
 - A ChatGPT or Claude subscription is different from an API key. The second box works with your ChatGPT or Claude app. The third box needs an API key from OpenAI or Anthropic.
-- Turning an extra off is safe. **Turn off** keeps your key saved until you click **Remove key**, and **Disconnect** stops a connected app at once.
+- Turning an extra off is safe. **Turn off** keeps your key saved until you click **Remove key**. The button that names your app, for example **Disconnect Claude**, stops that app at once.
 - Dela AI never moves from your own key to your included actions by itself. It changes only when you click a button.
 - The sensitive data rule applies here too (see [What never goes in Dela AI](help:sensitive-data)).
 
 ## If something goes wrong
-- **The first box is red and says "Dela AI needs your attention":** your own key stopped working. The box says what happened and has three buttons: one that opens your billing page with OpenAI or Anthropic, **Use my included actions**, and **Replace key**. AI requests wait until you choose one.
-- **An extra says it opens soon or is outside your plan:** it is not available for your account yet. Dela AI still works with your plan.
+- **The first box is red and says "Dela AI needs your attention":** your own key stopped working. The box says what happened and has the buttons **Use my included actions** and **Replace key**. When the cause is billing, it also has a button that opens the billing page (**Open OpenAI billing** or **Open Claude billing help**). AI requests will not run until you fix the key or click **Use my included actions**. The **General** tab shows a red note with the link "Open AI options to fix it" for as long as this lasts.
+- **An extra says "Opens soon.":** it is not available for your account yet. Dela AI still works with your plan.
 - **You do not see the AI options tab:** your Settings page still has the earlier layout. Follow [Your settings and account](help:settings-and-account) instead.
 
 ## Related

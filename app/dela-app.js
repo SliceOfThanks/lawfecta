@@ -4723,7 +4723,7 @@
     var ai = chat.ai || {};
     var box = h("div", { class: "problem", role: "alert" });
     function btn(label, fn, cls) { return h("button", { class: (cls || "ghost") + " small", onclick: fn }, label); }
-    var fix = btn("Fix my key", function () { tab = ST() ? "aioptions" : "ai"; draw(); });
+    var fix = btn("Fix my key", function () { if (ST()) aio.open = null; tab = ST() ? "aioptions" : "ai"; draw(); });
     var once = ai.backup_credits !== false ? btn("Use Lawfecta's Dela AI actions this time", function () { send({ lawfecta_once: true, retry: true }); }, "blue") : null;
     if (pr.reason === "sensitive_data") {
       // Sensitive data never goes, so there is no "send anyway" (step 9c)
@@ -5440,9 +5440,12 @@
     ai = ai || {}; opts = opts || {};
     var allowed = ["openai", "anthropic"].filter(function (p) { return !Array.isArray(ai.providers) || !ai.providers.length || ai.providers.indexOf(p) >= 0; });
     if (!allowed.length) allowed = ["openai", "anthropic"];
-    var old = opts.scopeHint === "org" ? ai.firm_key : ai.own_key;
+    // The firm key is replaced only by someone it belongs to (the server's firm_key.mine); a firm without one yet goes by may_manage_firm_key
+    var forFirm = opts.scopeHint === "org" && !!ai.may_manage_firm_key && (!ai.firm_key || !!ai.firm_key.mine);
+    var old = forFirm ? ai.firm_key : ai.own_key;
+    // "Replace key" keeps what the key being replaced is used for
     var st = { step: opts.step === 3 ? 3 : 1, prov: old && allowed.indexOf(old.provider) >= 0 ? old.provider : allowed[0],
-      scope: opts.scopeHint === "org" && ai.may_manage_firm_key ? "org" : "person", use: "all", held: "", note: "" };
+      scope: forFirm ? "org" : "person", use: opts.step === 3 && old && old.use_for === "chat" ? "chat" : "all", held: "", note: "", turned: false, hadOwn: false };
     var box = aiowBox("kw");
     function leave() { if (opts.leave) opts.leave(); }
     function go(n) { st.step = n; paint(); }
@@ -5473,6 +5476,7 @@
       // The key lives only in this box: never in a link, a message, the console or an attribute
       var key = h("input", { id: "kw-key", class: "aiow-in", type: "password", autocomplete: "off", spellcheck: "false" });
       key.value = st.held; st.held = "";
+      key.addEventListener("input", function () { id = newId(); }); // another key is another request
       var use = h("select", { id: "kw-use" }, h("option", { value: "all", text: "All AI tasks (recommended)" }), h("option", { value: "chat", text: "Chat and documents only" }));
       use.value = st.use;
       use.addEventListener("change", function () { st.use = use.value; });
@@ -5503,7 +5507,7 @@
         } else if (r.reason === "key_test_failed" && (r.code === "provider_down" || r.code === "rate_limited")) {
           say(true, "We couldn't test your key right now.", "Try again in a few minutes. Nothing was changed.");
         } else if (r.reason === "key_test_failed") {
-          say(true, "The key did not work:", (KEY_PROBLEM[r.code] || "the provider refused it.") + " Nothing was changed.");
+          say(true, "The key did not work.", aioWhy(r.code, st.prov) + " Nothing was changed.");
         } else {
           say(true, "", D.errorText(r.reason) + " Nothing was changed.");
         }
@@ -5517,8 +5521,19 @@
           test.disabled = false;
           if (r.ok) {
             key.value = ""; keyAsk.guide = null; me.key_ask = false; st.scope = scope;
-            api.get("/ai").then(function (x) { if (x) chat.ai = x; }).catch(function () { /* the next page load shows it */ });
-            go("done");
+            var fin = function () {
+              api.get("/ai").then(function (x) { if (x) chat.ai = x; }).catch(function () { /* the next page load shows it */ });
+              go("done");
+            };
+            // A firm key changes nobody's choice on the server, so it is turned on here for the person who pressed the button.
+            // Someone with a key of their own keeps their choice: that key is used first either way.
+            st.hadOwn = !!ai.own_key; st.turned = scope === "org" && !st.hadOwn && ai.mode === "own_key";
+            if (scope === "org" && !st.hadOwn && !st.turned) {
+              test.disabled = true;
+              api.post("/ai/mode", { mode: "own_key" }).then(function (m) { st.turned = !(m && m.ok === false); }, function () { st.turned = false; }).then(fin);
+              return;
+            }
+            fin();
             return;
           }
           id = newId();
@@ -5540,8 +5555,11 @@
     }
     function works(p) {
       return [h("div", { class: "card aiow-done" }, h("h2", { tabindex: "-1", text: "Your key works" }),
-        h("p", { text: (st.scope === "org" ? "Everyone in your firm now runs on this key. A person's own key is used first." : "Dela AI now runs on your " + p.co + " account.") + " Your included Dela AI actions are saved." }),
-        h("p", { text: "You can turn this off any time in Settings, AI options." }),
+        h("p", { id: "kw-result", text: st.scope !== "org" ? "Dela AI now runs on your " + p.co + " account. Your included Dela AI actions are saved."
+          : st.turned ? "Your firm key works and is saved. Dela AI now runs on it for you. Each person in your firm turns it on for themselves in Settings, AI options. A person's own key is used first."
+          : st.hadOwn ? "Your firm key works and is saved. Each person in your firm turns it on for themselves in Settings, AI options. A person's own key is used first."
+          : "Your firm key works and is saved. Turn it on in Settings, AI options." }),
+        st.scope !== "org" || st.turned ? h("p", { text: "You can turn this off any time in Settings, AI options." }) : null,
         st.prov === "anthropic" && ai.voice_on ? h("p", { class: "muted", id: "kw-talk", text: "One thing to know: Talk (speaking in place of typing) still uses your included actions with a Claude key." }) : null,
         acts(h("button", { class: "blue", type: "button", id: "kw-done", onclick: function () { if (opts.done) opts.done(); } }, "Done")))];
     }
@@ -5600,7 +5618,8 @@
         acts(h("button", { class: "blue", type: "button", id: "aw-copy", onclick: function () {
           addr.select();
           var done = function () { copied.textContent = "MCP address copied"; };
-          if (navigator.clipboard) navigator.clipboard.writeText(addr.value).then(done, function () { document.execCommand("copy"); done(); }); else { document.execCommand("copy"); done(); }
+          var older = function () { var yes = false; try { yes = document.execCommand("copy"); } catch (e) { yes = false; } if (yes) done(); else copied.textContent = "Select the address and copy it."; };
+          if (navigator.clipboard) navigator.clipboard.writeText(addr.value).then(done, older); else older();
         } }, "Copy MCP address"), copied),
         acts(h("button", { class: "ghost", type: "button", id: "aw-next", onclick: function () { go(3); } }, "Next"), back(1))]);
     }
@@ -7877,7 +7896,7 @@
     var box = h("div", { class: "card", style: "max-width:620px;margin:0 auto" }, h("p", { class: "muted", text: "Loading..." }));
     var req = "";
     try { req = new URLSearchParams(location.search).get("req") || ""; } catch (e) { req = ""; }
-    if (!req) { D.clear(box); connectExplain(box, me.side, "ChatGPT or Claude"); box.appendChild(h("p", { text: "To connect: open ChatGPT or Claude and add Dela AI there. It brings you back to this page to approve. The steps are in " + aioPlace() + "." })); box.appendChild(h("button", { onclick: function () { tab = ST() ? "aioptions" : "ai"; draw(); } }, "Open " + aioPlace())); return box; }
+    if (!req) { D.clear(box); connectExplain(box, me.side, "ChatGPT or Claude"); box.appendChild(h("p", { text: "To connect: open ChatGPT or Claude and add Dela AI there. It brings you back to this page to approve. The steps are in " + aioPlace() + "." })); box.appendChild(h("button", { onclick: function () { if (ST()) aio.open = null; tab = ST() ? "aioptions" : "ai"; draw(); } }, "Open " + aioPlace())); return box; }
     api.get("/oauth/request?req=" + encodeURIComponent(req)).then(function (r) {
       D.clear(box);
       if (!r.ok) { box.appendChild(h("h1", { text: "Connect Dela AI" })); box.appendChild(h("p", { class: "notice bad", text: CONNECT_ERR[r.reason] || D.errorText(r.reason) })); return; }
@@ -8057,6 +8076,8 @@
     // ----- 1. What Dela AI runs on now -----
     var co = st.k ? providerName(st.k.provider) : "", box;
     var saved = counted ? "Your " + aioLeft(c) + " included Dela AI actions are saved." : "";
+    // A key used for chat and documents only, or a Claude key with Talk on, leaves some work on the included actions: "Manage key" has the detail
+    var part = !!st.k && (st.k.use_for === "chat" || (st.k.provider === "anthropic" && !!ai.voice_on));
     var included = function (b) { aioDo(b, "/ai/mode", { mode: "lawfecta" }, "Dela AI now uses the actions included in your plan."); };
     if (st.name === "attention") {
       box = h("div", { class: "card aio-warn", id: "aio-status", "data-state": "attention", role: "region", "aria-label": "Dela AI status" }, h("h2", { text: "Dela AI needs your attention" }));
@@ -8077,11 +8098,11 @@
     } else if (st.name === "own" || st.name === "firm") {
       box = h("div", { class: "card aio-good", id: "aio-status", "data-state": st.name, role: "region", "aria-label": "Dela AI status" },
         h("h2", { text: "Dela AI is running on your " + (st.byFirm ? "firm's " : "") + co + " account" }),
-        h("p", { text: (st.name === "firm" ? "Your firm owner set this up." : aioCo(st.k.provider) + (st.byFirm ? " bills your firm for what is used." : " bills you for what you use.")) + (saved ? " " + saved : "") }));
+        h("p", { text: (st.name === "firm" ? "Your firm owner set this up." : aioCo(st.k.provider) + (part ? (st.byFirm ? " bills your firm for what runs on its key." : " bills you for what runs on your key.") : st.byFirm ? " bills your firm for what is used." : " bills you for what you use.")) + (saved && !part ? " " + saved : "") }));
     } else {
       box = h("div", { class: "card aio-good", id: "aio-status", "data-state": "ready", role: "region", "aria-label": "Dela AI status" }, h("h2", { text: "Dela AI is ready to use" }),
         counted ? h("p", null, "You have ", h("b", { text: aioLeft(c) + " Dela AI actions" }), " left this month. They reset on the 1st.") : h("p", { text: "Dela AI actions are included with your plan." }),
-        h("p", null, "You don\u2019t need to set anything up. ", counted ? h("button", { class: "linkish", type: "button", id: "aio-plans", onclick: function () { subTab = "plan"; goTab("subscription"); window.scrollTo(0, 0); } }, "Need more actions? See plans.") : null));
+        h("p", null, "You don't need to set anything up. ", counted ? h("button", { class: "linkish", type: "button", id: "aio-plans", onclick: function () { subTab = "plan"; goTab("subscription"); window.scrollTo(0, 0); } }, "Need more actions? See plans.") : null));
     }
     el.appendChild(box);
 
@@ -8089,12 +8110,13 @@
     el.appendChild(h("p", { class: "muted", text: "For members who already use ChatGPT or Claude. Skip both if that is not you." }));
 
     // ----- 2. The MCP connector: Dela AI inside ChatGPT or Claude -----
-    var list = (conn && conn.connections) || [], appOn = list.length > 0;
+    // On or Off is for this workspace: a connection made in the member's other workspace is listed, and does not turn this one on
+    var list = (conn && conn.connections) || [], here = list.filter(function (x) { return x.side === me.side; }), appOn = here.length > 0;
     var reads = me.side === "attorney" ? "read your Dela AI documents and save drafts for you" : "read your gigs, jobs and messages and save proposal and reply drafts for you";
     var appBox = h("div", { class: "card", id: "aio-app" }, h("div", { class: "hhead aio-head" }, h("h2", { text: "Use Dela AI inside ChatGPT or Claude (MCP)" }),
       h("span", { class: "badge" + (appOn ? " aio-on" : ""), id: "aio-app-status", text: appOn ? "On" : "Off" })));
     if (!conn) appBox.appendChild(h("p", { class: "notice bad", role: "alert", text: "Your connected apps could not be shown right now. Reload the page." }));
-    else if (appOn) {
+    else if (list.length) {
       appBox.appendChild(h("ul", { class: "aio-apps" }, list.map(function (x) {
         return h("li", { class: "row" }, h("span", { class: "grow" }, h("b", { text: x.client_name + " is connected through the Dela AI MCP connector." }),
           h("span", { class: "small muted", text: " " + D.SIDE[x.side] + " workspace, connected " + D.date(x.created_at) + (x.last_used_at ? ", last used " + D.date(x.last_used_at) : ", not used yet") + "." })),
@@ -8103,9 +8125,11 @@
             aioDo(this, "/connections/disconnect", { id: x.id }, "Disconnected");
           } }, "Disconnect " + x.client_name));
       })));
-      appBox.appendChild(h("p", { text: "In " + (list.length === 1 ? list[0].client_name : "ChatGPT or Claude") + ", choose Lawfecta Dela AI and ask: \u201cWhat can you see in my Dela AI workspace?\u201d" }));
+    }
+    if (conn && appOn) {
+      appBox.appendChild(h("p", { id: "aio-app-try", text: "In " + (here.length === 1 ? here[0].client_name : "ChatGPT or Claude") + ", choose Lawfecta Dela AI and ask: \"What can you see in my Dela AI workspace?\"" }));
       if (conn.on && aioCan("app")) appBox.appendChild(h("div", { class: "row aio-acts" }, aioBtn("aio-app-another", "Connect another app", "ghost", function () { aioGo("app"); })));
-    } else {
+    } else if (conn) {
       appBox.appendChild(h("p", { text: "Chat in ChatGPT or Claude as usual, and let it " + reads + ". This is the Dela AI MCP connector." }));
       if (!conn.on) appBox.appendChild(h("p", { class: "muted", text: "Opens soon." }));
       else {
@@ -8130,7 +8154,7 @@
     // "Manage key": what a member rarely needs. The firm key is listed apart from the personal one, and only someone who
     // may manage it gets "Replace key" and "Remove key" for it.
     var firmPart = function () {
-      var f = st.firm, mine = !!ai.may_manage_firm_key;
+      var f = st.firm, mine = !!f.mine; // the server's word: the key is this member's firm's, and they may manage it
       var part = h("div", { id: "aio-firm" }, h("h3", { style: "margin-top:14px", text: "Firm key" }),
         h("p", { text: "Your firm's " + providerName(f.provider) + " key ending " + f.last4 + ". " + (mine ? "Everyone in your firm can use this key. A person's own key is used first." : "Your firm owner added this key for the team.") }),
         h("p", { text: "Used for: " + (f.use_for === "chat" ? "chat and documents only." : "all AI tasks.") }),
@@ -8157,6 +8181,8 @@
     var sentence = "Keep working in Lawfecta as usual. OpenAI or Anthropic bills you for what you use, and your included Dela AI actions are saved.";
     var turnOn = function (label) { return aioBtn("aio-key-on", label, "blue", function () { aioDo(this, "/ai/mode", { mode: "own_key" }, "Turned on. Dela AI now runs on this key."); }); };
     var turnOff = function () { return aioBtn("aio-key-off", "Turn off", "ghost", function () { aioDo(this, "/ai/mode", { mode: "lawfecta" }, "Turned off. The key stays saved."); }); };
+    // A member covered by the firm key, with no key of their own, can still add one: it is used before the firm's
+    var ownInstead = function () { return !st.own && ai.encryption_ready !== false && aioCan("key") ? aioBtn("aio-key-own", "Use my own key instead", "ghost", function () { aioGo("key", 1, "person"); }) : null; };
     if (!ai.byok_on) {
       keyBox.appendChild(h("p", { text: sentence }));
       keyBox.appendChild(h("p", { class: "muted", text: "Opens soon." }));
@@ -8165,7 +8191,7 @@
       keyBox.appendChild(h("p", { text: "Using your " + (st.byFirm ? "firm's " : "") + co + " key ending " + st.k.last4 + "." }));
       if (st.byFirm && st.firm.use_for === "chat") keyBox.appendChild(h("p", { class: "muted", text: "It is used for chat and documents only. Other AI tasks use the actions included in your plan." }));
       if (st.byFirm && st.firm.provider === "anthropic" && ai.voice_on) keyBox.appendChild(h("p", { class: "muted", text: "Talk (speaking in place of typing) still uses your included actions with a Claude key." }));
-      keyBox.appendChild(h("div", { class: "row aio-acts" }, turnOff()));
+      keyBox.appendChild(h("div", { class: "row aio-acts" }, turnOff(), st.byFirm ? ownInstead() : null));
       keyBox.appendChild(manage(!st.byFirm));
     } else if (st.own) {
       keyBox.appendChild(h("p", { text: "Your " + providerName(st.own.provider) + " key ending " + st.own.last4 + " is saved but not in use. Dela AI is using the actions included in your plan." }));
@@ -8174,7 +8200,7 @@
     } else if (st.firm && !st.on) {
       // A firm key covers this member, and they chose the included actions: it is theirs to turn on, never done for them
       keyBox.appendChild(h("p", { text: "Your firm has " + (st.firm.provider === "anthropic" ? "a Claude" : "an OpenAI") + " key ending " + st.firm.last4 + ". It is not in use for you: Dela AI is using the actions included in your plan." }));
-      keyBox.appendChild(h("div", { class: "row aio-acts" }, turnOn("Turn on")));
+      keyBox.appendChild(h("div", { class: "row aio-acts" }, turnOn("Turn on"), ownInstead()));
       keyBox.appendChild(manage(false));
     } else {
       keyBox.appendChild(h("p", { text: sentence }));
@@ -8203,7 +8229,7 @@
     var card = h("div", { class: "card aio-home", id: "key-have", role: "region", "aria-label": "Your own API key" }, h("div", { class: "aio-home-in" },
       h("div", { class: "grow" }, h("h2", { style: "margin-top:0", text: "Have an OpenAI or Claude API key?" }),
         h("p", { text: "Dela AI can run on it, so your included Dela AI actions are saved. An API key is separate from a ChatGPT or Claude subscription." }),
-        h("p", { class: "small muted", style: "margin-bottom:0", text: "No key? You don\u2019t need one. Dela AI already works with your plan." })),
+        h("p", { class: "small muted", style: "margin-bottom:0", text: "No key? You don't need one. Dela AI already works with your plan." })),
       h("div", { class: "row" },
         aioBtn("key-have-show", "Show me how", "blue", function () { aioGo("key", 1); }),
         aioBtn("key-have-later", "Not now", "ghost", function () { var b = this; b.disabled = true; keyAskAnswer("none").then(function () { draw(); }).catch(function (e) { b.disabled = false; D.toast(app, D.errorText(e.message)); }); }))));
@@ -29847,6 +29873,7 @@
     }
     applyTheme();
     if (tab === "aioptions" && !ST()) tab = "ai"; // step 143: the AI options tab exists only with settings_tabs on
+    if (tab !== "aioptions") aio.open = null; // a setup left open closes when the member goes to another page
     // Step 108: an old link to the freelancer Ask DELA page opens the Help Center, which says where DELA's help is now
     if ((tab === "ask" || tab === "delegate") && me.side === "freelancer" && !askPageOn() && NL()) { tab = "help"; hc.slug = null; hc.moved = true; }
     if (tab !== "help" || hc.slug) hc.moved = false; // the note stays while the Help Center's first page is open, and goes with it

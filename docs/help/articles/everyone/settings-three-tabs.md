@@ -24,11 +24,11 @@ Set Dela AI up once the way you like it, keep your account safe, and find each s
 ## How to use it
 1. Open **Settings** at the bottom of the menu. It opens on the **General** tab. The link is https://www.lawfecta.co/dela?tab=ai
 ![Settings with its three tabs, on General](shot:settings-three-tabs/1.png)
-2. On **General**, the cards run from top to bottom in this order: **Account and security**, **Appearance**, **Suggestions and alerts**, **Messages**, **Emails**, **What Dela AI knows about you**, **What Dela AI has learned about you**, and **Advanced: webhooks** at the bottom. A card shows only when its feature is on for you.
+2. On **General**, the cards run from top to bottom in this order: **Account and security**, **Appearance**, **Suggestions and alerts**, **Emails**, **What Dela AI knows about you**, **What Dela AI has learned about you**, **Messages**, and **Advanced: webhooks** at the bottom. A card shows only when its feature is on for you.
 3. **Account and security** shows the email you sign in with.
-4. To change your password: sign out, click "Forgot Password" on the login page, and follow the emailed link.
+4. To change your password: sign out, click "Forgot Password? Click to Reset Password" on the login page, and follow the emailed link.
 5. To change your email, contact the Lawfecta Team through **Help**.
-6. Choose light, dark or your device's look under **Appearance**.
+6. Under **Appearance**, choose **Match my device**, **Light** or **Dark**.
 7. Click the **Subscription** tab for your plan and usage. The link is https://www.lawfecta.co/dela?tab=subscription
 8. Click the **AI options** tab for everything about the AI. The link is https://www.lawfecta.co/dela?tab=aioptions
 
@@ -48,7 +48,8 @@ Dela AI looks and works the way you want, only you can get into your account, an
 - An older link to Settings still works. It opens the **General** tab.
 
 ## If something goes wrong
-- **You cannot sign in:** use "Forgot Password" on the login page.
+- **You cannot sign in:** use "Forgot Password? Click to Reset Password" on the login page.
+- **A red note at the top of General says your key stopped working:** click "Open AI options to fix it" in that note.
 - **You cannot find the AI key or the ChatGPT and Claude connection:** click the **AI options** tab.
 - **You do not see three tabs:** your Settings page still has the earlier layout. Follow [Your settings and account](help:settings-and-account) instead.
 

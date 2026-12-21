@@ -243,6 +243,33 @@ async function approve(ctx, uid, name) {
     await waitFor(p, "Nothing was changed.");
     ok((await inner(p, "#kw-msg")).endsWith("Nothing was changed.") && (await inner(p, "#kw-msg")).length > 30, "any other refusal: the app's own words, then \"Nothing was changed.\"");
     await unchanged("the company not answering");
+    // Any other reason a key fails: the company is named, and the word "provider" is never used
+    for (const [code, words] of [["model_not_found", "The key did not work. This key cannot use the AI model Dela AI asked for. Nothing was changed."], ["bad_request", "The key did not work. OpenAI could not handle this request. Nothing was changed."], ["something_new", "The key did not work. OpenAI refused it. Nothing was changed."]]) {
+      await answerOnce({ ok: false, reason: "key_test_failed", code });
+      await dela(p).locator("#kw-test").click();
+      await waitFor(p, "The key did not work.");
+      const m = (await inner(p, "#kw-msg")).replace(/\s+/g, " ");
+      ok(m === words && !/provider/i.test(m), "a key that fails for another reason (" + code + "): \"" + words + "\"");
+      await dela(p).locator("#kw-key").fill(KEY_GOOD);
+    }
+    // The request number: the same key sent again after a lost connection keeps it, another key gets a new one
+    const idOnce = (drop) => new Promise((res) => p.route("**/api/ai/key", (r) => { res(JSON.parse(r.request().postData()).request_id); if (drop) r.abort(); else r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: false, reason: "key_test_failed", code: "provider_down" }) }); }, { times: 1 }));
+    let idA = idOnce(true);
+    await dela(p).locator("#kw-test").click();
+    idA = await idA;
+    await waitFor(p, "Please try again.");
+    let idB = idOnce(true);
+    await dela(p).locator("#kw-test").click();
+    idB = await idB;
+    await waitFor(p, "Please try again.");
+    ok(/^[0-9a-f-]{36}$/.test(idA) && idA === idB, "the same key sent again after a lost connection keeps its request number");
+    await dela(p).locator("#kw-key").fill(KEY_BAD);
+    let idC = idOnce(false);
+    await dela(p).locator("#kw-test").click();
+    idC = await idC;
+    await waitFor(p, "We couldn't test your key right now.");
+    ok(/^[0-9a-f-]{36}$/.test(idC) && idC !== idA, "another key pasted in the box is sent with a new request number");
+    await unchanged("a lost connection");
 
     // A Claude key under OpenAI, and the button that switches
     await dela(p).locator("#kw-key").fill(KEY_CLAUDE);
@@ -295,6 +322,15 @@ async function approve(ctx, uid, name) {
     await mountKey(p, 3);
     await at(p, "kw", 3);
     ok((await inner(p, "#kw h1")) === "Paste your OpenAI key" && await dela(p).locator("#kw-key").inputValue() === "", "\"Replace key\" opens on screen 3, for the saved key's company, with an empty box");
+    ok(await dela(p).locator("#kw-use").inputValue() === "chat" && await dela(p).locator("#kw-more").evaluate((d) => d.open), "\"Replace key\" keeps \"Chat and documents only\" from the key being replaced, and shows it");
+    await mountKey(p, 1);
+    await dela(p).locator("#kw-openai").click();
+    await at(p, "kw", 2);
+    await dela(p).locator("#kw-have").click();
+    await at(p, "kw", 3);
+    ok(await dela(p).locator("#kw-use").inputValue() === "all", "a setup from its first screen starts on \"All AI tasks (recommended)\"");
+    await mountKey(p, 3);
+    await at(p, "kw", 3);
     await dela(p).locator("#kw-prev").click();
     await at(p, "kw", 2);
     ok((await inner(p, "#kw h1")) === "Get your key from OpenAI", "from \"Replace key\", \"Back\" goes to screen 2");
@@ -334,6 +370,10 @@ async function approve(ctx, uid, name) {
     ok((await dela(p).locator("#kw-who option").allTextContents()).join("|") === "Only me|Everyone in my firm" && await dela(p).locator("#kw-who").inputValue() === "person" && (await inner(p, "#kw-more")).includes("Who can use this key"), "a Business owner sees \"Who can use this key\" under \"More options\", with \"Only me\" chosen");
     await axe(p, "key setup, screen 3 for a Business owner with More options open", "#kw");
     await p.screenshot({ path: path.join(SHOTS, "ai-setup-key-3-owner.png"), fullPage: true });
+    // Another person in the owner's firm, who chose nothing: a firm key must not change that
+    await sql(`insert into org_members (org_id, person_id, member_role) select dela_side_org(${person(OWNER)}, 'attorney'), ${person(PAGE)}, 'member'
+        where not exists (select 1 from org_members where org_id = dela_side_org(${person(OWNER)}, 'attorney') and person_id = ${person(PAGE)}); select 1`);
+    ok((await aiState(OWNER, "attorney")).mode === "lawfecta" && (await aiState(PAGE, "attorney")).mode === "lawfecta", "before the firm key: the owner and the other firm member both run on the plan's actions");
     await mountKey(p, 3, "org");
     await at(p, "kw", 3);
     ok(await dela(p).locator("#kw-who").inputValue() === "org" && await dela(p).locator("#kw-more").evaluate((d) => d.open), "opened for the firm key, \"Everyone in my firm\" is already chosen and shown");
@@ -343,10 +383,25 @@ async function approve(ctx, uid, name) {
     await dela(p).locator("#kw-test").click();
     await at(p, "kw", "done");
     t = await inner(p, "#kw");
-    ok(t.includes("Everyone in your firm now runs on this key. A person's own key is used first. Your included Dela AI actions are saved.") && !t.includes("Dela AI now runs on your"), "a firm key: the result says everyone in the firm runs on it");
+    ok((await inner(p, "#kw-result")) === "Your firm key works and is saved. Dela AI now runs on it for you. Each person in your firm turns it on for themselves in Settings, AI options. A person's own key is used first." && !t.includes("Your included Dela AI actions are saved") && !t.includes("Everyone in your firm now runs") && t.includes("You can turn this off any time in Settings, AI options."), "a firm key: the result says it runs for the owner, and that each person turns it on for themselves");
     a = await aiState(OWNER, "attorney");
+    ok(a.mode === "own_key", "a firm key: Dela AI is turned on to run on it for the owner who pressed \"Test and turn on\"");
+    const other = await aiState(PAGE, "attorney");
+    ok(other.mode === "lawfecta" && other.firm_key && other.firm_key.last4 === KEY_FIRM.slice(-4) && other.firm_key.mine === false, "a firm key: the other firm member is covered by it and still runs on the plan's actions");
     ok(JSON.parse(sent.postData()).scope === "org" && a.firm_key && a.firm_key.last4 === KEY_FIRM.slice(-4) && a.own_key === null && (await sql(`select scope from ai_keys where added_by = ${person(OWNER)} and status <> 'removed'`))[0].scope === "org", "a firm key is saved for the firm, not as the owner's own key");
     await noKeyShown(p, "after a firm key");
+    // The firm key is replaced and "use my own key" cannot be turned on: the result says where to turn it on, and claims nothing
+    await sql(`update ai_prefs set mode = 'lawfecta' where person_id = ${person(OWNER)}; update ai_keys set use_for = 'chat' where scope = 'org' and added_by = ${person(OWNER)} and status <> 'removed'; select 1`);
+    await mountKey(p, 3, "org");
+    await at(p, "kw", 3);
+    ok(await dela(p).locator("#kw-use").inputValue() === "chat" && await dela(p).locator("#kw-who").inputValue() === "org", "\"Replace key\" for the firm key keeps \"Chat and documents only\" from the firm key");
+    await p.route("**/api/ai/mode", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: false, reason: "byok_off" }) }), { times: 1 });
+    await dela(p).locator("#kw-key").fill(KEY_FIRM);
+    await dela(p).locator("#kw-test").click();
+    await at(p, "kw", "done");
+    t = await inner(p, "#kw");
+    ok((await inner(p, "#kw-result")) === "Your firm key works and is saved. Turn it on in Settings, AI options." && !t.includes("now runs") && !t.includes("You can turn this off") && (await aiState(OWNER, "attorney")).mode === "lawfecta", "a firm key that could not be turned on: \"Your firm key works and is saved. Turn it on in Settings, AI options.\"");
+    await sql(`delete from org_members where person_id = ${person(PAGE)} and member_role = 'member' and org_id = dela_side_org(${person(OWNER)}, 'attorney'); select 1`);
     await s.ctx.close();
 
     // Only the companies the settings allow; and the switch off
@@ -408,6 +463,11 @@ async function approve(ctx, uid, name) {
     ok((await p.evaluate(() => navigator.clipboard.readText())) === addr && await dela(p).locator("#aw-copied").getAttribute("role") === "status", "\"Copy MCP address\" puts the address on the clipboard and says \"MCP address copied\"");
     await axe(p, "app setup, screen 2", "#aw");
     await p.screenshot({ path: path.join(SHOTS, "ai-setup-app-2.png"), fullPage: true });
+    // The browser refuses to copy: the page does not say it copied
+    await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("no")); document.execCommand = () => false; });
+    await dela(p).locator("#aw-copy").click();
+    await waitFor(p, "Select the address and copy it.");
+    ok((await inner(p, "#aw-copied")) === "Select the address and copy it.", "when the browser does not copy, the page says \"Select the address and copy it.\" in place of \"MCP address copied\"");
 
     await dela(p).locator("#aw-next").click();
     await at(p, "aw", 3);
@@ -577,8 +637,10 @@ async function approve(ctx, uid, name) {
     console.log("\nAll " + passed + " AI setup checks passed.");
   } finally {
     // Leave the switches and the setting as they were, for the suites that run after this one
-    for (const b of before) await sql(`update feature_switches set state = '${b.state}' where key = '${b.key}'; select 1`);
-    await sql(`update settings set value = '${providersBefore}'::jsonb where key = 'ai.byok_providers'; select 1`);
+    // Each one on its own, so one that fails does not stop the others or leave the browser open
+    for (const b of before) { try { await sql(`update feature_switches set state = '${b.state}' where key = '${b.key}'; select 1`); } catch (e) { console.error("could not put back the switch " + b.key + ": " + (e.message || e)); } }
+    try { await sql(`update settings set value = '${providersBefore}'::jsonb where key = 'ai.byok_providers'; select 1`); } catch (e) { console.error("could not put back ai.byok_providers: " + (e.message || e)); }
+    try { await sql(`delete from org_members where person_id = ${person(PAGE)} and member_role = 'member'; select 1`); } catch (e) { console.error("could not take the test member out of the firm: " + (e.message || e)); }
     await browser.close();
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

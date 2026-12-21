@@ -80,19 +80,19 @@ You can have both on at the same time. They do different jobs.
 
 When your own key is on, the first box says "Dela AI is running on your OpenAI account" (or your Claude account) and shows the included actions you are saving.
 
-If your firm owner set up a key for the firm, the first box says "Dela AI is running on your firm's OpenAI account. Your firm owner set this up." You have nothing to set up.
+If your firm owner set up a key for the firm and it is on for you, the first box has the heading "Dela AI is running on your firm's OpenAI account" and says "Your firm owner set this up." If the third box says your firm has a key that "is not in use for you", click **Turn on** in that box to use the firm's key. Dela AI never turns it on for you.
 
 Need more actions? The first box has the link "Need more actions? See plans."
 
 ## Rules and common mistakes
 - A ChatGPT or Claude subscription is different from an API key. The second box works with your ChatGPT or Claude app. The third box needs an API key from OpenAI or Anthropic.
-- Turning an extra off is safe. **Turn off** keeps your key saved until you click **Remove key**, and **Disconnect** stops a connected app at once.
+- Turning an extra off is safe. **Turn off** keeps your key saved until you click **Remove key**. The button that names your app, for example **Disconnect Claude**, stops that app at once.
 - Dela AI never moves from your own key to your included actions by itself. It changes only when you click a button.
 - The sensitive data rule applies here too (see [What never goes in Dela AI](help:sensitive-data)).
 
 ## If something goes wrong
-- **The first box is red and says "Dela AI needs your attention":** your own key stopped working. The box says what happened and has three buttons: one that opens your billing page with OpenAI or Anthropic, **Use my included actions**, and **Replace key**. AI requests wait until you choose one.
-- **An extra says it opens soon or is outside your plan:** it is not available for your account yet. Dela AI still works with your plan.
+- **The first box is red and says "Dela AI needs your attention":** your own key stopped working. The box says what happened and has the buttons **Use my included actions** and **Replace key**. When the cause is billing, it also has a button that opens the billing page (**Open OpenAI billing** or **Open Claude billing help**). AI requests will not run until you fix the key or click **Use my included actions**. The **General** tab shows a red note with the link "Open AI options to fix it" for as long as this lasts.
+- **An extra says "Opens soon.":** it is not available for your account yet. Dela AI still works with your plan.
 - **You do not see the AI options tab:** your Settings page still has the earlier layout. Follow [Your settings and account](help:settings-and-account) instead.
 
 ## Related
@@ -137,26 +137,26 @@ No key? You do not need one. Dela AI already works with your plan.
 3. Screen 1 of 3, **Which company is your API key with?** Click **OpenAI** (the company that makes ChatGPT) or **Anthropic** (the company that makes Claude). Landed here by mistake? The box "Don't have one and not sure you want one?" has the link "Go back".
 ![Screen 1: "Which company is your API key with?"](shot:own-api-key/1.png)
 4. Screen 2 of 3, "Get your key from OpenAI" (or "Get your key from Anthropic"). There are two things to do, each with one button that opens the company's page in a new tab:
-   - "Add a way to pay." The company bills you for what you use.
-   - "Create a key and copy it." The company shows the key only once.
+   - "Add a way to pay." The company bills you for what you use. The button is **Open OpenAI billing** (or **Open Claude billing help**).
+   - "Create a key and copy it." The company shows the key only once. The button is **Open OpenAI API keys** (or **Open Claude API keys**).
 5. When you have the key, click **I have my key**. If you already had a key, click it straight away.
 6. Screen 3 of 3, "Paste your OpenAI key" (or "Paste your Anthropic key"). Paste the key into the box "Your API key".
 ![Screen 3: the "Your API key" box and "Test and turn on"](shot:own-api-key/2.png)
 7. Click **Test and turn on**. Dela AI tests the key first. Nothing changes unless the test passes.
 8. The page says "Your key works". Click **Done**. The third box on **AI options** now shows **On** and the last 4 characters of your key.
 
-To turn it off and keep the key: click **Turn off** in the same box. The box then says the key is saved but not in use, and Dela AI uses the actions included in your plan. Click **Turn back on** to use the key again.
+To turn it off and keep the key: click **Turn off** in the same box. The box then shows "Off, key saved" and says the key is saved but not in use, and Dela AI uses the actions included in your plan. Click **Turn back on** to use the key again.
 
-To test, replace or remove the key: click **Manage key** in the same box. It shows how many AI tasks ran on your key this month, and the buttons **Test key**, **Replace key** and **Remove key**.
+To test, replace or remove the key: click **Manage key** in the same box. It shows how many AI tasks ran on your key this month, and the buttons **Test key**, **Replace key** and **Remove key**. **Remove key** asks you to confirm in a small pop-up first.
 ![The "Manage key" part of the box, opened](shot:own-api-key/3.png)
 
 ## The goal
 The first box on **AI options** says "Dela AI is running on your OpenAI account" (or your Claude account), and the third box shows **On** with the last 4 characters of your key.
 
 ## Use it to full capacity
-- **More options** on screen 3 holds two choices. Most members can leave them as they are.
+- **More options** on screen 3 holds "Use this key for" and, for the owner of a Business plan, "Who can use this key". Most members can leave them as they are.
 - **Use this key for:** "All AI tasks (recommended)" or "Chat and documents only". With "Chat and documents only", other AI tasks use the actions included in your plan.
-- **Who can use this key:** shown to the owner of a Business plan only. Choose "Only me" or "Everyone in my firm". A member covered by a firm key sees "Dela AI is running on your firm's OpenAI account. Your firm owner set this up." and has nothing to set up.
+- **Who can use this key:** shown to the owner of a Business plan only. Choose "Only me" or "Everyone in my firm". When the owner saves it, Dela AI runs on the firm key for the owner, and the page says "Your firm key works and is saved." Each other member of that firm sees in the third box that the firm has a key and that it "is not in use for you", and clicks **Turn on** to use it. A member who would rather use a key of their own clicks **Use my own key instead** in the same box. The first box then has the heading "Dela AI is running on your firm's OpenAI account" and says "Your firm owner set this up."
 - Home may show the card "Have an OpenAI or Claude API key?". **Show me how** opens the same setup at screen 1. **Not now** closes the card for good.
 - The cost of what you use is on your billing page with OpenAI or Anthropic. Dela AI shows the number of AI tasks that ran on your key under **Manage key**.
 
@@ -169,10 +169,11 @@ The first box on **AI options** says "Dela AI is running on your OpenAI account"
 - A key is a login, so it is sensitive data. It goes in this one box and nowhere else in Dela AI (see [What never goes in Dela AI](help:sensitive-data)).
 
 ## If something goes wrong
+- **"Paste your key first.":** the "Your API key" box is empty. Paste your key, then click **Test and turn on** again.
 - **"OpenAI did not accept this key."** (or Anthropic): check that you copied the whole key and that it is from the company you chose on screen 1, then try again. Nothing was changed.
-- **You chose OpenAI and pasted a Claude key, or the other way round:** click "Back" to screen 1 and choose the other company.
+- **"That looks like a Claude key."** (or "That looks like an OpenAI key."): you chose one company and pasted the other company's key. Click **Switch to Anthropic** (or **Switch to OpenAI**) under the message, then click **Test and turn on** again.
 - **The test says there is a billing problem:** open your billing page with the button shown, add a way to pay or credit, then click **Test and turn on** again.
-- **The first box on AI options turns red and says "Dela AI needs your attention":** your key stopped working, most often because the account is out of credit or has no billing set up. The box has three buttons. Open your billing page and fix it, or click **Use my included actions** to go on with the actions in your plan, or click **Replace key** to paste a new key.
+- **The first box on AI options turns red and says "Dela AI needs your attention":** your key stopped working, most often because the account is out of credit or has no billing set up. Open your billing page and fix it (the box has a button for that when the cause is billing), or click **Use my included actions** to go on with the actions in your plan, or click **Replace key** to paste a new key.
 - **A message in Ask Dela AI says your own key did not work:** open **Settings**, then **AI options**, and follow the red box.
 - **You want to stop for good:** click **Manage key**, then **Remove key**. Dela AI goes back to the actions included in your plan.
 
@@ -223,11 +224,11 @@ You set it up in the box **Use Dela AI inside ChatGPT or Claude (MCP)**, the sec
    - Type the name **Lawfecta Dela AI** and paste your MCP address.
    - The app sends you to Lawfecta. Click **Approve**, then come back to this page.
 ![Screen 3: the four steps for the app you chose](shot:dela-ai-mcp-connector/3.png)
-6. Click **I approved it**. Dela AI checks for the approval. If it is not there yet, the page says so and offers **Check again**.
+6. Click **I approved it**. Dela AI checks for the approval. If it is not there yet, the page says "Lawfecta has not received the approval yet." and the button becomes **Check again**.
 7. The page says "ChatGPT is connected" (or "Claude is connected"). Click **Done**. The second box on **AI options** now shows **On** and names the app.
 8. Try it. In ChatGPT or Claude, choose Lawfecta Dela AI and ask: "What can you see in my Dela AI workspace?"
 
-To disconnect: on the **AI options** tab, in the second box, click the **Disconnect** button for that app. It stops at once.
+To disconnect: on the **AI options** tab, in the second box, click the button that says "Disconnect" and the app's name (it reads "Disconnect ChatGPT" or "Disconnect Claude"), and confirm in the small pop-up. It stops at once.
 
 To add a second app: click **Connect another app** in the same box.
 
@@ -262,10 +263,10 @@ If you have an Attorney workspace and a Freelancer workspace, the connection use
 
 ## If something goes wrong
 - **You cannot find the menu on screen 3:** your ChatGPT or Claude plan may not allow custom MCP connectors, or your workspace admin may need to turn it on. The box "Can't find the menu in step 2?" on that screen links to the app's own guide.
-- **You clicked "I approved it" and the page says the approval is not there yet:** go back to ChatGPT or Claude, finish adding the connector and click **Approve** on Lawfecta's page, then click **Check again**.
+- **You clicked "I approved it" and the page says "Lawfecta has not received the approval yet.":** go back to ChatGPT or Claude, finish adding the connector and click **Approve** on Lawfecta's page, then click **Check again**.
 - **The approval page says the request ran out or was already answered:** start again from ChatGPT or Claude.
 - **The approval page says the connector is not open for your account or not in your plan:** it is not available to you yet. Dela AI on the website still works.
-- **You want to stop it:** open **Settings**, then **AI options**, and click **Disconnect** in the second box.
+- **You want to stop it:** open **Settings**, then **AI options**, and in the second box click the button that names the app, for example **Disconnect Claude**.
 
 ## Related
 - [AI options: what Dela AI runs on](help:ai-options)
@@ -299,11 +300,11 @@ Set Dela AI up once the way you like it, keep your account safe, and find each s
 ## How to use it
 1. Open **Settings** at the bottom of the menu. It opens on the **General** tab. The link is https://www.lawfecta.co/dela?tab=ai
 ![Settings with its three tabs, on General](shot:settings-three-tabs/1.png)
-2. On **General**, the cards run from top to bottom in this order: **Account and security**, **Appearance**, **Suggestions and alerts**, **Messages**, **Emails**, **What Dela AI knows about you**, **What Dela AI has learned about you**, and **Advanced: webhooks** at the bottom. A card shows only when its feature is on for you.
+2. On **General**, the cards run from top to bottom in this order: **Account and security**, **Appearance**, **Suggestions and alerts**, **Emails**, **What Dela AI knows about you**, **What Dela AI has learned about you**, **Messages**, and **Advanced: webhooks** at the bottom. A card shows only when its feature is on for you.
 3. **Account and security** shows the email you sign in with.
-4. To change your password: sign out, click "Forgot Password" on the login page, and follow the emailed link.
+4. To change your password: sign out, click "Forgot Password? Click to Reset Password" on the login page, and follow the emailed link.
 5. To change your email, contact the Lawfecta Team through **Help**.
-6. Choose light, dark or your device's look under **Appearance**.
+6. Under **Appearance**, choose **Match my device**, **Light** or **Dark**.
 7. Click the **Subscription** tab for your plan and usage. The link is https://www.lawfecta.co/dela?tab=subscription
 8. Click the **AI options** tab for everything about the AI. The link is https://www.lawfecta.co/dela?tab=aioptions
 
@@ -323,7 +324,8 @@ Dela AI looks and works the way you want, only you can get into your account, an
 - An older link to Settings still works. It opens the **General** tab.
 
 ## If something goes wrong
-- **You cannot sign in:** use "Forgot Password" on the login page.
+- **You cannot sign in:** use "Forgot Password? Click to Reset Password" on the login page.
+- **A red note at the top of General says your key stopped working:** click "Open AI options to fix it" in that note.
 - **You cannot find the AI key or the ChatGPT and Claude connection:** click the **AI options** tab.
 - **You do not see three tabs:** your Settings page still has the earlier layout. Follow [Your settings and account](help:settings-and-account) instead.
 
@@ -371,18 +373,18 @@ Once settings_tabs is on for everyone, remove these three. In Dela AI they are t
 None
 
 ## 7. Annotated screenshots
-TO FILL AT RELEASE: take these on Lawfecta (www.lawfecta.co) with tools/help_shots.mjs once the screens are released, save them under docs/images/help, and put each file's GitHub link in the second column. None exists yet.
+The eight pictures to add were taken on 2026-12-21 with tools/help_shots.mjs, the way every earlier help picture was taken: on the local test server, as a test member with made-up data, from the code of this version. They are saved under docs/images/help. TO FILL AT RELEASE: take them again with `node tools/help_shots.mjs ai-options own-api-key dela-ai-mcp-connector settings-three-tabs` if a screen changed after 2026-12-21.
 
 | Add, replace or remove | File and GitHub link | Article and step | What the annotation points at | Alt text |
 | --- | --- | --- | --- | --- |
-| Add | docs/images/help/ai-options/1.png | AI options: what Dela AI runs on, step 1 | Attorney workspace, Settings, the "AI options" tab, nothing set up. 1: the tab "AI options". 2: the box "Dela AI is ready to use". 3: the box "Use Dela AI inside ChatGPT or Claude (MCP)". 4: the box "Run Dela AI on your own OpenAI or Claude account" | The AI options tab with its three boxes |
-| Add | docs/images/help/own-api-key/1.png | Use your own API key (OpenAI or Claude), step 3 | Key setup, screen 1. 1: the heading "Which company is your API key with?". 2: the button "OpenAI". 3: the button "Anthropic". 4: the box "What is an API key?" | Screen 1: "Which company is your API key with?" |
-| Add | docs/images/help/own-api-key/2.png | Use your own API key (OpenAI or Claude), step 6 | Key setup, screen 3, OpenAI chosen, the box empty (never a real key). 1: the box "Your API key". 2: "More options". 3: the button "Test and turn on" | Screen 3: the "Your API key" box and "Test and turn on" |
-| Add | docs/images/help/own-api-key/3.png | Use your own API key (OpenAI or Claude), after step 8 | The AI options tab with a test key on and "Manage key" opened. 1: "On". 2: "Turn off". 3: "Manage key". 4: "Test key", "Replace key", "Remove key" | The "Manage key" part of the box, opened |
-| Add | docs/images/help/dela-ai-mcp-connector/1.png | Use Dela AI from ChatGPT or Claude (MCP connector), step 3 | App setup, screen 1. 1: the heading "Which app do you use?". 2: the button "ChatGPT". 3: the button "Claude". 4: the box "What is MCP?" | Screen 1: "Which app do you use?" |
-| Add | docs/images/help/dela-ai-mcp-connector/2.png | Use Dela AI from ChatGPT or Claude (MCP connector), step 4 | App setup, screen 2, the address blurred. 1: the heading "Copy your Dela AI MCP address". 2: the button "Copy MCP address". 3: "Next" | Screen 2: the MCP address and "Copy MCP address" |
-| Add | docs/images/help/dela-ai-mcp-connector/3.png | Use Dela AI from ChatGPT or Claude (MCP connector), step 5 | App setup, screen 3, ChatGPT chosen. 1: the heading "Add the Dela AI MCP connector in ChatGPT". 2: the four steps. 3: the box "Can't find the menu in step 2?". 4: the button "I approved it" | Screen 3: the four steps for the app you chose |
-| Add | docs/images/help/settings-three-tabs/1.png | Your settings: General, Subscription and AI options, step 1 | Settings on the "General" tab. 1: the tab "General". 2: the tab "Subscription". 3: the tab "AI options". 4: the card "Account and security" | Settings with its three tabs, on General |
+| Add | docs/images/help/ai-options/1.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/ai-options/1.png) | AI options: what Dela AI runs on, step 1 | Attorney workspace, Settings, the "AI options" tab, nothing set up. 1: the tab "AI options". 2: the box "Dela AI is ready to use". 3: the box "Use Dela AI inside ChatGPT or Claude (MCP)". 4: the box "Run Dela AI on your own OpenAI or Claude account" | The AI options tab with its three boxes |
+| Add | docs/images/help/own-api-key/1.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/own-api-key/1.png) | Use your own API key (OpenAI or Claude), step 3 | Key setup, screen 1. 1: the heading "Which company is your API key with?". 2: the button "OpenAI". 3: the button "Anthropic". 4: the box "What is an API key?" | Screen 1: "Which company is your API key with?" |
+| Add | docs/images/help/own-api-key/2.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/own-api-key/2.png) | Use your own API key (OpenAI or Claude), step 6 | Key setup, screen 3, OpenAI chosen, the box empty (never a real key). 1: the box "Your API key". 2: "More options". 3: the button "Test and turn on" | Screen 3: the "Your API key" box and "Test and turn on" |
+| Add | docs/images/help/own-api-key/3.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/own-api-key/3.png) | Use your own API key (OpenAI or Claude), after step 8 | The AI options tab with a test key on and "Manage key" opened. 1: "On". 2: "Turn off". 3: "Manage key". 4: "Test key". 5: "Replace key". 6: "Remove key" | The "Manage key" part of the box, opened |
+| Add | docs/images/help/dela-ai-mcp-connector/1.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/dela-ai-mcp-connector/1.png) | Use Dela AI from ChatGPT or Claude (MCP connector), step 3 | App setup, screen 1. 1: the heading "Which app do you use?". 2: the button "ChatGPT". 3: the button "Claude". 4: the box "What is MCP?" | Screen 1: "Which app do you use?" |
+| Add | docs/images/help/dela-ai-mcp-connector/2.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/dela-ai-mcp-connector/2.png) | Use Dela AI from ChatGPT or Claude (MCP connector), step 4 | App setup, screen 2, the address blurred. 1: the heading "Copy your Dela AI MCP address". 2: the button "Copy MCP address". 3: "Next" | Screen 2: the MCP address and "Copy MCP address" |
+| Add | docs/images/help/dela-ai-mcp-connector/3.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/dela-ai-mcp-connector/3.png) | Use Dela AI from ChatGPT or Claude (MCP connector), step 5 | App setup, screen 3, ChatGPT chosen. 1: the heading "Add the Dela AI MCP connector in ChatGPT". 2: the four steps. 3: the box "Can't find the menu in step 2?". 4: the button "I approved it" | Screen 3: the four steps for the app you chose |
+| Add | docs/images/help/settings-three-tabs/1.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/settings-three-tabs/1.png) | Your settings: General, Subscription and AI options, step 1 | Settings on the "General" tab. 1: the tab "General". 2: the tab "Subscription". 3: the tab "AI options". 4: the card "Account and security" | Settings with its three tabs, on General |
 | Remove, once settings_tabs is on for everyone | docs/images/help/own-ai-key/1.png | Use your own AI key (OpenAI or Claude), step 2 | Goes with the article in section 5 | The "Which AI model Dela AI uses" card in Settings |
 | Remove, once settings_tabs is on for everyone | docs/images/help/dela-in-chatgpt-claude/1.png | Use Dela AI from ChatGPT or Claude, step 1 | Goes with the article in section 5 | The connector card |
 | Remove, once settings_tabs is on for everyone | docs/images/help/settings-and-account/1.png | Your settings and account, step 1 | Goes with the article in section 5 | Settings |
@@ -396,17 +398,17 @@ How to add them in HelpCrunch: follow exports/helpcrunch/HOW-TO-IMPORT.md.
 - [ ] Every category and section name matches this project.
 - [ ] Every screenshot shows the released version.
 - [ ] TO FILL AT RELEASE: python3 tools/help_seed.py --check passes with wave 81 in SEEDS and the eight pictures listed in tools/help_shots.mjs.
-- [ ] TO FILL AT RELEASE: tools/helpcrunch_export.py lists the four new guides in its sections, and holds them (HELD_SWITCHES) while settings_tabs is not on for everyone.
+- [ ] TO FILL AT RELEASE: tools/helpcrunch_export.py holds the four new guides in add-later/ (HELD_SWITCHES) while settings_tabs is not on for everyone, and places them in its sections once it is (the note above SECTIONS in that file says where). On 2026-12-21 the tool stops before writing anything, because nine guides from earlier steps have no place in SECTIONS yet: place those first.
 
 ## 9. Names quoted from the screens, to check at release
-Taken from mock-up 2. TO FILL AT RELEASE: tick each against the released screens and correct the articles where a name changed.
+Checked on 2026-12-21 against the screens as built (app/dela-app.js, drawn on the local test server), and the articles in section 3 were corrected to match. TO FILL AT RELEASE: tick each against the released screens again only if a screen changed after that date.
 
-Settings and the AI options tab: "Settings", "General", "Subscription", "AI options", "Dela AI is ready to use", "You don't need to set anything up", "Need more actions? See plans.", "Two optional extras", "Good for", "You need", "Cost", "On", "Off", "Use Dela AI inside ChatGPT or Claude (MCP)", "Connect ChatGPT or Claude", "Disconnect", "Connect another app", "Run Dela AI on your own OpenAI or Claude account", "Set up my API key", "Turn off", "Turn back on", "Manage key", "Test key", "Replace key", "Remove key", "Dela AI is running on your OpenAI account", "Dela AI is running on your firm's OpenAI account. Your firm owner set this up.", "Dela AI needs your attention", "Use my included actions".
+Settings and the AI options tab: "Settings", "General", "Subscription", "AI options", "Dela AI is ready to use", "You don't need to set anything up", "Need more actions? See plans.", "Two optional extras", "Good for", "You need", "Cost", "On", "Off", "Use Dela AI inside ChatGPT or Claude (MCP)", "Connect ChatGPT or Claude", "Disconnect ChatGPT", "Disconnect Claude" (the button is "Disconnect" and the app's name), "Connect another app", "Run Dela AI on your own OpenAI or Claude account", "Set up my API key", "Turn off", "Turn back on", "Turn on" (a firm member, for the firm's key), "Off, key saved", "Needs attention", "Opens soon.", "Manage key", "Test key", "Replace key", "Remove key", "Dela AI is running on your OpenAI account", "Dela AI is running on your firm's OpenAI account" (heading) and "Your firm owner set this up.", "Dela AI needs your attention", "Use my included actions", "Open OpenAI billing", "Open Claude billing help". The page heading is "AI options", under the tab row "General", "Subscription", "AI options".
 
-Key setup: "Which company is your API key with?", "OpenAI", "Anthropic", "What is an API key?", "Don't have one and not sure you want one?", "Go back", "Get your key from OpenAI", "Get your key from Anthropic", "Add a way to pay.", "Create a key and copy it.", "I have my key", "Back", "Paste your OpenAI key", "Paste your Anthropic key", "Your API key", "More options", "Use this key for", "All AI tasks (recommended)", "Chat and documents only", "Who can use this key", "Only me", "Everyone in my firm", "Test and turn on", "Your key works", "Done", "OpenAI did not accept this key.", "Nothing was changed".
+Key setup: "Which company is your API key with?", "OpenAI", "Anthropic", "What is an API key?", "Don't have one and not sure you want one?", "Go back", "Get your key from OpenAI", "Get your key from Anthropic", "Add a way to pay.", "Create a key and copy it.", "Open OpenAI billing", "Open OpenAI API keys", "Open Claude billing help", "Open Claude API keys" (each ends with "(new tab)" on the screen), "I have my key", "Back", "Paste your OpenAI key", "Paste your Anthropic key", "Your API key", "More options", "Use this key for", "All AI tasks (recommended)", "Chat and documents only", "Who can use this key", "Only me", "Everyone in my firm", "Test and turn on", "Your key works", "Done", "Paste your key first.", "OpenAI did not accept this key.", "Nothing was changed", "That looks like a Claude key.", "That looks like an OpenAI key.", "Switch to Anthropic", "Switch to OpenAI".
 
-App setup: "Which app do you use?", "ChatGPT", "Claude", "What is MCP?", "Copy your Dela AI MCP address", "Copy MCP address", "MCP address copied", "Next", "Add the Dela AI MCP connector in ChatGPT", "Lawfecta Dela AI", "Approve", "Can't find the menu in step 2?", "I approved it", "Check again", "ChatGPT is connected", "Claude is connected", "What can you see in my Dela AI workspace?".
+App setup: "Which app do you use?", "ChatGPT", "Claude", "What is MCP?", "Copy your Dela AI MCP address", "Copy MCP address", "MCP address copied", "Next", "Add the Dela AI MCP connector in ChatGPT", "Lawfecta Dela AI", "Approve", "Can't find the menu in step 2?", "I approved it", "Lawfecta has not received the approval yet. Finish the steps in ChatGPT, click Approve on the Lawfecta page, then check again.", "Check again", "ChatGPT is connected", "Claude is connected", "What can you see in my Dela AI workspace?".
 
 Home: "Have an OpenAI or Claude API key?", "Show me how", "Not now".
 
-General tab cards: "Account and security", "Appearance", "Suggestions and alerts", "Messages", "Emails", "What Dela AI knows about you", "What Dela AI has learned about you", "Advanced: webhooks".
+General tab (page heading "Settings"), cards in this order: "Account and security", "Appearance" ("Match my device", "Light", "Dark"), "Suggestions and alerts", "Emails", "What Dela AI knows about you", "What Dela AI has learned about you", "Messages", "Advanced: webhooks". The note when a key needs attention: "Open AI options to fix it". On the login page: "Forgot Password? Click to Reset Password".

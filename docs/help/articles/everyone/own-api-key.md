@@ -34,26 +34,26 @@ No key? You do not need one. Dela AI already works with your plan.
 3. Screen 1 of 3, **Which company is your API key with?** Click **OpenAI** (the company that makes ChatGPT) or **Anthropic** (the company that makes Claude). Landed here by mistake? The box "Don't have one and not sure you want one?" has the link "Go back".
 ![Screen 1: "Which company is your API key with?"](shot:own-api-key/1.png)
 4. Screen 2 of 3, "Get your key from OpenAI" (or "Get your key from Anthropic"). There are two things to do, each with one button that opens the company's page in a new tab:
-   - "Add a way to pay." The company bills you for what you use.
-   - "Create a key and copy it." The company shows the key only once.
+   - "Add a way to pay." The company bills you for what you use. The button is **Open OpenAI billing** (or **Open Claude billing help**).
+   - "Create a key and copy it." The company shows the key only once. The button is **Open OpenAI API keys** (or **Open Claude API keys**).
 5. When you have the key, click **I have my key**. If you already had a key, click it straight away.
 6. Screen 3 of 3, "Paste your OpenAI key" (or "Paste your Anthropic key"). Paste the key into the box "Your API key".
 ![Screen 3: the "Your API key" box and "Test and turn on"](shot:own-api-key/2.png)
 7. Click **Test and turn on**. Dela AI tests the key first. Nothing changes unless the test passes.
 8. The page says "Your key works". Click **Done**. The third box on **AI options** now shows **On** and the last 4 characters of your key.
 
-To turn it off and keep the key: click **Turn off** in the same box. The box then says the key is saved but not in use, and Dela AI uses the actions included in your plan. Click **Turn back on** to use the key again.
+To turn it off and keep the key: click **Turn off** in the same box. The box then shows "Off, key saved" and says the key is saved but not in use, and Dela AI uses the actions included in your plan. Click **Turn back on** to use the key again.
 
-To test, replace or remove the key: click **Manage key** in the same box. It shows how many AI tasks ran on your key this month, and the buttons **Test key**, **Replace key** and **Remove key**.
+To test, replace or remove the key: click **Manage key** in the same box. It shows how many AI tasks ran on your key this month, and the buttons **Test key**, **Replace key** and **Remove key**. **Remove key** asks you to confirm in a small pop-up first.
 ![The "Manage key" part of the box, opened](shot:own-api-key/3.png)
 
 ## The goal
 The first box on **AI options** says "Dela AI is running on your OpenAI account" (or your Claude account), and the third box shows **On** with the last 4 characters of your key.
 
 ## Use it to full capacity
-- **More options** on screen 3 holds two choices. Most members can leave them as they are.
+- **More options** on screen 3 holds "Use this key for" and, for the owner of a Business plan, "Who can use this key". Most members can leave them as they are.
 - **Use this key for:** "All AI tasks (recommended)" or "Chat and documents only". With "Chat and documents only", other AI tasks use the actions included in your plan.
-- **Who can use this key:** shown to the owner of a Business plan only. Choose "Only me" or "Everyone in my firm". A member covered by a firm key sees "Dela AI is running on your firm's OpenAI account. Your firm owner set this up." and has nothing to set up.
+- **Who can use this key:** shown to the owner of a Business plan only. Choose "Only me" or "Everyone in my firm". When the owner saves it, Dela AI runs on the firm key for the owner, and the page says "Your firm key works and is saved." Each other member of that firm sees in the third box that the firm has a key and that it "is not in use for you", and clicks **Turn on** to use it. A member who would rather use a key of their own clicks **Use my own key instead** in the same box. The first box then has the heading "Dela AI is running on your firm's OpenAI account" and says "Your firm owner set this up."
 - Home may show the card "Have an OpenAI or Claude API key?". **Show me how** opens the same setup at screen 1. **Not now** closes the card for good.
 - The cost of what you use is on your billing page with OpenAI or Anthropic. Dela AI shows the number of AI tasks that ran on your key under **Manage key**.
 
@@ -66,10 +66,11 @@ The first box on **AI options** says "Dela AI is running on your OpenAI account"
 - A key is a login, so it is sensitive data. It goes in this one box and nowhere else in Dela AI (see [What never goes in Dela AI](help:sensitive-data)).
 
 ## If something goes wrong
+- **"Paste your key first.":** the "Your API key" box is empty. Paste your key, then click **Test and turn on** again.
 - **"OpenAI did not accept this key."** (or Anthropic): check that you copied the whole key and that it is from the company you chose on screen 1, then try again. Nothing was changed.
-- **You chose OpenAI and pasted a Claude key, or the other way round:** click "Back" to screen 1 and choose the other company.
+- **"That looks like a Claude key."** (or "That looks like an OpenAI key."): you chose one company and pasted the other company's key. Click **Switch to Anthropic** (or **Switch to OpenAI**) under the message, then click **Test and turn on** again.
 - **The test says there is a billing problem:** open your billing page with the button shown, add a way to pay or credit, then click **Test and turn on** again.
-- **The first box on AI options turns red and says "Dela AI needs your attention":** your key stopped working, most often because the account is out of credit or has no billing set up. The box has three buttons. Open your billing page and fix it, or click **Use my included actions** to go on with the actions in your plan, or click **Replace key** to paste a new key.
+- **The first box on AI options turns red and says "Dela AI needs your attention":** your key stopped working, most often because the account is out of credit or has no billing set up. Open your billing page and fix it (the box has a button for that when the cause is billing), or click **Use my included actions** to go on with the actions in your plan, or click **Replace key** to paste a new key.
 - **A message in Ask Dela AI says your own key did not work:** open **Settings**, then **AI options**, and follow the red box.
 - **You want to stop for good:** click **Manage key**, then **Remove key**. Dela AI goes back to the actions included in your plan.
 
