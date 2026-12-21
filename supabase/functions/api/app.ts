@@ -31,7 +31,7 @@ import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode }
 import { AiFail, chat, guessProvider, listModels, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type ChatResult, type Provider } from "./lib/ai/providers.ts";
 import { plainText } from "./lib/ai/text.ts";
 import { IMAGE_SECTIONS } from "./lib/documents/images.ts";
-import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, BUILD_TYPES_NOW, nowReply, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
+import { BACK_OFFICE, BUILD_C2D, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, BUILD_TYPES_NOW, nowReply, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type Build, type PlanDoc } from "./lib/ai/ask.ts";
 import { CHECK_PROMPT, SENSITIVE_CHECK_PROMPT, clientDetails, messageLooksSensitive, patternCheck, readCheckAnswer, readSensitiveAnswer, reminderKinds } from "./lib/ai/clientcheck.ts";
 import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
@@ -61,7 +61,8 @@ import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview a
 import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, DOC_GUIDE_SYSTEM, draftCard, draftProblem, FIXED_CHOICES, focusPrompt, focusTarget, GUIDE_WRITE_NOW, isVague, partAfter, partNow, patchLabel, pickedSection, readFocus, readGuide,
   stepIntent, undoPatch, wantsSkip, workSections, patchLabels, readAlso, repairPrompt, withAudience, WHOLE, type Focus, type Patch } from "./lib/documents/guide.ts";
 import { docAudience, finishLines, finishMessage, FINISH_PLAN_SYSTEM, forPage, hasLeftover, leftoversIn, planInput, planPoints, planUsable, readFinish, shown as leftoverShown, withSuggestions } from "./lib/documents/finish.ts";
-import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, TYPE_CHECK_SYSTEM2, withTypes, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
+import { audienceFromQuick, C2D_RULES, chatLines, chatMaterial, chatTranscript, QUICK_SYSTEM, quickPrompt, readQuickAnswers, readQuickPoints, skippedFromBuild, type QuickAnswer } from "./lib/documents/chatdraft.ts";
+import { convertSystem, DOC_CHAT_SYSTEM, DRAFT_MATERIAL_MAX, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, TYPE_CHECK_SYSTEM2, withTypes, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
 import { AUTOMATE_SYSTEM, defaultKpis, delegatedSop, FREQUENCIES, hoursSaved, promptFor, readKpis, readRecommendations, setupSteps, suggestBudget, timeInputs, type AllowedTool, type Frequency, type Recommendation } from "./lib/automate/model.ts";
@@ -1009,9 +1010,12 @@ async function aiSend(ctx: Ctx) {
     // Step 122d: tools the member took off the tools card stay off the playbook until they name one again
     // Step 134 release 2: SOP or Policy only, and Dela AI says which, for a member the switch sop_two_types reaches
     const two = talk ? await sopTwo(ctx, s.person_id) : false;
+    // Step 142: for a member the switch chat_to_draft reaches, three more points for the interview (who does the work,
+    // where a named link or template is kept, and no extra questions: the quick answers card covers the rest)
+    const c2d = talk ? await c2dOn(ctx, s.person_id) : false;
     const toolsGone = talk ? toolsRemoved(ctx.body.tools_removed, prevBuild?.tools_removed, content, prevBuild?.tools, ctx.body.tools_back) : [];
     const goneNote = toolsGone.length ? "\n\nThe member removed these tools from this playbook: " + toolsGone.join(", ") + ". Do not write them on the TOOLS field and do not use them in a step, unless the member names one again." : "";
-    const system = trainingNote + systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
+    const system = trainingNote + systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES + (c2d ? BUILD_C2D : "") : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
       // The form comes once more at the very end, so it is the last thing the model reads
       + (talk ? "\n\n" + BUILD_FORMAT + goneNote + (two ? BUILD_TYPES_NOW : "") : "");
     // The member asks for the playbook now, in a chat that is building one: Dela AI points at the button and asks
@@ -1087,6 +1091,41 @@ async function aiSend(ctx: Ctx) {
     await logUsage(ctx, { person_id: s.person_id, side: s.side, task, source: route.source, key_id: route.key_id, provider: k.provider, model, ok: false, error: code });
     return json(ctx, { ok: false, reason: "ai_failed", code, source: route.source, chat_id: prep.chat_id });
   }
+}
+
+// Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): the card "Quick answers before I write it". When the
+// member clicks "Generate ... now", Dela AI reads the chat's own record once and names the few points a capable
+// newcomer would still have to ask, each with choices or a suggested usual answer. Every point is optional, and the
+// draft never waits for this route. One Dela AI action, like one chat answer, given back when the answer cannot be
+// used. The number of points is the setting documents.chat.quick_answers_max; without it the card is off.
+async function aiQuickAnswers(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const chatId = uuid(ctx.body.chat_id), requestId = str(ctx.body.request_id, 80);
+  if (!chatId || !requestId) throw new HttpError(400, "bad_request");
+  if (!await c2dOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "feature_off" });
+  const max = Number(await setting(ctx, "documents.chat.quick_answers_max", ""));
+  if (!Number.isInteger(max) || max <= 0) return json(ctx, { ok: false, reason: "feature_off" });
+  // Only the member's own chat, on this side (the database answers nothing for anyone else's)
+  const rec = await rpc<Record<string, any> | null>(ctx, "dela_ai_chat_get", { p_person: s.person_id, p_side: s.side, p_chat: chatId }).catch(() => null);
+  if (!rec) return json(ctx, { ok: false, reason: "not_found" });
+  const c = c2dRead(rec);
+  if (!c.lines.some((l) => l.role === "user")) return json(ctx, { ok: true, points: [], source: "" });
+  const system = QUICK_SYSTEM, prompt = quickPrompt(c.build, chatTranscript(c.lines, DRAFT_MATERIAL_MAX).text, max);
+  const ai = await runAi(ctx, s, `quick:${chatId}:${requestId}`, system, [{ role: "user", content: prompt }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true, (t) => !!readQuickPoints(readJson(t), max));
+  if (!ai.ok) return json(ctx, ai);
+  return json(ctx, { ok: true, points: readQuickPoints(readJson(ai.text), max) ?? [], source: ai.source });
+}
+// What a chat's own record holds for a draft: the conversation and the last card ("build"), with passwords, logins and
+// client data taken out of every piece the same way the draft route takes them out of typed text
+// deno-lint-ignore no-explicit-any
+function c2dRead(rec: Record<string, any>, clean?: (t: string) => string) {
+  const scrub = clean ?? ((t: string) => scrubClientData(scrubCredentials(t).text).text);
+  const metas = ((rec?.messages ?? []) as Array<Record<string, any>>).map((m) => m?.meta).filter((m) => m && typeof m === "object");
+  const raw = metas.filter((m) => m.build && typeof m.build === "object" && m.build.title).pop()?.build ?? null;
+  const words = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => scrub(String(x ?? ""))).filter(Boolean);
+  const build = raw ? { ...raw, title: scrub(String(raw.title)), have: words(raw.have), na: words(raw.na), open: words(raw.open), tools: words(raw.tools), tools_removed: words(raw.tools_removed),
+    rules: (Array.isArray(raw.rules) ? raw.rules : []).filter((r: unknown) => r && typeof r === "object").map((r: Record<string, unknown>) => ({ ...r, status: String(r.status ?? ""), text: scrub(String(r.text ?? "")) })) } as Build : null;
+  return { build, lines: chatLines(rec?.messages).map((l) => ({ ...l, content: scrub(l.content) })) };
 }
 
 // Talking: the browser sends one short recording; it comes back as text for the member to read and edit before sending.
@@ -3558,6 +3597,8 @@ async function docPrepare(ctx: Ctx, firm: DocFirm, raw: unknown, before: DocBody
   // Fix (AI review 122): the firm's "Share with the freelancer" ticks stay through every save of an SOP (a Dela AI
   // edit, a restore, the connector), not only a save from the page. Only the page changes them (swimOnSave).
   if (body.type === "sop" && before?.type === "sop" && before.box_share && !body.box_share) body = { ...body, box_share: { ...before.box_share } };
+  // Step 142: who the document is written for stays through a save that does not carry it (the page, a restore)
+  if (before?.audience && !(raw && typeof raw === "object" && "audience" in raw)) body = { ...body, audience: before.audience };
   // Step 119h: the older fields (Trigger, Timing) and the lists (triggers, time rules) say the same after every save,
   // whichever of them the save changed
   const sync = syncOldFields(before, body, raw);
@@ -3687,7 +3728,7 @@ async function docDraft(ctx: Ctx) {
     lifecycle: str(ctx.body.lifecycle, 3) || starter?.lifecycle || "", kpi: starter?.kpi,
   };
   if (!answers.name) return json(ctx, { ok: false, reason: "name_needed" });
-  const skipped = ANSWER_LABELS.filter(([k]) => Array.isArray(answers[k]) ? !(answers[k] as string[]).length : !answers[k]).map(([, l]) => l);
+  let skipped = ANSWER_LABELS.filter(([k]) => Array.isArray(answers[k]) ? !(answers[k] as string[]).length : !answers[k]).map(([, l]) => l);
   // The scrub runs on everything the attorney typed or uploaded before the AI sees it
   const notices: string[] = [];
   const scrub = (t: string) => {
@@ -3702,10 +3743,24 @@ async function docDraft(ctx: Ctx) {
   // Step 109b (library_sources on): the area the member chose and the source files of that area, checked again now
   const src = await readSources(ctx, s, org);
   if (src.refused) return json(ctx, src.refused);
-  const material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? "\n" + src.text : "") + "\n" + str(ctx.body.text, 20000)).trim());
+  // Step 142 (chat_to_draft on, and the draft comes from one of the member's own chats): the conversation is read from
+  // the chat's own record, never from what the browser sent, so a long chat keeps its newest answers. What the chat
+  // settled (its last card and the member's quick answers) goes in front, and a question the chat covered or the
+  // member said does not apply is not "skipped".
+  const c2dChat = uuid(ctx.body.from_chat);
+  const c2dRec = c2dChat && await c2dOn(ctx, s.person_id) ? await rpc<Record<string, any> | null>(ctx, "dela_ai_chat_get", { p_person: s.person_id, p_side: s.side, p_chat: c2dChat }).catch(() => null) : null;
+  const c2d = !!c2dRec;
+  let quick: QuickAnswer[] = [], material: string;
+  if (c2dRec) {
+    const c = c2dRead(c2dRec, scrub);
+    const qmax = Number(await setting(ctx, "documents.chat.quick_answers_max", ""));
+    quick = readQuickAnswers(ctx.body.quick_answers, Number.isInteger(qmax) && qmax > 0 ? qmax : 0, scrub);
+    skipped = skippedFromBuild(ANSWER_LABELS, ANSWER_LABELS.filter(([, l]) => skipped.includes(l)).map(([k]) => k as string), c.build);
+    material = chatMaterial({ build: c.build, quick, lines: c.lines, files: scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? "\n" + src.text : "")).trim()), typed: scrub(str(ctx.body.text, 20000)), budget: DRAFT_MATERIAL_MAX });
+  } else material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? "\n" + src.text : "") + "\n" + str(ctx.body.text, 20000)).trim());
   // Step 96b-2: DELA's notes on the firm's tools, so the steps name the real menus, with the help page as each step's source
   const toolNotes = s.side === "attorney" ? notesForSystems(await toolNotesFor(ctx, s.person_id, org), firm.facts.systems) : [];
-  const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type, two), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes)) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
+  const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type, two, c2d ? C2D_RULES : ""), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes), c2d) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
   if (!ai.ok) return json(ctx, ai);
   const read = readDocAnswer(readJson(ai.text));
   if (!read.body) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
@@ -3719,6 +3774,10 @@ async function docDraft(ctx: Ctx) {
   if (answers.lifecycle) body.lifecycle = answers.lifecycle;
   body.high_risk = !!starter?.high_risk || looksHighRisk(body);
   body.skipped = skipped;
+  // Step 142: who the document is written for, from Dela AI's answer (a value that is not on the list is ""), or from
+  // the member's own quick answer when it is one of the list's values
+  if (c2d) body.audience = body.audience || audienceFromQuick(quick);
+  else delete body.audience;
   for (const r of firm.roles) body.role_kinds[r.name] = r.kind;
   // Fix what can be fixed in code before the attorney sees it: every judgment step flagged, an attorney A on each, one A per step
   for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people);
@@ -3729,7 +3788,7 @@ async function docDraft(ctx: Ctx) {
   if (aiFix.length) {
     const fx = await runAi(ctx, s, `docfix:${org}:${requestId}`, withTypes(FIX_SYSTEM, two), [{ role: "user", content: "The document:\n" + JSON.stringify(withoutMirrors(body)) + "\n\nThe checks it fails:\n" + aiFix.map((i) => "- " + i.label + ": " + i.detail).join("\n") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
     const fr = fx.ok ? readDocAnswer(readJson(fx.text)) : null;
-    if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; body = keepSources(body, fr.body); for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
+    if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; if (c2d) fr.body.audience = body.audience; body = keepSources(body, fr.body); for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
   }
   // Step 102: the typed name stays the title after the fix pass, and a help center's home page is never a menu path
   body.title = answers.name || body.title;
@@ -3777,7 +3836,7 @@ async function docDraft(ctx: Ctx) {
   const extra = src.on ? await afterCreate(ctx, s, String(r.id), !!r.duplicate, src, taskOf(body, stripMarks), requestId) : {};
   // Step 104: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
   return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true && !(two && livingType(read.suggested.type) === type) ? (two ? { ...read.suggested, type: livingType(read.suggested.type) } : read.suggested) : null, written_as: type, questions: read.questions,
-    notices: [...(removed.length ? ["Dela AI removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra });
+    notices: [...(removed.length ? ["Dela AI removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra, ...(c2d ? { c2d: true } : {}) });
 }
 
 async function docCurrent(ctx: Ctx, s: Session, id: string) {
@@ -4045,6 +4104,16 @@ async function sopTwo(ctx: Ctx, person: string | null): Promise<boolean> {
   const k = person ?? "";
   if (!(k in ctx.sop2)) ctx.sop2[k] = await rpc<boolean>(ctx, "dela_sop_two_on", { p_person: person }).catch(() => false) === true;
   return ctx.sop2[k];
+}
+// Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): who the chat-to-draft changes reach (the switch
+// chat_to_draft). Asked once for a person in a request.
+const C2D_SEEN = new WeakMap<Ctx, Record<string, boolean>>();
+async function c2dOn(ctx: Ctx, person: string | null): Promise<boolean> {
+  const seen = C2D_SEEN.get(ctx) ?? {};
+  C2D_SEEN.set(ctx, seen);
+  const k = person ?? "";
+  if (!(k in seen)) seen[k] = !!person && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "chat_to_draft", p_person: person }).catch(() => false) === true;
+  return seen[k];
 }
 // deno-lint-ignore no-explicit-any
 async function sopFlag(ctx: Ctx, m: any, person: string | null | undefined, side: string | null | undefined) {
@@ -12860,6 +12929,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /documents/role-categories": return await docRoleCategories(ctx);
       case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist; const two = await sopTwo(ctx, s.person_id); if (two) { delete types.workflow; delete types.playbook; } return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: two ? STARTERS.map((x) => ({ ...x, type: livingType(x.type) })) : STARTERS, kpi_examples: KPI_EXAMPLES }); }
       case "POST /documents/draft": return await docDraft(ctx);
+      case "POST /ai/chat/quick-answers": return await aiQuickAnswers(ctx);
       case "POST /documents/check": return await docCheck(ctx);
       case "POST /documents/fix": return await docFix(ctx);
       case "GET /documents/swimlane/info": return await docSwimlaneInfo(ctx);

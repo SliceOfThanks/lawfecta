@@ -2397,6 +2397,24 @@
           "status": "C",
           "source": "Stacey 2026-12-17 (step 134 brief, question 4: use your recommendations)",
           "note": "An SOP with more steps than this gets a suggestion in the Review tab to split it into SOPs in one Playbook. Advice only: it never blocks approval. With the setting missing the suggestion is not made."
+        },
+        {
+          "key": "documents.chat.quick_answers_max",
+          "label": "Quick answers Dela AI asks for before it writes a draft from a chat",
+          "value": 5,
+          "unit": "points",
+          "status": "R",
+          "source": "Claude 2026-12-21 (step 142 brief, Stacey's go)",
+          "note": "The points on the card \"Quick answers before I write it\" in Ask Dela AI. Each one is optional and \"Write it now\" is always there. With the setting missing the card is not shown and the draft is written at once."
+        },
+        {
+          "key": "documents.chat.finish_max_parts",
+          "label": "Points one \"Finish this with Dela AI\" pass covers, and parts of the document it may change",
+          "value": 12,
+          "unit": "parts",
+          "status": "R",
+          "source": "Claude 2026-12-21 (step 142 brief, Stacey's go)",
+          "note": "What is left after that many is counted and stays for the next pass. All answers are added as one version and undone together. With the setting missing the pass is not offered. The ordinary chat beside a document keeps its own limit (documents.chat.max_parts)."
         }
       ]
     },
@@ -2757,6 +2775,11 @@
       "key": "workflow_links",
       "label": "Library: a workflow's \"Start and end points\" lists what starts it (\"Starts when\", including another document being finished), \"Finished when\" and \"Next after this is done\", and the links show on both documents (step 126)",
       "gate": "Stacey checks it on the site with the Lawfecta Team, then opens it to everyone"
+    },
+    {
+      "key": "chat_to_draft",
+      "label": "From the chat to a finished draft: who the document is written for, quick answers before the draft and one finishing pass (step 142)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
     }
   ]
 }
