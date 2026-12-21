@@ -83,6 +83,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 81 adds no article: the Profile guide after the Website, Booking link and LinkedIn profile address boxes
          # left the freelancer's form (step 130f, Stacey 2026-12-21)
          "81": ROOT / "supabase" / "migrations" / "0705_help_profile_no_links.sql",
+         # Wave 83 adds no article: the swimlane chart article explains each button, grouped the way the screen is, under
+         # the picture of the buttons that Stacey supplied (step 126f, Stacey 2026-12-21)
+         "83": ROOT / "supabase" / "migrations" / "0710_help_swimlane_buttons.sql",
          # Wave 84: a draft made from a chat says what was written and what is left, the "Quick answers before I write
          # it" card and "Finish this with Dela AI" (step 142, switch chat_to_draft): one new guide, four revised
          "84": ROOT / "supabase" / "migrations" / "0722_help_chat_to_draft.sql"}
@@ -202,6 +205,17 @@ def check(arts):
             for g in re.findall(r'"([a-z0-9-]+)"', v):
                 if g not in slugs:
                     errors.append(f"shared/dela-core.js: D.HELP_GUIDE.{k} names {g}, which is not an article")
+    # Step 126f: a picture a person supplied (GIVEN in tools/help_shots.mjs) must be in docs/images/help, and the
+    # script must never take it again (Stacey 2026-12-21: only her own picture on the swimlane chart article)
+    given = re.search(r"export const GIVEN = \[(.*?)\];", shots_src, re.S)
+    if not given:
+        # AI review 132 (tests 4): a missing or renamed list must fail, never pass with no picture to protect
+        errors.append("tools/help_shots.mjs: the list GIVEN of supplied pictures is missing (export const GIVEN = [...];)")
+    for g in re.findall(r'"([a-z0-9-]+/[0-9]+)"', given.group(1) if given else ""):
+        if not (ROOT / "docs" / "images" / "help" / (g + ".png")).is_file():
+            errors.append(f"tools/help_shots.mjs: the supplied picture {g}.png is not in docs/images/help")
+        if re.search(r'id: "' + re.escape(g) + '"', shots_src):
+            errors.append(f"tools/help_shots.mjs: {g} is a supplied picture (GIVEN); SHOTS must not take it again")
     return errors
 
 
