@@ -35,16 +35,24 @@ async function open(browser, look) {
   page.on("dialog", (d) => d.accept().catch(() => null));
   await page.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ path: path.join(ROOT, u.pathname.split("@")[1].split("/").slice(1).join("/")), contentType: "application/javascript" }); });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
-  await page.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=ask`);
-  await page.locator(".dela-host").locator("#dw-msg").waitFor({ timeout: 20000 });
+  // The member reaches the chat from the menu, as on the site: "Ask Dela AI" in the left menu, or in the bottom menu of a phone
+  await page.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
+  await page.locator(".dela-host").locator(".nl-side").waitFor({ state: "attached", timeout: 20000 });
   await page.waitForTimeout(700);
+  await toChat(page);
   return { ctx, page };
 }
 const dela = (page) => page.locator(".dela-host");
+async function toChat(page) {
+  const phone = page.viewportSize().width < 900;
+  await dela(page).locator(phone ? ".nl-bar button" : ".nl-side .nl-item").filter({ hasText: "Ask Dela AI" }).first().click();
+  await dela(page).locator("#dw-msg").waitFor({ timeout: 20000 });
+  await page.waitForTimeout(500);
+}
 // The whole page loaded again, on another page of Dela AI
 async function loadAgain(page, tab) {
   await page.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=${tab}`);
-  await dela(page).locator(".nl-side").waitFor({ timeout: 20000 });
+  await dela(page).locator(".nl-side").waitFor({ state: "attached", timeout: 20000 });
   await page.waitForTimeout(1500);
 }
 const inShadow = (page, fn, arg) => page.evaluate(([f, a]) => (new Function("r", "a", "return (" + f + ")(r, a)"))(document.querySelector(".dela-host").shadowRoot, a), [fn.toString(), arg]);
@@ -70,7 +78,7 @@ const seen = (page) => inShadow(page, (r) => {
     side: !!side, sideText: side ? txt(side.querySelector(".g-top")) : "", sideSub: side ? txt(side.querySelector(".g-sub")) : "", sideSaid: side ? side.getAttribute("aria-label") : "", sideBox: box(side), sideAny: r.querySelectorAll(".nl-gen").length,
     aw: txt(one("#aw-gen")), awOff: !!(one("#aw-gen") || {}).disabled, go: txt(one("#dw-build-go")), goOff: !!(one("#dw-build-go") || {}).disabled,
     pops: pops.map((p) => ({ id: p.id, bad: p.classList.contains("bad"), head: txt(p.querySelector("b")), line: txt(p.querySelector(".small")), go: txt(p.querySelector(".gen-pop-go")), x: (p.querySelector(".gen-pop-x") || { getAttribute: () => "" }).getAttribute("aria-label"), box: box(p) })),
-    barBox: box(one(".nl-bar")), mini: !!one(".nl-side.mini"), doc: vis(one(".dp-page")), msg: vis(one("#dw-msg")) };
+    barBox: box(one(".nl-bar")), at: txt(one(".nl-side .nl-item[aria-current=page]")), mini: !!one(".nl-side.mini"), doc: vis(one(".dp-page")), msg: vis(one("#dw-msg")) };
 });
 const mark = (page) => inShadow(page, (r) => { const c = r.querySelector("[data-gen=card]"); if (c) c.__seenByTest = true; return !!c; });
 // The browser's question before the tab is closed: a page that wants it answers a "beforeunload" event by cancelling it
@@ -163,7 +171,7 @@ async function newChat(page) {
     ok(await until(async () => (await seen(p)).doc, 15000), "the member stayed on the chat: the document opens in the Library, as before");
     const took = Math.round((Date.now() - t0) / 1000);
     st = await seen(p);
-    ok(!st.pops.length && !st.card && !st.side, "with no pop-up, no card and no menu line left");
+    ok(!st.pops.length && !st.card && !st.side && st.at === "Library", "by itself, on the Library page, with no pop-up, no card and no menu line left");
     ok(!(await asksBeforeLeaving(p)), "once the writing ended the browser asks nothing when the tab is closed");
     const secs = await kept(p, "secs");
     ok(Array.isArray(secs) && secs.length === 2 && secs[0] === 8 && Math.abs(secs[1] - took) <= 3, "this browser remembers how long it took (" + took + " seconds): " + JSON.stringify(secs));
@@ -186,7 +194,7 @@ async function newChat(page) {
     ok(await until(async () => { const x = await seen(p); return !x.msg && x.side; }, 8000), "on \"Projects\" the menu line still shows \"Writing your SOP\"");
     ok(await asksBeforeLeaving(p), "and the browser still asks before the tab is closed");
     await dela(p).locator(".nl-gen").click();
-    ok(await until(async () => { const x = await seen(p); return x.msg && x.card && x.cardId === "dw-gen-card"; }, 8000), "a click on the menu line opens the chat, with the card");
+    ok(await until(async () => { const x = await seen(p); return x.msg && x.card && x.cardId === "dw-gen-card" && x.at === "Ask Dela AI"; }, 8000), "a click on the menu line opens the attorney's chat page (\"Ask Dela AI\" is the marked item of the menu), with the card");
     await menu(p, "Projects").click();
     await until(async () => !(await seen(p)).msg, 8000);
     ok(await until(async () => (await seen(p)).pops.length === 1, 15000), "when the SOP is ready a pop-up appears");
@@ -304,7 +312,7 @@ async function newChat(page) {
     await p.screenshot({ path: path.join(SHOTS, "gen-wait-pop-failed.png") });
     await dela(p).locator("#gen-pop").screenshot({ path: path.join(SHOTS, "gen-wait-pop-failed-only.png") });
     await dela(p).locator(".gen-pop-go").click();
-    ok(await until(async () => { const x = await seen(p); return x.msg && !x.pops.length && x.aw === "Generate SOP now" && !x.awOff; }, 10000), "\"Open the chat\" opens the chat, where the button can be clicked again, and removes the pop-up");
+    ok(await until(async () => { const x = await seen(p); return x.msg && x.at === "Ask Dela AI" && !x.pops.length && x.aw === "Generate SOP now" && !x.awOff; }, 10000), "\"Open the chat\" opens the attorney's chat page, where the button can be clicked again, and removes the pop-up");
     await s.ctx.close(); s = null;
 
     // ---------- 5. A reload in the middle: the next click asks for the same document ----------
@@ -322,8 +330,9 @@ async function newChat(page) {
     let asked = 0;
     p.on("dialog", (d) => { if (d.type() === "beforeunload") asked++; });
     await p.reload();
-    await dela(p).locator("#dw-msg").waitFor({ timeout: 20000 });
+    await dela(p).locator(".nl-side").waitFor({ state: "attached", timeout: 20000 });
     await p.waitForTimeout(700);
+    await toChat(p);
     ok(asked === 1, "the reload raised the browser's leave question once");
     st = await seen(p);
     ok(!st.card && !st.side && !(await asksBeforeLeaving(p)), "after the reload the page shows no wait");
@@ -354,7 +363,7 @@ async function newChat(page) {
     ok(st.cardBox.x >= 0 && st.cardBox.right <= 390 && st.cardBox.w > 200, "and fits the screen: " + Math.round(st.cardBox.x) + " to " + Math.round(st.cardBox.right) + " of 390");
     await dela(p).locator("#dw-gen-card").scrollIntoViewIfNeeded();
     await p.screenshot({ path: path.join(SHOTS, "gen-wait-card-phone.png") });
-    await dela(p).locator(".nl-bar .nl-tab, .nl-bar button").filter({ hasText: "Projects" }).first().click();
+    await dela(p).locator(".nl-bar button").filter({ hasText: "Projects" }).first().click();
     ok(await until(async () => (await seen(p)).pops.length === 1, 20000), "the member opens \"Projects\" from the bottom menu: the pop-up appears when the SOP is ready");
     st = await seen(p); pop = st.pops[0];
     ok(st.barBox && pop.box.bottom <= st.barBox.y, "it sits above the bottom menu, not on it: the pop-up ends at " + Math.round(pop.box.bottom) + ", the menu starts at " + Math.round(st.barBox.y));
@@ -362,7 +371,7 @@ async function newChat(page) {
     await p.waitForTimeout(300);
     await axe(p, "a phone page with the \"ready\" pop-up", ".dela");
     await p.screenshot({ path: path.join(SHOTS, "gen-wait-pop-phone.png") });
-    await dela(p).locator(".nl-bar .nl-tab, .nl-bar button").filter({ hasText: "Home" }).first().click({ timeout: 5000 });
+    await dela(p).locator(".nl-bar button").filter({ hasText: "Home" }).first().click({ timeout: 5000 });
     await p.waitForTimeout(800);
     ok((await seen(p)).pops.length === 1, "the bottom menu can still be tapped with the pop-up showing");
     await dela(p).locator(".gen-pop-x").tap();
