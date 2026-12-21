@@ -2,6 +2,13 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-21): step 130e built, the freelancer Profile page in line with Stacey's mock-up (waits for GitHub Tests, the AI review and her go)
+- Built on claude/optimistic-allen-m1ect6 on top of the live code e3d18b64. What it holds: STATUS.md, step 130e. Brief: docs/briefs/step-130e-profile-mockup-match.md.
+- Needs testing: Stacey's check, docs/tests/step-130e-profile-mockup-chatgpt-prompt.md (owner login). Pilot checks 130e-1 to 130e-3.
+- Waiting on Stacey: her go to release it to the Lawfecta Team and the test accounts; later her word to set profile_header, profile_menu and skills_layout to Everyone.
+- Before profile_menu goes to Everyone (adds to the list under step 130c below): the older guides that name "Fill from my Lawfecta listing", "Save and update my directory listing", the menu items "Categories & skills", "Services", "Contact details", "Work hours & agreement" and "Profile documents" (your-live-profile, choose-your-categories, profile-and-public-page, and the guides listed under 130c) need the new names for members who have the menu; the change log entry and the hand-off document for steps 130c to 130e are written that day; the two open items from the Header chat stay open (the older Home's "Open your profile" link, and the Help Center note for plans that cannot write articles).
+- Next: the public profile page a visitor sees, if Stacey wants it closer to a mock-up too.
+
 ## Newest (2026-12-18): step 134 release 2 built, waiting for release
 - Release 1 (the SOP page) and the swimlane chart are open to everyone (release record 50, live code 9d995be).
 - Release 2 (switch sop_two_types) is built and tested locally. Next: GitHub Tests, AI review, release to the Lawfecta Team, check file docs/tests/step-134-release-2-chatgpt-prompt.md.

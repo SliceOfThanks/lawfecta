@@ -129,6 +129,8 @@ async function focusAfter(page, loc) {
 async function showAll(page) {
   const st = await sr(page, `const l = r.querySelector("#pf-checklist"), a = r.querySelector("#pfb-all"); return { hidden: l ? l.hidden : null, all: a ? a.getAttribute("aria-expanded") : null };`);
   if (st.hidden) await $(page, "#pfb-toggle").click();
+  // Step 130e: "Show all requirements" sits inside "How matching works"
+  await sr(page, `const d = r.querySelector("#pfb-how"); if (d) d.open = true; return true;`);
   if (st.all === "false") await $(page, "#pfb-all").click();
 }
 const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain > .pf-panel")].filter((p) => p.style.display !== "none").map((p) => p.id).join(",");`);
@@ -222,7 +224,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     // Home's card is part of the newer Home (switch new_layout), without the guided start or the one-next-thing card
     const homeSw = await sql(`select key, state from feature_switches where key in ('guided_onboarding', 'onboarding_nudges')`);
     await sql(`update feature_switches set state = 'everyone' where key = 'new_layout'; update feature_switches set state = 'off' where key in ('guided_onboarding', 'onboarding_nudges'); select 1`);
-    const HOME_ROWS = [[/Summary/, "basics", (x) => x.pf === "summary" && x.inBasics, "Summary"], [/At least one service/, "svc", (x) => x.pf === "services" && x.inSvc, "At least one service"],
+    const HOME_ROWS = [[/Summary/, "basics", (x) => x.pf === "summary" && x.inBasics, "Summary"], [/At least one service/, "services", (x) => x.pf === "services" && x.inSvc, "At least one service"],
       [/Tech tools you use/, "services", (x) => x.pf === "software" && x.inTools, "Tech tools you use"], ["Continue setup", "basics", (x) => x.pf === "summary" && x.inBasics, "Continue setup (the first missing item, Summary)"]];
     // The switches go back in a finally, so a failed check here does not change the page for the tests that run after this one
     try {
@@ -273,8 +275,8 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         await hcardEl.getByRole("button", { name: /At least one service/ }).first().click();
         await $(p, "#pf-menu").waitFor({ timeout: 10000 });
         c = await cursorAt(p, (x) => x.pf === "services" && x.inSvc);
-        ok(c.got && await current(p) === "svc" && (await panelShown(p)) === "pf-panel-services" && await $(p, ".pf-tabs").count() === 0,
-          "with profile_tabs off, Home's \"At least one service\" opens \"Services\" in the menu, with the cursor in the services: " + JSON.stringify([await current(p), c.x]));
+        ok(c.got && await current(p) === "services" && await shown(p, "#pf-panel-services") && await shown(p, "#pf-sec-services") && await $(p, ".pf-tabs").count() === 0,
+          "with profile_tabs off, Home's \"At least one service\" opens \"Services & skills\" in the menu, with the cursor in the services: " + JSON.stringify([await current(p), c.x]));
         await s.ctx.close();
       } finally { await backTabs(); }
 
@@ -321,14 +323,14 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
       ok(c.got && await current(p) === "basics" && (await panelShown(p)) === "pf-panel-public", "the card's \"" + allWord + "\" opens Basics, the current item of the menu: " + JSON.stringify([await current(p), c.x]));
       await s.ctx.close();
 
-      // Nell misses only the tech tools: "Add it now" opens Categories & skills at the tech tools
+      // Nell misses only the tech tools: "Add it now" opens Services & skills at the tech tools
       s = await open(browser, FL2, { tab: "home" });
       p = s.page;
       await $(p, "#home-next-go").waitFor({ timeout: 15000 });
       await $(p, "#home-next-go").click();
       await $(p, "#pf-menu").waitFor({ timeout: 10000 });
       c = await cursorAt(p, (x) => x.pf === "software" && x.inTools);
-      ok(c.got && await current(p) === "services", "the next-step card's \"Add it now\" for the tech tools opens Categories & skills at the tech tools, on the screen: " + JSON.stringify([await current(p), c.x]));
+      ok(c.got && await current(p) === "services", "the next-step card's \"Add it now\" for the tech tools opens Services & skills at the tech tools, on the screen: " + JSON.stringify([await current(p), c.x]));
       let nm = Object.fromEntries((await readMenu(p)).items.map((i) => [i.id, i.mark]));
       ok(!nm.basics && nm.services === "need", "(with only the tech tools missing, Basics has no mark and Categories & skills has one: " + JSON.stringify(nm) + ")");
       await s.ctx.close();
@@ -354,14 +356,14 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
           const rows = l ? [...l.querySelectorAll("li.pfb-row")] : [], keys = rows.map((x) => x.getAttribute("data-key"));
           return { ms: ms && ms.getAttribute("data-ms"), msTitle: ms && (ms.querySelector(".pfb-ms-h") || {}).textContent, open: !!row && !row.classList.contains("pfb-done"), seen: !!row && row.getClientRects().length > 0,
             label: row && (row.querySelector("b") || {}).textContent, rows: rows.length, once: new Set(keys).size === keys.length, inMs: rows.filter((x) => !!x.closest("li.pfb-ms")).length,
-            done: rows.filter((x) => x.classList.contains("pfb-done")).length, count: (r.querySelector("#pfb-count") || {}).textContent };`);
+            done: rows.filter((x) => x.classList.contains("pfb-done")).length, mss: l ? l.querySelectorAll("li.pfb-ms").length : 0, mssDone: l ? l.querySelectorAll("li.pfb-ms.pfb-done").length : 0, count: (r.querySelector("#pfb-count") || {}).textContent };`);
         console.log("the checklist row of the unknown item reads: " + JSON.stringify(unk.label));
         // Fixed (AI review 112 follow-up): the row showed the raw name "court_admissions"; it reads in words, as the server
         // (labelState) and Home name it
         ok(unk.label === "court admissions", "an unknown required item is named in words, \"court admissions\", not \"" + NEW_KEY + "\": " + JSON.stringify(unk.label));
         ok(unk.ms === "info" && unk.msTitle === "Profile information" && unk.open && unk.seen, "an unknown required item is listed under \"Profile information\", not done: " + JSON.stringify(unk));
-        ok(unk.rows === reqLen + 2 && unk.once && unk.inMs === unk.rows && unk.count === unk.done + " of " + unk.rows + " complete",
-          "every step is listed once, each in a milestone, and the count counts the new item too (" + reqLen + " required items, the check and availability): " + JSON.stringify([unk.rows, unk.count]));
+        ok(unk.rows === reqLen + 2 && unk.once && unk.inMs === unk.rows && unk.mss === 5 && unk.count === unk.mssDone + " of 5 complete",
+          "every step is listed once, each in a milestone (" + reqLen + " required items, the check and availability), and the count is the five milestones: " + JSON.stringify([unk.rows, unk.count]));
         const bas = (await readMenu(p)).items.find((i) => i.id === "basics");
         ok(bas.mark === "need" && bas.dot && bas.sr.trim() === "(needs attention)", "the Basics item of the menu gets the orange dot for it: " + JSON.stringify(bas));
         await s.ctx.close();
@@ -387,7 +389,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         // it goes on the photo button itself
         c = await cursorAt(p, (x) => x.inBasics && x.id === "photo-upload");
         ok(photoWord === nx.button && c.got && await current(p) === "basics" && (await panelShown(p)) === "pf-panel-public" && await shown(p, "#photo-upload"),
-          "the next-step card's \"" + photoWord + "\" opens Basics in the menu, with the cursor on \"Upload a photo\" on the screen: " + JSON.stringify([await current(p), c.x]));
+          "the next-step card's \"" + photoWord + "\" opens Basics in the menu, with the photo box open and the cursor on \"Upload a photo\" on the screen: " + JSON.stringify([await current(p), c.x]));
         await s.ctx.close();
         // The same with the menu off (the page every member has today): the cursor goes on the photo button
         const backMenu = await setSwitches({ profile_menu: "off" });
@@ -453,35 +455,44 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     ok(lay.tablist === 0 && lay.tabs === 0 && lay.navs === 1 && lay.rail === 0 && lay.dircard === 0 && lay.oldGrid === 0, "no tab row, no second menu and no right column: " + JSON.stringify(lay));
     ok(!lay.availTop && await $(p, "#pf-panel-avail #sec-availability").count() === 1, "\"Your availability\" is not above the page any more: it is the Work availability part");
     ok(m.tag === "NAV" && m.label === "Profile sections" && m.head.trim() === "Profile sections", "the menu is a nav named \"Profile sections\": " + JSON.stringify([m.tag, m.label, m.head]));
-    ok(m.groups.join(" | ") === "Your profile | Getting matched | Meetings | More on your listing", "the menu's groups: " + m.groups.join(" | "));
-    const wantItems = "basics=Basics, services=Categories & skills, svc=Services, experience=Experience & education, contact=Contact details, docs=Profile documents, avail=Work availability, work=Work hours & agreement, verify=LinkedIn check, meet=Meeting hours, articles=Articles, promotions=Promotions, reviews=Reviews";
+    ok(m.groups.join(" | ") === "More", "the menu is one flat list, with \"More\" above the last parts: " + m.groups.join(" | "));
+    const wantItems = "basics=Basics, services=Services & skills, experience=Experience, avail=Work availability, meet=Meeting hours, verify=LinkedIn check, docs=Documents, articles=Articles, promotions=Promotions, reviews=Reviews";
     ok(m.items.map((i) => i.id + "=" + i.name).join(", ") === wantItems, "the menu's items, in order: " + m.items.map((i) => i.id + "=" + i.name).join(", "));
-    ok(m.items.filter((i) => i.group === "Your profile").length === 6 && m.items.filter((i) => i.group === "Getting matched").map((i) => i.id).join(",") === "avail,work,verify" && m.items.find((i) => i.id === "meet").group === "Meetings", "each item sits under its group");
+    ok(m.items.filter((i) => i.group === "").length === 7 && m.items.filter((i) => i.group === "More").map((i) => i.id).join(",") === "articles,promotions,reviews", "the seven parts of the mock-up come first, then Articles, Promotions and Reviews under \"More\"");
     ok(await current(p) === "basics" && await shown(p, "#pf-sec-basics") && (await panelShown(p)) === "pf-panel-public", "Basics opens first, and the menu marks it as current (aria-current)");
     // Marks: the parts with a required item empty, availability not confirmed, the LinkedIn check not started
     const marks = Object.fromEntries(m.items.map((i) => [i.id, i.mark]));
-    ok(marks.basics === "need" && marks.services === "need" && marks.svc === "need" && marks.avail === "need" && marks.verify === "need", "the parts that need attention are marked: " + JSON.stringify(marks));
-    ok(!marks.experience && !marks.contact && !marks.docs && !marks.work && !marks.meet && !marks.articles && !marks.promotions && !marks.reviews, "parts with nothing required left have no mark: " + JSON.stringify(marks));
+    ok(marks.basics === "need" && marks.services === "need" && marks.avail === "need" && marks.verify === "need", "the parts that need attention are marked: " + JSON.stringify(marks));
+    ok(!marks.experience && !marks.docs && !("svc" in marks) && !("work" in marks) && !("contact" in marks) && !marks.meet && !marks.articles && !marks.promotions && !marks.reviews, "parts with nothing required left have no mark: " + JSON.stringify(marks));
     ok(m.items.filter((i) => i.mark === "need").every((i) => i.sr.trim() === "(needs attention)") && m.items.filter((i) => !i.mark).every((i) => i.sr === ""), "a screen reader hears \"(needs attention)\" on each marked item, nothing on the others");
-    ok(m.items.find((i) => i.id === "basics").dot && !m.items.find((i) => i.id === "avail").dot, "a missing item has the orange dot; Work availability has the clock instead");
+    ok(m.items.find((i) => i.id === "basics").dot && m.items.find((i) => i.id === "avail").dot, "a part that needs attention has the orange dot, Work availability too");
 
     // ---------- Basics: the picture with the name, the names side by side, Headline, Summary and the notice ----------
     const bas = await sr(p, `const b = r.querySelector("#pf-sec-basics"), q = (x) => b.querySelector(x);
       const sum = q("[data-pf=summary]"), note = q("#pf-pub-note"), head = q("[data-pf=headline]");
-      return { fillInHead: !!b.querySelector(".pf-sec-h #pf-fill"), fillText: q("#pf-fill") && q("#pf-fill").textContent.trim(), fillNote: (q(".pf-fill-note") || {}).textContent || "",
+      return { fillInHead: !!b.querySelector(".pf-sec-h #pf-fill"), fillText: q("#pf-fill") && q("#pf-fill").textContent.trim(), fillNote: (q("#pf-fill-note") || {}).textContent || "", fillDesc: q("#pf-fill") && q("#pf-fill").getAttribute("aria-describedby"), names: q("#pf-names") && { open: q("#pf-names").open, sum: q("#pf-names > summary").textContent.trim(), inWho: !!q("#pf-who-t #pf-names") },
+        photoBox: q("#pf-photo-box") && { open: q("#pf-photo-box").open, sum: q("#pf-photo-box > summary").textContent.trim(), pics: q("#pf-photo-box").querySelectorAll("#prof-avatars button, #prof-avatars [role=button], #prof-avatars img").length },
+        desc: ["headline", "summary"].map((k) => { const x = q("[data-pf=" + k + "]"); return x ? x.getAttribute("aria-describedby") || "" : ""; }),
+        noteAfterSum: !!(note && sum && (sum.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING)), subs: ["work", "contact"].map((k) => { const d = q("#pf-sec-" + k); return d ? d.tagName + ":" + d.querySelector("summary").textContent.replace("⌄", "").trim() + ":" + d.open : ""; }),
+        save: (r.querySelector("#sec-profile .pf-save button.blue") || {}).textContent || "", next: r.querySelectorAll("#pf-next").length,
         who: q("#pf-who-n") && q("#pf-who-n").textContent.trim(), role: (q(".pf-who-t span") || {}).textContent || "", photoBtn: q("#photo-upload") && q("#photo-upload").textContent.trim(),
         twoCol: !!q(".pf-2col [data-pf=first_name]") && !!q(".pf-2col [data-pf=last_name]"), aboutYou: [...b.querySelectorAll("h3")].some((x) => x.textContent === "About you"),
         sum: !!sum, head: !!head, sumAfterHead: !!(head && sum && (head.compareDocumentPosition(sum) & Node.DOCUMENT_POSITION_FOLLOWING)),
         noteBeforeHead: !!(note && head && (note.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING)), noteAfterNames: !!(note && q(".pf-2col") && (q(".pf-2col").compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING)), noteText: note && note.textContent,
         notes: r.querySelectorAll("#sec-profile .notice[role=note]").length, summarySec: !!r.querySelector("#pf-sec-summary") };`);
-    ok(bas.fillInHead && bas.fillText === "Fill from my Lawfecta listing" && /fills only empty boxes/.test(bas.fillNote), "\"Fill from my Lawfecta listing\" sits at the right of the Basics heading, with its note: " + JSON.stringify([bas.fillInHead, bas.fillNote]));
+    ok(bas.fillInHead && bas.fillText === "Fill from listing" && /fills only empty boxes/i.test(bas.fillNote), "\"Fill from listing\" sits at the right of the Basics heading, with its note: " + JSON.stringify([bas.fillInHead, bas.fillNote]));
     ok(bas.who === "Mona Menu" && bas.role === "Freelancer" && /photo/i.test(bas.photoBtn || ""), "the picture has the name and \"Freelancer\" beside it, and its photo button: " + JSON.stringify([bas.who, bas.role, bas.photoBtn]));
-    ok(bas.twoCol && !bas.aboutYou, "First name and Last name sit side by side, with no \"About you\" heading");
+    ok(bas.twoCol && !bas.aboutYou && bas.names && bas.names.sum === "Edit name" && !bas.names.open && bas.names.inWho, "First name and Last name are behind \"Edit name\" beside the name, folded while both are filled: " + JSON.stringify(bas.names));
+    ok(bas.photoBox && bas.photoBox.open && /^Add a photo/.test(bas.photoBox.sum), "with no photo yet, the \"Add a photo\" box is open with the upload button and the ready-made pictures: " + JSON.stringify(bas.photoBox));
+        ok(bas.subs.join(" | ") === "DETAILS:Work hours & agreement:false | DETAILS:Contact details:false", "\"Work hours & agreement\" and \"Contact details\" are folded boxes at the end of Basics (nothing in them is missing): " + bas.subs.join(" | "));
+    ok(bas.save.trim() === "Save changes" && bas.next === 0 && bas.fillDesc === "pf-fill-note", "the button is \"Save changes\", there is no \"Next:\" link, and the fill button is described by its note: " + JSON.stringify([bas.save, bas.next, bas.fillDesc]));
     ok(bas.sum && !bas.summarySec && bas.sumAfterHead, "Summary is in Basics, under Headline, and has no section of its own");
     // AI review 111: the notice is read before the first public box a member writes in (the sensitive data rule)
-    ok(bas.noteBeforeHead && bas.noteAfterNames && /Do not include confidential client information, client names or case details\./.test(bas.noteText || "") && bas.notes === 1, "the public profile notice is just above Headline, under the names, once: " + JSON.stringify([bas.noteBeforeHead, bas.noteAfterNames, bas.notes]));
+    ok(bas.noteAfterSum && /Your profile is public\. Leave out client names, case details and confidential client information\./.test(bas.noteText || "") && bas.notes === 0 && bas.desc.every((d) => d.split(" ").indexOf("pf-pub-note") >= 0),
+      "the public profile notice is one line under Summary, and a screen reader hears it on Headline and on Summary (the sensitive data rule): " + JSON.stringify([bas.noteAfterSum, bas.noteText, bas.notes, bas.desc]));
     await p.screenshot({ path: path.join(SHOTS, "profile-menu-basics.png"), fullPage: false });
     // The name beside the picture follows what is typed, and the typed name stays while other parts open
+    await $(p, "#pf-names-sum").click();
     const first = $(p, "#pf-sec-basics").getByLabel("First name", { exact: true });
     await first.fill("Monica");
     ok((await $(p, "#pf-who-n").textContent()).trim() === "Monica Menu", "typing a first name changes the name beside the picture");
@@ -495,8 +506,11 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     const verify = await sr(p, `const m = r.querySelector("#pf-panel-match"); return { first: m.firstElementChild && m.firstElementChild.id, ready: !!m.querySelector("#ready-card"), order: !!(m.querySelector("#sec-verify") && m.querySelector("#ready-card") && (m.querySelector("#sec-verify").compareDocumentPosition(m.querySelector("#ready-card")) & Node.DOCUMENT_POSITION_FOLLOWING)), name: m.getAttribute("aria-label"), role: m.getAttribute("role") };`);
     ok((await panelShown(p)) === "pf-panel-match" && await current(p) === "verify" && verify.first === "sec-verify" && verify.order, "\"LinkedIn check\" opens the check first, then the readiness card: " + JSON.stringify(verify));
     ok(verify.role === "region" && verify.name === "LinkedIn check" && a && a.text === "LinkedIn check", "the part is a region named \"LinkedIn check\", and its heading gets the focus: " + JSON.stringify([verify, a && a.text]));
-    a = await focusAfter(p, $(p, "#pf-go-svc"));
-    ok((await panelShown(p)) === "pf-panel-services" && await current(p) === "svc" && await shown(p, "#pf-svc"), "\"Services\" opens the services with prices");
+    a = await focusAfter(p, $(p, "#pf-go-services"));
+    ok(await current(p) === "services" && await shown(p, "#pf-sec-services") && await shown(p, "#pf-svc") && !(await shown(p, "#pf-sec-basics")) && await $(p, "#pf-go-svc").count() === 0,
+      "\"Services & skills\" opens the categories and skills with the services and prices under them, as one part");
+    const svcSave = await sr(p, `const one = [...r.querySelectorAll("#sec-profile .pf-foot, #pf-panel-services .pf-save")].filter((e) => e.getClientRects().length > 0); return { n: one.length, word: (r.querySelector("#pf-panel-services .pf-save button.blue") || {}).textContent || "" };`);
+    ok(svcSave.n === 1 && svcSave.word.trim() === "Save changes", "\"Services & skills\" has one \"Save changes\" button, at its end: " + JSON.stringify(svcSave));
     a = await focusAfter(p, $(p, "#pf-go-meet"));
     ok((await panelShown(p)) === "pf-panel-meet" && await current(p) === "meet", "\"Meeting hours\" opens the meeting hours");
     for (const [id, sel] of [["articles", "#sec-articles"], ["promotions", "#sec-promotions"], ["reviews", "#pf-panel-reviews .card"]]) {
@@ -504,13 +518,22 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
       ok((await panelShown(p)) === "pf-panel-" + id && await current(p) === id && await shown(p, sel), "\"" + id + "\" opens its part (" + sel + ")");
     }
     a = await focusAfter(p, $(p, "#pf-go-services"));
-    ok((await panelShown(p)) === "pf-panel-public" && await current(p) === "services" && await shown(p, "#pf-sec-services") && !(await shown(p, "#pf-sec-basics")), "\"Categories & skills\" opens that section of the form alone");
-    ok(a && a.tag === "H2" && a.text === "Categories & skills", "the focus goes to the section's heading: " + JSON.stringify(a));
-    for (const [id, name] of [["experience", "Experience & education"], ["contact", "Contact details"], ["work", "Work hours & agreement"], ["docs", "Profile documents"]]) {
+    ok((await panelShown(p)) === "pf-panel-public,pf-panel-services" && await current(p) === "services" && await shown(p, "#pf-sec-services") && !(await shown(p, "#pf-sec-basics")), "\"Services & skills\" opens that section of the form, without Basics");
+    ok(a && a.tag === "H2" && a.text === "Services & skills", "the focus goes to the section's heading: " + JSON.stringify(a));
+    for (const [id, name] of [["experience", "Experience & education"], ["docs", "Profile documents"]]) {
       a = await focusAfter(p, $(p, "#pf-go-" + id));
       ok(await current(p) === id && await shown(p, "#pf-sec-" + id) && a && a.text === name, "\"" + name + "\" opens its section: " + JSON.stringify(a));
     }
+    ok(!(await shown(p, "#sec-profile .pf-foot")), "Documents saves each file as it is added, so it has no \"Save changes\" button under it");
     await focusAfter(p, $(p, "#pf-go-basics"));
+    // Step 130e: the work hours, the agreement and the contact details are boxes inside Basics. A checklist row opens its box
+    ok(await $(p, "#pf-go-work").count() === 0 && await $(p, "#pf-go-contact").count() === 0 && await sr(p, `return !r.querySelector("#pf-sec-work").open && !!r.querySelector("#pf-sec-work #pf-tz");`), "the menu has no \"Work hours & agreement\" or \"Contact details\" item, and the time zone box is folded away");
+    await showAll(p);
+    a = await focusAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=timezone] .pfb-act"));
+    const tzAt = await cursorAt(p, (x) => x.id === "pf-tz");
+    ok(tzAt.got && await current(p) === "basics" && await sr(p, `return r.querySelector("#pf-sec-work").open && !r.querySelector("#pf-sec-contact").open;`), "the checklist's \"Time zone\" row opens Basics, unfolds \"Work hours & agreement\" and puts the cursor in \"Time zone\": " + JSON.stringify(tzAt.x));
+    await $(p, "#pf-sec-h-contact").click();
+    ok(await sr(p, `const d = r.querySelector("#pf-sec-contact"); return d.open && [...d.querySelectorAll("input")].some((x) => x.getClientRects().length > 0);`), "\"Contact details\" unfolds on a click and shows its boxes");
     ok(await firstEl.evaluate((e) => e.isConnected) && (await firstEl.evaluate((e) => e.value)) === "Monica", "moving through the menu never redraws the page: the typed first name is still in its box");
     // Keyboard: Tab moves through the items, Enter opens one
     await $(p, "#pf-go-basics").focus();
@@ -518,25 +541,25 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     ok((await activeInfo(p)).id === "pf-go-services", "Tab moves from one item to the next");
     await p.keyboard.press("Enter");
     await p.waitForTimeout(300);
-    ok(await current(p) === "services" && (await activeInfo(p)).text === "Categories & skills", "Enter opens the item and the focus goes to its heading");
+    ok(await current(p) === "services" && (await activeInfo(p)).text === "Services & skills", "Enter opens the item and the focus goes to its heading");
 
     // ---------- The banner and the checklist open their place through the menu ----------
     await focusAfter(p, $(p, "#pf-go-avail"));
     a = await focusAfter(p, $(p, "#pfb-go"));
     ok(await current(p) === "basics" && a && a.pf === "summary" && a.inBasics, "\"Continue setup\" opens Basics and puts the cursor in Summary (the first missing item): " + JSON.stringify(a));
     a = await focusAfter(p, $(p, "#pf-checklist li.pfb-ms[data-ms=skills] .pfb-ms-act"));
-    ok(await current(p) === "svc" && a && a.inSvc && a.pf === "services", "\"Edit: Services & skills\" opens Services at the services, its first step left: " + JSON.stringify(a));
+    ok(await current(p) === "services" && a && a.inSvc && a.pf === "services", "\"Edit: Services & skills\" opens Services & skills at the services, its first step left: " + JSON.stringify(a));
     await showAll(p);
     a = await focusAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=software] .pfb-act"));
     await p.waitForTimeout(500);
     a = await activeInfo(p);
-    ok(await current(p) === "services" && a && a.inTools && a.pf === "software" && a.seen, "\"Edit: Tech tools you use\" opens Categories & skills at the tech tools, on the screen: " + JSON.stringify(a));
+    ok(await current(p) === "services" && a && a.inTools && a.pf === "software" && a.seen, "\"Edit: Tech tools you use\" opens Services & skills at the tech tools, on the screen: " + JSON.stringify(a));
     // Fixed: the "Practice areas" box folds and is the part itself, so its own title line takes the cursor, as since step
     // 128. The rule for a part with no box (third review of the focus fixes) put it on the title's text instead
     await focusAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=practice_areas] .pfb-act"));
     const areasAt = await cursorAt(p, (x) => x.tag === "SUMMARY");
     const onAreas = await sr(p, `const d = r.querySelector("#prof-areas"), a = r.activeElement; return !!d && d.open && !!a && a === d.querySelector(":scope > summary");`);
-    ok(await current(p) === "services" && areasAt.got && onAreas, "\"Edit: Practice areas\" opens Categories & skills with the cursor on the \"Practice areas\" box's title line, the box open, on the screen: " + JSON.stringify([areasAt.x, onAreas]));
+    ok(await current(p) === "services" && areasAt.got && onAreas, "\"Edit: Practice areas\" opens Services & skills with the cursor on the \"Practice areas\" box's title line, the box open, on the screen: " + JSON.stringify([areasAt.x, onAreas]));
     // The cursor is on the card's first choice, not anywhere in the card (AI review 114): not on its "?" or its title
     a = await focusAfter(p, $(p, "#pf-checklist li.pfb-ms[data-ms=avail] .pfb-ms-act"));
     const onFirstChoice = await sr(p, `const b = r.querySelector("#sec-availability .pf-av-opts button:not(.help-q)"); return !!b && r.activeElement === b;`);
@@ -569,7 +592,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     m = await readMenu(p);
     const saved = (await sql(`select body->>'summary' s, body->>'first_name' f, missing from member_profiles where person_id = ${PID(FL)} and side = 'freelancer'`))[0];
     ok(saved.s === "I support solo attorneys with e-filing and calendars." && saved.f === "Monica" && saved.missing.indexOf("summary") < 0, "the save keeps the summary and the first name: " + JSON.stringify(saved));
-    ok(!m.items.find((i) => i.id === "basics").mark && m.items.find((i) => i.id === "services").mark === "need" && await current(p) === "basics", "after the save, Basics has no mark, Categories & skills still has one, and Basics is still the open part: " + JSON.stringify(m.items.map((i) => i.id + ":" + i.mark)));
+    ok(!m.items.find((i) => i.id === "basics").mark && m.items.find((i) => i.id === "services").mark === "need" && await current(p) === "basics", "after the save, Basics has no mark, Services & skills still has one, and Basics is still the open part: " + JSON.stringify(m.items.map((i) => i.id + ":" + i.mark)));
     // A save that fails: the words go back to "Unsaved changes"
     await $(p, "#pf-sec-basics").getByLabel("Headline", { exact: true }).fill("Litigation paralegal, e-filing");
     const fail = (route) => route.abort();
@@ -600,6 +623,23 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     await p.screenshot({ path: path.join(SHOTS, "profile-menu-marks.png"), fullPage: false });
     await s.ctx.close();
 
+    // ---------- Step 130e: "Write with Dela AI" at the right of the label, and the facts box it opens under the box ----------
+    const backAi = await setSwitches({ ai_generation: "everyone" });
+    try {
+      s = await open(browser, FL);
+      p = s.page;
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      const aiAt = await sr(p, `return ["headline", "summary"].map((k) => { const x = r.querySelector("#pf-sec-basics [data-pf=" + k + "]"); let w = x; while (w && !w.querySelector(".ai-btn")) w = w.parentElement; const b = w && w.querySelector(".ai-btn"), l = b && b.parentElement.firstElementChild;
+        return !!b && !!l && l !== b && /Write with Dela AI/.test(b.textContent) && b.getBoundingClientRect().bottom <= x.getBoundingClientRect().top + 2 && b.getBoundingClientRect().left > l.getBoundingClientRect().right; });`);
+      ok(aiAt.every(Boolean), "\"Write with Dela AI\" sits above the box, at the right of the Headline and the Summary labels: " + JSON.stringify(aiAt));
+      await $(p, "#pf-sec-basics .pf-ai-link").nth(1).click();
+      const aiBox = await sr(p, `const x = r.querySelector("#pf-sec-basics [data-pf=summary]"), hb = r.querySelector("#pf-sec-basics .helpbox"); return !!hb && hb.getClientRects().length > 0 && hb.getBoundingClientRect().top >= x.getBoundingClientRect().bottom - 2;`);
+      ok(aiBox, "the button opens its facts box under the Summary box");
+      await $(p, "#pf-sec-basics .pf-ai-link").nth(1).click();
+      ok(await $(p, "#pf-sec-basics .helpbox").count() === 0, "a second click closes the facts box");
+      await s.ctx.close();
+    } finally { await backAi(); }
+
     // ---------- An agency owner (Freelancer Business) editing their freelancer profile: the same menu ----------
     s = await open(browser, AG);
     p = s.page;
@@ -617,18 +657,20 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
       p = s.page;
       await $(p, "#pf-menu").waitFor({ timeout: 10000 });
       m = await readMenu(p);
-      const freeItems = "basics=Basics, services=Categories & skills, svc=Services, experience=Experience & education, contact=Contact details, avail=Work availability, work=Work hours & agreement, verify=LinkedIn check, articles=Articles, promotions=Promotions";
+      const freeItems = "basics=Basics, services=Services & skills, experience=Experience, avail=Work availability, verify=LinkedIn check, articles=Articles, promotions=Promotions";
       ok(m.items.map((i) => i.id + "=" + i.name).join(", ") === freeItems, "Free account: the menu lists only the parts that are on, in order: " + m.items.map((i) => i.id + "=" + i.name).join(", "));
-      ok(m.groups.join(" | ") === "Your profile | Getting matched | More on your listing", "Free account: no \"Meetings\" group: " + m.groups.join(" | "));
+      ok(m.groups.join(" | ") === "More", "Free account: the same flat list with \"More\": " + m.groups.join(" | "));
       const gone = await sr(p, `return [...r.querySelectorAll("#pf-go-meet, #pf-go-reviews, #pf-go-docs, #pf-panel-meet, #pf-panel-reviews, #pf-sec-docs, #sec-docs")].map((e) => e.id);`);
       ok(gone.length === 0, "Free account: no Meeting hours, Reviews or Profile documents, in the menu or on the page: " + JSON.stringify(gone));
       ok(await current(p) === "basics" && (await panelShown(p)) === "pf-panel-public" && await shown(p, "#pf-sec-basics"), "Free account: Basics opens first and is the current item");
       // Each item opens its part, with the part's heading: a section of the form, or a part of the page
-      const PART = { basics: "", services: "", svc: "services", experience: "", contact: "", avail: "avail", work: "", verify: "match", articles: "articles", promotions: "promotions" };
+      const PART = { basics: "", services: "", experience: "", avail: "avail", verify: "match", articles: "articles", promotions: "promotions" };
+      // The part's own heading: the menu says "Experience" for short, the part is headed "Experience & education"
+      const HEAD = { experience: "Experience & education" };
       for (const it of m.items) {
         const x = await focusAfter(p, $(p, "#pf-go-" + it.id));
         const to = PART[it.id];
-        const part = to === "" ? (await panelShown(p)) === "pf-panel-public" && await shown(p, "#pf-sec-" + it.id) && !!x && x.text === it.name
+        const part = to === "" ? (await panelShown(p)) === (it.id === "services" ? "pf-panel-public,pf-panel-services" : "pf-panel-public") && await shown(p, "#pf-sec-" + it.id) && !!x && x.text === (HEAD[it.id] || it.name)
           : (await panelShown(p)) === "pf-panel-" + to && !!x && x.panel === "pf-panel-" + to;
         ok(to !== undefined && part && await current(p) === it.id && x && x.tag === "H2" && x.text.length > 0, "Free account: \"" + it.name + "\" opens its part, headed \"" + (x && x.text) + "\", and is the current item");
       }
@@ -651,7 +693,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     p = s.page;
     await $(p, "#pf-menu").waitFor({ timeout: 10000 }).catch(() => {});
     m = await readMenu(p);
-    ok(m && m.items.map((i) => i.id).join(",") === "basics,services,svc,experience,contact,docs,avail,work,verify,meet,articles,promotions,reviews" && await $(p, ".pf-tabs").count() === 0, "with profile_tabs off, the menu is the same and there is still no tab row");
+    ok(m && m.items.map((i) => i.id).join(",") === "basics,services,experience,avail,meet,verify,docs,articles,promotions,reviews" && await $(p, ".pf-tabs").count() === 0, "with profile_tabs off, the menu is the same and there is still no tab row");
     await s.ctx.close();
 
     // ---------- Every save updates the directory listing (bd_profile_sync, on for members since step 115; AI review 111) ----------
@@ -664,9 +706,9 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
       return { line: line && line.textContent, shown: !!line && line.getClientRects().length > 0, inFoot: !!(f && line && f.contains(line)), above: !!(line && row && (line.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)),
         btn: btn && btn.textContent.trim(), card: r.querySelectorAll("#pf-dircard").length, rail: r.querySelectorAll(".pf-rail").length };`);
     ok(dir.line === "Every save updates your directory listing." && dir.shown && dir.inFoot && dir.above && dir.card === 0 && dir.rail === 0, "with the listing link on, its lines sit just above the Save button, with no \"Directory listing\" card: " + JSON.stringify(dir));
-    ok(dir.btn === "Save and update my directory listing", "the Save button says it updates the directory listing: " + dir.btn);
-    await focusAfter(p, $(p, "#pf-go-work"));
-    ok(await current(p) === "work" && await shown(p, "#pf-dir-line") && await shown(p, "#sec-profile .pf-save"), "the listing lines and Save stay under the part the menu opens (Work hours & agreement)");
+    ok(dir.btn === "Save changes", "the Save button is \"Save changes\", with the line above it saying the listing is updated: " + dir.btn);
+    await focusAfter(p, $(p, "#pf-go-experience"));
+    ok(await current(p) === "experience" && await shown(p, "#pf-dir-line") && await shown(p, "#sec-profile .pf-save"), "the listing lines and Save stay under the part the menu opens (Experience)");
     await s.ctx.close();
     await sql("update feature_switches set state = 'off' where key = 'bd_profile_sync'; select 1");
 
@@ -697,7 +739,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     await $(p, "#pf-menu").waitFor({ timeout: 10000 });
     await waitFor(p, "Checking status");
     m = await readMenu(p);
-    ok(m.items.length === 13 && m.items.every((i) => !i.mark && !i.sr) && (await $(p, "#pfb-go").textContent()).includes("Retry"), "with no status, the banner offers \"Retry\" and no menu item has a mark or a tick: " + JSON.stringify(m.items.filter((i) => i.mark).map((i) => i.id)));
+    ok(m.items.length === 10 && m.items.every((i) => !i.mark && !i.sr) && (await $(p, "#pfb-go").textContent()).includes("Retry"), "with no status, the banner offers \"Retry\" and no menu item has a mark or a tick: " + JSON.stringify(m.items.filter((i) => i.mark).map((i) => i.id)));
     await s.ctx.close();
 
     // ---------- Links that name an item put the cursor in that item's own box, in every layout (review of e4b19501) ----------
@@ -758,10 +800,10 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
       // "Headline" names only the form (it has no section of its own): Basics opens even when another part was open
       await each("menu: Home's \"Headline\" with another part open", JO, async (pg) => {
         await $(pg, "#pf-menu").waitFor({ timeout: 10000 });
-        await focusAfter(pg, $(pg, "#pf-go-work"));
+        await focusAfter(pg, $(pg, "#pf-go-experience"));
         await fromHome(pg, /Headline/);
         const c = await cursorAt(pg, (x) => x.pf === "headline" && x.inBasics);
-        ok(c.got && await current(pg) === "basics", "with \"Work hours & agreement\" open before, Home's \"Headline\" opens Basics with the cursor in Headline: " + JSON.stringify([await current(pg), c.x]));
+        ok(c.got && await current(pg) === "basics", "with \"Experience\" open before, Home's \"Headline\" opens Basics with the cursor in Headline: " + JSON.stringify([await current(pg), c.x]));
       });
       // The meeting hours note: the profile says Central, the meetings use New York
       await each("menu: the meeting hours note's \"Open my profile\"", JO, async (pg) => {
@@ -769,7 +811,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         await focusAfter(pg, $(pg, "#pf-go-meet"));
         await tzNote(pg);
         const c = await cursorAt(pg, (x) => x.id === "pf-tz");
-        ok(c.got && await current(pg) === "work", "the meeting hours note's \"Open my profile\" opens \"Work hours & agreement\" with the cursor in \"Time zone\": " + JSON.stringify([await current(pg), c.x]));
+        ok(c.got && await current(pg) === "basics" && await sr(pg, `const d = r.querySelector("#pf-sec-work"); return !!d && d.tagName === "DETAILS" && d.open;`), "the meeting hours note's \"Open my profile\" opens Basics with the \"Work hours & agreement\" box open and the cursor in \"Time zone\": " + JSON.stringify([await current(pg), c.x]));
         // Fixed (second review): the link drew the whole page again, so the meeting time zone just picked was lost unsaved
         await focusAfter(pg, $(pg, "#pf-go-meet"));
         const kept = await dela(pg).getByLabel("Time zone for meetings").inputValue();
@@ -874,29 +916,29 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
       // With the menu: "Headline" draws Basics from the start, not "Work hours & agreement" first (tests review of a085fb7a)
       await each("menu: Home's \"Headline\" draws Basics first", JO, async (pg) => {
         await $(pg, "#pf-menu").waitFor({ timeout: 10000 });
-        await focusAfter(pg, $(pg, "#pf-go-work"));
+        await focusAfter(pg, $(pg, "#pf-go-experience"));
         await homeNav(pg).click();
         await waitFor(pg, "Complete your profile", 15000);
         await watchFirst(pg);
         await dela(pg).locator(".card", { hasText: "Complete your profile" }).last().getByRole("button", { name: /Headline/ }).first().click();
         const f = await firstSeen(pg);
-        ok(f && f.secs.join(",") === "pf-sec-basics", "with \"Work hours & agreement\" open before, Home's \"Headline\" draws Basics from the start: " + JSON.stringify(f));
+        ok(f && f.secs.join(",") === "pf-sec-basics", "with \"Experience\" open before, Home's \"Headline\" draws Basics from the start: " + JSON.stringify(f));
       });
 
       // Fixed: a link that names no item ("See all details in my profile") opened the section used last and lost the cursor
       // in a part that was not drawn
       const backNx = await setSwitches({ onboarding_nudges: "everyone" });
       try {
-        await each("menu: \"See all details\" after \"Work hours & agreement\"", JO, async (pg) => {
+        await each("menu: \"See all details\" after \"Experience\"", JO, async (pg) => {
           await $(pg, "#pf-menu").waitFor({ timeout: 10000 });
-          await focusAfter(pg, $(pg, "#pf-go-work"));
+          await focusAfter(pg, $(pg, "#pf-go-experience"));
           await homeNav(pg).click();
           await $(pg, "#home-next-all").waitFor({ timeout: 15000 });
           const word = (await $(pg, "#home-next-all").textContent()).trim();
           await $(pg, "#home-next-all").click();
           await $(pg, "#pf-menu").waitFor({ timeout: 10000 });
-          const c = await cursorAt(pg, (x) => x.inBasics && x.pf === "first_name");
-          ok(c.got && await current(pg) === "basics" && await shown(pg, "#pf-sec-basics"), "with \"Work hours & agreement\" open before, the card's \"" + word + "\" opens Basics with the cursor in First name, not on \"Fill from my Lawfecta listing\": " + JSON.stringify([await current(pg), c.x]));
+          const c = await cursorAt(pg, (x) => x.inBasics && x.pf === "headline");
+          ok(c.got && await current(pg) === "basics" && await shown(pg, "#pf-sec-basics"), "with \"Experience\" open before, the card's \"" + word + "\" opens Basics with the cursor in its first box (Headline: the names are behind \"Edit name\"), not on \"Fill from listing\": " + JSON.stringify([await current(pg), c.x]));
         });
         const backOld2 = await setSwitches({ profile_menu: "off", profile_header: "off", skills_layout: "off", profile_tabs: "off" });
         try {
@@ -932,12 +974,12 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
       try {
         await sql(`update settings set value = value || '["${NEW_KEY}"]'::jsonb where key = 'profile.required.freelancer';
           update member_profiles set missing = array_append(array_remove(missing, '${NEW_KEY}'), '${NEW_KEY}') where person_id = ${PID(JO)} and side = 'freelancer'; select dela_profile_refresh(${PID(JO)}, 'freelancer'); select 1`);
-        await each("menu: Home's \"court admissions\" after \"Work hours & agreement\"", JO, async (pg) => {
+        await each("menu: Home's \"court admissions\" after \"Experience\"", JO, async (pg) => {
           await $(pg, "#pf-menu").waitFor({ timeout: 10000 });
-          await focusAfter(pg, $(pg, "#pf-go-work"));
+          await focusAfter(pg, $(pg, "#pf-go-experience"));
           await fromHome(pg, /court admissions/);
           const c = await cursorAt(pg, (x) => x.inBasics);
-          ok(c.got && await current(pg) === "basics", "with \"Work hours & agreement\" open before, Home's \"court admissions\" (an item the page has no box for) opens Basics with the cursor in it: " + JSON.stringify([await current(pg), c.x]));
+          ok(c.got && await current(pg) === "basics", "with \"Experience\" open before, Home's \"court admissions\" (an item the page has no box for) opens Basics with the cursor in it: " + JSON.stringify([await current(pg), c.x]));
         });
         const backOld3 = await setSwitches({ profile_menu: "off", profile_header: "off", skills_layout: "off", profile_tabs: "off" });
         try {
@@ -1064,7 +1106,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         await box.selectOption("America/Denver");
         await sr(pg, `const t = r.querySelector("[aria-label='Time zone for meetings']"); if (t) t.__before = true; return true;`);
         // Any save of the profile draws the page again
-        await $(pg, "#pf-go-work").click();
+        await $(pg, "#pf-go-basics").click();
         await $(pg, "#sec-profile .pf-save button.blue").click();
         ok(await until(() => sr(pg, `const t = r.querySelector("[aria-label='Time zone for meetings']"); return !!t && !t.__before;`), 10000), "(the page is drawn again after the save)");
         await $(pg, "#pf-go-meet").click();
@@ -1271,7 +1313,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
           "after a failed \"Save availability\", the time zone and the meeting length changed (" + lenName + ") are still there, the line says \"Unsaved changes\", and nothing was saved: " + JSON.stringify([x, none]));
         // The page drawn again (a save of the profile): the changes are still kept
         await markCard(pg);
-        await $(pg, "#pf-go-work").click();
+        await $(pg, "#pf-go-basics").click();
         await $(pg, "#sec-profile .pf-save button.blue").click();
         ok(await cardAgain(pg), "(the page is drawn again after the save of the profile)");
         await $(pg, "#pf-go-meet").click();

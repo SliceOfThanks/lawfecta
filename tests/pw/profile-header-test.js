@@ -97,13 +97,19 @@ async function readBanner(page) {
         act: li.querySelector(".pfb-act") ? li.querySelector(".pfb-act").getAttribute("aria-label") : null, text: li.textContent.replace(/\s+/g, " ").trim() })) : [] };
   });
 }
-// The count the banner must show: every required item, the LinkedIn check and availability count the same
-function expectCount(o) {
-  const miss = o.missing || [];
+// The count the banner must show (step 130e, Stacey's mock-up of 2026-12-20): the milestones, not the items. A milestone
+// is done only when every item in it is done. Time zone, hours a week and the agreement are in "Profile information".
+const MS_OF = { practice_areas: "skills", services: "skills", software: "skills", categories: "skills", experience: "exp", education: "exp", linkedin: "li" };
+function msGroups(o) {
+  const miss = o.missing || [], g = { info: [], skills: [], exp: [], li: [], avail: [] };
   const fresh = o.confirmedDaysAgo !== null && (o.confirmedDaysAgo === undefined ? 1 : o.confirmedDaysAgo) < DAYS;
-  const done = REQUIRED.filter((k) => miss.indexOf(k) < 0).length + (o.check === "verified" ? 1 : 0) + (fresh && (o.avail || "available") !== "unavailable" ? 1 : 0);
-  return done + " of " + (REQUIRED.length + 2) + " complete";
+  REQUIRED.forEach((k) => g[MS_OF[k] || "info"].push(miss.indexOf(k) < 0));
+  g.li.push(o.check === "verified");
+  g.avail.push(fresh && (o.avail || "available") !== "unavailable");
+  return Object.keys(g).filter((k) => g[k].length).map((k) => g[k].every(Boolean));
 }
+function expectCount(o) { const g = msGroups(o); return g.filter(Boolean).length + " of " + g.length + " complete"; }
+const allCount = () => { const n = msGroups({}).length; return n + " of " + n + " complete"; };
 const activeInfo = (page) => page.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; if (!a) return null;
   const sec = (id) => !!a.closest("#" + id); return { tag: a.tagName, id: a.id, label: a.getAttribute("aria-label") || "", text: (a.textContent || "").trim().slice(0, 60), inAvail: sec("sec-availability"), inServices: sec("pf-sec-services"), inSvc: sec("pf-svc"), inSummary: sec("pf-sec-summary"), inBasics: sec("pf-sec-basics"), inWork: sec("pf-sec-work"), inVerify: sec("sec-verify"), inBanner: sec("pf-banner"), inTools: sec("pf-tools"), inAreas: sec("prof-areas"), pf: a.closest("[data-pf]") ? a.closest("[data-pf]").getAttribute("data-pf") : "",
     seen: (() => { const r = a.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; })() }; });
@@ -114,6 +120,8 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
 async function showAll(page) {
   const st = await page.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, l = r.querySelector("#pf-checklist"), a = r.querySelector("#pfb-all"); return { hidden: l ? l.hidden : null, all: a ? a.getAttribute("aria-expanded") : null }; });
   if (st.hidden) await $(page, "#pfb-toggle").click();
+  // Step 130e: "Show all requirements" sits inside "How matching works"
+  await page.evaluate(() => { const d = document.querySelector(".dela-host").shadowRoot.querySelector("#pfb-how"); if (d) d.open = true; });
   if (st.all === "false") await $(page, "#pfb-all").click();
 }
 async function rowAfter(page, loc) { await showAll(page); return focusAfter(page, loc); }
@@ -178,7 +186,7 @@ async function readMs(page) {
     p = s.page;
     const agB = await banner(p).catch(() => null);
     const agHd = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, q = (x) => r.querySelector(x); return { title: q("#pfb-title") && q("#pfb-title").textContent.trim(), who: q("#pfb-who") && q("#pfb-who").textContent.trim(), crumb: !!q("#pfb-account"), live: !!q("#pf-hdr #prof-live") }; });
-    ok(agB && agB.state && agB.h && agHd.title === "Edit profile" && agHd.who === "Your freelancer profile. Save each section as you go." && agHd.crumb && agHd.live, "agency owner (Freelancer Business): \"Edit profile\", the identity line, the breadcrumb, \"Preview profile\" and the banner: " + JSON.stringify([agHd, agB && agB.state]));
+    ok(agB && agB.state && agB.h && agHd.title === "Edit profile" && agHd.who === null && agHd.crumb && agHd.live, "agency owner (Freelancer Business): \"Edit profile\" with no line under it (step 130e), the breadcrumb, \"Preview profile\" and the banner: " + JSON.stringify([agHd, agB && agB.state]));
     await s.ctx.close();
 
     // ---------- Incomplete (also: the header, the open checklist on a first visit, the rows, Edit, the typed headline) ----------
@@ -197,7 +205,7 @@ async function readMs(page) {
         live: q("#prof-live") && q("#prof-live").textContent.trim(), liveIn: !!q("#pf-hdr #prof-live"), help: !!q("#pfb-help"), oldReqs: !!q("#pf-reqs"), oldTitle: [...r.querySelectorAll("h1")].map((x) => x.textContent.trim()) }; });
     ok(hd.nav === "Breadcrumb" && hd.acct === "BUTTON:Account" && hd.cur === "Profile", "the breadcrumb is \"Account / Profile\", Account a button, Profile the current page: " + JSON.stringify(hd));
     ok(hd.title === "H1:Edit profile" && hd.oldTitle.indexOf("Your profile") < 0 && !hd.oldReqs, "the title is \"Edit profile\", and the old title and \"View requirements\" are gone: " + JSON.stringify(hd.oldTitle));
-    ok(/^Your freelancer profile/.test(hd.who || ""), "the identity line names the profile: " + hd.who);
+    ok(hd.who === null, "step 130e: no line under the title, as in the mock-up: " + hd.who);
     ok(hd.live === "Preview profile" && hd.liveIn, "\"Preview profile\" is in the header");
     ok(!hd.help, "\"Help\" is not shown while the Help Center is off");
     // The checklist: open on a first visit while steps are left
@@ -206,14 +214,14 @@ async function readMs(page) {
     // Step 130c: the steps sit in milestones. The milestone of the step to do next comes first and is highlighted, then the
     // other milestones with steps left, then the done ones; inside each, the steps left come first
     let ms = await readMs(p);
-    ok(ms.map((m) => m.key).join(" ") === "info skills li exp work avail", "the milestones are in order, the one to do next first, the done ones last: " + ms.map((m) => m.key + (m.done ? "+" : "-")).join(" "));
-    ok(ms.map((m) => m.title).join(" | ") === "Profile information | Services & skills | LinkedIn verification | Professional experience | Work hours & agreement | Work availability", "the milestone names: " + ms.map((m) => m.title).join(" | "));
+    ok(ms.map((m) => m.key).join(" ") === "info skills li exp avail", "the milestones are in order, the one to do next first, the done ones last: " + ms.map((m) => m.key + (m.done ? "+" : "-")).join(" "));
+    ok(ms.map((m) => m.title).join(" | ") === "Profile information | Services & skills | LinkedIn verification | Professional experience | Work availability", "the five milestone names (step 130e: time zone, hours a week and the agreement are in Profile information): " + ms.map((m) => m.title).join(" | "));
     ok(ms[0].now && ms.filter((m) => m.now).length === 1 && ms.slice(0, 3).every((m) => !m.done && m.sr === "Needs attention") && ms.slice(3).every((m) => m.done && m.sr === "Done"), "only the milestone of the next step is highlighted; the others say \"Needs attention\" or \"Done\" for screen readers: " + JSON.stringify(ms.map((m) => [m.key, m.now, m.sr])));
     ok(ms.reduce((n, m) => n + m.items, 0) === REQUIRED.length + 2 && ms.every((m) => m.itemsHidden === true), "every step is in one milestone (" + ms.reduce((n, m) => n + m.items, 0) + "), and the milestones start folded");
-    ok(ms[0].note === "Next: Summary (3 of 4 done)" && ms[1].note === "Next: Tech tools you use (2 of 3 done)" && ms[2].note === "Ask the Lawfecta Team to check your LinkedIn profile." && ms[3].note === "" && /^Good until .+\.$/.test(ms[5].note), "each milestone says what is next in it: " + JSON.stringify(ms.map((m) => m.note)));
-    ok(ms[0].act === "Edit: Profile information" && ms[1].act === "Edit: Services & skills" && ms[2].act === "Start the LinkedIn check: LinkedIn verification" && ms[3].act === "Edit: Professional experience" && ms[5].act === "Update availability: Work availability", "each milestone's link names it: " + JSON.stringify(ms.map((m) => m.act)));
+    ok(ms[0].note === "Next: Summary (6 of 7 done)" && ms[1].note === "Next: Tech tools you use (2 of 3 done)" && ms[2].note === "Ask the Lawfecta Team to check your LinkedIn profile." && ms[3].note === "" && /^Good until .+\.$/.test(ms[4].note), "each milestone says what is next in it: " + JSON.stringify(ms.map((m) => m.note)));
+    ok(ms[0].act === "Edit: Profile information" && ms[1].act === "Edit: Services & skills" && ms[2].act === "Start the LinkedIn check: LinkedIn verification" && ms[3].act === "Edit: Professional experience" && ms[4].act === "Update availability: Work availability", "each milestone's link names it: " + JSON.stringify(ms.map((m) => m.act)));
     ok(ms.every((m) => m.firstItemDone === m.done), "inside a milestone, the steps left come first");
-    ok(ms[0].more && ms[0].more.text === "Show 4 items" && ms[0].more.expanded === "false" && ms[0].more.controls === ms[0].itemsId && !ms.find((m) => m.key === "avail").more, "a milestone with more than one step has \"Show N items\" (aria-expanded, aria-controls); one with a single step has none: " + JSON.stringify(ms.map((m) => m.more && m.more.text)));
+    ok(ms[0].more && ms[0].more.text === "Show 7 items" && ms[0].more.expanded === "false" && ms[0].more.controls === ms[0].itemsId && !ms.find((m) => m.key === "avail").more && !ms.find((m) => m.key === "exp").more, "a milestone with steps left and more than one step has \"Show N items\" (aria-expanded, aria-controls); a done one and one with a single step have none (step 130e: one action per row): " + JSON.stringify(ms.map((m) => m.more && m.more.text)));
     ok(b.rows.filter((r) => !r.done).length === 3 && b.rows.filter((r) => r.group === "check").length === 1 && b.rows.filter((r) => r.group === "avail").length === 1 && b.rows.filter((r) => r.group === "profile").length === REQUIRED.length, "the rows are the account's own steps: 12 profile items, the check and availability");
     const acts = b.rows.filter((r) => !r.done).map((r) => r.act);
     ok(acts.indexOf("Edit: Summary") >= 0 && acts.indexOf("Edit: Tech tools you use") >= 0 && acts.indexOf("Start the LinkedIn check: LinkedIn check passed by the Lawfecta Team") >= 0, "each row's link names its step: " + JSON.stringify(acts));
@@ -222,7 +230,7 @@ async function readMs(page) {
       return { done: rows.filter((li) => li.classList.contains("pfb-done")).every((li) => li.textContent.includes("Done")), attn: rows.filter((li) => !li.classList.contains("pfb-done")).every((li) => li.textContent.includes("Needs attention")) }; });
     ok(hidden.done && hidden.attn, "done rows say \"Done\" and the others \"Needs attention\" for screen readers: " + JSON.stringify(hidden));
     const how = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, d = r.querySelector("details#pfb-how"); return d && { sum: d.querySelector("summary").textContent.trim(), inList: !!d.closest("#pf-checklist") || !!d.closest("#pf-banner") }; });
-    ok(how && how.sum === "How matching works" && how.inList, "\"How matching works\" folds out inside the checklist area: " + JSON.stringify(how));
+    ok(how && how.sum.replace("⌄", "").trim() === "How matching works" && how.inList, "\"How matching works\" folds out inside the checklist area: " + JSON.stringify(how));
     const srvDays = Number((await sql(`select dela_profile_state(${PID}, 'freelancer')->>'availability_days' d`))[0].d);
     ok(srvDays === DAYS, "the server's availability days (st.availability_days) are the setting profile.availability_reconfirm_days: " + srvDays + " and " + DAYS);
     const howText = await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector("details#pfb-how").textContent);
@@ -252,17 +260,21 @@ async function readMs(page) {
     b = await readBanner(p);
     ok(b.toggle.expanded === "true" && b.listHidden === false, "Space on the toggle opens it again");
     ok((await activeInfo(p)).id === "pfb-toggle", "focus stays on the toggle");
-    // Step 130c: "Show 4 items" opens that milestone only, with no redraw; "Show all requirements" opens them all
+    // Step 130c: "Show 7 items" opens that milestone only, with no redraw; "Show all requirements" opens them all
     await $(p, "#pfb-more-info").click();
     ms = await readMs(p);
-    ok(ms[0].itemsHidden === false && ms[0].more.text === "Hide items" && ms[0].more.expanded === "true" && ms.slice(1).every((m) => m.itemsHidden), "\"Show 4 items\" opens that milestone only, and its button says \"Hide items\": " + JSON.stringify(ms.map((m) => [m.key, m.itemsHidden])));
+    ok(ms[0].itemsHidden === false && ms[0].more.text === "Hide items" && ms[0].more.expanded === "true" && ms.slice(1).every((m) => m.itemsHidden), "\"Show 7 items\" opens that milestone only, and its button says \"Hide items\": " + JSON.stringify(ms.map((m) => [m.key, m.itemsHidden])));
     ok(await headEl.evaluate((e) => e.isConnected) && (await headEl.evaluate((e) => e.value)) === "Typed but not saved" && (await activeInfo(p)).id === "pfb-more-info", "opening a milestone does not redraw the page (the typed headline stays) and the focus stays on its button");
     await $(p, "#pfb-more-info").click();
     ms = await readMs(p);
-    ok(ms[0].itemsHidden === true && ms[0].more.text === "Show 4 items" && ms[0].more.expanded === "false", "\"Hide items\" folds it again");
+    ok(ms[0].itemsHidden === true && ms[0].more.text === "Show 7 items" && ms[0].more.expanded === "false", "\"Hide items\" folds it again");
     const allBtn = () => p.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.querySelector("#pfb-all"); return a && { text: a.textContent.trim(), expanded: a.getAttribute("aria-expanded"), controls: (a.getAttribute("aria-controls") || "").split(" ").filter(Boolean).length }; });
     let all = await allBtn();
-    ok(all && all.text === "Show all requirements" && all.expanded === "false" && all.controls === 6, "\"Show all requirements\" is under the milestones (aria-expanded, it controls the 6 milestones): " + JSON.stringify(all));
+    // Step 130e: it sits inside "How matching works", which starts folded, so the checklist has one action per row
+    const allIn = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, a = r.querySelector("#pfb-all"), d = r.querySelector("#pfb-how"); return { inHow: !!a && !!a.closest("#pfb-how"), open: d.open, seen: !!a && a.getClientRects().length > 0 }; });
+    ok(allIn.inHow && !allIn.open, "\"Show all requirements\" is inside \"How matching works\", folded at first: " + JSON.stringify(allIn));
+    await $(p, "#pfb-how summary").click();
+    ok(all && all.text === "Show all requirements" && all.expanded === "false" && all.controls === 5, "\"Show all requirements\" (aria-expanded, it controls the 5 milestones): " + JSON.stringify(all));
     await $(p, "#pfb-all").click();
     ms = await readMs(p);
     all = await allBtn();
@@ -506,19 +518,19 @@ async function readMs(page) {
       const req = [];
       p.on("request", (r) => { if (r.url().includes("/profile/availability")) req.push(r.method() + " " + r.url()); });
       b = await banner(p);
-      ok(b.state === "stale" && b.h === "Hidden from Talent" && /^Confirm you're taking new work\./.test(b.say || "") && b.go === "Confirm availability" && b.count === expectCount(st), "stale, " + label + ": " + JSON.stringify([b.state, b.say, b.go, b.count]));
+      ok(b.state === "stale" && b.h === "Hidden from Talent" && /^Confirm your availability so attorneys can find you\./.test(b.say || "") && b.go === "Confirm availability" && b.count === expectCount(st), "stale, " + label + ": " + JSON.stringify([b.state, b.say, b.go, b.count]));
       await $(p, "#pfb-go").click();
       await p.waitForTimeout(800);
       a = await activeInfo(p);
       ok(a && a.inAvail && a.tag === "BUTTON" && req.length === 0, "\"Confirm availability\" only focuses the choices and sends nothing (" + label + "): " + JSON.stringify([a, req]));
       ok(b.rows.some((r) => !r.done && r.group === "avail" && /^Update availability: /.test(r.act || "")), "the availability row says \"Update availability\" (" + label + ")");
-      if (st.confirmedDaysAgo) ok(/^Confirm you're taking new work\. Last confirmed .+; it ran out on .+\.$/.test(b.say || "") && !/valid until/.test(b.say || ""), "a confirmation that ran out names the day it ran out (" + label + "): " + b.say);
+      if (st.confirmedDaysAgo) ok(/^Confirm your availability so attorneys can find you\. Last confirmed .+; it ran out on .+\.$/.test(b.say || "") && !/valid until/.test(b.say || ""), "a confirmation that ran out names the day it ran out (" + label + "): " + b.say);
       if (label === "never confirmed") {
         // The member confirms: the banner moves on without a reload, and the count goes up by one
         await $(p, "#sec-availability").locator("button").filter({ hasText: "Available for new work" }).first().click();
         await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pf-banner"); return e && e.getAttribute("data-state") !== "stale"; }, null, { timeout: 8000 }).catch(() => {});
         const after = await readBanner(p);
-        ok(after.state === "ready" && after.h === "Visible in Talent" && after.count === (REQUIRED.length + 2) + " of " + (REQUIRED.length + 2) + " complete" && req.length === 1, "choosing \"Available for new work\" saves once and the banner says \"Visible in Talent\" with every step done: " + JSON.stringify([after.state, after.count, req]));
+        ok(after.state === "ready" && after.h === "Visible in Talent" && after.count === allCount() && req.length === 1, "choosing \"Available for new work\" saves once and the banner says \"Visible in Talent\" with every step done: " + JSON.stringify([after.state, after.count, req]));
       }
       await s.ctx.close();
     }
@@ -546,7 +558,12 @@ async function readMs(page) {
     s = await open(browser, FL);
     p = s.page;
     b = await banner(p);
-    ok(b.state === "ready" && b.h === "Visible in Talent" && b.say === "Attorneys can find and invite you." && b.go === "Preview profile" && b.count === expectCount(rdy) && b.count === (REQUIRED.length + 2) + " of " + (REQUIRED.length + 2) + " complete", "ready: " + JSON.stringify([b.state, b.h, b.say, b.go, b.count]));
+    ok(b.state === "ready" && b.h === "Visible in Talent" && b.say === "Attorneys can find and invite you." && b.go === "Preview profile" && b.count === expectCount(rdy) && b.count === allCount(), "ready: " + JSON.stringify([b.state, b.h, b.say, b.go, b.count]));
+    // Step 130e (Stacey's mock-up of 2026-12-20): one action per row. Every milestone is done, so none has "Show N
+    // items", and a passed "LinkedIn verification" says "View status" and opens the check, not the LinkedIn address box
+    const rdyMs = await readMs(p);
+    ok(rdyMs.length === 5 && rdyMs.every((m) => m.done && !m.more), "ready: five done milestones, none with \"Show N items\": " + JSON.stringify(rdyMs.map((m) => [m.key, m.done, m.more && m.more.text])));
+    ok((rdyMs.find((m) => m.key === "li") || {}).act === "View status: LinkedIn verification" && rdyMs.filter((m) => m.key !== "li" && m.key !== "avail").every((m) => /^Edit: /.test(m.act || "")), "a passed LinkedIn verification says \"View status\"; the profile milestones say \"Edit\": " + JSON.stringify(rdyMs.map((m) => m.act)));
     ok(b.toggle.text === "View checklist" && b.toggle.expanded === "false" && b.listHidden === true, "ready with no choice kept: the checklist is folded");
     ok(b.rows.every((r) => r.done && !r.attn), "every row is done");
     // Step 130c (design review, Phase A): one Help. It opens the guide for this page beside it, and there is no "Learn more" link

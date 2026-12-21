@@ -76,7 +76,10 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 75: how an SOP page is laid out, its boxes under "Details" and the one "Review" tab (step 134, switch sop_one_document)
          "75": ROOT / "supabase" / "migrations" / "0651_help_sop_one_document.sql",
          # Wave 79 adds no article: "The LinkedIn check" points to "Connect LinkedIn", the faster way in the same card (step 140)
-         "79": ROOT / "supabase" / "migrations" / "0702_help_linkedin_check_connect.sql"}
+         "79": ROOT / "supabase" / "migrations" / "0702_help_linkedin_check_connect.sql",
+         # Wave 80 adds no article: the two Profile guides after the page was brought in line with Stacey's mock-up of
+         # 2026-12-20 (step 130e): five milestones, one flat menu, "Edit name", "Change photo" and "Save changes"
+         "80": ROOT / "supabase" / "migrations" / "0704_help_profile_mockup.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
