@@ -19,7 +19,7 @@ Attorneys and firm staff who write a document with Dela AI, on every attorney pl
 The member always knows what Dela AI is doing, about how long is left, and whether they may leave. When the document is ready they are told wherever they are, with one click to open it.
 
 ## Where
-- Ask Dela AI (https://www.lawfecta.co/dela?tab=ask): under the "Generate SOP now" / "Generate policy now" button of the newest answer, and in the card "Your playbook so far".
+- Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate): under the "Generate SOP now" / "Generate policy now" button of the newest answer, and in the card "Your playbook so far".
 - The left menu, above the Dela AI actions meter.
 - The bottom left corner of every Dela AI page (the "ready" pop-up).
 - Get set up (https://www.lawfecta.co/dela?tab=start), the screen that writes the first document.
