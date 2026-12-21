@@ -7,6 +7,12 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 142, 2026-12-21: from the Dela AI chat to an SOP that feels finished, EVALUATION AND PLAN ONLY (nothing built, nothing released), branch claude/bold-brown-ve6xjx
+- Stacey 2026-12-21: her chat-built SOP "Website form intake and consultation booking" opened with "50/100, Needs work, See what to fix (11)" after 9 answers; she expects attorneys to drop off there. Brief with the evidence, five causes, a four-release plan and six questions for her: docs/briefs/step-142-chat-to-sop-first-draft.md.
+- Found (site database, read only): all eight review areas "covered in part" is exactly 50; the first score averages 57 to 60 over 29 reviews, none reached 90; "written for" was empty in 29 of 29 reviews; of her 11 findings, 3 were the chat's own open points, 1 a step Dela AI added, 2 points she had answered, 1 the empty audience.
+- This branch was moved forward to the site's code bff037f (fast-forward) so a build starts from what is live.
+- Waiting on Stacey: the six questions and her go for release 1.
+
 ## Test numbers that cannot clash, and the Profile form opened twice, 2026-12-18 and 2026-12-21 (branch claude/nice-ramanujan-vivhw1, holds the live code 1b7f64dd, NOT RELEASED)
 - Why: GitHub Tests run 49977950772 (commit aaf6106c, first try, 2026-12-17) failed by chance, 11 of 1,058 API checks. The second try passed. Both causes are found and fixed, and a third chance failure that showed up while proving the fix.
 - Cause 1, test numbers taken from the clock. 80 API test files built their made-up website member numbers as a base plus the time of day, with bases close together, so two files could build the same numbers. In that run supabase/functions/api/nudges_test.ts (base 8,960,000) and supabase/functions/api/library_areas_test.ts (base 8,600,000) started exactly 36.000 seconds apart, built the same numbers, and the second one met "duplicate key ... people_bd_member_id_key".

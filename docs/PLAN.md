@@ -2,6 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-21): step 142, from the Dela AI chat to an SOP that feels finished (evaluation and plan, nothing built)
+Brief docs/briefs/step-142-chat-to-sop-first-draft.md.
+- Done: the evaluation of Stacey's session of 2026-12-21 ("50/100, Needs work, See what to fix (11)" after 9 answers) and of the 29 scored reviews on the site, the five causes, and a plan in four releases behind a new switch chat_to_draft.
+- Waiting on Stacey: questions 1 to 6 in the brief, and her go to build release 1.
+- Next: release 1 (no findings that should never appear, progress first on the card), then 2 (quick answers before the draft), 3 (one finishing pass), 4 (a finer scale and a report, on her approval of the numbers).
 ## Newest (2026-12-18): test numbers that cannot clash and the Profile form opened twice (built and tested on claude/nice-ramanujan-vivhw1, not released)
 - Done: the two causes of the chance failure in GitHub Tests run 49977950772 are fixed (STATUS.md, top), and two more found while proving it (the documents test depended on the order in which older playbooks are converted; the Library headings browser test did not wait for the page to put the focus back). API test files take their made-up website numbers from tests/lib/test_numbers.ts, a rule in tools/rules_check.py keeps numbers from the clock out, and the Profile form opened twice at the same moment now shows what is saved (supabase/functions/api/app.ts, with its test).
 - Testing: the whole API list on fresh databases, several times, no failure, again on 2026-12-21 with the live code 1b7f64dd merged in. GitHub Tests passed on d043268 (run 50848710010, 2026-12-21). AI review: GitHub issue 127, no "Must fix", its four test points done.
