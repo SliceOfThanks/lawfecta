@@ -202,6 +202,9 @@ def check(arts):
     # Step 126f: a picture a person supplied (GIVEN in tools/help_shots.mjs) must be in docs/images/help, and the
     # script must never take it again (Stacey 2026-12-21: only her own picture on the swimlane chart article)
     given = re.search(r"export const GIVEN = \[(.*?)\];", shots_src, re.S)
+    if not given:
+        # AI review 132 (tests 4): a missing or renamed list must fail, never pass with no picture to protect
+        errors.append("tools/help_shots.mjs: the list GIVEN of supplied pictures is missing (export const GIVEN = [...];)")
     for g in re.findall(r'"([a-z0-9-]+/[0-9]+)"', given.group(1) if given else ""):
         if not (ROOT / "docs" / "images" / "help" / (g + ".png")).is_file():
             errors.append(f"tools/help_shots.mjs: the supplied picture {g}.png is not in docs/images/help")

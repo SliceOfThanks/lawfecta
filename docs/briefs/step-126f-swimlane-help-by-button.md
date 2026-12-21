@@ -25,7 +25,7 @@ A rewrite of the Help Center article "Draw and change a swimlane chart" (slug sw
 3. Under the chart: "Change the chart with Dela AI" with "Send", and "↶ Undo this" on each answer; "Chart as a list"; "Attached pictures".
 4. The heading: "Show" and "Hide". Then what works without a button (dragging, double-clicking, the blue dot) in three short bullets.
 5. Stacey's picture (docs/images/help/swimlane-chart/1.png, 1112 x 378, only buttons, no names or client data) sits right above the button part, as she sent it, with no marks. One line under it says why a button is grey. No other picture.
-6. About a quarter shorter than the current article (2,120 words before, about 1,570 after), with the buttons easy to find. It keeps the Help Center's sections (docs/help/TEMPLATE.md), each shorter, and every rule and limit.
+6. About 15% shorter than the current article (2,056 words before, 1,742 after, counted the same way), with the buttons easy to find. It keeps the Help Center's sections (docs/help/TEMPLATE.md), each shorter, and every rule and limit.
 Done looks like: a member finds the one button they need in a few seconds and knows when to use it.
 
 ## Where
@@ -76,7 +76,7 @@ No new settings, switches or business numbers. The article reads its numbers fro
 
 ## Success looks like
 - Every button on the screen has one bullet, in the screen's order, checked against app/dela-app.js and a rendered screen.
-- The article is about a quarter shorter than the current one (2,120 words before, about 1,570 after).
+- The article is about 15% shorter than the current one (2,056 words before, 1,742 after, counted the same way). The independent review of the screen code (14 points, 13 confirmed and used) added the missing grey buttons, what "Use my steps" draws, and four answers in "If something goes wrong".
 - python3 tools/help_seed.py --check passes, and tools/rules_check.py finds nothing.
 - In the Help Center (https://www.lawfecta.co/dela?tab=help&article=swimlane-chart), Stacey's picture shows right above the button part, and the article has no other picture.
 - The migration changes only the text wave 76 left; the release step stops if the article did not change.
