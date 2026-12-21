@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Tooling, 2026-12-21: one AI review per release (nothing released to the site), branch claude/determined-lovelace-xlz13l
+- Stacey 2026-12-21: the GitHub Anthropic key cost about $110 in December (111 reviews at about $1; 51 releases recorded). Brief docs/briefs/ai-review-once-per-release.md.
+- CLAUDE.md, Safety kit: one AI review for each release to the site. No second review after fixes, no "second look", none for unreleased work or for changes that release nothing.
+- The "AI review" workflow skips a release already reviewed (same two commits, or the same starting commit and a later commit of the same work) and spends nothing. "again" box only on Stacey's word. Tests in tests/ai_review_test.mjs.
+- A chat gets both when its branch has them: new chats after the pull request into main is merged, open chats after they merge main. Until then an open chat still reviews the old way.
+- Waiting on Stacey: a monthly spend limit on the key's workspace in the Anthropic Console.
+
 ## Step 126f, 2026-12-21: the swimlane chart article, button by button, under Stacey's picture (BUILT on claude/sweet-lamport-qdu7n9, NOT released)
 - Stacey 2026-12-21, after testing the chart on an SOP: "Tested it and it works well. Ensure in the help center that we have it neatly organized and very clear and informative, but keep it succinct and use bullets as needed to explain what each of these buttons does, why they use it, when they use it, and what they use it for." With her screenshot of the button rows: "add this image into the help center above the section for visual." Then: "I do not want you to add any other pictures except the one I sent to the help center." Then "Go build it".
 - Brief: docs/briefs/step-126f-swimlane-help-by-button.md (acceleration mode).
