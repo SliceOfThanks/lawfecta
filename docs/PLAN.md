@@ -2,7 +2,7 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-14): step 133, choose the AI models in the admin area (OpenAI and Claude, main and secondary)
+## Step 133 RELEASED 2026-12-21 (the site runs 1b7f64dd, release record 57): choose the AI models in the admin area (OpenAI and Claude, main and secondary). Waits for: Stacey adds the Anthropic key, runs the check file, then chooses the models herself
 Brief docs/briefs/step-133-ai-model-choice.md.
 - Done: the owner's card "AI models" (admin area, "AI and files"), the model lists that refresh daily, main and secondary AI, every AI job on Lawfecta's key following the main AI, "Test this model", the 7-day table of which model answered.
 - Testing: Stacey's check file docs/tests/step-133-ai-models-chatgpt-prompt.md (owner login). It moves Dela AI to Claude for about ten minutes and puts it back.
