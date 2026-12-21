@@ -3740,6 +3740,89 @@ async function docDraft(ctx: Ctx) {
     notices: [...(removed.length ? ["Dela AI removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra });
 }
 
+// ---------- Step 143 release 2: the writing runs in the background (switch gen_background) ----------
+// The browser no longer waits a minute for one long answer. POST /documents/draft/start makes a job, starts docDraft
+// and answers at once; the browser asks GET /documents/draft/jobs every few seconds; when the writing ends the member
+// is told (a notification, and an email when their browser has stopped asking). docDraft itself is not changed.
+
+// A number of seconds from Settings; a missing or unreadable value gives the fallback
+async function draftSeconds(ctx: Ctx, key: string, dflt: number) {
+  const n = Number(await setting(ctx, "documents.draft_job." + key, String(dflt)));
+  return Number.isFinite(n) && n >= 0 ? n : dflt;
+}
+type DraftEnd = { ok: boolean; reason: string; result: Record<string, unknown> | null; status: number; threw?: unknown };
+
+// POST /documents/draft/start: the same body as POST /documents/draft
+async function docDraftStart(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = uuid(ctx.body.org_id), requestId = str(ctx.body.request_id, 80);
+  if (!org || !requestId) throw new HttpError(400, "bad_request");
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "gen_background", p_person: s.person_id })) return json(ctx, { ok: false, reason: "background_off" });
+  const st = await rpc<Record<string, any>>(ctx, "dela_draft_job_start", { p_person: s.person_id, p_side: s.side, p_org: org, p_request: requestId, p_chat: uuid(ctx.body.from_chat),
+    p_type: str(ctx.body.type, 40), p_title: str((ctx.body.answers as Record<string, unknown> | null)?.name, 200).trim() });
+  if (!st?.ok) return json(ctx, st ?? { ok: false, reason: "bad_request" });
+  const job = { ...(st.job as Record<string, unknown>) };
+  const answer = job.result as Record<string, unknown> | null;
+  delete job.result;
+  // The same request again: nothing is started, the job that exists is answered
+  if (!st.created) return json(ctx, job.status === "ready" && answer ? { ...answer, job } : { ok: true, pending: true, job });
+
+  const run: Promise<DraftEnd> = (async () => {
+    try {
+      const res = await docDraft(ctx);
+      const body = await res.json().catch(() => null) as Record<string, unknown> | null;
+      const ok = res.status === 200 && body?.ok === true;
+      return { ok, reason: ok ? "" : str(body?.reason, 80) || "error", result: body, status: res.status };
+    } catch (e) {
+      console.error("draft_job", String((e as Error)?.message ?? e).slice(0, 200));
+      return { ok: false, reason: e instanceof HttpError ? e.code : "error", result: null, status: 500, threw: e };
+    }
+  })();
+  const finish = (end: DraftEnd, inline: boolean) => rpc<Record<string, any>>(ctx, "dela_draft_job_finish", { p_job: job.id, p_attempt: st.attempt, p_ok: end.ok, p_reason: end.reason, p_result: end.result, p_inline: inline });
+
+  // A short wait keeps what is refused at once answered at once (no firm profile, no name, a full Library)
+  const waitMs = Math.round(await draftSeconds(ctx, "wait_seconds", 3) * 1000);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const wait = new Promise<null>((done) => { timer = setTimeout(() => done(null), waitMs); });
+  const first = await Promise.race([run, wait]);
+  clearTimeout(timer);
+  if (first) {
+    const fin = await finish(first, true);
+    if (first.threw) throw first.threw;
+    if (first.status !== 200 || !first.result) return json(ctx, first.result ?? { ok: false, reason: "error" }, first.status);
+    const done = { ...((fin?.job ?? job) as Record<string, unknown>) };
+    delete done.result;
+    return json(ctx, { ...first.result, job: done });
+  }
+  // The answer goes out now; the writing goes on, and its end is recorded and told to the member
+  const rest = run.then(async (end) => {
+    const fin = await finish(end, false);
+    // The email (only for a member who has left) goes at once; the queue would send it a little later anyway
+    if (fin?.email_id) await sendEmail(ctx, String(fin.email_id));
+  }).catch((e) => console.error("draft_job_finish", String((e as Error)?.message ?? e).slice(0, 200)));
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime?.waitUntil?.(rest);
+  return json(ctx, { ok: true, pending: true, job });
+}
+
+// GET /documents/draft/jobs: this member's writings on this side that they have not seen yet. Never an error for a
+// signed-in member: with the switch off, or with no side, the list is empty.
+async function docDraftJobs(ctx: Ctx) {
+  const s = await member(ctx);
+  const sided = s.side === "attorney" || s.side === "freelancer";
+  if (!sided || !await rpc<boolean>(ctx, "dela_switch_on", { p_key: "gen_background", p_person: s.person_id })) {
+    return json(ctx, { ok: true, jobs: [], estimate_seconds: await rpc<number>(ctx, "dela_draft_job_estimate", {}) });
+  }
+  return json(ctx, await rpc(ctx, "dela_draft_jobs_list", { p_person: s.person_id, p_side: s.side }));
+}
+
+// POST /documents/draft/seen: the member saw the result. Someone else's job answers not_found, as a missing one does.
+async function docDraftSeen(ctx: Ctx) {
+  const s = await member(ctx);
+  const id = need(uuid(ctx.body.id));
+  return json(ctx, await rpc(ctx, "dela_draft_job_seen", { p_person: s.person_id, p_id: id }));
+}
+
 async function docCurrent(ctx: Ctx, s: Session, id: string) {
   const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
   if (!cur?.ok) return { cur, body: null };
@@ -11927,6 +12010,8 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
     return { ok: true };
   }
   if (j.kind === "files_sweep") return await filesSweep(ctx);
+  // Step 143 release 2: a background writing whose worker died is reported as failed once the timeout has passed
+  if (j.kind === "draft_job_check") { await rpc(ctx, "dela_draft_job_expire", { p_job: String(j.payload?.job_id ?? "") }); return { ok: true }; }
   if (j.kind === "tool_read") return await toolReadJob(ctx, String(j.payload?.read_id ?? ""));
   if (j.kind === "tool_review") return await toolReviewDaily(ctx);
   if (j.kind === "catalog_sheet_sync") return await catalogSheetJob(ctx);
@@ -12749,6 +12834,9 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /documents/role-categories": return await docRoleCategories(ctx);
       case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist; const two = await sopTwo(ctx, s.person_id); if (two) { delete types.workflow; delete types.playbook; } return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: two ? STARTERS.map((x) => ({ ...x, type: livingType(x.type) })) : STARTERS, kpi_examples: KPI_EXAMPLES }); }
       case "POST /documents/draft": return await docDraft(ctx);
+      case "POST /documents/draft/start": return await docDraftStart(ctx);
+      case "GET /documents/draft/jobs": return await docDraftJobs(ctx);
+      case "POST /documents/draft/seen": return await docDraftSeen(ctx);
       case "POST /documents/check": return await docCheck(ctx);
       case "POST /documents/fix": return await docFix(ctx);
       case "GET /documents/swimlane/info": return await docSwimlaneInfo(ctx);
