@@ -5,7 +5,7 @@ audience: attorney
 wave: 82
 kind: article
 switch: gen_progress
-screen: ask
+screen: delegate
 sort: 22
 summary: After you click "Generate SOP now", a card shows what Dela AI is doing and about how long is left. You can open other pages in Dela AI, and a pop-up in the bottom left corner tells you when your SOP is ready.
 ---
