@@ -66,7 +66,15 @@ Group 1. Log in as the owner. This is the only login in this test.
 11. Mistake check: the pop-up does not come back. Go to: https://www.lawfecta.co/dela?tab=home
    Expect: the Home page opens. After 5 seconds there is no box "Your SOP is ready" in the bottom left corner.
 
-12. Sign out: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens.
+12. Mistake check: close the pop-up without opening the SOP. Go to: https://www.lawfecta.co/dela?tab=delegate
+   Find: the chat from step 2 is still open, with the button "Generate SOP now" under Dela AI's newest answer, in the middle of the page.
+   Do: click "Generate SOP now". As soon as the box "Dela AI is writing your SOP" shows, click "Projects" in the menu on the left. Wait on the Projects page, without clicking, for up to 3 minutes, until the box "Your SOP is ready" shows in the bottom left corner. Then click the small "×" at the top right of that box.
+   Expect: the box disappears and the Projects page stays open. No document opens.
+
+13. The closed pop-up stays closed. Go to: https://www.lawfecta.co/dela?tab=home
+   Expect: the Home page opens. After 5 seconds there is no box "Your SOP is ready" in the bottom left corner.
+
+14. Sign out: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens.
 
 Check the results
 Nothing more to check: every step above was checked on the screen as the owner. In your report, also write the two times: the countdown line you wrote down in step 3, and the seconds you counted in step 4.

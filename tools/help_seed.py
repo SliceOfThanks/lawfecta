@@ -82,7 +82,8 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "80": ROOT / "supabase" / "migrations" / "0704_help_profile_mockup.sql",
          # Wave 82 (step 143): the guide to the wait while Dela AI writes a document (status card, countdown, the line
          # in the left menu, the "ready" pop-up), and a link to it from the guide to the conversation. Wave 81 and
-         # 0705 belong to another chat's work; 0706 and 0707 are step 143's own migrations
+         # 0705 belong to another chat's work; 0706 (the switch gen_progress) and 0708 are this release's own migrations.
+         # 0707 is kept for release 2 of step 143 and is in no release yet
          "82": ROOT / "supabase" / "migrations" / "0708_help_gen_wait.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
