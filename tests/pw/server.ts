@@ -374,6 +374,19 @@ async function fakeArea(u: string, opts: RequestInit): Promise<Response | null> 
     : { area: keys, confidence: "clear", options: [], reason: "It opens and organises a matter." };
   return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(a) } }], usage: { prompt_tokens: 40, completion_tokens: 12 } });
 }
+// Step 143: gen-wait-test.js makes Dela AI slow, or fail, when it writes a document from a chat, with POST
+// /test/draftwait: a number of milliseconds ("12000"), "down", or "down:<milliseconds>" (wait, then fail). Only the
+// request that writes the draft is touched (its system prompt opens as draftSystem does); after the wait it is answered
+// as before. Empty (the default): nothing waits, so no other suite changes.
+let draftWait = "";
+async function fakeDraftWait(u: string, opts: RequestInit): Promise<Response | null> {
+  if (!draftWait || !u.startsWith("https://api.openai.com/v1/chat/completions") || typeof opts.body !== "string") return null;
+  const body = JSON.parse(opts.body);
+  if (!String(body?.messages?.[0]?.content ?? "").startsWith("You are Dela AI, the document assistant inside Lawfecta, writing one ")) return null;
+  const [first, second] = draftWait.split(":"), down = first === "down", wait = Number(down ? second : first);
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  return down ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
+}
 // Webhook receiver stand-in (Step 7): hooks.example.com is a public address that records what it gets
 const webhookHits: Array<{ type: string; body: string; signature: string }> = [];
 // Step 96b-2: the public help sites DELA reads in tool-reading-test.js
@@ -508,6 +521,8 @@ const deps = {
     if (st) return st;
     const area = await fakeArea(u, url instanceof Request ? { body: opts.body } : opts);
     if (area) return area;
+    const slow = await fakeDraftWait(u, url instanceof Request ? { body: opts.body } : opts);
+    if (slow) return slow;
     const ai = fakeAi(u, url instanceof Request ? { headers: url.headers, body: opts.body } : opts);
     if (ai) return ai;
     if (u.endsWith("/dispatches")) { lastDispatch = JSON.parse(String(opts.body)); return new Response(null, { status: 204 }); }
@@ -539,6 +554,7 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
     return Response.json({ rows: Array.isArray(r) ? r.at(-1).rows : r.rows });
   }
   if (url.pathname === "/test/ckmode" && req.method === "POST") { ckMode = (await req.text()).trim(); return Response.json({ ok: true, mode: ckMode }); }
+  if (url.pathname === "/test/draftwait" && req.method === "POST") { draftWait = (await req.text()).trim(); return Response.json({ ok: true, mode: draftWait }); }
   if (url.pathname === "/test/area" && req.method === "POST") { areaMode = (await req.text()).trim(); return Response.json({ ok: true, mode: areaMode }); }
   // Step 114 (articles-card-test.js): what DELA sent to the website as community articles
   if (url.pathname === "/test/bd-articles") return Response.json(bdArts);
