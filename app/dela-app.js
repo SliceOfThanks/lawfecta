@@ -3341,7 +3341,8 @@
       var send = bgOn() ? api.post("/documents/draft/start", body).then(function (r0) {
         if (r0 && r0.ok === false && r0.reason === "background_off") return api.post("/documents/draft", body);
         if (r0 && r0.ok && r0.pending && r0.job) return genWait(r0.job);
-        if (r0 && r0.job) r0.job_id = null; // it ended at once and the server already counts it as seen
+        // It ended at once, or this request's job had ended earlier: marking it seen again changes nothing
+        if (r0 && r0.job && r0.job.id) r0.job_id = r0.job.id;
         return r0;
       }) : api.post("/documents/draft", body);
       return send.then(function (r) {
