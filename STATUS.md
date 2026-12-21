@@ -7,11 +7,11 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-## Step 112, 2026-12-21: Settings in four tabs, PLAN AND MOCK-UP ONLY (no code, nothing released), branch claude/great-johnson-9yoyik
+## Step 112, 2026-12-21: AI options in plain words, PLAN AND MOCK-UP 2 ONLY (no code, nothing released), branch claude/great-johnson-9yoyik
 - Stacey 2026-12-21: "We need to reevaluate the MCP connection and add their own key because it's a bit jumbled and confusing." She sent "Dela AI settings redesign" and an interactive prototype and asked for an evaluation, a plan and a mock-up of what moves, goes and changes.
 - Brief and plan: docs/briefs/step-112-settings-tabs-ai-provider-connected-apps.md. Mock-up: docs/mockups/step-112-settings-mockup.html.
-- Settings (tab=ai) becomes General, Subscription, AI Provider (tab=provider), Connected Apps (tab=apps); Home's key question becomes "Save your included Dela AI actions". No change to the API, key storage or routing; one new switch, settings_tabs.
-- Kept from today though the attached design left them out: firm key, "Remove key", a saved key not in use, This month, "Chat and documents only", the Claude key and Talk note, the freelancer wording, the connected list with "Disconnect", plan and switch states.
+- Revision 2 the same day (Stacey: still hard to follow; build it for someone who is not technical, streamlined): Settings (tab=ai) becomes General, Subscription, AI options (tab=aioptions) with three boxes; each setup is three one-question screens; Home's key question becomes "Have an OpenAI or Claude API key?". No change to the API, key storage or routing; one new switch, settings_tabs.
+- Kept from today though the attached design left them out: firm key (now a choice in the key setup), "Remove key", a saved key not in use, "Chat and documents only", the Claude key and Talk note, the freelancer wording, "Disconnect". "Talking to the AI" leaves Settings for the Help Center.
 - Not built. The build starts after Stacey has seen the mock-up.
 
 ## Tooling, 2026-12-15: no approval prompt for read-only Supabase checks (nothing released to the site), branch claude/relaxed-ride-oxpf2w
