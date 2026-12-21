@@ -2,10 +2,13 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-18): test numbers that cannot clash and the Profile form opened twice (built and tested on claude/nice-ramanujan-vivhw1, not released)
+## Newest (2026-12-21): test numbers that cannot clash and the Profile form opened twice (RELEASED 2026-12-21: the site runs bff037f, release record 58, api 259)
 - Done: the two causes of the chance failure in GitHub Tests run 49977950772 are fixed (STATUS.md, top), and two more found while proving it (the documents test depended on the order in which older playbooks are converted; the Library headings browser test did not wait for the page to put the focus back). API test files take their made-up website numbers from tests/lib/test_numbers.ts, a rule in tools/rules_check.py keeps numbers from the clock out, and the Profile form opened twice at the same moment now shows what is saved (supabase/functions/api/app.ts, with its test).
-- Testing: the whole API list on fresh databases, several times, no failure, again on 2026-12-21 with the live code 1b7f64dd merged in. GitHub Tests passed on d043268 (run 50848710010, 2026-12-21). AI review: GitHub issue 127, no "Must fix", its four test points done.
-- Waiting on Stacey: her go to release (an api deploy; no migration, no switch, nothing new on any screen). It can also go out with the next release from another chat that merges this branch.
+- Testing: the whole API list on fresh databases, several times, no failure, again on 2026-12-21 with the live code 1b7f64dd merged in. GitHub Tests passed on d043268 (run 50848710010, 2026-12-21). AI review: GitHub issue 127, no "Must fix", its four test points done. GitHub Tests passed on the released commit bff037f (run 50863703413).
+- Released 2026-12-21 on Stacey's word ("Release fixes"): no migration, no switch, nothing new on any screen. The Profile fix reaches every member (profile_two_way and bd_profile_sync are on for everyone). Change log entry "step 116 fix 1" given and added to docs/CHANGELOG.md.
+- Waiting on Stacey: nothing.
+- Needs testing in real use: pilot check 116-5 (the Profile page opened in two tabs right after a change on the public page).
+- Next for other chats: merge bff037f before the next release. A test file that still builds numbers from the clock fails tools/rules_check.py and takes a two-line change. The chat on claude/dazzling-feynman-3knhr0 drops its own listingPull fix (30645b3) in favour of the live one when it merges.
 - Needs work later: the browser tests (tests/pw) and the SQL tests still use fixed member numbers picked by hand. Those do not come from the clock, so they cannot clash by chance, only when someone picks a number already used.
 ## Newest (2026-12-14): step 133, choose the AI models in the admin area (OpenAI and Claude, main and secondary)
 Brief docs/briefs/step-133-ai-model-choice.md.
