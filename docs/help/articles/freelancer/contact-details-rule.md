@@ -3,6 +3,7 @@ slug: contact-details-rule
 title: Why contact details are removed from profiles
 audience: freelancer
 wave: 4
+revised: 88
 kind: article
 switch: profile_contact_rule
 screen: ""
@@ -13,7 +14,7 @@ summary: Dela AI removes emails, phone numbers, links and handles from profiles 
 What counts as contact details, what Dela AI does, and why.
 
 ## What it is
-When you save your profile, Dela AI removes emails (also when written out as "at" and "dot"), phone numbers, links, booking links, social and chat handles. They become "[removed]". Your phone, website and booking link fields stay private.
+When you save your profile, Dela AI removes emails (also when written out as "at" and "dot"), phone numbers, links, booking links, social and chat handles. They become "[removed]". A freelancer's profile has no box for a phone number, a website, a booking link or a LinkedIn address. Attorneys message you and book calls through Lawfecta.
 
 ## Why you would use it
 Work found on Lawfecta stays on Lawfecta, so you keep the agreement, held payment and support.

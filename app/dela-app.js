@@ -7012,7 +7012,7 @@
     (pp.articles || []).forEach(function (a) { card.appendChild(item("Article", a.title, a.text || "", "")); });
     // Step 129: with the items split over the Articles and Promotions tabs, the one button clears both halves, and says so
     var done = h("button", { class: "ghost small", type: "button", id: "prepared-done" }, otherTab ? "I have added all of these" : "I have added these");
-    if (otherTab) card.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "\"I have added all of these\" also clears what was prepared for you in the " + otherTab + " tab." }));
+    if (otherTab) card.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "\"I have added all of these\" also clears what was prepared for you " + (pfMenuOn() ? "under \"" + otherTab + "\" in the menu." : "in the " + otherTab + " tab.") }));
     done.addEventListener("click", function () { done.disabled = true; api.post("/profile/prepared/done", {}).then(function () { prof.data = null; draw(); }).catch(function (e) { done.disabled = false; D.toast(app, D.errorText(e.message), true); }); });
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, writePath ? h("a", { class: "btn small blue", href: writePath, target: "_blank", rel: "noopener" }, "Open my listing on the Lawfecta website") : null, done));
     return card;
