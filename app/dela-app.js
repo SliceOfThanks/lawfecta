@@ -3070,6 +3070,9 @@
   // in the browser leaves it when the member signs out
   function genForget() {
     gen.gone = true; gen.pops = [];
+    // Signing out while Dela AI writes: the browser must not ask "Leave site?" on the way to the logout page
+    // (AI review of step 143 after fixes, tests 1). A member who chose "Stay" was left on "Signing you out...".
+    window.removeEventListener("beforeunload", genLeaveAsk); clearInterval(gen.timer); gen.timer = null;
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("dela.gen.") === 0) localStorage.removeItem(k); }); } catch (e) { /* private windows */ }
   }
   // Whose writing or pop-up is it: the person and the workspace it was started in (AI review of step 143, privacy 1).
@@ -3175,7 +3178,7 @@
     set("bar", function (el) { el.style.width = genPct(job) + "%"; });
     gen.side.forEach(genSideOne);
   }
-  function genLeaveAsk(e) { if (!gen.job) return undefined; e.preventDefault(); e.returnValue = "Dela AI is still writing your document."; return e.returnValue; }
+  function genLeaveAsk(e) { if (!gen.job || gen.gone) return undefined; e.preventDefault(); e.returnValue = "Dela AI is still writing your document."; return e.returnValue; }
   function genBegin(forChat, word, title) {
     if (!gpOn()) return;
     gen.job = { chat: forChat, word: word, title: title, at: Date.now(), est: genEstimate(), who: genWho(), side: me.side };

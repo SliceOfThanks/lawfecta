@@ -610,6 +610,23 @@ const member = async (uid, name, side, plan) => sql(`insert into people (bd_memb
       ok((await keys()).length === 0, "after \"Sign out\" no entry starting with \"dela.gen.\" is left in the browser: " + JSON.stringify(await keys()));
       ok((await p.evaluate(() => localStorage.getItem("not.dela.gen"))) === "stays", "an entry that is not this step's is left alone");
       await s.ctx.close(); s = null;
+      // Signing out while Dela AI writes raises no leave question (AI review of step 143 after fixes, tests 1)
+      s = await open(browser); const q = s.page;
+      await newChat(q);
+      await keep(q, "secs", [20]); await keep(q, "req", null);
+      await draftWait(5000);
+      const sentOut = q.waitForRequest((r) => r.url().includes("/documents/draft") && r.method() === "POST", { timeout: 20000 });
+      await dela(q).locator("#aw-gen").click();
+      await sentOut;
+      await q.waitForTimeout(800);
+      let askedOut = 0;
+      q.on("dialog", (d) => { if (d.type() === "beforeunload") askedOut++; });
+      await dela(q).locator("button.avatar").click();
+      await dela(q).getByRole("menuitem", { name: "Sign out" }).click();
+      await q.waitForURL((u) => !u.pathname.includes("/page/DELA-App"), { timeout: 20000 });
+      ok(askedOut === 0, "signing out while Dela AI writes raises no leave question: " + askedOut);
+      await q.waitForTimeout(5500);
+      await s.ctx.close(); s = null;
     });
 
     // ---------- 10. Two tabs of one browser keep each other's pop-ups ----------
