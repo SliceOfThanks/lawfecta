@@ -2997,6 +2997,116 @@
       (o.length ? "\n\nPoints the attorney has not confirmed yet. Do not guess them. Where a point belongs to a step or a section, write \"[To confirm: the point]\" there:\n" + o.map(function (x) { return "- " + x; }).join("\n") : "");
   }
   function convOn() { return !!(v2() && (me.switches || {}).dela_conversation && (chat.ws || {}).library); }
+  // ---------- Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): the quick answers card ----------
+  // Switch chat_to_draft. A click on "Generate ... now" first asks Dela AI what a newcomer would still have to ask
+  // (POST /ai/chat/quick-answers). The points show on one card under the newest answer; every one is optional, and
+  // "Write it now" is always there. The check never holds the draft back: no points, a refusal, an error or a slow
+  // answer all go straight on to writing, and so does a second click on "Generate ... now".
+  // dwQa keeps one entry per chat until that chat's draft is written, so the answers survive a failed try, a visit to
+  // another chat and the firm profile page: st "loading" | "card" | "none", the points, the answers (ans), what is typed
+  // and not yet set (typed), and how the member chose to write (mode "answers" | "skip").
+  function qaOn() { return !!((me.switches || {}).chat_to_draft && convOn()); }
+  // How long the page waits for the points before it writes without them, and how close two clicks count as one.
+  // Both are about the screen only: what the card may hold comes from the server (documents.chat.quick_answers_max).
+  var dwQa = {}, QA_WAIT_MS = 30000, QA_TWICE_MS = 700; // rules-ok: waiting times of the page, not business numbers
+  function dwQaNow() { return qaOn() && chat.id ? dwQa[chat.id] || null : null; }
+  function dwQaHere(forChat) { return chat.id === forChat && dwOnAsk() && dw.page === "chat" && !!chatEl; }
+  function dwQaMine() { return chat.messages.filter(function (m) { return m.role === "user"; }).length; }
+  function dwGenLabel(b) {
+    var q = dwQaNow();
+    return dw.genBusy ? "Writing your " + dwGenWord(b) + "..." : q && q.st === "loading" ? "Checking what is left..." : "Generate " + dwGenWord(b) + " now";
+  }
+  // True when the check was started and the card decides what comes next; false when the draft is written now
+  function dwQaCheck() {
+    var forChat = chat.id, q = dwQa[forChat];
+    // A check that found nothing or failed is not final: once the conversation has gone on, the next click checks again
+    if (q && q.st === "none" && dwQaMine() > q.n) { delete dwQa[forChat]; q = null; }
+    if (q) {
+      // A second click: the member does not want to wait, or the card is already there. Write at once.
+      if (q.st === "loading") q.st = "none";
+      if (q.st === "card" && !q.mode) q.mode = "answers";
+      return false;
+    }
+    q = dwQa[forChat] = { st: "loading", t0: Date.now(), req: newId(), n: dwQaMine(), points: [], ans: {}, typed: {}, mode: "", focus: false };
+    drawChat();
+    dwSay("Dela AI is checking what is left before it writes.");
+    var onward = function () { q.st = "none"; if (!dwQaHere(forChat)) return; if (dw.genBusy) drawChat(); else dwGenerate2(); };
+    var timer = setTimeout(function () { if (dwQa[forChat] === q && q.st === "loading" && dwQaHere(forChat)) onward(); }, QA_WAIT_MS);
+    api.post("/ai/chat/quick-answers", { chat_id: forChat, request_id: q.req }).catch(function () { return null; }).then(function (r) {
+      clearTimeout(timer);
+      // The member already went on (a second click, or the wait ran out): the draft is being written without the card
+      if (dwQa[forChat] !== q || q.st !== "loading") return;
+      var seen = {}, pts = (r && r.ok && Array.isArray(r.points) ? r.points : []).map(function (p, i) {
+        var x = p || {}, id = String(x.id || "q" + (i + 1));
+        return { id: id, question: String(x.question || "").trim(), suggest: String(x.suggest || "").trim(),
+          choices: (Array.isArray(x.choices) ? x.choices : []).map(function (c) { return String(c || "").trim(); }).filter(Boolean) };
+      }).filter(function (p) { if (!p.question || seen[p.id]) return false; seen[p.id] = 1; return true; });
+      if (!pts.length) { onward(); return; }
+      q.st = "card"; q.points = pts; q.focus = true;
+      // On another chat or page the card waits: it is drawn, with the focus on its heading, when the member comes back
+      if (dwQaHere(forChat)) { drawChat(); dwSay("Quick answers before I write it. " + dwQaSub(pts.length)); }
+    });
+    return true;
+  }
+  function dwQaSub(n) { return n + (n === 1 ? " short answer" : " short answers") + " will make the first draft more complete. Each one is optional."; }
+  // What goes to the draft writer: only the points the member answered. A box that holds words counts as an answer.
+  function dwQaList(forChat) {
+    var q = qaOn() ? dwQa[forChat] : null, out = [];
+    if (!q || q.st !== "card" || q.mode === "skip") return undefined;
+    q.points.forEach(function (p) {
+      var a = q.ans[p.id], t = String(q.typed[p.id] || "").trim();
+      if (!a && t) a = { answer: t, how: "said" };
+      if (a) out.push({ question: p.question.slice(0, 300), answer: String(a.answer || "").slice(0, 600), how: a.how });
+    });
+    return out.length ? out : undefined;
+  }
+  // The card for the chat on screen, or nothing. A conversation that went on after the card was made gets a fresh
+  // check at the next click, unless the member already answered on the card: answers are never thrown away.
+  function dwQaShown() {
+    var q = dwQaNow();
+    if (!q || q.st !== "card" || chat.busy || chat.pending) return null;
+    if (dwQaMine() > q.n && !dw.genBusy && !q.mode && !Object.keys(q.ans).length && !Object.keys(q.typed).some(function (k) { return String(q.typed[k] || "").trim(); })) { delete dwQa[chat.id]; return null; }
+    return q;
+  }
+  function dwQaCard(q) {
+    var busy = !!dw.genBusy, word = dwGenWord(dwBuild() || {});
+    var touch = function () { q.mode = ""; };
+    function point(p) {
+      var a = q.ans[p.id], el = h("div", { class: "qa-point" + (a ? " done" : ""), "data-id": p.id, role: "group", "aria-label": p.question });
+      var again = function (focusOn) { var f = point(p); if (el.parentNode) el.parentNode.replaceChild(f, el); var t = f.querySelector(focusOn); if (t) t.focus(); };
+      var set = function (answer, how) { q.ans[p.id] = { answer: answer, how: how }; touch(); again(".qa-change"); };
+      el.appendChild(h("p", { class: "qa-q", text: p.question }));
+      if (a) {
+        el.appendChild(h("p", { class: "qa-a" }, a.how === "na" ? h("span", { text: "Marked: does not apply" }) : [h("b", { text: "Your answer: " }), h("span", { text: a.answer })], " ",
+          h("button", { class: "linkish qa-change", type: "button", disabled: busy ? "disabled" : null, "aria-label": "Change your answer to: " + p.question, onclick: function () {
+            // An answer the member typed goes back into the box, so it can be corrected and not typed again
+            if (a.how === "said" && p.choices.indexOf(a.answer) < 0) q.typed[p.id] = a.answer;
+            delete q.ans[p.id]; touch(); again(".qa-in");
+          } }, "Change")));
+        return el;
+      }
+      if (p.choices.length) el.appendChild(h("div", { class: "qa-row", role: "group", "aria-label": "Answers to pick" }, p.choices.map(function (c) {
+        return h("button", { class: "ghost small qa-choice", type: "button", disabled: busy ? "disabled" : null, onclick: function () { set(c, "said"); } }, c);
+      })));
+      if (p.suggest) el.appendChild(h("p", { class: "qa-sug" }, h("b", { text: "Dela AI suggests: " }), h("span", { text: p.suggest }), " ",
+        h("button", { class: "ghost small qa-use", type: "button", disabled: busy ? "disabled" : null, "aria-label": "Use this: " + p.suggest, onclick: function () { set(p.suggest, "suggested"); } }, "Use this")));
+      var box = h("input", { type: "text", class: "qa-in", maxlength: "600", placeholder: "Type your answer", "aria-label": "Your answer to: " + p.question, value: q.typed[p.id] || "", disabled: busy ? "disabled" : null });
+      box.addEventListener("input", function () { q.typed[p.id] = box.value; touch(); });
+      box.addEventListener("keydown", function (ev) { if (ev.key !== "Enter") return; ev.preventDefault(); var t = box.value.trim(); if (!t) return; delete q.typed[p.id]; set(t, "said"); });
+      el.appendChild(h("div", { class: "qa-row" }, box,
+        h("button", { class: "linkish qa-na", type: "button", disabled: busy ? "disabled" : null, "aria-label": "Does not apply: " + p.question, onclick: function () { delete q.typed[p.id]; set("", "na"); } }, "Does not apply")));
+      return el;
+    }
+    var write = function (mode) { return function () { if (dw.genBusy || dw.genAsk) return; q.mode = mode; dwGenerate(); }; };
+    return h("section", { class: "dw-ask qa-card", id: "qa-card", "aria-labelledby": "qa-h" },
+      h("h3", { class: "qa-h", id: "qa-h", tabindex: "-1", text: "Quick answers before I write it" }),
+      h("p", { class: "qa-sub", id: "qa-sub", text: dwQaSub(q.points.length) }),
+      aiNoticeShort(),
+      h("div", { class: "qa-points" }, q.points.map(point)),
+      h("div", { class: "qa-acts", role: "group", "aria-label": "Write the " + word },
+        h("button", { class: "blue", type: "button", id: "qa-go", disabled: busy ? "disabled" : null, onclick: write("answers") }, busy ? "Writing your " + word + "..." : "Write it with these answers"),
+        h("button", { class: "ghost", type: "button", id: "qa-skip", disabled: busy ? "disabled" : null, onclick: write("skip") }, "Write it now")));
+  }
   // What DELA has so far: from its newest answer that was about a playbook
   // Step 122b: the kind of work this chat is about. Dela AI uses the Lawfecta Team's guidance for that kind of work
   // only, so the member sees the focus on the card and can change it.
@@ -3050,6 +3160,9 @@
   // and then "Limit reached". The room is looked at first, so the pop-up comes at once and nothing is written.
   function dwGenerate() {
     if (dw.genBusy || dw.genAsk || !chat.id) return;
+    // Step 142: a double click on the button is one click, so it does not skip the quick answers by accident
+    var qa0 = dwQaNow();
+    if (qa0 && qa0.st === "loading" && Date.now() - qa0.t0 < QA_TWICE_MS) return;
     dw.genAsk = true;
     // AI review of step 119f (payments 1 and 3): a limit of 0 or less means no limit, as lim() reads it, and a check that
     // fails lifts the block: the server still refuses at the limit
@@ -3057,6 +3170,8 @@
       dw.genAsk = false;
       var pbu = u && u.playbooks;
       if (pbu && typeof pbu.limit === "number" && pbu.limit > 0 && pbu.used >= pbu.limit) { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
+      // Step 142: the quick answers card comes first, once per chat. It never refuses the draft.
+      if (qaOn() && dwQaCheck()) return;
       dwGenerate2();
     });
   }
@@ -3072,10 +3187,10 @@
     var end = function () { dw.genBusy = false; };
     api.get("/library").then(function (L) {
       if (!L || !L.org_id) throw new Error("library_off");
-      return api.post("/documents/draft", { org_id: L.org_id, type: dwGenType(b), type_agreed: typeof stOn === "function" && stOn() ? true : undefined, request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, answers: { name: title } }).then(function (r) {
+      return api.post("/documents/draft", { org_id: L.org_id, type: dwGenType(b), type_agreed: typeof stOn === "function" && stOn() ? true : undefined, request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, quick_answers: dwQaList(forChat), answers: { name: title } }).then(function (r) {
         end();
         if (r && r.ok) {
-          dw.genReq = null; lib.org = L.org_id;
+          dw.genReq = null; lib.org = L.org_id; delete dwQa[forChat];
           lib.questions = r.questions || []; lib.docNotices = r.notices || []; lib.suggested = r.suggested_type || null;
           lib2Forget(); tab = "library"; draw(); openPlaybook(r.id, "read"); window.scrollTo(0, 0);
           return;
@@ -3084,7 +3199,7 @@
         // Step 118a fix (check of 2026-12-11): the firm profile is asked once, and then DELA writes the playbook from the
         // chat. The check ended in the new-document wizard, where a type had to be picked and the draft had no steps.
         if (r && r.reason === "firm_profile_needed") { dw.genReq = null; lib.genAfter = { chat: forChat }; goTab("library"); return; }
-        if (r && r.reason === "documents_off") { dw.genReq = null; old(); return; }
+        if (r && r.reason === "documents_off") { dw.genReq = null; delete dwQa[forChat]; old(); return; }
         if (chat.id === forChat && tab !== "library") drawChat();
         if (r && r.reason === "playbook_limit") { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
         D.toast(app, DOC_ERR[(r || {}).reason] || failText(r || {}), true);
@@ -3163,7 +3278,7 @@
         if (gigDoc) { gigs.newFrom = gigDoc.id; gigs.wiz = { doc: gigDoc.id }; gigs.fromDw = true; tab = "projects"; draw(); window.scrollTo(0, 0); } else dwGo("gigs");
       } }, icon("doc"), "Prepare gig draft"));
       // Step 118a: with the conversation on, one click writes the playbook from this chat, at any point in it
-      if (convOn()) acts.push(h("button", { class: meta.build ? "blue" : "ghost", type: "button", id: "aw-gen", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your " + dwGenWord(meta.build) + "..." : "Generate " + dwGenWord(meta.build) + " now"));
+      if (convOn()) acts.push(h("button", { class: meta.build ? "blue" : "ghost", type: "button", id: "aw-gen", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dwGenLabel(meta.build)));
       else if (w.library) acts.push(h("button", { class: "ghost", type: "button", id: "aw-draft", onclick: function () {
         var c0 = chat.list.filter(function (x) { return x.id === chat.id; })[0]; lib.fromChat = { id: chat.id, title: c0 ? c0.title : "this chat", text: chatTranscript() }; goTab("library");
       } }, icon("book"), "Save as a playbook draft"));
@@ -3291,7 +3406,12 @@
     if (chat.busy) list.appendChild(h("div", { class: "dw-turn ai" }, h("span", { class: "dw-av ai", "aria-hidden": "true" }, icon("sparkles")), h("div", { class: "dw-ans muted", text: "Dela AI is checking your message, then answering..." })));
     if (chat.stopped && !chat.busy) list.appendChild(h("div", { class: "msg assistant muted", id: "chat-stopped", role: "status", text: "Stopped. Your message is back in the box below, so you can change it. If Dela AI had already begun, that answer may still be saved to this chat and count as one Dela AI action. Sending the same message again picks that answer up." }));
     // Step 122a (Stacey 2026-12-12: "those arent questions"): the card shows Dela AI's question itself, then its answers.
-    if (chat.ask && chat.ask.question && !chat.busy && !chat.pending) list.appendChild(askCard("dw-ask aw-choices"));
+    // Step 142: the quick answers card stands in the same place while it shows, so one card asks at a time
+    var qaC = dwQaShown();
+    if (qaC) {
+      list.appendChild(dwQaCard(qaC));
+      if (qaC.focus) { qaC.focus = false; setTimeout(function () { var qh = app.querySelector("#qa-h"); if (qh) qh.focus(); }, 0); }
+    } else if (chat.ask && chat.ask.question && !chat.busy && !chat.pending) list.appendChild(askCard("dw-ask aw-choices"));
     box.appendChild(list);
     if (chat.problem) box.appendChild(problemBox(chat.problem));
     box.appendChild(composer());
@@ -3325,7 +3445,7 @@
           h("p", { class: "small muted", style: "margin:4px 0 0", text: "These are marked \"To confirm\" in the draft. Dela AI does not guess them." })) : null,
         stOn() ? h("p", { class: "small", id: "dw-build-type", style: "margin:0 0 8px" }, h("span", { text: "Dela AI will write this as " + (dwGenType(build) === "policy" ? "a Policy (a rule with no steps). " : "an SOP (work that is done, in steps or with decisions). ") }),
           h("button", { class: "linkish", type: "button", id: "dw-build-type-b", onclick: function () { dwTypePick[chat.id] = dwGenType(build) === "policy" ? "sop" : "policy"; drawWs(); } }, dwGenType(build) === "policy" ? "Write an SOP instead" : "Write a policy instead")) : null,
-        h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your " + dwGenWord(build) + "..." : "Generate " + dwGenWord(build) + " now"),
+        h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dwGenLabel(build)),
         h("p", { class: "small muted", style: "margin:8px 0 0", text: "You can generate it at any time. Anything Dela AI does not have yet shows in the draft's quality panel, so you can add it later." })));
     }
     if (chat.drafts.length) side.push(h("section", { class: "card", id: "aw-drafts" }, h("h2", { text: "Drafts from this chat" }), h("ul", { class: "aw-docs" }, chat.drafts.map(function (d) {
