@@ -23,6 +23,28 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-21 · Version step 133 · Dela AI now runs on Claude, with OpenAI as a backup
+
+For: both attorneys and freelancers
+Where: Live (www.lawfecta.co)
+
+Summary: Dela AI's answers, drafts and checks run on an AI model that Lawfecta pays for. Until now that was always OpenAI. From 2026-12-21 Dela AI runs on Claude (Anthropic), and OpenAI is kept as a backup that steps in if Claude is down. You do nothing: Dela AI works as before, keeps working when one AI provider has an outage, and the reminder about client details now names the AI companies that can receive your text.
+
+What is new:
+- Dela AI runs on Claude. Every Dela AI answer, draft, summary and safety check that runs on Lawfecta's AI now uses Claude, made by Anthropic. This covers "Ask Dela AI" (https://www.lawfecta.co/dela?tab=ask), the helper buttons that write or check text for you, and the checks Dela AI runs in the background on files, messages, reviews and milestones. You use Dela AI the same way as before.
+- A backup AI. If Claude is down, too busy or cannot be reached, your request runs once on OpenAI instead, so you still get your answer. You do nothing; it happens by itself. A request is never counted twice: one answer uses one Dela AI action, whichever AI wrote it.
+- The reminder before client details go to Dela AI names who receives them. When you type client details in "Ask Dela AI" (https://www.lawfecta.co/dela?tab=ask) on Lawfecta's AI, the box now reads "This includes client details. They go to Anthropic (Claude) or OpenAI to run Dela AI. OpenAI may keep them up to 30 days for abuse checks. Continue?" Choose "Continue" to send or "Edit my message" to change it.
+- Newer models without waiting for a Dela AI update. The Lawfecta Team now chooses the model from lists of OpenAI and Claude models that refresh every day, so Dela AI can move to a newer model when one is released. The model never changes by itself.
+
+Things to know:
+- If you use your own AI key (you add it on the Settings page, https://www.lawfecta.co/dela?tab=settings), nothing changes. Your requests run on your key and your provider only. Dela AI never moves them to another provider or to Lawfecta's AI.
+- Talking to Dela AI (speech to text) and meeting recordings still use OpenAI to turn sound into words.
+- Sensitive data (SSNs and ITINs, government ID numbers, financial account numbers, health information, biometric data, logins and passwords) still never goes in Dela AI. That rule did not change.
+- If both AI providers fail at the same moment, you see the usual message to try again, and the Dela AI action is given back.
+- Plans, prices, Dela AI actions per month and the 5% platform fee did not change.
+
+Help Center: no new article. "Use your own AI key (OpenAI or Claude)" (https://www.lawfecta.co/dela?tab=help) stays correct as written.
+
 ## 2026-12-14 · Version step 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
 
 ## 2026-12-18 · Version step 140 fix 1 · Connect LinkedIn: the message after a cancelled sign-in now shows
