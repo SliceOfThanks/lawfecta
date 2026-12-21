@@ -3168,7 +3168,7 @@
     genPaint(true);
   }
   function genPopClose(key) {
-    gen.pops.forEach(function (x) { if (x.key === key && x.job) genSeen(x.job); });
+    gen.pops.forEach(function (x) { if (x.key === key && x.job) { gen.dealt[x.job] = x.ok ? "ready" : "failed"; genSeen(x.job); } });
     gen.pops = gen.pops.filter(function (x) { return x.key !== key; }); genKeep(); genPaint();
   }
   // A "ready" pop-up is also kept in this browser for this member, so a reload does not lose it. Only what opens the
@@ -3210,7 +3210,9 @@
   // server the member is still here, so no email is sent), and once when Dela AI opens, for a writing that ended
   // while they were away. POST /documents/draft/seen ends a job's pop-up for every tab.
   var GEN_POLL_MS = 4000; // rules-ok: how often the page asks whether the writing ended; well under documents.draft_job.away_seconds
-  gen.waits = {}; gen.poll = null; gen.booted = false;
+  // gen.dealt: how each job ended when this tab showed it (opened the document, a message on the chat, or its pop-up
+  // closed). The same ending is not shown a second time by a read that crossed the "seen" on its way to the server.
+  gen.waits = {}; gen.poll = null; gen.booted = false; gen.dealt = {};
   function genSeen(id) { api.post("/documents/draft/seen", { id: id }).catch(function () { /* the next read shows it again */ }); }
   function genJobWord(j) { return j.doc_type === "policy" ? "policy" : j.doc_type === "sop" ? "SOP" : dwGenWord({ type: j.doc_type }); }
   function genWhy(reason) {
@@ -3243,6 +3245,10 @@
       if (Number(job.estimate_seconds) > 0) gen.job.est = Number(job.estimate_seconds);
       window.removeEventListener("beforeunload", genLeaveAsk);
       Array.prototype.forEach.call(app.querySelectorAll("[data-gen=keep]"), function (el) { el.textContent = genKeepText(gen.job); });
+      // The countdown follows the server's usual time at once, and a screen reader hears that the tab may be closed
+      // (the line said at the click was "Keep this browser tab open")
+      genTick();
+      dwSay(genKeepText(gen.job));
     }
     return new Promise(function (done) { gen.waits[job.id] = done; genPollOn(); });
   }
@@ -3257,15 +3263,19 @@
     }).catch(function () { /* the next read tries again */ });
   }
   function genJobs(jobs, est) {
-    var byId = {}, working = 0;
+    var byId = {}, working = 0, mine = {};
     jobs.forEach(function (j) { byId[j.id] = j; });
     // What this tab is waiting for
     Object.keys(gen.waits).forEach(function (id) {
       var j = byId[id], done = gen.waits[id];
       if (j && j.status === "working") return;
       delete gen.waits[id];
+      // This tab waited for it, so this tab shows how it ended (the document, a message or the pop-up): the list
+      // below must not add a second pop-up for it
+      mine[id] = true;
+      if (j) gen.dealt[id] = j.status;
       // Not on the list any more: another tab of this member already showed how it ended
-      done(!j ? { ok: false, reason: "seen_elsewhere" } : j.status === "ready" ? Object.assign({ ok: true, id: j.playbook_id }, j.result || {}, { job_id: j.id }) : { ok: false, reason: j.reason || "ai_failed", job_id: j.id });
+      done(!j ? { ok: false, reason: "seen_elsewhere" } : j.status === "ready" ? Object.assign({ ok: true, id: j.playbook_id }, j.result || {}, { job_id: j.id, job_title: j.title }) : { ok: false, reason: j.reason || "ai_failed", job_id: j.id, job_title: j.title });
     });
     jobs.forEach(function (j) {
       var key = "job:" + j.id;
@@ -3281,16 +3291,20 @@
             if (r.reason === "seen_elsewhere") { if (dwOnAsk()) drawChat(); return; }
             if (r.ok) genReqDone(j.chat_id);
             if (r.ok && genAtChat(j.chat_id)) { genSeen(j.id); genOpenJob(Object.assign({}, j, { playbook_id: r.id, result: r }))(); return; }
-            genPop(r.ok ? { key: key, job: j.id, ok: true, word: genJobWord(j), title: j.title, open: genOpenJob(Object.assign({}, j, { playbook_id: r.id, result: r })) }
-              : { key: key, job: j.id, ok: false, word: genJobWord(j), title: j.title, why: genWhy(r.reason), open: genChatOpen(j.chat_id) });
+            // The title is the one the document was saved with
+            genPop(r.ok ? { key: key, job: j.id, ok: true, word: genJobWord(j), title: r.job_title || j.title, open: genOpenJob(Object.assign({}, j, { playbook_id: r.id, result: r })) }
+              : { key: key, job: j.id, ok: false, word: genJobWord(j), title: r.job_title || j.title, why: genWhy(r.reason), open: genChatOpen(j.chat_id) });
             if (dwOnAsk()) drawChat();
           };
           if (dwOnAsk()) drawChat(); else gen.side.forEach(genSideOne);
         }
         return;
       }
-      // Ended while the member was away, or in another tab: the pop-up, once
-      if (gen.pops.some(function (p) { return p.job === j.id; })) return;
+      // Ended while the member was away, or in another tab: the pop-up, once. A job this tab waited for, or already
+      // showed with this ending, gets none here. A pop-up that says "could not be written" is replaced when the
+      // writing ended well after all (Dela AI finished after the set time).
+      if (mine[j.id] || gen.dealt[j.id] === j.status) return;
+      if (gen.pops.some(function (p) { return p.job === j.id && p.ok === (j.status === "ready"); })) return;
       if (j.status === "ready") genReqDone(j.chat_id);
       genPop(j.status === "ready" ? { key: key, job: j.id, ok: true, word: genJobWord(j), title: j.title, open: genOpenJob(j) }
         : { key: key, job: j.id, ok: false, word: genJobWord(j), title: j.title, why: genWhy(j.reason), open: genChatOpen(j.chat_id) });
@@ -3300,7 +3314,9 @@
     if (gone.length) { gen.pops = gen.pops.filter(function (p) { return gone.indexOf(p) < 0; }); genPaint(); }
     if (working || Object.keys(gen.waits).length) genPollOn(); else genPollOff();
   }
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && gen.poll) genPoll(); });
+  // The member comes back to this tab: one read at once. It shows a writing that was started or ended in another tab,
+  // and takes away a pop-up that was opened or closed there.
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && me && bgOn()) genPoll(); });
   // Check of 2026-12-12 (third): at the plan's limit for saved documents the page said "Writing your playbook..."
   // and then "Limit reached". The room is looked at first, so the pop-up comes at once and nothing is written.
   function dwGenerate() {
@@ -3350,7 +3366,9 @@
       return send.then(function (r) {
         var jobId = r && r.job_id ? r.job_id : null;
         end(!!(r && r.ok));
-        if (r && r.reason === "seen_elsewhere") { if (chat.id === forChat && dwOnAsk()) drawChat(); return; }
+        // Another tab showed how it ended, and cleared the kept request if a document was written. This tab forgets its
+        // copy too, so the next click here does not ask for that same document again.
+        if (r && r.reason === "seen_elsewhere") { if (dw.genFor === forChat) dw.genReq = null; if (chat.id === forChat && dwOnAsk()) drawChat(); return; }
         if (jobId && !away()) genSeen(jobId);
         if (r && r.ok) {
           dw.genReq = null; genStore("req", null);

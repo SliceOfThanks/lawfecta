@@ -153,6 +153,7 @@ jobs:
           SHOTS=shots node tests/pw/sop-one-test.js
           SHOTS=shots node tests/pw/sop-two-test.js
           SHOTS=shots node tests/pw/gen-wait-test.js
+          SHOTS=shots node tests/pw/gen-bg-test.js
           SHOTS=shots node tests/pw/sop-two-delegate-test.js
       - name: Screens from the browser tests
         if: always()
