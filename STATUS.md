@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 141, 2026-12-21: Import from LinkedIn, PLANNED AND MOCKED UP, NOT BUILT (waits for Stacey's "build"), branch claude/adoring-meitner-gsm1yi
+- Stacey 2026-12-21: freelancers are moving away from "Fill from listing"; can they fill the profile from LinkedIn, with the AI sorting it into the sections and rewriting it for attorneys? Then: "build Import from LinkedIn with the PDF, plan it out first, once planned mock up the workflow. Do not build until I confirm."
+- Researched: a LinkedIn app (the one "Connect LinkedIn", step 140, uses) gets the name and photo only; work history, education and skills are closed to apps outside LinkedIn's hiring partner programs; reading a profile page automatically is against LinkedIn's rules (LinkedIn v. Proxycurl, 2025); the data sharing program is for EU and Swiss members only. What works: the PDF LinkedIn makes of the member's own profile ("More", "Save to PDF"), uploaded by the member.
+- Plan: docs/briefs/step-141-import-from-linkedin.md (16 questions answered by Claude, six new settings proposed, switch linkedin_import). Mockup, seven clickable screens: docs/mockups/step-141-import-from-linkedin.html.
+- Nothing is built. No code, migration, switch or setting was changed. The branch was moved from the old main onto the live code bff037f before planning.
+- To build after her word: on top of step 130e (it changes the same "Basics" section and is not released yet). A real LinkedIn PDF has not been read yet; the first build task is to test lib/files/check.ts (pdfText) on one.
+
 ## Test numbers that cannot clash, and the Profile form opened twice, 2026-12-18 and 2026-12-21 (branch claude/nice-ramanujan-vivhw1, holds the live code 1b7f64dd, NOT RELEASED)
 - Why: GitHub Tests run 49977950772 (commit aaf6106c, first try, 2026-12-17) failed by chance, 11 of 1,058 API checks. The second try passed. Both causes are found and fixed, and a third chance failure that showed up while proving the fix.
 - Cause 1, test numbers taken from the clock. 80 API test files built their made-up website member numbers as a base plus the time of day, with bases close together, so two files could build the same numbers. In that run supabase/functions/api/nudges_test.ts (base 8,960,000) and supabase/functions/api/library_areas_test.ts (base 8,600,000) started exactly 36.000 seconds apart, built the same numbers, and the second one met "duplicate key ... people_bd_member_id_key".

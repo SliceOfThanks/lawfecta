@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Import from LinkedIn (step 141)</title>
+<style>
+  :root { --ink:#0f172a; --mut:#475569; --line:#e2e8f0; --soft:#f1f5f9; --brand:#8b2146; --brand2:#6f1a38; --ok:#21613d; --okbg:#e8f5ee; --warn:#fff7d6; --warnline:#e6c84f; --blue:#2563eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Inter, Arial, Helvetica, sans-serif; color:var(--ink); background:#eef1f5; font-size:15px; line-height:1.45; }
+  button { font:inherit; cursor:pointer; }
+  .top { background:#fff; border-bottom:1px solid var(--line); padding:12px 20px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; position:sticky; top:0; z-index:5; }
+  .top h1 { font-size:16px; margin:0; }
+  .tag { background:var(--warn); border:1px solid var(--warnline); border-radius:999px; padding:2px 10px; font-size:12px; font-weight:700; }
+  .nav { margin-left:auto; display:flex; gap:8px; align-items:center; }
+  .nav button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 14px; font-weight:600; }
+  .nav button.next { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .nav button:disabled { opacity:.4; cursor:default; }
+  .dots { display:flex; gap:6px; padding:10px 20px 0; flex-wrap:wrap; }
+  .dots button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 12px; font-size:13px; color:var(--mut); }
+  .dots button.on { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:700; }
+  .wrap { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:20px; padding:16px 20px 40px; max-width:1240px; margin:0 auto; }
+  @media (max-width:900px) { .wrap { grid-template-columns:1fr; } }
+  .notes { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; align-self:start; }
+  .notes h2 { font-size:15px; margin:0 0 4px; }
+  .notes h3 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--mut); margin:14px 0 4px; }
+  .notes ul { margin:0; padding-left:18px; } .notes li { margin:4px 0; }
+  .screen { display:none; } .screen.on { display:block; }
+  .page { background:#f6f7f9; border:1px solid var(--line); border-radius:14px; padding:18px; min-height:560px; position:relative; overflow:hidden; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 22px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .sp { margin-left:auto; }
+  .h { font-weight:700; font-size:17px; }
+  .ghost { border:1.5px solid #cbd5e1; background:#fff; border-radius:10px; padding:9px 16px; font-weight:700; }
+  .primary { border:0; background:var(--brand); color:#fff; border-radius:10px; padding:10px 18px; font-weight:700; }
+  .primary:hover { background:var(--brand2); }
+  .link { border:0; background:none; color:var(--brand); font-weight:700; padding:0; }
+  .pulse { box-shadow:0 0 0 4px rgba(37,99,235,.25); border-color:var(--blue) !important; }
+  hr { border:0; border-top:1px solid var(--line); margin:14px 0; }
+  .ava { width:84px; height:84px; border-radius:50%; background:linear-gradient(135deg,#2a1150,#d2475a); display:grid; place-items:center; color:#fff; font-weight:800; font-size:26px; flex:none; }
+  .name { font-size:26px; font-weight:800; line-height:1.1; }
+  .mut { color:var(--mut); } .small { font-size:13px; }
+  label.f { display:block; font-weight:700; margin:16px 0 6px; }
+  .box { border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 12px; min-height:42px; background:#fff; }
+  .box.empty { color:#94a3b8; }
+  .box.new { border-color:var(--ok); background:#fbfefc; }
+  .chip { display:inline-block; background:var(--soft); border:1px solid var(--line); border-radius:999px; padding:3px 10px; margin:3px 4px 0 0; font-size:13px; }
+  /* panel */
+  .veil { margin:-18px; min-height:596px; background:rgba(15,23,42,.45); display:grid; place-items:start center; padding:22px 14px; }
+  .panel { background:#fff; border-radius:16px; width:min(680px,100%); padding:22px 24px; box-shadow:0 20px 50px rgba(15,23,42,.3); }
+  .panel h2 { margin:0; font-size:20px; }
+  .steps { display:flex; gap:8px; margin:12px 0 16px; }
+  .steps span { flex:1; text-align:center; font-size:13px; font-weight:700; padding:6px 4px; border-radius:8px; background:var(--soft); color:var(--mut); }
+  .steps span.on { background:var(--brand); color:#fff; } .steps span.done { background:var(--okbg); color:var(--ok); }
+  ol.how { padding-left:20px; margin:8px 0; } ol.how li { margin:10px 0; }
+  .li { border:1px solid var(--line); border-radius:12px; padding:12px; background:#f8fafc; margin:10px 0; }
+  .li .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .li .b { border:1.5px solid #0a66c2; color:#0a66c2; border-radius:999px; padding:4px 14px; font-weight:700; font-size:13px; background:#fff; }
+  .li .b.f { background:#0a66c2; color:#fff; }
+  .li .menu { margin:6px 0 0 150px; width:190px; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 16px rgba(0,0,0,.12); font-size:13px; }
+  .li .menu div { padding:7px 12px; } .li .menu div.hit { background:#e8f1ff; font-weight:700; outline:2px solid var(--blue); border-radius:6px; }
+  .drop { border:2px dashed #cbd5e1; border-radius:14px; padding:26px; text-align:center; background:#f8fafc; }
+  .file { display:flex; gap:10px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:12px; }
+  .pdf { background:#b42318; color:#fff; font-weight:800; font-size:11px; padding:6px 5px; border-radius:4px; }
+  .note { background:var(--soft); border-radius:10px; padding:10px 12px; font-size:13px; margin-top:12px; }
+  .warn { background:var(--warn); border:1px solid var(--warnline); border-radius:10px; padding:10px 12px; font-size:13px; }
+  .prog { list-style:none; padding:0; margin:14px 0; } .prog li { padding:6px 0; } .prog .d { color:var(--ok); font-weight:700; }
+  .sec { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:10px 0; }
+  .sec .t { display:flex; gap:10px; align-items:center; font-weight:700; }
+  .sec input { width:18px; height:18px; accent-color:var(--brand); }
+  .sec .body { margin:8px 0 0 28px; font-size:14px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; } @media (max-width:600px){ .two{ grid-template-columns:1fr; } }
+  .two > div { border:1px solid var(--line); border-radius:8px; padding:8px 10px; } .two b { font-size:12px; color:var(--mut); display:block; }
+  .badge { font-size:12px; font-weight:700; border-radius:999px; padding:2px 9px; background:var(--okbg); color:var(--ok); }
+  .badge.grey { background:var(--soft); color:var(--mut); }
+  .toast { position:absolute; left:50%; transform:translateX(-50%); bottom:18px; background:var(--ink); color:#fff; padding:12px 18px; border-radius:12px; font-weight:600; width:max-content; max-width:92%; }
+  .foot { display:flex; gap:10px; align-items:center; margin-top:16px; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Import from LinkedIn</h1><span class="tag">Mockup, step 141. Not built. The person and the text are made up.</span>
+  <div class="nav"><span id="count" class="small mut"></span><button id="back">Back</button><button id="next" class="next">Next</button></div>
+</div>
+<div class="dots" id="dots"></div>
+
+<div class="wrap">
+<div>
+
+<!-- 1 -->
+<section class="screen" data-name="1. Profile">
+  <div class="page">
+    <div class="card">
+      <div class="row"><span class="h">Basics</span><button class="ghost sp pulse" data-go="1">⭳ Import from LinkedIn</button></div>
+      <hr>
+      <div class="row"><div class="ava">JA</div><div><div class="name">Jordan Avery</div><div class="mut">Freelancer</div><button class="link small">Edit name</button></div><button class="link sp">Change photo ⌄</button></div>
+      <div class="row" style="margin-top:6px"><label class="f" style="margin:16px 0 6px">Headline</label><button class="link small sp">✦ Write with Dela AI</button></div>
+      <div class="box empty">One line: your role and main kind of work</div>
+      <div class="row"><label class="f" style="margin:16px 0 6px">Summary</label><button class="link small sp">✦ Write with Dela AI</button></div>
+      <div class="box empty" style="min-height:90px">What you do, for whom, and how you work</div>
+      <p class="small mut">Your profile is public: anyone can open your Lawfecta directory page. Leave out client names, case details and confidential client information.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="screen" data-name="2. Get the PDF">
+  <div class="page"><div class="veil"><div class="panel">
+    <div class="row"><h2>Import from LinkedIn</h2><button class="link sp" data-go="0">Close ✕</button></div>
+    <div class="steps"><span class="on">1. Get your LinkedIn PDF</span><span>2. Upload it</span><span>3. Review</span></div>
+    <p>LinkedIn makes a PDF of your own profile. It takes three clicks.</p>
+    <ol class="how">
+      <li>Click <button class="ghost" style="padding:5px 12px">Open my LinkedIn profile ↗</button> <span class="small mut">(opens in a new tab)</span></li>
+      <li>On LinkedIn, under your name, click <b>"More"</b>.</li>
+      <li>Click <b>"Save to PDF"</b>. The file goes to your Downloads folder.</li>
+    </ol>
+    <div class="li">
+      <div class="small mut" style="margin-bottom:6px">What you will see on LinkedIn</div>
+      <div class="bar"><span class="b f">Open to</span><span class="b">Add profile section</span><span class="b" style="outline:2px solid var(--blue)">More</span></div>
+      <div class="menu"><div>Send profile in a message</div><div class="hit">⭳ Save to PDF</div><div>Build a resume</div><div>About this profile</div></div>
+    </div>
+    <div class="foot"><button class="primary" data-go="2">I have the PDF</button><button class="link" data-go="2">On a phone? Paste the text instead</button></div>
+  </div></div></div>
+</section>
+
+<!-- 3 -->
+<section class="screen" data-name="3. Upload">
+  <div class="page"><div class="veil"><div class="panel">
+    <div class="row"><h2>Import from LinkedIn</h2><button class="link sp" data-go="0">Close ✕</button></div>
+    <div class="steps"><span class="done">✓ Get your LinkedIn PDF</span><span class="on">2. Upload it</span><span>3. Review</span></div>
+    <div class="drop"><div style="font-weight:700">Drop the PDF here</div><div class="small mut" style="margin:4px 0 10px">or</div><button class="ghost">Choose the PDF</button><div class="small mut" style="margin-top:10px">A PDF up to 5 MB.</div></div>
+    <div class="file"><span class="pdf">PDF</span><div><b>Profile.pdf</b><div class="small mut">2 pages · Jordan Avery</div></div><span class="badge sp">Looks like LinkedIn's PDF</span></div>
+    <div class="note">Dela AI reads the file and does not keep it. Your email, phone and links are left out. Do not upload a file with client names or case details.</div>
+    <div class="foot"><button class="primary" data-go="3">Read my profile</button><span class="small mut">Your first import is free. After that it uses 2 Dela AI actions.</span></div>
+  </div></div></div>
+</section>
+
+<!-- 4 -->
+<section class="screen" data-name="4. Reading">
+  <div class="page"><div class="veil"><div class="panel">
+    <h2>Import from LinkedIn</h2>
+    <div class="steps"><span class="done">✓ Get your LinkedIn PDF</span><span class="done">✓ Upload it</span><span class="on">3. Review</span></div>
+    <p style="font-weight:700">Dela AI is reading your profile. About 20 seconds.</p>
+    <ul class="prog">
+      <li class="d">✓ File checked</li>
+      <li class="d">✓ Contact details left out</li>
+      <li class="d">✓ Sorted into your profile sections</li>
+      <li>◌ Rewriting for attorneys who are hiring…</li>
+    </ul>
+    <div class="note">Nothing is on your profile yet. You review everything on the next screen.</div>
+    <div class="foot"><button class="ghost" data-go="4">(mockup) Show the result</button></div>
+  </div></div></div>
+</section>
+
+<!-- 5 -->
+<section class="screen" data-name="5. Review">
+  <div class="page"><div class="veil"><div class="panel">
+    <div class="row"><h2>Review what Dela AI wrote</h2><button class="link sp" data-go="0">Close ✕</button></div>
+    <div class="steps"><span class="done">✓ Get your LinkedIn PDF</span><span class="done">✓ Upload it</span><span class="on">3. Review</span></div>
+    <div class="warn">Check every word. Dela AI used only what is in your LinkedIn profile. Leave out client names and case details. Untick anything you do not want.</div>
+
+    <div class="sec"><label class="t"><input type="checkbox" checked> Headline <span class="badge sp">Empty on your profile</span></label>
+      <div class="body">Freelance litigation paralegal for small plaintiff firms, 9 years</div></div>
+
+    <div class="sec"><label class="t"><input type="checkbox"> Summary <span class="badge grey sp">You already wrote one</span></label>
+      <div class="body two"><div><b>Now</b>Paralegal with litigation experience. Available part time.</div>
+        <div><b>From LinkedIn</b>I take discovery, medical record summaries and trial binders off an attorney's desk. For nine years I have worked for plaintiff personal injury and employment firms of two to ten lawyers, in Clio and MyCase, from intake through trial. I work set hours each week and send a short status note at the end of every work day.</div></div></div>
+
+    <div class="sec"><label class="t"><input type="checkbox" checked> Experience</label>
+      <div class="body"><b>Freelance Paralegal</b>, self-employed, 2021 to now<br><span class="mut">Discovery requests and responses, deposition summaries, trial binders for plaintiff firms.</span><br><br><b>Litigation Paralegal</b>, Harlow &amp; Pike LLP, 2017 to 2021<br><span class="mut">Managed about 60 open personal injury files from intake to settlement.</span></div></div>
+
+    <div class="sec"><label class="t"><input type="checkbox" checked> Education</label>
+      <div class="body">Paralegal Certificate (ABA approved), Westfield Community College, 2016<br>B.A. Political Science, State University, 2014</div></div>
+
+    <div class="sec"><label class="t"><input type="checkbox" checked> Skills</label>
+      <div class="body"><span class="chip">Discovery</span><span class="chip">Medical record summaries</span><span class="chip">Deposition summaries</span><span class="chip">Trial preparation</span><span class="chip">E-filing</span><span class="chip">Legal research</span></div></div>
+
+    <div class="sec"><label class="t"><input type="checkbox" checked> Tech tools</label>
+      <div class="body"><span class="chip">Clio</span><span class="chip">MyCase</span><span class="chip">Westlaw</span><span class="chip">Adobe Acrobat</span></div></div>
+
+    <div class="sec"><label class="t"><input type="checkbox" checked> Services <span class="badge grey sp">You add the prices</span></label>
+      <div class="body"><b>Discovery drafting and responses</b> <span class="mut">· For plaintiff litigation firms</span><br><b>Medical record summaries</b> <span class="mut">· For personal injury attorneys</span><br><b>Trial binder preparation</b> <span class="mut">· For solo and small firms going to trial</span></div></div>
+
+    <div class="sec"><label class="t"><input type="checkbox" checked> Category <span class="badge grey sp">From Lawfecta's list</span></label>
+      <div class="body">Main category: <b>Paralegal</b> · Specialties: <span class="chip">Litigation support</span><span class="chip">Personal injury</span></div></div>
+
+    <div class="note"><b>Dela AI asks:</b> Which states' courts have you filed in? Do you take rush work? <span class="mut">Answering these in your Summary helps attorneys choose you.</span></div>
+
+    <div class="foot"><button class="primary" data-go="5">Add to my profile</button><button class="ghost" data-go="0">Cancel</button><span class="small mut">Nothing is saved until you click "Save changes" on your profile.</span></div>
+  </div></div></div>
+</section>
+
+<!-- 6 -->
+<section class="screen" data-name="6. Back on the profile">
+  <div class="page">
+    <div class="card">
+      <div class="row"><span class="h">Basics</span><button class="ghost sp">⭳ Import from LinkedIn</button></div>
+      <hr>
+      <div class="row"><div class="ava">JA</div><div><div class="name">Jordan Avery</div><div class="mut">Freelancer</div><button class="link small">Edit name</button></div><button class="link sp">Change photo ⌄</button></div>
+      <label class="f">Headline <span class="badge">From LinkedIn, not saved yet</span></label>
+      <div class="box new">Freelance litigation paralegal for small plaintiff firms, 9 years</div>
+      <label class="f">Summary <span class="badge grey">Kept as you wrote it</span></label>
+      <div class="box" style="min-height:60px">Paralegal with litigation experience. Available part time.</div>
+      <p class="small mut">Also filled: Experience, Education, Skills, Tech tools, Services and Category, each in its own section of the "Profile sections" menu.</p>
+      <div class="row"><button class="primary sp pulse">Save changes</button></div>
+    </div>
+    <div class="toast">Added 7 sections from LinkedIn. Check them, then click "Save changes".</div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="screen" data-name="7. Also in Get started">
+  <div class="page">
+    <div class="card" style="max-width:720px;margin:0 auto">
+      <div class="small mut">Get started · Screen 1 of 5</div>
+      <div class="name" style="font-size:22px;margin:6px 0">Tell Dela AI about your work</div>
+      <p class="mut">Import your LinkedIn profile, or write a few lines. Dela AI writes your profile from it.</p>
+      <button class="ghost pulse" data-go="1">⭳ Import from LinkedIn</button>
+      <div class="small mut" style="margin:14px 0 6px">or write it here</div>
+      <div class="box empty" style="min-height:110px">A few sentences: what you do, for whom, for how long, the tools you use.</div>
+      <div class="foot"><button class="primary">✦ Draft my profile</button></div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<aside class="notes" id="notes"></aside>
+</div>
+
+<script>
+var NOTES = [
+  ["Where it starts", ["Profile page, \"Basics\" section, top right.", "\"Import from LinkedIn\" sits where \"Fill from listing\" is today, for freelancers."], ["Nothing yet."], ["Attorneys keep \"Fill from listing\" for now.", "Behind the switch linkedin_import. Off: the page is as today."]],
+  ["Step 1: get the PDF", ["Opens their own LinkedIn profile in a new tab.", "Clicks \"More\", then \"Save to PDF\" on LinkedIn."], ["Nothing. Dela AI never visits LinkedIn."], ["On a phone LinkedIn has no \"Save to PDF\", so the member can paste the text.", "A plain resume PDF also works."]],
+  ["Step 2: upload", ["Chooses the PDF from Downloads.", "Clicks \"Read my profile\"."], ["Checks the type, size, pages and for viruses.", "Compares the name in the PDF with the profile name."], ["A different name asks for the tick \"This is my own LinkedIn profile\".", "The file is read and not kept.", "First import free, then 2 Dela AI actions, 5 a day (settings)."]],
+  ["Reading", ["Waits about 20 seconds."], ["Removes email, phone and links.", "Runs the sensitive data and client information checks.", "Sorts the text into sections and rewrites it for attorneys."], ["Facts only: nothing is added that is not in the file.", "If the AI fails, nothing changes and no use is counted."]],
+  ["Step 3: review", ["Reads each section.", "Unticks what they do not want.", "Clicks \"Add to my profile\"."], ["Ticks empty boxes.", "Shows \"Now\" beside \"From LinkedIn\" for a box that already has text, unticked.", "Asks up to 4 questions about what is missing."], ["Never fills: name, photo, prices, hours, availability, contact details.", "Categories come only from Lawfecta's existing list."]],
+  ["Back on the profile", ["Checks the filled boxes.", "Clicks \"Save changes\"."], ["Fills only the ticked sections.", "The usual profile rules run at save (contact details, client information, limits)."], ["Closing the page before \"Save changes\" keeps the old profile.", "The LinkedIn check is not started or passed by an import."]],
+  ["Also in Get started", ["A new freelancer meets the same button on screen 1."], ["Uses the file to draft the next four screens, as the notes box does today."], ["The notes box stays for people without LinkedIn."]]
+];
+var screens = [].slice.call(document.querySelectorAll(".screen")), cur = 0;
+var dots = document.getElementById("dots");
+screens.forEach(function (s, i) { var b = document.createElement("button"); b.textContent = s.getAttribute("data-name"); b.onclick = function () { show(i); }; dots.appendChild(b); });
+function list(a) { return "<ul>" + a.map(function (x) { return "<li>" + x.replace(/</g, "&lt;") + "</li>"; }).join("") + "</ul>"; }
+function show(i) {
+  cur = Math.max(0, Math.min(screens.length - 1, i));
+  screens.forEach(function (s, k) { s.classList.toggle("on", k === cur); });
+  [].forEach.call(dots.children, function (d, k) { d.classList.toggle("on", k === cur); });
+  var n = NOTES[cur];
+  document.getElementById("notes").innerHTML = "<h2>" + n[0] + "</h2><h3>What the member does</h3>" + list(n[1]) + "<h3>What Dela AI does</h3>" + list(n[2]) + "<h3>Good to know</h3>" + list(n[3]);
+  document.getElementById("count").textContent = "Screen " + (cur + 1) + " of " + screens.length;
+  document.getElementById("back").disabled = cur === 0; document.getElementById("next").disabled = cur === screens.length - 1;
+  window.scrollTo(0, 0);
+}
+document.getElementById("back").onclick = function () { show(cur - 1); };
+document.getElementById("next").onclick = function () { show(cur + 1); };
+document.addEventListener("click", function (e) { var t = e.target.closest("[data-go]"); if (t) show(Number(t.getAttribute("data-go"))); });
+show(0);
+</script>
+</body>
+</html>
