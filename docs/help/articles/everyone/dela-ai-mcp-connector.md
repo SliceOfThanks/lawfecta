@@ -2,7 +2,7 @@
 slug: dela-ai-mcp-connector
 title: Use Dela AI from ChatGPT or Claude (MCP connector)
 audience: everyone
-wave: 81
+wave: 86
 kind: article
 switch: settings_tabs
 screen: connect

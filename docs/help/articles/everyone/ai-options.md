@@ -2,7 +2,7 @@
 slug: ai-options
 title: AI options: what Dela AI runs on
 audience: everyone
-wave: 81
+wave: 86
 kind: article
 switch: settings_tabs
 screen: aioptions

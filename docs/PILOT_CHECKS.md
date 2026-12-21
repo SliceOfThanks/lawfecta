@@ -531,13 +531,20 @@ How to read the "State" column:
 | 135-4 | The switch "current_format_lock" shows in the admin area under "Switches" and reads "Everyone" after the release | Stacey opens https://www.lawfecta.co/dela-admin?tab=switches and types "current format" in the "Find a switch" box at the top. One row shows, under the heading "Other": "Documents: a new document or version is saved only in the current format; an older-format save is refused" | Not yet | If Dela AI is ever taken back to a version from before step 135, this switch is turned off first. It sits under "Other" because the admin page file was left alone (another chat is changing it). |
 | 135-5 | On the real site, in a Library that is full, `Create "..." as a new draft` makes no draft and no link: the window "Limit reached" opens with "You've saved 3 of 3 documents" | Stacey's check file as the owner (Attorney Free, 3 of 3 documents), step 18 | Not yet | Proven in the browser test on the test database. If the owner's Library has room on the day, the step says so and the count is read again. |
 
-## Step 130e: the freelancer Profile page in line with the mock-up (switches profile_header and profile_menu on "list"; built 2026-12-21, not released yet; check file docs/tests/step-130e-profile-mockup-chatgpt-prompt.md)
+## Step 130e: the freelancer Profile page in line with the mock-up (switches profile_header and profile_menu on "list"; released 2026-12-21, commit ab69afff, release record 56; check file docs/tests/step-130e-profile-mockup-chatgpt-prompt.md)
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
 | 130e-1 | On the real site the banner counts five milestones, the menu is one flat list, and Basics shows "Edit name", "Change photo", "Work hours & agreement" and "Contact details" as the check file says | Stacey's check file with the owner's Freelancer workspace | Not yet | Proven in the browser tests on the test database. |
 | 130e-2 | A real freelancer finds the time zone, the hours a week and the agreement inside Basics without asking where they went | Ask the test freelancers and the first members once the menu is open to everyone; watch the support chat for "time zone" and "agreement" | Not yet | The box opens by itself while an item in it is missing, and the checklist's "Edit" opens it. |
 | 130e-3 | With a real uploaded photo, "Change photo" opens the upload button and the ready-made pictures, and a new photo is kept after "Save my picture" | A test freelancer uploads a photo on the real site | Not yet | The check file does not upload or save, because it runs on the owner's real profile. |
+
+## Step 130f: no Business phone, Website, Booking link or LinkedIn address box in the freelancer's form (released 2026-12-21 for the Lawfecta Team and the access list, commit fcef57fb, release record 59)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 130f-1 | On the real site a freelancer's Basics shows "Contact details" with only "Company or agency", "City" and "State", and "Work hours & agreement" ends with the agreement | Stacey looks as stacey+test-freelancer@lawfecta.com at https://www.lawfecta.co/dela?tab=profile | Not yet | |
+| 130f-2 | A new freelancer with no LinkedIn address completes the item from "LinkedIn check" on the real site (by hand or with "Connect LinkedIn") and the checklist row turns done | The first new freelancer after the new page opens to everyone, or a fresh test account | Not yet | The four test accounts already have an address |
 
 ## Step 130d: Profile links that land where they say, and meeting hours that keep what was changed (for every member; released 2026-12-15, commit 63d45302, release record 44; check file docs/tests/step-130d-profile-links-chatgpt-prompt.md)
 

@@ -2,7 +2,7 @@
 slug: own-api-key
 title: Use your own API key (OpenAI or Claude)
 audience: everyone
-wave: 81
+wave: 86
 kind: article
 switch: settings_tabs
 screen: ""

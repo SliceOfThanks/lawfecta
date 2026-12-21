@@ -80,8 +80,12 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 80 adds no article: the two Profile guides after the page was brought in line with Stacey's mock-up of
          # 2026-12-20 (step 130e): five milestones, one flat menu, "Edit name", "Change photo" and "Save changes"
          "80": ROOT / "supabase" / "migrations" / "0704_help_profile_mockup.sql",
-         # Wave 81: Settings in three tabs, AI options, the own API key and the MCP connector (step 143, switch settings_tabs)
-         "81": ROOT / "supabase" / "migrations" / "0721_help_ai_options.sql"}
+         # Wave 81 adds no article: the Profile guide after the Website, Booking link and LinkedIn profile address boxes
+         # left the freelancer's form (step 130f, Stacey 2026-12-21)
+         "81": ROOT / "supabase" / "migrations" / "0705_help_profile_no_links.sql",
+         # Wave 86: Settings in three tabs, AI options, the own API key and the MCP connector (step 143, switch settings_tabs).
+         # Waves 82 to 85 are left for the steps of other chats still on their way (141 and 142).
+         "86": ROOT / "supabase" / "migrations" / "0731_help_ai_options.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

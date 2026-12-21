@@ -2,7 +2,7 @@
 slug: settings-three-tabs
 title: Your settings: General, Subscription and AI options
 audience: everyone
-wave: 81
+wave: 86
 kind: article
 switch: settings_tabs
 screen: ai

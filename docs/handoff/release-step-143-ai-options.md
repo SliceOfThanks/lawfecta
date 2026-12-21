@@ -397,7 +397,7 @@ How to add them in HelpCrunch: follow exports/helpcrunch/HOW-TO-IMPORT.md.
 - [ ] Every number comes from settings and matches config/decisions.json. (These four articles hold no number from settings.)
 - [ ] Every category and section name matches this project.
 - [ ] Every screenshot shows the released version.
-- [ ] TO FILL AT RELEASE: python3 tools/help_seed.py --check passes with wave 81 in SEEDS and the eight pictures listed in tools/help_shots.mjs.
+- [ ] TO FILL AT RELEASE: python3 tools/help_seed.py --check passes with wave 86 in SEEDS and the eight pictures listed in tools/help_shots.mjs.
 - [ ] TO FILL AT RELEASE: tools/helpcrunch_export.py holds the four new guides in add-later/ (HELD_SWITCHES) while settings_tabs is not on for everyone, and places them in its sections once it is (the note above SECTIONS in that file says where). On 2026-12-21 the tool stops before writing anything, because nine guides from earlier steps have no place in SECTIONS yet: place those first.
 
 ## 9. Names quoted from the screens, to check at release

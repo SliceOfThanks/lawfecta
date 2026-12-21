@@ -802,6 +802,8 @@
     if (k === "categories") return "prof-cats";
     // Step 130c: with the one Profile menu, Summary is in Basics
     if (k === "summary" && fm) return "pf-sec-basics";
+    // Step 130f: with the one Profile menu, the LinkedIn address is in "LinkedIn check"
+    if (k === "linkedin" && fm) return "sec-verify";
     return k === "services" && (sw.profile_tabs || fm) ? "pf-svc" : SECTION_FOR[k];
   }
   // key: the profile item the link names (Home's rows), so the Profile page can put the cursor in that item's own box.
@@ -6273,6 +6275,8 @@
   // prices are in "Services & skills"
   function pfItemDest(key) {
     var d = PF_ITEM_DEST[key] || "basics";
+    // Step 130f: the LinkedIn address is typed in "LinkedIn check" (the form has no box for it)
+    if (key === "linkedin" && pfMenuOn()) return "verify";
     return pfMenuOn() ? (d === "work" || d === "contact" ? "basics" : d === "svc" ? "services" : d) : d;
   }
   function pfMenuMarks(st) {
@@ -6408,7 +6412,7 @@
       return wrap;
     }
     var steps = readinessSteps(st), done = steps.filter(function (s) { return s.done; }).length, total = steps.length;
-    steps.forEach(function (s) { if (s.group === "profile") s.jump = PFB_SEC[s.key] || s.jump; else s.key = s.group; });
+    steps.forEach(function (s) { if (s.group === "profile") s.jump = (s.key === "linkedin" && pfMenuOn() ? "sec-verify" : PFB_SEC[s.key]) || s.jump; else s.key = s.group; });
     var ver = st.verification, li = prof.data.linkedin || {};
     var profLeft = steps.filter(function (s) { return s.group === "profile" && !s.done; });
     var checkStep = steps.filter(function (s) { return s.group === "check"; })[0], availStep = steps.filter(function (s) { return s.group === "avail"; })[0];
@@ -6897,7 +6901,7 @@
       var pmOrder = ["basics", "services", "experience", "docs"];
       SEC = SEC.filter(function (s) { return pmOrder.indexOf(s[0]) >= 0; }).map(function (s) { return s[0] === "services" ? ["services", "Services & skills", true] : s; })
         .sort(function (x, y) { return pmOrder.indexOf(x[0]) - pmOrder.indexOf(y[0]); });
-      var miss0 = (r.state || {}).missing || [], subNeeds = { work: ["timezone", "capacity", "acknowledged", "linkedin"], contact: ["city", "state", "phone", "website", "firm_name"] };
+      var miss0 = (r.state || {}).missing || [], subNeeds = { work: ["timezone", "capacity", "acknowledged"], contact: ["city", "state", "firm_name"] };
       if (!prof.subOpen) prof.subOpen = {};
       Object.keys(subName).forEach(function (k) {
         var open = prof.subOpen[k] !== undefined ? prof.subOpen[k] : miss0.indexOf("everything") >= 0 ? k === "work" : subNeeds[k].some(function (x) { return miss0.indexOf(x) >= 0; });
@@ -6934,6 +6938,7 @@
         var n = 0;
         Object.keys(x.fields).forEach(function (k) {
           var v = x.fields[k], cur = prof.body[k];
+          if (me.side === "freelancer" && pfMenuOn() && (k === "phone" || k === "website" || k === "booking_link" || k === "linkedin")) return;
           var empty = cur === null || cur === undefined || cur === "" || (Array.isArray(cur) && !cur.length);
           // The photo always follows the listing; it counts only when it changed
           // Asking for the listing again also lets its photo come back after "Use the default picture" (step 107)
@@ -7030,10 +7035,15 @@
     sec("contact");
     card.appendChild(textIn("city", "City", { required: need("city"), help: "The city you work from." }));
     card.appendChild(textIn("state", "State", { required: need("state"), placeholder: "TX", help: "Two letters, for example TX or CA." }));
-    card.appendChild(textIn("phone", "Business phone", { required: need("phone"), help: "A work number. Members contact you through Lawfecta, so this is shown only where your listing shows it." }));
-    card.appendChild(textIn("website", "Website", { required: need("website"), help: "Your own or your firm's website, starting with https://" }));
+    // Step 130f (Stacey 2026-12-21: "remove these from freelancers, this allows them to go off platform", then "Remove the
+    // business phone box too"): with the one Profile menu a freelancer has no "Business phone", no "Website", no
+    // "Booking link" and no "LinkedIn profile address" box in the form. The LinkedIn address is typed only in
+    // "LinkedIn check", which keeps it for the Lawfecta Team.
+    var noLinks = side === "freelancer" && pfMenuOn();
+    if (!noLinks) card.appendChild(textIn("phone", "Business phone", { required: need("phone"), help: "A work number. Members contact you through Lawfecta, so this is shown only where your listing shows it." }));
+    if (!noLinks) card.appendChild(textIn("website", "Website", { required: need("website"), help: "Your own or your firm's website, starting with https://" }));
     if (side === "attorney") card.appendChild(textIn("linkedin", "LinkedIn profile address", {}));
-    card.appendChild(textIn("booking_link", "Booking link", { help: "A Calendly, TidyCal or similar link, if you use one.", hint: "A page where people book time with you, if you have one." }));
+    if (!noLinks) card.appendChild(textIn("booking_link", "Booking link", { help: "A Calendly, TidyCal or similar link, if you use one.", hint: "A page where people book time with you, if you have one." }));
     sec(side === "attorney" ? "practice" : "services");
     // Step 128: a freelancer's section reads in order: what you do (main category, specialties, tasks), then what you
     // work with (practice areas, tech tools, task skills), each in its own box with its count
@@ -7116,7 +7126,7 @@
       card.appendChild(textIn("hours", "Usual hours", { help: "When you usually work, with your time zone.", placeholder: "Weekdays 9 to 5 Central" }));
       card.appendChild(textIn("capacity_hours_week", "Hours a week you can take on", { type: "number", required: need("capacity"), help: "About how many hours of new work you can take each week. Dela AI uses it for matching." }));
       card.appendChild(textIn("states_excluded", "States you will not work for", { list: true, help: "Two-letter states where you will not take work, for example because of licensing rules. Leave empty if none.", hint: "Leave empty if none. Separate them with commas." }));
-      if (need("linkedin")) card.appendChild(textIn("linkedin", "LinkedIn profile address", { required: true, placeholder: "linkedin.com/in/your-name" }));
+      if (need("linkedin") && (!noLinks || !(r.settings || {}).verification_on)) card.appendChild(textIn("linkedin", "LinkedIn profile address", { required: true, placeholder: "linkedin.com/in/your-name" }));
       var ack = h("input", { type: "checkbox", checked: !!b.acknowledged, "data-pf": "acknowledged" });
       ack.addEventListener("change", function () { prof.body.acknowledged = ack.checked; prof.dirty = true; });
       card.appendChild(h("label", { style: "font-weight:400;display:flex;gap:8px;margin-top:10px" }, ack, h("span", { text: "I agree to keep attorneys' work confidential, to work only on funded milestones through Lawfecta, and not to take Lawfecta clients off the platform." })));
