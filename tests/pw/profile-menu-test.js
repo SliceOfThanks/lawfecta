@@ -439,6 +439,9 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     p = s.page;
     await waitFor(p, "Profile and verification");
     ok(await $(p, "#pf-menu").count() === 0 && await $(p, ".pf-tabs[role=tablist]").count() === 1, "attorney workspace: no new menu, the attorney tabs as before");
+    // Step 130f is for freelancers only: the attorney's form keeps Website, LinkedIn profile address and Booking link
+    const attLinks = await sr(p, `const q = (x) => r.querySelectorAll(x).length; return [q("[data-pf='website']"), q("[data-pf='linkedin']"), q("[data-pf='booking_link']")];`);
+    ok(attLinks.join(",") === "1,1,1", "step 130f: the attorney's form keeps its Website, LinkedIn profile address and Booking link boxes: " + attLinks.join(","));
     await s.ctx.close();
 
     // ---------- Freelancer with the menu: the layout ----------
@@ -485,6 +488,29 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     ok(bas.twoCol && !bas.aboutYou && bas.names && bas.names.sum === "Edit name" && !bas.names.open && bas.names.inWho, "First name and Last name are behind \"Edit name\" beside the name, folded while both are filled: " + JSON.stringify(bas.names));
     ok(bas.photoBox && bas.photoBox.open && /^Add a photo/.test(bas.photoBox.sum), "with no photo yet, the \"Add a photo\" box is open with the upload button and the ready-made pictures: " + JSON.stringify(bas.photoBox));
         ok(bas.subs.join(" | ") === "DETAILS:Work hours & agreement:false | DETAILS:Contact details:false", "\"Work hours & agreement\" and \"Contact details\" are folded boxes at the end of Basics (nothing in them is missing): " + bas.subs.join(" | "));
+    // Step 130f (Stacey 2026-12-21, "this allows them to go off platform"): a freelancer's form has no "Website", no
+    // "Booking link" and no "LinkedIn profile address" box. The agreement and the business phone stay where they were.
+    const noLinks = await sr(p, `const q = (x) => r.querySelectorAll(x).length; const t = (x) => r.querySelector(x).textContent;
+      return { web: q("[data-pf='website']"), book: q("[data-pf='booking_link']"), li: q("[data-pf='linkedin']"), phone: q("#pf-sec-contact [data-pf='phone']"), city: q("#pf-sec-contact [data-pf='city']"),
+        ack: q("#pf-sec-work [data-pf='acknowledged']"), words: /website|booking link|linkedin/i.test(t("#pf-sec-contact") + " " + t("#pf-sec-work")) };`);
+    ok(noLinks.web === 0 && noLinks.book === 0 && noLinks.li === 0 && !noLinks.words, "step 130f: the freelancer's form has no Website, Booking link or LinkedIn profile address box: " + JSON.stringify(noLinks));
+    ok(noLinks.phone === 1 && noLinks.city === 1 && noLinks.ack === 1, "step 130f: \"Contact details\" keeps City and Business phone, and \"Work hours & agreement\" keeps the agreement: " + JSON.stringify(noLinks));
+    {
+      // The required item "LinkedIn profile address" is filled in "LinkedIn check": its checklist row opens that part
+      const missWas = (await sql(`select to_json(missing)::text m from member_profiles where person_id = ${PID(FL)} and side = 'freelancer'`))[0].m;
+      await sql(`update member_profiles set missing = array_append(array_remove(missing, 'linkedin'), 'linkedin') where person_id = ${PID(FL)} and side = 'freelancer'; select dela_profile_refresh(${PID(FL)}, 'freelancer')`);
+      const s3 = await open(browser, FL), p3 = s3.page;
+      await $(p3, "#pf-menu").waitFor({ timeout: 10000 });
+      const mk = (await readMenu(p3)).items.filter((i) => i.id === "verify" || i.id === "basics").map((i) => i.id + ":" + (i.mark || ""));
+      await showAll(p3);
+      await $(p3, "#pf-checklist li.pfb-row[data-key=linkedin] .pfb-act").click();
+      const at = await until(async () => await current(p3) === "verify");
+      const liBox = await sr(p3, `const c = r.querySelector("#sec-verify"); return { card: !!c && c.getClientRects().length > 0, box: !!c && c.querySelectorAll("input[type=url]").length, form: r.querySelectorAll("[data-pf='linkedin']").length, workOpen: r.querySelector("#pf-sec-work").open };`);
+      ok(at && liBox.card && liBox.box === 1 && liBox.form === 0, "step 130f: the checklist's \"LinkedIn profile address\" row opens \"LinkedIn check\", where the one address box is: " + JSON.stringify([await current(p3), liBox, mk]));
+      ok(liBox.workOpen === false, "step 130f: a missing LinkedIn address does not unfold \"Work hours & agreement\" (its box is not there): " + JSON.stringify(liBox));
+      await s3.ctx.close();
+      await sql(`update member_profiles set missing = array(select json_array_elements_text('${missWas}'::json)) where person_id = ${PID(FL)} and side = 'freelancer'; select dela_profile_refresh(${PID(FL)}, 'freelancer')`);
+    }
     ok(bas.save.trim() === "Save changes" && bas.next === 0 && bas.fillDesc === "pf-fill-note", "the button is \"Save changes\", there is no \"Next:\" link, and the fill button is described by its note: " + JSON.stringify([bas.save, bas.next, bas.fillDesc]));
     ok(bas.sum && !bas.summarySec && bas.sumAfterHead, "Summary is in Basics, under Headline, and has no section of its own");
     // AI review 111: the notice is read before the first public box a member writes in (the sensitive data rule)
@@ -888,6 +914,8 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
         await each("older layout: the page", JO, async (pg) => {
           await $(pg, "#pf-ready").waitFor({ timeout: 10000 });
           ok(await $(pg, "#pf-menu").count() === 0 && await $(pg, "#pf-banner").count() === 0 && await $(pg, "#pf-nav-work").count() === 1, "(the older layout: no menu, no banner, the inner menu of the form)");
+          const old = await sr(pg, `const q = (x) => r.querySelectorAll(x).length; return [q("[data-pf='website']"), q("[data-pf='booking_link']")];`);
+          ok(old.join(",") === "1,1", "step 130f: the older layout is as it was (Website and Booking link are still in its form) until the new page is on: " + old.join(","));
         });
         await each("older layout: Home's \"Headline\" with another section open", JO, async (pg) => {
           await $(pg, "#pf-nav-work").waitFor({ timeout: 10000 });
