@@ -28750,9 +28750,22 @@
     if (start.busy) return;
     start.busy = true; if (go) go.disabled = true;
     if (!start.req) start.req = newId();
-    var stop = function (t) { start.busy = false; if (go) go.disabled = false; say(t); };
+    // Step 143: a countdown under the status line while the first document is written. The status line itself is said
+    // once to a screen reader; the countdown is for the eye and changes each second.
+    var leftT = null, leftEl = null;
+    var leftOff = function () { clearInterval(leftT); leftT = null; if (leftEl && leftEl.parentNode) leftEl.parentNode.removeChild(leftEl); leftEl = null; };
+    var leftOn = function () {
+      leftOff();
+      if (!gpOn() || !status || !status.parentNode) return;
+      var j = { at: Date.now(), est: genEstimate(), word: "SOP" };
+      leftEl = h("p", { class: "hsub gen-left", id: "st-doc-left", "aria-hidden": "true", text: genLeft(j) });
+      status.parentNode.insertBefore(leftEl, status.nextSibling);
+      leftT = setInterval(function () { if (!leftEl || !leftEl.isConnected) { leftOff(); return; } var t = genLeft(j); if (leftEl.textContent !== t) leftEl.textContent = t; }, 1000);
+    };
+    var stop = function (t) { leftOff(); start.busy = false; if (go) go.disabled = false; say(t); };
     var write = function (again) {
-      say("Dela AI is writing your first document, with your tools in the steps. This takes up to a minute.");
+      say(gpOn() ? "Dela AI is writing your first document, with your tools in the steps. This usually takes about a minute. Keep this page open until it is ready." : "Dela AI is writing your first document, with your tools in the steps. This takes up to a minute.");
+      leftOn();
       api.post("/start/document", { request_id: start.req, starter_id: start.pick ? start.pick.id : "", task: start.pick ? "" : start.task }).then(function (r) {
         // The tools screen was skipped, so the firm profile the document needs was never made: make it now, once
         if (r && r.ok === false && r.reason === "firm_profile_needed" && !again) {
@@ -28760,7 +28773,7 @@
           return;
         }
         if (!r || r.ok === false) { stop(r && r.reason === "firm_profile_needed" ? "Your firm's tools were not saved yet. Go back one screen and click \"Continue\"." : r && r.reason === "pick_a_task" ? "Pick one of the three tasks, or write your own in a few words." : attWords(r)); return; }
-        start.busy = false;
+        start.busy = false; leftOff();
         start.doc = r.doc || { id: r.id, title: start.pick ? start.pick.title : start.task };
         if (r.free) start.freeDocs = Math.max(start.freeDocs - 1, 0);
         start.req = "";
