@@ -3,7 +3,7 @@ slug: editor-workspace
 title: Work on a document with the outline and Ask Dela AI beside it
 audience: attorney
 wave: 19
-revised: 24, 27, 28, 30, 32, 42, 76, 82
+revised: 24, 27, 28, 30, 32, 42, 76, 84
 kind: article
 switch: editor_workspace
 screen: library

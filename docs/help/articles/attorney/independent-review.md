@@ -3,7 +3,7 @@ slug: independent-review
 title: Check whether someone new could follow a document
 audience: attorney
 wave: 23
-revised: 27, 30, 32, 76, 82
+revised: 27, 30, 32, 76, 84
 kind: article
 switch: independent_review
 screen: library

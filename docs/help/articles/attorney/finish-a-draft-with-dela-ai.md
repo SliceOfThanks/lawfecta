@@ -2,7 +2,7 @@
 slug: finish-a-draft-with-dela-ai
 title: Finish a draft with Dela AI
 audience: attorney
-wave: 82
+wave: 84
 kind: article
 switch: chat_to_draft
 screen: library

@@ -3,7 +3,7 @@ slug: build-a-playbook-with-dela
 title: Build a playbook with Dela AI, one question at a time
 audience: attorney
 wave: 18
-revised: 24, 40, 41, 78, 82
+revised: 24, 40, 41, 78, 84
 kind: article
 switch: dela_conversation
 screen: delegate

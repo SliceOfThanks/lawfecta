@@ -3,7 +3,7 @@ slug: independent-review-score
 title: How the independent review score is worked out
 audience: attorney
 wave: 27
-revised: 28, 30, 42, 76, 82
+revised: 28, 30, 42, 76, 84
 kind: article
 switch: independent_review_score
 screen: library
