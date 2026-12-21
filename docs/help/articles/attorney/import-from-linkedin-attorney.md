@@ -2,7 +2,7 @@
 slug: import-from-linkedin-attorney
 title: Fill your profile from LinkedIn
 audience: attorney
-wave: 83
+wave: 90
 kind: article
 switch: linkedin_import
 screen: profile

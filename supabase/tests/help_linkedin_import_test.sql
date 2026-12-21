@@ -1,7 +1,7 @@
 -- Step 141 tests (docs/briefs/step-141-import-from-linkedin.md): the two Help Center guides "Fill your profile from
--- LinkedIn" that migration 0711 adds, one for freelancers and one for attorneys. They are tied to the switch
+-- LinkedIn" that migration 0714 adds, one for freelancers and one for attorneys. They are tied to the switch
 -- linkedin_import: a member sees a guide only on their own side and only while the switch is on for them, a link to it
--- from another guide is plain words until then, every number in them is read from settings, and 0711 is safe to run
+-- from another guide is plain words until then, every number in them is read from settings, and 0714 is safe to run
 -- twice and never overwrites a guide the Lawfecta Team has changed. Everything is rolled back. Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
 
@@ -12,7 +12,7 @@ end $$;
 
 begin;
 
--- 1. What 0711 wrote
+-- 1. What 0714 wrote
 select t_ok((select count(*) from help_articles where slug in ('import-from-linkedin', 'import-from-linkedin-attorney')
     and switch_key = 'linkedin_import' and status = 'published' and kind = 'article' and screen = 'profile' and version = 1
     and title = 'Fill your profile from LinkedIn') = 2,
@@ -23,7 +23,7 @@ select t_ok((select audience from help_articles where slug = 'import-from-linked
 select t_ok((select count(*) from help_article_versions where slug in ('import-from-linkedin', 'import-from-linkedin-attorney') and action = 'created' and version = 1) = 2
   and (select count(*) from help_article_versions where slug in ('import-from-linkedin', 'import-from-linkedin-attorney')) = 2,
   'each guide has exactly one line in its history, the text it was created with');
-select t_ok(exists (select 1 from feature_switches where key = 'linkedin_import'), 'the switch the guides wait on exists (migration 0710)');
+select t_ok(exists (select 1 from feature_switches where key = 'linkedin_import'), 'the switch the guides wait on exists (migration 0713)');
 
 -- 2. The words that must be right on each side
 select t_ok((select body from help_articles where slug = 'import-from-linkedin') like '%**Import from LinkedIn**%'
@@ -78,7 +78,7 @@ begin
   perform t_ok(r->'article'->>'body' not like '%{num:%' and r->'article'->>'body' not like '%(see Settings)%',
     'every number in the freelancer guide is filled from a setting that exists');
   foreach k in array keys loop
-    perform t_ok(dela_setting_text(k, '') ~ '^[0-9]+$', 'the setting ' || k || ' exists and is a number (migration 0710)');
+    perform t_ok(dela_setting_text(k, '') ~ '^[0-9]+$', 'the setting ' || k || ' exists and is a number (migration 0713)');
   end loop;
   perform t_ok(r->'article'->>'body' like '%up to ' || dela_setting_text('profile.import_per_day', '') || ' times in 24 hours%'
     and r->'article'->>'body' like '%a PDF of up to ' || dela_setting_text('profile.import_max_mb', '') || ' MB and ' || dela_setting_text('profile.import_max_pages', '') || ' pages%'
@@ -108,18 +108,18 @@ begin
     'switch on: the Profile page still opens its own guide first');
 end $$;
 
--- 4. Running 0711 again changes nothing, and it never overwrites a guide the Lawfecta Team changed
+-- 4. Running 0714 again changes nothing, and it never overwrites a guide the Lawfecta Team changed
 update help_articles set body = body || E'\nA line the Lawfecta Team added.', version = version + 1 where slug = 'import-from-linkedin-attorney';
 insert into help_article_versions (slug, version, snapshot, action)
 select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = 'import-from-linkedin-attorney';
 create temp table t_141_before on commit drop as
   select slug, version, md5(title || summary || body) as text_md5, (select count(*) from help_article_versions v where v.slug = a.slug) as lines
   from help_articles a where slug in ('import-from-linkedin', 'import-from-linkedin-attorney');
-\i supabase/migrations/0711_help_linkedin_import.sql
+\i supabase/migrations/0714_help_linkedin_import.sql
 select t_ok((select count(*) from help_articles a join t_141_before b on b.slug = a.slug
     where a.version = b.version and md5(a.title || a.summary || a.body) = b.text_md5
       and (select count(*) from help_article_versions v where v.slug = a.slug) = b.lines) = 2,
-  '0711 run a second time leaves both guides, their versions and their history as they were');
+  '0714 run a second time leaves both guides, their versions and their history as they were');
 select t_ok((select body from help_articles where slug = 'import-from-linkedin-attorney') like '%A line the Lawfecta Team added.',
   'a guide the Lawfecta Team changed keeps the Team''s text');
 

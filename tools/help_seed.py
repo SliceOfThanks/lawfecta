@@ -83,9 +83,12 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 81 adds no article: the Profile guide after the Website, Booking link and LinkedIn profile address boxes
          # left the freelancer's form (step 130f, Stacey 2026-12-21)
          "81": ROOT / "supabase" / "migrations" / "0705_help_profile_no_links.sql",
-         # Wave 83: "Import from LinkedIn" on the Profile page, one guide for freelancers and one for attorneys (step 141,
+         # Wave 83 adds no article: the swimlane chart article explains each button, grouped the way the screen is, under
+         # the picture of the buttons that Stacey supplied (step 126f, Stacey 2026-12-21)
+         "83": ROOT / "supabase" / "migrations" / "0710_help_swimlane_buttons.sql",
+         # Wave 90: "Import from LinkedIn" on the Profile page, one guide for freelancers and one for attorneys (step 141,
          # switch linkedin_import)
-         "83": ROOT / "supabase" / "migrations" / "0711_help_linkedin_import.sql"}
+         "90": ROOT / "supabase" / "migrations" / "0714_help_linkedin_import.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
@@ -202,6 +205,17 @@ def check(arts):
             for g in re.findall(r'"([a-z0-9-]+)"', v):
                 if g not in slugs:
                     errors.append(f"shared/dela-core.js: D.HELP_GUIDE.{k} names {g}, which is not an article")
+    # Step 126f: a picture a person supplied (GIVEN in tools/help_shots.mjs) must be in docs/images/help, and the
+    # script must never take it again (Stacey 2026-12-21: only her own picture on the swimlane chart article)
+    given = re.search(r"export const GIVEN = \[(.*?)\];", shots_src, re.S)
+    if not given:
+        # AI review 132 (tests 4): a missing or renamed list must fail, never pass with no picture to protect
+        errors.append("tools/help_shots.mjs: the list GIVEN of supplied pictures is missing (export const GIVEN = [...];)")
+    for g in re.findall(r'"([a-z0-9-]+/[0-9]+)"', given.group(1) if given else ""):
+        if not (ROOT / "docs" / "images" / "help" / (g + ".png")).is_file():
+            errors.append(f"tools/help_shots.mjs: the supplied picture {g}.png is not in docs/images/help")
+        if re.search(r'id: "' + re.escape(g) + '"', shots_src):
+            errors.append(f"tools/help_shots.mjs: {g} is a supplied picture (GIVEN); SHOTS must not take it again")
     return errors
 
 

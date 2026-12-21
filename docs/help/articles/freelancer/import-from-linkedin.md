@@ -2,7 +2,7 @@
 slug: import-from-linkedin
 title: Fill your profile from LinkedIn
 audience: freelancer
-wave: 83
+wave: 90
 kind: article
 switch: linkedin_import
 screen: profile

@@ -5,7 +5,7 @@
 -- not, and whether the member ticked "This is my own LinkedIn profile" on a file with another name). The file, its
 -- text and the name in it are never kept. The draft is kept for one day, so the same file sent twice gets the same
 -- answer and is counted once; after a day the draft is removed (dela_linkedin_import_cleanup, run every hour by
--- 0712_linkedin_import_cron.sql and again whenever someone imports) and only the count stays.
+-- 0715_linkedin_import_cron.sql and again whenever someone imports) and only the count stays.
 -- A place is held before Dela AI runs (AI review of step 141, issue 129): dela_linkedin_import_begin writes a waiting
 -- row that claims the free import, if one is left, and a place in the day's count, one member and side at a time. So
 -- two files sent at the same moment get one free import, and a request past the day's limit is refused before the AI
@@ -61,7 +61,7 @@ $$;
 revoke all on function dela_linkedin_import_live(linkedin_imports) from public, anon, authenticated;
 
 -- The clean-up, for everyone: drafts older than one day are emptied (the count stays), and held places a crashed
--- request left behind are removed. Run every hour (0712_linkedin_import_cron.sql) and whenever someone imports.
+-- request left behind are removed. Run every hour (0715_linkedin_import_cron.sql) and whenever someone imports.
 create or replace function dela_linkedin_import_cleanup() returns jsonb
 language plpgsql set search_path = public, extensions, pg_temp as $$
 declare v_drafts int; v_waiting int;

@@ -199,7 +199,7 @@ begin
 
   -- ---------- 8. After a day: the draft is removed, the count stays, the limit opens again ----------
   update linkedin_imports set created_at = now() - interval '25 hours', done_at = now() - interval '25 hours' where person_id = duo and side = 'freelancer';
-  -- The scheduled clean-up (0712_linkedin_import_cron.sql runs this function every hour), with nobody importing
+  -- The scheduled clean-up (0715_linkedin_import_cron.sql runs this function every hour), with nobody importing
   r := dela_linkedin_import_cleanup();
   perform t_ok((r->>'drafts')::int = 5 and (r->>'waiting')::int = 0, 'the scheduled clean-up says what it emptied: ' || r::text);
   perform t_ok((select count(*) from linkedin_imports where person_id = duo and side = 'freelancer' and answer is not null) = 0, 'drafts older than a day are removed on the schedule, with nobody importing');
