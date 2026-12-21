@@ -4,11 +4,13 @@ What this does: anyone who opens www.lawfecta.co/account/home (or www.lawfecta.c
 
 On the account pages DELA still sends members to (the upgrade page, the usage page and the bookmarks page), the website's left menu is hidden, the page's own box fills the screen and a "Back to DELA" link is shown above it. The upgrade buttons work as before.
 
+Since version 1.3.0 (2026-12-21): anyone who opens www.lawfecta.co/search_results, logged in or not, is sent to www.lawfecta.co/dela?tab=talent, and every link to that page points there too. The usual way to install a new version is the website connector prompt docs/handoff/bd-search-results-to-talent-prompt.md; the steps below are the by-hand way.
+
 What it leaves alone: the other website account pages that DELA itself uses, such as the upgrade page (/account/upgrade) and the bookmarks page (/account/favorite-members).
 
 ## Steps (one time)
 
-1. Open the code file. On GitHub: https://raw.githubusercontent.com/SliceOfThanks/lawfecta/claude/epic-noether-h83fjx/widgets/DELA-No-Website-Dashboard.html (it is also attached in the chat as DELA-No-Website-Dashboard.html).
+1. Open the code file. On GitHub: https://raw.githubusercontent.com/SliceOfThanks/lawfecta/claude/magical-meitner-61hbxk/widgets/DELA-No-Website-Dashboard.html (it is also attached in the chat as DELA-No-Website-Dashboard.html).
 2. Press Ctrl+A (Cmd+A on a Mac) to select all of it, then Ctrl+C (Cmd+C on a Mac) to copy it.
 3. In a new tab, go to www.lawfecta.co/admin and log in to the Brilliant Directories admin area.
 4. In the left menu, click "Design Settings".

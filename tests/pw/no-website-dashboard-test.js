@@ -22,11 +22,15 @@ async function run(label, head) {
   await page.route(SITE + "/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     seen.push(path);
-    const body = path === "/dela" ? "<h1>Dela AI</h1>"
+    const body = path === "/dela" ? "<h1>Dela AI</h1><p id='q'>" + new URL(route.request().url()).search + "</p>"
+      : path.toLowerCase().startsWith("/search_results") ? "<h1>Website search results</h1>"
       : path.toLowerCase().startsWith("/account") ? "<h1>Website page " + path + "</h1>"
       : "<p>You are logged in. <a id='dash' href='/account/home'>Go to your dashboard</a> <a id='bare' href='/account/'>Account</a>" +
         " <a id='abs' href='" + SITE + "/Account/Home?x=1'>Home</a> <a id='up' href='/account/upgrade'>Upgrade</a>" +
-        " <a id='other' href='http://other.test/account/home'>Other site</a></p>";
+        " <a id='other' href='http://other.test/account/home'>Other site</a>" +
+        " <a id='find' href='" + SITE + "/search_results'>Find talent</a> <a id='findq' href='/Search_Results/?q=paralegal'>Paralegals</a>" +
+        " <a id='near' href='/search_results_help'>Help</a> <a id='otherfind' href='http://other.test/search_results'>Other search</a>" +
+        " <form id='sf' action='/search_results' method='get'><input name='q' value='intake'><button id='sgo' type='submit'>Search</button></form></p>";
     route.fulfill({ status: 200, contentType: "text/html", body: "<html><head>" + head + "</head><body>" + body + "</body></html>" });
   });
 
@@ -78,6 +82,25 @@ async function run(label, head) {
   await page.click("#contact");
   await page.waitForURL(SITE + "/dela");
   check(true, label + ": a link to /account/contact goes to /dela");
+  // Stacey 2026-12-21: nobody opens the website's search results page; everyone goes to Talent in Dela AI.
+  for (const p of ["/search_results", "/search_results/", "/Search_Results", "/search_results?q=paralegal&location_value=Denver"]) {
+    await page.goto(SITE + p);
+    await page.waitForURL(SITE + "/dela?tab=talent");
+    check((await page.textContent("h1")) === "Dela AI" && (await page.textContent("#q")) === "?tab=talent", label + ": opening " + p + " lands on /dela?tab=talent");
+  }
+  await page.goto(SITE + "/login");
+  await page.goto(SITE + "/search_results");
+  await page.waitForURL(SITE + "/dela?tab=talent");
+  await page.goBack();
+  check(page.url() === SITE + "/login", label + ": Back from Talent goes to the page before, not to the search results (" + page.url() + ")");
+  check((await page.getAttribute("#find", "href")) === "/dela?tab=talent", label + ": a full link to /search_results points to /dela?tab=talent");
+  check((await page.getAttribute("#findq", "href")) === "/dela?tab=talent", label + ": a link to /Search_Results/ with search words points to /dela?tab=talent");
+  check((await page.getAttribute("#near", "href")) === "/search_results_help", label + ": a page with a longer name is left alone");
+  check((await page.getAttribute("#otherfind", "href")) === "http://other.test/search_results", label + ": another site's search link is left alone");
+  check((await page.getAttribute("#dash", "href")) === "/dela", label + ": the dashboard link still points to plain /dela");
+  await page.click("#sgo");
+  await page.waitForURL(SITE + "/dela?tab=talent");
+  check(seen.indexOf("/search_results") >= 0 && (await page.textContent("h1")) === "Dela AI", label + ": a search form sent to /search_results lands on /dela?tab=talent");
   await browser.close();
   await upgradePage(label, head);
 }

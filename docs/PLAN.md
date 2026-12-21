@@ -2,6 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-21): the website's /search_results page sends everyone to /dela?tab=talent (head script DELA-No-Website-Dashboard 1.3.0), built
+- Done: built and tested (brief docs/briefs/search-results-to-talent.md). No Dela AI release.
+- Waiting on Stacey: paste docs/handoff/bd-search-results-to-talent-prompt.md into her website connector and paste its report back.
+- Then: Claude checks the live page (pilot check SR-1).
 ## Newest (2026-12-21): step 130f RELEASED for the Lawfecta Team and the access list, fcef57fb (no Business phone, Website, Booking link or LinkedIn address box in the freelancer's form; api 261, migration 0705, release record 59)
 - Done: built, tested, AI review 128 handled, released (STATUS.md, top).
 - Needs testing: Stacey's own look as stacey+test-freelancer@lawfecta.com. Pilot checks 130f-1 and 130f-2.

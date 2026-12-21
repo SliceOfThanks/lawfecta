@@ -23,6 +23,25 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-21 · Version website script 1.3.0 · The website's search results page now opens Talent in Dela AI
+For: both attorneys and freelancers
+Where: Live (www.lawfecta.co)
+
+Summary: The old search results page on the Lawfecta website (www.lawfecta.co/search_results) is closed. Anyone who opens it, or uses a link or a search box that leads to it, now lands in Dela AI on the Talent page. Finding a freelancer happens in one place, inside Dela AI.
+
+What is new:
+- The search results page sends you to Talent. Opening https://www.lawfecta.co/search_results, with or without search words, takes you to https://www.lawfecta.co/dela?tab=talent. Attorneys see the Talent page, where they find available, qualified freelancers and invite them to a gig. This helps because there is no second, older list of people outside Dela AI.
+- Links on the website point to Talent. Every link on the Lawfecta website that used to open the search results page now opens Talent in Dela AI, so you get there in one step.
+- The Back button skips the closed page. After you land on Talent, Back takes you to the page you were on before.
+
+Things to know:
+- You need to be logged in to see Talent. A visitor who is not logged in is asked to log in first.
+- Freelancers do not have a Talent page. A freelancer who follows an old search link lands in Dela AI on a card titled "This page is for attorneys", with a "Go to Home" button. A person who has both workspaces also gets "Switch to the attorney workspace".
+- Search words typed into a website search box are not carried over. Search again on the Talent page.
+- Other pages of the website are not changed.
+
+Help Center: none (no help article changes)
+
 ## 2026-12-14 · Version step 133 · The Lawfecta Team can choose which AI model runs Dela AI (OpenAI or Claude)
 For: both attorneys and freelancers (nothing to do; the change is in the Lawfecta Team's admin area)
 Where: Live (www.lawfecta.co)
