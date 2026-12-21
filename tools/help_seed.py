@@ -80,6 +80,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 80 adds no article: the two Profile guides after the page was brought in line with Stacey's mock-up of
          # 2026-12-20 (step 130e): five milestones, one flat menu, "Edit name", "Change photo" and "Save changes"
          "80": ROOT / "supabase" / "migrations" / "0704_help_profile_mockup.sql",
+         # Wave 81 adds no article: the Profile guide after the Website, Booking link and LinkedIn profile address boxes
+         # left the freelancer's form (step 130f, Stacey 2026-12-21)
+         "81": ROOT / "supabase" / "migrations" / "0705_help_profile_no_links.sql",
          # Wave 83: "Import from LinkedIn" on the Profile page, one guide for freelancers and one for attorneys (step 141,
          # switch linkedin_import)
          "83": ROOT / "supabase" / "migrations" / "0711_help_linkedin_import.sql"}
