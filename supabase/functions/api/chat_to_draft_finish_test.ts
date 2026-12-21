@@ -124,7 +124,8 @@ type Sent = { system: string; user: string };
 const guideSent: Sent[] = [], planSent: Sent[] = [];
 const script: Array<unknown> = [];
 let draftAnswer: Record<string, unknown> = {};
-let planMode: "ok" | "down" = "ok";
+// "bad": Dela AI answers, and the answer cannot be used
+let planMode: "ok" | "down" | "bad" = "ok";
 // What the reviewer stand-in finds: the test sets the list; every criterion is "partial" unless reviewAll says otherwise
 let reviewFindings: Array<Record<string, unknown>> = [], reviewAll = "partial";
 const reviewerSent: string[] = [];
@@ -137,6 +138,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     if (system.includes("You prepare the finishing pass.")) {
       planSent.push({ system, user });
       if (planMode === "down") return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
+      if (planMode === "bad") return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ points: "none" }) } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
       // A suggestion for EVERY point, also where none is allowed: the api must take those out
       const pts = JSON.parse(user.split("The open points:\n")[1]) as Array<Record<string, any>>;
       out = { points: pts.map((x) => ({ id: x.id, question: "In plain words, " + x.id + "?", choices: ["Yes", "No", "It depends", "Ask the attorney", "A fifth one"],
@@ -419,6 +421,58 @@ Deno.test("a kept plan: gone after a day, and never handed back once the documen
   assertEquals([(await plan(att, K, rid)).duplicate, planSent.length - n], [true, 2], "the same request for the same version: the plan it got");
 });
 
+// Second AI review of the step (Tests 5, Payments and limits 3)
+Deno.test("the plan's free preparation: the same request counts one, not two; a call where Dela AI could not be reached uses none up", async () => {
+  const K = await make(att, org, "c2dfin-fc-" + BD);
+  let fc = await freeChecks(att), n = planSent.length;
+  const u = await used(att);
+  // The same request twice: the kept plan is handed back, one free preparation, one request to Dela AI
+  const first = await plan(att, K, "plan-fc-" + BD), twice = await plan(att, K, "plan-fc-" + BD);
+  assertEquals([first.suggestions, twice.duplicate, twice.points, planSent.length - n, await freeChecks(att) - fc], [true, true, first.points, 1, 1]);
+  // The AI provider is down: the points come with the reviewer's own questions, and the free preparation is given back
+  planMode = "down"; fc = await freeChecks(att); n = planSent.length;
+  try {
+    const down = await plan(att, K, "plan-fc-down-" + BD);
+    assertEquals([down.ok, down.suggestions, planSent.length - n >= 1, await freeChecks(att) - fc], [true, false, true, 0], JSON.stringify(down).slice(0, 300));
+    assertEquals([(await plan(att, K, "plan-fc-down-" + BD)).suggestions, await freeChecks(att) - fc], [false, 0], "and again while it is down: still none used up");
+  } finally { planMode = "ok"; }
+  // The same request once Dela AI answers: its suggestions, counted then, once
+  n = planSent.length;
+  assertEquals([(await plan(att, K, "plan-fc-down-" + BD)).suggestions, planSent.length - n, await freeChecks(att) - fc], [true, 1, 1]);
+  assertEquals([(await plan(att, K, "plan-fc-down-" + BD)).duplicate, planSent.length - n, await freeChecks(att) - fc], [true, 1, 1]);
+  // Dela AI answers and the answer cannot be used: that call was made, so it stays counted. Such a plan is not kept,
+  // and the same request sent again is not counted a second time and does not ask Dela AI again.
+  planMode = "bad"; fc = await freeChecks(att); n = planSent.length;
+  try {
+    const bad = await plan(att, K, "plan-fc-bad-" + BD);
+    assertEquals([bad.ok, bad.suggestions, bad.points.length > 0, planSent.length - n, await freeChecks(att) - fc], [true, false, true, 1, 1], JSON.stringify(bad).slice(0, 300));
+    const again = await plan(att, K, "plan-fc-bad-" + BD);
+    assertEquals([again.ok, again.suggestions, "duplicate" in again, planSent.length - n, await freeChecks(att) - fc], [true, false, false, 1, 1], "a repeat: one free preparation, not two");
+  } finally { planMode = "ok"; }
+  assertEquals(await used(att) - u, 0, "and none of this used a Dela AI action");
+  // What the count keeps of a request is a fingerprint, never the request's own words
+  assertEquals((await one("select count(*)::int n from ai_free_checks where person_id = $1 and (request_hash is null or request_hash like '%plan-fc%')", [att.id])).n, 0);
+});
+
+// Second AI review of the step (Data and privacy 2): the nightly document job clears kept plans past their day
+Deno.test("the nightly document job clears kept plans that are more than a day old, whether or not anyone saves a new plan", async () => {
+  await pool.query("insert into doc_finish_plans (person_id, request_id, playbook_id, version, answer, created_at) values ($1, $2, $3, 1, '{\"ok\":true}', now() - interval '25 hours'), ($1, $4, $3, 1, '{\"ok\":true}', now())", [mate.id, "night-old-" + BD, D, "night-new-" + BD]);
+  // Only this job runs now: every other waiting job is moved to tomorrow and put back afterwards
+  const moved = (await pool.query("update jobs j set run_at = now() + interval '1 day' from (select id, run_at from jobs where status in ('queued', 'delayed') and kind <> 'playbooks_daily' for update) o where j.id = o.id returning j.id, o.run_at as was")).rows;
+  try {
+    await pool.query("select dela_job_enqueue('playbooks_daily', '{}', now() - interval '1 minute', $1)", ["playbooks_daily:c2dfin-" + BD]);
+    await pool.query("update jobs set run_at = now() - interval '1 minute' where kind = 'playbooks_daily' and status in ('queued', 'delayed')");
+    const secret = "w".repeat(40);
+    const w = await handle(new Request("http://localhost/functions/v1/api/worker", { method: "POST", headers: { "x-dela-worker": secret, "content-type": "application/json" }, body: "{}" }),
+      { ...deps, rpc: (fn, args) => (fn === "dela_worker_ok" ? Promise.resolve((args as Record<string, unknown>).p_secret === secret) as never : rpc(fn, args)) });
+    assertEquals(w.status, 200, await w.clone().text());
+    assertEquals((await pool.query("select request_id from doc_finish_plans where request_id = any($1::text[])", [["night-old-" + BD, "night-new-" + BD]])).rows, [{ request_id: "night-new-" + BD }]);
+  } finally {
+    for (const m of moved) await pool.query("update jobs set run_at = $2 where id = $1 and status in ('queued', 'delayed')", [m.id, m.was]);
+    await pool.query("delete from doc_finish_plans where request_id = $1", ["night-new-" + BD]);
+  }
+});
+
 Deno.test("a missing setting turns the plan and the finishing pass off", async () => {
   await pool.query("update settings set key = 'documents.chat.finish_max_parts.gone' where key = 'documents.chat.finish_max_parts'");
   try {
@@ -561,6 +615,130 @@ Deno.test("nothing left: a document with no placeholder, no open finding and its
   const E = await make(att, org, "c2dfin-e-" + BD, (b) => { b.audience = "Paralegal"; b.trigger = "A website form arrives."; b.triggers = [{ kind: "event", text: "A website form arrives." }]; b.steps.forEach((s: any) => { s.text = s.text.split(" [")[0]; }); b.decisions = []; });
   assertEquals(await plan(att, E), { ok: false, reason: "nothing_left" });
   assertEquals((await get(att, E)).review.c2d.leftovers, []);
+});
+
+// Second AI review of the step (Tests 3): Dela AI answers a finishing pass with something other than a usable draft
+Deno.test("a finishing pass Dela AI could not write: the member's choice of who the document is for is still offered, alone it uses no Dela AI action, and the reply says the answers were not written", async () => {
+  const G = await make(att, org, "c2dfin-g-" + BD);
+  const before = await stored(G);
+  const st2 = before.body.steps[1];
+  const answers = [{ id: "l2", source: "leftover", ref: "l2", title: "what happens after the second unanswered call", question: "What happens after the second unanswered call?", answer: "Send the closing email.", how: "said" }];
+  const MESSAGE = "My answers to what is left:\n- Written for: Paralegal\n- What happens after the second unanswered call? Send the closing email.";
+  // A draft that changes nothing: the words of the step as they are
+  const same = (reply: string) => ({ kind: "draft", reply, draft: { step_id: st2.id, action: "replace", step: { text: st2.text } } });
+  const draftRow = async (id: string) => await one("select patch, status, base_version from document_chat_drafts where id = $1", [id]);
+  const lastUser = async () => (await one("select m.content, m.meta from document_chat_messages m join document_chats c on c.id = m.chat_id where c.playbook_id = $1 and c.person_id = $2 and m.role = 'user' order by m.id desc limit 1", [G, att.id]));
+  const AUD = { target: { kind: "section", section: "audience" }, action: "add_section", fields: ["audience"], values: { audience: "Paralegal" } };
+  const SAYS = "I could not write your answers into the document this time. No Dela AI action was used. You can send your answers again. For now I suggest saying who this document is written for: Paralegal.";
+
+  // (a) An unusable draft, and an unusable draft again on the one more try
+  script.length = 0; script.push(same("First try."), same("Second try."));
+  let u = await used(att), n = guideSent.length;
+  const a = await chat(att, G, { focus: { kind: "document" }, finish: { audience: "Paralegal", answers }, request_id: "fin-bad-" + BD });
+  assertEquals([a.ok, a.kind, a.draft?.action, a.draft?.after, a.draft?.parts, a.free, a.reply], [true, "draft", "add_section", { audience: "Paralegal" }, undefined, true, SAYS], JSON.stringify(a).slice(0, 600));
+  assertEquals([guideSent.length - n, await used(att) - u, script.length], [2, 0, 0], "Dela AI was asked, and once more; a draft that holds only the member's own choice uses no Dela AI action");
+  assert(guideSent.at(-1)!.user.includes("This is the finishing pass."));
+  assertEquals([(await draftRow(a.draft.id)).patch, (await draftRow(a.draft.id)).status, (await draftRow(a.draft.id)).base_version], [AUD, "open", before.v], "what is saved: one draft, and it holds the choice alone");
+  assertEquals([(await lastUser()).content, (await lastUser()).meta.finish], [MESSAGE, true], "the member's answers stay in the chat as their message, so nothing is lost without a word");
+  assertEquals((await stored(G)).v, before.v, "nothing is in the document until the member adds the draft");
+  // The same request again: the same draft, nothing asked or counted again
+  const a2 = await chat(att, G, { focus: { kind: "document" }, finish: { audience: "Paralegal", answers }, request_id: "fin-bad-" + BD });
+  assertEquals([a2.duplicate, a2.draft.id, a2.reply, guideSent.length - n, await used(att) - u], [true, a.draft.id, SAYS, 2, 0]);
+
+  // (a, the same words twice) Dela AI gives the very same unusable draft on its one more try
+  script.push(same("The same."), same("The same."));
+  u = await used(att); n = guideSent.length;
+  const a3 = await chat(att, G, { focus: { kind: "document" }, finish: { audience: "Paralegal", answers } });
+  assertEquals([a3.kind, a3.draft?.after, a3.free, a3.reply, guideSent.length - n, await used(att) - u], ["draft", { audience: "Paralegal" }, true, SAYS, 2, 0], JSON.stringify(a3).slice(0, 400));
+
+  // (a, the one more try fails) the AI provider gives nothing usable the second time: a question, which is not a draft
+  script.push(same("First try."), { kind: "question", reply: "", question: "Which email?", choices: [] }, { kind: "question", reply: "", question: "Which email?", choices: [] });
+  u = await used(att); n = guideSent.length;
+  const a4 = await chat(att, G, { focus: { kind: "document" }, finish: { audience: "Paralegal", answers } });
+  assertEquals([a4.ok, a4.kind, a4.draft?.after, a4.free, a4.reply, await used(att) - u], [true, "draft", { audience: "Paralegal" }, true, SAYS, 0], JSON.stringify(a4).slice(0, 400));
+  script.length = 0;
+
+  // (b) A plain answer in place of the draft
+  script.push({ kind: "answer", reply: "The receptionist sends the closing email." });
+  u = await used(att); n = guideSent.length;
+  const b = await chat(att, G, { focus: { kind: "document" }, finish: { audience: "Paralegal", answers }, request_id: "fin-plain-" + BD });
+  assertEquals([b.ok, b.kind, b.draft?.action, b.draft?.after, b.free, b.reply], [true, "draft", "add_section", { audience: "Paralegal" }, true, SAYS], JSON.stringify(b).slice(0, 600));
+  assertEquals([guideSent.length - n, await used(att) - u], [1, 0], "one request to Dela AI, and no Dela AI action for a draft that holds only the choice");
+  assertEquals([(await draftRow(b.draft.id)).patch, (await lastUser()).content], [AUD, MESSAGE]);
+
+  // With no choice of audience there is nothing of the member's to offer: an unusable draft is refused in words, at no
+  // cost, as in any chat beside a document
+  script.push(same("First try."), same("Second try."));
+  u = await used(att); n = guideSent.length;
+  const c = await chat(att, G, { focus: { kind: "document" }, finish: { answers } });
+  assertEquals([c.ok, c.kind, c.draft, c.free, guideSent.length - n, await used(att) - u], [true, "answer", null, true, 2, 0], JSON.stringify(c).slice(0, 400));
+  assert(c.reply.length > 0 && c.reply !== SAYS);
+
+  // A usable draft with the choice is counted as one draft, as before: only the choice ALONE is free
+  script.push({ kind: "draft", reply: "One part.", draft: { step_id: st2.id, action: "replace", step: { text: "Call the lead. After the second unanswered call, send the closing email.", basis: "said" } } });
+  u = await used(att);
+  const d = await chat(att, G, { focus: { kind: "document" }, finish: { audience: "Paralegal", answers } });
+  assertEquals([d.kind, d.draft?.parts?.length, d.free, d.reply, await used(att) - u], ["draft", 2, false, "One part.", PLAY], JSON.stringify(d).slice(0, 400));
+
+  // The draft that holds the choice alone is added like any draft: the document says who it is for, nothing else changes
+  const ok = (await call("POST", "/playbooks/chat/apply", att.token, { draft_id: b.draft.id })).body;
+  assertEquals([ok.ok, ok.version], [true, before.v + 1], JSON.stringify(ok).slice(0, 300));
+  const after = await stored(G);
+  assertEquals([docAudience(after.body), sameDoc(after.body.steps, before.body.steps), after.body.trigger], ["Paralegal", true, before.body.trigger]);
+  // The document already names that audience and Dela AI again writes nothing usable: there is no choice left to offer
+  script.push(same("First try."), same("Second try."));
+  u = await used(att);
+  const e = await chat(att, G, { focus: { kind: "document" }, finish: { audience: "Paralegal", answers } });
+  assertEquals([e.kind, e.draft, e.free, await used(att) - u], ["answer", null, true, 0], JSON.stringify(e).slice(0, 400));
+  script.length = 0;
+});
+
+// Second AI review of the step (Tests 6): an agency that hires uses the same pages, from the Freelancer side
+Deno.test("an agency owner (Freelancer Business) asks for a finishing plan and writes it, on the agency's side only", async () => {
+  const AG = ["agency_team", "agency_hiring"];
+  const agWas = (await pool.query("select key, state from feature_switches where key = any($1::text[])", [AG])).rows as Array<{ key: string; state: string }>;
+  const linkedin = (await one("select value from settings where key = 'verify.freelancer_linkedin'"))?.value;
+  try {
+    await pool.query("update feature_switches set state = 'everyone' where key = any($1::text[])", [AG]);
+    await setting("verify.freelancer_linkedin", false);
+    // One person with an agency on the Freelancer side and a firm on the Attorney side
+    const bd = BD + 5;
+    const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Gus Agency', $2) returning id", [bd, `c2dfin${bd}@test.invalid`])).id as string;
+    await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [id]);
+    await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
+    await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', $2, '{}', 100, now()) on conflict do nothing", [id, { first_name: "Gus", last_name: "Agency", practice_areas: ["Family law"], firm_name: "Agency Support Group", headline: "Gus" }]);
+    await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
+    const session = async (side: string) => { const token = "ds_test_" + crypto.randomUUID(); await pool.query("insert into sessions (token_hash, person_id, side, auth_version, expires_at) values ($1, $2, $3, 1, now() + interval '1 hour')", [await sessionHash(token), id, side]); return { token, id, bd } as M; };
+    const fl = await session("freelancer"), asAtt = await session("attorney");
+    const agency = (await call("GET", "/agency", fl.token)).body.agency?.id as string;
+    assert(agency, "the member runs an agency");
+    assertEquals((await call("POST", "/documents/firm", fl.token, { size: "2-5", practice_areas: ["Family law"], jurisdictions: "Texas", systems: { practice_management: ["Filevine"] },
+      roles: [{ name: "Attorney", kind: "attorney" }, { name: "Receptionist", kind: "staff" }] })).body.ok, true, "the agency's own firm profile");
+    const A = await make(fl, agency, "c2dfin-ag-" + BD);
+    const before = await stored(A);
+    // The plan, asked from the agency's side
+    const n = planSent.length, fc = await freeChecks(fl);
+    const p = await plan(fl, A);
+    assertEquals([p.ok, p.suggestions, p.points.map((x: any) => x.id), planSent.length - n, await freeChecks(fl) - fc], [true, true, ["aud", "l1", "l2", "l3", "l4"], 1, 1], JSON.stringify(p).slice(0, 300));
+    // The same person on their Attorney side does not reach the agency's document: the two sides stay apart
+    assertEquals([await plan(asAtt, A), planSent.length - n], [{ ok: false, reason: "not_found" }, 1]);
+    const fin = { audience: "Paralegal", answers: [{ id: "l2", source: "leftover", ref: "l2", title: "x", question: "What happens after the second unanswered call?", answer: "Send the closing email.", how: "said" }] };
+    const g = guideSent.length;
+    const no = await chat(asAtt, A, { focus: { kind: "document" }, finish: fin });
+    assertEquals([no.ok, guideSent.length - g], [false, 0], JSON.stringify(no).slice(0, 200));
+    // The answers are written from the agency's side: one draft, counted as one draft on the Freelancer side
+    const flUsed = async () => (await one("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and side = 'freelancer' and feature_key = 'ai.runs'", [id])).u as number;
+    const attUsed = async () => (await one("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs'", [id])).u as number;
+    const u = await flUsed(), ua = await attUsed();
+    script.length = 0; script.push({ kind: "draft", reply: "One part.", draft: { step_id: before.body.steps[1].id, action: "replace", step: { text: "Call the lead. After the second unanswered call, send the closing email.", basis: "said" } } });
+    const w = await chat(fl, A, { focus: { kind: "document" }, finish: fin });
+    assertEquals([w.ok, w.kind, w.draft?.parts?.length, guideSent.length - g, await flUsed() - u, await attUsed() - ua], [true, "draft", 2, 1, PLAY, 0], JSON.stringify(w).slice(0, 400));
+    const ok = (await call("POST", "/playbooks/chat/apply", fl.token, { draft_id: w.draft.id })).body;
+    assertEquals([ok.ok, docAudience((await stored(A)).body), (await stored(A)).body.steps[1].text], [true, "Paralegal", "Call the lead. After the second unanswered call, send the closing email."], JSON.stringify(ok).slice(0, 300));
+  } finally {
+    for (const x of agWas) await switchTo(x.key, x.state);
+    if (linkedin !== undefined) await setting("verify.freelancer_linkedin", linkedin);
+  }
 });
 
 Deno.test("teardown: the switches and settings are put back", async () => {

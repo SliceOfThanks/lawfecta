@@ -50,7 +50,41 @@ begin
   perform t_ok(dela_ai_free_check_claim(plain, 'quick_answers', 2), 'and again');
   perform t_ok((select count(*) from ai_free_checks where person_id = plain) = 2, 'rows older than two days are cleared out');
   perform t_ok((select relrowsecurity from pg_class where relname = 'ai_free_checks') and not has_table_privilege('anon', 'ai_free_checks', 'select') and not has_table_privilege('authenticated', 'ai_free_checks', 'insert')
-    and not has_function_privilege('anon', 'dela_ai_free_check_claim(uuid, text, int)', 'execute'), 'the table and the function are closed to the public');
+    and not has_function_privilege('anon', 'dela_ai_free_check_claim(uuid, text, int, text)', 'execute') and not has_function_privilege('authenticated', 'dela_ai_free_check_return(uuid, text, text)', 'execute')
+    and not has_function_privilege('anon', 'dela_c2d_daily()', 'execute'), 'the table and the functions are closed to the public');
+
+  -- AI review of the step (Tests 5, Payments 3): the same request counts once, and a preparation can be given back
+  delete from ai_free_checks where person_id = plain;
+  perform t_ok(dela_ai_free_check_claim(plain, 'quick_answers', 5, 'req-1'), 'a request takes one');
+  perform t_ok(not dela_ai_free_check_claim(plain, 'quick_answers', 5, 'req-1'), 'the same request again takes none and is not asked again');
+  perform t_ok((select count(*) from ai_free_checks where person_id = plain) = 1, 'so it is counted once');
+  perform t_ok(dela_ai_free_check_claim(plain, 'finish_plan', 5, 'req-1') and dela_ai_free_check_claim(plain, 'quick_answers', 5, 'req-2') and dela_ai_free_check_claim(staff, 'quick_answers', 5, 'req-1'), 'another kind, another request and another member each take their own');
+  perform t_ok((select count(*) from ai_free_checks where person_id = plain and (request_hash is null or request_hash in ('req-1', 'req-2'))) = 0, 'only a fingerprint of the request is kept, never its words');
+  perform t_ok((select count(*) from ai_free_checks where person_id = plain) = 3, 'three are counted');
+  perform t_ok(dela_ai_free_check_return(plain, 'quick_answers', 'req-1'), 'one is given back');
+  perform t_ok((select count(*) from ai_free_checks where person_id = plain) = 2, 'and no longer counted');
+  perform t_ok(not dela_ai_free_check_return(plain, 'quick_answers', 'req-1') and not dela_ai_free_check_return(plain, 'quick_answers', '') and not dela_ai_free_check_return(null, 'quick_answers', 'req-2') and not dela_ai_free_check_return(staff, 'quick_answers', 'req-2'), 'given back once, and only the member''s own');
+  perform t_ok((select count(*) from ai_free_checks where person_id = plain) = 2, 'a refused giving back changes nothing');
+  perform t_ok(dela_ai_free_check_claim(plain, 'quick_answers', 5, 'req-1'), 'after it was given back the same request can take one again');
+
+  -- AI review of the step (Data and privacy 1 and 2): a kept plan goes with its member, and every night past its day
+  declare pb uuid; org uuid; gone uuid; r jsonb;
+  begin
+    org := dela_side_org(plain, 'attorney');
+    insert into playbooks (org_id, title, request_id, created_by) values (org, 'Plan test', 'c2d-plan-test', plain) returning id into pb;
+    insert into people (bd_member_id, display_name, email) values (99423, 'Gail Gone', 'gail142@login.invalid') returning id into gone;
+    insert into doc_finish_plans (person_id, request_id, playbook_id, version, answer, created_at) values
+      (plain, 'old', pb, 1, '{"ok":true}', now() - interval '25 hours'), (plain, 'new', pb, 1, '{"ok":true}', now() - interval '23 hours'), (gone, 'theirs', pb, 1, '{"ok":true}', now());
+    insert into ai_free_checks (person_id, kind, at) values (gone, 'finish_plan', now()), (plain, 'finish_plan', now() - interval '3 days');
+    perform t_ok((select confdeltype from pg_constraint where conrelid = 'doc_finish_plans'::regclass and confrelid = 'people'::regclass) = 'c'
+      and (select confdeltype from pg_constraint where conrelid = 'doc_finish_plans'::regclass and confrelid = 'playbooks'::regclass) = 'c', 'a kept plan is deleted with its member and with its document');
+    delete from people where id = gone;
+    perform t_ok(not exists (select 1 from doc_finish_plans where request_id = 'theirs') and not exists (select 1 from ai_free_checks where person_id = gone), 'deleting a person is not blocked by a kept plan: it goes with them, like their counted preparations');
+    r := dela_c2d_daily();
+    perform t_ok((r ->> 'ok')::boolean and (r ->> 'plans')::int >= 1 and (r ->> 'free_checks')::int >= 1, 'the nightly job says what it cleared: ' || r::text);
+    perform t_ok((select array_agg(request_id order by request_id) from doc_finish_plans where playbook_id = pb) = array['new'], 'a plan more than a day old is cleared at night, a newer one stays');
+    perform t_ok(not exists (select 1 from ai_free_checks where at < now() - interval '2 days'), 'and the counted preparations past their day');
+  end;
 end $$;
 rollback;
 select 'chat_to_draft_test passed' as result;

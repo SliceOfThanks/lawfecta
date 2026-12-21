@@ -59,7 +59,7 @@ A draft that states every answer you gave, with nothing left under "needed befor
 - "Does not apply" is written into the document as a plain sentence at the place it belongs. Whoever approves the document reads that sentence and can disagree with it.
 - The review still reads only the document. Nothing from your chat or from the finishing pass is given to the reviewer. An answer counts in the review because it is now written on the page.
 - Nothing is added to the document until you click **Add to playbook**. Adding saves a new draft version. It approves nothing.
-- Writing your answers into the document counts against your Dela AI actions as one change in the chat beside a document does. Preparing the questions, on the quick answers card and at the start of the pass, uses no Dela AI actions.
+- Writing your answers into the document counts against your Dela AI actions as one change in the chat beside a document does. Today, preparing the questions, on the quick answers card and at the start of the pass, does not use a Dela AI action.
 - The before and after line shows only when an earlier version of the document was reviewed with a score, and the newest review is of the document as it stands now.
 - **Finish this with Dela AI** shows only when you may edit the document, something is left, and the review on the card is of the document as it stands now.
 
@@ -68,7 +68,7 @@ A draft that states every answer you gave, with nothing left under "needed befor
 - You clicked "Generate SOP now" a second time while the card was showing: Dela AI writes the draft at once. One draft is written, never two.
 - The draft could not be written after you answered the quick answers: your answers are kept. Click **Write it with these answers** again.
 - The pass says "Nothing is left to answer." and closes: every point is answered or set aside. There is nothing to do.
-- The pass shows questions with no "Dela AI suggests:" line on any of them: the suggestions could not be prepared this time. Answer in your own words. Nothing was counted for preparing the questions.
+- The pass shows questions with no "Dela AI suggests:" line on any of them: the suggestions could not be prepared this time. Answer in your own words. Questions that come without suggestions do not use a Dela AI action.
 - A message says your Dela AI actions are used up when you click **Write these into the document**: your answers are kept on the screen. The message says what your plan includes and how to get more. Click the button again when you have actions.
 - There is no **Finish this with Dela AI** button: the card says the document changed since the review. Click **Run review again**, then look at the card again. The button is also not there when you can read the document but not edit it, or while a review is running.
 - The card has no line that starts "Your draft is written:": that line shows only on the first version of a document that was made from a chat.
@@ -123,7 +123,7 @@ A draft playbook in your Library that already names your tools, who does each st
 - Dela AI does not write the full playbook in the chat. The button writes it, so it goes through your firm''s document standard and its checks.
 - A help link must be a public help or support page. A page behind a login is refused.
 - Dela AI does not decide which rules apply to your firm, and it does not state a legal deadline on its own. You confirm each rule. Check the source before you rely on it.
-- On the card **Quick answers before I write it**, Dela AI''s suggestion is a suggestion until you click **Use this**. Dela AI never suggests a legal deadline, a court rule, a statute or an ethics rule. **Does not apply** is written into the playbook as a plain sentence, so whoever approves it can read it. Preparing the card uses no Dela AI actions. Writing the playbook counts as it always has.
+- On the card **Quick answers before I write it**, Dela AI''s suggestion is a suggestion until you click **Use this**. Dela AI never suggests a legal deadline, a court rule, a statute or an ethics rule. **Does not apply** is written into the playbook as a plain sentence, so whoever approves it can read it. Today, preparing the card does not use a Dela AI action. Writing the playbook counts as it always has.
 - **Find it for me** uses a Dela AI action when Dela AI finds the tool''s help site. A search that finds nothing uses none. Some help sites do not let automatic readers in: the action is still used, the card lists the tool under "Cannot be read automatically", and the Lawfecta Team adds what Dela AI needs to know about it. With your own AI key, the search runs on your key and uses no Dela AI actions.
 - **Focus** decides which of Lawfecta''s guidance Dela AI uses. A marketing playbook uses marketing guidance only. If the focus is wrong, change it before you go on.
 - The first playbook asks for your firm profile once. Dela AI takes you to that form, and when you save it, Dela AI writes your playbook from the conversation.
@@ -188,7 +188,7 @@ A draft playbook in your Library that already names your tools, who does each st
 - Dela AI does not write the full playbook in the chat. The button writes it, so it goes through your firm''s document standard and its checks.
 - A help link must be a public help or support page. A page behind a login is refused.
 - Dela AI does not decide which rules apply to your firm, and it does not state a legal deadline on its own. You confirm each rule. Check the source before you rely on it.
-- On the card **Quick answers before I write it**, Dela AI''s suggestion is a suggestion until you click **Use this**. Dela AI never suggests a legal deadline, a court rule, a statute or an ethics rule. **Does not apply** is written into the playbook as a plain sentence, so whoever approves it can read it. Preparing the card uses no Dela AI actions. Writing the playbook counts as it always has.
+- On the card **Quick answers before I write it**, Dela AI''s suggestion is a suggestion until you click **Use this**. Dela AI never suggests a legal deadline, a court rule, a statute or an ethics rule. **Does not apply** is written into the playbook as a plain sentence, so whoever approves it can read it. Today, preparing the card does not use a Dela AI action. Writing the playbook counts as it always has.
 - **Find it for me** uses a Dela AI action when Dela AI finds the tool''s help site. A search that finds nothing uses none. Some help sites do not let automatic readers in: the action is still used, the card lists the tool under "Cannot be read automatically", and the Lawfecta Team adds what Dela AI needs to know about it. With your own AI key, the search runs on your key and uses no Dela AI actions.
 - **Focus** decides which of Lawfecta''s guidance Dela AI uses. A marketing playbook uses marketing guidance only. If the focus is wrong, change it before you go on.
 - The first playbook asks for your firm profile once. Dela AI takes you to that form, and when you save it, Dela AI writes your playbook from the conversation.

@@ -130,6 +130,8 @@ const LAWFECTA = "sk-lawfecta" + "D".repeat(40); // rules-ok: a made-up test key
 type Sent = { system: string; user: string };
 const drafts: Sent[] = [], chats: Sent[] = [], quicks: Sent[] = [];
 let draftAnswer = "", chatAnswer = "", quickAnswer = "";
+// true: the AI provider is down for the quick answers card (it answers with an error, as on a day of trouble)
+let quickDown = false;
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   if (url.startsWith("https://api.openai.com/v1/models")) return Response.json({ data: [{ id: "gpt-5.4-mini" }] });
@@ -138,7 +140,11 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   const system = String(body.messages[0].content), user = String(body.messages.at(-1).content);
   let text = JSON.stringify(body.response_format && system.includes("legal operations tool") ? { client_info: false, kinds: [] } : {});
   if (system.startsWith("You are Dela AI, the document assistant inside Lawfecta, writing one")) { drafts.push({ system, user }); text = draftAnswer; }
-  else if (system.includes("You prepare the quick answers card.")) { quicks.push({ system, user }); text = quickAnswer; }
+  else if (system.includes("You prepare the quick answers card.")) {
+    quicks.push({ system, user });
+    if (quickDown) return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
+    text = quickAnswer;
+  }
   else if (system.includes("While building a playbook, every answer ends with these lines")) { chats.push({ system, user }); text = chatAnswer; }
   return Response.json({ model: body.model, choices: [{ message: { content: text } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
 }) as typeof fetch;
@@ -521,6 +527,41 @@ Deno.test("api: preparing the card with no Dela AI actions left, past the day's 
     } finally { await back(); }
   } finally { await setValue("ai.credits.quick_answers", 0); }
   assertEquals([await valueOf("ai.credits.quick_answers"), await valueOf("documents.chat.free_checks_per_day")], [0, perDay]);
+});
+
+// Second AI review of the step (Tests 5, Payments and limits 3)
+Deno.test("api: the same quick answers request sent again counts one free preparation and asks Dela AI once; a call where Dela AI could not be reached uses none up", async () => {
+  const chat = await mkChat(att, TALK);
+  quickAnswer = JSON.stringify({ points: [{ question: "What should the Filevine note say?", choices: [], suggest: "", kind: "open" }] });
+  const ask = async (id: string) => (await call("POST", "/ai/chat/quick-answers", att.token, { chat_id: chat, request_id: id })).body;
+  quicks.length = 0;
+  let before = await credits(att), fc = await freeChecks(att);
+  const first = await ask("qa-twice");
+  assertEquals([first.ok, first.points.length, quicks.length, await freeChecks(att) - fc], [true, 1, 1, 1], JSON.stringify(first).slice(0, 300));
+  // The same request again (a dropped connection, or a script): one free preparation, not two, and no second call
+  assertEquals([await ask("qa-twice"), await ask("qa-twice"), quicks.length, await freeChecks(att) - fc, await credits(att) - before],
+    [{ ok: true, points: [], source: "" }, { ok: true, points: [], source: "" }, 1, 1, 0], "a repeat is answered without the card, so the page writes the draft at once");
+  // Another request of the same chat, and the same request id on another chat, are requests of their own
+  const chat2 = await mkChat(att, TALK);
+  assertEquals([(await ask("qa-twice-b")).points.length, (await call("POST", "/ai/chat/quick-answers", att.token, { chat_id: chat2, request_id: "qa-twice" })).body.points.length, quicks.length, await freeChecks(att) - fc], [1, 1, 3, 3]);
+  // The AI provider is down: the member is told, and the free preparation is given back
+  quickDown = true;
+  try {
+    quicks.length = 0; fc = await freeChecks(att); before = await credits(att);
+    const down = await ask("qa-down");
+    assertEquals([down.ok, down.reason, quicks.length >= 1, await freeChecks(att) - fc, await credits(att) - before], [false, "ai_failed", true, 0, 0], JSON.stringify(down).slice(0, 300));
+    assert(down.code !== "bad_request", "the provider failed, it did not answer: " + JSON.stringify(down));
+  } finally { quickDown = false; }
+  // So the same request, sent again once Dela AI answers, gets its card and is counted then, once
+  quicks.length = 0;
+  const again = await ask("qa-down");
+  assertEquals([again.ok, again.points.length, quicks.length, await freeChecks(att) - fc], [true, 1, 1, 1], JSON.stringify(again).slice(0, 300));
+  // An answer Dela AI gave that cannot be used stays counted: the call was made (and a chat written to make every
+  // answer unusable must not get past the day's number)
+  quickAnswer = "no json at all"; quicks.length = 0; fc = await freeChecks(att);
+  const bad = await ask("qa-unusable");
+  assertEquals([bad.ok, bad.reason, bad.code, quicks.length, await freeChecks(att) - fc], [false, "ai_failed", "bad_request", 1, 1], JSON.stringify(bad).slice(0, 300));
+  assertEquals([await ask("qa-unusable"), quicks.length, await freeChecks(att) - fc], [{ ok: true, points: [], source: "" }, 1, 1]);
 });
 
 // AI review of the step (Tests 6): one person with both sides. The two sides never mix.

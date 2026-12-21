@@ -75,6 +75,10 @@ const pass = (page) => inShadow(page, (r) => {
     note: t("#fin-note"), notice: (f.querySelector(".ew-note summary") || {}).textContent || "", buttons: [...f.querySelectorAll("button")].filter((b) => !b.classList.contains("fin-choice")).map((b) => b.textContent + (b.disabled ? " (off)" : "")),
     sum: t("#fin-sum"), list: [...f.querySelectorAll("#fin-list li")].map((x) => x.innerText.replace(/\s*\n\s*/g, " / ")), err: t("#fin-say"), focus: a ? a.id || a.tagName : "", tab: r.querySelector("#ew-tab-chat").getAttribute("aria-selected"), wide: f.scrollWidth <= f.clientWidth + 1, reach: f.scrollHeight <= f.clientHeight + 1 || getComputedStyle(f).overflowY === "auto" };
 });
+// AI review of the step (Tests 1): the page puts the focus a moment after it draws, so a check never reads the pass
+// after a fixed wait. This waits until the pass shows what the check is about to read, then returns what it shows.
+// When that never comes it returns what is there, so the check that follows fails and says what it saw.
+const passWhen = async (page, cond) => { let st = await pass(page); await until(async () => { st = await pass(page); return !!cond(st); }, 10000); return st; };
 const msgs = (page) => inShadow(page, (r) => [...r.querySelectorAll("#gc-chat > .msg")].map((m) => (m.classList.contains("user") ? "user: " : "assistant: ") + m.innerText.replace(/\s+/g, " ")));
 const cards = (page) => inShadow(page, (r) => [...r.querySelectorAll("#gc-chat .gc-card")].map((c) => ({ id: c.getAttribute("data-draft"), status: c.getAttribute("data-status"), text: c.innerText.replace(/\s+/g, " "), buttons: [...c.querySelectorAll("button")].map((x) => x.textContent) })));
 
@@ -244,53 +248,44 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     await dela(p).locator("#fin-count").waitFor({ timeout: 30000 });
     ok(plans.length === 2 && plans[0].id === pb && plans[0].request_id && plans[0].request_id === plans[1].request_id, "\"Try again\" asks with the same request id");
     await p.unroute("**/documents/finish/plan");
-    await p.waitForTimeout(150);
-    st = await pass(p);
+    st = await passWhen(p, (x) => x.count === "Point 1 of 3" && x.focus === "fin-q");
     // Who the document is for comes first, with the choices the server sent and nothing to type
     ok(st.count === "Point 1 of 3" && st.group === "Needed before anyone can start" && st.q === "Who will follow this document?" && st.focus === "fin-q", "the first point asks who will follow the document, and the keyboard is on its question: " + JSON.stringify({ count: st.count, group: st.group, q: st.q, focus: st.focus }));
     ok(st.choices.length >= 5 && st.choices.includes("Paralegal") && st.choices.includes("Outside service") && !st.choices.includes("") && st.box === null && !st.sug && st.buttons.join("|") === "Later|Back (off)|Cancel", "its answers are the server's list of who a document is written for, with no box, no suggestion and no \"Does not apply\": " + JSON.stringify({ choices: st.choices, buttons: st.buttons }));
     await dela(p).locator("#fin-later").click();
-    await p.waitForTimeout(150);
-    st = await pass(p);
+    st = await passWhen(p, (x) => x.count === "Point 2 of 3" && x.focus === "fin-q");
     ok(st.count === "Point 2 of 3" && st.group === "From your chat" && st.q.length > 3 && st.where.startsWith("In: ") && st.where.length > 5 && st.focus === "fin-q", "\"Later\" moves to the next point, the chat's open one, which says where it sits: " + JSON.stringify({ count: st.count, group: st.group, q: st.q, where: st.where }));
     ok(st.notice.startsWith("Never enter sensitive data.") && st.notice.includes("What counts") && st.sug.startsWith("Dela AI suggests: ") && st.sug.length > 20 && st.use === "Use this" && st.hint === "Type your answer" && st.box === "", "it has the sensitive data notice, Dela AI's suggestion with \"Use this\" and a box \"Type your answer\": " + st.sug);
     ok(st.buttons.join("|") === (st.use ? "Use this|" : "") + "Save answer|Does not apply|Later|Back|Cancel" && st.wide && st.reach, "its buttons are \"Save answer\", \"Does not apply\", \"Later\", \"Back\" and \"Cancel\", nothing runs off the side and every button can be reached: " + st.buttons.join("|"));
     await shot(p, "#ew-ask", "pass-point");
     // "Back" shows the earlier point with what was chosen, and it can be changed
     await dela(p).locator("#fin-back").click();
-    await p.waitForTimeout(150);
-    st = await pass(p);
+    st = await passWhen(p, (x) => x.count === "Point 1 of 3" && !!x.yours);
     ok(st.count === "Point 1 of 3" && st.yours === "Left for later.", "\"Back\" returns to the earlier point and shows what was chosen: " + st.yours);
     await dela(p).locator(".fin-choice", { hasText: "Paralegal" }).first().click();
-    await p.waitForTimeout(150);
-    ok((await pass(p)).count === "Point 2 of 3", "an answer clicked there replaces it and moves on");
+    ok((await passWhen(p, (x) => x.count === "Point 2 of 3")).count === "Point 2 of 3", "an answer clicked there replaces it and moves on");
     // An empty box is not an answer
     await dela(p).locator("#fin-save").click();
-    st = await pass(p);
+    st = await passWhen(p, (x) => !!x.note && x.focus === "fin-box");
     ok(st.count === "Point 2 of 3" && st.note === "Type your answer first, or choose \"Later\"." && st.focus === "fin-box", "\"Save answer\" with an empty box asks for an answer and stays on the point: " + st.note);
     await dela(p).locator("#fin-box").fill("The managing attorney approves the closing.");
     await dela(p).locator("#fin-save").click();
-    await p.waitForTimeout(150);
-    st = await pass(p);
+    st = await passWhen(p, (x) => x.count === "Point 3 of 3" && x.focus === "fin-q");
     ok(st.count === "Point 3 of 3" && st.group === "Worth answering" && st.focus === "fin-q", "a typed answer is kept and the pass moves to the review's own finding, under \"Worth answering\": " + JSON.stringify({ count: st.count, group: st.group, q: st.q }));
     await dela(p).locator("#fin-back").click();
-    await p.waitForTimeout(150);
-    st = await pass(p);
+    st = await passWhen(p, (x) => x.count === "Point 2 of 3" && !!x.yours);
     ok(st.yours === "Your answer: The managing attorney approves the closing." && st.box === "The managing attorney approves the closing.", "\"Back\" shows the typed answer, in the box, ready to change: " + st.yours);
     await dela(p).locator("#fin-box").fill("The office manager approves the closing.");
     // The keyboard alone: the box, then "Save answer" with the Enter key
     await dela(p).locator("#fin-save").focus();
     await p.keyboard.press("Enter");
-    await p.waitForTimeout(150);
-    ok((await pass(p)).count === "Point 3 of 3", "the changed answer is saved with the keyboard");
+    ok((await passWhen(p, (x) => x.count === "Point 3 of 3")).count === "Point 3 of 3", "the changed answer is saved with the keyboard");
     await dela(p).locator("#fin-na").click();
     await dela(p).locator("#fin-sum").waitFor();
-    await p.waitForTimeout(150);
-    st = await pass(p);
+    st = await passWhen(p, (x) => !!x.sum && x.focus === "fin-sum");
     ok(st.sum === "3 of 3 answered." && st.focus === "fin-sum" && st.list.length === 3 && st.list[2].endsWith("Marked: does not apply") && st.list[1].endsWith("Your answer: The office manager approves the closing.") && st.list[0].endsWith("Your answer: Paralegal"), "after the last point the summary counts the answers and lists them: " + st.sum + " " + JSON.stringify(st.list));
     await dela(p).locator("#fin-back").click();
-    await p.waitForTimeout(150);
-    st = await pass(p);
+    st = await passWhen(p, (x) => x.count === "Point 3 of 3" && !!x.yours);
     ok(st.count === "Point 3 of 3" && st.yours === "Marked: does not apply", "\"Back\" from the summary returns to the last point: " + st.yours);
     await dela(p).locator("#fin-later").click();
     await dela(p).locator("#fin-sum").waitFor();
@@ -352,7 +347,7 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     const rows1 = await chatRows(), msgs1 = await msgs(p), sent1 = writes.length;
     await start();
     // The first point with a box (the point about who the document is for has none)
-    if ((await pass(p)).box === null) { await dela(p).locator("#fin-later").click(); await p.waitForTimeout(150); }
+    if ((await pass(p)).box === null) { await dela(p).locator("#fin-later").click(); await passWhen(p, (x) => x.box !== null); }
     await dela(p).locator("#fin-box").fill("An answer that is thrown away.");
     await dela(p).locator("#fin-cancel").click();
     await p.waitForTimeout(400);
@@ -405,7 +400,7 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     try {
       ok((await left()) === 0, "the member now has no Dela AI actions left");
       await start();
-      if ((await pass(p)).box === null) { await dela(p).locator("#fin-later").click(); await p.waitForTimeout(150); }
+      if ((await pass(p)).box === null) { await dela(p).locator("#fin-later").click(); await passWhen(p, (x) => x.box !== null); }
       st = await pass(p);
       ok(plans.length === plans6 + 1 && st.sug.startsWith("Dela AI suggests: ") && st.sug.length > 20 && (await left()) === 0, "with no actions left the questions still come, with Dela AI's suggestion: " + st.sug);
       await dela(p).locator("#fin-box").fill("The office manager approves the closing.");
@@ -435,7 +430,7 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     // A colleague saves a new version. The pass belongs to the version it started from: it closes with its message
     // and writes nothing.
     await start();
-    if ((await pass(p)).box === null) { await dela(p).locator("#fin-later").click(); await p.waitForTimeout(150); }
+    if ((await pass(p)).box === null) { await dela(p).locator("#fin-later").click(); await passWhen(p, (x) => x.box !== null); }
     await dela(p).locator("#fin-box").fill("An answer to the earlier version.");
     await dela(p).locator("#fin-save").click();
     await p.waitForTimeout(150);

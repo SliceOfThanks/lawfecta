@@ -1116,9 +1116,11 @@ async function aiQuickAnswers(ctx: Ctx) {
   const system = QUICK_SYSTEM, prompt = quickPrompt(c.build, chatTranscript(c.lines, DRAFT_MATERIAL_MAX).text, max);
   // Not asked (the day's free preparations are used up, or the member's actions would not cover this and the draft):
   // no card, nothing counted, and the page writes the draft at once
-  if (!await prepMay(ctx, s, prep, "quick_answers")) return json(ctx, { ok: true, points: [], source: "" });
+  // The same request sent again is not asked a second time either: it took its free preparation the first time.
+  const may = await prepMay(ctx, s, prep, "quick_answers", `${chatId}:${requestId}`);
+  if (!may.ask) return json(ctx, { ok: true, points: [], source: "" });
   const ai = await runAi(ctx, s, `quick:${chatId}:${requestId}`, system, [{ role: "user", content: prompt }], prep.cost, true, (t) => !!readQuickPoints(readJson(t), max));
-  if (!ai.ok) return json(ctx, ai);
+  if (!ai.ok) { await may.back(ai); return json(ctx, ai); }
   return json(ctx, { ok: true, points: readQuickPoints(readJson(ai.text), max) ?? [], source: ai.source });
 }
 // Step 142 (AI review of the step, 2026-12-21): what Dela AI's two preparation calls cost, the quick answers card and
@@ -1137,8 +1139,24 @@ async function prepCost(ctx: Ctx, key: string): Promise<PrepCost | null> {
 // step (a script that asks again and again stops costing Lawfecta anything after that number).
 // Above 0 on Lawfecta's key: only when the member has enough left for this call AND the write that follows it
 // (ai.credits.playbook), so preparing never uses up what the draft itself needs. Otherwise runAi decides, as always.
-async function prepMay(ctx: Ctx, s: Session, p: PrepCost, kind: "quick_answers" | "finish_plan"): Promise<boolean> {
-  if (p.cost <= 0) return await rpc<boolean>(ctx, "dela_ai_free_check_claim", { p_person: s.person_id, p_kind: kind, p_max: p.perDay }).catch(() => false) === true;
+// AI review of the step (Tests 5, Payments 3). "request" names the request that asks: the same request sent again takes
+// no second free preparation and Dela AI is not asked again for it (so repeating one request cannot get past the day's
+// number). "back" gives the free preparation back when Dela AI could not be reached, so trouble at the AI provider does
+// not use up a member's day. An answer Dela AI gave that could not be used stays counted: that call was made, and a
+// chat written to make every answer unusable must not get past the day's number.
+type PrepMay = { ask: boolean; back: (ai: AiRun) => Promise<void> };
+async function prepMay(ctx: Ctx, s: Session, p: PrepCost, kind: "quick_answers" | "finish_plan", request: string): Promise<PrepMay> {
+  const kept = async () => {};
+  if (p.cost <= 0) {
+    const ask = await rpc<boolean>(ctx, "dela_ai_free_check_claim", { p_person: s.person_id, p_kind: kind, p_max: p.perDay, p_request: request }).catch(() => false) === true;
+    return { ask, back: !ask ? kept : async (ai) => {
+      if (ai.ok || (ai.reason === "ai_failed" && ai.code === "bad_request")) return;
+      await rpc(ctx, "dela_ai_free_check_return", { p_person: s.person_id, p_kind: kind, p_request: request }).catch(() => null);
+    } };
+  }
+  return { ask: await prepPaid(ctx, s, p), back: kept };
+}
+async function prepPaid(ctx: Ctx, s: Session, p: PrepCost): Promise<boolean> {
   const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: ctx.body.lawfecta_once === true }).catch(() => null);
   if (!route?.ok || route.source !== "lawfecta" || FREE_RUN.has(ctx)) return true;
   const list = await rpc<Array<Record<string, unknown>>>(ctx, "dela_entitlements", { p_person: s.person_id, p_side: s.side }).catch(() => null);
@@ -2571,10 +2589,13 @@ const guidedOn = async (ctx: Ctx, person: string) => await rpc<boolean>(ctx, "de
 const GUIDE_SHOWN = 200; // how many messages of a chat the page gets at once (a page size)
 // Step 125: the reasons a refused draft is sent back to Dela AI once, with the reason (repairPrompt)
 const REPAIR_WHY = ["no_content", "no_change", "no_part"];
+// Step 142: the reply beside a draft that holds only the member's choice of who the document is written for, when Dela
+// AI could not write their other answers
+const finishAloneReply = (audience: string) => "I could not write your answers into the document this time. No Dela AI action was used. You can send your answers again. For now I suggest saying who this document is written for: " + audience + ".";
 type GuideMsg = { id: number; at: string; role: "user" | "assistant"; content: string; meta: Record<string, any> };
 type Card = ReturnType<typeof draftCard>;
 type GuideTurn = { kind: "question"; reply: string; question: { text: string; choices: string[]; ask_part: boolean } }
-  | { kind: "draft"; reply: string; built: Extract<ReturnType<typeof buildDraft>, { ok: true }>; also: Array<{ focus: Focus; why: string }> }
+  | { kind: "draft"; reply: string; built: Extract<ReturnType<typeof buildDraft>, { ok: true }>; also: Array<{ focus: Focus; why: string }>; alone?: true }
   | { kind: "answer"; reply: string; refused?: true; why?: Exclude<ReturnType<typeof buildDraft>, { ok: true }>["why"]; raw?: unknown };
 // What an AI reads never names a person of the firm and holds no images, also inside a draft it is asked to change.
 // Fix (AI review of 0.71): the document a step uses comes off too, as rolesOnly takes it off the document itself: its
@@ -2765,20 +2786,35 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   const perStep = Math.max(Math.round(Number(await setting(ctx, "documents.images.per_step", "3")) || 0), 0);
   // Fix (AI review of step 125, payments 4): a message with pictures is never a free question unless the setting says so
   const picturesFree = pics.length === 0 || String(await setting(ctx, "documents.chat.pictures_free", "false")) === "true";
+  // Step 142 (AI review of the step, Tests 3). The finishing pass asked Dela AI to write the answers and got nothing
+  // that can be used: a draft that cannot be used even after its one more try, or a plain answer. The member's own
+  // choice of who the document is written for is still offered, as a draft that holds only that choice. Such a draft
+  // never uses a Dela AI action (the choice alone is free, see below), and its reply says in plain words that the
+  // answers were not written and can be sent again, so nothing is dropped without a word. null: there is no choice,
+  // or the document already says it.
+  const alone = (): Extract<GuideTurn, { kind: "draft" }> | null => {
+    const only = fin?.audience ? withAudience(db, null, fin.audience) : null;
+    return only?.ok ? { kind: "draft", reply: finishAloneReply(fin!.audience), built: only, also: [], alone: true } : null;
+  };
   const read = (text: string): GuideTurn => {
     const g = readGuide(text);
     const reply = plainText(g.reply);
     if (g.kind === "draft" && g.draft && canEdit) {
       const wrote = buildDraft(db, target, g.draft, { said, allowAdd, allowSplit, forceProposed: writeNow && !fin, pictures, loose, maxParts, perStep });
-      // Step 142: who the document is written for, chosen in the finishing pass, is one more part of the same draft. When
-      // Dela AI's own draft cannot be used after its one more try, the choice alone is still a change the member can add.
-      const built = fin?.audience && (wrote.ok || repairing || !REPAIR_WHY.includes(wrote.why)) ? withAudience(db, wrote, fin.audience) ?? wrote : wrote;
+      // Step 142: who the document is written for, chosen in the finishing pass, is one more part of the same draft
+      if (wrote.ok) {
+        const built = fin?.audience ? withAudience(db, wrote, fin.audience) ?? wrote : wrote;
+        return built.ok ? { kind: "draft", reply: reply || "I prepared a draft for you to look at.", built, also: readAlso(db, g.also, built.patch, alsoMax) }
+          : { kind: "answer", reply: draftProblem(built.why, at, db), refused: true, why: built.why, raw: g.draft };
+      }
+      // When Dela AI's own draft cannot be used and no further try follows, the choice alone is the draft
+      const only = repairing || !REPAIR_WHY.includes(wrote.why) ? alone() : null;
       // "refused": Dela AI wrote a draft and it cannot be used (it changes nothing, names no part, adds a step nobody asked for)
-      return built.ok ? { kind: "draft", reply: reply || "I prepared a draft for you to look at.", built, also: readAlso(db, g.also, built.patch, alsoMax) }
-        : { kind: "answer", reply: draftProblem(built.why, at, db), refused: true, why: built.why, raw: g.draft };
+      return only ?? { kind: "answer", reply: draftProblem(wrote.why, at, db), refused: true, why: wrote.why, raw: g.draft };
     }
     if (g.kind === "question" && canEdit) return { kind: "question", reply, question: { text: g.question, choices: g.askPart && !target ? sectionChoices : g.choices, ask_part: g.askPart && !target } };
-    return { kind: "answer", reply: [reply, g.kind === "question" ? g.question : ""].filter(Boolean).join(" ") || "(no answer)" };
+    // A plain answer in place of the draft of a finishing pass: the choice alone is the draft
+    return alone() ?? { kind: "answer", reply: [reply, g.kind === "question" ? g.question : ""].filter(Boolean).join(" ") || "(no answer)" };
   };
   // One answer is read once, however often it is asked about
   const turns = new Map<string, GuideTurn>();
@@ -2812,7 +2848,8 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
       if (repairing || (t.why && REPAIR_WHY.includes(t.why))) { deferred = true; return true; }
       await claimFree(); return true;
     }
-    if (t.kind === "draft") return (await saveDraft(t.built)).ok !== true;
+    // A draft that holds only the member's own choice of who the document is written for is never counted
+    if (t.kind === "draft") return (await saveDraft(t.built)).ok !== true || t.alone === true;
     if (!picturesFree) return false;
     if ((t.reply + " " + t.question.text).length > maxChars) return false;
     return await claimFree();
@@ -2847,6 +2884,8 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
     repairing = false;
     if (again.ok) { const t2 = settle(again.text); if (!(t2.kind === "answer" && t2.refused)) { out = again; turn = t2; } }
   }
+  // Step 142: the one more try failed too, or gave the same words again. The member's choice is still offered.
+  if (turn.kind === "answer" && turn.refused) turn = alone() ?? turn;
   // The member sees a refusal: that one message is counted as one free question, like a short question
   if (deferred && turn.kind === "answer" && turn.refused) await claimFree();
   let card: Card | null = null;
@@ -2865,7 +2904,7 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
       card = { ...card, before: seen(card.before), after: seen(card.after), ...(card.parts ? { parts: (card.parts as Array<Record<string, unknown>>).map((x) => ({ ...x, before: seen(x.before), after: seen(x.after) })) } : {}) };
     }
   }
-  return await finish({ kind: turn.kind, reply: turn.reply, question: turn.kind === "question" ? turn.question : null, card, source: out.source, free: out.free === true, also: turn.kind === "draft" ? turn.also : [],
+  return await finish({ kind: turn.kind, reply: turn.reply, question: turn.kind === "question" ? turn.question : null, card, source: out.source, free: out.free === true || (turn.kind === "draft" && turn.alone === true), also: turn.kind === "draft" ? turn.also : [],
     ...(usedUp && !skip && !fin && turn.kind === "draft" ? { notice: "Dela AI has asked all its free questions for now, so it wrote this draft from what it knows. What it assumed is listed on the draft." } : {}) });
 }
 
@@ -4044,9 +4083,12 @@ async function docFinishPlan(ctx: Ctx) {
     dismissed: fresh && Array.isArray(latest.dismissed) ? latest.dismissed.map((d: any) => String(d?.finding ?? "")) : [], max });
   if (!plan.points.length) return json(ctx, { ok: false, reason: "nothing_left" });
   let points = plan.points, suggestions = false, source = "none";
-  if (points.some((x) => x.source !== "audience") && await prepMay(ctx, s, prep, "finish_plan")) {
+  // The free preparation is counted for this request and this version of the document: a newer version is a new plan
+  const may = points.some((x) => x.source !== "audience") ? await prepMay(ctx, s, prep, "finish_plan", `${id}:${requestId}:v${Number(cur!.playbook.version)}`) : null;
+  if (may?.ask) {
     const ai = await runAi(ctx, s, `finishplan:${id}:${requestId}`, FINISH_PLAN_SYSTEM, [{ role: "user", content: planInput(forAi(body), points) }],
       prep.cost, true, (t) => planUsable(readJson(t), points));
+    if (!ai.ok) await may.back(ai);
     source = ai.source ?? "none";
     if (ai.ok) { points = withSuggestions(points, readJson(ai.text)); suggestions = true; }
   }
@@ -12184,7 +12226,8 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "recording_stage1") return await recStage1(ctx, j);
   if (j.kind === "recordings_daily") return await recDaily(ctx);
   // Step 119h (W): with the daily document job, the reminder to check a document's time rules again
-  if (j.kind === "playbooks_daily") { await rpc(ctx, "dela_pb_daily", {}); await rpc(ctx, "dela_time_rule_recheck_daily", {}); return { ok: true }; }
+  // Step 142: and the kept plans of finishing passes that are past their day (a failure here never stops the job)
+  if (j.kind === "playbooks_daily") { await rpc(ctx, "dela_pb_daily", {}); await rpc(ctx, "dela_time_rule_recheck_daily", {}); await rpc(ctx, "dela_c2d_daily", {}).catch(() => null); return { ok: true }; }
   if (j.kind === "email_delivery_check") return await deliveryCheck(ctx, j.payload ?? {});
   if (j.kind === "profiles_daily") { await rpc(ctx, "dela_profiles_daily", {}); return { ok: true }; }
   if (j.kind === "bd_profile_push") return await bdProfilePush(ctx, j.payload ?? {});

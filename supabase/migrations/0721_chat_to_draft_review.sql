@@ -2,7 +2,8 @@
 -- "Can someone new follow this?" says about a document made from a chat, and the finishing pass.
 -- Additive and safe to run twice: one function that only reads, one small table and two functions for the plan of a
 -- finishing pass, so a second click with the same request gets the same plan with no second AI call, and one small
--- table and one function that count a member's free preparations (the quick answers card and the pass's questions).
+-- table and two functions that count a member's free preparations (the quick answers card and the pass's questions),
+-- and one function the nightly document job calls to clear out what is past its day.
 -- The switch chat_to_draft and its settings come from 0720. Nothing here answers while that switch is off.
 
 -- What the card needs beside the review itself: whether the document came from a chat, how many messages the member
@@ -28,9 +29,10 @@ revoke all on function dela_doc_review_c2d(uuid, uuid) from public, anon, authen
 
 -- The plan of one finishing pass, kept by the request that asked for it. It holds the questions and Dela AI's
 -- suggestions, never an answer of the member. It is kept with the version of the document it was made from: after the
--- document changes it is not handed back. It goes away after a day, and with the document.
+-- document changes it is not handed back. It goes away after a day (dela_c2d_daily below, every night), with the
+-- document, and with the member: deleting a person deletes their plans (AI review of the step, Data and privacy 1).
 create table if not exists doc_finish_plans (
-  person_id uuid not null references people(id),
+  person_id uuid not null references people(id) on delete cascade,
   request_id text not null,
   playbook_id uuid not null references playbooks(id) on delete cascade,
   version int not null,
@@ -38,6 +40,17 @@ create table if not exists doc_finish_plans (
   created_at timestamptz not null default now(),
   primary key (person_id, request_id)
 );
+-- A database that got this table from an earlier draft of this file (the link without "on delete cascade") gets the
+-- link made again; everywhere else this finds nothing to do.
+do $$
+declare c text;
+begin
+  select conname into c from pg_constraint where conrelid = 'doc_finish_plans'::regclass and confrelid = 'people'::regclass and contype = 'f' and confdeltype <> 'c';
+  if c is not null then
+    execute format('alter table doc_finish_plans drop constraint %I', c);
+    alter table doc_finish_plans add constraint doc_finish_plans_person_id_fkey foreign key (person_id) references people(id) on delete cascade;
+  end if;
+end $$;
 create index if not exists doc_finish_plans_playbook on doc_finish_plans (playbook_id);
 create index if not exists doc_finish_plans_created on doc_finish_plans (created_at);
 alter table doc_finish_plans enable row level security;
@@ -71,27 +84,63 @@ revoke all on function dela_doc_finish_plan_save(uuid, uuid, text, int, jsonb) f
 -- AI review of the step: preparing the quick answers card and the questions of a finishing pass can use no Dela AI
 -- action (settings ai.credits.quick_answers and ai.credits.finish_plan at 0). So that scripted requests cannot run up
 -- Lawfecta's AI bill, each free preparation is counted here, per member, and the api stops asking Dela AI once a member
--- has had the setting documents.chat.free_checks_per_day of them in the last 24 hours. Holds no words of anyone.
+-- has had the setting documents.chat.free_checks_per_day of them in the last 24 hours. Holds no words of anyone: of
+-- the request that asked, only a fingerprint (md5) is kept, so the same request sent again is not counted twice.
 create table if not exists ai_free_checks (
   id bigserial primary key,
   person_id uuid not null references people(id) on delete cascade,
   kind text not null check (kind in ('quick_answers', 'finish_plan')),
-  at timestamptz not null default now()
+  at timestamptz not null default now(),
+  request_hash text
 );
+alter table ai_free_checks add column if not exists request_hash text; -- for a database that has the table from an earlier draft of this file
 create index if not exists ai_free_checks_person on ai_free_checks (person_id, at);
+create unique index if not exists ai_free_checks_request on ai_free_checks (person_id, kind, request_hash) where request_hash is not null;
 alter table ai_free_checks enable row level security;
 revoke all on ai_free_checks from public, anon, authenticated;
 revoke all on sequence ai_free_checks_id_seq from public, anon, authenticated;
 
--- Takes one free preparation for this member, or answers false when the day's number is used up. p_max comes from the
--- setting, read by the api; nothing here stands in for it. One member's requests are counted one after the other.
-create or replace function dela_ai_free_check_claim(p_person uuid, p_kind text, p_max int) returns boolean language plpgsql set search_path = public, extensions, pg_temp as $$
+-- Takes one free preparation for this member: true when Dela AI may be asked now. False when the day's number is used
+-- up, and false when this same request already took one (AI review of the step, Tests 5 and Payments 3): a request sent
+-- again is counted once and Dela AI is not asked a second time for it. p_max comes from the setting, read by the api;
+-- nothing here stands in for it. One member's requests are counted one after the other.
+drop function if exists dela_ai_free_check_claim(uuid, text, int); -- the earlier draft of this file, so that one function answers to the name
+create or replace function dela_ai_free_check_claim(p_person uuid, p_kind text, p_max int, p_request text default null) returns boolean language plpgsql set search_path = public, extensions, pg_temp as $$
+declare v_hash text := case when coalesce(btrim(p_request), '') = '' then null else md5(p_request) end;
 begin
   if p_person is null or p_max is null or p_max <= 0 or p_kind not in ('quick_answers', 'finish_plan') then return false; end if;
   perform pg_advisory_xact_lock(hashtextextended('ai_free_check:' || p_person::text, 0));
   delete from ai_free_checks where at < now() - interval '2 days'; -- rules-ok: housekeeping, not a business number (rows older than the day that is counted)
+  if v_hash is not null and exists (select 1 from ai_free_checks where person_id = p_person and kind = p_kind and request_hash = v_hash) then return false; end if;
   if (select count(*) from ai_free_checks where person_id = p_person and at > now() - interval '1 day') >= p_max then return false; end if; -- rules-ok: "a day" is the unit of the setting documents.chat.free_checks_per_day
-  insert into ai_free_checks (person_id, kind) values (p_person, p_kind);
+  insert into ai_free_checks (person_id, kind, request_hash) values (p_person, p_kind, v_hash);
   return true;
 end $$;
-revoke all on function dela_ai_free_check_claim(uuid, text, int) from public, anon, authenticated;
+revoke all on function dela_ai_free_check_claim(uuid, text, int, text) from public, anon, authenticated;
+
+-- Gives one free preparation back: the api calls it when Dela AI could not be reached for that request, so a day of
+-- trouble at the AI provider does not use up a member's free preparations. True when one was given back.
+create or replace function dela_ai_free_check_return(p_person uuid, p_kind text, p_request text) returns boolean language plpgsql set search_path = public, extensions, pg_temp as $$
+declare n int;
+begin
+  if p_person is null or coalesce(btrim(p_request), '') = '' then return false; end if;
+  perform pg_advisory_xact_lock(hashtextextended('ai_free_check:' || p_person::text, 0));
+  delete from ai_free_checks where person_id = p_person and kind = p_kind and request_hash = md5(p_request);
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+revoke all on function dela_ai_free_check_return(uuid, text, text) from public, anon, authenticated;
+
+-- AI review of the step (Data and privacy 2): kept plans copy words of the document, so they are cleared every night
+-- whether or not anyone saves a new plan, and the counted preparations past their day with them. The api's nightly
+-- document job (playbooks_daily) calls this. A function of its own: no function of an earlier migration is changed.
+create or replace function dela_c2d_daily() returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare n_plans int; n_checks int;
+begin
+  delete from doc_finish_plans where created_at < now() - interval '1 day'; -- rules-ok: housekeeping, not a business number (a plan is only needed for the minutes of one pass)
+  get diagnostics n_plans = row_count;
+  delete from ai_free_checks where at < now() - interval '2 days'; -- rules-ok: housekeeping, not a business number (rows older than the day that is counted)
+  get diagnostics n_checks = row_count;
+  return jsonb_build_object('ok', true, 'plans', n_plans, 'free_checks', n_checks);
+end $$;
+revoke all on function dela_c2d_daily() from public, anon, authenticated;

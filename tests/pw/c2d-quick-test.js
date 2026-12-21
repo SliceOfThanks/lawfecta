@@ -113,7 +113,8 @@ const asks = (sent) => sent.filter((x) => x.what === "qa");
     ok(await until(async () => { const x = await card(p); return x.gen.under === "Checking what is left..." && x.gen.side === "Checking what is left..."; }, 5000), "after the click both buttons read \"Checking what is left...\"");
     await dela(p).locator("#qa-card").waitFor({ timeout: 20000 });
     await p.unroute("**" + QA, slow);
-    await p.waitForTimeout(300);
+    // AI review of the step (Tests 1): the focus is put a moment after the card is drawn, so it is waited for, not timed
+    await until(async () => (await card(p)).focus === "qa-h", 10000);
     c = await card(p);
     ok(asks(s.sent).length === 1 && !!asks(s.sent)[0].body.chat_id && !!asks(s.sent)[0].body.request_id && drafts(s.sent).length === 0, "the page asked for quick answers once, with the chat and a request id, and wrote nothing yet");
     ok(c.h === "Quick answers before I write it" && c.sub === "3 short answers will make the first draft more complete. Each one is optional." && c.points.length === 3, "the card shows 3 points: " + c.h + " / " + c.sub);

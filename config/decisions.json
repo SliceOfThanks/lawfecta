@@ -2423,7 +2423,7 @@
           "unit": "credits",
           "status": "O",
           "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
-          "note": "Dela AI actions used to prepare the quick answers card (0 = none). Stacey decides. Writing the draft counts as it always has. With the setting missing the card is not shown and the draft is written at once."
+          "note": "Dela AI actions used to prepare the quick answers card (0 = none). Stacey decides. Writing the draft counts as it always has. With the setting missing the card is not shown and the draft is written at once. If this goes above 0, change the help articles finish-a-draft-with-dela-ai and build-a-playbook-with-dela."
         },
         {
           "key": "ai.credits.finish_plan",
@@ -2432,7 +2432,7 @@
           "unit": "credits",
           "status": "O",
           "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
-          "note": "Dela AI actions used to prepare the questions of the finishing pass (0 = none). Stacey decides. Writing the answers into the document counts as one draft in the chat beside a document, as it always has. With the setting missing the pass is not offered."
+          "note": "Dela AI actions used to prepare the questions of the finishing pass (0 = none). Stacey decides. Writing the answers into the document counts as one draft in the chat beside a document, as it always has. With the setting missing the pass is not offered. If this goes above 0, change the help articles finish-a-draft-with-dela-ai and build-a-playbook-with-dela."
         },
         {
           "key": "documents.chat.free_checks_per_day",
