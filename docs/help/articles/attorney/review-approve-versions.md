@@ -3,7 +3,7 @@ slug: review-approve-versions
 title: Review, approve and versions
 audience: attorney
 wave: 3
-revised: 30
+revised: 30, 76
 kind: article
 screen: ""
 sort: 7
@@ -22,8 +22,8 @@ Your team can improve a process without anyone breaking the version people rely 
 1. Open a document. Use the tabs across the top to move between the draft, comments and versions. With the outline and Ask Dela AI beside the document, click **More** at the top right instead.
 ![The document tabs](shot:review-approve-versions/1.png)
 2. Teammates leave comments in **Comments**. Click **Mark done** when one is handled.
-3. Suggested changes wait in **Suggested edits**. Click **Accept** or **Reject**. With the outline and Ask Dela AI beside the document, each one shows under the section it changes, and all of them are on the tab **AI review** of Ask Dela AI, under "Changes waiting for your OK".
-4. When the draft is ready, click **Send for review** or **Approve**. With the outline and Ask Dela AI beside the document, both buttons are on the tab **Checklist** of Ask Dela AI, under **Next step**, and the second one reads **Approve this document**.
+3. Suggested changes wait in **Suggested edits**. Click **Accept** or **Reject**. With the outline and Ask Dela AI beside the document, each one shows under the section it changes, and all of them are on the tab **Review** of Ask Dela AI, under "Changes waiting for your OK".
+4. When the draft is ready, click **Send for review** or **Approve**. With the outline and Ask Dela AI beside the document, both buttons are on the tab **Review** of Ask Dela AI, under **Next step**, and the second one reads **Approve this document**.
 5. To change an approved document, click **Edit a new draft**. With the outline and Ask Dela AI beside the document, the button is **Edit**, at the top of the page. The approved version stays in use until the new one is approved.
 6. To go back, open **Versions** and click **Restore** on an earlier version.
 

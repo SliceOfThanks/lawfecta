@@ -94,8 +94,10 @@ async function withModel<T>(f: typeof fetch, plainKey: string, want: string, pic
   }
 }
 
-async function openaiChat(f: typeof fetch, plainKey: string, model: string, system: string, msgs: ChatMsg[], json: boolean): Promise<ChatResult> {
-  return await withModel(f, plainKey, model, pickChatModel, async (m) => {
+// strict: the model is used as named. Lawfecta's own key runs strict (step 133): the owner chose the model, and a
+// model that is gone must show as a failure, never be replaced quietly. A member's own key keeps the substitute.
+async function openaiChat(f: typeof fetch, plainKey: string, model: string, system: string, msgs: ChatMsg[], json: boolean, strict = false): Promise<ChatResult> {
+  const run = async (m: string) => {
     const messages = [{ role: "system", content: system }, ...msgs.map((x) => ({
       role: x.role,
       content: x.images?.length
@@ -111,7 +113,8 @@ async function openaiChat(f: typeof fetch, plainKey: string, model: string, syst
     const choice = j.choices?.[0];
     if (choice?.message?.refusal) throw new AiFail("refused");
     return { text: String(choice?.message?.content ?? ""), model: String(j.model ?? m), input_tokens: Number(j.usage?.prompt_tokens ?? 0), output_tokens: Number(j.usage?.completion_tokens ?? 0) };
-  });
+  };
+  return strict ? await run(model) : await withModel(f, plainKey, model, pickChatModel, run);
 }
 
 // ---------- Claude (Anthropic) ----------
@@ -134,27 +137,85 @@ function claudeError(e: unknown): AiFail {
   return new AiFail("provider_down");
 }
 
-async function claudeChat(f: typeof fetch, plainKey: string, model: string, system: string, msgs: ChatMsg[]): Promise<ChatResult> {
+// Claude has no JSON switch without a schema, so the rule is written into the instructions and the object is cut out
+// of the answer (a model sometimes wraps it in a code fence or adds a sentence).
+// Words a "bad request" carries when a model does not take the optional fields (effort, the safety fallback)
+const OPTIONAL_FIELD = ["effort", "output_config", "fallback", "beta"];
+const CLAUDE_JSON = "\n\nAnswer with one JSON object and nothing else: no text before or after it, no code fence.";
+export function jsonObjectOf(text: string): string {
+  const t = String(text ?? "");
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  return a >= 0 && b > a ? t.slice(a, b + 1) : t.trim();
+}
+
+async function claudeChat(f: typeof fetch, plainKey: string, model: string, system: string, msgs: ChatMsg[], json = false): Promise<ChatResult> {
+  const base = {
+    model,
+    max_tokens: 16000,
+    system: json ? system + CLAUDE_JSON : system,
+    messages: msgs.map((x) => ({
+      role: x.role,
+      content: x.images?.length
+        ? [...x.images.map((i) => ({ type: "image" as const, source: { type: "base64" as const, media_type: i.media, data: i.b64 } })), { type: "text" as const, text: x.content }]
+        : x.content,
+    })),
+  };
   try {
-    const r = await claude(f, plainKey).beta.messages.create({
-      model,
-      max_tokens: 16000,
-      system,
-      // Chat answers should come back quickly; effort low keeps them short and inside the server's time limit
-      output_config: { effort: "low" },
-      // If Claude's safety checks decline a request, the API retries it on a suitable model inside the same call
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      messages: msgs.map((x) => ({
-        role: x.role,
-        content: x.images?.length
-          ? [...x.images.map((i) => ({ type: "image" as const, source: { type: "base64" as const, media_type: i.media, data: i.b64 } })), { type: "text" as const, text: x.content }]
-          : x.content,
-      })),
-    });
+    let r;
+    try {
+      r = await claude(f, plainKey).beta.messages.create({
+        ...base,
+        // Chat answers should come back quickly; effort low keeps them short and inside the server's time limit
+        output_config: { effort: "low" },
+        // If Claude's safety checks decline a request, the API retries it on a suitable model inside the same call
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+      });
+    } catch (e) {
+      // Step 133: the owner can choose any model Claude offers, and some do not take the two fields above. The API says
+      // so with a "bad request"; the same request is sent once more without them.
+      if (!(e instanceof Anthropic.BadRequestError) || !OPTIONAL_FIELD.some((w) => String(e.message ?? "").toLowerCase().includes(w))) throw e;
+      r = await claude(f, plainKey).messages.create(base);
+    }
     if (r.stop_reason === "refusal") throw new AiFail("refused");
     const text = r.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-    return { text, model: r.model, input_tokens: r.usage.input_tokens, output_tokens: r.usage.output_tokens };
+    return { text: json ? jsonObjectOf(text) : text, model: r.model, input_tokens: r.usage.input_tokens, output_tokens: r.usage.output_tokens };
+  } catch (e) {
+    throw claudeError(e);
+  }
+}
+
+// ---------- The models each provider offers (step 133) ----------
+// For the owner's model list in the admin area. Chat models and, for OpenAI, speech to text models. Dated copies of
+// an OpenAI model (gpt-x-2026-03-17) are left out: the plain name is the one to choose.
+export type ModelInfo = { id: string; name: string; kind: "chat" | "speech"; released_at: string | null };
+const OPENAI_SKIP = ["realtime", "audio", "transcribe", "tts", "image", "search", "embedding", "codex", "instruct", "moderation"];
+const datedCopy = (id: string) => /-\d{4}-\d{2}-\d{2}$/.test(id);
+export function openaiModelKind(id: string): "chat" | "speech" | null {
+  if (id === "whisper-1" || (id.includes("transcribe") && !id.includes("live") && !id.includes("diarize") && !datedCopy(id))) return "speech";
+  if (id.startsWith("gpt-") && !datedCopy(id) && !OPENAI_SKIP.some((x) => id.includes(x))) return "chat";
+  return null;
+}
+export async function listModels(f: typeof fetch, provider: Provider, plainKey: string): Promise<ModelInfo[]> {
+  if (provider === "openai") {
+    const r = await openaiFetch(f, plainKey, "/models", { method: "GET" });
+    if (!r.ok) throw await openaiError(r);
+    const j = await r.json().catch(() => ({})) as { data?: Array<{ id?: string; created?: number }> };
+    const out: ModelInfo[] = [];
+    for (const m of j.data ?? []) {
+      const id = String(m.id ?? ""), kind = openaiModelKind(id);
+      if (kind) out.push({ id, name: id, kind, released_at: Number(m.created) > 0 ? new Date(Number(m.created) * 1000).toISOString() : null });
+    }
+    return out;
+  }
+  try {
+    const out: ModelInfo[] = [];
+    // The SDK reads every page
+    for await (const m of claude(f, plainKey).models.list({ limit: 100 })) {
+      if (out.length >= 300) break;
+      out.push({ id: m.id, name: m.display_name || m.id, kind: "chat", released_at: m.created_at || null });
+    }
+    return out;
   } catch (e) {
     throw claudeError(e);
   }
@@ -179,9 +240,9 @@ export async function testKey(f: typeof fetch, provider: Provider, plainKey: str
   }
 }
 
-export async function chat(f: typeof fetch, provider: Provider, plainKey: string, model: string, system: string, msgs: ChatMsg[], json = false): Promise<ChatResult> {
+export async function chat(f: typeof fetch, provider: Provider, plainKey: string, model: string, system: string, msgs: ChatMsg[], json = false, strict = false): Promise<ChatResult> {
   if (!msgs.length || msgs[0].role !== "user") throw new AiFail("bad_request");
-  return provider === "openai" ? await openaiChat(f, plainKey, model, system, msgs, json) : await claudeChat(f, plainKey, model, system, msgs);
+  return provider === "openai" ? await openaiChat(f, plainKey, model, system, msgs, json, strict) : await claudeChat(f, plainKey, model, system, msgs, json);
 }
 
 // Speech to text (OpenAI only; Claude's API does not take audio). The recording is sent once and not kept.

@@ -11,6 +11,7 @@ import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
 import { handle, type Deps } from "./app.ts";
 import { b64url, hmacHex, sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 import { aiEdited, blocks, carryPeople, docText, docToHtml, docToMarkdown, eachText, namesToRoles, normalizeDoc, SWIM_HTML_CSS, withoutMirrors, type DocMeta } from "./lib/documents/model.ts";
 import { normalizeSwimlane, readSwimlaneAnswer, SWIM_CEILING, swimDropEmptyLanes, swimlanePrompt, swimlaneSvg, swimlaneTable, SWIMLANE_SYSTEM, type Swimlane } from "./lib/documents/swimlane.ts";
 
@@ -87,7 +88,9 @@ Deno.test("the document: only a Workflow keeps a chart; a body without one stays
   assertEquals(wf.swimlane, CHART as unknown as Swimlane);
   assert(!("swimlane" in wfBody()), "a workflow with no chart has no key");
   assertEquals(wfBody({ swimlane: null }).swimlane, null);
-  for (const type of ["sop", "policy", "playbook", "checklist"]) assert(!("swimlane" in normalizeDoc({ schema: 2, type, title: "T", swimlane: CHART })), type + " drops it");
+  for (const type of ["policy", "playbook", "checklist"]) assert(!("swimlane" in normalizeDoc({ schema: 2, type, title: "T", swimlane: CHART })), type + " drops it");
+  // Step 134: an SOP keeps its chart (the save route decides whether the member may change it, by the switch sop_one_document)
+  assert("swimlane" in normalizeDoc({ schema: 2, type: "sop", title: "T", swimlane: CHART }), "an SOP keeps it");
   // The scrub and names-to-roles reach the chart's words
   const up = eachText(wf, (t) => t.toUpperCase());
   assertEquals([up.swimlane!.lanes[0].name, up.swimlane!.stages[0].name, up.swimlane!.boxes[2].text, up.swimlane!.arrows[2].label], ["INTAKE SPECIALIST", "INQUIRY", "ACCEPT THE MATTER?", "YES"]);
@@ -248,11 +251,12 @@ async function makePass(p: Record<string, unknown>) {
 // deno-lint-ignore no-explicit-any
 const one = async (q: string, a: unknown[] = []): Promise<any> => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 // Member numbers: a block of this file's own (2_600_000_000 to 2_610_000_009), far from every other test file's, so two
 // files on one database never make the same number. RUN from the clock keeps repeat runs on one database apart.
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 2_600_000_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `swim${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

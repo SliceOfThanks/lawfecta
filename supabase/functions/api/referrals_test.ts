@@ -6,9 +6,10 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { b64url, hmacHex, sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 100000;
-const BASE = 9_800_000 + RUN * 10;
+const BASE = await numberBlock();
 const SECRET = "refer-shared-secret-0123456789abcdefghij";
 const WORKER = "refer-worker-secret-0123456789abcdef0123";
 const partneroCalls: Array<{ method: string; url: string; body: any; auth: string }> = [];

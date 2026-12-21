@@ -142,6 +142,10 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await btn(p, "Done selecting").click();
     // The list redraws without checkboxes; wait for it, so the key goes to the new handle (it failed once in 4 runs)
     await until(async () => await dela(p).locator(".lib2-cb").count() === 0);
+    // Fix (GitHub Tests run 50840317601, and 1 of 12 runs here): after its redraw the page puts the focus back on the
+    // button that was pressed, a moment later (focusSel waits one turn). When that moment came after the focus() below
+    // and before the Enter key, Enter pressed "Select" again and no move choices opened. Wait for the page's own focus.
+    await until(async () => (await active(p)).id === "lib2-select");
     await $(p, `.lib2-grip[data-id="${conflict}"]`).focus();
     await p.keyboard.press("Enter");
     await waitSel(p, `#lib2-move-${conflict}`);

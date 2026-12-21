@@ -23,6 +23,146 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-14 · Version step 133 · The Lawfecta Team can choose which AI model runs Dela AI (OpenAI or Claude)
+For: both attorneys and freelancers (nothing to do; the change is in the Lawfecta Team's admin area)
+Where: Live (www.lawfecta.co)
+
+Summary: Dela AI's answers, drafts and checks run on an AI model that Lawfecta pays for. Until now that was always OpenAI. The Lawfecta Team can now choose the model from a list, run Dela AI on Claude (Anthropic) or on OpenAI, and keep the other one as a backup that steps in if the first one is down. For members this means Dela AI keeps working when one AI provider has an outage, and the reminder about client details now names the AI company that receives your text.
+
+What is new:
+- The Lawfecta Team chooses the "Main AI" for Dela AI: OpenAI or Claude. Every Dela AI answer, draft, summary and safety check that runs on Lawfecta's AI uses the main AI. Nothing changes for you on the day of this release: Dela AI still runs on OpenAI until the Lawfecta Team chooses otherwise.
+- A backup AI. The Lawfecta Team can turn on a secondary AI. If the main AI's provider is down, too busy or cannot be reached, your request runs once on the secondary AI instead, so you still get your answer. You do nothing; it happens by itself. A request is never counted twice: one answer uses one Dela AI action, whichever AI wrote it.
+- The reminder before client details go to Dela AI now names who receives them. When you type client details in "Ask Dela AI" (https://www.lawfecta.co/dela?tab=ask) on Lawfecta's AI, the box reads "This includes client details. They go to OpenAI to run Dela AI, which may keep them up to 30 days for abuse checks. Continue?" When Claude is the main AI it reads "This includes client details. They go to Anthropic (Claude) to run Dela AI. Continue?", and it names both companies when the backup is on. Choose "Continue" to send or "Edit my message" to change it.
+- New models arrive without waiting for a Dela AI update. The lists of OpenAI and Claude models refresh every day, so the Lawfecta Team can move Dela AI to a newer model when one is released. The model never changes by itself.
+
+Things to know:
+- If you use your own AI key (you add it on the Settings page, https://www.lawfecta.co/dela?tab=settings), nothing changes. Your requests run on your key and your provider only. Dela AI never moves them to another provider or to Lawfecta's AI.
+- Talking to Dela AI (speech to text) and meeting recordings still use OpenAI to turn sound into words, whichever AI is the main one.
+- Sensitive data (SSNs and ITINs, government ID numbers, financial account numbers, health information, biometric data, logins and passwords) still never goes in Dela AI. That rule did not change.
+- If both AI providers fail at the same moment, you see the usual message to try again, and the Dela AI action is given back.
+- Plans, prices, Dela AI actions per month and the 5% platform fee did not change.
+
+Help Center: no new article. "Use your own AI key (OpenAI or Claude)" (https://www.lawfecta.co/dela?tab=help) stays correct as written.
+## 2026-12-14 · Version step 130 · A clearer top of the freelancer Profile page: see at once whether attorneys can find you, and what to do next
+
+## 2026-12-18 · Version step 140 fix 1 · Connect LinkedIn: the message after a cancelled sign-in now shows
+For: freelancers (and agency owners, for their own freelancer profile)
+Where: Live (www.lawfecta.co), for everyone.
+
+Summary: When you pressed "Connect LinkedIn" and then cancelled on LinkedIn's page, you came back to your Profile page and the "LinkedIn check" card said nothing. Nothing had gone wrong and nothing had changed, but the page did not tell you so. The card now always shows its message.
+
+What is fixed:
+- After you cancel on LinkedIn, the "LinkedIn check" card on the Profile page (https://www.lawfecta.co/dela?tab=profile, Freelancer workspace) shows, under its buttons: The LinkedIn sign-in was cancelled. Nothing changed. Press "Connect LinkedIn" to try again. Why it helps: you know right away that your check is as it was and that you can try again.
+- The same fix covers every other message of that card after a LinkedIn sign-in, for example "Your LinkedIn check is still verified and nothing changed." for a member who is already verified. The message stays in the card while you are on the Profile page.
+
+Things to know:
+- Nothing changes in how the check works. A cancelled sign-in never changed your check, before or after this fix.
+- There is nothing to turn on and nothing to do.
+
+Help Center: "Pass the LinkedIn check with Connect LinkedIn" (https://www.lawfecta.co/dela?tab=help&article=connect-linkedin). The article did not change. The older article "The LinkedIn check" (https://www.lawfecta.co/dela?tab=help&article=linkedin-check) now points to it.
+
+## 2026-12-18 · Version step 140 · Connect LinkedIn: pass the LinkedIn check by signing in to LinkedIn
+For: freelancers (and agency owners, for their own freelancer profile)
+Where: Live (www.lawfecta.co), for everyone.
+
+Summary: Freelancers can now pass the LinkedIn check in about a minute. A new button, "Connect LinkedIn", opens LinkedIn's own sign-in page. When the name on LinkedIn matches the name on the Dela AI profile, the check passes at once and the profile shows "Verified". Before this, every LinkedIn check waited for the Lawfecta Team to look at it by hand.
+
+What is new:
+- A "Connect LinkedIn" button in the "LinkedIn check" card on the Profile page (https://www.lawfecta.co/dela?tab=profile, Freelancer workspace, the tab "Matching & verification"). How to use it: type your LinkedIn address in the box "LinkedIn profile address" (it looks like linkedin.com/in/your-name), save any other changes to your profile first, then click "Connect LinkedIn". LinkedIn's own sign-in page opens. Sign in there and allow Dela AI to see your name and photo. You come back to your Profile page, and the card says "Your LinkedIn check has passed." and shows "Verified". Why it helps: you are verified the same day, attorneys can find you in Talent sooner, and you share no ID documents.
+- The check passes at once when two things are true: the first and last name on LinkedIn are the same as on your Dela AI profile (a short form such as Joe for Joseph is fine), and the LinkedIn address you typed shows your last name.
+- When the names do not match, nothing is refused. The check goes to the Lawfecta Team, who look at it by hand, usually within 2 business days, and you get a notice when it is done. The same happens when the address you typed does not show your last name, when another member already uses that address, or when that LinkedIn account was already used for another Dela AI member. The card tells you which one it was.
+- The by-hand route stays. "Ask for the check" (or "Send for a new check" when you already have a check) sends your address to the Lawfecta Team as before, for anyone who cannot or does not want to sign in to LinkedIn.
+- The card on Home that reminds you about the LinkedIn check now opens the "LinkedIn check" card on the Profile page, and the status banner at the top of the Profile page says "Sign in to LinkedIn to pass your LinkedIn check right away."
+
+Things to know:
+- LinkedIn shares your name and profile photo with Dela AI. Dela AI keeps only your name. Dela AI never sees your LinkedIn password, never posts anything, and keeps no access to your account.
+- Members who are already verified do not need to do anything. A verified check stays verified unless a new sign-in passes.
+- One LinkedIn account passes the check for one Dela AI member.
+- You have 15 minutes to finish a sign-in and 5 tries a day.
+- If you press Cancel on LinkedIn, nothing changes and you can try again.
+- Dela AI never asks for ID documents or a passport.
+- This is for freelancers. Attorneys are verified by their bar license, as before.
+
+Help Center: "Pass the LinkedIn check with Connect LinkedIn" (https://www.lawfecta.co/dela?tab=help&article=connect-linkedin)
+
+## 2026-12-18 · Version step 134 release 2 · SOP or Policy: two types to write, "Never without the Attorney", and one click to change an older Workflow or Playbook
+For: attorneys (and agency owners who keep a Library)
+Where: Live (lawfecta.com), on Lawfecta (www.lawfecta.co)
+
+Summary: Dela AI now writes your firm's work as one of two types of document. An SOP is any work that is done, in steps or with decisions. A Policy is a rule with no steps. Workflow and Playbook are older types: a document that has one still opens and works, and one click changes it to an SOP at no cost. Every SOP now has a place for what only the attorney may decide, "Never without the Attorney".
+
+What is new:
+- Two types to write. When you start a new document or build one in a chat with Dela AI, you choose "SOP" or "Policy". A task done step by step is an SOP. Work that passes between several people is an SOP whose steps are grouped into phases. Guidance for a situation that needs judgment is an SOP too. A Checklist is still the third thing you can make, and it links to an SOP. Start from the Library with "New playbook": https://www.lawfecta.co/dela?tab=library
+- Older Workflows and Playbook-type documents keep working. Nothing was changed for you. A document with an older type still opens and can still be edited. A notice at the top of its page says it is an older document type and offers the button "Change to an SOP".
+- "Change to an SOP" in one click. It moves each part to its place in an SOP, saves the result as a new version, rewords nothing and uses no Dela AI actions. The version from before stays under "More options", "Versions". For an older Playbook-type document: "Situations covered" becomes "Trigger", "Guiding principles" becomes "Purpose", "Preferred approach" becomes "Steps", "Acceptable fallbacks" and "Escalation" go under "Decision points and escalation", "Hard limits" becomes "Never without the Attorney", and "Scripts and templates" and "Examples" become boxes under "Details". For a Workflow: "Starts when" becomes "Trigger", "Finished when" becomes "Done when", each stage becomes a step that starts a phase with the stage's name, and target times go to the "Timing" box. The KPIs, the chart, the handoffs and the linked documents stay. Where an SOP part already held words, the older part is added after them.
+- "Never without the Attorney". Every SOP has this heading under "Decision points and escalation". Add one line for each thing nobody does or agrees to without the attorney, for example a write-off above an amount. A freelancer you hire always sees this list. When Dela AI drafts a gig from the SOP, it is told never to hand one of those decisions to the freelancer.
+- Two new boxes under "Details". In "Ask Dela AI" at the right of an SOP, the "Details" tab has the new boxes "Scripts and templates" (sample language, emails or clauses) and "Examples" (short made-up scenarios). Each has the tick "Share with the freelancer".
+- Dela AI says the type before it writes. In a chat, the card "Your playbook so far" says "Dela AI will write this as an SOP" or "as a Policy", with a link to switch: "Write a policy instead" or "Write an SOP instead". The button is named for what it makes: "Generate SOP now" or "Generate policy now". Open the chat from "Ask Dela AI" in the menu: https://www.lawfecta.co/dela?tab=delegate
+- "Delegate" starts from what you already wrote. In the "Delegate" tab of an SOP, when you have saved nothing there yet, the quality checklist starts from the SOP's "KPIs" box and "What done means" starts from "Done when". Change anything before you save.
+- An SOP that is mostly judgment may be short. The check "Steps (at least 3)" passes when the SOP has at least one step and three or more lines between its decision points and "Never without the Attorney".
+
+Things to know:
+- Nothing converts by itself. A Workflow or an older Playbook-type document stays as it is until you click "Change to an SOP".
+- A document cannot be changed into a Workflow or a Playbook any more. The "Type" list (under "More options", "Details") offers "SOP" and "Policy", and the type a document already has.
+- An older Playbook-type document could never become a gig. An SOP can. After "Change to an SOP", "Never without the Attorney" is shown to a freelancer you hire, and the boxes "Scripts and templates" and "Examples" start not shared. Tick "Share with the freelancer" in each box to share them.
+- A gig can be read before anyone is hired. Dela AI is told never to copy a "Never without the Attorney" line into a gig, and a gig draft that repeats one word for word is not used. Read the gig before you post it.
+- "Change to an SOP" moves your words and does not rewrite them. Read the steps afterwards: each line of "Preferred approach" became one step, assigned to the document's owner until you say who does it.
+- A Workflow you leave as it is keeps its own page, with stages and its chart.
+- When you ask the chat for a checklist, Dela AI writes the SOP first. Add its checklist from the SOP's page: the "Details" tab, the "Linked checklist" box.
+- Never enter sensitive data in a script or an example: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Use made-up names such as [Client Name].
+
+Help Center: "SOP or Policy: the two types you write, and older Workflows and Playbooks", in the Help Center inside Dela AI: https://www.lawfecta.co/dela?tab=help
+
+## 2026-12-18 · Version step 134 · A simpler SOP page, one "Review" tab, and the swimlane chart
+For: attorneys (and agency owners who keep a Library)
+Where: Live (lawfecta.com), on Lawfecta (www.lawfecta.co)
+
+Summary: The page of an SOP (a standard operating procedure) is shorter and easier to hand off. It keeps the seven sections a person needs to do the work, and moves everything else into small boxes that open with one click. Every Workflow and every SOP now has a swimlane chart that Dela AI can draw for you, and the tabs "AI review" and "Checklist" are one tab named "Review".
+
+What is new:
+- Seven sections on the SOP page. An SOP's page now shows "Purpose", "Trigger", "Roles", "Before you start", "Steps", "Decision points and escalation" and "Done when", with the section "Swimlane chart" between "Steps" and "Decision points and escalation". A new team member or a freelancer reads these and can start. Nothing was removed from your SOPs: the other parts moved into boxes. Open any SOP from the Library: https://www.lawfecta.co/dela?tab=library
+- A "Details" tab with boxes. In "Ask Dela AI", at the right of an SOP, the new tab "Details" (the third tab) lists the boxes "Linked checklist", "Timing", "Quality check", "KPIs", "Scope", "Related documents" and "Change log". Each box is one line until you click it. Every box is optional, and an empty box is never a fault of the SOP. A filled box is still used when it is folded: Dela AI reads it when it drafts a gig and its milestones, and an export includes it.
+- The Outline shows both. At the left of the SOP, "Outline" lists the sections under "On the page" and the boxes under "More details". A full dot beside a box means it holds something. Click a box's name there to open it.
+- "✦ Write it with Dela AI". In an empty "Scope", "Quality check" or "KPIs" box, this button at the bottom of the box has Dela AI read your SOP and write a first draft of the box. It uses 1 Dela AI action each time, or none on your own AI key. Read what it wrote and change what is not right. An SOP holds at most 5 KPIs.
+- You choose what a freelancer sees. At the bottom of the boxes "Timing", "Quality check", "KPIs" and "Scope" is the tick "Share with the freelancer". It starts ticked for "Timing", "Quality check" and "Scope", and not ticked for "KPIs". The line under the tick says who sees the box. A box that is not shared is left out of the freelancer's copy of the SOP. Dela AI may still read it to shape a gig and its milestones.
+- Phases in the steps. In "Steps", click the three dots at the right of a step, then "Start a phase here", to put a phase name above that step, for example "Draft" or "File and serve". Phases are optional.
+- One "Review" tab on every document. The tabs "AI review" and "Checklist" in "Ask Dela AI" are now one tab, "Review" (the second tab). At the top is "Must fix before approval", with the things that stop approval. Under it are "Suggestions (optional)" and "Dela AI suggests", which are advice, the buttons "Send for review" and "Approve this document" under "Next step", and "Changes waiting for your OK" when Dela AI has proposed a change. This is the same on Policies, Workflows, SOPs and Checklists.
+- The swimlane chart. Every Workflow and every SOP has a section "Swimlane chart". A swimlane chart is a map of the work: each lane (a row) is a role, each column is a stage or a phase, each box is a piece of work, and arrows show what happens next. Click "✦ Draw it with Dela AI" to have Dela AI draw it (2 Dela AI actions, or none on your own AI key). Or draw it at no cost from what you already wrote: "Use my steps" on an SOP, "Use my stages" on a Workflow.
+- Change the chart by hand or by chat. Drag a box to another lane or stage, add a lane, a stage, a box or a decision with the buttons above the chart, connect boxes with "→ Connect", and mark the attorney's decisions with "⚖ Attorney decides". Or type what to change in the box "Change the chart with Dela AI" under the chart (1 Dela AI action each change, or none on your own AI key). "↶ Undo" and "↷ Redo" take back or bring back your changes. "⛶ Full screen" gives a wide chart the whole window.
+- The chart goes with the document. It saves with the document, shows to everyone who can read it, and is in your exports. "⤓ Download picture" saves it as a PNG picture. On an SOP, when you change the steps after the chart was drawn from them, a line says "Your steps changed since this chart was drawn." and "Update from my steps" draws it again.
+- Choose what an export includes. At the bottom of the "Details" tab, "What an export includes" lets you untick any box you want left out of your exports.
+- A long SOP gets a suggestion. An SOP with more than 15 steps gets a suggestion in the "Review" tab to split it. It is advice only and never stops approval.
+
+Things to know:
+- Nothing in your SOPs was deleted or changed. The parts that left the page are in the boxes under "Details".
+- Workflows, Policies and Checklists keep their own pages. They get the "Review" tab, and Workflows get the swimlane chart. Only an SOP has the "Details" tab.
+- KPIs are not shared with a freelancer unless you tick "Share with the freelancer" on the "KPIs" box.
+- When Dela AI drafts a gig and its wording repeats a box that is not shared, that wording is not used, a message says so, and no Dela AI action is used. This check catches the same words, not a rewording, so read the gig before you post it.
+- For an SOP approved before this change, the freelancer's copy follows the ticks from the next time the SOP is saved and approved.
+- Never enter sensitive data in a box or in the chart's chat: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Link to your firm's own storage instead.
+- A chart holds at most 12 lanes, 20 stages, 80 boxes and 120 arrows, and a box holds at most 120 characters.
+- Only people who can edit a document can change its chart or its boxes.
+
+Help Center: "How an SOP page is laid out" and "Draw and change a swimlane chart", both in the Help Center inside Dela AI: https://www.lawfecta.co/dela?tab=help
+
+## 2026-12-17 · Version step 135 · A draft made from the link search box opens in the new document screen
+For: attorneys (and agency owners who keep a Library)
+Where: Live (www.lawfecta.co), for everyone.
+
+Summary: When you link documents in "Related documents and links", you can make a new draft from a title that is not in your Library yet. That draft used to open on an older page with fewer tools. It now opens in the same screen as every other document, with "Outline" at the left and "Ask Dela AI" at the right. Dela AI also now refuses, on the server, to save any new document or new version in the older layout, so every new SOP, checklist, workflow, policy and playbook is in the current layout.
+
+What is new:
+- A draft made from the search box opens in the new screen. How to use it: open a document in your Library (https://www.lawfecta.co/dela?tab=library), click "Outline" and then "Related documents and links". Under "Comes before", "Comes next" or "Used with this", click "+ Add", then "A document from your Library". Type a title that is not in your Library and click the line that reads: Create "your title" as a new draft. Dela AI makes an empty SOP draft and links it. Click its title to open it. It opens with the "Outline" list at the left and the "Ask Dela AI" panel at the right, and you can fill it in and save it like any other document. Why it helps: you no longer land on an older page that had no outline, no chat and no review.
+- Every new document and every new version is saved in the current layout. This holds for every way of making or changing a document: the Library, Ask Dela AI, a file, an import, a checklist, and the connector for ChatGPT and Claude. Why it helps: a document made today always opens in the new screen. There is nothing to turn on and nothing to do.
+
+Things to know:
+- Nothing changes for documents you already have. Saved versions stay as they are.
+- A draft made from the search box counts toward your plan's saved documents, as before. If your Library is full, a window "Limit reached" opens and no draft is made.
+- The draft is an SOP. You can change its type on the document page.
+- The page that shows an approved version while a newer draft exists still has its earlier look. That page is planned for a later release.
+
+Help Center: "Workflow links: what starts a workflow and what comes next" (https://www.lawfecta.co/dela?tab=help&article=link-workflows). The article did not change.
+
 ## 2026-12-16 · Version step 126e · Swimlane charts: full screen, names that stay in view, and clearer messages
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens the swimlane chart to them.
@@ -65,10 +205,32 @@ Things to know:
 - Nothing else changed. Promotions already worked inside Dela AI; only the help text was out of date.
 
 Help Center: "Add a promotion to your profile" (https://www.lawfecta.co/dela?tab=help&article=add-a-promotion).
+## 2026-12-15 · Version step 130d · Profile links that land where they say, and meeting hours that keep what you changed
+For: freelancers (and agency owners, on their own freelancer profile). Two changes are for attorneys: "Verify license" on Home and the "Tech tools" link.
+Where: Live (www.lawfecta.co), for every member. A few parts belong to features that only the Lawfecta Team and Lawfecta's test accounts see for now (the status banner on the Profile page, the folded boxes of "Categories & skills" and the "Profile sections" menu). Those parts reach members when Lawfecta opens those features.
+
+Summary: The buttons and links that open your Profile now open the form you edit, with the cursor in the box they name, even if you left "Preview profile" open. The card "Your availability for meetings" now keeps what you change until you click "Save availability", and says "Unsaved changes" until then, so nothing you set is lost while you work on the page.
+
+What is new:
+- Links open the form, not the preview. If you clicked "Preview profile" and then left the Profile page, these now bring you back to the form you edit: "Update my profile" in the Quick actions card on Home (https://www.lawfecta.co/dela?tab=home), the lines of "Complete your profile" on Home, "Open my Profile" on the Meetings page (https://www.lawfecta.co/dela?tab=meetings), "Open my profile and availability" on the Work page (https://www.lawfecta.co/dela?tab=work) when you have no matches yet, "Open your profile" in the card "What Dela AI knows about you" in Settings (https://www.lawfecta.co/dela?tab=ai), and on the Get started screens "I will fill in my profile myself", "Finish my profile", "See my profile" and "Open my Profile". Before, some of them showed the preview again.
+- "Open my Profile" on the Meetings page opens your meeting hours. When you have no meetings yet, the Meetings page says "Nothing scheduled yet." and offers "Open my Profile". It now opens the Profile at "Meeting schedule" ("Meeting hours" in the new menu), where the card "Your availability for meetings" sets the times attorneys can book.
+- The cursor lands in the right box. A link that names an item, for example "Headline" in "Complete your profile" on Home, or "Add it" on the card that counts your match-ready steps (Profile, "Matching & verification"), opens the part of the profile that holds it and puts the cursor in that item's own box. "Practice areas" opens its folded box and puts the cursor on the box's title line. A link that names no item puts the cursor in the first box of the part (for example "First name"), or on the part's heading when it has no box. The cursor never lands on a button that acts at once, such as "Fill from my Lawfecta listing", so pressing Enter can no longer start something by mistake. Where the status banner is on, "Continue setup" and "Edit" in its checklist work the same way.
+- Meeting hours keep your changes until you save. On your Profile, open "Meeting schedule" and change your time zone, the meeting lengths, your hours or your days off in the card "Your availability for meetings". "Unsaved changes" now shows next to "Save availability" until you click it. Your changes stay while you keep working on the page, for example when you save your profile, add a photo, or open "Preview profile" and come back. Before, the card went back to your saved hours each time the page redrew. Click "Save availability" to keep them.
+- The time zone note opens your profile's time zone. When the meeting time zone is not the one on your profile, the card says so, and "Open my profile" in that note now opens "Work hours & agreement" with the cursor in "Time zone", on the same page, and keeps the meeting changes you have not saved yet.
+- "Add a photo" puts the cursor on the photo button. On Home, the card "One more thing for your profile" offers "Add a photo". It now opens Basics with the cursor on "Upload a photo" (or "Change photo"), so you can press Enter to choose a photo.
+- For attorneys: "Verify license" on Home (in "Bar license not verified yet") puts the cursor in the license form's first box, so pressing Enter no longer folds the form away. The required "Tech tools" link opens "Your practice", where you pick them.
+- A required item the page has no name for is shown in words (for example "court admissions"), not as a code.
+
+Things to know:
+- Nothing changes in what is saved, in your plan, your fees or your limits. These are fixes to where links take you and to the meeting hours card.
+- Meeting changes you have not saved stay only while the page is open, and only in the workspace where you made them. Reloading the page or signing out brings back your saved hours.
+- An agency owner's "I will set up my agency myself" on the Get started screens still opens the Agency page.
+
+Help Center: "Set when attorneys can book calls" (https://www.lawfecta.co/dela?tab=help&article=meeting-availability). No help article changed in this version.
 
 ## 2026-12-15 · Version step 130c · Find every part of your freelancer Profile in one menu, with a checklist grouped in milestones
 For: freelancers (and agency owners, on their own freelancer profile). One small change is for everyone: the "Saving..." words by the Save button.
-Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it.
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it. One small change reaches every member now: the "Saving..." words by the Save button.
 
 Summary: The freelancer Profile page now has one menu at the left, "Profile sections", that opens every part of your profile, with an orange dot on each part that still needs you. The checklist in the status banner is grouped into milestones, each with what is next and one button, and "Help" opens the guide to the page beside the page. "Basics" now holds your photo, your name, your headline and your summary together, so you write your introduction in one place.
 
@@ -113,7 +275,7 @@ Help Center: "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help
 
 ## 2026-12-14 · Version steps 128 and 130 · Categories & skills on the freelancer Profile: main category, then specialties, then tasks, in folded boxes
 For: freelancers (and agency owners, in their Freelancer workspace)
-Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team and Lawfecta's test accounts, then for everyone once Stacey has checked it.
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens it. One small change reaches every freelancer now: the message at the limit of 15 practice areas (see "Things to know").
 
 Summary: The "Services & skills" section of the freelancer Profile was long and hard to follow. It now reads as clear steps: choose your main category, then the specialties in it, then the tasks in each specialty. Every box starts folded and shows at a glance what is done and what still needs doing, so the section is short and calm.
 

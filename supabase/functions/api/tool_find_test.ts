@@ -13,8 +13,10 @@ import { sessionHash } from "./lib/crypto.ts";
 import { AiFail, findUrls, webFind } from "./lib/ai/providers.ts";
 import { mentionsProduct, nameTokens, rankHelpCandidates } from "./lib/tools/find.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const LAWFECTA = "sk-lawfecta" + "B".repeat(40); // rules-ok: a made-up test key
 const MEMBER_KEY = "sk-proj-member" + "c".repeat(40); // rules-ok: a made-up test key
 const CLAUDE_KEY = "sk-ant-test" + "d".repeat(40); // rules-ok: a made-up test key
@@ -103,7 +105,7 @@ async function worker(times = 3) {
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function member(n: number, plan: string, name: string) {
-  const bd = 8_860_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `tf${RUN}n${n}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

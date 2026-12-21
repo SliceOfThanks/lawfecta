@@ -28,10 +28,10 @@ import { AGENCY_TEXT_LABELS, CONTACT_WORDS, PROFILE_TEXT_LABELS, stripContact, s
 import { aiContext, fromBd, isListingPhoto, LABELS, normalize as normalizeProfile, PRACTICE_AREAS, PROFILE_SYSTEM, profileText, readiness, FIELD_GUIDE, FIELD_SYSTEM, TECH_GROUPS, TECH_TOOLS, TIMEZONES, toBd, type BdMap, type Side } from "./lib/profiles/model.ts";
 import { encryptionReady, openKey, sealKey } from "./lib/ai/keycrypt.ts";
 import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode } from "./lib/imports/scribe.ts";
-import { AiFail, chat, guessProvider, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type Provider } from "./lib/ai/providers.ts";
+import { AiFail, chat, guessProvider, listModels, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type ChatResult, type Provider } from "./lib/ai/providers.ts";
 import { plainText } from "./lib/ai/text.ts";
 import { IMAGE_SECTIONS } from "./lib/documents/images.ts";
-import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
+import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, BUILD_TYPES_NOW, nowReply, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
 import { CHECK_PROMPT, SENSITIVE_CHECK_PROMPT, clientDetails, messageLooksSensitive, patternCheck, readCheckAnswer, readSensitiveAnswer, reminderKinds } from "./lib/ai/clientcheck.ts";
 import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
@@ -52,14 +52,15 @@ import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type
 import { highlightsOnly, keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
-import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
+import { BOX_SHARE_DEFAULT, SOP_BOXES, boxShared, judgmentToSop, workflowToSop, livingType, type Kpi } from "./lib/documents/model.ts";
+import { keepUnshown, keepLimits, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
   carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, triggerField, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
 import { normalizeSwimlane, readSwimlaneAnswer, swimDropEmptyLanes, SWIMLANE_SYSTEM, swimlanePrompt, swimOver, type SwimLimits } from "./lib/documents/swimlane.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, DOC_GUIDE_SYSTEM, draftCard, draftProblem, FIXED_CHOICES, focusPrompt, focusTarget, GUIDE_WRITE_NOW, isVague, partAfter, partNow, patchLabel, pickedSection, readFocus, readGuide,
   stepIntent, undoPatch, wantsSkip, workSections, patchLabels, readAlso, repairPrompt, type Focus, type Patch } from "./lib/documents/guide.ts";
-import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
+import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, TYPE_CHECK_SYSTEM2, withTypes, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
 import { AUTOMATE_SYSTEM, defaultKpis, delegatedSop, FREQUENCIES, hoursSaved, promptFor, readKpis, readRecommendations, setupSteps, suggestBudget, timeInputs, type AllowedTool, type Frequency, type Recommendation } from "./lib/automate/model.ts";
@@ -67,6 +68,7 @@ import { casePrompt, DISPUTE_NOTE, DRAFT_SYSTEM as DISPUTE_DRAFT_SYSTEM, readDra
 import { carryScreenshots, CHAT_SYSTEM, DRAFT_SYSTEM, FILL_SYSTEM, IMPORT_SYSTEM, missingSystem, playbookText, readJson, readPlaybook } from "./lib/playbooks/ai.ts";
 import { FORM_LIMITS } from "./lib/limits.ts";
 import { notConnected, type TrialBd, type TrialCandidate } from "./lib/trial/bd.ts";
+import { addressFits, authorizeUrl, linkedinPerson, namesMatch, type LinkedInPerson } from "./lib/profiles/linkedin.ts";
 import { liveBd } from "./lib/trial/bd-live.ts";
 import { checkMember, runTrial, type Allowance, type MemberOutcome, type RunDeps, type TrialStore } from "./lib/trial/run.ts";
 import { trialEmail } from "./lib/trial/rules.ts";
@@ -86,7 +88,9 @@ export type Deps = {
 };
 
 type Session = { session_id: string; person_id: string; side: string | null; staff: string[]; bd_member_id: number };
-type Ctx = { req: Request; deps: Deps; body: Record<string, unknown>; url: URL; ip: string; limits?: Limits };
+type Ctx = { req: Request; deps: Deps; body: Record<string, unknown>; url: URL; ip: string; limits?: Limits;
+  // Step 134: the signed-in person of this request, and whether the new SOP page reaches them (asked once a request)
+  who?: string; sop1?: Record<string, boolean>; sop2?: Record<string, boolean> };
 // The limits that are settings and were once numbers in code (migration 0342): read once at the start of each
 // request. null: the setting is missing or is not a whole number above zero, and nothing is guessed in its place.
 type Limits = { roles: number | null; role_chars: number | null; firm_roles: number | null; time_rules: number | null; triggers: number | null; gig_milestones: number | null };
@@ -310,6 +314,7 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
   const claimTrial = r.me?.person?.id && r.me?.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: r.me.person.id, p_side: r.me.side }).catch(() => null) : null;
   // Fix (Stacey's check of 2026-12-14): the page reads its switches from this answer, so the swimlane rule goes here too
   await swimFlag(ctx, r.me, r.me?.person?.id, r.me?.side);
+  await sopFlag(ctx, r.me, r.me?.person?.id, r.me?.side);
   return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, r.me?.person?.id, r.me?.side), ...await nudgeAt(ctx, r.me?.person?.id, r.me?.side),
     hire_gate: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_hire_gate_me", { p_person: r.me.person.id }).then((g) => g?.on ? g : null).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, r.me), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS }, commit, version: VERSION });
 }
@@ -319,6 +324,7 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
 // Emergency pause: members get the pause message; the Lawfecta Team keeps working to fix things
 async function member(ctx: Ctx): Promise<Session> {
   const s = await session(ctx);
+  ctx.who = s.person_id;
   if (!s.staff?.length) {
     const p = await rpc<Record<string, any>>(ctx, "dela_pause_state", {});
     if (p?.pause?.all) throw new HttpError(503, "paused");
@@ -397,6 +403,7 @@ async function me(ctx: Ctx) {
   // Step 101: a trial that came with claiming a listing, so Home and Subscription can say when it ends
   const claimTrial = s.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: s.person_id, p_side: s.side }).catch(() => null) : null;
   await swimFlag(ctx, m, s.person_id, s.side);
+  await sopFlag(ctx, m, s.person_id, s.side);
   return json(ctx, { me: { ...m, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
@@ -491,6 +498,115 @@ const today = async (ctx: Ctx) => dayIn(await setting(ctx, "quota.timezone", "Am
 
 // Lawfecta's own key for a provider
 const lawfectaKey = (ctx: Ctx, p: Provider) => ctx.deps.env(p === "openai" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY");
+
+// ---------- Step 133: the main AI and the secondary AI on Lawfecta's key ----------
+// docs/briefs/step-133-ai-model-choice.md. The owner chooses, in the admin area, the model for each provider and which
+// provider is the main AI. Every request on Lawfecta's key goes through lawfectaAsk: it runs on the main AI and, when
+// the owner turned the secondary on and the main provider itself failed (down, too busy, out of credit, key refused,
+// model gone), the same request runs once on the other provider. A member's own key never passes through here.
+type LfSide = { provider: Provider; model: string; key: string };
+type LfPlan = { main: LfSide; second: LfSide | null; withinMs: number };
+type LfResult = ChatResult & { provider: Provider; fallback: boolean };
+const LF_DEFAULT_MODEL: Record<Provider, string> = { openai: "gpt-5.4-mini", anthropic: "claude-opus-5-5" };
+const LF_PLANS = new WeakMap<Ctx, LfPlan>();
+// Failures that are the provider's, not the request's: only these let the secondary step in
+const SECONDARY_FOR: string[] = ["provider_down", "rate_limited", "no_credit", "bad_key", "model_not_found"];
+async function lawfectaPlan(ctx: Ctx): Promise<LfPlan> {
+  const had = LF_PLANS.get(ctx);
+  if (had) return had;
+  const mainP: Provider = await setting(ctx, "ai.default_provider", "openai") === "anthropic" ? "anthropic" : "openai";
+  const otherP: Provider = mainP === "openai" ? "anthropic" : "openai";
+  const side = async (pr: Provider): Promise<LfSide> => ({ provider: pr, model: await setting(ctx, "ai.model." + pr, LF_DEFAULT_MODEL[pr]), key: lawfectaKey(ctx, pr) });
+  const on = await setting(ctx, "ai.secondary_on", "false") === "true";
+  const second = on ? await side(otherP) : null;
+  const plan: LfPlan = { main: await side(mainP), second: second && second.key ? second : null,
+    withinMs: Math.min(Math.max(Number(await setting(ctx, "ai.secondary_within_seconds", "40")) || 0, 0), 300) * 1000 };
+  LF_PLANS.set(ctx, plan);
+  return plan;
+}
+// "ready" when a request on Lawfecta's key can run at all (the main AI's key is set, or the secondary's while it is on)
+async function lawfectaReady(ctx: Ctx): Promise<string> {
+  const plan = await lawfectaPlan(ctx);
+  return plan.main.key || plan.second?.key ? "ready" : "";
+}
+// The main AI, for the usage line of a request that failed
+async function lawfectaMain(ctx: Ctx): Promise<{ provider: Provider; model: string }> {
+  const plan = await lawfectaPlan(ctx);
+  const m = plan.main.key || !plan.second ? plan.main : plan.second;
+  return { provider: m.provider, model: m.model };
+}
+async function lawfectaAsk(ctx: Ctx, system: string, msgs: ChatMsg[], json = false, o: { fetch?: typeof fetch; first?: Provider } = {}): Promise<LfResult> {
+  const plan = await lawfectaPlan(ctx);
+  let order = [plan.main, plan.second].filter((x): x is LfSide => !!x && !!x.key);
+  // A request whose DELA actions were reserved for one provider starts there
+  if (o.first && order.length === 2 && order[1].provider === o.first) order = [order[1], order[0]];
+  if (!order.length) throw new AiFail("bad_key");
+  const run = (x: LfSide) => chat(o.fetch ?? f(ctx), x.provider, x.key, x.model, system, msgs, json, true);
+  const started = Date.now();
+  try {
+    return { ...(await run(order[0])), provider: order[0].provider, fallback: order[0] !== plan.main };
+  } catch (e) {
+    const code = e instanceof AiFail ? e.code : "provider_down";
+    if (order.length < 2 || !SECONDARY_FOR.includes(code) || Date.now() - started > plan.withinMs) throw e;
+    console.error("ai_secondary", order[0].provider, code);
+    return { ...(await run(order[1])), provider: order[1].provider, fallback: true };
+  }
+}
+// Who receives what a member sends on Lawfecta's key, in words: the main AI, and the secondary while it is on
+const PROVIDER_NAME: Record<Provider, string> = { openai: "OpenAI", anthropic: "Anthropic (Claude)" };
+async function lawfectaAiNote(ctx: Ctx): Promise<string> {
+  const plan = await lawfectaPlan(ctx);
+  const who = [plan.main, plan.second].filter((x): x is LfSide => !!x && !!x.key).map((x) => x.provider);
+  if (!who.length) who.push(plan.main.provider);
+  // The 30 days are OpenAI's terms for Lawfecta's account. Nothing is claimed about how long Anthropic keeps text
+  // until Stacey confirms the terms of Lawfecta's Anthropic account (step 133 brief, question 8).
+  if (who.length === 1) return who[0] === "openai" ? "They go to OpenAI to run Dela AI, which may keep them up to 30 days for abuse checks." : "They go to Anthropic (Claude) to run Dela AI.";
+  return "They go to " + PROVIDER_NAME[who[0]] + " or " + PROVIDER_NAME[who[1]] + " to run Dela AI. OpenAI may keep them up to 30 days for abuse checks.";
+}
+// The list of models each provider offers, saved for the owner's dropdowns. A provider with no key is left alone.
+async function aiModelsRefresh(ctx: Ctx, trigger: "timer" | "manual"): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  for (const pr of ["openai", "anthropic"] as Provider[]) {
+    const key = lawfectaKey(ctx, pr);
+    if (!key) { out[pr] = { ok: false, reason: "no_key" }; continue; }
+    try {
+      const models = await listModels(f(ctx), pr, key);
+      out[pr] = await rpc(ctx, "dela_ai_models_save", { p_provider: pr, p_models: models, p_ok: true, p_error: "", p_trigger: trigger });
+    } catch (e) {
+      const code = e instanceof AiFail ? e.code : "provider_down";
+      await rpc(ctx, "dela_ai_models_save", { p_provider: pr, p_models: [], p_ok: false, p_error: code, p_trigger: trigger }).catch(() => null);
+      out[pr] = { ok: false, reason: code };
+    }
+  }
+  return { ok: true, ...out };
+}
+// "Test this model": one short question to one model on Lawfecta's key, before the owner saves the choice
+async function aiModelTest(ctx: Ctx, actor: string): Promise<Record<string, unknown>> {
+  const pr: Provider | null = ctx.body.provider === "openai" ? "openai" : ctx.body.provider === "anthropic" ? "anthropic" : null;
+  const model = str(ctx.body.model, 120).trim();
+  if (!pr || !model) throw new HttpError(400, "bad_request");
+  // Owners only, checked by the same rule as the card itself
+  await rpc(ctx, "dela_admin_ai_models", { p_actor: actor });
+  if (await rpc<boolean>(ctx, "dela_ai_model_ok", { p_provider: pr, p_kind: "chat", p_model: model }) !== true) return { ok: false, reason: "model_not_in_list" };
+  const key = lawfectaKey(ctx, pr);
+  if (!key) return { ok: false, reason: "no_key" };
+  const started = Date.now();
+  try {
+    const r = await chat(f(ctx), pr, key, model, "You are a test. Answer in one short sentence.", [{ role: "user", content: "Say that you are working, and name one thing a law firm delegates." }], false, true);
+    await logUsage(ctx, { person_id: actor, side: "attorney", task: "key_test", source: "lawfecta", provider: pr, model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+    return { ok: true, answer: plainText(r.text).slice(0, 400), model: r.model, ms: Date.now() - started };
+  } catch (e) {
+    const code = e instanceof AiFail ? e.code : "provider_down";
+    await logUsage(ctx, { person_id: actor, side: "attorney", task: "key_test", source: "lawfecta", provider: pr, model, ok: false, error: code });
+    return { ok: false, reason: code, ms: Date.now() - started };
+  }
+}
+// One request on the key the route chose: Lawfecta's (main, then the secondary) or the member's own, which is never swapped
+async function chatOn(ctx: Ctx, route: { source: string }, k: { provider: Provider; plainKey: string }, system: string, msgs: ChatMsg[], json = false, fetchFn?: typeof fetch): Promise<LfResult> {
+  if (route.source === "lawfecta") return await lawfectaAsk(ctx, system, msgs, json, { fetch: fetchFn, first: k.provider });
+  const model = await setting(ctx, "ai.model." + k.provider, LF_DEFAULT_MODEL[k.provider]);
+  return { ...(await chat(fetchFn ?? f(ctx), k.provider, k.plainKey, model, system, msgs, json)), provider: k.provider, fallback: false };
+}
 
 async function logUsage(ctx: Ctx, p: Record<string, unknown>) {
   try {
@@ -760,7 +876,9 @@ type Route = { ok: boolean; reason?: string; source: "lawfecta" | "own_key" | "f
 // free: a task whose setting is 0 DELA actions (step 109b, ai.credits.area) reserves and counts nothing on Lawfecta's key
 async function routeKey(ctx: Ctx, s: Session, route: Route, task: string, idem: string, forceProvider?: Provider, free = false) {
   if (route.source === "lawfecta") {
-    const provider = forceProvider ?? (await setting(ctx, "ai.default_provider", "openai") === "anthropic" ? "anthropic" : "openai");
+    const plan = await lawfectaPlan(ctx);
+    const pick = plan.main.key || !plan.second ? plan.main : plan.second;
+    const provider: Provider = forceProvider ?? pick.provider;
     const plainKey = lawfectaKey(ctx, provider);
     if (!plainKey) return { error: "ai_not_set_up" } as const;
     if (free && route.credits <= 0) return { provider, plainKey, reservation: null } as const;
@@ -888,15 +1006,17 @@ async function aiSend(ctx: Ctx) {
     const trainingNote = !training ? "" : (training.text ? training.text + "\n\n" : "")
       + (training.state_known ? "" : "The state or states this firm practises in are not known. While building a playbook, ask once, within your first three questions, which state or states the firm practises in, because rules differ by state.\n\n");
     // Step 122d: tools the member took off the tools card stay off the playbook until they name one again
+    // Step 134 release 2: SOP or Policy only, and Dela AI says which, for a member the switch sop_two_types reaches
+    const two = talk ? await sopTwo(ctx, s.person_id) : false;
     const toolsGone = talk ? toolsRemoved(ctx.body.tools_removed, prevBuild?.tools_removed, content, prevBuild?.tools, ctx.body.tools_back) : [];
     const goneNote = toolsGone.length ? "\n\nThe member removed these tools from this playbook: " + toolsGone.join(", ") + ". Do not write them on the TOOLS field and do not use them in a step, unless the member names one again." : "";
     const system = trainingNote + systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
       // The form comes once more at the very end, so it is the last thing the model reads
-      + (talk ? "\n\n" + BUILD_FORMAT + goneNote : "");
+      + (talk ? "\n\n" + BUILD_FORMAT + goneNote + (two ? BUILD_TYPES_NOW : "") : "");
     // The member asks for the playbook now, in a chat that is building one: Dela AI points at the button and asks
     // nothing. No AI call is made, and it uses no Dela AI action.
     const now = !!prevBuild && wantsNow(content);
-    let r = now ? { text: NOW_REPLY, model, input_tokens: 0, output_tokens: 0 } as Awaited<ReturnType<typeof chat>> : await chat(f(ctx), k.provider, k.plainKey, model, system, msgs);
+    let r = now ? { text: two ? nowReply(livingType(String(prevBuild?.type ?? "sop"))) : NOW_REPLY, model, input_tokens: 0, output_tokens: 0, provider: k.provider, fallback: false } as LfResult : await chatOn(ctx, route, k, system, msgs);
     r.text = plainText(r.text);
     // Step 118a fix (check of 2026-12-11): the real model left the PLAYBOOK line out of its first answer, so the card
     // came late and the question was charged. When the member's words in this chat ask for a playbook, an answer without the line is asked for once more. The second try is never charged; if it fails
@@ -907,7 +1027,7 @@ async function aiSend(ctx: Ctx) {
     if (talk && !now && !readBuild(r.text).build && building) {
       const sum = (a: unknown, b: unknown) => (Number(a) || 0) + (Number(b) || 0);
       try {
-        const again = await chat(f(ctx), k.provider, k.plainKey, model, system, [...msgs, { role: "assistant", content: r.text || "(no answer)" }, { role: "user", content: BUILD_REMINDER }]);
+        const again = await chatOn(ctx, route, k, system, [...msgs, { role: "assistant", content: r.text || "(no answer)" }, { role: "user", content: BUILD_REMINDER }]);
         again.text = plainText(again.text);
         // The second call's tokens are always recorded, also when its answer is not used
         const tokens = { input_tokens: sum(r.input_tokens, again.input_tokens), output_tokens: sum(r.output_tokens, again.output_tokens) };
@@ -923,6 +1043,7 @@ async function aiSend(ctx: Ctx) {
     const plan = workspace ? readPlan(r.text, wctx?.planDocs ?? []) : { text: r.text, tasks: [] };
     // Step 118a: what DELA has for the playbook so far, read in code. The line never shows as text, also with the switch off.
     const built = workspace ? readBuild(plan.text) : { text: plan.text, build: null };
+    if (two && built.build) built.build = { ...built.build, type: livingType(built.build.type) };
     let asked = workspace ? readAsk(built.text) : { text: r.text, ask: null };
     // While building, the answer ends with exactly one question (or none, when the playbook is ready)
     // The card stays steady: a part Dela AI had earlier in this chat is kept (check of 2026-12-12)
@@ -935,6 +1056,7 @@ async function aiSend(ctx: Ctx) {
       built.build = { ...built.build, title: String(prevBuild.title), type: String(prevBuild.type ?? built.build.type), rules: [], open: Array.isArray(prevBuild.open) ? prevBuild.open.map(String) : [] };
     }
     const steady = talk ? (now ? { ...prevBuild, offer: [] } as typeof built.build : built.build ? steadyBuild(prevBuild, built.build, allCodes) : null) : null;
+    if (two && steady && steady.type) steady.type = livingType(String(steady.type));
     if (talk && steady && !now) asked = settleBuild(asked.text, steady, asked.ask);
     r.text = asked.text;
     const build = steady ? { ...steady, tools: withoutTools(steady.tools ?? [], toolsGone), ...(toolsGone.length ? { tools_removed: toolsGone } : {}) } : steady;
@@ -952,9 +1074,9 @@ async function aiSend(ctx: Ctx) {
       ...((build || prevFocus) && training ? { focus: training.focus, focus_chosen: focusChosen, rules_sent: training.rules, state_known: training.state_known } : {}) } : {};
     if (free) await rpc(ctx, "dela_quota_finish", { p_reservation: k.reservation, p_settle: false });
     else await finishRun(ctx, route, k.reservation, true, "");
-    await logUsage(ctx, { person_id: s.person_id, side: s.side, task, source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
+    await logUsage(ctx, { person_id: s.person_id, side: s.side, task, source: route.source, key_id: route.key_id, provider: r.provider, model: r.model, fallback: r.fallback,
       input_tokens: r.input_tokens, output_tokens: r.output_tokens, credits: route.source === "lawfecta" && !free ? route.credits : 0, ok: true });
-    const replyId = await rpc<number>(ctx, "dela_ai_chat_reply", { p_chat: prep.chat_id, p_request: requestId, p_content: r.text || "(no answer)", p_source: route.source, p_provider: k.provider, p_model: r.model });
+    const replyId = await rpc<number>(ctx, "dela_ai_chat_reply", { p_chat: prep.chat_id, p_request: requestId, p_content: r.text || "(no answer)", p_source: route.source, p_provider: r.provider, p_model: r.model });
     if (workspace && replyId) await rpc(ctx, "dela_ai_message_meta_set", { p_chat: prep.chat_id, p_message: replyId, p_meta: meta }).catch((e) => console.error("chat_meta", String(e).slice(0, 200)));
     return json(ctx, { ok: true, chat_id: prep.chat_id, reply: { id: replyId, content: r.text || "(no answer)", source: route.source, meta }, cut, ask: asked.ask, context: wctx?.context ?? null });
   } catch (e) {
@@ -1142,21 +1264,21 @@ async function runFileCheck(ctx: Ctx, id: string, recordFn = "dela_file_checked"
   const hits = patternCheck(fc.name + "\n" + text);
   const reasons = new Set<string>(rule9c ? blockedKinds(fc.name + "\n" + text) : hits.strong);
   let aiRan = false;
-  const key = fc.purpose === "recording" ? "" : lawfectaKey(ctx, "openai");
+  const key = fc.purpose === "recording" ? "" : await lawfectaReady(ctx);
   const image = fc.ext === "png" || fc.ext === "jpg";
   if (key && (text || (image && bytes.length <= MAX_IMAGE_FOR_AI))) {
     const sample = text.length > 20000 ? text.slice(0, 12000) + "\n...\n" + text.slice(-8000) : text;
-    const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+    const { provider: lfProvider, model } = await lawfectaMain(ctx);
     try {
-      const r = await chat(f(ctx), "openai", key, model, rule9c ? SENSITIVE_CHECK_PROMPT : CHECK_PROMPT,
+      const r = await lawfectaAsk(ctx, rule9c ? SENSITIVE_CHECK_PROMPT : CHECK_PROMPT,
         [{ role: "user", content: sample || "The member uploaded this image.", images: image ? [{ media: fc.ext === "png" ? "image/png" : "image/jpeg", b64: b64(bytes) }] : undefined }], true);
       const a = rule9c ? readSensitiveAnswer(r.text) : readCheckAnswer(r.text);
       // An answer that cannot be read is no check at all: the weaker signs below still count (gap map 2026-11-19, defect 4)
       aiRan = !a.unreadable;
       if (a.flagged) for (const k of a.kinds.length ? a.kinds : [rule9c ? "sensitive_data" : "client_information"]) reasons.add(k);
-      await logUsage(ctx, { person_id: fc.person_id, side: fc.side, task: "client_check", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+      await logUsage(ctx, { person_id: fc.person_id, side: fc.side, task: "client_check", source: "lawfecta", provider: r.provider, model: r.model, fallback: r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
     } catch (e) {
-      await logUsage(ctx, { person_id: fc.person_id, side: fc.side, task: "client_check", source: "lawfecta", provider: "openai", model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
+      await logUsage(ctx, { person_id: fc.person_id, side: fc.side, task: "client_check", source: "lawfecta", provider: lfProvider, model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
     }
   }
   // Without the AI check, two different weaker signs are enough to hold the file
@@ -1202,18 +1324,18 @@ async function runAi(ctx: Ctx, s: Session, idem: string, system: string, msgs: C
   const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: lawfectaOnce });
   if (!route?.ok) return { ok: false, reason: route?.reason ?? "ai_off" };
   if (route.source === "lawfecta" && FREE_RUN.has(ctx)) {
-    const key = lawfectaKey(ctx, "openai");
+    const key = await lawfectaReady(ctx);
     if (!key) return { ok: false, reason: "ai_not_set_up" };
-    const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+    const { provider: lfProvider, model } = await lawfectaMain(ctx);
     try {
-      const r = await chat(f(ctx), "openai", key, model, await withContext(), msgs, asJson);
+      const r = await lawfectaAsk(ctx, await withContext(), msgs, asJson);
       let usable = true;
       try { usable = !accept || accept(r.text) === true; } catch { usable = false; }
-      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: usable, ...(usable ? {} : { error: "bad_answer" }) });
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: r.provider, model: r.model, fallback: r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: usable, ...(usable ? {} : { error: "bad_answer" }) });
       return usable ? { ok: true, text: r.text, source: "lawfecta" } : { ok: false, reason: "ai_failed", code: "bad_request", source: "lawfecta" };
     } catch (e) {
       const code = e instanceof AiFail ? e.code : "provider_down";
-      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: "openai", model, ok: false, error: code });
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: lfProvider, model, ok: false, error: code });
       return { ok: false, reason: "ai_failed", code, source: "lawfecta" };
     }
   }
@@ -1224,19 +1346,19 @@ async function runAi(ctx: Ctx, s: Session, idem: string, system: string, msgs: C
   if ("error" in k) return { ok: false, reason: k.error, source: route.source };
   const model = await setting(ctx, "ai.model." + k.provider, k.provider === "openai" ? "gpt-5.4-mini" : "claude-opus-5-5");
   try {
-    const r = await chat(f(ctx), k.provider, k.plainKey, model, await withContext(), msgs, asJson);
+    const r = await chatOn(ctx, route, k, await withContext(), msgs, asJson);
     let usable = true;
     try { usable = !accept || accept(r.text) === true; } catch { usable = false; }
     if (!usable) {
       await finishRun(ctx, route, k.reservation, false, "bad_answer");
-      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "chat", source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "chat", source: route.source, key_id: route.key_id, provider: r.provider, model: r.model, fallback: r.fallback,
         input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: false, error: "bad_answer" });
       return { ok: false, reason: "ai_failed", code: "bad_request", source: route.source };
     }
     const isFree = route.source === "lawfecta" && !!k.reservation && !!free && await free(r.text).catch(() => false) === true;
     if (isFree) await rpc(ctx, "dela_quota_finish", { p_reservation: k.reservation, p_settle: false });
     else await finishRun(ctx, route, k.reservation, true, "");
-    await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "chat", source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
+    await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "chat", source: route.source, key_id: route.key_id, provider: r.provider, model: r.model, fallback: r.fallback,
       input_tokens: r.input_tokens, output_tokens: r.output_tokens, credits: route.source === "lawfecta" && !isFree ? route.credits : 0, ok: true });
     return { ok: true, text: r.text, source: route.source, ...(isFree ? { free: true } : {}) };
   } catch (e) {
@@ -1316,7 +1438,7 @@ async function sensitive(ctx: Ctx, s: { person_id: string | null; side: string |
   const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: o.task || "chat", p_lawfecta_once: false }).catch(() => null);
   if (route && route.ok && route.source !== "lawfecta") return null;
   return { ok: false, reason: "looks_like_client_info", kinds: details, rule: "ai",
-    note: "This includes client details. They go to OpenAI to run Dela AI, and OpenAI may keep them up to 30 days for abuse checks. Continue?" };
+    note: "This includes client details. " + await lawfectaAiNote(ctx) + " Continue?" };
 }
 
 // The text of files for a draft. With library_sources on: the files rule of the side the member is signed in on (an
@@ -1593,16 +1715,16 @@ async function askArea(ctx: Ctx, s: Session, playbookId: string, o: { idem: stri
   const waitMs = await areaWaitMs(ctx);
   const stop = new AbortController();
   try {
-    const r = await withTimeout(chat(abortable(f(ctx), stop.signal), k.provider, k.plainKey, model, pr.system, [{ role: "user", content: pr.user }], true), waitMs, () => stop.abort());
+    const r = await withTimeout(chatOn(ctx, route, k, pr.system, [{ role: "user", content: pr.user }], true, abortable(f(ctx), stop.signal)), waitMs, () => stop.abort());
     const read = readArea(r.text, areas.map((a) => a.key));
     if (!read) {
       await finishRun(ctx, route, k.reservation, false, "bad_answer");
-      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: usageTask, source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: usageTask, source: route.source, key_id: route.key_id, provider: r.provider, model: r.model, fallback: r.fallback,
         input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: false, error: "bad_answer" });
       return { ok: false, reason: "ai_failed", code: "bad_request", source: route.source };
     }
     await finishRun(ctx, route, k.reservation, true, "");
-    await logUsage(ctx, { person_id: s.person_id, side: s.side, task: usageTask, source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
+    await logUsage(ctx, { person_id: s.person_id, side: s.side, task: usageTask, source: route.source, key_id: route.key_id, provider: r.provider, model: r.model, fallback: r.fallback,
       input_tokens: r.input_tokens, output_tokens: r.output_tokens, credits: used, ok: true });
     return await rpc<Record<string, any>>(ctx, "dela_pb_area_suggest", { p_person: s.person_id, p_side: s.side, p_playbook: playbookId, p_key: read.key,
       p_reason: read.reason, p_options: read.options }) ?? { ok: false, reason: "not_found" };
@@ -1992,10 +2114,13 @@ async function pbSources(ctx: Ctx) {
 
 // "What would you like to document?" (step 8b Part B, B8): DELA's suggested structure, worked out in code (no AI, no credits)
 async function documentSuggest(ctx: Ctx) {
-  await client(ctx);
+  const s = await client(ctx);
   const text = str(ctx.body.text, 2000).trim();
   if (text.length < 3) return json(ctx, { ok: false, reason: "describe_first" }, 400);
-  return json(ctx, { ok: true, ...suggestStructure(text) });
+  const sg = suggestStructure(text);
+  // Step 134 release 2: with sop_two_types the suggestion is an SOP or a Policy, never a Workflow or the older Playbook type
+  if (await sopTwo(ctx, s.person_id) && livingType(sg.type) !== sg.type) return json(ctx, { ok: true, ...sg, type: "sop", label: TYPE_INFO.sop.label, reason: "It is work that is done, in steps or with decisions, so Dela AI writes it as an SOP." });
+  return json(ctx, { ok: true, ...sg });
 }
 
 async function pbGet(ctx: Ctx) {
@@ -2052,6 +2177,13 @@ async function pbGet(ctx: Ctx) {
     if (team && peopleIn(body).length) cc.members = ((team.active_ids ?? []) as unknown[]).map(String);
     // The role limits from Settings, for the Roles pills (the screen never types its own number)
     r.max_roles = ctx.limits?.roles ?? null; r.max_role_chars = ctx.limits?.role_chars ?? null;
+    // Step 134: the numbers the new SOP page names, from Settings (null: the page names none)
+    if (body.type === "sop" && await sopOne(ctx, s.person_id)) {
+      const num = async (k: string) => { const v = Number(await setting(ctx, k, "")); return Number.isInteger(v) && v > 0 ? v : null; };
+      // Fix (AI review 122): a price of 0 is a real price, so the page says the button is free
+      const price = async (k: string) => { const t = (await setting(ctx, k, "")).trim(), v = Number(t); return t !== "" && Number.isInteger(v) && v >= 0 ? v : null; };
+      r.sop_one = { kpi_max: await num("documents.kpi_max"), long_steps: await num("documents.sop_long_steps"), write_credits: await price("ai.credits.improve_section") };
+    }
     try { r.time_rules_recheck_choices = (JSON.parse(await setting(ctx, "documents.time_rules.recheck_months", "[]")) as unknown[]).map(Number).filter((x) => Number.isInteger(x) && x > 0); } catch { r.time_rules_recheck_choices = []; }
     r.body = body;
     r.check = checkDoc(body, cc);
@@ -2146,6 +2278,10 @@ async function pbCreate(ctx: Ctx) {
   const hasFiles = Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length > 0;
   // Step 109b (library_sources on): the area the member chose and the source files of that area. Off: read as before.
   const on = await sourcesOn(ctx, s.person_id);
+  // Step 135: read once, before Dela AI runs. A read that fails, or that answers anything but yes or no, stops the
+  // request here, so nothing is spent on a draft that could then be saved the wrong way.
+  const std = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id });
+  if (typeof std !== "boolean") throw new HttpError(500, "server_error");
   const hasSources = on && Array.isArray(ctx.body.source_ids) && ctx.body.source_ids.length > 0;
   let src: Sources = { on, area: null, ids: [], skipped: [], text: "" };
   if (on) {
@@ -2183,6 +2319,17 @@ async function pbCreate(ctx: Ctx) {
   }
   const m = meta(body);
   const drafted = !!(description || hasFiles || hasSources);
+  // Step 135 (Stacey 2026-12-17): with the document standard on, this route writes the current format too. The link
+  // picker's 'Create "..." as a new draft' comes here, and its draft was saved in the older format and opened on the
+  // older page. Migration 0680 refuses an older-format save as well, so the move happens here, before anything is saved.
+  if (std) {
+    const firm = await docFirm(ctx, s);
+    const doc = codeFix(codeFix(fromLegacy(body, "sop"), "judgment", firm.people), "attorney_a", firm.people);
+    const rd = await docCreate(ctx, s, org, requestId, doc, source, drafted ? "First draft by Dela AI" : "", firm);
+    if (!rd?.ok) return json(ctx, rd);
+    const made = { ok: true, duplicate: !!rd.duplicate, id: rd.id, questions, from_chat: await linkChat(ctx, s, rd.id) };
+    return json(ctx, on ? { ...made, ...(await afterCreate(ctx, s, String(rd.id), !!rd.duplicate, src, drafted ? taskOf(doc, stripMarks) : null, requestId)) } : made);
+  }
   const r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p: { person_id: s.person_id, org_id: org, request_id: requestId, body, ...m, source, note: drafted ? "First draft by Dela AI" : "" } });
   if (!r?.ok) return json(ctx, r);
   const out = { ...r, questions, from_chat: await linkChat(ctx, s, r.id) };
@@ -2271,7 +2418,7 @@ async function pbFill(ctx: Ctx) {
   if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
   if (isDoc(cur.body)) {
     const before = normalizeDoc(cur.body);
-    const fx = await runAi(ctx, s, `docfill:${id}:${cur.playbook.version}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(before)) + "\n\nAdd the attorney's answers to the right sections:\n" + answers }], await pbCredits(ctx));
+    const fx = await runAi(ctx, s, `docfill:${id}:${cur.playbook.version}`, withTypes(FIX_SYSTEM, await sopTwo(ctx, s.person_id)), [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(before)) + "\n\nAdd the attorney's answers to the right sections:\n" + answers }], await pbCredits(ctx));
     if (!fx.ok) return json(ctx, fx);
     const rd = readDocAnswer(readJson(fx.text));
     if (!rd.body || rd.body.type !== before.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: fx.source });
@@ -2279,6 +2426,11 @@ async function pbFill(ctx: Ctx) {
     const next = aiEdited(before, rd.body, firm.people, []);
     return json(ctx, await docSave(ctx, s, id, cur.playbook.version, next, before, "Dela AI filled in your answers", "ai_filled", firm));
   }
+  // Step 135: when the lock of migration 0680 would refuse this save, stop before Dela AI runs, so no action is used
+  // for a save that cannot happen. The database answers, so this line and the lock can never disagree.
+  const locked = await rpc<boolean>(ctx, "dela_doc_older_refused", { p_person: s.person_id, p_body: {} });
+  if (typeof locked !== "boolean") throw new HttpError(500, "server_error");
+  if (locked) return json(ctx, { ok: false, reason: "older_format" });
   const ai = await runAi(ctx, s, `pbfill:${id}:${cur.playbook.version}`, FILL_SYSTEM,
     [{ role: "user", content: "The playbook now:\n" + playbookText(normalize(cur.body)) + "\n\nThe attorney's answers:\n" + answers }], await pbCredits(ctx));
   if (!ai.ok) return json(ctx, ai);
@@ -2311,12 +2463,12 @@ async function pbChat(ctx: Ctx) {
   if (!message) throw new HttpError(400, "bad_request");
   if (isDoc(cur.body)) {
     const db = normalizeDoc(cur.body);
-    const ai2 = await runAi(ctx, s, `docchat:${id}:${str(ctx.body.request_id, 80)}`, DOC_CHAT_SYSTEM, [{ role: "user", content: "The document (version " + cur.playbook.version + "):\n" + JSON.stringify(forAi(db)) + "\n\nThis document's sections, the only parts that can change: " + sectionNames(db.type).join(", ") + ". Change the part the member names; a part that is not in this list stays as it is.\n\nThe member says:\n" + message }], await pbCredits(ctx));
+    const ai2 = await runAi(ctx, s, `docchat:${id}:${str(ctx.body.request_id, 80)}`, withTypes(DOC_CHAT_SYSTEM, await sopTwo(ctx, s.person_id)), [{ role: "user", content: "The document (version " + cur.playbook.version + "):\n" + JSON.stringify(forAi(db)) + "\n\nThis document's sections, the only parts that can change: " + sectionNames(db.type).join(", ") + ". Change the part the member names; a part that is not in this list stays as it is.\n\nThe member says:\n" + message }], await pbCredits(ctx));
     if (!ai2.ok) return json(ctx, ai2);
     const j2 = readJson(ai2.text);
     const reply2 = plainText(String(j2?.reply ?? "").slice(0, 6000) || (j2 ? "" : ai2.text.slice(0, 6000)));
     // A part this type of document has no section for stays as it is (check of 2026-12-12)
-    const ch = j2?.change && typeof j2.change === "object" ? keepUnshown(db, carryPeople(db, carryImages(db, normalizeDoc({ ...(j2.change as object), type: db.type })))) : null;
+    const ch = j2?.change && typeof j2.change === "object" ? keepLimits(db, j2.change, keepUnshown(db, carryPeople(db, carryImages(db, normalizeDoc({ ...(j2.change as object), type: db.type }))))) : null;
     if (!ch || dela_rank(cur.role) < 3) return json(ctx, { ok: true, reply: reply2 || "(no answer)", source: ai2.source, suggestion_id: null });
     // Nothing a person can see would change: no suggestion is made, and the answer says which sections there are
     if (sameDoc(withoutImages(ch), withoutImages(db))) return json(ctx, { ok: true, source: ai2.source, suggestion_id: null,
@@ -3213,6 +3365,13 @@ async function docRoleCategories(ctx: Ctx) {
 
 async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: string | null, person?: string | null): Promise<CheckContext> {
   const n = async (k: string, d: number) => Number(await setting(ctx, k, String(d))) || d;
+  // Step 134: with the new SOP page reaching the reader, the boxes are optional and a long SOP gets a suggestion. The
+  // number is a setting; with it missing the suggestion is not made.
+  const who = person ?? ctx.who ?? null;
+  // Fix (AI review 122): an SOP saved from the new page (it carries the ticks) is judged by the new page's rules for
+  // every reader, so turning the switch off, or a colleague without the page, never blocks its export or its gig
+  const oneDoc = (body?.type === "sop" && !!body.box_share) || (who ? await sopOne(ctx, who) : false);
+  const longAt = oneDoc ? Number(await setting(ctx, "documents.sop_long_steps", "")) : NaN;
   // Step 119h: with the reader known, the checks see whether each linked document can still be opened and whether each
   // person named is still on the team
   const refIds = body && org && person ? docRefs(body) : [];
@@ -3222,7 +3381,9 @@ async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: stri
   return { ...extra, systems: firm.systems, maxWords: await n("documents.max_words", 900), maxConsulted: await n("documents.max_consulted", 2), kpiMin: await n("documents.kpi_min", 3), kpiMax: await n("documents.kpi_max", 5), skipped: [], people: firm.people,
     images: body && org ? await docImageFacts(ctx, body, org) : {}, imagesPerSlot: await n("documents.images.per_step", 3),
     // Step 109c: a checklist's limits (Settings, read in one place; null when one is missing)
-    checklist: await checklistLimits(ctx) };
+    checklist: await checklistLimits(ctx),
+    ...(oneDoc ? { oneDoc: true, sopLongSteps: Number.isInteger(longAt) && longAt > 0 ? longAt : null } : {}),
+    ...(who && await sopTwo(ctx, who) ? { judgment: true } : {}) };
 }
 
 // ---------- Images in documents (docs/briefs/step-2e-document-images.md) ----------
@@ -3354,6 +3515,9 @@ async function docStatusGate(ctx: Ctx, s: Session, id: string, action: string): 
 async function docPrepare(ctx: Ctx, firm: DocFirm, raw: unknown, before: DocBody | null, org?: string | null, who?: { person: string; id?: string | null }): Promise<{ body: DocBody; check: ReturnType<typeof checkDoc>; meta: Record<string, unknown>; doc: Record<string, unknown>; notices: string[] }> {
   let body = normalizeDoc(raw);
   const notices: string[] = [];
+  // Fix (AI review 122): the firm's "Share with the freelancer" ticks stay through every save of an SOP (a Dela AI
+  // edit, a restore, the connector), not only a save from the page. Only the page changes them (swimOnSave).
+  if (body.type === "sop" && before?.type === "sop" && before.box_share && !body.box_share) body = { ...body, box_share: { ...before.box_share } };
   // Step 119h: the older fields (Trigger, Timing) and the lists (triggers, time rules) say the same after every save,
   // whichever of them the save changed
   const sync = syncOldFields(before, body, raw);
@@ -3470,7 +3634,10 @@ async function docDraft(ctx: Ctx) {
     if (no) return json(ctx, no);
   }
   // Step 109c: a checklist only with library_checklists on; otherwise the four process types, as before
-  const type = (PROCESS_TYPES as string[]).includes(String(ctx.body.type)) || (ctx.body.type === "checklist" && await checklistsOn(ctx, s.person_id)) ? ctx.body.type as DocType : "sop";
+  const type0 = (PROCESS_TYPES as string[]).includes(String(ctx.body.type)) || (ctx.body.type === "checklist" && await checklistsOn(ctx, s.person_id)) ? ctx.body.type as DocType : "sop";
+  // Step 134 release 2: with sop_two_types, work asked for as a Workflow or the older Playbook type is written as an SOP
+  const two = await sopTwo(ctx, s.person_id);
+  const type = (two ? livingType(type0) : type0) as DocType;
   const starter = STARTERS.find((x) => x.id === str(ctx.body.starter_id, 40)) ?? null;
   const q = (ctx.body.answers ?? {}) as Record<string, unknown>;
   const answers: ProcessAnswers = {
@@ -3498,7 +3665,7 @@ async function docDraft(ctx: Ctx) {
   const material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? "\n" + src.text : "") + "\n" + str(ctx.body.text, 20000)).trim());
   // Step 96b-2: DELA's notes on the firm's tools, so the steps name the real menus, with the help page as each step's source
   const toolNotes = s.side === "attorney" ? notesForSystems(await toolNotesFor(ctx, s.person_id, org), firm.facts.systems) : [];
-  const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes)) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
+  const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type, two), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes)) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
   if (!ai.ok) return json(ctx, ai);
   const read = readDocAnswer(readJson(ai.text));
   if (!read.body) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
@@ -3520,7 +3687,7 @@ async function docDraft(ctx: Ctx) {
   const first = checkDoc(body, ctxc);
   const aiFix = first.items.filter((i) => i.status !== "pass" && i.fix === "ai" && i.id !== "sections");
   if (aiFix.length) {
-    const fx = await runAi(ctx, s, `docfix:${org}:${requestId}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(withoutMirrors(body)) + "\n\nThe checks it fails:\n" + aiFix.map((i) => "- " + i.label + ": " + i.detail).join("\n") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+    const fx = await runAi(ctx, s, `docfix:${org}:${requestId}`, withTypes(FIX_SYSTEM, two), [{ role: "user", content: "The document:\n" + JSON.stringify(withoutMirrors(body)) + "\n\nThe checks it fails:\n" + aiFix.map((i) => "- " + i.label + ": " + i.detail).join("\n") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
     const fr = fx.ok ? readDocAnswer(readJson(fx.text)) : null;
     if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; body = keepSources(body, fr.body); for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
   }
@@ -3569,7 +3736,7 @@ async function docDraft(ctx: Ctx) {
   const fromChat = await linkChat(ctx, s, r.id);
   const extra = src.on ? await afterCreate(ctx, s, String(r.id), !!r.duplicate, src, taskOf(body, stripMarks), requestId) : {};
   // Step 104: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
-  return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true ? read.suggested : null, questions: read.questions,
+  return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true && !(two && livingType(read.suggested.type) === type) ? (two ? { ...read.suggested, type: livingType(read.suggested.type) } : read.suggested) : null, written_as: type, questions: read.questions,
     notices: [...(removed.length ? ["Dela AI removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra });
 }
 
@@ -3604,7 +3771,7 @@ async function docNewcomer(ctx: Ctx) {
 async function docReviewState(ctx: Ctx, s: Session, id: string, body: DocBody) {
   const st = await rpc<Record<string, any>>(ctx, "dela_doc_review_get", { p_person: s.person_id, p_playbook: id }).catch(() => null);
   if (!st?.ok || !st.on) return st;
-  const now = buildPacket(body, String(st.latest?.audience ?? ""));
+  const now = buildPacket(body, String(st.latest?.audience ?? ""), { oneDoc: await sopOne(ctx, s.person_id) });
   st.audiences = AUDIENCES.filter((a) => a);
   // Step 119g: whether the review runs by itself after a save (the person's choice, on until they turn it off)
   st.auto = await rpc<boolean>(ctx, "dela_review_auto", { p_person: s.person_id }).catch(() => true) !== false;
@@ -3633,7 +3800,7 @@ async function docReview(ctx: Ctx) {
   const { cur, body } = await docCurrent(ctx, s, id);
   if (!body) return json(ctx, cur?.ok ? { ok: false, reason: "not_a_document" } : cur);
   if (dela_rank(cur!.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
-  const packet = buildPacket(body, String(ctx.body.audience ?? ""));
+  const packet = buildPacket(body, String(ctx.body.audience ?? ""), { oneDoc: await sopOne(ctx, s.person_id) });
   if (!packet.sections.length) return json(ctx, { ok: false, reason: "not_a_document" });
   const digest = await packetDigest(packet);
   const version = cur!.playbook.version;
@@ -3723,7 +3890,7 @@ async function docFix(ctx: Ctx) {
   let next: DocBody;
   if (item.fix === "code") next = codeFix(body, item.id, firm.people);
   else if (item.fix === "ai") {
-    const ai = await runAi(ctx, s, `docfix:${id}:${cur!.playbook.version}:${check}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(body)) + "\n\nThe check it fails:\n- " + item.label + ": " + item.detail }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true, (t) => { const x = readDocAnswer(readJson(t)); return !!x.body && x.body.type === body.type; });
+    const ai = await runAi(ctx, s, `docfix:${id}:${cur!.playbook.version}:${check}`, withTypes(FIX_SYSTEM, await sopTwo(ctx, s.person_id)), [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(body)) + "\n\nThe check it fails:\n- " + item.label + ": " + item.detail }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true, (t) => { const x = readDocAnswer(readJson(t)); return !!x.body && x.body.type === body.type; });
     if (!ai.ok) return json(ctx, ai);
     const read = readDocAnswer(readJson(ai.text));
     if (!read.body || read.body.type !== body.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
@@ -3753,20 +3920,59 @@ async function swimFlag(ctx: Ctx, m: any, person: string | null | undefined, sid
   const sw = m?.switches as Record<string, boolean> | undefined;
   if (person && side && sw && !sw.swimlane_editor && await rpc<boolean>(ctx, "dela_swimlane_on", { p_person: person }).catch(() => false) === true) sw.swimlane_editor = true;
 }
+// Step 134 (docs/briefs/step-134-sop-one-document.md): who the new SOP page reaches: the switch sop_one_document, and
+// while it is at "staff" the listed test accounts too (dela_sop_one_on, 0650). Asked once for a person in a request.
+async function sopOne(ctx: Ctx, person: string): Promise<boolean> {
+  ctx.sop1 ??= {};
+  if (!(person in ctx.sop1)) ctx.sop1[person] = await rpc<boolean>(ctx, "dela_sop_one_on", { p_person: person }).catch(() => false) === true;
+  return ctx.sop1[person];
+}
+// Step 134 release 2: who writes SOPs and Policies only (the switch sop_two_types, and at "staff" the listed test
+// accounts). With it off, the four older types are offered and made as before.
+async function sopTwo(ctx: Ctx, person: string | null): Promise<boolean> {
+  ctx.sop2 ??= {};
+  const k = person ?? "";
+  if (!(k in ctx.sop2)) ctx.sop2[k] = await rpc<boolean>(ctx, "dela_sop_two_on", { p_person: person }).catch(() => false) === true;
+  return ctx.sop2[k];
+}
+// deno-lint-ignore no-explicit-any
+async function sopFlag(ctx: Ctx, m: any, person: string | null | undefined, side: string | null | undefined) {
+  const sw = m?.switches as Record<string, boolean> | undefined;
+  if (person && side && sw && !sw.sop_two_types && await sopTwo(ctx, person)) sw.sop_two_types = true;
+  if (person && side && sw && !sw.sop_one_document && await sopOne(ctx, person)) sw.sop_one_document = true;
+}
+// The chart on a document of this type for this person: a Workflow by swimlane_editor; an SOP only when the new SOP
+// page reaches them as well
+const swimFor = async (ctx: Ctx, s: Session, type: unknown) => type === "workflow" ? await swimOn(ctx, s) : type === "sop" ? await sopOne(ctx, s.person_id) && await swimOn(ctx, s) : false;
 // A member's save of a Workflow (POST /playbooks/save and /playbooks/working), for its chart. Fixes from the AI review of
 // step 126: a body with no "swimlane" key (an older page, a rollback) keeps the chart the document has, and null removes
 // it (the page's Delete); a new or changed chart is kept only when swimlane_editor reaches the person saving (else the
 // chart the document had stays), and only within the swimlane settings: over them the save is refused, never cut. A
 // chart the save leaves as it was is no change, so a setting lowered later never blocks saving the rest.
 async function swimOnSave(ctx: Ctx, s: Session, raw: unknown, before: DocBody | null): Promise<{ raw: unknown } | { refused: Record<string, unknown> }> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw) || (raw as Record<string, unknown>).type !== "workflow") return { raw };
+  const rtype = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>).type : null;
+  // Step 134: an SOP saved by someone the new SOP page reaches carries which boxes the freelancer is shown. A save
+  // that names none gets the usual ones, so the freelancer's copy follows the ticks the page shows from this save on.
+  if (rtype === "sop") {
+    const r0 = raw as Record<string, unknown>;
+    if (await sopOne(ctx, s.person_id)) { if (!r0.box_share) raw = { ...r0, box_share: { ...(before?.box_share ?? BOX_SHARE_DEFAULT) } }; }
+    else {
+      // Fix (AI review 118): someone on the older page, in a firm where a colleague has the new one, saves the same
+      // SOP. The firm's ticks stay exactly as they were, whatever that page sent.
+      const { box_share: _b, ...noTicks } = r0;
+      raw = before?.type === "sop" && before.box_share ? { ...noTicks, box_share: { ...before.box_share } } : noTicks;
+    }
+  }
+  // Step 134: an SOP holds a chart too. Every other type never does.
+  if (rtype !== "workflow" && rtype !== "sop") return { raw };
   const { swimlane: _sent, ...rest } = raw as Record<string, unknown>;
-  const was = before?.type === "workflow" ? before.swimlane ?? null : null;
+  // A chart stays with its document when a Workflow and an SOP change into each other
+  const was = before?.type === "workflow" || before?.type === "sop" ? before.swimlane ?? null : null;
   const keep = was ? { ...rest, swimlane: was } : rest;
   if (!("swimlane" in (raw as object))) return { raw: keep };
   const next = normalizeSwimlane((raw as Record<string, unknown>).swimlane);
   if (JSON.stringify(next) === JSON.stringify(was)) return { raw };
-  if (!await swimOn(ctx, s)) return { raw: keep };
+  if (!await swimFor(ctx, s, rtype)) return { raw: keep };
   const over = next ? swimOver(next, (await swimSettings(ctx)).limits) : null;
   return over ? { refused: { ok: false, reason: "swimlane_too_big", ...over } } : { raw };
 }
@@ -3786,7 +3992,7 @@ async function docSwimlane(ctx: Ctx) {
   if (!mode) throw new HttpError(400, "bad_request");
   const { cur, body: saved } = await docCurrent(ctx, s, id);
   if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
-  if (!saved || saved.type !== "workflow") return json(ctx, { ok: false, reason: "not_a_workflow" });
+  if (!saved || !await swimFor(ctx, s, saved.type)) return json(ctx, { ok: false, reason: "not_a_workflow" });
   if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
   if (await rpc<boolean>(ctx, "dela_pb_locked", { p_pb: id })) return json(ctx, { ok: false, reason: "document_read_only" });
   // The working document the page holds (not saved yet), read as the saved type; else the saved one
@@ -3799,7 +4005,7 @@ async function docSwimlane(ctx: Ctx) {
   if (mode === "change" && !chart) return json(ctx, { ok: false, reason: "no_chart" });
   const over = chart ? swimOver(chart, limits) : null;
   if (over) return json(ctx, { ok: false, reason: "swimlane_too_big", ...over });
-  if (mode === "create" && !doc.steps.length && !doc.title) return json(ctx, { ok: false, reason: "nothing_to_draw" });
+  if (mode === "create" && !doc.steps.length && (!doc.title || doc.type === "sop")) return json(ctx, { ok: false, reason: "nothing_to_draw" });
   // Dela AI reads roles only, never the people the firm picked
   const forAiDoc = rolesOnly(doc);
   const prompt = swimlanePrompt(mode, forAiDoc, chart, message, limits);
@@ -3825,8 +4031,65 @@ async function docSwimlane(ctx: Ctx) {
   return json(ctx, { ok: true, chart: { ...out, made_by: "dela" }, reply: read.reply, credits: ai.source === "lawfecta" ? credits : 0, source: ai.source === "lawfecta" ? "lawfecta" : "own" });
 }
 
+// Step 134: "Write it with Dela AI" in an empty box under "Details" on an SOP ("Scope", "Quality check" or "KPIs").
+// Dela AI reads the working SOP (roles only, never the firm's people) and answers with words for that one box. It
+// never saves: the page puts the answer into the box and its autosave keeps it. "Timing" has no such button: Dela AI
+// copies the deadlines a firm gives it and never makes one up. Costs ai.credits.improve_section each run.
+const BOX_WRITE_KEYS = ["scope", "quality_check", "kpis"] as const;
+const BOX_WRITE_SYSTEM = `You help a law firm write one optional part of a standard operating procedure (SOP) for back-office work. You get the SOP and the name of the part to write. Use only what the SOP says. Never invent a deadline, a court rule, a client, a person's name or a number the SOP does not give. Plain words, short sentences, no legal advice. Answer with JSON only.
+For "scope": {"scope": "two or three sentences: what this SOP covers, then what it does not cover"}.
+For "quality_check": {"items": ["3 to 6 short checks someone other than the doer can make to see the work was done right, each starting with a verb"]}.
+For "kpis": {"kpis": [{"name": "", "measures": "what it counts, in one sentence", "kind": "leading|lagging", "source": "where the number comes from; if the SOP names no system write: Choose the report or field", "owner_role": "one of the SOP's roles", "baseline": "Measure for 30 days first", "target": "", "rhythm": "weekly|monthly|quarterly"}]} with 3 KPIs. Leave "target" empty: the firm sets its own targets.`;
+function readBoxAnswer(box: string, j: unknown, roles: string[], kpiMax: number): { scope?: string; quality_check?: string[]; kpis?: Kpi[] } | null {
+  if (!j || typeof j !== "object") return null;
+  const o = j as Record<string, unknown>;
+  if (box === "scope") { const t = normalizeDoc({ type: "sop", scope: o.scope }).scope; return t ? { scope: t } : null; }
+  if (box === "quality_check") { const l = normalizeDoc({ type: "sop", quality_check: Array.isArray(o.items) ? o.items.slice(0, 8) : [] /* rules-ok: shapes Dela AI's answer (the prompt asks for 3 to 6); the member adds more by hand */ }).quality_check; return l.length ? { quality_check: l } : null; }
+  const k = normalizeDoc({ type: "sop", roles, kpis: Array.isArray(o.kpis) ? o.kpis.slice(0, Math.max(1, kpiMax)) : [] }).kpis.map((x) => ({ ...x, target: "", owner_role: roles.includes(x.owner_role) ? x.owner_role : "" }));
+  return k.length ? { kpis: k } : null;
+}
+async function docBoxWrite(ctx: Ctx) {
+  const s = await client(ctx);
+  if (!await sopOne(ctx, s.person_id)) return json(ctx, { ok: false, reason: "feature_off" });
+  const id = need(uuid(ctx.body.id));
+  const box = str(ctx.body.box, 20);
+  if (!(BOX_WRITE_KEYS as readonly string[]).includes(box)) throw new HttpError(400, "bad_request");
+  const { cur, body: saved } = await docCurrent(ctx, s, id);
+  if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
+  if (!saved || saved.type !== "sop") return json(ctx, { ok: false, reason: "not_an_sop" });
+  if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
+  if (await rpc<boolean>(ctx, "dela_pb_locked", { p_pb: id })) return json(ctx, { ok: false, reason: "document_read_only" });
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "ai_off" });
+  // The working document the page holds (not saved yet), read as an SOP; else the saved one
+  const doc = ctx.body.doc && typeof ctx.body.doc === "object" && !Array.isArray(ctx.body.doc) ? normalizeDoc({ ...(ctx.body.doc as object), type: "sop" }) : saved;
+  if (doc.steps.length < 1) return json(ctx, { ok: false, reason: "steps_first" });
+  // Dela AI reads roles only, never the people the firm picked
+  const d = rolesOnly(doc), one = (t: string) => stripMarks(t).replace(/\s+/g, " ").trim();
+  const prompt = ["The part to write: " + box, "", "The SOP: " + (d.title || "(no title)"), "Purpose: " + (one(d.purpose) || "(not set)"), "Starts when: " + (one(d.trigger) || "(not set)"),
+    "Roles: " + (d.roles.join(", ") || "(none listed)"), "Before you start: " + (d.before_you_start.map(one).join("; ") || "(none)"), "Steps, in order:",
+    ...d.steps.map((st, i) => (i + 1) + ". " + one(st.text) + " (role: " + (st.role || "not set") + ")" + (st.system ? " (system: " + st.system + ")" : "") + (st.attorney_decides ? " [attorney decides]" : "")),
+    ...(d.decisions.length ? ["Decision points:", ...d.decisions.map((x) => "- " + (x.if ? "If " + one(x.if) + ": " : "") + one(x.then))] : []), "Done when: " + (one(d.done_when) || "(not set)"),
+    ...(box !== "scope" && d.scope ? ["Scope: " + one(d.scope)] : [])].join("\n");
+  const warn = await sensitive(ctx, s, prompt, "ai");
+  if (warn) return json(ctx, warn);
+  // Fix (AI review 118): the price and the KPI limit are the settings, with no number from the code. 0 is a real
+  // price (free). A missing or broken setting stops the request, so nobody is charged a price the screen did not name.
+  const whole = async (key: string) => { const v = Number(await setting(ctx, key, "")); return Number.isInteger(v) && v >= 0 && String(await setting(ctx, key, "")).trim() !== "" ? v : null; };
+  const credits = await whole("ai.credits.improve_section"), kpiMax = await whole("documents.kpi_max");
+  if (credits === null || kpiMax === null || kpiMax < 1) return json(ctx, { ok: false, reason: "setting_missing" });
+  const idem = `boxwrite:${id}:${cur.playbook.version}:${box}:` + (await sha256Hex(prompt + ":" + str(ctx.body.request_id, 80))).slice(0, 32);
+  const ai = await runAi(ctx, s, idem, BOX_WRITE_SYSTEM, [{ role: "user", content: prompt }], credits, true, (t) => readBoxAnswer(box, readJson(t), d.roles, kpiMax) !== null);
+  if (!ai.ok) return json(ctx, ai);
+  const read = readBoxAnswer(box, readJson(ai.text), d.roles, kpiMax);
+  if (!read) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer", source: ai.source });
+  // Names of the firm's people become their roles, as in every document
+  const firm = await docFirm(ctx, s);
+  const named = namesToRoles(normalizeDoc({ ...doc, ...read }), firm.people).body;
+  return json(ctx, { ok: true, box, value: box === "scope" ? named.scope : box === "quality_check" ? named.quality_check : named.kpis, credits: ai.source === "lawfecta" ? credits : 0, source: ai.source === "lawfecta" ? "lawfecta" : "own" });
+}
+
 async function docSplit(ctx: Ctx, s: Session, cur: Record<string, any>, body: DocBody, firm: DocFirm) {
-  const ai = await runAi(ctx, s, `docsplit:${cur.playbook.id}:${cur.playbook.version}`, SPLIT_SYSTEM, [{ role: "user", content: "The SOP:\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
+  const ai = await runAi(ctx, s, `docsplit:${cur.playbook.id}:${cur.playbook.version}`, withTypes(SPLIT_SYSTEM, await sopTwo(ctx, s.person_id)), [{ role: "user", content: "The SOP:\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
   if (!ai.ok) return json(ctx, ai);
   const j = readJson(ai.text);
   const parts = (Array.isArray(j?.documents) ? j!.documents : []).map((d: unknown) => normalizeDoc({ ...(d as object), type: "sop", lifecycle: body.lifecycle, role_kinds: body.role_kinds })).filter((d: DocBody) => d.title && d.steps.length).slice(0, 4);
@@ -3866,8 +4129,21 @@ async function docChangeType(ctx: Ctx) {
   await rpc(ctx, "dela_doc_conversion_seen", { p_person: s.person_id, p_id: id });
   if (body.type === type) return json(ctx, { ok: true, duplicate: true });
   const firm = await docFirm(ctx, s);
+  // Step 134 release 2: nothing becomes a Workflow or the older Playbook type any more, and an older judgment document
+  // or a Workflow becomes an SOP part by part, in code: no Dela AI, no Dela AI actions, nothing reworded
+  const two = await sopTwo(ctx, s.person_id);
+  if (two && livingType(type) !== type) return json(ctx, { ok: false, reason: "type_retired" });
+  if (two && (body.type === "playbook" || body.type === "workflow") && type === "sop") {
+    const sop = carryPeople(body, carryImages(body, body.type === "playbook" ? judgmentToSop(body) : workflowToSop(body)));
+    const saved = await docSave(ctx, s, id, cur!.playbook.version, sop, body, "Changed to an SOP", "edited", firm);
+    // Two clicks at once: the second finds the document already an SOP and answers as a repeat, with no error and no second version
+    if (!(saved as Record<string, unknown>).ok) { const again = await docCurrent(ctx, s, id); if (again.body?.type === "sop") return json(ctx, { ok: true, duplicate: true }); }
+    return json(ctx, saved);
+  }
+  // The page offered a change with no Dela AI actions; with the switch off since then, that promise cannot be kept
+  if (ctx.body.no_ai === true) return json(ctx, { ok: false, reason: "switch_off" });
   let next: DocBody = normalizeDoc({ ...body, type });
-  const ai = await runAi(ctx, s, `doctype:${id}:${cur!.playbook.version}:${type}`, convertSystem(type), [{ role: "user", content: "The document now (as " + TYPE_INFO[body.type].label + "):\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
+  const ai = await runAi(ctx, s, `doctype:${id}:${cur!.playbook.version}:${type}`, convertSystem(type, two), [{ role: "user", content: "The document now (as " + TYPE_INFO[body.type].label + "):\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
   if (ai.ok) { const read = readDocAnswer(readJson(ai.text)); if (read.body) next = { ...read.body, type, title: body.title || read.body.title, lifecycle: body.lifecycle || read.body.lifecycle }; }
   next = carryPeople(body, carryImages(body, noHelpHomePaths(normalizeDoc(codeFix(codeFix(next, "judgment", firm.people), "attorney_a", firm.people)))));
   return json(ctx, await docSave(ctx, s, id, cur!.playbook.version, next, body, "Type changed to " + TYPE_INFO[type].label, "ai_change", firm));
@@ -3925,6 +4201,12 @@ async function docExportFile(ctx: Ctx, s: Session, cur: Record<string, any>, bod
   const check = checkDoc(body, cc);
   if (check.blocking > 0) return { ok: false, reason: "checks_failing", items: check.items.filter((i) => i.status === "blocking") };
   const m = docMetaFor(cur, await today(ctx));
+  // Step 134: with the new SOP page, an SOP's file follows the page (its sections, then each filled box), without the
+  // boxes the member unticked for this file
+  if (body.type === "sop" && await sopOne(ctx, s.person_id)) {
+    m.one = true;
+    m.leave_out = (Array.isArray(ctx.body.leave_out) ? ctx.body.leave_out : []).map(String).filter((k) => (SOP_BOXES as readonly string[]).includes(k));
+  }
   const imgs = format === "docx" || format === "pdf" || format === "html" ? await docExportImages(ctx, body, cc.images ?? {}) : undefined;
   if (format === "docx") return { ok: true, name: docFileName(body, m, "docx"), type: CONTENT_TYPES.docx, b64: b64(docToDocx(body, m, imgs)) };
   if (format === "md") return { ok: true, name: docFileName(body, m, "md"), type: "text/markdown", text: docToMarkdown(body, m) };
@@ -3938,17 +4220,19 @@ async function docConvert(ctx: Ctx, id: string) {
   const src = await rpc<Record<string, any> | null>(ctx, "dela_doc_convert_source", { p_id: id });
   if (!src || src.doc_type || isDoc(src.body)) return { ok: true };
   const v1 = normalize(src.body);
-  let type: DocType = classifyLegacy(v1).type, reason = classifyLegacy(v1).reason, lifecycle = guessLifecycle([v1.title, v1.outcome, v1.when_to_use].join(" "));
-  const key = lawfectaKey(ctx, "openai");
-  const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+  // Step 134 release 2: once the switch is open to everyone, an older playbook is never typed Workflow or Playbook
+  const two = await sopTwo(ctx, null);
+  let type: DocType = (two ? livingType(classifyLegacy(v1).type) : classifyLegacy(v1).type) as DocType, reason = classifyLegacy(v1).reason, lifecycle = guessLifecycle([v1.title, v1.outcome, v1.when_to_use].join(" "));
+  const key = await lawfectaReady(ctx);
+  const { provider: lfProvider, model } = await lawfectaMain(ctx);
   let body: DocBody | null = null;
   if (key) {
     try {
-      const t = await chat(f(ctx), "openai", key, model, TYPE_CHECK_SYSTEM, [{ role: "user", content: playbookText(v1) }], true);
+      const t = await lawfectaAsk(ctx, two ? TYPE_CHECK_SYSTEM2 : TYPE_CHECK_SYSTEM, [{ role: "user", content: playbookText(v1) }], true);
       const j = readJson(t.text);
-      if (j && (PROCESS_TYPES as string[]).includes(j.type)) { type = j.type; reason = String(j.reason ?? reason).slice(0, 300); }
+      if (j && (PROCESS_TYPES as string[]).includes(j.type)) { type = (two ? livingType(j.type) : j.type) as DocType; reason = String(j.reason ?? reason).slice(0, 300); }
       if (j && /^(INT|ENG|MAT|DOC|BIL|CLS|ADM)$/.test(String(j.lifecycle))) lifecycle = j.lifecycle;
-      const c = await chat(f(ctx), "openai", key, model, convertSystem(type), [{ role: "user", content: "The playbook:\n" + JSON.stringify(v1) }], true);
+      const c = await lawfectaAsk(ctx, convertSystem(type, two), [{ role: "user", content: "The playbook:\n" + JSON.stringify(v1) }], true);
       const read = readDocAnswer(readJson(c.text));
       if (read.body) body = { ...read.body, type };
     } catch { /* the rules in code decide below */ }
@@ -4293,7 +4577,7 @@ async function recStage1(ctx: Ctx, j: Record<string, any>) {
   if (!route?.ok) { await rpc(ctx, "dela_rec_failed", { p_rec: rec.id, p_reason: route?.reason ?? "ai_off" }); return { ok: true }; }
   let provider: Provider, plainKey: string;
   if (route.source === "lawfecta") {
-    provider = await setting(ctx, "ai.default_provider", "openai") === "anthropic" ? "anthropic" : "openai";
+    provider = (await lawfectaMain(ctx)).provider;
     plainKey = lawfectaKey(ctx, provider);
     if (!plainKey) { await rpc(ctx, "dela_rec_failed", { p_rec: rec.id, p_reason: "ai_not_set_up" }); return { ok: true }; }
   } else {
@@ -4303,8 +4587,8 @@ async function recStage1(ctx: Ctx, j: Record<string, any>) {
   }
   const model = await setting(ctx, "ai.model." + provider, provider === "openai" ? "gpt-5.4-mini" : "claude-opus-5-5");
   try {
-    const r = await chat(f(ctx), provider, plainKey, model, STAGE1_SYSTEM, [{ role: "user", content, images: images.length ? images : undefined }], true);
-    await logUsage(ctx, { person_id: rec.person_id, side: "attorney", task: "file", source: route.source, key_id: route.key_id, provider, model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+    const r = await chatOn(ctx, route, { provider, plainKey }, STAGE1_SYSTEM, [{ role: "user", content, images: images.length ? images : undefined }], true);
+    await logUsage(ctx, { person_id: rec.person_id, side: "attorney", task: "file", source: route.source, key_id: route.key_id, provider: r.provider, fallback: r.fallback, model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
     const out = readJson(r.text) ?? {};
     const fid = (n: unknown) => frames[Number(n) - 1]?.file_id ?? "";
     const steps = (Array.isArray(out.steps) ? out.steps : []).slice(0, 150).map((x: any) => {
@@ -4343,6 +4627,60 @@ async function recDaily(ctx: Ctx) {
 // after every save (switch bd_profile_sync; Step 115: the member no longer chooses).
 
 const verifyHash = (t: string) => sha256Hex("dela-verify:" + t);
+
+// ---------- Step 140: Connect LinkedIn (docs/briefs/step-140-connect-linkedin.md) ----------
+// The member signs in on LinkedIn's own page and comes back to /dela with a one-use code. DELA trades the code for the
+// name on that LinkedIn account and compares it with the profile name. The database decides (a match passes the check,
+// anything else goes to the Lawfecta Team). DELA keeps the name and a hash of the LinkedIn account number, nothing else.
+const linkedinStateHash = (t: string) => sha256Hex("dela-linkedin-state:" + t);
+const linkedinAccountHash = (sub: string) => sha256Hex("dela-linkedin-account:" + sub);
+
+async function linkedinConnectStart(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  const clientId = ctx.deps.env("LINKEDIN_CLIENT_ID");
+  if (!clientId || !ctx.deps.env("LINKEDIN_CLIENT_SECRET")) return json(ctx, { ok: false, reason: "connect_not_ready" });
+  // LinkedIn sends the member back to the DELA page of the site they are on (one of the allowed sites, never another)
+  const origin = ctx.req.headers.get("origin") ?? "";
+  if (!origins(ctx.deps).includes(origin)) throw new HttpError(400, "bad_request");
+  const redirect = origin + "/dela";
+  const state = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_begin", { p_person: s.person_id, p_url: str(ctx.body.url, 300), p_state_hash: await linkedinStateHash(state), p_redirect: redirect });
+  if (!r?.ok || r.duplicate) return json(ctx, r);
+  return json(ctx, { ok: true, go: authorizeUrl(clientId, redirect, state) });
+}
+
+async function linkedinConnectFinish(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  const hash = await linkedinStateHash(need(str(ctx.body.state, 200)));
+  const done = (r: Record<string, any> | null) => json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r);
+  const finish = (result: string, account: string | null, name: string | null, why: string | null) =>
+    rpc<Record<string, any>>(ctx, "dela_linkedin_connect_finish", { p_person: s.person_id, p_state_hash: hash, p_result: result, p_account: account, p_li_name: name, p_why: why });
+  const open = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_open", { p_person: s.person_id, p_state_hash: hash });
+  if (!open?.ok) return json(ctx, open);
+  // Answered already (the page loaded twice): the first answer again, and LinkedIn is not asked a second time
+  if (open.done) return done(await finish("cancelled", null, null, null));
+  const code = str(ctx.body.code, 2000);
+  if (!code) return done(await finish("cancelled", null, null, null));
+  let who: LinkedInPerson;
+  try {
+    who = await linkedinPerson(f(ctx), ctx.deps.env("LINKEDIN_CLIENT_ID"), ctx.deps.env("LINKEDIN_CLIENT_SECRET"), String(open.redirect_uri), code);
+  } catch (e) {
+    const why = String((e as Error)?.message ?? "");
+    // LinkedIn takes a code once. When the page sent the answer twice at the same moment, the other request has the
+    // result by now: give that one, not "LinkedIn did not accept that sign-in" (AI review issue 123)
+    if (why === "linkedin_refused") {
+      const again = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_open", { p_person: s.person_id, p_state_hash: hash }).catch(() => null);
+      if (again?.ok && again.done) return done(await finish("cancelled", null, null, null));
+    }
+    return json(ctx, { ok: false, reason: why === "linkedin_refused" ? "linkedin_refused" : "linkedin_unreachable" });
+  }
+  // The name first, then the address typed: LinkedIn does not say which address the account has
+  const why = !namesMatch(String(open.first_name ?? ""), String(open.last_name ?? ""), who.given, who.family) ? "name_differs"
+    : !addressFits(String(open.url ?? ""), who.family) ? "address_differs" : "";
+  return done(await finish("signed_in", await linkedinAccountHash(who.sub), who.name, why));
+}
 
 async function requiredFor(ctx: Ctx, side: Side): Promise<string[]> {
   const r = await rpc<unknown>(ctx, "dela_setting", { p_key: "profile.required." + side });
@@ -4450,6 +4788,16 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
   if (!r.exists || !s.bd_member_id || !await listingHere(ctx, s.person_id, s.side)) return same;
   if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "bd_profile_sync", p_person: s.person_id }).catch(() => false)) return same;
   const st = await rpc<Record<string, any>>(ctx, "dela_profile_sync_state", { p_person: s.person_id, p_side: s.side });
+  // Fix (GitHub Tests run 49977950772): the profile was saved again between this request's two reads (the form opened
+  // twice at the same moment, and the other request already took the page's edit). Nothing is left to take then, and
+  // this request would answer with the older words and the older version. Answer with what is saved now.
+  if (st?.exists && st.version != null && Number(st.version) !== Number(r.version)) {
+    const again = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+    if (!again?.ok) return same;
+    r.version = again.version; r.missing = again.missing; r.score = again.score;
+    if (again.state) r.state = again.state;
+    body = same.body = normalizeProfile(again.body);
+  }
   // A save on its way to the page, or one that failed, wins: the page is read again after it arrives
   if (!st?.exists || st.bd_state === "waiting" || st.bd_state === "failed") return same;
   const map = await twoWayMap(ctx, s.person_id, s.side, (await rpc<BdMap>(ctx, "dela_setting", { p_key: "bd.profile_map" }).catch(() => null)) ?? {});
@@ -4558,7 +4906,7 @@ async function profileGet(ctx: Ctx) {
   // Stacey 2026-12-01: the "Your articles" card on the profile editor, with the same links as the profile's Articles tab
   const articlesOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
   const articleCard = articlesOn ? { articles_on: true, ...(await articleLinks(ctx, s.person_id)) } : { articles_on: false };
-  // Step 112: the "Your promotions" card, behind the switch fl_promotions, with the same plan rule as articles
+  // Step 140: the "Your promotions" card, behind the switch fl_promotions, with the same plan rule as articles
   const promotionsOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
   const promoCard = promotionsOn ? { promotions_on: true, ...(await promotionLinks(ctx, s.person_id)) } : { promotions_on: false };
   return json(ctx, { ...r, two_way: twoWay, listing_pulled: pulled, listing_held: pullHeld, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, ...promoCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
@@ -4921,12 +5269,12 @@ async function startSet(ctx: Ctx) {
 // One free draft per member and side (setting onboarding.free_drafts), then the member's DELA actions as for any draft
 async function startAiText(ctx: Ctx, s: Session, freeLeft: number, idemKey: string, system: string, msgs: ChatMsg[]): Promise<{ ok: true; text: string; source: string } | Record<string, unknown>> {
   if (freeLeft > 0) {
-    const key = lawfectaKey(ctx, "openai");
+    const key = await lawfectaReady(ctx);
     if (!key) return { ok: false, reason: "ai_off" };
-    const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+    const { provider: lfProvider, model } = await lawfectaMain(ctx);
     try {
-      const r = await chat(f(ctx), "openai", key, model, system, msgs, true);
-      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+      const r = await lawfectaAsk(ctx, system, msgs, true);
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: r.provider, model: r.model, fallback: r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
       return { ok: true, text: r.text, source: "lawfecta" };
     } catch (e) {
       return { ok: false, reason: "ai_failed", code: e instanceof AiFail ? e.code : "provider_down" };
@@ -5516,11 +5864,11 @@ async function firmSiteText(ctx: Ctx, raw: string): Promise<{ text: string; read
 // Lawfecta's key (free for firms, never a member's own key), with the review's cost capped per run (a setting).
 type LawfectaAi = { ok: true; text: string; cents: number } | { ok: false; reason: string; cents: number };
 async function lawfectaChat(ctx: Ctx, system: string, user: string): Promise<LawfectaAi> {
-  const key = lawfectaKey(ctx, "openai");
+  const key = await lawfectaReady(ctx);
   if (!key) return { ok: false, reason: "ai_not_set_up", cents: 0 };
-  const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+  const { provider: lfProvider, model } = await lawfectaMain(ctx);
   try {
-    const r = await chat(f(ctx), "openai", key, model, system, [{ role: "user", content: user }], true);
+    const r = await lawfectaAsk(ctx, system, [{ role: "user", content: user }], true);
     const cents = Number(await rpc<number>(ctx, "dela_ai_cents", { p_model: r.model, p_in: r.input_tokens ?? 0, p_out: r.output_tokens ?? 0 }).catch(() => 0)) || 0;
     return { ok: true, text: r.text, cents };
   } catch (e) {
@@ -5587,6 +5935,7 @@ async function materialCheck(ctx: Ctx, m: Record<string, any>, waitTranscript: b
   } else if (MEDIA_EXTS.includes(ext)) {
     // The Team sends the transcript or captions file next: nothing is sent to speech to text
     if (waitTranscript || !TRANSCRIBE_EXTS.includes(ext)) { await done({ status: "needs_transcript", ...facts }); return { ok: true, status: "needs_transcript" }; }
+    // Speech to text is OpenAI only, whichever AI is the main one, so this needs Lawfecta's OpenAI key itself
     const key = lawfectaKey(ctx, "openai");
     if (!key) { await done({ status: "needs_transcript", reason: "ai_not_set_up", ...facts }); return { ok: true, status: "needs_transcript", reason: "ai_not_set_up" }; }
     try {
@@ -5667,7 +6016,7 @@ async function toolReviewOne(ctx: Ctx, runId: string, name: string): Promise<{ o
     // A site that blocked readers is not read again by the schedule (the Team's "Review now" tries it)
     if (j.kind === "scheduled" && j.blocked) { await rec({ state: "blocked", tried: false }); return { ok: true }; }
     if (Number(j.cost_cents) >= Number(j.cap_cents)) { await rec({ state: "skipped_cap" }); return { ok: true }; }
-    if (!lawfectaKey(ctx, "openai")) { await rec({ state: "failed", changes: "ai_not_set_up" }); return { ok: true }; }
+    if (!(await lawfectaReady(ctx))) { await rec({ state: "failed", changes: "ai_not_set_up" }); return { ok: true }; }
     const lim = await toolLimits(ctx);
     const until = Date.now() + lim.readMs;
     let left = Math.max(Number(j.pages) || 8, 1);
@@ -5897,17 +6246,17 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
 async function conductCheck(ctx: Ctx, s: Session, text: string): Promise<{ held: boolean; kinds: string[]; source: "rules" | "ai"; insights: string[] }> {
   const kinds = conductRules(text);
   let source: "rules" | "ai" = "rules", insights: string[] = [];
-  const key = lawfectaKey(ctx, "openai");
+  const key = await lawfectaReady(ctx);
   if (text.trim().length >= 12 && key && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "conduct_review", p_person: s.person_id })) {
-    const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+    const { provider: lfProvider, model } = await lawfectaMain(ctx);
     try {
-      const r = await chat(f(ctx), "openai", key, model, REVIEW_SYSTEM, [{ role: "user", content: text.slice(0, 6000) }], true);
+      const r = await lawfectaAsk(ctx, REVIEW_SYSTEM, [{ role: "user", content: text.slice(0, 6000) }], true);
       const a = readReview(r.text);
       if (a.off) { for (const k of a.kinds.length ? a.kinds : ["off_platform"]) if (kinds.indexOf(k) < 0) kinds.push(k); source = kinds.length && !conductRules(text).length ? "ai" : source; }
       insights = a.insights;
-      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "conduct_review", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "conduct_review", source: "lawfecta", provider: r.provider, model: r.model, fallback: r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
     } catch (e) {
-      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "conduct_review", source: "lawfecta", provider: "openai", model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "conduct_review", source: "lawfecta", provider: lfProvider, model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
     }
   }
   return { held: kinds.length > 0, kinds, source, insights };
@@ -5961,7 +6310,8 @@ async function gigDraft(ctx: Ctx) {
   let chosen: number[] | null = null, handoff: GigPart | null = null, handoffPre: Array<{ no: number; label: string }> = [];
   // Plan section P: what came from the document's "Delegate" tab. The steps the attorney keeps for the attorney are
   // never handed over on that path; the milestones are suggested from the chosen steps; a part is described as a part.
-  let dropped: number[] = [], ideas: GigMilestoneIdea[] = [], roleCats: string[] = [], partNote = "";
+  let dropped: number[] = [], ideas: GigMilestoneIdea[] = [], roleCats: string[] = [], partNote = "", boxNote = "";
+  let privateWords: string[] = [];
   if (isDoc(raw)) {
     const db = await docUpgradeImages(ctx, normalizeDoc(raw), cur.playbook.org_id);
     // Step 56: the attorney may hand over only some of the steps. By each step's own id (ids win), or by number.
@@ -5988,19 +6338,37 @@ async function gigDraft(ctx: Ctx) {
       return json(ctx, { ok: false, reason: "checks_failing", items: gc.items.filter((i) => i.status === "blocking") });
     }
     body = gigLegacy(db, part);
+    // Step 134: the boxes of an SOP saved from the new page. Dela AI reads each filled box to shape the task and the
+    // milestones; a box that is not shared with the freelancer is never copied into the gig, only read.
+    if (db.type === "sop" && db.box_share) { boxNote = gigBoxNote(db, part); privateWords = gigBoxPrivate(db, part); }
+    if (db.type === "sop" && db.box_share && !boxShared(db, "timing")) body = normalize({ ...body, deadlines: "" });
+    if (db.type === "sop" && db.box_share && !boxShared(db, "quality_check")) body = normalize({ ...body, checks: [] });
     // A part is described as a part: what "done" means for these steps, and only the time rules that reach them
     if (!part.whole) {
       const lastIdea = ideas.at(-1), word = db.type === "workflow" ? "stages" : "steps";
-      body = normalize({ ...body, deadlines: gigTimingFor(db, part.nos), ...(lastIdea && part.nos.at(-1)! < part.of ? { outcome: lastIdea.done, deliverables: lastIdea.done } : {}) });
+      // Fix (AI review 118): a "Timing" box the firm does not share stays out of a gig for some of the steps too
+      const timingOut = db.type === "sop" && !!db.box_share && !boxShared(db, "timing");
+      body = normalize({ ...body, deadlines: timingOut ? "" : gigTimingFor(db, part.nos), ...(lastIdea && part.nos.at(-1)! < part.of ? { outcome: lastIdea.done, deliverables: lastIdea.done } : {}) });
       partNote = "\n\nThis gig hands over only " + word + " " + part.nos.join(", ") + " of the document's " + part.of + " " + word + " (the ones listed above). Describe only this part of the work. The firm keeps the other " + word + ".";
     }
   }
   let pub = publicFromPlaybook(body), source = "playbook";
   const extra = str(ctx.body.notes, 1500);
   if (extra) { const w = (await sensitive(ctx, s, extra, "public")); if (w) return json(ctx, w); }
+  let aiDropped = false;
   if (ctx.body.use_ai !== false && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id })) {
-    const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) + partNote }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
-    if (ai.ok) { const j = readJson(ai.text); if (j && typeof j === "object") { pub = normalizePublic({ ...pub, ...(j as Record<string, unknown>) }); source = "ai"; } }
+    // Fix (AI review 122): a price of 0 in Settings is a real price (free), not a missing one
+    const gp = Number(await setting(ctx, "ai.credits.chat", "1")), gigPrice = Number.isInteger(gp) && gp >= 0 ? gp : 1;
+    const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) + partNote + boxNote }], gigPrice, true,
+      // Fix (AI review 122): a draft that repeats a box the firm does not share is not a usable answer, so no Dela AI
+      // action is used for it, and the attorney is told why the gig starts from the SOP's own words
+      privateWords.length ? (text: string) => { const leak = gigBoxLeak(text, privateWords); if (leak) aiDropped = true; return !leak; } : undefined);
+    if (ai.ok) {
+      const j = readJson(ai.text);
+      // Fix (AI review 118): an instruction is not a guard. When Dela AI's draft repeats a KPI's name or target, or the
+      // words of another box the firm does not share, the draft is dropped and the gig starts from the document alone.
+      if (j && typeof j === "object" && !gigBoxLeak(JSON.stringify(j), privateWords)) { pub = normalizePublic({ ...pub, ...(j as Record<string, unknown>) }); source = "ai"; }
+    }
   }
   // Step 96b-2: the gig's Tools box is filled from the firm's own tools that the work uses, in the firm's spelling, so
   // freelancers who know them are matched first
@@ -6037,6 +6405,7 @@ async function gigDraft(ctx: Ctx) {
     r.linked_agreement = linked;
   }
   return json(ctx, r?.ok ? { ...r, source, ...(suggest ? { milestone_ideas: ideas } : {}),
+    ...(aiDropped ? { ai_note: "Dela AI's wording was not used, because it repeated a box of the SOP that is not shared with the freelancer. The gig starts from the SOP's own words, and no Dela AI action was used." } : {}),
     ...(dropped.length ? { dropped_steps: dropped, notice: (dropped.length === 1 ? "Step " + dropped[0] + " stays" : "Steps " + dropped.join(", ") + " stay") + " with the attorney and " + (dropped.length === 1 ? "is" : "are") + " not part of this gig." } : {}) } : r);
 }
 
@@ -6157,7 +6526,10 @@ async function delegationView(ctx: Ctx, s: Session, id: string): Promise<Record<
   const hours = d.delegation.kind === "setup" ? Math.max(rec?.hours_each ?? 4, 2) : (rec?.hours_each ?? (t.minutes ? t.minutes * (rec?.share ?? 0.3) / 60 : 1));
   const budget = suggestBudget(hours, Number(await setting(ctx, "automate.rate_low_cents", "4000")) || 4000, Number(await setting(ctx, "automate.rate_high_cents", "7500")) || 7500,
     Number(await setting(ctx, "gig.min_budget_cents", "25000")) || 25000, Number(await setting(ctx, "fee.client_bps", "500")) || 500, Number(await setting(ctx, "fees.floor_cents_per_party", "1000")) || 1000);
-  return { ...d, recommendation: rec ?? null, kpis, budget, hours: Math.round(hours * 10) / 10,
+  // Step 134 release 2: "kpis" always carries defaults, so the page cannot tell them from saved ones. This says which were saved.
+  const savedK = (d.delegation.kpis && typeof d.delegation.kpis === "object" ? d.delegation.kpis : {}) as Record<string, any>;
+  const kpis_saved = { checklist: Array.isArray(savedK.checklist) && savedK.checklist.length > 0, done: String(savedK.done ?? "").trim() !== "" };
+  return { ...d, recommendation: rec ?? null, kpis, kpis_saved, budget, hours: Math.round(hours * 10) / 10,
     parent_steps: body.steps.map((st, i) => ({ n: i + 1, text: st.text, attorney_decides: st.attorney_decides, judgment: !st.not_judgment && looksLikeJudgment(st.text), chosen: steps.includes(i + 1) })) };
 }
 async function delegationStart(ctx: Ctx) {
@@ -6313,19 +6685,69 @@ const gigTriggerWords = (db: DocBody) => {
   const all = parts.join("; or ");
   return all ? all.charAt(0).toUpperCase() + all.slice(1) + "." : stripMarks(db.trigger);
 };
-function gigDocView(db: DocBody, part: GigPart, related: GigLink[] = []) {
+export function gigDocView(db: DocBody, part: GigPart, related: GigLink[] = []) {
+  // Step 134: an SOP saved from the new page says which boxes the freelancer is shown ("Share with the freelancer").
+  // A box that is not shared is left out here, so it never reaches the freelancer's screen; "Scope" and "KPIs" are
+  // new here and come only when shared and filled. A document without the ticks is handed over as before step 134.
+  const ticks = db.type === "sop" && !!db.box_share, show = (k: string) => !ticks || boxShared(db, k);
+  if (ticks && !show("quality_check")) part = { ...part, quality_check: [] };
+  if (ticks && !show("timing")) part = { ...part, timing: "" };
   // The time rules that reach the chosen steps and the document-wide ones, as sentences (never a calendar date)
-  const rules = part.ok ? handoffTimeRules(db, part.nos) : [];
+  const rules = part.ok && show("timing") ? handoffTimeRules(db, part.nos) : [];
   // A hand-over shows the plain words. A highlight the firm put on them is sent beside them (the same words, with the
   // highlight marks only), and only where taking the marks out gives exactly the words that are handed over.
   const hl = (marked: unknown, plain: string) => { const m = String(marked ?? ""); if (m.indexOf("{hl:") < 0) return undefined; const k = highlightsOnly(m); return k !== plain && stripMarks(k) === plain ? k : undefined; };
   const hlList = (marked: unknown, plain: string[]) => { const m = Array.isArray(marked) ? marked : []; const out = plain.map((t, i) => hl(m[i], t) ?? ""); return out.some(Boolean) && m.length === plain.length ? out : undefined; };
   const marks = { purpose: hl(db.purpose, part.purpose), done_when: hl(db.done_when, part.done_when), before_you_start: hlList(db.before_you_start, part.before_you_start), quality_check: hlList(db.quality_check, part.quality_check) };
   return { schema: 2, gig_view: true, ...(Object.values(marks).some(Boolean) ? { marks } : {}), type: db.type, title: db.title, purpose: part.purpose, before_you_start: part.before_you_start,
-    time_rules: rules, no_deadlines: db.no_deadlines, related, ...(rules.some((r) => r.from_trigger) ? { trigger: gigTriggerWords(db) } : {}),
+    time_rules: rules, no_deadlines: show("timing") && db.no_deadlines, related,
+    ...(ticks && show("scope") && db.scope ? { scope: stripMarks(db.scope) } : {}),
+    ...(ticks && show("kpis") && db.kpis.length ? { kpis: db.kpis.map((k) => ({ name: k.name, measures: k.measures, target: k.target, rhythm: k.rhythm })) } : {}), ...(rules.some((r) => r.from_trigger) ? { trigger: gigTriggerWords(db) } : {}),
     steps: part.steps.map((st, i) => ({ no: part.nos[i], text: st.text, ...(hl(db.steps[part.nos[i] - 1]?.text, st.text) ? { text_marks: hl(db.steps[part.nos[i] - 1]?.text, st.text) } : {}), role: st.role, system: st.system, menu_path: st.menu_path, minutes: st.minutes, attorney_decides: st.attorney_decides, stage: st.stage, handoff: st.handoff, target_time: st.target_time, images: st.images, ...(st.source_url ? { source_url: st.source_url } : {}), ...(st.source_label ? { source_label: st.source_label } : {}) })),
-    before_images: part.before_images, timing: part.ok ? gigTimingFor(db, part.nos) : part.timing, quality_check: part.quality_check, done_when: part.done_when,
+    before_images: part.before_images, timing: !show("timing") ? "" : part.ok ? gigTimingFor(db, part.nos) : part.timing, quality_check: part.quality_check, done_when: part.done_when,
     part: { nos: part.nos, of: part.of, whole: part.whole, before: part.whole ? "" : part.before, after: part.whole ? "" : part.after } };
+}
+// Step 134: what the gig draft tells Dela AI about an SOP's boxes. Shared boxes may be used in the gig's words; a box
+// the firm does not share is for Dela AI's reading only, to make the task and the milestones fit, and is never quoted.
+export function gigBoxNote(db: DocBody, part: GigPart): string {
+  const one = (t: string) => scrubClientData(scrubCredentials(stripMarks(t)).text).text.replace(/\s+/g, " ").trim();
+  const kpis = db.kpis.map((k) => one([k.name, k.measures && "(" + k.measures + ")", k.target && "target " + k.target].filter(Boolean).join(" "))).filter(Boolean);
+  const open: string[] = [], closed: string[] = [];
+  const put = (key: string, label: string, text: string) => { if (text) (boxShared(db, key) ? open : closed).push(label + ": " + text.slice(0, 1500)); };
+  put("scope", "Scope", one(db.scope));
+  put("kpis", "How the firm measures this work (KPIs)", kpis.join("; "));
+  if (!boxShared(db, "timing")) put("timing", "Timing", one(part.ok ? gigTimingFor(db, part.nos) : part.timing));
+  if (!boxShared(db, "quality_check")) put("quality_check", "Quality check", part.quality_check.map(one).filter(Boolean).join("; "));
+  // Step 134 release 2: the sample language and the scenarios of judgment guidance, by their ticks
+  put("scripts", "Scripts and templates", db.scripts.map(one).filter(Boolean).join("; "));
+  put("examples", "Examples", db.examples.map(one).filter(Boolean).join("; "));
+  // What nobody does without the attorney stays with the firm: the freelancer sees it, and no milestone hands it over
+  const never = db.hard_limits.map(one).filter(Boolean);
+  return (never.length ? "\n\nNever without the Attorney. The firm keeps these decisions. The hired freelancer sees this list in their copy of the SOP. Never write a task or a milestone that has the freelancer do or decide any of them; where the work reaches one, the milestone says in general words that the freelancer stops and asks the attorney. A gig can be read before anyone is hired, so never copy these lines into the gig, and never give their amounts, names or numbers:\n" + never.map((x) => "- " + x.slice(0, 400)).join("\n") : "")
+    + (open.length ? "\n\nMore from the firm's SOP, which the freelancer will also see. Use it to describe the task and to make the milestones clear:\n" + open.join("\n") : "")
+    + (closed.length ? "\n\nFor your reading only. The firm does not share these parts with the freelancer. Use them to make the task, the outcome and the milestones fit, in your own general words. Never quote them, and never give their numbers, names or targets:\n" + closed.join("\n") : "");
+}
+// Step 134 (AI review 118): the words of the boxes the firm does not share with the freelancer, for the check of Dela
+// AI's gig draft: each KPI's name and target, each quality check, the scope's sentences and the timing's lines.
+export function gigBoxPrivate(db: DocBody, part: GigPart): string[] {
+  if (db.type !== "sop" || !db.box_share) return [];
+  const one = (t: string) => stripMarks(String(t ?? "")).replace(/\s+/g, " ").trim();
+  const out: string[] = [];
+  const lines = (t: string, min: number) => one(t).split(/(?<=[.;!?])\s+|\n+/).map((x) => x.replace(/[.;!?]+$/, "").trim()).filter((x) => x.length >= min);
+  if (!boxShared(db, "kpis")) for (const k of db.kpis) { if (one(k.name).length >= 4) out.push(one(k.name)); if (one(k.target).length >= 2) out.push(one(k.target)); if (one(k.baseline).length >= 2 && /\d/.test(k.baseline)) out.push(one(k.baseline)); }
+  if (!boxShared(db, "quality_check")) for (const q of db.quality_check) out.push(...lines(q, 12));
+  if (!boxShared(db, "scope")) out.push(...lines(db.scope, 16));
+  if (!boxShared(db, "scripts")) for (const q of db.scripts) out.push(...lines(q, 16));
+  if (!boxShared(db, "examples")) for (const q of db.examples) out.push(...lines(q, 16));
+  for (const q of db.hard_limits) out.push(...lines(q, 16)); // a gig is read before anyone is hired: these lines never go into it word for word
+  if (!boxShared(db, "timing")) { out.push(...lines(part.ok ? gigTimingFor(db, part.nos) : part.timing, 12)); out.push(...lines(db.timing, 12)); }
+  return [...new Set(out.map((x) => x.toLowerCase()))];
+}
+// Whether a text holds one of those words. A short one (a number, a percentage) counts only when it stands alone.
+export function gigBoxLeak(text: string, words: string[]): boolean {
+  const t = stripMarks(String(text ?? "")).replace(/\s+/g, " ").toLowerCase();
+  const alnum = (c: string | undefined) => !!c && /[a-z0-9]/.test(c);
+  return words.some((w) => { for (let i = t.indexOf(w); i >= 0; i = t.indexOf(w, i + 1)) { if (!(alnum(w[0]) && alnum(t[i - 1])) && !(alnum(w.at(-1)) && alnum(t[i + w.length]))) return true; } return false; });
 }
 const inputKind = (l: string) => /\b(access|log ?in|login|account|permission|invite)\b/i.test(l) ? "access" : /\btemplate\b/i.test(l) ? "template" : /\b(file|form|copy|document|folder|pdf)\b/i.test(l) ? "file" : "information";
 // Step 60, the DELA workflow: where each document of the firm stands in the seven steps. Facts only; the screen
@@ -6615,7 +7037,7 @@ async function freelancerProfile(ctx: Ctx) {
   if (!r?.ok) return json(ctx, r);
   await withPhotos(ctx, [r]);
   const posts = await bdMemberPosts(ctx, Number(r.bd_member_id) || 0);
-  // Step 112b: the website's post numbers go only to the member on their own page (for Edit and Remove)
+  // Step 140b: the website's post numbers go only to the member on their own page (for Edit and Remove)
   const promo = await bdPromotions(ctx, Number(r.bd_member_id) || 0, posts, String(r.person_id) === s.person_id && s.side === "freelancer");
   const community = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
   const arts = community ? await bdArticles(ctx, Number(r.bd_member_id) || 0, posts) : null;
@@ -6624,7 +7046,7 @@ async function freelancerProfile(ctx: Ctx) {
     promo.list = promo.list.map((x) => ({ ...x, title: stripContact(x.title).text, text: stripContact(x.text).text }));
   }
   delete r.bd_member_id;
-  // Step 112: on their own page a freelancer gets the links to add and manage promotions (switch fl_promotions)
+  // Step 140: on their own page a freelancer gets the links to add and manage promotions (switch fl_promotions)
   const isOwn = String(r.person_id) === s.person_id;
   // The Promotions tab itself follows the viewer's switch too: off, the page is as before (promotions inside Services)
   const promoTab = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
@@ -6643,10 +7065,10 @@ async function articleLinks(ctx: Ctx, person: string) {
   return { articles_write: String(l.write || ""), articles_manage: String(l.manage || ""), articles_min_plan: l.can_write ? "" : String(l.min_plan || ""), articles_upgrade: l.can_write ? "" : String(l.upgrade || "") };
 }
 
-// Step 112: the member's own links to add and manage promotions on the website, only when their plan may add one
+// Step 140: the member's own links to add and manage promotions on the website, only when their plan may add one
 // (settings bd.promotions_plans, bd.promotions_no_bd_plans, bd.promotions_write_path, bd.promotions_manage_path).
 async function promotionLinks(ctx: Ctx, person: string) {
-  // Step 112b: promotions are written in DELA (the promotion form); the website's member pages are never linked
+  // Step 140b: promotions are written in DELA (the promotion form); the website's member pages are never linked
   const none = { promotions_can_write: false, promotions_write: "", promotions_manage: "", promotions_min_plan: "", promotions_upgrade: "" };
   if (!person) return none;
   const l = await rpc<Record<string, any> | null>(ctx, "dela_promotion_links", { p_person: person }).catch(() => null);
@@ -6654,7 +7076,7 @@ async function promotionLinks(ctx: Ctx, person: string) {
   return { ...none, promotions_can_write: l.can_write === true, promotions_min_plan: l.can_write ? "" : String(l.min_plan || ""), promotions_upgrade: l.can_write ? "" : String(l.upgrade || "") };
 }
 
-// ---------- Step 112b: promotions written in DELA ----------
+// ---------- Step 140b: promotions written in DELA ----------
 // Stacey 2026-12-11: "all on platform post types need to be built into /dela". A freelancer adds, changes and removes a
 // promotion on a DELA screen; DELA saves it to the website as a Promotion post (bd.promotions_data_id) through the
 // website's API. The website stays the one record: DELA keeps only request ids (one click makes one promotion).
@@ -7740,17 +8162,17 @@ async function transcriptCollect(ctx: Ctx, meeting: string): Promise<{ ok: boole
   // DELA's rules first, then DELA's AI on Lawfecta's own key; the members' DELA actions are not used
   const text = String(t.body), kinds = conductRules(text);
   let summary = "", steps: string[] = [], quote = "";
-  const key = lawfectaKey(ctx, "openai");
+  const key = await lawfectaReady(ctx);
   if (key && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: null }).catch(() => false)) {
-    const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+    const { provider: lfProvider, model } = await lawfectaMain(ctx);
     try {
-      const r = await chat(f(ctx), "openai", key, model, TRANSCRIPT_SYSTEM, [{ role: "user", content: "Meeting: " + String(t.title) + "\n\nTranscript:\n" + text.slice(0, 60000) }], true);
+      const r = await lawfectaAsk(ctx, TRANSCRIPT_SYSTEM, [{ role: "user", content: "Meeting: " + String(t.title) + "\n\nTranscript:\n" + text.slice(0, 60000) }], true);
       const a = readTranscriptAi(r.text);
       summary = a.summary; steps = a.steps; quote = a.quote;
       if (a.off) for (const x of a.kinds.length ? a.kinds : ["off_platform"]) if (kinds.indexOf(x) < 0) kinds.push(x);
-      await logUsage(ctx, { person_id: t.attorney_person, side: "attorney", task: "meeting_transcript", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+      await logUsage(ctx, { person_id: t.attorney_person, side: "attorney", task: "meeting_transcript", source: "lawfecta", provider: r.provider, model: r.model, fallback: r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
     } catch (e) {
-      await logUsage(ctx, { person_id: t.attorney_person, side: "attorney", task: "meeting_transcript", source: "lawfecta", provider: "openai", model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
+      await logUsage(ctx, { person_id: t.attorney_person, side: "attorney", task: "meeting_transcript", source: "lawfecta", provider: lfProvider, model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
       if (!kinds.length) return { ok: false, retry: true, error: "ai_down" };
     }
   }
@@ -8714,22 +9136,22 @@ async function runMilestoneCheck(ctx: Ctx, submission: string): Promise<Record<s
   const sub = await rpc<Record<string, any>>(ctx, "dela_submission_for_check", { p_submission: submission });
   if (!sub) return { status: "human_review" };
   if (!sub.check_on) { await rpc(ctx, "dela_submission_checked", { p_submission: submission, p_status: "with_attorney", p_score: null, p_findings: [], p_model: "" }); return { status: "with_attorney" }; }
-  const key = lawfectaKey(ctx, "openai");
-  const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+  const key = await lawfectaReady(ctx);
+  const { provider: lfProvider, model } = await lawfectaMain(ctx);
   const rubric = (sub.rubric ?? []) as Criterion[];
   // DELA scores only the freelancer's notes and checklist, never the files (Stacey 2026-11-05: files shared on a job
   // never go to the AI). Files with no notes go straight to the attorney.
   const notes = String(sub.statement ?? "").trim();
   if (!key || !rubric.length || notes.length < 10) { await rpc(ctx, "dela_submission_checked", { p_submission: submission, p_status: notes.length < 10 ? "with_attorney" : "human_review", p_score: null, p_findings: [], p_model: "" }); return { status: notes.length < 10 ? "with_attorney" : "human_review" }; }
   try {
-    const r = await chat(f(ctx), "openai", key, model, CHECK_SYSTEM, [{ role: "user", content: checkPrompt(sub) }], true);
-    await logUsage(ctx, { person_id: sub.person_id, side: "freelancer", task: "milestone_check", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+    const r = await lawfectaAsk(ctx, CHECK_SYSTEM, [{ role: "user", content: checkPrompt(sub) }], true);
+    await logUsage(ctx, { person_id: sub.person_id, side: "freelancer", task: "milestone_check", source: "lawfecta", provider: r.provider, model: r.model, fallback: r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
     const scored = scoreFindings(rubric, readJson(r.text), Number(sub.pass_score) || 90);
     const status = scored.passed ? "with_attorney" : "failed";
     await rpc(ctx, "dela_submission_checked", { p_submission: submission, p_status: status, p_score: scored.score, p_findings: scored.findings, p_model: r.model });
     return { status, score: scored.score, findings: scored.findings };
   } catch (e) {
-    await logUsage(ctx, { person_id: sub.person_id, side: "freelancer", task: "milestone_check", source: "lawfecta", provider: "openai", model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
+    await logUsage(ctx, { person_id: sub.person_id, side: "freelancer", task: "milestone_check", source: "lawfecta", provider: lfProvider, model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
     // DELA could not check it: a person does, and it is never counted as passing
     await rpc(ctx, "dela_submission_checked", { p_submission: submission, p_status: "human_review", p_score: null, p_findings: [], p_model: "" });
     return { status: "human_review" };
@@ -8921,16 +9343,16 @@ async function guideSay(ctx: Ctx) {
   if (!st?.ok || !st.on) return { ok: false, reason: "guide_off" };
   await guideFacts(ctx, s, st);
   if (Number(st.replies_left) <= 0) return { ok: false, reason: "guide_cap", cap: st.replies_cap };
-  const key = lawfectaKey(ctx, "openai");
+  const key = await lawfectaReady(ctx);
   if (!key) return { ok: false, reason: "ai_off" };
   // The answer is reserved before the AI runs: a used request id or a full day is refused here, never after the cost
   const got = await rpc<Record<string, any>>(ctx, "dela_guide_reserve", { p_person: s.person_id, p_side: s.side, p_step: String(st.step ?? ""), p_request: "say:" + req });
   if (!got?.ok) return got ?? { ok: false, reason: "guide_off" };
   const msg = guideMessage(st as unknown as GuideState);
-  const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+  const { provider: lfProvider, model } = await lawfectaMain(ctx);
   try {
-    const r = await chat(f(ctx), "openai", key, model, GUIDE_SYSTEM, [{ role: "user", content: guidePrompt(st as unknown as GuideState, msg, text) + "\n" + await memberContext(ctx, s) + await helpAiContext(ctx, s, text) }], true);
-    await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+    const r = await lawfectaAsk(ctx, GUIDE_SYSTEM, [{ role: "user", content: guidePrompt(st as unknown as GuideState, msg, text) + "\n" + await memberContext(ctx, s) + await helpAiContext(ctx, s, text) }], true);
+    await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: r.provider, model: r.model, fallback: r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
     const out = readGuideReply(readJson(r.text), msg.choices);
     if (!out) return { ok: false, reason: "ai_unclear" };
     return { ok: true, text: out.text, choice: out.choice, replies_left: Number(got.replies_left) };
@@ -8944,12 +9366,12 @@ async function disputeDraft(c: Ctx, actor: string) {
   const all = await rpc<Record<string, any>>(c, "dela_admin_disputes", { p_actor: actor });
   const d = ((all?.disputes ?? []) as Array<Record<string, any>>).find((x) => x.id === uuid(c.body.id));
   if (!d || !d.milestone) return { ok: false, reason: "not_found" };
-  const key = lawfectaKey(c, "openai");
+  const key = await lawfectaReady(c);
   if (!key) return { ok: false, reason: "ai_off" };
-  const model = await setting(c, "ai.model.openai", "gpt-5.4-mini");
+  const { provider: lfProvider, model } = await lawfectaMain(c);
   try {
-    const r = await chat(f(c), "openai", key, model, DISPUTE_DRAFT_SYSTEM, [{ role: "user", content: casePrompt(d as unknown as CaseFacts) }], true);
-    await logUsage(c, { person_id: actor, side: "attorney", task: "dispute_draft", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+    const r = await lawfectaAsk(c, DISPUTE_DRAFT_SYSTEM, [{ role: "user", content: casePrompt(d as unknown as CaseFacts) }], true);
+    await logUsage(c, { person_id: actor, side: "attorney", task: "dispute_draft", source: "lawfecta", provider: r.provider, model: r.model, fallback: r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
     const out = readDraft(readJson(r.text), Number(d.milestone.amount_cents));
     return out ? { ok: true, ...out, note_ai: DISPUTE_NOTE } : { ok: false, reason: "ai_unclear" };
   } catch (e) {
@@ -9168,16 +9590,16 @@ async function reviewSafety(ctx: Ctx, person: string, side: string, text: string
   const warn = (await sensitive(ctx, { person_id: person, side }, text, "public"));
   if (warn) return { stop: warn, held: false, kinds: [] };
   const kinds = conductRules(withoutLawfectaLinks(text, await setting(ctx, "meeting.room_domain", "meet.lawfecta.com")));
-  const key = lawfectaKey(ctx, "openai");
+  const key = await lawfectaReady(ctx);
   if (key && text.trim().length >= 10) {
-    const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+    const { provider: lfProvider, model } = await lawfectaMain(ctx);
     try {
-      const r = await chat(f(ctx), "openai", key, model, SAFETY_SYSTEM, [{ role: "user", content: text.slice(0, 4000) }], true);
+      const r = await lawfectaAsk(ctx, SAFETY_SYSTEM, [{ role: "user", content: text.slice(0, 4000) }], true);
       const a = readSafety(r.text);
       if (a.hold) for (const k of a.kinds) if (!kinds.includes(k)) kinds.push(k);
-      await logUsage(ctx, { person_id: person, side, task: "review_check", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+      await logUsage(ctx, { person_id: person, side, task: "review_check", source: "lawfecta", provider: r.provider, model: r.model, fallback: r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
     } catch (e) {
-      await logUsage(ctx, { person_id: person, side, task: "review_check", source: "lawfecta", provider: "openai", model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
+      await logUsage(ctx, { person_id: person, side, task: "review_check", source: "lawfecta", provider: lfProvider, model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
     }
   }
   return { held: kinds.length > 0, kinds };
@@ -9237,10 +9659,10 @@ async function pastReviewPublic(ctx: Ctx, action: "get" | "submit" | "optout") {
   const warn = (await sensitive(ctx, { person_id: null, side: "attorney" }, body, "public"));
   if (warn) return json(ctx, warn);
   const kinds = conductRules(body);
-  const key = lawfectaKey(ctx, "openai");
+  const key = await lawfectaReady(ctx);
   if (key) {
     try {
-      const r = await chat(f(ctx), "openai", key, await setting(ctx, "ai.model.openai", "gpt-5.4-mini"), SAFETY_SYSTEM, [{ role: "user", content: body.slice(0, 4000) }], true);
+      const r = await lawfectaAsk(ctx, SAFETY_SYSTEM, [{ role: "user", content: body.slice(0, 4000) }], true);
       const a = readSafety(r.text);
       if (a.hold) for (const k of a.kinds) if (!kinds.includes(k)) kinds.push(k);
     } catch { /* the rule checks still apply */ }
@@ -9872,14 +10294,12 @@ const PREFILL_WORDS: Record<string, string> = { prefill_off: "Preparing playbook
   already_prepared: "A playbook is already prepared for this attorney. Send replace: true to prepare a new one in its place.", already_delivered: "This attorney already has the prepared playbook in their Library. It is theirs now and cannot be replaced.", daily_cap: "The day's cap on prepared playbooks is reached. Try again tomorrow, or raise the cap in Settings, under \"Pipeline\".",
   no_prepared_playbook: "No playbook is prepared for this attorney yet. Use playbook_prefill first." };
 async function teamAi(ctx: Ctx, actor: string, system: string, user: string): Promise<string> {
-  const openai = ctx.deps.env("OPENAI_API_KEY"), claude = ctx.deps.env("ANTHROPIC_API_KEY");
-  const provider: Provider = openai ? "openai" : "anthropic", key = openai || claude;
-  if (!key) throw new ToolError("Lawfecta's own AI key is not set, so Dela AI cannot draft. Nothing was prepared.");
-  const model = await setting(ctx, "ai.model." + provider, provider === "openai" ? "gpt-5.4-mini" : "claude-opus-5-5");
+  if (!(await lawfectaReady(ctx))) throw new ToolError("Lawfecta's own AI key is not set, so Dela AI cannot draft. Nothing was prepared.");
+  const { provider, model } = await lawfectaMain(ctx);
   const log = { person_id: actor, side: "attorney", task: "chat", source: "lawfecta", provider, model };
   try {
-    const r = await chat(f(ctx), provider, key, model, system, [{ role: "user", content: user }], true);
-    await logUsage(ctx, { ...log, model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, credits: 0, ok: true });
+    const r = await lawfectaAsk(ctx, system, [{ role: "user", content: user }], true);
+    await logUsage(ctx, { ...log, provider: r.provider, fallback: r.fallback, model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, credits: 0, ok: true });
     return r.text;
   } catch (e) {
     await logUsage(ctx, { ...log, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
@@ -10960,6 +11380,7 @@ const ADMIN_GET: Record<string, AdminRoute> = {
     };
   },
   "/admin/ai-files": async (c, a) => ({ ...(await rpc<Record<string, unknown>>(c, "dela_admin_ai_files", { p_actor: a })), ready: aiReady(c.deps) }),
+  "/admin/ai-models": async (c, a) => ({ ...(await rpc<Record<string, unknown>>(c, "dela_admin_ai_models", { p_actor: a })), ready: aiReady(c.deps) }),
   "/admin/categories": (c, a) => rpc(c, "dela_admin_categories", { p_actor: a }),
   "/admin/transcripts": (c, a) => rpc(c, "dela_admin_transcript_flags", { p_actor: a }),
   // Step 26: every firm logo, for the Lawfecta Team; the file path stays on the server
@@ -11122,6 +11543,8 @@ const ADMIN_POST: Record<string, AdminRoute> = {
   "/admin/access/revoke": (c, a) => rpc(c, "dela_admin_access_revoke", { p_actor: a, p_id: need(int(c.body.id)) }),
   "/admin/pipeline/add": (c, a) => teamAdd(c, a, String(c.body.bd_member_ids ?? "").split(/[\s,;]+/).filter(Boolean)),
   "/admin/health/run": (c, a) => rpc(c, "dela_admin_health_run", { p_actor: a }),
+  "/admin/ai-models/refresh": async (c, a) => { await rpc(c, "dela_admin_ai_models", { p_actor: a }); return await aiModelsRefresh(c, "manual"); },
+  "/admin/ai-models/test": (c, a) => aiModelTest(c, a),
   "/admin/website-verified/read": (c, a) => rpc(c, "dela_website_verified_read_now", { p_actor: a }),
   "/admin/move/read": (c, a) => rpc(c, "dela_move_begin", { p_actor: a }),
   "/admin/move/start": (c, a) => rpc(c, "dela_move_start", { p_actor: a, p_confirm: int(c.body.confirm), p_ids: (Array.isArray(c.body.ids) ? c.body.ids : []).map((x) => int(x)).filter((x) => x !== null && x > 0).slice(0, 10) }),
@@ -11510,6 +11933,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "tool_review_one") return await toolReviewOne(ctx, String(j.payload?.run_id ?? ""), String(j.payload?.name ?? ""));
   if (j.kind === "tool_review_end") { await rpc(ctx, "dela_tool_review_finish", { p_run: String(j.payload?.run_id ?? "") }); return { ok: true }; }
   if (j.kind === "ai_key_reminders") { await rpc(ctx, "dela_ai_key_reminders", {}); return { ok: true }; }
+  if (j.kind === "ai_models_refresh") { await aiModelsRefresh(ctx, "timer"); return { ok: true }; }
   if (j.kind === "file_remove") { await storageOf(ctx).remove([String(j.payload?.path ?? "")]); return { ok: true }; }
   if (j.kind === "recording_transcribe") return await recTranscribe(ctx, j);
   if (j.kind === "recording_stage1") return await recStage1(ctx, j);
@@ -12323,12 +12747,13 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /documents/related/suggest": return await docSuggest(ctx);
       case "POST /documents/firm/role": return await docFirmRoleAdd(ctx);
       case "GET /documents/role-categories": return await docRoleCategories(ctx);
-      case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist; return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: STARTERS, kpi_examples: KPI_EXAMPLES }); }
+      case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist; const two = await sopTwo(ctx, s.person_id); if (two) { delete types.workflow; delete types.playbook; } return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: two ? STARTERS.map((x) => ({ ...x, type: livingType(x.type) })) : STARTERS, kpi_examples: KPI_EXAMPLES }); }
       case "POST /documents/draft": return await docDraft(ctx);
       case "POST /documents/check": return await docCheck(ctx);
       case "POST /documents/fix": return await docFix(ctx);
       case "GET /documents/swimlane/info": return await docSwimlaneInfo(ctx);
       case "POST /documents/swimlane": return await docSwimlane(ctx);
+      case "POST /documents/box-write": return await docBoxWrite(ctx);
       case "POST /documents/newcomer": return await docNewcomer(ctx);
       case "POST /documents/newcomer/fill": return await docNewcomerFill(ctx);
       case "POST /documents/review-auto": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_review_auto_set", { p_person: s.person_id, p_on: ctx.body.on === true })); }
@@ -12500,6 +12925,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /licenses/confirm": { const s = await attorney(ctx); return json(ctx, await rpc(ctx, "dela_license_email_confirm", { p_person: s.person_id, p_token_hash: await verifyHash(str(ctx.body.token, 200)) })); }
       case "POST /licenses/action": { const s = await attorney(ctx); const r = await rpc<Record<string, any>>(ctx, "dela_license_action", { p_person: s.person_id, p_license: uuid(ctx.body.id), p_action: str(ctx.body.action, 20) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
       case "POST /linkedin/submit": { const s = await memberSide(ctx); if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only"); const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_submit", { p_person: s.person_id, p_url: str(ctx.body.url, 300) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
+      case "POST /linkedin/connect/start": return await linkedinConnectStart(ctx);
+      case "POST /linkedin/connect/finish": return await linkedinConnectFinish(ctx);
       case "POST /worker": return await worker(ctx);
       case "POST /release/claim": return await releaseCi(ctx, "claim");
       case "POST /release/finish": return await releaseCi(ctx, "finish");

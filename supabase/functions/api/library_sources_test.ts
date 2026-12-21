@@ -10,6 +10,7 @@ import { sessionHash } from "./lib/crypto.ts";
 import { sealKey } from "./lib/ai/keycrypt.ts";
 import { AREA_SYSTEM_MARK, areaPrompt, readArea, taskOf } from "./lib/library/classify.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "S".repeat(40); // rules-ok: a made-up test key
 const sent: Array<{ system: string; user: string }> = [];
@@ -65,9 +66,9 @@ async function call(method: string, path: string, session: string, body?: unknow
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 async function member(n: number): Promise<{ token: string; id: string }> {
-  const bd = 8_700_000 + RUN * 10 + n;
+  const bd = BD + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Sources " + n, `ls${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
@@ -582,7 +583,7 @@ Deno.test("an agency that hires drafts from its agency's files on the freelancer
   await setSwitch("agency_hiring", "everyone");
   areaMode = "clear";
   try {
-    const bd = 8_700_000 + RUN * 10 + 8;
+    const bd = BD + 8;
     const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, 'Sources agency', 'ls8@test.invalid') returning id", [bd])).rows[0].id;
     await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [id]);
     await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
@@ -629,6 +630,44 @@ Deno.test("an agency that hires drafts from its agency's files on the freelancer
     // Leave no agency behind (other suites look for "the" agency): the test firm is closed and stops being an agency
     await pool.query("update organizations set kind = 'firm', status = 'closed' where kind = 'agency' and name = 'Sources Agency LLC'");
     assertEquals((await pool.query("select count(*)::int n from organizations where kind = 'agency' and name = 'Sources Agency LLC'")).rows[0].n, 0);
+  }
+});
+
+// Step 135 (AI review issue 121): with the document standard on, /playbooks/create goes through new code. With source
+// files and the lock on (the site's state after the release), the draft is saved in the current format and the answer
+// still carries the area, the files that were read and the files that were left out.
+Deno.test("step 135: with the document standard and the lock on, a draft from source files is in the current format, with its area and its files", async () => {
+  const keep: Record<string, string> = {};
+  for (const k of ["document_standard", "current_format_lock", "library_sources"]) keep[k] = (await pool.query("select state from feature_switches where key = $1", [k])).rows[0].state;
+  for (const k of Object.keys(keep)) await setSwitch(k, "everyone");
+  areaMode = "clear";
+  try {
+    const fmt = async (id: string) => (await pool.query("select p.source, p.area_key, p.area_method, v.body->>'schema' s, v.body->>'type' t from playbooks p join playbook_versions v on v.playbook_id = p.id and v.version = p.current_version where p.id = $1", [id])).rows[0];
+    // The member chose the area and two files; one of them is held back
+    const ask1 = { org_id: org, request_id: "s135-src", description: "Open a visa matter", area_key: "matter_management", source_ids: [fGuide, fHeld] };
+    const r = (await call("POST", "/playbooks/create", own.token, ask1)).body;
+    assertEquals([r.ok, r.area?.key, r.area?.method, r.sources_used], [true, "matter_management", "manual", [fGuide]], JSON.stringify(r));
+    assertEquals((r.sources_skipped as Array<Record<string, string>>).map((x) => [x.id, x.reason]), [[fHeld, "source_held"]]);
+    assertEquals(await fmt(r.id), { source: "file", area_key: "matter_management", area_method: "manual", s: "2", t: "sop" });
+    assertEquals((await pool.query("select count(*)::int n from playbook_sources where playbook_id = $1", [r.id])).rows[0].n, 1);
+    // A double click: one document, the same files in the answer
+    const again = (await call("POST", "/playbooks/create", own.token, ask1)).body;
+    assertEquals([again.duplicate, again.id, again.sources_used], [true, r.id, [fGuide]]);
+    assertEquals((await pool.query("select count(*)::int n from playbook_sources where playbook_id = $1", [r.id])).rows[0].n, 1);
+    // No area chosen: Dela AI suggests one, and it is given the task and the steps of the current-format draft
+    const n = areaCalls();
+    const a = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "s135-ai", description: "Open a visa matter" })).body;
+    assertEquals([a.ok, a.area?.key, a.area?.method], [true, "matter_management", "ai"], JSON.stringify(a));
+    assertEquals(areaCalls(), n + 1);
+    const ask = sent.filter((x) => x.system.startsWith(AREA_SYSTEM_MARK)).at(-1)!;
+    assert(ask.user.includes("Title: Open a visa matter") && ask.user.includes("1. Create the matter in the system"), "the task and its steps go to Dela AI: " + ask.user);
+    assertEquals((await fmt(a.id)).s, "2");
+    // A blank document with an area
+    const b = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "s135-blank", title: "Blank s135", area_key: "client_intake" })).body;
+    assertEquals([b.ok, b.area?.key, b.area?.method], [true, "client_intake", "manual"], JSON.stringify(b));
+    assertEquals(await fmt(b.id), { source: "manual", area_key: "client_intake", area_method: "manual", s: "2", t: "sop" });
+  } finally {
+    for (const k of Object.keys(keep)) await setSwitch(k, keep[k]);
   }
 });
 

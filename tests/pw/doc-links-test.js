@@ -79,7 +79,8 @@ const BODY = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: 
 (async () => {
   const browser = await chromium.launch();
   let s, p;
-  const keys = "('document_standard', 'playbook_library', 'document_editor_v2', 'editor_workspace')";
+  // Step 135: the lock (current_format_lock) is on too, as on the site, so every save in this test passes it
+  const keys = "('document_standard', 'playbook_library', 'document_editor_v2', 'editor_workspace', 'current_format_lock')";
   // The saved-documents limit of Attorney Free, set the way the admin area sets it
   let planLimit;
   const setLimit = async (n) => {
@@ -319,6 +320,16 @@ const BODY = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: 
     const born = await sql(`select id, status, title from playbooks where title = '${fresh}' and org_id = '${me.org}'`);
     gb = await group(p, "before");
     ok(born.length === 1 && born[0].status === "draft" && gb.rows.some((x) => x.doc === born[0].id && x.remove && x.text.includes(fresh)), "one click makes an empty draft with that title and links it under \"Comes before\": " + JSON.stringify(born));
+    // Fix step 135 (Stacey 2026-12-17): that draft is in the current format and opens in the new screen. It was saved
+    // in the older format and opened on the older page, with no outline and no chat.
+    const bornV = await sql(`select p.doc_type, v.body->>'schema' s, v.body->>'type' t from playbooks p join playbook_versions v on v.playbook_id = p.id and v.version = p.current_version where p.id = '${born[0].id}'`);
+    ok(bornV.length === 1 && bornV[0].s === "2" && bornV[0].t === "sop" && bornV[0].doc_type === "sop", "the draft made from the search is saved in the current format: " + JSON.stringify(bornV));
+    const s2 = await open(browser, ATT, url(born[0]));
+    await waitFor(s2.page, fresh, 20000);
+    await dela(s2.page).locator("#ew-outline").waitFor({ timeout: 20000 });
+    const bornText = await text(s2.page);
+    ok(!bornText.includes("older format") && !bornText.includes("Move to the current format") && await dela(s2.page).locator("#dp-related").count() === 1, "and it opens in the new screen with the outline, not on the older page");
+    await s2.ctx.close();
     sv = await save(A, 6);
     ok(sv.body.related_links.some((l) => l.kind === "before" && l.doc === born[0].id && l.label === fresh), "and the link is saved with the new document");
 

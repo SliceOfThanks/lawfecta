@@ -3,6 +3,7 @@ slug: journey-firm-business
 title: Your first month: a firm on Business
 audience: attorney
 wave: 4
+revised: 78
 kind: journey
 plans: business
 screen: ""
@@ -23,7 +24,7 @@ You know exactly what to do next, and nothing important is missed.
 ## How to use it
 1. **Day 1:** Verify the owner's license, fill in firm details and add your team to the Library with the right roles.
 2. **Week 1:** Agree who approves documents. Record or import your firm's main processes and assign in-house work with Team work.
-3. **Month 1:** Post gigs for the work you hand out, build a firm bench, and review KPIs on your Workflows.
+3. **Month 1:** Post gigs for the work you hand out, build a firm bench, and review the KPIs on your SOPs.
 
 ## The goal
 By the end of month 1, Dela AI is part of how you work every week.

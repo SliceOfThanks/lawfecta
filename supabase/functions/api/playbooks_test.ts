@@ -12,6 +12,7 @@ import { completeness, dayIn, normalize, removesReview, toCsv } from "./lib/play
 import { readJson } from "./lib/playbooks/ai.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "P".repeat(40); // rules-ok: a made-up test key
 const FULL = {
@@ -76,7 +77,9 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
       return Response.json({ model: body.model, choices: [{ message: { content: text } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
     }
     let out: unknown = {};
-    if (system.includes("write down one repeatable process")) out = { playbook: { title: "New client intake", outcome: "An opened file", steps: [{ text: "Run the conflict check" }] }, questions: ["Who signs the engagement letter?", "Which state?"] };
+    // Step 135: "fill in my answers" on a current-format document. The stand-in hands the document back with its purpose filled in.
+    if (user.includes("s135fill") && user.includes("\n\nAdd the attorney's answers to the right sections:")) out = { document: { ...JSON.parse(user.slice(user.indexOf("{"), user.indexOf("\n\nAdd the attorney's answers to the right sections:"))), purpose: "Filled in for step 135." } };
+    else if (system.includes("write down one repeatable process")) out = { playbook: { title: "New client intake", outcome: "An opened file", steps: [{ text: "Run the conflict check" }] }, questions: ["Who signs the engagement letter?", "Which state?"] };
     else if (system.includes("improving a playbook draft")) out = { playbook: FULL, questions: [] };
     else if (system.includes("answering questions about one of the firm's playbooks")) {
       out = user.includes("remove the attorney review") ? { reply: "I removed the review point.", change: { ...FULL, review_points: [] }, note: "Remove review" }
@@ -129,9 +132,9 @@ async function call(method: string, path: string, session: string, body?: unknow
   return { status: res.status, body: await res.json() };
 }
 
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 async function member(n: number, plan: string): Promise<{ token: string; bd: number; id: string }> {
-  const bd = 6_000_000 + RUN * 10 + n;
+  const bd = BD + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Person " + n])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, plan.startsWith("att") ? "attorney" : "freelancer", plan]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
@@ -965,7 +968,7 @@ Deno.test("check of 2026-12-12: the member's words that ask for the playbook now
 });
 
 Deno.test("step 122b: a playbook chat gets the guidance of its own kind of work only, the state rule that fits, and keeps a focus the member chose", async () => {
-  const R = Date.now() % 1000000, N = 810000 + R, MK = "p" + N, HR = "p" + (N + 1000000), MKN = "Brandwork q" + R, HRN = "Peoplework q" + R;
+  const R = Date.now() % 1000000, N = await numberBlock(), MK = "p" + N, HR = "p" + (N + 1), MKN = "Brandwork q" + R, HRN = "Peoplework q" + R;
   const sw = (await pool.query("select key, state from feature_switches where key in ('ask_dela_workspace', 'dela_conversation', 'dela_training')")).rows;
   try {
     await pool.query("update feature_switches set state = 'everyone' where key in ('ask_dela_workspace', 'dela_conversation')");
@@ -1020,7 +1023,7 @@ Deno.test("step 122b: a playbook chat gets the guidance of its own kind of work 
 });
 
 Deno.test("step 122 fix (check of 2026-12-13): one line per rule, a confirmation lands on the rule itself, the focus and the title stay", async () => {
-  const R = Date.now() % 1000000, N = 820000 + R, MK = "p" + N, HR = "p" + (N + 1000000), MKN = "Brandwork f" + R, HRN = "Peoplework f" + R;
+  const R = Date.now() % 1000000, N = await numberBlock(), MK = "p" + N, HR = "p" + (N + 1), MKN = "Brandwork f" + R, HRN = "Peoplework f" + R;
   const sw = (await pool.query("select key, state from feature_switches where key in ('ask_dela_workspace', 'dela_conversation', 'dela_training')")).rows;
   try {
     await pool.query("update feature_switches set state = 'everyone' where key in ('ask_dela_workspace', 'dela_conversation', 'dela_training')");
@@ -1106,6 +1109,169 @@ Deno.test("step 122d: a tool taken off the tools card stays off the playbook unt
     assert(!String(sent.at(-1).messages[0].content).includes("The member removed these tools"));
   } finally {
     for (const r of sw) await pool.query("update feature_switches set state = $1 where key = $2", [r.state, r.key]);
+  }
+});
+
+Deno.test("Fix step 135 (Stacey 2026-12-17): with the document standard on, /playbooks/create writes the current format, and with the lock on an older-format save is refused", async () => {
+  const KEYS = ["document_standard", "current_format_lock"];
+  const was: Record<string, string> = {};
+  for (const k of KEYS) was[k] = (await pool.query("select state from feature_switches where key = $1", [k])).rows[0].state;
+  const set = (k: string, state: string) => pool.query("update feature_switches set state = $1 where key = $2", [state, k]);
+  const R = crypto.randomUUID().slice(0, 8);
+  const runsOf = async (id: string) => (await pool.query("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [id])).rows[0].u;
+  const runs = () => runsOf(owner.id);
+  const row = async (id: string) => (await pool.query("select p.doc_type, p.source, p.current_version, v.body, v.note from playbooks p join playbook_versions v on v.playbook_id = p.id and v.version = p.current_version where p.id = $1", [id])).rows[0];
+  const OLDER = { title: "An older one", steps: [{ text: "Call the client" }] };
+  const role = (await pool.query("select role from library_roles where org_id = $1 and person_id = $2", [org, editor.id])).rows[0]?.role;
+  const hiring = (await pool.query("select state from feature_switches where key = 'agency_hiring'")).rows[0].state;
+  // A server whose database call fails ("throw") or answers nothing (null) for one function
+  const broken = (fn: string, how: "throw" | null): Deps => ({ ...deps, rpc: (name, args) => name === fn && (fn !== "dela_switch_on" || args.p_key === "document_standard")
+    ? (how === "throw" ? Promise.reject(new Error("the database did not answer")) : Promise.resolve(null)) : rpc(name, args) });
+  const callOn = async (d: Deps, path: string, session: string, body: unknown) => {
+    const res = await handle(new Request("http://localhost/functions/v1/api" + path, { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": session, "content-type": "application/json" }, body: JSON.stringify(body) }), d);
+    return { status: res.status, body: await res.json() };
+  };
+  try {
+    // Documents from before the document standard: made with both switches off, so they are in the older format
+    await set("document_standard", "off");
+    await set("current_format_lock", "off");
+    const old = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135pre-" + R, title: "An older one" });
+    const old2 = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135pre2-" + R, title: "An older two" });
+    assertEquals([old.body.ok, old2.body.ok, (await row(old.body.id)).body.schema], [true, true, undefined], JSON.stringify(old.body));
+    // What a draft by Dela AI costs on the older path. The new path must cost the same (read here, not written as a number).
+    const c0 = await runs();
+    const oldAi = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135preai-" + R, description: "How we open a new family law matter" });
+    const cost = await runs() - c0;
+    assert(oldAi.body.ok === true && cost > 0, "the older path drafts and uses actions: " + JSON.stringify(oldAi.body));
+
+    // ---------- Part 1: the route writes the current format. The lock is still off, as between the api release and the switch.
+    await set("document_standard", "everyone");
+    // The link picker's 'Create "..." as a new draft' sends a title and nothing else. It made an older-format document.
+    const free = await runs();
+    const blank = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135-blank-" + R, title: "Send the fee agreement" });
+    assertEquals(await runs() - free, 0, "an empty draft uses no Dela AI action");
+    assertEquals(Object.keys(blank.body).sort(), ["duplicate", "from_chat", "id", "ok", "questions"], "the answer has the shape it had");
+    assertEquals([blank.body.ok, blank.body.duplicate], [true, false], JSON.stringify(blank.body));
+    let saved = await row(blank.body.id);
+    assertEquals([saved.body.schema, saved.body.type, saved.body.title, saved.doc_type], [2, "sop", "Send the fee agreement", "sop"], "the empty draft is an SOP in the current format");
+    const got = await call("GET", "/playbooks/get?id=" + blank.body.id, owner.token);
+    assertEquals([got.body.ok, got.body.body.schema, got.body.can_convert === true], [true, 2, false], "the page gets a current-format document, with nothing to move");
+    // Sensitive data typed as the title is never saved: the current format's own check takes the number out
+    const ssn = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135-ssn-" + R, title: "Intake for 123-45-6789" });
+    assertEquals(ssn.body.ok, true, JSON.stringify(ssn.body));
+    const kept = await pool.query("select p.title, v.body::text b from playbooks p join playbook_versions v on v.playbook_id = p.id where p.id = $1", [ssn.body.id]);
+    assert(kept.rows.length === 1 && !kept.rows[0].title.includes("123-45-6789") && !kept.rows[0].b.includes("123-45-6789"), "the number is in neither the title nor the saved version: " + kept.rows[0].title);
+    // Two clicks make one document
+    const again = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135-blank-" + R, title: "Send the fee agreement" });
+    assertEquals([again.body.ok, again.body.duplicate, again.body.id], [true, true, blank.body.id]);
+    // With a description Dela AI drafts, the draft is saved in the current format with the steps it wrote, it is tied
+    // to the chat it came from, and it costs what the older path cost
+    const before = await runs();
+    const ai = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135-ai-" + R, description: "Me: How we open a new family law matter\n\nDela AI: Here is a start.", from_chat: wsChat });
+    assertEquals([ai.body.ok, ai.body.from_chat], [true, true], JSON.stringify(ai.body));
+    saved = await row(ai.body.id);
+    assertEquals([saved.body.schema, saved.body.type, saved.doc_type, saved.source, saved.note], [2, "sop", "sop", "ai", "First draft by Dela AI"]);
+    assert(saved.body.steps.some((x: { text: string }) => x.text === "Run the conflict check"), "the steps Dela AI wrote are kept");
+    assertEquals(await runs() - before, cost, "the draft costs what it cost on the older path");
+    assertEquals((await call("GET", "/playbooks/from-chat?id=" + ai.body.id, owner.token)).body.chat?.chat_id, wsChat, "the draft names its chat");
+    // A file alone: Dela AI drafts from the file, and that draft is in the current format too
+    const f = (await pool.query(`insert into files (org_id, group_id, version, is_current, name, ext, size_bytes, storage_path, status, check_state, text_chars, uploaded_by, side, request_id, no_client_info_ticked_at)
+      values ($1, gen_random_uuid(), 1, true, 'closing-process.docx', 'docx', 100, 'test/' || gen_random_uuid(), 'ready', 'clear', 40, $2, 'attorney', $3, now()) returning id`, [org, owner.id, "s135-f-" + R])).rows[0].id;
+    await pool.query("insert into file_texts (file_id, body) values ($1, 'Step 1: check the trust balance. Step 2: send the closing letter.')", [f]);
+    const file = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "s135-file-" + R, description: "", file_ids: [f] });
+    assertEquals(file.body.ok, true, JSON.stringify(file.body));
+    saved = await row(file.body.id);
+    assertEquals([saved.body.schema, saved.doc_type, saved.source], [2, "sop", "file"], "a draft from a file is in the current format");
+    assert(String(sent.at(-1).messages.at(-1).content).includes("check the trust balance"), "Dela AI got the file");
+    // Who may create has not changed: another firm, and a reader of this Library, make nothing and use no action
+    await pool.query("update library_roles set role = 'viewer' where org_id = $1 and person_id = $2", [org, editor.id]);
+    for (const [who, name] of [[outsider, "another firm"], [editor, "a reader"]] as const) {
+      const u = await runsOf(who.id);
+      const t = await call("POST", "/playbooks/create", who.token, { org_id: org, request_id: "s135-no-" + R, title: "Not mine to make" });
+      const d = await call("POST", "/playbooks/create", who.token, { org_id: org, request_id: "s135-no-ai-" + R, description: "How we open a new family law matter" });
+      assert(t.body.ok === false && ["not_allowed", "not_found"].includes(t.body.reason), name + " cannot create a draft: " + JSON.stringify(t.body));
+      assert(d.body.ok === false && ["not_allowed", "not_found"].includes(d.body.reason), name + " cannot have Dela AI draft: " + JSON.stringify(d.body));
+      assertEquals(await runsOf(who.id) - u, 0, name + " used no Dela AI action");
+    }
+    assertEquals((await pool.query("select count(*)::int n from playbooks where org_id = $1 and request_id like $2", [org, "s135-no-%"])).rows[0].n, 0, "nothing was saved for them");
+    // An agency's Library, from the freelancer side: the same route, the same current format
+    await set("agency_hiring", "everyone");
+    const abd = BD + 9;
+    const aid = (await pool.query("insert into people (bd_member_id, display_name) values ($1, 'Person 9, agency owner') returning id", [abd])).rows[0].id;
+    await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [aid]);
+    await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [abd]);
+    const agency = (await pool.query("insert into organizations (kind, name, owner_person_id) values ('agency', $2, $1) returning id", [aid, "S135 Agency " + R])).rows[0].id;
+    const atoken = "ds_test_" + crypto.randomUUID();
+    await pool.query("insert into sessions (token_hash, person_id, side, auth_version, expires_at) values ($1, $2, 'freelancer', 1, now() + interval '1 hour')", [await sessionHash(atoken), aid]);
+    const ag = await call("POST", "/playbooks/create", atoken, { org_id: agency, request_id: "s135-agency-" + R, title: "Onboard a new subcontractor" });
+    assertEquals(ag.body.ok, true, "an agency owner makes a draft in the agency's Library: " + JSON.stringify(ag.body));
+    saved = await row(ag.body.id);
+    assertEquals([saved.body.schema, saved.doc_type], [2, "sop"], "the agency's draft is in the current format");
+    // A switch read that fails, or that answers nothing, stops the request before Dela AI runs: no action, no document
+    for (const how of ["throw", null] as const) {
+      const u = await runs();
+      const bad = await callOn(broken("dela_switch_on", how), "/playbooks/create", owner.token, { org_id: org, request_id: "s135-bad-" + how + "-" + R, description: "How we open a new family law matter" });
+      assertEquals([bad.status, bad.body.error, bad.body.ok], [500, "server_error", undefined], "a switch read that " + (how ? "fails" : "answers nothing") + " stops the create: " + JSON.stringify(bad.body));
+      assertEquals(await runs() - u, 0, "and no Dela AI action was used");
+    }
+    assertEquals((await pool.query("select count(*)::int n from playbooks where org_id = $1 and request_id like $2", [org, "s135-bad-%"])).rows[0].n, 0, "and nothing was saved");
+    // The lock off: the older editor still saves an older-format version (the state to go back to an older version with)
+    const offSave = await call("POST", "/playbooks/save", owner.token, { id: old.body.id, base_version: 1, body: { ...OLDER, outcome: "The client is called" } });
+    assertEquals([offSave.body.ok, offSave.body.version], [true, 2], "lock off: " + JSON.stringify(offSave.body));
+
+    // ---------- Part 3: the lock on, as on the site after the release
+    await set("current_format_lock", "everyone");
+    // An older-format body is refused where it is saved, and nothing changes (migration 0680)
+    const older = await call("POST", "/playbooks/save", owner.token, { id: blank.body.id, base_version: 1, body: OLDER });
+    assertEquals(older.body, { ok: false, reason: "older_format" });
+    assertEquals((await row(blank.body.id)).current_version, 1, "the refused save left no version");
+    const made = await pool.query("select count(*)::int n from playbook_versions v join playbooks p on p.id = v.playbook_id where p.request_id like $1 and coalesce(v.body->>'schema', '') <> '2'", ["s135-%-" + R]);
+    assertEquals(made.rows[0].n, 0, "no older-format version was saved by the new path");
+    // A current-format save still goes through
+    const ok = await call("POST", "/playbooks/save", owner.token, { id: blank.body.id, base_version: 1, body: { ...(await row(blank.body.id)).body, purpose: "So every client gets the agreement on day one." } });
+    assertEquals([ok.body.ok, ok.body.version, (await row(blank.body.id)).body.schema], [true, 2, 2], JSON.stringify(ok.body));
+    // The older document takes no new older-format version, and "fill in my answers" stops before Dela AI runs,
+    // so no action is used for a save that would be refused
+    const used = await runs();
+    const fill = await call("POST", "/playbooks/fill", owner.token, { id: old.body.id, answers: "The paralegal runs the conflict check." });
+    assertEquals(fill.body, { ok: false, reason: "older_format" });
+    assertEquals(await runs() - used, 0, "no Dela AI action was used");
+    const oldSave = await call("POST", "/playbooks/save", owner.token, { id: old.body.id, base_version: 2, body: OLDER });
+    assertEquals(oldSave.body, { ok: false, reason: "older_format" });
+    // When the database cannot say whether the save would be refused, "fill in my answers" stops before Dela AI runs
+    for (const how of ["throw", null] as const) {
+      const bad = await callOn(broken("dela_doc_older_refused", how), "/playbooks/fill", owner.token, { id: old.body.id, answers: "The paralegal runs the conflict check." });
+      assertEquals([bad.status, bad.body.error], [500, "server_error"], "a lock read that " + (how ? "fails" : "answers nothing") + " stops the fill: " + JSON.stringify(bad.body));
+    }
+    assertEquals(await runs() - used, 0, "still no Dela AI action was used");
+    // "Fill in my answers" on a current-format document is not touched by the lock: Dela AI runs and the new version is in the current format
+    const fillDoc = await call("POST", "/playbooks/fill", owner.token, { id: blank.body.id, answers: "s135fill: the paralegal sends the fee agreement on day one." });
+    assertEquals(fillDoc.body.ok, true, JSON.stringify(fillDoc.body));
+    saved = await row(blank.body.id);
+    assertEquals([saved.body.schema, saved.current_version, saved.body.purpose], [2, 3, "Filled in for step 135."], "the filled version is saved in the current format");
+    // The agency's Library is behind the lock too
+    const agOlder = await call("POST", "/playbooks/save", atoken, { id: ag.body.id, base_version: 1, body: OLDER });
+    assertEquals(agOlder.body, { ok: false, reason: "older_format" });
+    // Restoring an older version of a document that is still in the older format is refused, and it stays as it was
+    const stay = await call("POST", "/playbooks/restore", owner.token, { id: old.body.id, version: 1 });
+    assertEquals(stay.body, { ok: false, reason: "older_format" });
+    assertEquals((await row(old.body.id)).current_version, 2, "the older document stays as it was");
+    // "Move to the current format" still works with the lock on, and restoring the older version of that document
+    // then succeeds: the api moves the older words to the current format as it restores them (step 80c)
+    const moved = await call("POST", "/documents/convert-now", owner.token, { id: old2.body.id });
+    assertEquals(moved.body.ok, true, JSON.stringify(moved.body));
+    saved = await row(old2.body.id);
+    assertEquals([saved.body.schema, saved.current_version], [2, 2], "the older document is moved as a new version");
+    const back = await call("POST", "/playbooks/restore", owner.token, { id: old2.body.id, version: 1 });
+    assertEquals([back.body.ok, back.body.version], [true, 3], JSON.stringify(back.body));
+    saved = await row(old2.body.id);
+    assertEquals([saved.body.schema, saved.body.title, saved.current_version], [2, "An older two", 3], "the restored words are saved in the current format");
+    assert(String(saved.note).includes("moved to the current format"), "the version says what happened: " + saved.note);
+    assertEquals((await pool.query("select count(*)::int n from playbook_versions where playbook_id = $1 and version > 1 and coalesce(body->>'schema', '') <> '2'", [old2.body.id])).rows[0].n, 0, "no older-format version was added");
+  } finally {
+    for (const k of KEYS) await set(k, was[k]);
+    await set("agency_hiring", hiring);
+    if (role) await pool.query("update library_roles set role = $1 where org_id = $2 and person_id = $3", [role, org, editor.id]);
   }
 });
 

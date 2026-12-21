@@ -8,8 +8,10 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { hasPhrase, orderEntries, pickCategories, pickRules, RULE_USE, statesIn, statesInList, trainingContext, trainingText, type StateRule } from "./lib/ai/training.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const deps: Deps = { rpc, env: (k) => ({ DELA_ORIGINS: "https://lawfecta.com" } as Record<string, string>)[k] ?? "" };
 async function call(method: string, path: string, session: string, body?: unknown) {
   const res = await handle(new Request("http://localhost/functions/v1/api" + path, { method, headers: { origin: "https://lawfecta.com", "x-dela-session": session, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }), deps);
@@ -17,7 +19,7 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function member(n: number, plan: string) {
-  const bd = 8_700_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Train " + n, `tr${RUN}n${n}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -31,7 +33,7 @@ let att: M, staff: M, fin: M, growth: M;
 let before = "off";
 // This run's own categories: MK (marketing), HR, and one sub category under each
 const MKN = "Brandwork m" + RUN;
-const N = 700000 + RUN, MK = "p" + N, HR = "p" + (N + 1000000), MKS = "s" + N, HRS = "s" + (N + 1000000);
+const N = await numberBlock(), MK = "p" + N, HR = "p" + (N + 1), MKS = "s" + N, HRS = "s" + (N + 1);
 
 // ---------- the pure functions ----------
 const TOPS = [{ key: "p1", name: "Marketing & Business Development" }, { key: "p2", name: "Human Resources" }, { key: "p3", name: "Legal Support" }, { key: "p4", name: "Finance & Accounting" }];

@@ -31,7 +31,7 @@ const lines = (v: unknown) => (Array.isArray(v) ? v.map((x) => plain(x)).filter(
 
 // The review packet. Every field is named here; anything not named is not sent. No owner, no author, no firm
 // profile, no member, no chat, no comments, no earlier versions, no pictures, no link addresses.
-export function buildPacket(body0: DocBody, audience: string): Packet {
+export function buildPacket(body0: DocBody, audience: string, opts: { oneDoc?: boolean } = {}): Packet {
   // Step 119h: the reviewer reads roles only, never a person of the firm
   const body = rolesOnly(body0);
   const b = body as unknown as Record<string, unknown>;
@@ -63,6 +63,10 @@ export function buildPacket(body0: DocBody, audience: string): Packet {
     add("before_you_start", "Before you start", lines(body.before_you_start));
     add("steps", "Steps", stepsText(false));
     add("decisions", "Decision points and escalation", decisions());
+    // Step 134 release 2: judgment guidance is an SOP; its parts are sent only when they hold something
+    if (lines(body.hard_limits)) add("hard_limits", "Never without the Attorney", lines(body.hard_limits));
+    if (lines(body.scripts)) add("scripts", "Scripts and templates", lines(body.scripts));
+    if (lines(body.examples)) add("examples", "Examples", lines(body.examples));
     add("timing", "Timing", plain(body.timing));
     add("quality_check", "Quality check", join(lines(body.quality_check), pair("Reviewed by (role)", body.quality_reviewer_role)));
     add("done_when", "Done when", join(plain(body.done_when), pair("Saved in", body.saved_in)));
@@ -87,6 +91,9 @@ export function buildPacket(body0: DocBody, audience: string): Packet {
     add("related_links", "Related links", links());
   }
   const aud = (AUDIENCES as readonly string[]).includes(audience) ? audience : "";
+  // Step 134: with the new SOP page, "Scope", "Timing", "Quality check" and "Related links" are optional boxes. An
+  // empty one is not sent, so the reviewer never counts it as a missing part.
+  if (opts.oneDoc && t === "sop") { const boxes = ["scope", "timing", "quality_check", "related_links"]; for (let i = sec.length - 1; i >= 0; i--) if (boxes.includes(sec[i].id) && !sec[i].text) sec.splice(i, 1); }
   return { title: plain(body.title).slice(0, 300), type: String(t), audience: aud, sections: sec, chars: sec.reduce((n, s) => n + s.text.length, 0), excluded };
 }
 

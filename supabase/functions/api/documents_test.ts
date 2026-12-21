@@ -8,6 +8,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "D".repeat(40); // rules-ok: a made-up test key
 const WORKER = "test-worker-secret-documents-0123456789";
@@ -102,10 +103,10 @@ async function worker(times = 4) {
   }
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string): Promise<M> {
-  const bd = 7_800_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, k === 1 ? "Maria Lopez" : "Doc " + k, `doc${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -405,6 +406,16 @@ Deno.test("steps 56 to 58: a gig hands over chosen steps only; what the freelanc
 
 Deno.test("older playbooks: the type check converts them, the old version stays, the owner is told and can change the type", async () => {
   const legacy = { title: "Open a matter", outcome: "The matter is open", steps: [{ text: "Create the matter in Clio", who: "Paralegal" }, { text: "Approve the matter", who: "Attorney", tag: "keep" }], checks: ["Matter number recorded"], deliverables: "An open matter" };
+  // Fix (2026-12-18, two of three full runs failed here by chance): the older playbooks the test files before this one
+  // left behind are converted first. Before, they were converted in the same pass as this test's playbook, in an order
+  // the database does not promise (every job had the same time), and there are more than 30 of them now. When this
+  // test's playbook went first, it fell off the Team's list of the 30 newest conversions, which the last check reads.
+  // The worker takes every kind of waiting job, 100 a round, so it runs until no conversion is waiting, and the test
+  // says so plainly when that ever stops being true (AI review, GitHub issue 127).
+  await pool.query("select dela_doc_convert_queue()");
+  const waiting = async () => (await one("select count(*)::int n from jobs where kind = 'doc_convert' and status in ('queued', 'delayed')")).n;
+  for (let round = 0; round < 6 && await waiting() > 0; round++) await worker();
+  assertEquals(await waiting(), 0, "the older playbooks earlier test files left are converted before this test adds its own");
   const old = (await one(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, request_id, created_by) values ($1, 'Open a matter', 'approved', 1, 1, 100, 'legacy1', $2) returning id`, [org, att.id])).id;
   await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [old, legacy, att.id]);
   await pool.query("select dela_doc_convert_queue()");

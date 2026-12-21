@@ -28,7 +28,7 @@ NUMBERS = ROOT / "docs" / "help" / "helpcrunch" / "numbers.json"
 IMAGES = ROOT / "docs" / "images" / "help"
 
 # Features still limited to the Lawfecta Team or the access list on 2026-11-30: their guides wait in add-later/
-HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "swimlane_editor", "profile_header", "profile_menu"}
+HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "profile_header", "profile_menu"}
 
 # Category > Section > guides, in the order a reader needs them
 SECTIONS = [
@@ -42,9 +42,8 @@ SECTIONS = [
      ["plans-and-limits", "change-plan"]),
     ("Attorney FAQs", "Dela AI: Getting started", "The first steps for attorneys and firms, and the questions attorneys ask most.",
      ["quick-start-attorney", "journey-solo-attorney", "journey-firm-business", "get-set-up", "verify-your-license", "firm-details", "customize-home", "faq-attorney"]),
-    # "swimlane-chart" goes back here, after "pictures-in-documents", when swimlane_editor opens to everyone (held until then)
     ("Attorney FAQs", "Dela AI: Library and documents", "Write, check, approve and share your firm's policies, workflows, SOPs and playbooks.",
-     ["library-and-document-types", "create-a-document", "link-workflows", "quality-check", "review-approve-versions", "library-roles", "pictures-in-documents", "export-a-document", "import-from-scribe", "record-a-process", "files", "automate-or-delegate"]),
+     ["library-and-document-types", "create-a-document", "sop-page-layout", "link-workflows", "quality-check", "review-approve-versions", "library-roles", "pictures-in-documents", "swimlane-chart", "export-a-document", "import-from-scribe", "record-a-process", "files", "automate-or-delegate"]),
     ("Attorney FAQs", "Dela AI: Hiring freelancers", "Post a gig, find the right freelancer, compare proposals and keep a trusted bench.",
      ["post-a-gig", "check-the-scope", "find-talent", "bookmarks-tags-notes", "compare-proposals-and-hire", "trusted-bench"]),
     ("Attorney FAQs", "Dela AI: Paying for work", "Review and pay milestones, ask for changes, cancel and get refunds.",
@@ -52,7 +51,7 @@ SECTIONS = [
     ("Freelancer FAQs", "Dela AI: Getting started", "The first steps for freelancers, and the questions freelancers ask most.",
      ["quick-start-freelancer", "journey-freelancer", "faq-freelancer"]),
     ("Freelancer FAQs", "Dela AI: Profile and matching", "A profile that gets you matched with the right attorneys.",
-     ["become-match-ready", "choose-your-categories", "linkedin-check", "your-live-profile", "contact-details-rule", "services-and-prices", "how-matching-works", "meeting-availability", "past-client-reviews", "write-a-community-article", "draft-an-article-with-dela"]),
+     ["become-match-ready", "choose-your-categories", "linkedin-check", "connect-linkedin", "your-live-profile", "contact-details-rule", "services-and-prices", "how-matching-works", "meeting-availability", "past-client-reviews", "write-a-community-article", "draft-an-article-with-dela"]),
     ("Freelancer FAQs", "Dela AI: Finding work and proposals", "Find gigs, ask questions and send proposals that win.",
      ["the-work-page", "gig-questions", "write-a-proposal", "free-until-hired", "joining-a-bench"]),
     ("Freelancer FAQs", "Dela AI: Delivering and getting paid", "Deliver milestones, pass Dela AI's check and get paid.",

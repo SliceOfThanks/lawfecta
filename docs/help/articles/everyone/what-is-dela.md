@@ -3,6 +3,7 @@ slug: what-is-dela
 title: What Dela AI is and how it works
 audience: everyone
 wave: 2
+revised: 78
 kind: article
 screen: ""
 sort: 1
@@ -14,7 +15,7 @@ What Dela AI is, who it is for, the two sides (attorney and freelancer), and how
 ## What it is
 Dela AI is the workspace inside Lawfecta where law firm back-office work gets written down, delegated and paid for. It covers legal support, intake, billing, finance, HR, IT, marketing and operations.
 
-- **Attorneys** write their firm's processes as documents in the Library (Policies, Workflows, SOPs and Playbooks), ask Dela AI for help, post gigs, hire freelancers and pay by milestone.
+- **Attorneys** write their firm's processes as documents in the Library (SOPs and Policies), ask Dela AI for help, post gigs, hire freelancers and pay by milestone.
 - **Freelancers** (paralegals, virtual assistants, bookkeepers, marketers and other legal support) build a profile, get matched to gigs, send proposals, deliver work and get paid through Stripe.
 - **Agencies** are freelancer businesses on the Business plan, with a team, a bench and their own gigs.
 

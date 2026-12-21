@@ -9,6 +9,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { gitSha, plan, typeOf } from "./lib/code/store.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = (Date.now() % 1000000).toString(16).padStart(6, "0");
 const WORKER = "test-worker-secret-code-0123456789abcdef";
@@ -173,7 +174,7 @@ Deno.test("step 94b: every change of a switch, a setting or the live version wri
   await pool.query("update feature_switches set state = $1 where key = 'member_move'", [to]);
   assertEquals((await lines("switch_changed", "member_move")).length, before + 1);
   // With the admin area's own button there is still exactly one line, the button's
-  const owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Code Owner', $2) returning id", [8_950_000 + (Date.now() % 40000), "co" + RUN + "@test.invalid"])).id;
+  const owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Code Owner', $2) returning id", [await numberBlock(), "co" + RUN + "@test.invalid"])).id;
   await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [owner]);
   await pool.query("select dela_admin_set_switch($1, 'member_move', $2)", [owner, sw.state]);
   got = await lines("switch_changed", "member_move");

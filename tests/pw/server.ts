@@ -282,7 +282,7 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
   if (key.endsWith("bad")) return Response.json({ error: { code: "invalid_api_key", type: "authentication_error" } }, { status: 401 });
   const body = typeof opts.body === "string" ? JSON.parse(opts.body) : null;
   if (u.startsWith("https://api.openai.com/v1/")) {
-    if (u.endsWith("/models")) return Response.json({ data: [{ id: "gpt-5.4-mini" }, { id: "gpt-transcribe" }] });
+    if (u.endsWith("/models")) return Response.json({ data: [{ id: "gpt-5.4-mini", created: 1760000000 }, { id: "gpt-5.4", created: 1760000001 }, { id: "gpt-transcribe", created: 1750000000 }, { id: "whisper-1", created: 1700000000 }, { id: "text-embedding-3-small" }] });
     if (u.endsWith("/audio/transcriptions")) return Response.json({ text: "Make a checklist for filing a motion" });
     const system = String(body?.messages?.[0]?.content ?? "");
     // OpenAI's own rule: JSON mode is refused unless the messages mention JSON
@@ -338,6 +338,13 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
       else { const c = JSON.parse(said.slice(at + 15).split("\n")[0]), old = c.boxes[0].text; c.boxes[0].text = old + " (checked)"; out = { reply: `Renamed "${old}" to "${c.boxes[0].text}".`, chart: c }; }
       return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 80, completion_tokens: 60 } });
     }
+    // Step 134: "Write it with Dela AI" in an SOP box. A KPI comes back with a made-up target and owner, which the api must drop.
+    if (system.startsWith("You help a law firm write one optional part of a standard operating procedure")) {
+      const out = { scope: "This SOP covers preparing and filing the motion. It does not cover the hearing.", items: ["Confirm the caption matches the court record", "Check every exhibit is attached"],
+        kpis: [{ name: "Filed on time", measures: "Motions filed before the deadline.", kind: "lagging", source: "Choose the report or field", owner_role: "Somebody Else", baseline: "Measure for 30 days first", target: "99%", rhythm: "monthly" },
+          { name: "Sent back by the attorney", measures: "Drafts the attorney returns for changes.", kind: "leading", source: "Choose the report or field", owner_role: "Paralegal", baseline: "Measure for 30 days first", target: "", rhythm: "monthly" }] };
+      return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 80, completion_tokens: 60 } });
+    }
     const pb = playbookAnswer(system, JSON.stringify(body?.messages?.at(-1) ?? ""));
     if (pb) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(pb) } }], usage: { prompt_tokens: 200, completion_tokens: 80 } });
     if (body?.response_format) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ client_info: JSON.stringify(body.messages).includes("Jane Roe"), kinds: ["client_name"] }) } }], usage: { prompt_tokens: 9, completion_tokens: 3 } });
@@ -345,7 +352,7 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
     return Response.json({ model: body?.model, choices: [{ message: { content: "Here is a checklist (OpenAI" + (key.includes("member") ? ", your key" : ", Lawfecta") + "):\n1. Draft the motion.\n2. File it." + (last.includes("<file") ? "\nI read your file." : "") } }], usage: { prompt_tokens: 100, completion_tokens: 30 } });
   }
   if (u.startsWith("https://api.anthropic.com/v1/")) {
-    if (u.includes("/v1/models")) return Response.json({ data: [{ id: "claude-opus-5-5", type: "model", display_name: "Claude", created_at: "2026-01-01T00:00:00Z" }], has_more: false, first_id: "a", last_id: "a" });
+    if (u.includes("/v1/models")) return Response.json({ data: [{ id: "claude-opus-5-5", type: "model", display_name: "Claude Opus 5.5", created_at: "2026-09-01T00:00:00Z" }, { id: "claude-sonnet-5-5", type: "model", display_name: "Claude Sonnet 5.5", created_at: "2026-09-15T00:00:00Z" }], has_more: false, first_id: "a", last_id: "a" });
     return Response.json({ id: "m", type: "message", role: "assistant", model: body?.model, content: [{ type: "text", text: "Claude here: 1. Plan the week. 2. Block time." }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } });
   }
   return null;
@@ -392,10 +399,14 @@ const deps = {
   storage,
   resolve: (host: string) => Promise.resolve(DNS[host] ?? []),
   env: (k: string) => ({ BD_SHARED_SECRET: SECRET, DELA_ORIGINS: ORIGIN, STAGING_API_URL: ORIGIN + "/api", GITHUB_REPO: "SliceOfThanks/lawfecta", GITHUB_DISPATCH_TOKEN: "test-token", RELEASE_CI_SECRET: CI,
-    PUBLIC_API_URL: ORIGIN + "/api", BD_API_KEY: "bd-browser-test-key", AI_KEY_ENCRYPTION_SECRET: "browser-test-encryption-secret-0123456789", OPENAI_API_KEY: "sk-lawfecta-browser-test-key-0000000000",
-    STRIPE_SECRET_KEY: "sk_test_browser_0000000000", STRIPE_WEBHOOK_SECRET: WHSEC, CATALOG_SHEET_SECRET: "browser-test-catalog-sheet-secret-0123" } as Record<string, string>)[k] ?? "", // rules-ok: made-up test keys
+    PUBLIC_API_URL: ORIGIN + "/api", BD_API_KEY: "bd-browser-test-key", AI_KEY_ENCRYPTION_SECRET: "browser-test-encryption-secret-0123456789", OPENAI_API_KEY: "sk-lawfecta-browser-test-key-0000000000", ANTHROPIC_API_KEY: "sk-ant-lawfecta-browser-test-key-000000000000000000", // rules-ok: a made-up test key
+   
+    STRIPE_SECRET_KEY: "sk_test_browser_0000000000", STRIPE_WEBHOOK_SECRET: WHSEC, CATALOG_SHEET_SECRET: "browser-test-catalog-sheet-secret-0123", LINKEDIN_CLIENT_ID: "li-browser-test", LINKEDIN_CLIENT_SECRET: "li-browser-test-secret-000" } as Record<string, string>)[k] ?? "", // rules-ok: made-up test keys
   fetch: (async (url: string | URL | Request, opts: RequestInit = {}) => {
     const u = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
+    // LinkedIn's sign-in (step 112, linkedin-connect-test.js): the one-use code names the person, as "given.family.account"
+    if (u === "https://www.linkedin.com/oauth/v2/accessToken") { const code = new URLSearchParams(String(opts.body ?? "")).get("code") ?? ""; return code.split(".").length === 3 ? Response.json({ access_token: "at." + code, expires_in: 60 }) : Response.json({ error: "invalid_request" }, { status: 400 }); }
+    if (u === "https://api.linkedin.com/v2/userinfo") { const [, given, family, sub] = (new Headers(opts.headers).get("authorization") ?? "").split("."); return sub ? Response.json({ sub, given_name: given, family_name: family, name: given + " " + family }) : new Response("{}", { status: 401 }); }
     // The Lawfecta listing (BD API): reads give a sample listing, updates are recorded for the test
     // Step 82 (pipeline-test.js): one attorney on a claim plan, one on a paid plan, and a number the website does not know
     if (u.endsWith("/api/v2/user/get/4821")) return Response.json({ status: "success", message: [{ user_id: 4821, first_name: "Cal", last_name: "Claim", company: "Claim Family Law", city: "Austin", state_code: "TX", website: "claimlaw.example", filename: "texas/austin/cal-claim", subscription_id: "15", signup_date: "2026-11-02 09:00:00", profession_id: "40", email: "cal@claimlaw.example" }] });

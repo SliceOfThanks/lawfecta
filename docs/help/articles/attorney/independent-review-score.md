@@ -3,7 +3,7 @@ slug: independent-review-score
 title: How the independent review score is worked out
 audience: attorney
 wave: 27
-revised: 28, 30, 42
+revised: 28, 30, 42, 76
 kind: article
 switch: independent_review_score
 screen: library
@@ -56,7 +56,7 @@ While a blocking gap is open, the words never read better than "Needs work", wha
 3. If the card has no number yet, click **Run review** in it and wait for the result. With "Automatic review" on, the review runs by itself when you open a document that has no current review, and each time you save it.
 4. Read the card: the number out of 100, and beside it the words, such as "Nearly ready".
 5. Rest the pointer on the small "i" next to the number to read the rule in short. **How the score works** opens this article.
-6. Click **See what to fix** in the card. The number beside it counts the findings that are still open. It reads "See the review" when nothing is left to fix. The tab **AI review** opens. Open **How each area did** at the bottom of **What to fix** there to see which of the eight areas are covered fully, in part or not at all.
+6. Click **See what to fix** in the card. The number beside it counts the findings that are still open. It reads "See the review" when nothing is left to fix. The tab **Review** opens, at "Dela AI suggests". Open **How each area did** at the bottom of **What to fix** there to see which of the eight areas are covered fully, in part or not at all.
 7. Fix the areas with the largest weight first and save. With "Automatic review" on, the number updates by itself after the save. With it off, click **Run review again** in the card.
 
 ## The goal
@@ -66,7 +66,7 @@ A number you can explain: every point comes from an area the reviewer checked ag
 - "Steps and order" has the largest weight. A document with clear, complete steps starts well.
 - An area covered in part counts half. Finishing a half-covered area is often the quickest way to raise the number.
 - Read the words beside the number before the number itself, then click **See what to fix**. The findings tell you whether anything blocks a new person.
-- Menu paths are optional. A menu path is the clicks and buttons inside a system, for example "Clio Manage > Matters > Dates". A step that names a system but has no menu path lowers the "Resources" area a little: at most it is covered in part, and the finding is an improvement, never a blocking or important one. On the **Checklist** tab it shows under **Suggestions (optional)** as "Menu paths in your systems (optional)". To add one, open **Details** on the step and fill in "Menu path and buttons (optional)", or tell Dela AI the path in the chat.
+- Menu paths are optional. A menu path is the clicks and buttons inside a system, for example "Clio Manage > Matters > Dates". A step that names a system but has no menu path lowers the "Resources" area a little: at most it is covered in part, and the finding is an improvement, never a blocking or important one. On the **Review** tab it shows under **Suggestions (optional)** as "Menu paths in your systems (optional)". To add one, open **Details** on the step and fill in "Menu path and buttons (optional)", or tell Dela AI the path in the chat.
 
 ## Rules and common mistakes
 - Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
