@@ -11394,6 +11394,8 @@
       if (k === "anchor" || x === null || x === undefined || x === "" || x === false || (Array.isArray(x) && !x.length)) return;
       // The older sentence says what its list says: one of them is enough
       if ((k === "trigger" && (v.triggers || []).length) || (k === "timing" && ((v.time_rules || []).length || v.no_deadlines)) || k === "timing_rule" || k === "time_rules_recheck_months") return;
+      // Step 142: who the document is written for, set by the finishing pass, reads as one line
+      if (k === "audience") { box.appendChild(h("p", { class: "gc-aud", text: "Written for: " + line(x) })); return; }
       if (GC_FIELD[k]) box.appendChild(h("p", { class: "gc-f", text: GC_FIELD[k] }));
       if (k === "steps") { x.forEach(function (st, i) { box.appendChild(gcStepEl(st, x.length > 1 ? i + 1 : 0)); }); return; }
       if (k === "no_deadlines") { box.appendChild(h("p", { text: TR_NONE })); return; }

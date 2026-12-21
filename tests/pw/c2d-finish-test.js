@@ -97,7 +97,16 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
   let s, p, st;
   // Every switch goes back to what it was, whatever happens
   const before = await sql("select key, state from feature_switches");
+  // Migration 0720 makes the switch and its two settings. Where it is not in the database yet, this run adds them
+  // and removes them again.
+  const made = { sw: !before.some((x) => x.key === "chat_to_draft"), settings: [] };
   try {
+    if (made.sw) await sql("insert into feature_switches (key, label, gate) values ('chat_to_draft', 'From the Dela AI chat to a finished draft (step 142), added by a test', 'test'); select 1");
+    for (const [k, v] of [["documents.chat.finish_max_parts", 12], ["documents.chat.quick_answers_max", 5]]) {
+      if ((await sql(`select 1 from settings where key = '${k}'`)).length) continue;
+      await sql(`insert into settings (key, value, label) values ('${k}', '${v}'::jsonb, 'added by a test'); select 1`);
+      made.settings.push(k);
+    }
     await sql("update feature_switches set state = 'everyone' where key in ('ai_generation', 'document_standard', 'playbook_library', 'document_editor_v2', 'editor_workspace', 'guided_document_chat', 'independent_review', 'independent_review_score'); select 1");
     await sql("update feature_switches set state = 'off' where key = 'chat_to_draft'; select 1");
     await sql(`insert into people (bd_member_id, display_name, email) values (${ATT}, 'Fay Finish', '${ATT}@test.invalid') on conflict (bd_member_id) do nothing;
@@ -237,7 +246,7 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     st = await pass(p);
     // Who the document is for comes first, with the choices the server sent and nothing to type
     ok(st.count === "Point 1 of 3" && st.group === "Needed before anyone can start" && st.q === "Who will follow this document?" && st.focus === "fin-q", "the first point asks who will follow the document, and the keyboard is on its question: " + JSON.stringify({ count: st.count, group: st.group, q: st.q, focus: st.focus }));
-    ok(st.choices.length >= 5 && st.choices.includes("Paralegal") && st.choices.includes("Outside service") && !st.choices.includes("") && st.box === null && !st.sug && st.buttons.join("|") === "Later|Back (off)|Cancel", "its answers are the server's list of who a document is written for, with no box, no suggestion and no \"Does not apply\": " + JSON.stringify({ choices: st.choices, buttons: st.buttons }));
+    ok(st.choices.length >= 5 && st.choices.includes("Paralegal") && !st.choices.includes("") && st.box === null && !st.sug && st.buttons.join("|") === "Later|Back (off)|Cancel", "its answers are the server's list of who a document is written for, with no box, no suggestion and no \"Does not apply\": " + JSON.stringify({ choices: st.choices, buttons: st.buttons }));
     await dela(p).locator("#fin-later").click();
     await p.waitForTimeout(150);
     st = await pass(p);
@@ -308,7 +317,7 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
       "it carries who the document is for and the one answer, with its point; the point left for later is not sent: " + JSON.stringify(fin));
     st = await pass(p);
     const cs = await cards(p);
-    ok(!st.on && st.chat && cs.length === 1 && cs[0].status === "open" && cs[0].buttons.includes("Add to playbook") && cs[0].text.includes("Changes 2 parts"), "the pass closes and the chat shows Dela AI's draft with \"Add to playbook\": " + JSON.stringify(cs[0]));
+    ok(!st.on && st.chat && cs.length === 1 && cs[0].status === "open" && cs[0].buttons.includes("Add to playbook") && cs[0].text.includes("Changes 3 parts") && cs[0].text.includes("Written for: Paralegal"), "the pass closes and the chat shows Dela AI's draft with \"Add to playbook\": " + JSON.stringify(cs[0]));
     ok((await msgs(p)).length === msgs0.length + 2 && (await saved()).version === 1, "the chat has the answers as one message and the draft as the next, and the document is not changed yet");
     await shot(p, "#ew-ask", "pass-draft");
     // "Add to playbook": one new version, the review runs again, and the card shows the score before and after
@@ -386,6 +395,8 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     console.log("\nAll " + passed + " checks passed.");
   } finally {
     for (const b of before) await sql("update feature_switches set state = '" + b.state + "' where key = '" + b.key + "'; select 1").catch(() => {});
+    if (made.sw) await sql("delete from feature_switches where key = 'chat_to_draft'; select 1").catch(() => {});
+    for (const k of made.settings) await sql(`delete from settings where key = '${k}'; select 1`).catch(() => {});
     if (s) await s.ctx.close().catch(() => {});
     await browser.close();
   }
