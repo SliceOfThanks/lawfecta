@@ -3102,7 +3102,7 @@
   }
   // The line in the left menu while a document is being written. It opens the chat.
   function genSide() {
-    var b = h("button", { class: "nl-item nl-gen", type: "button", hidden: "", onclick: function () { goTab("ask"); window.scrollTo(0, 0); } });
+    var b = h("button", { class: "nl-item nl-gen", type: "button", hidden: "", onclick: function () { goTab(genChatTab()); window.scrollTo(0, 0); } });
     gen.side = gen.side.filter(function (x) { return x.isConnected; });
     gen.side.push(b);
     genSideOne(b);
@@ -3149,7 +3149,9 @@
     return job;
   }
   // Is the member still looking at the chat this document is written from?
-  function genAtChat(forChat) { return tab === "ask" && chat.id === forChat; }
+  // The chat page is "delegate" for an attorney and "ask" for an agency that hires
+  function genChatTab() { return me.side === "attorney" ? "delegate" : "ask"; }
+  function genAtChat(forChat) { return dwOnAsk() && chat.id === forChat; }
   // The pop-up in the bottom left corner. It stays until the member opens the document or closes it, on every page.
   function genPop(p) {
     gen.pops = gen.pops.filter(function (x) { return x.key !== p.key; });
@@ -3224,7 +3226,7 @@
     // Step 143: the member went to another page while Dela AI wrote. Nothing is opened over what they are doing: the
     // corner pop-up says how it ended and opens it.
     var away = function () { return !!job && !genAtChat(forChat); };
-    var backToChat = function () { goTab("ask"); if (chat.id !== forChat && typeof openChat === "function") openChat(forChat); window.scrollTo(0, 0); };
+    var backToChat = function () { goTab(genChatTab()); if (chat.id !== forChat && typeof openChat === "function") openChat(forChat); window.scrollTo(0, 0); };
     var failPop = function (why) { genPop({ key: forChat, ok: false, word: word, title: title, why: why, open: backToChat }); };
     api.get("/library").then(function (L) {
       if (!L || !L.org_id) throw new Error("library_off");
@@ -3244,7 +3246,7 @@
         if (away()) {
           var rs = (r || {}).reason;
           failPop(rs === "firm_profile_needed" ? "Dela AI needs your firm profile first. Open the chat and click the button again." : rs === "playbook_limit" ? "Your plan's limit for saved documents is reached. Nothing was written." : (DOC_ERR[rs] || failText(r || {})) + " Nothing was saved.");
-          if (chat.id === forChat && tab === "ask") drawChat();
+          if (chat.id === forChat && dwOnAsk()) drawChat();
           return;
         }
         // The firm profile is asked once, on the Library's own page, with this chat carried along
