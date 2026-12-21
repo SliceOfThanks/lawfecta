@@ -12,6 +12,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Brief and plan: docs/briefs/step-112-settings-tabs-ai-provider-connected-apps.md. Mock-up: docs/mockups/step-112-settings-mockup.html.
 - Revision 2 the same day (Stacey: still hard to follow; build it for someone who is not technical, streamlined): Settings (tab=ai) becomes General, Subscription, AI options (tab=aioptions) with three boxes; each setup is three one-question screens; Home's key question becomes "Have an OpenAI or Claude API key?". No change to the API, key storage or routing; one new switch, settings_tabs.
 - Kept from today though the attached design left them out: firm key (now a choice in the key setup), "Remove key", a saved key not in use, "Chat and documents only", the Claude key and Talk note, the freelancer wording, "Disconnect". "Talking to the AI" leaves Settings for the Help Center.
+- Revision 3 the same day (Stacey: add the words MCP, the common acronym): "(MCP)" in the box heading, "MCP connector" and "MCP address" through the app setup, a "What is MCP?" box, the approval page and the help article title.
 - Not built. The build starts after Stacey has seen the mock-up.
 
 ## Tooling, 2026-12-15: no approval prompt for read-only Supabase checks (nothing released to the site), branch claude/relaxed-ride-oxpf2w

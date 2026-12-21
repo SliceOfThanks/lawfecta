@@ -36,6 +36,8 @@ What it leaves out or gets wrong against the product as built, and the plan adds
 13. First task "Find my client intake playbook". Many members have no such document. Replaced by a question that always works.
 14. The name. The design writes "Dela" alone in places ("Connect Dela", "Dela documents"). Every new sentence says "Dela AI".
 
+Revision 3, Stacey 2026-12-21: "Much better - need to add the words MCP because that's the common acronym for these type of connectors, they understand quickly what it is."
+
 ## Why mock-up 1 was still hard to follow
 - Two tabs, "AI Provider" and "Connected Apps", whose names do not say what they do. Both are about ChatGPT or Claude, so each needed a link to the other.
 - "AI Provider" had six boxes. Most were for the few members who have a key.
@@ -48,7 +50,7 @@ What it leaves out or gets wrong against the product as built, and the plan adds
 1. The first thing said is that nothing needs setting up.
 2. One page. Two optional extras, each described the same way: what it does, Good for, You need, Cost.
 3. Setup asks one question per screen. Three screens each.
-4. A technical word is used only when the other company's own page uses it ("API key", and menu names such as "Add custom MCP server"), and "API key" is explained once, in two sentences, where it is first met.
+4. A technical word is used only when the other company's own page uses it: "API key" and "MCP". Each is explained once, in two sentences, on the first screen of its setup.
 5. "On" and "Off". One main button per screen. Every setup screen has a way back.
 6. Details show only when asked for ("Manage key", "More options").
 7. A problem says what happened, what it means and what to do, with the button to do it.
@@ -62,10 +64,10 @@ Settings has three tabs: General, Subscription, AI options.
 - Subscription: as today.
 - AI options, three boxes:
   1. Status. "Dela AI is ready to use", the actions left, the reset day, "You don't need to set anything up", and a link to the plans. With a key on: "Dela AI is running on your OpenAI account". With a key that stopped working: what happened and three buttons ("Open OpenAI billing", "Use my included actions", "Replace key").
-  2. "Use Dela AI inside ChatGPT or Claude", Off or On, button "Connect ChatGPT or Claude". When on: which app, a first thing to try, "Disconnect", "Connect another app".
+  2. "Use Dela AI inside ChatGPT or Claude (MCP)", Off or On, button "Connect ChatGPT or Claude". When on: which app, a first thing to try, "Disconnect", "Connect another app".
   3. "Run Dela AI on your own OpenAI or Claude account", Off or On, button "Set up my API key". When on: the key's last 4 characters, "Turn off", and "Manage key" (the month's count, "Test key", "Replace key", "Remove key"). When off with a key saved: "Turn back on" and "Remove key".
 - Key setup, three screens: "Which company is your API key with?" (with "What is an API key?" and a way out); "Get your key from OpenAI" (two things to do, one button each); "Paste your OpenAI key" ("Test and turn on", with "More options" holding "Use this key for" and, for a Business owner, "Who can use this key"). Then "Your key works".
-- App setup, three screens: "Which app do you use?"; "Copy your Dela AI address"; "Add Dela AI in ChatGPT" (four steps, one box for "Can't find the menu?"). Then "ChatGPT is connected" with a first thing to try.
+- App setup, three screens: "Which app do you use?" (with "What is MCP?"); "Copy your Dela AI MCP address"; "Add the Dela AI MCP connector in ChatGPT" (four steps, one box for "Can't find the menu?"). Then "ChatGPT is connected" with a first thing to try.
 - Home: "Have an OpenAI or Claude API key?" with "Show me how" and "Not now".
 
 ## Where
@@ -111,9 +113,19 @@ A member who is not technical should learn in one screen that Dela AI already wo
 | Use DELA in ChatGPT and Claude (one long card) | One box and three setup screens | Changed |
 | Home: "Do you already use ChatGPT or Claude?" (four buttons) | Home: "Have an OpenAI or Claude API key?" (two buttons) | Changed |
 
-Words gone from these screens: provider, active, eligible tasks, connector address, tokens, "It takes about 5 minutes", "costs cents a day", "buy the smallest credit", Developer mode.
+Words gone from these screens: provider, active, eligible tasks, tokens, "It takes about 5 minutes", "costs cents a day", "buy the smallest credit", Developer mode.
 Buttons: "Save and test" becomes "Test and turn on". "Replace" becomes "Replace key". "Remove" becomes "Remove key".
 Name typed into ChatGPT or Claude: "Lawfecta DELA" becomes "Lawfecta Dela AI". Apps already connected keep working.
+
+Where "MCP" appears (Stacey 2026-12-21):
+- AI options, second box. Heading: "Use Dela AI inside ChatGPT or Claude (MCP)". Sentence ends: "This is the Dela AI MCP connector." Under "You need": "A ChatGPT or Claude plan that allows custom MCP connectors." When on: "Claude is connected through the Dela AI MCP connector."
+- App setup, screen 1: a box "What is MCP?" ("MCP is the standard way apps such as ChatGPT and Claude connect to other tools. Dela AI has an MCP connector, and these steps add it to your app.").
+- App setup, screen 2: heading "Copy your Dela AI MCP address", button "Copy MCP address", message "MCP address copied".
+- App setup, screen 3: heading "Add the Dela AI MCP connector in ChatGPT"; "paste your MCP address"; the help box says "custom MCP connectors".
+- App setup, last screen: "The Dela AI MCP connector is now in your ChatGPT."
+- The approval page (?tab=connect): heading "Connect the Dela AI MCP connector to ChatGPT or Claude".
+- Help Center: the article becomes "Use Dela AI from ChatGPT or Claude (MCP connector)", with "MCP" in its summary so a search for it finds the article.
+- The Home card, the first box and the own-key screens never say MCP: they are about the API key.
 
 In-app pointers to change:
 - Ask Dela AI, the "Add my own key" button when actions run out: opens the key setup.
@@ -130,7 +142,8 @@ In-app pointers to change:
 6. Where does the firm key go? **Into the key setup**, as a choice only a Business owner sees. A member covered by a firm key sees "Dela AI is running on your firm's OpenAI account. Your firm owner set this up." and no setup button.
 7. Where do the usage numbers go? **Actions left: status box. Tasks on the key: "Manage key".** The token count is dropped from the screen; the provider's billing page has the cost.
 8. Does "Talking to the AI" stay in Settings? **No.** It is a how-to. The build checks that the Help Center article covers it before the card is taken out.
-9. How does the page know an app is connected? **From the list Lawfecta already keeps.** Every connected app is listed with its own "Disconnect", whatever its name.
+9. Where does "MCP" go? **Everywhere the connector is named, as "MCP connector" or "MCP address"**, and in brackets in the box heading, so the plain sentence still reads without it. It is explained once, on the first setup screen.
+9b. How does the page know an app is connected? **From the list Lawfecta already keeps.** Every connected app is listed with its own "Disconnect", whatever its name.
 10. Which first task? **"What can you see in my Dela AI workspace?"**
 11. Which links for the key steps? **The ones in Stacey's file.** They could not be opened from the build machine, so they are on the pilot checks.
 12. The old layout? **Untouched.**

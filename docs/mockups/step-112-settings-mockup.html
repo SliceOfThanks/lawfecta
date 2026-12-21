@@ -100,7 +100,7 @@ th{background:#f2edf0}
 </div>
 <script>
 var S = { screen: "ai", side: "attorney", key: "off", app: "off", prov: "openai", kstep: 1, kerr: false, which: "ChatGPT", astep: 1 };
-var SCREENS = [["home", "Home"], ["ai", "Settings: AI options"], ["key", "Set up: your own key"], ["app", "Set up: ChatGPT or Claude"], ["general", "Settings: General"], ["map", "What changes"]];
+var SCREENS = [["home", "Home"], ["ai", "Settings: AI options"], ["key", "Set up: your own key"], ["app", "Set up: ChatGPT or Claude (MCP)"], ["general", "Settings: General"], ["map", "What changes"]];
 var WHERE = { home: "www.lawfecta.co/dela", ai: "www.lawfecta.co/dela?tab=aioptions", key: "www.lawfecta.co/dela?tab=aioptions&open=key", app: "www.lawfecta.co/dela?tab=aioptions&open=app", general: "www.lawfecta.co/dela?tab=ai", map: "" };
 function $(id) { return document.getElementById(id); }
 var P = { openai: { co: "OpenAI", makes: "ChatGPT", bill: "https://platform.openai.com/settings/organization/billing/overview", keys: "https://platform.openai.com/api-keys", billName: "Open OpenAI billing", keyName: "Open OpenAI API keys" },
@@ -131,9 +131,9 @@ function ai() {
   html += '<h2 class="sect">Two optional extras</h2><p class="muted">For members who already use ChatGPT or Claude. Skip both if that is not you.</p>';
   // 2. connector
   var c = S.app === "on";
-  html += '<div class="card"><div class="row"><h2>Use Dela AI inside ChatGPT or Claude</h2><span class="status' + (c ? ' ok">On' : '">Off') + '</span></div>';
-  if (c) html += '<p><b>Claude is connected.</b> In Claude, choose Lawfecta Dela AI and ask: “What can you see in my Dela AI workspace?”</p><div class="actions"><button class="btn" data-app="off">Disconnect Claude</button><button class="btn quiet" data-open="app">Connect another app</button></div>';
-  else html += '<p>Chat in ChatGPT or Claude as usual, and let it ' + reads() + '.</p><ul class="facts"><li><b>Good for</b><span>People who already work in the ChatGPT or Claude app.</span></li><li><b>You need</b><span>A ChatGPT or Claude plan that lets you add your own apps.</span></li><li><b>Cost</b><span>Nothing extra from Lawfecta.</span></li></ul><div class="actions"><button class="btn primary" data-open="app">Connect ChatGPT or Claude</button></div>';
+  html += '<div class="card"><div class="row"><h2>Use Dela AI inside ChatGPT or Claude (MCP)</h2><span class="status' + (c ? ' ok">On' : '">Off') + '</span></div>';
+  if (c) html += '<p><b>Claude is connected through the Dela AI MCP connector.</b> In Claude, choose Lawfecta Dela AI and ask: “What can you see in my Dela AI workspace?”</p><div class="actions"><button class="btn" data-app="off">Disconnect Claude</button><button class="btn quiet" data-open="app">Connect another app</button></div>';
+  else html += '<p>Chat in ChatGPT or Claude as usual, and let it ' + reads() + '. This is the Dela AI MCP connector.</p><ul class="facts"><li><b>Good for</b><span>People who already work in the ChatGPT or Claude app.</span></li><li><b>You need</b><span>A ChatGPT or Claude plan that allows custom MCP connectors.</span></li><li><b>Cost</b><span>Nothing extra from Lawfecta.</span></li></ul><div class="actions"><button class="btn primary" data-open="app">Connect ChatGPT or Claude</button></div>';
   html += '</div>';
   // 3. own key
   html += '<div class="card"><div class="row"><h2>Run Dela AI on your own OpenAI or Claude account</h2><span class="status' + (on ? ' ok">On' : bad ? ' bad">Needs attention' : k === "saved" ? '">Off, key saved' : '">Off') + '</span></div>';
@@ -145,7 +145,7 @@ function ai() {
   return { html: html, states: true, notes: ['<span class="tag">Changed from mock-up 1:</span> one tab, "AI options", in place of two ("AI Provider" and "Connected Apps"). The two choices sit side by side with the same three lines each (Good for, You need, Cost), so a member can tell them apart without reading a second tab.',
     'The first thing on the page says nothing needs setting up. Most members can stop reading there.',
     'Three boxes on the page. Mock-up 1 had six on "AI Provider" alone.',
-    'Words: "On" and "Off" in place of "Active" and "Not in use". "Turn off" in place of "Use Lawfecta AI". No "provider", "eligible tasks", "connector" or "tokens".',
+    'Words: "On" and "Off" in place of "Active" and "Not in use". "Turn off" in place of "Use Lawfecta AI". No "provider", "eligible tasks" or "tokens".', '<span class="tag">MCP added (Stacey):</span> the second box has "(MCP)" in its heading, "This is the Dela AI MCP connector" in its sentence, and "custom MCP connectors" under "You need". A member who knows the word spots it at once; a member who does not can still read the sentence without it.',
     'Each setup opens as its own short screens, one question at a time (see the next two buttons at the top).',
     'Details a member rarely needs are folded under "Manage key": the month\'s count, Test key, Replace key, Remove key.',
     'Use "Other situations" above to see the page with a key on, a key that stopped working, a key saved but off, and an app connected.'] };
@@ -186,21 +186,21 @@ function app() {
   if (S.astep === 1) {
     html = wiz("Which app do you use?", 1, 3, '<div class="pick"><button data-which="ChatGPT"><b>ChatGPT</b><span>From OpenAI</span></button><button data-which="Claude"><b>Claude</b><span>From Anthropic</span></button></div>' +
       '<div class="explain"><b>What connecting does</b>It lets the app ' + reads() + ', when you ask it to. It cannot pay, hire, sign, send messages, delete anything or see your passwords.</div>' +
-      '<p class="notice" role="note">Never type sensitive data such as ID numbers, account numbers or health information, in ChatGPT or Claude either. Keep it in your own storage.</p>');
-    notes = ['Same pattern as the key setup: one question, then short steps.', 'The sentence about what the app does changes for freelancers (switch "Workspace" at the top right).', 'Kept from today: what a connected app cannot do, and the sensitive data notice.'];
+      '<div class="explain"><b>What is MCP?</b>MCP is the standard way apps such as ChatGPT and Claude connect to other tools. Dela AI has an MCP connector, and these steps add it to your app.</div><p class="notice" role="note">Never type sensitive data such as ID numbers, account numbers or health information, in ChatGPT or Claude either. Keep it in your own storage.</p>');
+    notes = ['Same pattern as the key setup: one question, then short steps.', 'New box "What is MCP?": two sentences, the same way "API key" is explained in the other setup.', 'The sentence about what the app does changes for freelancers (switch "Workspace" at the top right).', 'Kept from today: what a connected app cannot do, and the sensitive data notice.'];
   } else if (S.astep === 2) {
-    html = wiz("Copy your Dela AI address", 2, 3, '<p style="margin-top:8px">You will paste this into ' + w + ' in the next step.</p><input class="in" readonly value="(your Dela AI address shows here)" aria-label="Your Dela AI address"><div class="actions"><button class="btn primary" id="copy">Copy address</button><small role="status" id="copied"></small></div><div class="actions"><button class="btn" data-astep="3">Next</button><button class="btn quiet" data-astep="1">Back</button></div>');
-    notes = ['"Your Dela AI address" in place of "connector address".', 'The address stays visible so it can also be selected by hand.'];
+    html = wiz("Copy your Dela AI MCP address", 2, 3, '<p style="margin-top:8px">You will paste this into ' + w + ' in the next step.</p><input class="in" readonly value="(your Dela AI MCP address shows here)" aria-label="Your Dela AI MCP address"><div class="actions"><button class="btn primary" id="copy">Copy MCP address</button><small role="status" id="copied"></small></div><div class="actions"><button class="btn" data-astep="3">Next</button><button class="btn quiet" data-astep="1">Back</button></div>');
+    notes = ['"Dela AI MCP address" in place of "connector address". ChatGPT and Claude ask for an MCP address, so the member sees the same word in both places.', 'The address stays visible so it can also be selected by hand.'];
   } else if (S.astep === 3) {
-    html = wiz("Add Dela AI in " + w, 3, 3, '<ol class="todo"><li><div><b>Open ' + w + '.</b><br>' + ext(a.open, "Open " + w) + '</div></li>' +
+    html = wiz("Add the Dela AI MCP connector in " + w, 3, 3, '<ol class="todo"><li><div><b>Open ' + w + '.</b><br>' + ext(a.open, "Open " + w) + '</div></li>' +
       '<li><div>' + a.menu + '</div></li>' +
-      '<li><div>Type the name <b>Lawfecta Dela AI</b> and paste your address.' + a.signin + '</div></li>' +
+      '<li><div>Type the name <b>Lawfecta Dela AI</b> and paste your MCP address.' + a.signin + '</div></li>' +
       '<li><div>' + w + ' sends you to Lawfecta. Click <b>Approve</b>, then come back to this page.</div></li></ol>' +
-      '<div class="explain"><b>Can’t find the menu in step 2?</b>Your ' + w + ' plan may not allow adding your own apps, or your workspace admin may need to turn it on. ' + ext(a.help, "See " + w + "’s own guide", "") + '</div>' +
+      '<div class="explain"><b>Can’t find the menu in step 2?</b>Your ' + w + ' plan may not allow custom MCP connectors, or your workspace admin may need to turn it on. ' + ext(a.help, "See " + w + "’s own guide", "") + '</div>' +
       '<div class="actions"><button class="btn primary" data-astep="4">I approved it</button><button class="btn quiet" data-astep="2">Back</button></div>');
-    notes = ['Only the chosen app\'s steps. Today both sets are open at once.', 'Menu names in bold are written as ' + w + ' shows them, so they must stay as they are, including "MCP" for ChatGPT. Everything else is plain words.', 'One box for "it isn\'t there", with the link to the app\'s own guide. It replaces the Developer mode instruction.', '"I approved it" checks with Lawfecta. If the approval is not there yet, the page says so and offers "Check again".'];
+    notes = ['Only the chosen app\'s steps. Today both sets are open at once.', 'Menu names in bold are written as ' + w + ' shows them, so they must stay as they are.', 'The heading and the help box now say "MCP connector", the same words ' + w + ' uses.', 'One box for "it isn\'t there", with the link to the app\'s own guide. It replaces the Developer mode instruction.', '"I approved it" checks with Lawfecta. If the approval is not there yet, the page says so and offers "Check again".'];
   } else {
-    html = '<div class="card good" style="margin-top:0"><h2>' + w + ' is connected</h2><p><b>Try it:</b> in ' + w + ', choose Lawfecta Dela AI and ask: “What can you see in my Dela AI workspace?”</p><p>You can disconnect any time in Settings, AI options.</p><div class="actions"><button class="btn primary" data-app="on" data-go="ai">Done</button></div></div>';
+    html = '<div class="card good" style="margin-top:0"><h2>' + w + ' is connected</h2><p>The Dela AI MCP connector is now in your ' + w + '.</p><p><b>Try it:</b> in ' + w + ', choose Lawfecta Dela AI and ask: “What can you see in my Dela AI workspace?”</p><p>You can disconnect any time in Settings, AI options.</p><div class="actions"><button class="btn primary" data-app="on" data-go="ai">Done</button></div></div>';
     notes = ['A first thing to try that only reads and works for every member.'];
   }
   return { html: html, notes: notes };
@@ -224,9 +224,10 @@ function map() {
     ["Firm key card", 'Step 3 of the setup, under "More options", for a Business owner only', "Changed"],
     ['"This month" card', 'Actions left: first box. Tasks on your key: under "Manage key"', "Changed"],
     ['"Talking to the AI" card', "Help Center. The Claude key rule shows after a Claude key is added", "Removed from Settings"],
-    ['"Use DELA in ChatGPT and Claude" (one long card)', "AI options: one box, three short setup screens", "Changed"],
+    ['"Use DELA in ChatGPT and Claude" (one long card)', 'AI options: one box, "Use Dela AI inside ChatGPT or Claude (MCP)", and three short setup screens', "Changed"],
+    ['"DELA connector address"', '"Dela AI MCP address"', "Changed"],
     ['Home: "Do you already use ChatGPT or Claude?" (four buttons)', 'Home: "Have an OpenAI or Claude API key?" (two buttons)', "Changed"],
-    ['Words: provider, active, eligible tasks, connector address, tokens, "It takes about 5 minutes", "costs cents a day", Developer mode', "Gone from these screens", "Removed"],
+    ['Words: provider, active, eligible tasks, tokens, "It takes about 5 minutes", "costs cents a day", Developer mode', "Gone from these screens", "Removed"],
     ["Links to www.lawfecta.co/dela?tab=ai", "Still open Settings, on General", "Same"],
     ["A switch for the new layout", "settings_tabs: off, then the Lawfecta Team, then everyone", "New"]];
   return { html: '<h1>What changes</h1><p class="muted" style="margin-top:6px">Nothing about a member\'s key, usage or connected apps changes. Only where things are shown and how they are worded.</p><table><tr><th>Today</th><th>After</th><th></th></tr>' + rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td class="tag">' + r[2] + '</td></tr>'; }).join("") + '</table>',
@@ -247,7 +248,7 @@ function draw() {
 document.addEventListener("click", function (e) {
   var t = e.target.closest("button,a");
   if (!t) return;
-  if (t.id === "copy") { $("copied").textContent = "Address copied"; return; }
+  if (t.id === "copy") { $("copied").textContent = "MCP address copied"; return; }
   var d = t.dataset;
   if (t.tagName === "A" && !d.go) return;
   if (!(d.go || d.open || d.key || d.app || d.prov || d.kstep || d.kerr || d.which || d.astep)) return;
