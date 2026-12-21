@@ -246,7 +246,7 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     st = await pass(p);
     // Who the document is for comes first, with the choices the server sent and nothing to type
     ok(st.count === "Point 1 of 3" && st.group === "Needed before anyone can start" && st.q === "Who will follow this document?" && st.focus === "fin-q", "the first point asks who will follow the document, and the keyboard is on its question: " + JSON.stringify({ count: st.count, group: st.group, q: st.q, focus: st.focus }));
-    ok(st.choices.length >= 5 && st.choices.includes("Paralegal") && !st.choices.includes("") && st.box === null && !st.sug && st.buttons.join("|") === "Later|Back (off)|Cancel", "its answers are the server's list of who a document is written for, with no box, no suggestion and no \"Does not apply\": " + JSON.stringify({ choices: st.choices, buttons: st.buttons }));
+    ok(st.choices.length >= 5 && st.choices.includes("Paralegal") && st.choices.includes("Outside service") && !st.choices.includes("") && st.box === null && !st.sug && st.buttons.join("|") === "Later|Back (off)|Cancel", "its answers are the server's list of who a document is written for, with no box, no suggestion and no \"Does not apply\": " + JSON.stringify({ choices: st.choices, buttons: st.buttons }));
     await dela(p).locator("#fin-later").click();
     await p.waitForTimeout(150);
     st = await pass(p);
@@ -349,7 +349,8 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     await dela(p).locator("#ew-tab-chat").click();
     const rows1 = await chatRows(), msgs1 = await msgs(p), sent1 = writes.length;
     await start();
-    await dela(p).locator("#fin-later").click();
+    // The first point with a box (the point about who the document is for has none)
+    if ((await pass(p)).box === null) { await dela(p).locator("#fin-later").click(); await p.waitForTimeout(150); }
     await dela(p).locator("#fin-box").fill("An answer that is thrown away.");
     await dela(p).locator("#fin-cancel").click();
     await p.waitForTimeout(400);
