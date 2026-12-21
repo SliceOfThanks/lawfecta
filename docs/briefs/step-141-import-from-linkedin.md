@@ -1,20 +1,20 @@
-# Feature brief: Import from LinkedIn (fill the freelancer profile from the member's LinkedIn PDF)
+# Feature brief: Import from LinkedIn (fill the profile from the member's LinkedIn PDF, freelancers and attorneys)
 
 Step: 141   Spec references: 1A section 7 (profiles), step 96a (guided path), step 67 (no contact details in profiles), step 140 (Connect LinkedIn)
-Status: questions answered by Claude (acceleration mode). NOT approved to build: Stacey 2026-12-21, "plan it out first, once planned mock up the workflow. Do not build until I confirm."
+Status: questions answered by Claude (acceleration mode). NOT approved to build: Stacey 2026-12-21, "plan it out first, once planned mock up the workflow. Do not build until I confirm." Stacey 2026-12-21, later: "Remove it for attorneys too and give them the LinkedIn import."
 
-Mockup (clickable, seven screens): docs/mockups/step-141-import-from-linkedin.html
+Mockup (clickable, eight screens): docs/mockups/step-141-import-from-linkedin.html
 
 ## Who
-Freelancers and agency people filling their own profile, on every freelancer plan (Free, Plus, Pro, Business). Attorneys are not part of this step.
+Freelancers and agency people filling their own profile, on every freelancer plan (Free, Plus, Pro, Business). Attorneys filling their profile, on every attorney plan (Free, Plus, Pro, Business). The two sides stay separate: a person with both workspaces imports into the one they are in, and the other is not touched.
 
 ## What
-A freelancer fills their Dela AI profile from their LinkedIn profile in a few minutes. They download the PDF LinkedIn makes of their own profile ("More", then "Save to PDF"), upload it, and Dela AI sorts it into the profile sections and rewrites it for an attorney who is deciding whom to hire. The member reviews every section before anything goes on the profile. Done means: Headline, Summary, Experience, Education, Skills, Tech tools and Services are filled, the member has read them, and clicked "Save changes".
+A member fills their Dela AI profile from their LinkedIn profile in a few minutes. They download the PDF LinkedIn makes of their own profile ("More", then "Save to PDF"), upload it, and Dela AI sorts it into the profile sections and rewrites it for the reader on the other side: for a freelancer's profile, an attorney who is deciding whom to hire; for an attorney's profile, a freelancer who is deciding whether to work with that firm. The member reviews every section before anything goes on the profile. Done means: the sections for their side are filled (the lists are under "What Dela AI fills"), the member has read them, and clicked the save button.
 
 Why a PDF and not a connection: LinkedIn gives an app like ours the member's name and photo only (this is what "Connect LinkedIn" in step 140 uses). Work history, education and skills are closed to apps outside LinkedIn's hiring partner programs, and reading a profile page automatically is against LinkedIn's rules. The PDF is the member's own data, handed over by the member.
 
 ## Where
-- Profile page (www.lawfecta.co/dela?tab=profile), "Basics" section, top right: the button "Import from LinkedIn" takes the place of "Fill from listing" for freelancers.
+- Profile page (www.lawfecta.co/dela?tab=profile), "Basics" section, top right: the button "Import from LinkedIn" takes the place of "Fill from listing" (freelancers) and "Fill from my Lawfecta listing" (attorneys). "Fill from listing" is removed on both sides.
 - "Get started", screen 1 "Tell Dela AI about your work": the button "Import from LinkedIn" above the notes box. The PDF's words go into the same draft that screen already makes.
 - The import panel (opens over the page): step 1 "Get your LinkedIn PDF", step 2 "Upload it", step 3 "Review".
 - Help Center: a new article, and edits to the articles that name "Fill from listing".
@@ -27,7 +27,7 @@ It starts when the member clicks "Import from LinkedIn". It ends when they click
 An empty profile is the main reason a new freelancer is not match-ready. Most already have a LinkedIn profile, so this removes the writing. Attorneys read profiles written for them: what the person does for a law firm, with which tools, for how long. More complete profiles mean more matches, proposals and hires.
 
 ## What Dela AI fills, and what it leaves alone
-Fills (each one a section on the review screen):
+Freelancers. Fills (each one a section on the review screen):
 - Headline (under 12 words).
 - Summary (60 to 150 words, first person).
 - Experience (newest first, employer, role and years as LinkedIn has them, one or two lines on the work).
@@ -39,7 +39,17 @@ Fills (each one a section on the review screen):
 
 Leaves alone: the name (it must match the LinkedIn check), the photo, prices, time zone, hours, availability, the agreement, contact details, and the LinkedIn check itself.
 
-How it writes: for an attorney deciding whom to hire. It leads with the kind of law firm work the person does, then proof (years, roles, tools). Facts only: it never adds a qualification, license, employer, school, date, number or result that is not in the file. No hype words. No client names or case details.
+Attorneys. Fills:
+- Headline.
+- Summary (the firm's work and how the attorney likes to work with outside help).
+- Experience and Education.
+- Practice areas: only from Lawfecta's existing list of practice areas, up to the form's limit.
+- Tech tools.
+- Firm name and "Your role at the firm", only when those boxes are empty, from the current position on LinkedIn.
+
+Leaves alone for attorneys: the name, the photo, the license, the bar number and the states they are licensed in (the Lawfecta Team verifies those against the state bar, so a file never fills them), contact details, and the firm's Dela AI instructions, tools setup and Library.
+
+How it writes, freelancers: for an attorney deciding whom to hire. It leads with the kind of law firm work the person does, then proof (years, roles, tools). How it writes, attorneys: for a freelancer deciding whether to send a proposal. It leads with the practice, the size of the firm and the kind of work it hands off. Facts only: it never adds a qualification, license, employer, school, date, number or result that is not in the file. No hype words. No client names or case details.
 
 ## How it could go wrong
 - The file is not LinkedIn's PDF (a resume, a scan, a contract): the panel says "This does not look like LinkedIn's PDF." A resume with readable text can still be used with "Use this file anyway". A scan with no words is refused with the reason.
@@ -63,12 +73,12 @@ How it writes: for an attorney deciding whom to hire. It leads with the kind of 
 - The member has no LinkedIn: "Write with Dela AI" and the notes box stay as they are.
 
 ## Help article
-New: "Fill your profile from LinkedIn" (freelancer, all plans, switch linkedin_import). Hidden until the switch is on.
-Revised when the switch goes to Everyone: every freelancer article that names "Fill from listing" or "Fill from my Lawfecta listing" (found by search at build time; today: get-started-freelancer, quick-start-freelancer, become-match-ready, and the two Profile guides from step 130e).
+New: "Fill your profile from LinkedIn", one for freelancers and one for attorneys (all plans, switch linkedin_import). Hidden until the switch is on.
+Revised when the switch goes to Everyone: every attorney and freelancer article that names "Fill from listing" or "Fill from my Lawfecta listing" (found by search at build time; today: get-started-freelancer, quick-start-freelancer, become-match-ready, and the two Profile guides from step 130e).
 
 ## Settings and switches it uses
 New, all proposed until Stacey approves the numbers:
-- Switch linkedin_import (off). On: freelancers see "Import from LinkedIn" and no longer see "Fill from listing". Off: the page is as today.
+- Switch linkedin_import (off). On: freelancers and attorneys see "Import from LinkedIn" and no longer see "Fill from listing". Off: the page is as today.
 - profile.import_free: 1. Imports that cost nothing, per member.
 - ai.credits.profile_import: 2. Dela AI actions for each later import (a profile draft today costs ai.credits.chat, 1; this reads a whole file and writes seven sections).
 - profile.import_per_day: 5.
@@ -77,7 +87,7 @@ New, all proposed until Stacey approves the numbers:
 Existing: the main AI and secondary (step 133), the sensitive data and client information checks, the contact details rule (step 67), the form limits (headline 160, summary 3000, experience 3000, education 1500, skills 30, services_max).
 
 ## Questions to make it better (answered by Claude; Stacey can change any of them)
-1. Does "Fill from listing" go away? Answer: for freelancers, yes, when the switch is on (Stacey 2026-12-21: "we are moving away from this"; it replaces her 2026-12-11 "add back until I reinstruct"). Attorneys keep it until she says otherwise. The profile and the listing already stay in step both ways (step 116), so nothing is lost.
+1. Does "Fill from listing" go away? Answer: yes, on both sides, when the switch is on (Stacey 2026-12-21: "we are moving away from this" and "Remove it for attorneys too"; it replaces her 2026-12-11 "add back until I reinstruct"). The server route /profile/from-directory stays for older copies of the page until a later clean-up. The profile and the listing already stay in step both ways (step 116), so nothing is lost.
 2. PDF only, or pasted text too? Answer: both. The PDF is the main way; "Paste the text instead" is for phones and for people who cannot find the button on LinkedIn.
 3. Does a plain resume work? Answer: yes, behind "Use this file anyway". The button stays named for LinkedIn.
 4. Does Dela AI replace text the member already wrote? Answer: only where the member ticks it. Filled boxes start unticked.
@@ -90,12 +100,15 @@ Existing: the main AI and secondary (step 133), the sensitive data and client in
 11. Does a name that differs stop the import? Answer: no. The member confirms it is their own profile. The LinkedIn check is the proof of identity, not this.
 12. Does the import pass or start the LinkedIn check? Answer: no. They stay separate so a file can never verify a person.
 13. Is the agency's own profile included? Answer: not in this step. Each person's own profile is.
-14. Does it also go in "Get started"? Answer: yes, on screen 1, because that is where a new freelancer first meets an empty profile.
+14. Does it also go in "Get started"? Answer: for freelancers yes, on screen 1, because that is where a new freelancer first meets an empty profile. For attorneys no: their screen 1 is about the firm and its first document, and their LinkedIn profile is about the person. Attorneys import on the Profile page.
 15. Who gets it first? Answer: the switch ships off, then "Access list" for the check, then "Everyone" on Stacey's word.
+17. One switch or two? Answer: one, linkedin_import, for both sides, so "Fill from listing" leaves both sides on the same day.
+18. Does an attorney's import fill the license or the states? Answer: never. Those are verified by the Lawfecta Team.
+19. Does the attorney import cost the same? Answer: yes, the same settings. Each side has its own free first import and its own count, because the sides never mix.
 16. What is the order with the waiting step 130e (the Profile page mock-up, built, not released)? Answer: 130e changes the same "Basics" section, so this step is built on top of it, after it is released or merged.
 
 ## Success looks like
-Owner account, Freelancer workspace, one login (the check file gives a sample LinkedIn PDF made for the test):
+Owner account, one login, the Freelancer workspace and then the Attorney workspace (the check file gives two sample LinkedIn PDFs made for the test):
 - Switch off: "Basics" shows "Fill from listing". Switch on: it shows "Import from LinkedIn".
 - The panel opens with the three steps; "Open my LinkedIn profile" opens LinkedIn in a new tab.
 - The sample PDF gives a review screen with all eight sections; no email, phone or link is in any of them.
@@ -107,3 +120,5 @@ Owner account, Freelancer workspace, one login (the check file gives a sample Li
 - The first import costs nothing; the second lowers the Dela AI actions count by the setting.
 - Closing the panel changes nothing.
 - "Get started", screen 1, has the same button and drafts the next screens from the file.
+- Attorney workspace: "Basics" shows "Import from LinkedIn" and no "Fill from my Lawfecta listing". The review screen has Headline, Summary, Experience, Education, Practice areas, Tech tools and Firm. No license, bar number or state is filled. Practice areas are all on Lawfecta's list.
+- An import in one workspace changes nothing in the other.

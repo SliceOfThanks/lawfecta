@@ -223,6 +223,31 @@
   </div>
 </section>
 
+<!-- 8 -->
+<section class="screen" data-name="8. For attorneys">
+  <div class="page"><div class="veil"><div class="panel">
+    <div class="row"><h2>Review what Dela AI wrote</h2><span class="badge grey sp">Attorney workspace</span></div>
+    <div class="steps"><span class="done">✓ Get your LinkedIn PDF</span><span class="done">✓ Upload it</span><span class="on">3. Review</span></div>
+    <div class="warn">Check every word. Dela AI used only what is in your LinkedIn profile. Leave out client names and case details. Untick anything you do not want.</div>
+    <div class="sec"><label class="t"><input type="checkbox" checked> Headline</label>
+      <div class="body">Plaintiff employment attorney, three-lawyer firm in Denver</div></div>
+    <div class="sec"><label class="t"><input type="checkbox" checked> Summary</label>
+      <div class="body">We represent employees in wage, discrimination and retaliation cases. I started the firm in 2015 after eight years in a defense practice. We hand off discovery, document review and intake follow-up, and we give written instructions and one contact person for every assignment.</div></div>
+    <div class="sec"><label class="t"><input type="checkbox" checked> Experience</label>
+      <div class="body"><b>Founding Attorney</b>, Morgan Reyes Law, 2015 to now<br><b>Associate</b>, Calder &amp; Stone LLP, 2007 to 2015</div></div>
+    <div class="sec"><label class="t"><input type="checkbox" checked> Education</label>
+      <div class="body">J.D., University of Colorado Law School, 2007<br>B.A. History, Colorado College, 2004</div></div>
+    <div class="sec"><label class="t"><input type="checkbox" checked> Practice areas <span class="badge grey sp">From Lawfecta's list</span></label>
+      <div class="body"><span class="chip">Employment</span><span class="chip">Civil litigation</span></div></div>
+    <div class="sec"><label class="t"><input type="checkbox" checked> Tech tools</label>
+      <div class="body"><span class="chip">Clio</span><span class="chip">Everlaw</span><span class="chip">Microsoft 365</span></div></div>
+    <div class="sec"><label class="t"><input type="checkbox" checked> Firm <span class="badge sp">Empty on your profile</span></label>
+      <div class="body">Firm name: <b>Morgan Reyes Law</b> · Your role at the firm: <b>Founding Attorney</b></div></div>
+    <div class="note"><b>Not filled from LinkedIn:</b> your license, bar number and the states you are licensed in. The Lawfecta Team verifies those with the state bar.</div>
+    <div class="foot"><button class="primary">Add to my profile</button><button class="ghost">Cancel</button><span class="small mut">Nothing is saved until you save your profile.</span></div>
+  </div></div></div>
+</section>
+
 </div>
 
 <aside class="notes" id="notes"></aside>
@@ -230,13 +255,14 @@
 
 <script>
 var NOTES = [
-  ["Where it starts", ["Profile page, \"Basics\" section, top right.", "\"Import from LinkedIn\" sits where \"Fill from listing\" is today, for freelancers."], ["Nothing yet."], ["Attorneys keep \"Fill from listing\" for now.", "Behind the switch linkedin_import. Off: the page is as today."]],
+  ["Where it starts", ["Profile page, \"Basics\" section, top right.", "\"Import from LinkedIn\" sits where \"Fill from listing\" is today, for freelancers."], ["Nothing yet."], ["Attorneys get the same button in the same place. \"Fill from listing\" is removed on both sides.", "Behind the switch linkedin_import. Off: the page is as today."]],
   ["Step 1: get the PDF", ["Opens their own LinkedIn profile in a new tab.", "Clicks \"More\", then \"Save to PDF\" on LinkedIn."], ["Nothing. Dela AI never visits LinkedIn."], ["On a phone LinkedIn has no \"Save to PDF\", so the member can paste the text.", "A plain resume PDF also works."]],
   ["Step 2: upload", ["Chooses the PDF from Downloads.", "Clicks \"Read my profile\"."], ["Checks the type, size, pages and for viruses.", "Compares the name in the PDF with the profile name."], ["A different name asks for the tick \"This is my own LinkedIn profile\".", "The file is read and not kept.", "First import free, then 2 Dela AI actions, 5 a day (settings)."]],
   ["Reading", ["Waits about 20 seconds."], ["Removes email, phone and links.", "Runs the sensitive data and client information checks.", "Sorts the text into sections and rewrites it for attorneys."], ["Facts only: nothing is added that is not in the file.", "If the AI fails, nothing changes and no use is counted."]],
   ["Step 3: review", ["Reads each section.", "Unticks what they do not want.", "Clicks \"Add to my profile\"."], ["Ticks empty boxes.", "Shows \"Now\" beside \"From LinkedIn\" for a box that already has text, unticked.", "Asks up to 4 questions about what is missing."], ["Never fills: name, photo, prices, hours, availability, contact details.", "Categories come only from Lawfecta's existing list."]],
   ["Back on the profile", ["Checks the filled boxes.", "Clicks \"Save changes\"."], ["Fills only the ticked sections.", "The usual profile rules run at save (contact details, client information, limits)."], ["Closing the page before \"Save changes\" keeps the old profile.", "The LinkedIn check is not started or passed by an import."]],
-  ["Also in Get started", ["A new freelancer meets the same button on screen 1."], ["Uses the file to draft the next four screens, as the notes box does today."], ["The notes box stays for people without LinkedIn."]]
+  ["Also in Get started", ["A new freelancer meets the same button on screen 1."], ["Uses the file to draft the next four screens, as the notes box does today."], ["The notes box stays for people without LinkedIn."]],
+  ["The attorney version", ["Same three steps, from the Attorney workspace's Profile page."], ["Writes for a freelancer deciding whether to work with the firm.", "Picks practice areas only from Lawfecta's list.", "Fills the firm name and role only when they are empty."], ["Never fills the license, bar number or states.", "Not in the attorney \"Get started\": that screen is about the firm.", "Each workspace is separate: an import changes only the one you are in."]]
 ];
 var screens = [].slice.call(document.querySelectorAll(".screen")), cur = 0;
 var dots = document.getElementById("dots");
