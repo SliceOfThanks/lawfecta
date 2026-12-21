@@ -245,7 +245,8 @@ The local database does not survive between sessions; set it up again.
 
 Things that bit the last chat:
 - Test session tokens must start with `ds_`.
-- All suites share one database. Use BD member numbers no other test uses (disputes 4800 and 4801; guide 4900 to 4904), and set any setting a test depends on inside that test.
+- All suites share one database. An API test file takes its made-up website numbers (members, posts, categories) from tests/lib/test_numbers.ts: `const BD = await numberBlock();` then `BD + n` (2026-12-18; a number built from the clock fails tools/rules_check.py, rule test-number-from-clock). SQL and browser tests use fixed numbers no other test uses (disputes 4800 and 4801; guide 4900 to 4904). Set any setting a test depends on inside that test.
+- A new API test file goes into the long `npx deno test -A` line of .github/workflows/tests.yml BEFORE tests/lib/test_numbers_test.ts, which stays last (it checks what the files before it left behind; `node tools/test_lists.mjs` says so when it is not).
 - New SQL functions need `revoke all ... from public, anon, authenticated` and `set search_path = public, extensions, pg_temp` (zz_security_test checks).
 - To change an existing SQL function in a new migration: `pg_get_functiondef`, `replace`, raise if nothing changed, `execute`.
 - `agreement_versions`, `ledger_entries`, `guide_events` and similar tables are append-only.

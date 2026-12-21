@@ -11,6 +11,7 @@ import { readStart, toolsDropped, toolsOutOfExperience } from "./lib/profiles/st
 import { richImages, richPlain } from "./lib/profiles/rich.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const WORKER = "test-worker-secret-profiles-0123456789ab";
 const LAWFECTA = "sk-lawfecta" + "P".repeat(40); // rules-ok: a made-up test key
@@ -106,8 +107,9 @@ async function worker(times = 2) {
 }
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 async function member(n: number, plan: string) {
-  const bd = 8_000_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Prof " + n, `p${n}@login.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -912,6 +914,64 @@ Deno.test("step 116: the form and the public page reflect one another", async ()
     bdKeeps = false; bdMode = "ok";
     for (const k of Object.keys(bdEdits)) delete bdEdits[k];
     for (const w of was116) await pool.query("update feature_switches set state = $2 where key = $1", [w.key, w.state]);
+    await pool.query("delete from jobs where kind = 'bd_profile_push' and status = 'queued'").catch(() => {});
+  }
+});
+
+Deno.test("Fix (GitHub Tests run 49977950772): a form that opens while another one takes the public page's edit shows the edit too, with the same version", async () => {
+  // The check "opened twice at the same moment" in step 116 failed by chance, in GitHub and on a local run. When the
+  // second request had read the profile before the first one saved the page's edit, and read what DELA remembers of
+  // the page after it, it found nothing left to take and answered with the older words and the older version.
+  // Here that order happens every time: a whole first request runs at the moment the second one asks what DELA
+  // remembers of the page.
+  const was = (await pool.query("select key, state from feature_switches where key in ('bd_profile_sync', 'profile_two_way', 'profile_contact_rule')")).rows;
+  await pool.query("update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_two_way', 'profile_contact_rule')");
+  bdMode = "ok"; bdKeeps = true;
+  for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+  try {
+    // The form and the public page hold the same words
+    let cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals((await call("POST", "/profile/save", fl.token, { body: { ...cur.body, headline: "Before the two forms" }, version: cur.version })).body.ok, true);
+    await worker(1);
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.headline, cur.listing_pulled], ["Before the two forms", []]);
+    // The member edits the public page, then the form opens twice
+    bdEdits.position = "Edited on the website, two forms open";
+    let between = false, first: Record<string, any> = {};
+    const second = await (await handle(new Request("http://localhost/functions/v1/api/profile", { method: "GET", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token } }), {
+      ...deps,
+      rpc: async (fn, args) => {
+        if (fn === "dela_profile_sync_state" && !between) { between = true; first = (await call("GET", "/profile", fl.token)).body; }
+        return await rpc(fn, args);
+      },
+    })).json();
+    assertEquals(between, true, "the first form opened in between");
+    assertEquals([first.body.headline, first.listing_pulled, first.version], ["Edited on the website, two forms open", ["Headline"], cur.version + 1], "the first form takes the edit");
+    assertEquals([second.body.headline, second.version], [first.body.headline, first.version], "the second form shows the edit and the same version");
+    assertEquals(second.listing_pulled, [], "the edit is taken once");
+    // A save from the second form is accepted: it holds the version that is saved now
+    assertEquals((await call("POST", "/profile/save", fl.token, { body: { ...second.body, city: "Austin" }, version: second.version })).body.ok, true);
+    // AI review, GitHub issue 127. A form that opens alone reads the profile once: the second read is only for a
+    // profile that was saved in between
+    const open = async (through: (fn: string, args: Record<string, unknown>) => Promise<unknown>) =>
+      await (await handle(new Request("http://localhost/functions/v1/api/profile", { method: "GET", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token } }), { ...deps, rpc: through as typeof rpc })).json();
+    let reads = 0;
+    const alone = await open(async (fn, args) => { if (fn === "dela_profile_get") reads++; return await rpc(fn, args); });
+    assertEquals([alone.ok, alone.body.city, reads], [true, "Austin", 1], "one form alone reads the profile once");
+    // The same order with a save from another form in between, and no edit on the public page: the form that was
+    // opening shows the saved words and holds the saved version
+    let saved: Record<string, any> = {};
+    between = false;
+    const third = await open(async (fn, args) => {
+      if (fn === "dela_profile_sync_state" && !between) { between = true; saved = (await call("POST", "/profile/save", fl.token, { body: { ...alone.body, headline: "Saved from the other form" }, version: alone.version })).body; }
+      return await rpc(fn, args);
+    });
+    assertEquals([saved.ok, saved.version], [true, alone.version + 1], "the other form saved in between");
+    assertEquals([third.body.headline, third.version, third.listing_pulled], ["Saved from the other form", saved.version, []], "the form that was opening shows what the other form saved");
+  } finally {
+    bdKeeps = false; bdMode = "ok";
+    for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+    for (const w of was) await pool.query("update feature_switches set state = $2 where key = $1", [w.key, w.state]);
     await pool.query("delete from jobs where kind = 'bd_profile_push' and status = 'queued'").catch(() => {});
   }
 });

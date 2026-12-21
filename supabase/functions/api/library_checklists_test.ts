@@ -8,6 +8,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones } from "./lib/library/checklists.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "C".repeat(40); // rules-ok: a made-up test key
 const OWN_KEY = "sk-proj-member" + "m".repeat(40); // rules-ok: a made-up test key
@@ -63,9 +64,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(n: number, plan: string): Promise<M> {
-  const bd = 8_990_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Checklist " + n, `lc${n}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -649,7 +651,7 @@ Deno.test("agency: no \"Attorney only\" item in an agency's Library; the Library
   const hiring = (await one("select state from feature_switches where key = 'agency_hiring'")).state;
   await setSwitch("agency_hiring", "everyone");
   try {
-    const bd = 8_990_000 + RUN * 10 + 9;
+    const bd = BD + 9;
     const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Checklist agency', 'lc9@test.invalid') returning id", [bd])).id;
     await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [id]);
     await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);

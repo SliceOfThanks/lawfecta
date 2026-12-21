@@ -10,6 +10,7 @@ import { sessionHash } from "./lib/crypto.ts";
 import { sealKey } from "./lib/ai/keycrypt.ts";
 import { AREA_SYSTEM_MARK, areaPrompt, readArea, taskOf } from "./lib/library/classify.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "S".repeat(40); // rules-ok: a made-up test key
 const sent: Array<{ system: string; user: string }> = [];
@@ -65,9 +66,9 @@ async function call(method: string, path: string, session: string, body?: unknow
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 async function member(n: number): Promise<{ token: string; id: string }> {
-  const bd = 8_700_000 + RUN * 10 + n;
+  const bd = BD + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Sources " + n, `ls${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
@@ -582,7 +583,7 @@ Deno.test("an agency that hires drafts from its agency's files on the freelancer
   await setSwitch("agency_hiring", "everyone");
   areaMode = "clear";
   try {
-    const bd = 8_700_000 + RUN * 10 + 8;
+    const bd = BD + 8;
     const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, 'Sources agency', 'ls8@test.invalid') returning id", [bd])).rows[0].id;
     await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [id]);
     await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);

@@ -10,8 +10,10 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { cleanTools, readAttorneyStart, systemsFor, toolNameFromUrl } from "./lib/profiles/start.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const LAWFECTA = "sk-lawfecta" + "A".repeat(40); // rules-ok: a made-up test key
 const asked: string[] = [];
 let aiDown = false;
@@ -49,7 +51,7 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function member(n: number, plan: string, name: string) {
-  const bd = 8_960_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `sa${RUN}n${n}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -274,7 +276,7 @@ Deno.test("final pass: a pasted tool finds its group and stays where it was put;
   assertEquals(systemsFor(tools, groups, { e_signature: ["odd tool"], other: ["Clio"] }).e_signature, ["Odd Tool"], "a tool stays in the group the attorney moved it to");
   assertEquals(systemsFor(tools, groups, { other: ["Clio"] }).practice_management, ["Clio"], "being under Other before is not a choice to keep");
   // The name
-  const bd = 7_300_000_000 + RUN; // a range no other test file uses
+  const bd = await numberBlock();
   const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, '', $2) returning id", [bd, `fin${RUN}@test.invalid`])).id;
   assertEquals((await one("select dela_name_from_profile($1, ' Avery ', 'Lindqvist') r", [p])).r, true);
   assertEquals((await one("select display_name from people where id = $1", [p])).display_name, "Avery Lindqvist");

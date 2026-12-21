@@ -8,6 +8,7 @@ import { catalogCsv, readCatalog } from "./lib/catalog/csv.ts";
 import { changesText, scriptUrlCheck, sheetMessage, sheetUrlCheck, suggestionRow, toolIdFrom } from "./lib/catalog/sheet.ts";
 import { COLUMNS } from "./lib/catalog/csv.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const STACEY_FILE = await Deno.readTextFile(new URL("../../../data/tech-catalog/catalog-2026-11-05.csv", import.meta.url));
 const LINES = STACEY_FILE.trimEnd().split(/\r?\n/);
@@ -57,8 +58,9 @@ async function worker(times = 2) {
   for (let i = 0; i < times; i++) await (await handle(new Request("http://localhost/functions/v1/api/worker", { method: "POST", headers: { "x-dela-worker": WORKER } }), deps)).text();
 }
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 async function member(n: number, plan: string, role?: string) {
-  const bd = 7_300_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await pool.query("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Sheet " + n])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

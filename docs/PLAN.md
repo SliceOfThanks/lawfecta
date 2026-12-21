@@ -4,6 +4,22 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-21): step 130e RELEASED for the Lawfecta Team and the access list, ab69afff (the freelancer Profile page in line with Stacey's mock-up; release record 56)
 - Waiting on Stacey: she tests by hand as stacey+test-freelancer@lawfecta.com and sends revisions; then her word to open profile_header, profile_menu and skills_layout to Everyone.
+## Newest (2026-12-18): test numbers that cannot clash and the Profile form opened twice (built and tested on claude/nice-ramanujan-vivhw1, not released)
+- Done: the two causes of the chance failure in GitHub Tests run 49977950772 are fixed (STATUS.md, top), and two more found while proving it (the documents test depended on the order in which older playbooks are converted; the Library headings browser test did not wait for the page to put the focus back). API test files take their made-up website numbers from tests/lib/test_numbers.ts, a rule in tools/rules_check.py keeps numbers from the clock out, and the Profile form opened twice at the same moment now shows what is saved (supabase/functions/api/app.ts, with its test).
+- Testing: the whole API list on fresh databases, several times, no failure, again on 2026-12-21 with the live code 1b7f64dd merged in. GitHub Tests passed on d043268 (run 50848710010, 2026-12-21). AI review: GitHub issue 127, no "Must fix", its four test points done.
+- Waiting on Stacey: her go to release (an api deploy; no migration, no switch, nothing new on any screen). It can also go out with the next release from another chat that merges this branch.
+- Needs work later: the browser tests (tests/pw) and the SQL tests still use fixed member numbers picked by hand. Those do not come from the clock, so they cannot clash by chance, only when someone picks a number already used.
+## Newest (2026-12-14): step 133, choose the AI models in the admin area (OpenAI and Claude, main and secondary)
+Brief docs/briefs/step-133-ai-model-choice.md.
+- Done: the owner's card "AI models" (admin area, "AI and files"), the model lists that refresh daily, main and secondary AI, every AI job on Lawfecta's key following the main AI, "Test this model", the 7-day table of which model answered.
+- Testing: Stacey's check file docs/tests/step-133-ai-models-chatgpt-prompt.md (owner login). It moves Dela AI to Claude for about ten minutes and puts it back.
+- Waiting on Stacey: ANTHROPIC_API_KEY in Supabase secrets if the card says it is missing; her choice of main AI and models; what Lawfecta's Anthropic account says about keeping text (the reminder says nothing about it until then); OpenAI's prices for the cost report (Settings, "AI provider prices").
+- Needs real use: PILOT_CHECKS 133-1 to 133-3.
+- Next possible steps (brief first): a cheaper second model for the small background checks; OpenAI's "o" reasoning models in the dropdown; a line in the daily health check when the chosen model is no longer offered.
+## Before that (2026-12-14): step 128, the freelancer "Services & skills" in order (switch skills_layout)
+## Newest (2026-12-15): step 130c, the freelancer Profile editor closer to Stacey's mock-up (switch profile_menu, built, not released yet)
+
+## Newest (2026-12-21): step 130e built, the freelancer Profile page in line with Stacey's mock-up (waits for GitHub Tests, the AI review and her go)
 - Built on claude/optimistic-allen-m1ect6 on top of the live code e3d18b64. What it holds: STATUS.md, step 130e. Brief: docs/briefs/step-130e-profile-mockup-match.md.
 - Needs testing: Stacey's check, docs/tests/step-130e-profile-mockup-chatgpt-prompt.md (owner login). Pilot checks 130e-1 to 130e-3.
 - Waiting on Stacey: her go to release it to the Lawfecta Team and the test accounts; later her word to set profile_header, profile_menu and skills_layout to Everyone.
@@ -131,7 +147,7 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 - Fixed from Stacey's one ChatGPT check: the rule lines on the playbook card, the Source link, the sticky focus, side questions, "No rules apply", the action count by the message box. No second check file (Stacey tests once).
 - Needs real use: PILOT_CHECKS 122-8 and 122-9.
 - Waiting on Stacey: her words to open dela_training and tool_web_search to members.
-- Next build (left from the AI review): the search limits as settings, the "in 24 hours" wording, extra tests (RLS on tool_finds, reviewer role, focus in a new chat), and test member numbers that can clash by chance between test files.
+- Next build (left from the AI review): the search limits as settings, the "in 24 hours" wording, extra tests (RLS on tool_finds, reviewer role, focus in a new chat). (Test member numbers that could clash by chance between test files: done 2026-12-18, see the top of this plan.)
 
 ## Earlier (2026-12-13): step 122 is LIVE (code 0c176a49, api 238, release record 28)
 Testing: Stacey's one ChatGPT check, docs/tests/step-122-chatgpt-prompt.md (owner login). dela_training and tool_web_search are "staff"; they open to members after her check.

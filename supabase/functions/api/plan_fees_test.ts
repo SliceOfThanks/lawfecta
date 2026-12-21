@@ -4,13 +4,15 @@
 // Run after tools/dbtest.sh:   deno test -A supabase/functions/api/plan_fees_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { pool } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 let owner = "";
 
 Deno.test("setup", async () => {
-  owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Fee Owner', $2) returning id", [8_600_000 + RUN, "fee" + RUN + "@test.invalid"])).id;
+  owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Fee Owner', $2) returning id", [BD, "fee" + RUN + "@test.invalid"])).id;
   await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [owner]);
 });
 
@@ -20,7 +22,7 @@ Deno.test("every approved plan shows the fee that is charged, on both sides", as
   for (const r of rows) assertEquals([r.code, r.fee_bps], [r.code, r.charged], "the plan shows what is charged");
   assertEquals([(await one("select dela_fee_charged('attorney') f")).f, (await one("select dela_fee_charged('freelancer') f")).f], [500, 500]);
   // What a member is charged does not depend on their plan
-  const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Fee Member', $2) returning id", [8_600_001 + RUN, "feem" + RUN + "@test.invalid"])).id;
+  const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Fee Member', $2) returning id", [BD + 1, "feem" + RUN + "@test.invalid"])).id;
   for (const plan of ["att_free", "att_business"]) {
     await pool.query("select dela_ensure_side($1, 'attorney', $2, 'staff_grant')", [p, plan]);
     await pool.query("update side_profiles set plan_code = $2 where person_id = $1 and side = 'attorney'", [p, plan]);
