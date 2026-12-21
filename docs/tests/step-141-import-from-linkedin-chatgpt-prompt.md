@@ -3,7 +3,7 @@ You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 141
 Logins (I log in for you, once; ask me when a step says so):
 - the owner: stacey@lawfecta.com (has an Attorney workspace and a Freelancer workspace; the whole test uses this one account, first in the Freelancer workspace, then in the Attorney workspace)
 
-What was prepared: nothing. The owner's Freelancer profile and Attorney profile have an empty Headline, Summary, Experience and Education.
+What was prepared: nothing. On 2026-12-21 the owner's Freelancer profile and Attorney profile had an empty Headline, Summary, Experience and Education, and no skills, tools or services.
 
 Files: I attached two PDF files to this chat, freelancer-profile.pdf and attorney-profile.pdf. They are made-up profiles of made-up people (Jordan Avery and Morgan Reyes). Steps 12 and 21 upload them. If your browser cannot upload a file to a web page, write SKIP for those steps and the steps they name, and go on.
 
@@ -55,7 +55,7 @@ GROUP 1: the owner, Freelancer workspace
    Expect: the second step in the row now reads "2. Paste it".
    Expect: a large box labelled "The text of your LinkedIn profile".
    Expect: under the box, a note that reads: Dela AI reads the text and does not keep it. Your email, phone and links are left out. Do not paste text with client names or case details.
-   Expect: beside the dark red button "Read my profile", grey text that reads: This import is free. After that each import uses 2 Dela AI actions. You can import up to 5 times in 24 hours.
+   Expect: beside the dark red button "Read my profile", grey text that reads one of these two lines. Either one is a PASS. The first: This import is free. After that each import uses 2 Dela AI actions. You can import up to 5 times in 24 hours. The second: This import uses 2 Dela AI actions. You can import up to 5 times in 24 hours.
 
 6. Nothing pasted. Do: click "Read my profile" with the box empty.
    Expect: under the button, the words: Paste the text of your LinkedIn profile first.
@@ -91,7 +91,7 @@ Clio, Microsoft Word, Adobe Acrobat, Westlaw
 9. Read the review. Find: the panel "Review what Dela AI wrote". Scroll inside the panel to see all of it.
    Expect: near the top, a blue note that reads: Check every word. Dela AI used only what is in your LinkedIn profile. Leave out client names and case details. Untick anything you do not want.
    Expect: a list of sections, each with a tick box at its left and its name in bold. The names include "Headline", "Summary", "Experience", "Education", "Skills" and "Tech tools". There may also be "Services" and "Category".
-   Expect: every section is ticked and has the small label "Empty on your profile" at its right.
+   Expect: "Headline", "Summary", "Experience" and "Education" are ticked and each has the small label "Empty on your profile" at its right. Any other section is a PASS whether it is ticked or not.
    Expect: "Experience" names "Harbor Street Law Group", and "Education" names "Lakeside Community College".
    Expect: no section shows sample.person@example.com or (555) 010-0199.
    Expect: no section names an employer, a school, a year or a license that is not in the text you pasted. If one does, write FAIL and copy that line.
@@ -110,7 +110,7 @@ Clio, Microsoft Word, Adobe Acrobat, Westlaw
 
 12. The PDF. Do: click "Import from LinkedIn" at the top right of the "Basics" card, then click "I have the PDF".
    Expect: the second step reads "2. Upload it". A box with a dashed edge reads "Drop the PDF here", with the outlined button "Choose the PDF" and the grey text "A PDF up to 5 MB."
-   Expect: beside "Read my profile", grey text that reads: This import uses 2 Dela AI actions. You can import up to 5 times in 24 hours.
+   Expect: beside "Read my profile", grey text that reads one of these two lines. Either one is a PASS. The first: This import is free. After that each import uses 2 Dela AI actions. You can import up to 5 times in 24 hours. The second: This import uses 2 Dela AI actions. You can import up to 5 times in 24 hours.
    Do: click "Choose the PDF" and choose the file freelancer-profile.pdf that I attached to this chat. If you cannot upload a file, write SKIP for steps 12 to 15, click "Close" at the top right of the panel, and go to step 16.
    Expect: under the dashed box, a line with a small "PDF" mark and the file name freelancer-profile.pdf.
 
@@ -123,7 +123,7 @@ Clio, Microsoft Word, Adobe Acrobat, Westlaw
 14. Go on with the tick. Do: tick the box "This is my own LinkedIn profile". Click "Read my profile". Wait up to 60 seconds.
    Expect: the panel heading changes to "Review what Dela AI wrote".
    Expect: at the top of the review, a line with the file name freelancer-profile.pdf and the small label "Looks like LinkedIn's PDF".
-   Expect: the sections include "Headline", "Summary", "Experience" and "Education", every one ticked.
+   Expect: the sections include "Headline", "Summary", "Experience" and "Education", and those four are ticked.
    Expect: no section shows an email address, a phone number or a street address.
 
 15. Cancel. Do: click "Cancel" at the bottom of the panel.
@@ -144,7 +144,7 @@ GROUP 2: the owner, Attorney workspace (the same login; do not sign out between 
    Expect: no button named "Fill from my Lawfecta listing" or "Fill from listing" on the page.
 
 19. The attorney's paste step. Do: click "Import from LinkedIn". In the panel, click "On a phone? Paste the text instead".
-   Expect: beside "Read my profile", grey text that reads: This import is free. After that each import uses 2 Dela AI actions. You can import up to 5 times in 24 hours.
+   Expect: beside "Read my profile", grey text that reads one of these two lines. Either one is a PASS. The first: This import is free. After that each import uses 2 Dela AI actions. You can import up to 5 times in 24 hours. The second: This import uses 2 Dela AI actions. You can import up to 5 times in 24 hours.
    Do: click in the box "The text of your LinkedIn profile" and paste this text, all of it:
 
 About

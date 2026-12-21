@@ -2,6 +2,14 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-21): step 141, Import from LinkedIn (freelancers and attorneys)
+Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release state.
+- Done: the import on the Profile page for both sides and on the freelancer's "Get started", in place of "Fill from listing", behind the switch linkedin_import; two help articles; the answers to AI review 129 and the small ones from 134.
+- Testing: Stacey's check file docs/tests/step-141-import-from-linkedin-chatgpt-prompt.md (owner login, two sample PDFs), after the switch is on "Access list".
+- Waiting on Stacey: her check; her yes or no on keeping the written draft for one day; her word to open it to Everyone.
+- Needs work before Everyone: the open items of AI review 134 listed in STATUS.md (prices in the review's "Now" column, four tests, the sign-in message, the one-day period as a setting).
+- On the day it goes to Everyone: the profile-menu help article revision, help screenshots, the change log entry and the hand-off document.
+- Needs real use: PILOT_CHECKS 141-1 to 141-4.
 ## Newest (2026-12-18): test numbers that cannot clash and the Profile form opened twice (built and tested on claude/nice-ramanujan-vivhw1, not released)
 - Done: the two causes of the chance failure in GitHub Tests run 49977950772 are fixed (STATUS.md, top), and two more found while proving it (the documents test depended on the order in which older playbooks are converted; the Library headings browser test did not wait for the page to put the focus back). API test files take their made-up website numbers from tests/lib/test_numbers.ts, a rule in tools/rules_check.py keeps numbers from the clock out, and the Profile form opened twice at the same moment now shows what is saved (supabase/functions/api/app.ts, with its test).
 - Testing: the whole API list on fresh databases, several times, no failure, again on 2026-12-21 with the live code 1b7f64dd merged in. GitHub Tests passed on d043268 (run 50848710010, 2026-12-21). AI review: GitHub issue 127, no "Must fix", its four test points done.

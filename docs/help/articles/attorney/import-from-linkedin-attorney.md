@@ -31,7 +31,7 @@ What Dela AI never fills:
 - Contact details. The email, phone and links in the PDF are left out before Dela AI reads it.
 - Your firm's Dela AI instructions, your firm's tools setup and your Library.
 
-Dela AI uses only what is in your file. It adds no qualification, license, employer, school, date or result of its own. The file is read and not kept.
+Dela AI uses only what is in your file. It adds no qualification, license, employer, school, date or result of its own. The file is read and not kept. The draft Dela AI writes from it is kept for one day, so the same file sent again is not counted twice, and is then removed.
 
 ## Why you would use it
 - Your profile is filled in a few minutes, without writing it from an empty page.

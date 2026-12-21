@@ -35,7 +35,7 @@ What Dela AI never fills:
 - The profile agreement.
 - The LinkedIn check. An import does not start it and does not pass it.
 
-Dela AI uses only what is in your file. It adds no qualification, employer, school, date or result of its own. The file is read and not kept.
+Dela AI uses only what is in your file. It adds no qualification, employer, school, date or result of its own. The file is read and not kept. The draft Dela AI writes from it is kept for one day, so the same file sent again is not counted twice, and is then removed.
 
 ## Why you would use it
 - Your profile is filled in a few minutes, without writing it from an empty page.

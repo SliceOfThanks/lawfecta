@@ -1,7 +1,7 @@
 # Feature brief: Import from LinkedIn (fill the profile from the member's LinkedIn PDF, freelancers and attorneys)
 
 Step: 141   Spec references: 1A section 7 (profiles), step 96a (guided path), step 67 (no contact details in profiles), step 140 (Connect LinkedIn)
-Status: questions answered by Claude (acceleration mode). NOT approved to build: Stacey 2026-12-21, "plan it out first, once planned mock up the workflow. Do not build until I confirm." Stacey 2026-12-21, later: "Remove it for attorneys too and give them the LinkedIn import."
+Status: BUILT 2026-12-21. Questions answered by Claude (acceleration mode). Stacey 2026-12-21: "plan it out first, once planned mock up the workflow. Do not build until I confirm."; later "Remove it for attorneys too and give them the LinkedIn import."; then, after Claude wrote "Your go also approves the proposed numbers: first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages", she answered "go". The five numbers are approved by that word (config/decisions.json). Still for her to decide: the draft kept for one day (see "As built").
 
 Mockup (clickable, eight screens): docs/mockups/step-141-import-from-linkedin.html
 

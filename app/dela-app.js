@@ -7167,7 +7167,7 @@
         : "Dela AI reads the file and does not keep it. Your email, phone and links are left out. Do not upload a file with client names or case details.", "imp-keep"));
       // The sensitive data notice, shown where people upload or type
       body.appendChild(h("p", { class: "small muted", role: "note", id: "imp-sensitive", text: me.notice ? String(me.notice) : "Never put sensitive data in Dela AI: " + SENSITIVE_KINDS + "." }));
-      if (inStart && (String(o.body.headline || "").trim() || String(o.body.summary || "").trim())) body.appendChild(h("p", { class: "small", id: "imp-replaces", text: "Your profile already has text. Importing replaces the headline, summary, experience, tools and services on the next screens." }));
+      if (inStart && (String(o.body.headline || "").trim() || String(o.body.summary || "").trim() || String(o.body.experience || "").trim() || (o.body.software || []).length || (o.body.services || []).some(function (sv) { return String((sv || {}).title || "").trim(); }))) body.appendChild(h("p", { class: "small", id: "imp-replaces", text: "Your profile already has text. Importing replaces the headline, summary, experience, tools and services on the next screens." }));
       var read = h("button", { class: "blue", type: "button", id: "imp-read" }, "Read my profile");
       read.addEventListener("click", function () {
         if (st.busy) return;
