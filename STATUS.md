@@ -7,10 +7,10 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-## Website head script, 2026-12-21: /search_results sends everyone to /dela?tab=talent (DELA-No-Website-Dashboard 1.3.0), BUILT, waiting for the website connector install; no Dela AI release, branch claude/magical-meitner-61hbxk
+## Website head script, 2026-12-21: /search_results sends everyone to /dela?tab=talent (DELA-No-Website-Dashboard 1.3.0), LIVE 2026-12-21 (Stacey added the head script; checked on the live site); no Dela AI release, branch claude/magical-meitner-61hbxk
 - Stacey 2026-12-21: "no one should access /search_results"; everyone, logged in or not, lands on /dela?tab=talent; nothing changes for freelancers inside Dela AI. Brief docs/briefs/search-results-to-talent.md.
 - widgets/DELA-No-Website-Dashboard.html 1.3.0: opening /search_results (any case, slash, search words) goes to /dela?tab=talent, and links to it are changed. Test tests/pw/no-website-dashboard-test.js (86 checks). No app, api, database, switch, step number or migration number.
-- Install: Stacey's website connector, prompt docs/handoff/bd-search-results-to-talent-prompt.md. The live head box held 1.2.0 on 2026-12-21. Pilot check SR-1.
+- Install: Stacey's website connector, prompt docs/handoff/bd-search-results-to-talent-prompt.md. Installed by Stacey 2026-12-21. Checked the same day in a real browser, not logged in: /search_results and /Search_Results/?q=paralegal land on /dela?tab=talent, the page source holds one copy of version 1.3.0, the home page has no link left to /search_results. GitHub Tests run 50911386149 passed for bcce469b. Not seen by Claude: a logged-in attorney and freelancer (pilot check SR-1).
 - Trap: claude/optimistic-turing-hqpq32 (step 123, on hold) holds an older copy of this script and its test. It must take 1.3.0 before any release, or it undoes this.
 
 ## Step 130f, 2026-12-21: no Business phone, Website, Booking link or LinkedIn address box in the freelancer's profile form, RELEASED 2026-12-21 about 21:50 UTC for the Lawfecta Team and the access list (code_version fcef57fbb94148212bfd792254bc986aea0eba30, api 261, migration 0705, no switch changed, GitHub Tests run 50891995463, release record 59)
