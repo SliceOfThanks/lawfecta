@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Tooling, 2026-12-21: one AI review per release (nothing released to the site), branch claude/determined-lovelace-xlz13l
+- Stacey 2026-12-21: the GitHub Anthropic key cost about $110 in December (111 reviews at about $1; 51 releases recorded). Brief docs/briefs/ai-review-once-per-release.md.
+- CLAUDE.md, Safety kit: one AI review for each release to the site. No second review after fixes, no "second look", none for unreleased work or for changes that release nothing.
+- The "AI review" workflow skips a release already reviewed (same two commits, or the same starting commit and a later commit of the same work) and spends nothing. "again" box only on Stacey's word. Tests in tests/ai_review_test.mjs.
+- A chat gets both when its branch has them: new chats after the pull request into main is merged, open chats after they merge main. Until then an open chat still reviews the old way.
+- Waiting on Stacey: a monthly spend limit on the key's workspace in the Anthropic Console.
+
 ## Step 141, 2026-12-21: Import from LinkedIn, BUILT AND TESTED, RELEASE STATE BELOW, switch linkedin_import, branch claude/adoring-meitner-gsm1yi
 - RELEASE: see the line "Released" at the end of this entry. Until that line is filled in, the site does not have it.
 - What it is: on the Profile page ("Basics", top right) the button "Import from LinkedIn" takes the place of "Fill from listing" for freelancers and attorneys when the switch linkedin_import is on. The member uploads the PDF LinkedIn makes of their own profile ("More", "Save to PDF"), or pastes the text. Contact details are cut, Dela AI sorts and rewrites it (for attorneys who hire, or for freelancers who may work with the firm), and the member reviews each section with a tick box. Nothing is saved until the page's own save button. Freelancers also have it on "Get started", screen 1. Never filled: name, photo, prices, hours, contact details; for attorneys the license, bar number and states.
