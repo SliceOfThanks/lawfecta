@@ -7,11 +7,14 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-## Step 142, 2026-12-21: from the Dela AI chat to an SOP that feels finished, EVALUATION AND PLAN ONLY (nothing built, nothing released), branch claude/bold-brown-ve6xjx
-- Stacey 2026-12-21: her chat-built SOP "Website form intake and consultation booking" opened with "50/100, Needs work, See what to fix (11)" after 9 answers; she expects attorneys to drop off there. Brief with the evidence, five causes, a four-release plan and six questions for her: docs/briefs/step-142-chat-to-sop-first-draft.md.
-- Found (site database, read only): all eight review areas "covered in part" is exactly 50; the first score averages 57 to 60 over 29 reviews, none reached 90; "written for" was empty in 29 of 29 reviews; of her 11 findings, 3 were the chat's own open points, 1 a step Dela AI added, 2 points she had answered, 1 the empty audience.
-- This branch was moved forward to the site's code bff037f (fast-forward) so a build starts from what is live.
-- Waiting on Stacey: the six questions and her go for release 1.
+## Step 142, 2026-12-21: from the Dela AI chat to an SOP that feels finished, BUILT behind the switch chat_to_draft (off), NOT YET RELEASED to the site, branch claude/bold-brown-ve6xjx
+- Why: Stacey answered 9 questions in Ask Dela AI and the SOP opened at 50/100 with "See what to fix (11)". Brief: docs/briefs/step-142-chat-to-sop-first-draft.md.
+- Built (releases 1 to 3 of the brief): the draft reads what the chat settled; "written for" is saved on the document and used by the review; the card "Quick answers before I write it" after "Generate SOP now"; the card "Can someone new follow this?" says what was written and what is left in four groups; "Finish this with Dela AI" asks about what is left one point at a time and writes one change with one undo and the score before and after.
+- Not built: release 4 (a finer score scale and the drop-off report). It waits for Stacey's decision. How the finishing pass counts against Dela AI actions is also hers; today it counts as one draft.
+- Numbers this step holds: migrations 0720, 0721, 0722; help wave 84; switch chat_to_draft; settings documents.chat.quick_answers_max and documents.chat.finish_max_parts.
+- Tests on the merged code, run locally 2026-12-21: rules check, decision sheet check, help check (125 articles), test list check, all SQL tests, the whole API list (1180 passed, 0 failed), and the browser suites playbooks, doc-review, doc-chat, doc-chat-fixes, sop-one, sop-two, c2d-quick (45) and c2d-finish (58).
+- Other chats to merge before release if they are live first: step 130f (freelancer profile, migration 0705, wave 81), step 126f (swimlane, 0710, wave 83), step 143 ("SOP Loading Time", 0706 to 0708, wave 82, not pushed; it may change the same draft route).
+- Waiting on: the GitHub Tests run and the AI review on the final commit, then the release to the site with the switch off, then Stacey's ChatGPT check (docs/tests/step-142-chat-to-draft-chatgpt-prompt.md) with the switch on for the Lawfecta Team.
 
 ## Test numbers that cannot clash, and the Profile form opened twice, 2026-12-18 and 2026-12-21 (branch claude/nice-ramanujan-vivhw1, holds the live code 1b7f64dd, NOT RELEASED)
 - Why: GitHub Tests run 49977950772 (commit aaf6106c, first try, 2026-12-17) failed by chance, 11 of 1,058 API checks. The second try passed. Both causes are found and fixed, and a third chance failure that showed up while proving the fix.

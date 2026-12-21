@@ -1,7 +1,7 @@
 # Feature brief: from the Dela AI chat to an SOP that feels finished
 
 Step: 142   Spec references: step 118a (the build conversation), step 121 (the independent review), step 119f (the score), step 122 (the guided conversation), step 125 (the chat beside a document)
-Status: draft. Evaluation and plan only, nothing built. Questions 1 to 6 wait for Stacey.
+Status: releases 1 to 3 built behind the switch chat_to_draft (Stacey 2026-12-21: "go"). Release 4 is not built and waits for Stacey's decision on the scale. Answers used are under "Answers used for the build" at the end.
 
 ## What Stacey reported (2026-12-21)
 She described her intake process to Dela AI, answered its questions, clicked "Generate playbook now", and the draft opened with "50/100, Needs work, See what to fix (11)". After that much chatting it did not feel like progress. Attorneys will leave at this screen.
@@ -109,3 +109,26 @@ Revise "How the independent review score is worked out", "Check whether someone 
 - "Finish this with Dela AI" ends in one change and one review, and the card shows the score before and after.
 - Misuse: a second click, sensitive data in a box, "Does not apply" on a blocking gap (written into the document, still shown to the approver), a member with no DELA actions left.
 - Target on the site after release 3: a median first score of 75 or more on chat-built SOPs, five or fewer points left at first open, and the finishing pass done in under five minutes.
+
+## Answers used for the build (2026-12-21)
+Stacey said "go" with no changes, so the build used the recommended answer to questions 1, 2, 3 and 6.
+- Question 4 (a finer scale): not built. It changes a number members see, so it waits for Stacey's words.
+- Question 5 (how the finishing pass counts against Dela AI actions): not decided, so nothing about limits changed. Preparing the quick answers card and preparing the finishing pass each count as one chat answer (setting ai.credits.chat). Writing the finishing pass into the document counts as one draft in the chat beside a document (setting ai.credits.playbook), as any draft there does today. A pass that only sets who the document is written for uses no action.
+
+## Two more causes found while building
+- The server never received what the chat had settled. The page sent the conversation as plain text and nothing else, so "does not apply" and the open points were lost. The draft now reads the saved chat and its build card.
+- A long chat lost its newest answers: the page kept the first 20,000 characters. The server now keeps the newest part.
+
+## What it costs today, which the finishing pass replaces
+Each fix made in the chat beside a document is one draft (setting ai.credits.playbook) plus a review. Eleven findings fixed one at a time is up to eleven drafts. The finishing pass is one draft.
+
+## What was built
+- Switch chat_to_draft (off at release). Settings documents.chat.quick_answers_max and documents.chat.finish_max_parts. Migrations 0720, 0721, 0722 (help wave 84).
+- Release 1: the draft reads the chat's build card; "written for" is saved on the document (body.audience) and the review uses it; "Outside service" is a new choice; a point marked not applicable is written as a sentence; open points are marked once as "[To confirm: ...]"; no invented steps; the card says what was written and sorts what is left into four groups.
+- Release 2: the card "Quick answers before I write it" after "Generate SOP now" (route POST /ai/chat/quick-answers). It never blocks writing. No suggestion for a legal deadline, court rule, statute or ethics rule.
+- Release 3: "Finish this with Dela AI" (routes POST /documents/finish/plan and the finish mode of POST /playbooks/chat): one point at a time, one change, one undo, the score before and after.
+- Help: "Finish a draft with Dela AI" (new) and four revised articles.
+- Tests: chat_to_draft_test.ts (19), chat_to_draft_finish_test.ts (13), chat_to_draft_test.sql, tests/pw/c2d-quick-test.js (45 checks), tests/pw/c2d-finish-test.js (58 checks).
+
+## Found by the tests after the parts were joined
+Undo of a finishing pass left "written for" in place. Fixed before release (lib/documents/guide.ts undoPatch, lib/documents/model.ts carryPeople); the two tests that caught it now pass.
