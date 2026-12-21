@@ -30,7 +30,7 @@ Group 1. Log in as the owner. This is the only login in this test.
 1. Go to: https://www.lawfecta.co/login and ask me to log in as the owner.
 
 2. Start a chat. Go to: https://www.lawfecta.co/dela?tab=delegate
-   Find: if the top bar shows two small buttons "Attorney" and "Freelancer", click "Attorney" first. Then find the button "New chat" with a small plus sign, in the top row of the chat card, and click it. Then find the large text box at the bottom of the chat card (clicking in it puts the cursor there).
+   Find: if the top bar shows two small buttons "Attorney" and "Freelancer", click "Attorney" first. Then find the dark red button "New chat" with a small plus sign, at the top right of the page, on the same row as the large heading "Ask Dela AI" and next to the outlined button "Chats & pages". Click "New chat". Then find the large text box at the bottom of the chat card, in the middle of the page.
    Do: type this as one message: Test 143. Our receptionist opens the mail every morning at 9, scans each letter into the matter folder in Google Drive, and emails the attorney a list of what came in by 10. Nothing else is needed. Then click the dark red button "Send".
    Expect: within 60 seconds Dela AI answers in the chat. Under its answer is a row of buttons, and one of them reads "Generate SOP now".
 
@@ -42,7 +42,7 @@ Group 1. Log in as the owner. This is the only login in this test.
    Write down the line that starts with "About", word for word.
 
 4. The countdown moves and the SOP opens. Do: keep watching the box from step 3, without clicking, for up to 3 minutes.
-   Expect: the number in the "About ... left" line gets smaller, and the second line changes at least once (for example from "Reading your conversation" to "Writing the steps"). If it takes longer than the first number said, the line changes to "Taking a little longer than usual. Dela AI is still working." Then the page changes by itself to the new SOP in the Library: a document page whose title starts with words from your message. No small box appears in the bottom left corner of the screen. The box "Writing your SOP" is gone from the left menu.
+   Expect: the number in the "About ... left" line gets smaller, and the second line changes at least once (for example from "Reading your conversation" to "Writing the steps"). If it takes longer than the first number said, the line changes to "Taking a little longer than usual. Dela AI is still working." Then the page changes by itself to the new SOP in the Library: a document page with a title about opening the mail. No small box appears in the bottom left corner of the screen. The box "Writing your SOP" is gone from the left menu.
    Write down how many seconds it took from your click to the SOP opening, roughly.
 
 5. Back to the same chat. Do: click "Ask Dela AI" in the menu on the left. Do not type a link and do not reload the page.
@@ -52,7 +52,7 @@ Group 1. Log in as the owner. This is the only login in this test.
    Expect: the Projects page opens and stays open. In the left menu, the small box "Writing your SOP" is still there and its time keeps going up.
 
 7. The pop-up in the corner. Do: stay on the Projects page without clicking, for up to 3 minutes.
-   Expect: the Projects page does not change to another page. A small white box with a dark red line on its left side appears in the bottom left corner of the screen, over the bottom of the left menu. It reads "Your SOP is ready" in bold, then a title in grey that starts with words from your message, then the underlined words "Open SOP". At its top right is a small "×". The box "Writing your SOP" is gone from the left menu.
+   Expect: the Projects page does not change to another page. A small white box with a dark red line on its left side appears in the bottom left corner of the screen, over the bottom of the left menu. It reads "Your SOP is ready" in bold, then the SOP's title in grey, then the underlined words "Open SOP". At its top right is a small "×". The box "Writing your SOP" is gone from the left menu.
 
 8. The pop-up stays on another page. Do: click "Talent" in the menu on the left.
    Expect: the Talent page opens, and the box "Your SOP is ready" is still in the bottom left corner.
