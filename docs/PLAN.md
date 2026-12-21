@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-21): step 130f RELEASED for the Lawfecta Team and the access list, fcef57fb (no Business phone, Website, Booking link or LinkedIn address box in the freelancer's form; api 261, migration 0705, release record 59)
+- Done: built, tested, AI review 128 handled, released (STATUS.md, top).
+- Needs testing: Stacey's own look as stacey+test-freelancer@lawfecta.com. Pilot checks 130f-1 and 130f-2.
+- Waiting on Stacey: more revisions if any; "above" or "under" for the privacy line in Basics; her word to open profile_header, profile_menu and skills_layout to Everyone.
+- Before profile_menu goes to Everyone (adds to the lists under steps 130c and 130e): the guide "Why contact details are removed from profiles" (contact-details-rule) still says "Your phone, website and booking link fields stay private"; reword it to say freelancer profiles have no such boxes. Check get-started-freelancer and your-live-profile for the same boxes. The agency profile on the Agency page was not looked at in this step: check whether it has a phone, website or booking link box and treat it the same way.
+- Open question for Stacey: values typed before (phone, website, booking link) stay saved and private. Deleting them needs her words. What members typed on the website's own listing is outside Dela AI; a website connector prompt can clear it.
 ## Newest (2026-12-21): step 130e RELEASED for the Lawfecta Team and the access list, ab69afff (the freelancer Profile page in line with Stacey's mock-up; release record 56)
 - Waiting on Stacey: she tests by hand as stacey+test-freelancer@lawfecta.com and sends revisions; then her word to open profile_header, profile_menu and skills_layout to Everyone.
 ## Newest (2026-12-18): test numbers that cannot clash and the Profile form opened twice (built and tested on claude/nice-ramanujan-vivhw1, not released)
