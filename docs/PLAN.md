@@ -2,6 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-21): step 130g, contact details off front-facing pages and the Profile page for everyone. Built, NOT released (STATUS.md, top)
+- Waiting on the swimlane chat's release (126f), then part 1 (the claim page fix) is released from this chat.
+- Waiting on Stacey: the website connector prompt (docs/handoff/bd-hide-provider-contact-prompt.md) and its report; the main category check on the test freelancer (pilot check 128-5); "above" or "under" for the privacy line in Basics.
+- Then part 2 in one release: help wave 88 (0740), the three switches to Everyone, the change log entry and the hand-off document.
+- Numbers held by this chat: help wave 88, migration 0740.
 ## Newest (2026-12-21): step 130f RELEASED for the Lawfecta Team and the access list, fcef57fb (no Business phone, Website, Booking link or LinkedIn address box in the freelancer's form; api 261, migration 0705, release record 59)
 - Done: built, tested, AI review 128 handled, released (STATUS.md, top).
 - Needs testing: Stacey's own look as stacey+test-freelancer@lawfecta.com. Pilot checks 130f-1 and 130f-2.

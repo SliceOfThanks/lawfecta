@@ -538,6 +538,14 @@ How to read the "State" column:
 | 130e-2 | A real freelancer finds the time zone, the hours a week and the agreement inside Basics without asking where they went | Ask the test freelancers and the first members once the menu is open to everyone; watch the support chat for "time zone" and "agreement" | Not yet | The box opens by itself while an item in it is missing, and the checklist's "Edit" opens it. |
 | 130e-3 | With a real uploaded photo, "Change photo" opens the upload button and the ready-made pictures, and a new photo is kept after "Save my picture" | A test freelancer uploads a photo on the real site | Not yet | The check file does not upload or save, because it runs on the owner's real profile. |
 
+## Step 130g: contact details off every front-facing page (part 1 built 2026-12-21, not released yet)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 130g-1 | The claim page of an unclaimed freelancer or agency listing on www.lawfecta.co shows no "Website:" line | Open one such claim page after the release | Not yet | Attorney claim pages keep the firm website |
+| 130g-2 | https://www.lawfecta.co/search_results and a provider's listing page show no phone, website, appointment link or social link, logged out | The website connector's report, then this chat reads both pages again | Not yet | Website setting, not Dela AI code |
+| 130g-3 | After the three Profile switches go to Everyone, a member who is not on the access list sees the "Profile sections" menu and the revised guides | A member's report, or the first support question about the Profile page | Not yet | |
+
 ## Step 130f: no Business phone, Website, Booking link or LinkedIn address box in the freelancer's form (released 2026-12-21 for the Lawfecta Team and the access list, commit fcef57fb, release record 59)
 
 | # | What must be seen working | How we will know | State | Notes |
