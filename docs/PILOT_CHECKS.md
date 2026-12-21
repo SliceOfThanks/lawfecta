@@ -532,7 +532,7 @@ How to read the "State" column:
 | 135-4 | The switch "current_format_lock" shows in the admin area under "Switches" and reads "Everyone" after the release | Stacey opens https://www.lawfecta.co/dela-admin?tab=switches and types "current format" in the "Find a switch" box at the top. One row shows, under the heading "Other": "Documents: a new document or version is saved only in the current format; an older-format save is refused" | Not yet | If Dela AI is ever taken back to a version from before step 135, this switch is turned off first. It sits under "Other" because the admin page file was left alone (another chat is changing it). |
 | 135-5 | On the real site, in a Library that is full, `Create "..." as a new draft` makes no draft and no link: the window "Limit reached" opens with "You've saved 3 of 3 documents" | Stacey's check file as the owner (Attorney Free, 3 of 3 documents), step 18 | Not yet | Proven in the browser test on the test database. If the owner's Library has room on the day, the step says so and the count is read again. |
 
-## Step 130e: the freelancer Profile page in line with the mock-up (switches profile_header and profile_menu on "list"; built 2026-12-21, not released yet; check file docs/tests/step-130e-profile-mockup-chatgpt-prompt.md)
+## Step 130e: the freelancer Profile page in line with the mock-up (switches profile_header and profile_menu on "list"; released 2026-12-21, commit ab69afff, release record 56; check file docs/tests/step-130e-profile-mockup-chatgpt-prompt.md)
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
