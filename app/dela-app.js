@@ -3155,12 +3155,31 @@
     gen.pops = gen.pops.filter(function (x) { return x.key !== p.key; });
     gen.pops.unshift(p);
     gen.pops = gen.pops.slice(0, 3);
+    genKeep();
     genPaint(true);
   }
-  function genPopClose(key) { gen.pops = gen.pops.filter(function (x) { return x.key !== key; }); genPaint(); }
+  function genPopClose(key) { gen.pops = gen.pops.filter(function (x) { return x.key !== key; }); genKeep(); genPaint(); }
+  // A "ready" pop-up is also kept in this browser for this member, so a reload does not lose it. Only what opens the
+  // document is kept: its ID, title and Library.
+  function genOpenDoc(org, id) { return function () { lib.org = org; lib2Forget(); tab = "library"; draw(); openPlaybook(id, "read"); window.scrollTo(0, 0); }; }
+  function genKeep() {
+    var who = me && me.person ? String(me.person.id || "") : "";
+    genStore("pops", gen.pops.filter(function (p) { return p.ok && p.id; }).map(function (p) { return { who: who, side: me.side, key: p.key, word: p.word, title: p.title, id: p.id, org: p.org }; }));
+  }
+  function genRestore() {
+    if (gen.restored || !gpOn()) return;
+    gen.restored = true;
+    var who = me && me.person ? String(me.person.id || "") : "", a = genStore("pops");
+    (Array.isArray(a) ? a : []).forEach(function (p) {
+      if (!p || p.who !== who || p.side !== me.side || typeof p.id !== "string" || typeof p.org !== "string") return;
+      if (gen.pops.some(function (x) { return x.key === p.key; })) return;
+      gen.pops.push({ key: String(p.key), ok: true, word: p.word === "policy" ? "policy" : p.word === "SOP" ? "SOP" : "playbook", title: String(p.title || "").slice(0, 200), id: p.id, org: p.org, open: genOpenDoc(p.org, p.id) });
+    });
+  }
   function genPaint(fresh) {
     if (gen.host && gen.host.parentNode) gen.host.parentNode.removeChild(gen.host);
     gen.host = null;
+    genRestore();
     if (!gen.pops.length || !app) return;
     gen.host = h("div", { class: "gen-pops", id: "gen-pops", role: "region", "aria-label": "Documents Dela AI wrote for you" }, gen.pops.map(function (p, i) {
       return h("div", { class: "gen-pop" + (p.ok ? "" : " bad"), id: i ? null : "gen-pop", role: fresh && !i ? (p.ok ? "status" : "alert") : null },
@@ -3218,7 +3237,7 @@
             lib.questions = r.questions || []; lib.docNotices = r.notices || []; lib.suggested = r.suggested_type || null;
             lib2Forget(); tab = "library"; draw(); openPlaybook(r.id, "read"); window.scrollTo(0, 0);
           };
-          if (away()) { genPop({ key: forChat, ok: true, word: word, title: title, open: openIt }); if (chat.id === forChat) drawChat(); return; }
+          if (away()) { genPop({ key: forChat, ok: true, word: word, title: title, id: String(r.id), org: L.org_id, open: openIt }); if (chat.id === forChat) drawChat(); return; }
           openIt();
           return;
         }
