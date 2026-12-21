@@ -7,6 +7,9 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Needs testing: Stacey's check, docs/tests/step-130e-profile-mockup-chatgpt-prompt.md (owner login). Pilot checks 130e-1 to 130e-3.
 - Waiting on Stacey: her go to release it to the Lawfecta Team and the test accounts; later her word to set profile_header, profile_menu and skills_layout to Everyone.
 - Before profile_menu goes to Everyone (adds to the list under step 130c below): the older guides that name "Fill from my Lawfecta listing", "Save and update my directory listing", the menu items "Categories & skills", "Services", "Contact details", "Work hours & agreement" and "Profile documents" (your-live-profile, choose-your-categories, profile-and-public-page, and the guides listed under 130c) need the new names for members who have the menu; the change log entry and the hand-off document for steps 130c to 130e are written that day; the two open items from the Header chat stay open (the older Home's "Open your profile" link, and the Help Center note for plans that cannot write articles).
+- After the release: Stacey runs the 130e check file first, then the 130d check file (docs/tests/step-130d-profile-links-chatgpt-prompt.md, rewritten on 2026-12-21 for the new page; its report goes on release record 44).
+- Needs work later (AI review 126): make the release functions refuse when the live version is not the one the release was built on, so two chats cannot undo each other's release; make the two timing-dependent checks in profiles_test.ts and documents_test.ts wait for the page's own signal.
+- For Stacey to decide: the privacy line in Basics sits under Summary as in her mock-up; the AI review would put it above Headline, where a member reads it before typing.
 - Next: the public profile page a visitor sees, if Stacey wants it closer to a mock-up too.
 
 ## Newest (2026-12-18): step 134 release 2 built, waiting for release

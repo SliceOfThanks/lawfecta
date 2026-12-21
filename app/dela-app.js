@@ -6608,7 +6608,7 @@
     // Step 130e (Stacey's mock-up of 2026-12-20): with the menu, the notice is one short line under Summary. Headline and
     // Summary both carry it as their description, so a screen reader says it when the cursor enters either box (the
     // sensitive data rule: the notice is shown where people type; AI review 111 asked that it is met before typing)
-    var pubNote = pm ? h("p", { class: "small muted pf-pub-line", role: "note", id: "pf-pub-note", text: "Your profile is public. Leave out client names, case details and confidential client information." })
+    var pubNote = pm ? h("p", { class: "small muted pf-pub-line", role: "note", id: "pf-pub-note", text: "Your profile is public: anyone can open your Lawfecta directory page. Leave out client names, case details and confidential client information." })
       : h("p", { class: "notice", role: "note", text: "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members. Do not include confidential client information, client names or case details." });
     if (!pm) card.appendChild(pubNote);
     // Stacey 2026-12-11: "add back the Fill from my Lawfecta listing until I reinstruct to remove it" (removed in

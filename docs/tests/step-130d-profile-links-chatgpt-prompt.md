@@ -25,7 +25,7 @@ HOW TO WORK (read this first; it saves time and credits)
 
 ## The steps (one login: the owner)
 
-Never click "Save", "Save and update my directory listing", "Save services", "Save availability", "Save firm details", "Save my picture", "Add the license", "Add day off", "Fill from my Lawfecta listing", "Upload a photo", "Change photo", "Use the default picture", "Add a logo", "Available for new work", "Some hours only", "Not taking new work", "Start the LinkedIn check", "Let Dela AI fill in my profile", "Let Dela AI set up my firm", "I will fill in my profile myself", any ready-made picture, any practice area button, or any button that starts with "Ask for" or "Send". In the strip at the top of the preview, never click "Edit profile" or "Preview as attorney". On the "Get started" page and the "Settings" page, click and type nothing except what a step names: their boxes and choices save as soon as they are changed.
+Never click "Save", "Save changes", "Save and update my directory listing", "Save services", "Fill from listing", "Save availability", "Save firm details", "Save my picture", "Add the license", "Add day off", "Fill from my Lawfecta listing", "Upload a photo", "Change photo", "Use the default picture", "Add a logo", "Available for new work", "Some hours only", "Not taking new work", "Start the LinkedIn check", "Let Dela AI fill in my profile", "Let Dela AI set up my firm", "I will fill in my profile myself", any ready-made picture, any practice area button, or any button that starts with "Ask for" or "Send". In the strip at the top of the preview, never click "Edit profile" or "Preview as attorney". On the "Get started" page and the "Settings" page, click and type nothing except what a step names: their boxes and choices save as soon as they are changed.
 
 Read these four points before step 1:
 - Move between pages only with the left menu and the buttons the steps name. Type a link only in a step that has a "Go to" line with a link. A typed link reloads the page, which closes the preview and drops the unsaved changes that some steps check. A step with no "Go to" line goes on from the page the step before it left open.
@@ -47,7 +47,7 @@ Read these four points before step 1:
 3. The checklist's "Edit" for Practice areas.
    Find: the banner at the top of the page.
    Do: if the banner shows "View checklist", click it (if it shows "Hide checklist", the list is already open). On the row "Services & skills", click "Show 3 items" (if that row already shows "Hide items", skip this). Three smaller rows show under it: "Practice areas", "At least one service" and "Tech tools you use". On the smaller row "Practice areas", click "Edit".
-   Expect: "Categories & skills" is pink in the "Profile sections" menu, and its part shows on the right. The page moves down to the box "Practice areas". Its title line has a small dark red circle with a white "!", the bold words "Practice areas", a small label "0 picked" and the grey words "None picked yet". The box is open: under its title line are the grey line "The areas of law of the firms you support.", a search box "Find a practice area" and a list of practice areas as small rounded buttons.
+   Expect: "Services & skills" is pink in the "Profile sections" menu, and its part shows on the right. The page moves down to the box "Practice areas". Its title line has a small dark red circle with a white "!", the bold words "Practice areas", a small label "0 picked" and the grey words "None picked yet". The box is open: under its title line are the grey line "The areas of law of the firms you support.", a search box "Find a practice area" and a list of practice areas as small rounded buttons.
    Do: without clicking anywhere, press the Enter key once.
    Expect: the "Practice areas" box folds: the search box and the list go away and only its title line stays. This shows the keyboard focus is on the box's own title line.
    Do: press Enter once more. Expect: the box opens again.
@@ -55,10 +55,10 @@ Read these four points before step 1:
 
 4. "Continue setup" opens Basics from another part.
    Find: the card "Profile sections", at the left of the form.
-   Do: click "Work hours & agreement".
-   Expect: "Work hours & agreement" is pink, and the part with that heading shows on the right.
+   Do: click "Experience".
+   Expect: "Experience" is pink, and the part with the heading "Experience & education" shows on the right.
    Do: scroll to the top of the page and click the dark red "Continue setup →" in the banner.
-   Expect: "Basics" is pink in the menu and "Work hours & agreement" is no longer pink. The part "Basics" shows on the right, and the "Headline" box has the typing cursor: a dark outline around the box and a blinking cursor in it. The cursor is not on the button "Fill from my Lawfecta listing".
+   Expect: "Basics" is pink in the menu and "Experience" is no longer pink. The part "Basics" shows on the right, and the "Headline" box has the typing cursor: a dark outline around the box and a blinking cursor in it. The cursor is not on the button "Fill from listing".
    Do: without clicking anywhere, type the letter q. Expect: the q appears in the "Headline" box. Then press Backspace once, so the box is empty again.
 
 5. The Meetings page's "Open my Profile" closes the preview.
@@ -98,12 +98,12 @@ Read these four points before step 1:
 
 10. Home's "See all 10 details in my profile" opens Basics.
     Find: the card "Profile sections", at the left of the form.
-    Do: click "Contact details". Expect: "Contact details" is pink and its part shows on the right.
+    Do: click "Experience". Expect: "Experience" is pink and its part shows on the right.
     Do: scroll to the top and click "Preview profile". Then click "Home" in the left menu. If the "Get started" page opens, touch nothing on it and click "Home" in the left menu again.
     Find: the Home page, title "Your Workspace". Near the bottom of the page is the card "Complete your profile", with a pink label "2 of 12 details complete", the small words "Your next step", the bold line "Let Dela AI fill in your profile", the dark red button "Let Dela AI fill in my profile" (do not click it), and the underlined dark red words "See all 10 details in my profile" and "View my live profile".
     Do: click "See all 10 details in my profile".
-    Expect: the Profile form, and the preview is closed (no "← Back to the profile form", no strip "Previewing as an attorney"). "Basics" is pink in the menu and "Contact details" is no longer pink. The "First name" box has the typing cursor (a dark outline and a blinking cursor). The cursor is not on the button "Fill from my Lawfecta listing" and not on the photo button ("Upload a photo" or "Change photo").
-    Do: without clicking anywhere, type the letter q. Expect: the q appears at the end of the name in the "First name" box, and in the bold name next to the picture. Press Backspace once, so the name is as before.
+    Expect: the Profile form, and the preview is closed (no "← Back to the profile form", no strip "Previewing as an attorney"). "Basics" is pink in the menu and "Experience" is no longer pink. The "Headline" box has the typing cursor (a dark outline and a blinking cursor): the name boxes are folded behind "Edit name", so "Headline" is the first box. The cursor is not on the button "Fill from listing" and not on "Edit name" or "Change photo".
+    Do: without clicking anywhere, type the letter q. Expect: the q appears in the "Headline" box. Press Backspace once, so the box is empty again.
 
 11. The meeting change is still kept.
     Find: the card "Profile sections", at the left of the form.
@@ -114,7 +114,7 @@ Read these four points before step 1:
     Expect: the title "Edit profile" and the banner with the same "N of M complete" as in step 2.
     Do: click "Meeting hours" in the "Profile sections" menu.
     Expect: "Time zone" shows what you wrote down in step 6, "Saturday" is as it was before step 6, and there are no words "Unsaved changes" next to "Save availability".
-    Do: click "Basics" in the menu. Expect: the "Headline" box is empty, and neither the "First name" box nor the bold name next to the picture has a q.
+    Do: click "Basics" in the menu. Expect: the "Headline" box is empty, and the bold name next to the picture has no q.
 
 ### Attorney workspace (steps 13 to 21)
 

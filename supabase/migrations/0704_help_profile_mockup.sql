@@ -30,7 +30,7 @@ Marks next to an item show how it stands:
 - Your photo, with your name and "Freelancer" beside it. Under your name, **Edit name** opens the **First name** and **Last name** boxes. They are already open when a name is missing.
 - **Change photo**, at the right of your name. It opens **Upload another photo**, **Use the default picture** and "Or choose a ready-made picture", a set of pictures to choose from. With no photo yet it says **Add a photo**, it is already open, and the button in it is **Upload a photo**.
 - **Headline** and **Summary** together, each with **✦ Write with Dela AI** at the right of its name.
-- One line under **Summary**: "Your profile is public. Leave out client names, case details and confidential client information."
+- One line under **Summary**: "Your profile is public: anyone can open your Lawfecta directory page. Leave out client names, case details and confidential client information."
 - The **Draft with Dela AI** box, headed "Let Dela AI draft your headline, summary and services".
 - **Work hours & agreement**, a line you click to open. It holds your time zone, your usual hours, your hours a week, the states you will not work for and the profile agreement. It is already open when one of its required items is missing.
 - **Contact details**, a line you click to open.
@@ -135,7 +135,7 @@ Marks next to an item show how it stands:
 - Your photo, with your name and "Freelancer" beside it. Under your name, **Edit name** opens the **First name** and **Last name** boxes. They are already open when a name is missing.
 - **Change photo**, at the right of your name. It opens **Upload another photo**, **Use the default picture** and "Or choose a ready-made picture", a set of pictures to choose from. With no photo yet it says **Add a photo**, it is already open, and the button in it is **Upload a photo**.
 - **Headline** and **Summary** together, each with **✦ Write with Dela AI** at the right of its name.
-- One line under **Summary**: "Your profile is public. Leave out client names, case details and confidential client information."
+- One line under **Summary**: "Your profile is public: anyone can open your Lawfecta directory page. Leave out client names, case details and confidential client information."
 - The **Draft with Dela AI** box, headed "Let Dela AI draft your headline, summary and services".
 - **Work hours & agreement**, a line you click to open. It holds your time zone, your usual hours, your hours a week, the states you will not work for and the profile agreement. It is already open when one of its required items is missing.
 - **Contact details**, a line you click to open.

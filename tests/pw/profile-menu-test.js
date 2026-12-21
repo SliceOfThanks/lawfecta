@@ -130,8 +130,8 @@ async function showAll(page) {
   const st = await sr(page, `const l = r.querySelector("#pf-checklist"), a = r.querySelector("#pfb-all"); return { hidden: l ? l.hidden : null, all: a ? a.getAttribute("aria-expanded") : null };`);
   if (st.hidden) await $(page, "#pfb-toggle").click();
   // Step 130e: "Show all requirements" sits inside "How matching works"
-  await sr(page, `const d = r.querySelector("#pfb-how"); if (d) d.open = true; return true;`);
-  if (st.all === "false") await $(page, "#pfb-all").click();
+  if (await sr(page, `const d = r.querySelector("#pfb-how"); return !!d && !d.open;`)) await $(page, "#pfb-how > summary").click();
+  if (await sr(page, `const a = r.querySelector("#pfb-all"); return !!a && a.getAttribute("aria-expanded") === "false";`)) await $(page, "#pfb-all").click();
 }
 const panelShown = (page) => sr(page, `return [...r.querySelectorAll(".pf-mmain > .pf-panel")].filter((p) => p.style.display !== "none").map((p) => p.id).join(",");`);
 // Sets switches for one part of the test. The function it gives back puts them as they were, for a finally block.
@@ -488,7 +488,7 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     ok(bas.save.trim() === "Save changes" && bas.next === 0 && bas.fillDesc === "pf-fill-note", "the button is \"Save changes\", there is no \"Next:\" link, and the fill button is described by its note: " + JSON.stringify([bas.save, bas.next, bas.fillDesc]));
     ok(bas.sum && !bas.summarySec && bas.sumAfterHead, "Summary is in Basics, under Headline, and has no section of its own");
     // AI review 111: the notice is read before the first public box a member writes in (the sensitive data rule)
-    ok(bas.noteAfterSum && /Your profile is public\. Leave out client names, case details and confidential client information\./.test(bas.noteText || "") && bas.notes === 0 && bas.desc.every((d) => d.split(" ").indexOf("pf-pub-note") >= 0),
+    ok(bas.noteAfterSum && /Your profile is public: anyone can open your Lawfecta directory page\. Leave out client names, case details and confidential client information\./.test(bas.noteText || "") && bas.notes === 0 && bas.desc.every((d) => d.split(" ").indexOf("pf-pub-note") >= 0),
       "the public profile notice is one line under Summary, and a screen reader hears it on Headline and on Summary (the sensitive data rule): " + JSON.stringify([bas.noteAfterSum, bas.noteText, bas.notes, bas.desc]));
     await p.screenshot({ path: path.join(SHOTS, "profile-menu-basics.png"), fullPage: false });
     // The name beside the picture follows what is typed, and the typed name stays while other parts open
@@ -620,6 +620,18 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
     m = await readMenu(p);
     it = Object.fromEntries(m.items.map((i) => [i.id, i]));
     ok(it.verify.mark === "done" && it.verify.sr.trim() === "(done)", "a passed check is \"done\" (green tick)");
+    // AI review 126: a done milestone's button is clicked, not only read. "View status" opens the check itself
+    if (await sr(p, `return r.querySelector("#pf-checklist").hidden;`)) await $(p, "#pfb-toggle").click();
+    const liDone = await sr(p, `const m = r.querySelector("#pf-checklist li.pfb-ms[data-ms=li]"), b = m && m.querySelector(".pfb-ms-act"); return m && { done: m.classList.contains("pfb-done"), word: b && b.getAttribute("aria-label"), more: !!m.querySelector(".pfb-more") };`);
+    let dn = await focusAfter(p, $(p, "#pf-checklist li.pfb-ms[data-ms=li] .pfb-ms-act"));
+    ok(liDone && liDone.done && liDone.word === "View status: LinkedIn verification" && await current(p) === "verify" && (await panelShown(p)) === "pf-panel-match" && dn && dn.inVerify, "\"View status\" on a passed LinkedIn verification opens the LinkedIn check, with the cursor in its card: " + JSON.stringify([liDone, await current(p), dn]));
+    const doneMs = await sr(p, `return [...r.querySelectorAll("#pf-checklist li.pfb-ms.pfb-done")].map((m) => m.getAttribute("data-ms")).filter((k) => k === "info" || k === "skills" || k === "exp");`);
+    const DEST = { info: "basics", skills: "services", exp: "experience" };
+    for (const k of doneMs) {
+      dn = await focusAfter(p, $(p, "#pf-checklist li.pfb-ms[data-ms=" + k + "] .pfb-ms-act"));
+      ok(await current(p) === DEST[k] && await shown(p, "#pf-sec-" + DEST[k]), "\"Edit\" on the done milestone \"" + k + "\" opens " + DEST[k] + ": " + JSON.stringify([await current(p), dn]));
+    }
+    console.log("done milestones clicked: li" + (doneMs.length ? ", " + doneMs.join(", ") : ""));
     await p.screenshot({ path: path.join(SHOTS, "profile-menu-marks.png"), fullPage: false });
     await s.ctx.close();
 
@@ -639,6 +651,58 @@ const guideTitle = async (slug) => ((await sql(`select title from help_articles 
       ok(await $(p, "#pf-sec-basics .helpbox").count() === 0, "a second click closes the facts box");
       await s.ctx.close();
     } finally { await backAi(); }
+
+    // ---------- AI review 126: the folded boxes of Basics in their other states ----------
+    // A filled name: the checklist's "Edit" on First name unfolds "Edit name" and puts the cursor in the box
+    s = await open(browser, FL);
+    p = s.page;
+    await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    ok(await sr(p, `return !r.querySelector("#pf-names").open;`), "(both names are filled, so \"Edit name\" starts folded)");
+    await showAll(p);
+    await focusAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=first_name] .pfb-act"));
+    const fnAt = await cursorAt(p, (x) => x.pf === "first_name" && x.inBasics);
+    ok(fnAt.got && await current(p) === "basics" && await sr(p, `return r.querySelector("#pf-names").open;`), "the checklist's \"Edit\" on a filled First name unfolds \"Edit name\" with the cursor in First name: " + JSON.stringify(fnAt.x));
+    await s.ctx.close();
+    // A missing last name, a photo, and a missing contact item
+    const keepProf = (await sql(`select body::text b, missing from member_profiles where person_id = ${PID(FL)} and side = 'freelancer'`))[0];
+    try {
+      await sql(`update member_profiles set body = body || '{"last_name":"","photo_url":"https://www.lawfecta.co/images/menu-test.png"}'::jsonb, missing = array_cat(array_remove(array_remove(missing, 'last_name'), 'city'), array['last_name','city']) where person_id = ${PID(FL)} and side = 'freelancer'; select 1`);
+      s = await open(browser, FL);
+      p = s.page;
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      const st2 = await sr(p, `const q = (x) => r.querySelector(x); return { names: q("#pf-names").open, who: q("#pf-who-n").textContent.trim(), photoOpen: q("#pf-photo-box").open, photoSum: q("#pf-photo-box > summary").textContent.replace("⌄", "").trim(), upload: q("#photo-upload").textContent.trim(),
+        contact: q("#pf-sec-contact").open, work: q("#pf-sec-work").open};`);
+      ok(st2.names === true, "with a last name missing, \"Edit name\" is open by itself, so the member finds the box: " + JSON.stringify(st2));
+      ok(st2.photoOpen === false && st2.photoSum === "Change photo" && st2.upload === "Upload another photo", "with a photo, \"Change photo\" starts folded and the button in it reads \"Upload another photo\": " + JSON.stringify([st2.photoOpen, st2.photoSum, st2.upload]));
+      const srvMiss = (await sql(`select missing from member_profiles where person_id = ${PID(FL)} and side = 'freelancer'`))[0].missing;
+      ok(srvMiss.indexOf("city") < 0 || st2.contact === true, "with a required contact item missing, \"Contact details\" is open by itself: " + JSON.stringify([srvMiss, st2.contact]));
+      console.log("contact item kept as missing by the server: " + (srvMiss.indexOf("city") >= 0));
+      await $(p, "#pf-photo-sum").click();
+      ok(await shown(p, "#photo-upload") && await sr(p, `return r.querySelector("#pf-photo-box").open;`), "a click on \"Change photo\" shows the upload button");
+      await s.ctx.close();
+    } finally { await sql(`update member_profiles set body = '${keepProf.b.replace(/'/g, "''")}'::jsonb, missing = '{${keepProf.missing.join(",")}}' where person_id = ${PID(FL)} and side = 'freelancer'; select 1`); }
+
+    // ---------- AI review 126: with the menu off (the page every member has today), "Write with Dela AI" still opens one box and closes it ----------
+    const backOldAi = await setSwitches({ profile_menu: "off", ai_generation: "everyone" });
+    try {
+      for (const [who, uid] of [["freelancer", FL], ["attorney", ATT]]) {
+        s = await open(browser, uid);
+        p = s.page;
+        // The attorney's form is behind the page button "Profile"; a box of the form may sit in a section that is not open
+        if (who === "attorney") { await waitFor(p, "Profile and verification"); await $(p, ".pf-tabs[role=tablist]").getByRole("tab", { name: "Profile", exact: true }).click(); }
+        await $(p, "#sec-profile .ai-btn:visible").first().waitFor({ timeout: 15000 });
+        const btn = $(p, "#sec-profile .ai-btn:visible").first();
+        ok(await $(p, "#pf-menu").count() === 0 && await $(p, "#sec-profile .pf-ai-link").count() === 0, "menu off, " + who + ": the older page, with the button under its box");
+        await btn.click();
+        const one = await $(p, "#sec-profile .helpbox").count();
+        await btn.click();
+        const none = await $(p, "#sec-profile .helpbox").count();
+        await btn.click();
+        const again = await $(p, "#sec-profile .helpbox").count();
+        ok(one === 1 && none === 0 && again === 1, "menu off, " + who + ": \"Write with Dela AI\" opens one facts box, a second click closes it, a third opens one again: " + JSON.stringify([one, none, again]));
+        await s.ctx.close();
+      }
+    } finally { await backOldAi(); }
 
     // ---------- An agency owner (Freelancer Business) editing their freelancer profile: the same menu ----------
     s = await open(browser, AG);

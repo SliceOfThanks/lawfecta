@@ -68,7 +68,8 @@ The mock-up is shorter and calmer: one count a member can read at a glance, one 
 - A screenshot beside each of the two mock-up pictures.
 
 ## Built and tested (2026-12-21)
-- Built as the answers above say. Browser tests: tests/pw/profile-menu-test.js (187 checks) and tests/pw/profile-header-test.js (150 checks), with the older layouts checked unchanged in profiles, profile-tabs and categories.
+- Built as the answers above say. Browser tests: tests/pw/profile-menu-test.js (200 checks) and tests/pw/profile-header-test.js (150 checks), with the older layouts checked unchanged in profiles, profile-tabs and categories.
 - Help: wave 80 (migration 0704) revises "Find your way around your Profile" and "Your Profile status banner".
 - Check file: docs/tests/step-130e-profile-mockup-chatgpt-prompt.md.
 - Not in this step: the public profile page a visitor sees, and the older guides listed in docs/PLAN.md under "Before profile_menu goes to Everyone".
+- AI review (GitHub issue 126): the notice line under Summary also says that anyone can open the directory page; the tests and check file changes it asked for are in. Its wish to move the line above Headline is left for Stacey, because her mock-up has it under Summary.

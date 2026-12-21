@@ -121,8 +121,8 @@ async function showAll(page) {
   const st = await page.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, l = r.querySelector("#pf-checklist"), a = r.querySelector("#pfb-all"); return { hidden: l ? l.hidden : null, all: a ? a.getAttribute("aria-expanded") : null }; });
   if (st.hidden) await $(page, "#pfb-toggle").click();
   // Step 130e: "Show all requirements" sits inside "How matching works"
-  await page.evaluate(() => { const d = document.querySelector(".dela-host").shadowRoot.querySelector("#pfb-how"); if (d) d.open = true; });
-  if (st.all === "false") await $(page, "#pfb-all").click();
+  if (await page.evaluate(() => { const d = document.querySelector(".dela-host").shadowRoot.querySelector("#pfb-how"); return !!d && !d.open; })) await $(page, "#pfb-how > summary").click();
+  if (await page.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.querySelector("#pfb-all"); return !!a && a.getAttribute("aria-expanded") === "false"; })) await $(page, "#pfb-all").click();
 }
 async function rowAfter(page, loc) { await showAll(page); return focusAfter(page, loc); }
 // The milestones of the checklist, in the order they are shown

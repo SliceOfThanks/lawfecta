@@ -66,13 +66,13 @@ Never click "Save changes", "Save my picture", "Fill from listing", "Use the def
 
 8. Basics. Do: click "Basics" in the "Profile sections" menu.
    Expect: "Basics" is pink in the menu. On the right, the bold heading "Basics" with a thin line under it, and at the right end of the heading line an outlined button "Fill from listing" with a small page picture (do not click it). There is no pink label "Required for matching". Under the line: a large round picture; next to it the owner's first and last name in large bold letters, the grey word "Freelancer" under the name, and under that the dark red words "Edit name". At the far right, level with the name, the dark red words "Change photo" with a small arrow (or "Add a photo" if the account has no picture). The boxes "First name" and "Last name" are not showing.
-   Lower down: "Headline" (one line box), then "Summary" (a big box). At the right end of the line that says "Headline", and of the line that says "Summary", are the dark red words "✦ Write with Dela AI". Under the Summary box one grey line: "Your profile is public. Leave out client names, case details and confidential client information." There is no light blue notice box above "Headline".
+   Lower down: "Headline" (one line box), then "Summary" (a big box). At the right end of the line that says "Headline", and of the line that says "Summary", are the dark red words "✦ Write with Dela AI". Under the Summary box one grey line: "Your profile is public: anyone can open your Lawfecta directory page. Leave out client names, case details and confidential client information." There is no light blue notice box above "Headline".
 
 9. Edit name. Do: click "Edit name" under the name.
    Expect: two boxes open, "First name" and "Last name", side by side, filled with the owner's name.
-   Do: click at the very end of the text in the "Last name" box and type: Test
-   Expect: while you type, the large bold name next to the picture changes too and now ends with "Test".
-   Do: press Backspace 4 times. Expect: the large bold name is as it was before. Then click "Edit name" again. Expect: the two boxes fold away.
+   Do: write down the large bold name exactly. Click at the very end of the text in the "Last name" box and type the one letter: q
+   Expect: the large bold name next to the picture changes too and now ends with "q".
+   Do: press Backspace once. Expect: the large bold name is exactly what you wrote down. Then click "Edit name" again. Expect: the two boxes fold away.
 
 10. Change photo. Do: click "Change photo" (or "Add a photo") at the right of the name.
     Expect: a box with a thin border opens under the picture. In it: an outlined button "Upload another photo" (or "Upload a photo"), a grey line about the picture, and the bold words "Or choose a ready-made picture" with a number in brackets, a grey explanation and a grid of small round pictures. Do not click a picture or a button in the box.
@@ -116,8 +116,15 @@ Never click "Save changes", "Save my picture", "Fill from listing", "Use the def
     Expect: a guide opens beside the page. Its text says the checklist has five milestones and that "Show all requirements" is inside "How matching works". Then close the guide.
     If the guide still names six milestones or "Work hours & agreement" as a milestone, write FAIL for this step with the sentence you saw.
 
-20. Leave without saving. Do: go to https://www.lawfecta.co/dela?tab=home
-    Expect: if the browser or the page asks whether to leave with unsaved changes, choose to leave. The Home page opens. Nothing was saved in this test.
+20. Unsaved changes in a folded box are kept, then dropped on a reload. Do: click "Basics" in the menu. In the box "Work hours & agreement" (open it if it is folded), click in the "Usual hours" box and type the one letter: q
+    Do: click the name "Work hours & agreement" so the box folds. Click "Experience" in the menu, then "Basics" again, then open "Work hours & agreement".
+    Expect: the "Usual hours" box still shows the q, and the words "Unsaved changes" are next to "Save changes" at the bottom of the form. Do not click "Save changes".
+    Do: go to https://www.lawfecta.co/dela?tab=profile (if the browser asks whether to leave the page, choose to leave).
+    Expect: the page loads again. In "Basics", the large bold name is exactly what you wrote down in step 9, "Headline" is empty, and in "Work hours & agreement" the "Usual hours" box has no q. Nothing was saved in this test.
 
-21. Sign out. Do: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens.
+21. The Attorney side is unchanged. Do: click the small button "Attorney" in the top bar, on the right, before "Inbox". Wait 5 seconds, then go to https://www.lawfecta.co/dela?tab=profile
+    Expect: the left menu starts "Home", "Projects", "Ask Dela AI". The Profile page has the title "Profile and verification". It has no banner "Hidden from Talent", no words "N of 5 complete", and no "Edit name" or "Change photo". Click nothing on it.
+    Do: click the small button "Freelancer" in the top bar and wait 5 seconds, so the account is back in the Freelancer workspace.
+
+22. Sign out. Do: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens.
     Expect: you are signed out.
