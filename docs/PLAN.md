@@ -2,7 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-21): step 130e built, the freelancer Profile page in line with Stacey's mock-up (waits for GitHub Tests, the AI review and her go)
+## Newest (2026-12-21): step 130e RELEASED for the Lawfecta Team and the access list, ab69afff (the freelancer Profile page in line with Stacey's mock-up; release record 56)
+- Waiting on Stacey: she tests by hand as stacey+test-freelancer@lawfecta.com and sends revisions; then her word to open profile_header, profile_menu and skills_layout to Everyone.
 - Built on claude/optimistic-allen-m1ect6 on top of the live code e3d18b64. What it holds: STATUS.md, step 130e. Brief: docs/briefs/step-130e-profile-mockup-match.md.
 - Needs testing: Stacey's check, docs/tests/step-130e-profile-mockup-chatgpt-prompt.md (owner login). Pilot checks 130e-1 to 130e-3.
 - Waiting on Stacey: her go to release it to the Lawfecta Team and the test accounts; later her word to set profile_header, profile_menu and skills_layout to Everyone.
