@@ -32,7 +32,7 @@ Your SOP is open as a draft in your Library, and you did not have to watch the p
 ## Rules and common mistakes
 - Keep the browser tab open while Dela AI writes. You can open other pages in Dela AI or work in other browser tabs.
 - If you close or reload the tab while Dela AI writes, the browser asks first. Choose to stay.
-- The pop-up shows only in the browser tab where you clicked the button.
+- The "ready" pop-up is kept in the browser you used. It is still there after you reload the page, until you open the SOP or close the pop-up.
 
 ## If something goes wrong
 - You closed the tab while Dela AI was writing: look in your Library under "Drafts" first, because the draft may already be there. If it is missing, open the chat again in the same browser and click "Generate SOP now" again. Within an hour, Dela AI asks for the same document, so a second one is not written.
