@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Tooling, 2026-12-21: one AI review per release (nothing released to the site), branch claude/determined-lovelace-xlz13l
+- Stacey 2026-12-21: the GitHub Anthropic key cost about $110 in December (111 reviews at about $1; 51 releases recorded). Brief docs/briefs/ai-review-once-per-release.md.
+- CLAUDE.md, Safety kit: one AI review for each release to the site. No second review after fixes, no "second look", none for unreleased work or for changes that release nothing.
+- The "AI review" workflow skips a release already reviewed (same two commits, or the same starting commit and a later commit of the same work) and spends nothing. "again" box only on Stacey's word. Tests in tests/ai_review_test.mjs.
+- A chat gets both when its branch has them: new chats after the pull request into main is merged, open chats after they merge main. Until then an open chat still reviews the old way.
+- Waiting on Stacey: a monthly spend limit on the key's workspace in the Anthropic Console.
+
 ## Tooling, 2026-12-15: no approval prompt for read-only Supabase checks (nothing released to the site), branch claude/relaxed-ride-oxpf2w
 - Stacey 2026-12-15: the chats lost over 3 hours waiting on prompts for read-only checks. Brief docs/briefs/sql-readonly-hook.md (five questions answered by Claude).
 - .claude/settings.json has a PreToolUse hook for mcp__Supabase__execute_sql that runs tools/sql_readonly_hook.py. It answers "allow" only for one plain select on the Lawfecta AI project with no write word and no function call outside a short list of harmless built-ins. Every dela_ function (a release is also a "select"), net., cron., pg_, dblink, a second statement, another project and every other Supabase tool still ask. It never answers "deny". An allowlist: never add a dela_ function, never add a plain allow rule.
