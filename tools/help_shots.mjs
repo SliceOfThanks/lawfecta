@@ -16,6 +16,10 @@ const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const OUT = path.join(ROOT, "docs", "images", "help");
 const ATT = 990001, FL = 990002, BOTH = 990003, FL2 = 990004;
 
+// Pictures a person supplied by hand. This script never takes or replaces them; tools/help_seed.py still finds their
+// names here. Stacey 2026-12-21: on the swimlane chart article, only the picture of the buttons that she sent.
+export const GIVEN = ["swimlane-chart/1"];
+
 // id: "<article slug>/<n>"; as: which test member; tab: the DELA page; click: buttons to press first (by their words);
 // boxes: the words of the elements to number, in order; height: how much of the page to keep
 // Step 143 added: a click or a box that starts with "#" or "." is a CSS selector, and ".sel|words" is the element of that

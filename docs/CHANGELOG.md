@@ -23,6 +23,37 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-21 · Version step 126f · The swimlane chart guide explains each button, with a picture of the buttons
+For: attorneys
+Where: Live (lawfecta.com), on Lawfecta (www.lawfecta.co), for every attorney.
+
+Summary: The Help Center guide "Draw and change a swimlane chart" was rewritten so you can find any button of the swimlane chart in a few seconds. It opens with three short steps and a picture of the chart's buttons, then gives each button one short bullet: what it does, and when and why to use it, grouped the way the screen groups them. The chart and its buttons work as before.
+
+What is new:
+- Three short steps to start. Go to the Library (https://www.lawfecta.co/dela?tab=library), open an SOP or a Workflow and scroll to the section "Swimlane chart" (on an SOP it is under "Steps", on a Workflow under "Start and end points"). Draw the chart with "✦ Draw it with Dela AI" or "Use my steps" ("Use my stages" on a Workflow), then change it with the buttons under them, by dragging, or by chat under the chart. Your changes save by themselves: watch for "All changes saved" at the top of the page.
+- A picture of the buttons, right after those steps: the buttons above the swimlane chart on an SOP. Under it, a short list says what a grey button is waiting for. "✎ Edit" and "🗑 Delete" wait for a click on a box or an arrow, and "⚖ Attorney decides" for a click on a box. "↶ Undo" waits for a change, and "↷ Redo" for an undo. "+ Stage" waits for a lane, "+ Box" and "◇ Decision" for a lane and a stage, "→ Connect" for two boxes, and "⤓ Download picture" for a lane. While Dela AI works on the chart, every button that changes it is grey.
+- One bullet for each button, in eight groups:
+  - "Draw the chart": "✦ Draw it with Dela AI" reads the document and draws the whole chart. Use it for a first chart or to start over. Its drawing is marked "AI suggestion", so check that the lanes match who really does the work. On an SOP, "Use my steps" draws the chart free from your steps: one box for each step, joined by arrows, one lane for each role, and one column for each phase (or for each step, when no phase is named). A step the attorney decides becomes an orange ⚖ diamond, and a step with no role goes in the lane "No role set". Once the chart has boxes, the same button reads "Update from my steps": it draws the whole chart again, so changes you made by hand go, and it asks first. Use it after you change your steps, or when the line "Your steps changed since this chart was drawn." shows. On a Workflow, "Use my stages" draws the chart free from your stages.
+  - "Add to the chart": "+ Lane" adds a lane for a role that has none yet, "+ Stage" adds a column for a stage the chart does not show, "+ Box" adds a missing step, "◇ Decision" adds a diamond where the work goes one of two ways, and "→ Connect" adds an arrow to show what happens next.
+  - "Change what you clicked": "✎ Edit" changes the words of a box or an arrow, for example "yes" or "no" on a decision's arrow. "⚖ Attorney decides" marks a box orange with ⚖, so your team sees where the work waits for the attorney; click it again to take the mark away. "🗑 Delete" removes a box or an arrow; to remove a whole lane or stage, click the × beside its name.
+  - "Undo": "↶ Undo" takes back your last change, and "↷ Redo" brings back the change you took back.
+  - "Share or enlarge": "⤓ Download picture" saves the chart as a PNG picture, for an email, a slide or a print. "⛶ Full screen" opens the chart over the whole window, with every button and the chat, for a chart wider than the page. Click "Exit full screen" at the top right, or press Escape, to go back.
+  - "Under the chart": in "Change the chart with Dela AI", type a change and click "Send", for example: Move "Run conflict check" to the Intake specialist lane. It is best for big changes, such as a new lane with several steps moved into it. "↶ Undo this", on a line in the chat, puts the chart back as it was before that change; if you changed the chart since, it asks first, because those changes go too. "Chart as a list" shows the chart in words, lane by lane and stage by stage: use it to check the chart before you approve the document. "Attached pictures" (on a Workflow only) holds your firm's own chart from Visio or Lucidchart, if you have one; exports show it after the chart.
+  - "On the section's heading": "Hide" and "Show" fold the section shut and open it again. Beside the heading, a short line says how many lanes and boxes the chart has, or "(not drawn yet)".
+  - "Without a button": drag a box to another lane or stage, or a lane or stage name to another place. Double-click a box, a lane or stage name, or an arrow to change its words. Click a box, then drag from the blue dot at its right to another box to connect them.
+- Keys, under "Use it to full capacity": click a box and press an arrow key to move it one lane or stage, or Delete to remove it. Ctrl+Z undoes and Ctrl+Y redoes (Cmd on a Mac).
+- New answers under "If something goes wrong". If "Use my steps" says "A chart holds at most ...", group your steps with "Start a phase here" for fewer columns, or use fewer roles for fewer lanes, then try again. If you see "The chart tools could not load", reload the page. If there are no buttons to change the chart and the document is approved and in use, click "Edit" at the top of the page to start a new draft. If "✦ Draw it with Dela AI" says there is nothing to draw on an SOP, add a step first: a title is not enough.
+- How to open the guide: in Dela AI, click "Help" at the bottom of the left menu and open "Draw and change a swimlane chart", or go straight to https://www.lawfecta.co/dela?tab=help&article=swimlane-chart.
+
+Things to know:
+- Only the guide changed. The chart, its buttons, its prices and its limits are the same. "✦ Draw it with Dela AI" uses 2 Dela AI actions and each change by chat uses 1 (none on your own AI key). "Use my steps", "Update from my steps", "Use my stages" and every change by hand are free. A chart holds at most 12 lanes, 20 stages, 80 boxes and 120 arrows, and a box holds at most 120 characters.
+- The picture shows an SOP whose chart already has boxes, so it shows "Update from my steps". On an SOP with no chart yet the button reads "Use my steps", and on a Workflow "Use my stages".
+- Sensitive data: never enter Social Security or ITIN numbers, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords in the chat or in a box. Before Dela AI draws or changes the chart, it checks your message, the document and the chart, and stops if it sees sensitive data. Nothing is sent. The guide's list now names biometric data too.
+- Only an Editor or the Administrator of the Library can change a chart. Others see the section once a chart is drawn: the chart, "Chart as a list", "⤓ Download picture" and "⛶ Full screen".
+- There is nothing to turn on. The guide is for attorneys; freelancers do not see it.
+
+Help Center: "Draw and change a swimlane chart" (https://www.lawfecta.co/dela?tab=help&article=swimlane-chart)
+
 ## 2026-12-21 · Version step 116 fix 1 · Fix: the Profile page opened in two tabs at once now shows the same, newest words in both
 For: both (attorneys, freelancers and agencies)
 Where: Live (www.lawfecta.co), for everyone.
@@ -182,7 +213,7 @@ Things to know:
 
 Help Center: "Workflow links: what starts a workflow and what comes next" (https://www.lawfecta.co/dela?tab=help&article=link-workflows). The article did not change.
 
-## 2026-12-15 · Version step 126e · Swimlane charts: full screen, names that stay in view, and clearer messages
+## 2026-12-16 · Version step 126e · Swimlane charts: full screen, names that stay in view, and clearer messages
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens the swimlane chart to them.
 
@@ -196,7 +227,7 @@ What is new:
 - No empty lanes from Dela AI. "✦ Draw it with Dela AI" gives a lane only to a role that does at least one step. A lane you add with "+ Lane", or ask for in the chat, stays even when it has no box.
 - "Drawn by Dela AI" means what it says. The line "Drawn by Dela AI. Check that the lanes match who really does the work." shows only on a chart Dela AI drew, and goes away once you change the chart by hand. An empty chart and a chart from "Use my stages" do not show it.
 - The Outline is right. The Outline, the list of sections at the left of the document, marks "Swimlane chart" as "Empty" only while there is no chart.
-- Clearer waiting lines. While Dela AI works, the chart first says "Checking your workflow..." (when it draws) or "Checking your message..." (when you ask for a change in the chat), and after 3 seconds "Dela AI is drawing your chart..." or "Dela AI is changing your chart...". A message that is refused because it holds sensitive data never says that Dela AI is changing the chart.
+- Clearer waiting lines. While Dela AI works, the chart first says "Checking your workflow..." (when it draws) or "Checking your message..." (when you ask for a change in the chat), and after 3 seconds "Dela AI is drawing your chart..." or "Dela AI is changing your chart...". A message that is refused because it holds sensitive data is refused within a moment, while the chart still says "Checking your message...", so it no longer looks as if Dela AI is changing the chart.
 - "⤓ Download picture" says it worked. A small message at the bottom of the screen says "Downloaded" and the file name: the document's title followed by "swimlane chart.png". If the picture cannot be made, the message says so and points to "Chart as a list".
 - A readable chart in the PDF. In "More options", under "Export", "PDF" opens a print view in a new tab. There the chart and its heading have a page of their own, turned sideways and as wide as the page, and the rest of the document stays on upright pages.
 
