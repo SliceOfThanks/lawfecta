@@ -109,7 +109,7 @@ Deno.test("who the document is written for travels with the draft as one more pa
   const next = applyPatch(b, two.patch)!;
   assertEquals([docAudience(next), next.steps[1].text], ["Paralegal", "Call the lead. After the second unanswered call, send the closing email."]);
   const back = undoPatch(next, two.patch, { before: two.before as any, after: partAfter(next, two.patch) as any });
-  assert(back.ok && sameDoc(back.next, b), "one undo takes both back");
+  assert(back.ok && sameDoc({ ...back.next, audience: "" }, { ...b, audience: "" }) && docAudience(back.next) === "", "one undo takes both back");
   assertEquals(withAudience(next, null, "Paralegal"), null, "the value the document already has adds nothing");
 });
 

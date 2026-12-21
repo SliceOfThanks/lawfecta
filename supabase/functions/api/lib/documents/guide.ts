@@ -505,6 +505,9 @@ export function undoPatch(b: DocBody, p: Patch, undo: { before: Record<string, a
     const fields = (p as Extract<Patch, { fields: string[] }>).fields, cur = pick(b, fields);
     if (!sameDoc(cur, undo.after)) return { ok: false, current: cur };
     for (const f of fields) if (f in undo.before) (out as Record<string, any>)[f] = undo.before[f];
+    // Step 142: "written for" is a key a document may not have at all; undo leaves it stated as empty, so no later
+    // save carries the undone value back (carryPeople keeps it only when the key is absent)
+    if (fields.includes(AUDIENCE_PART) && !(AUDIENCE_PART in undo.before)) (out as Record<string, any>)[AUDIENCE_PART] = "";
     return { ok: true, next: normalizeDoc(out) };
   }
   const after = (Array.isArray(undo.after?.steps) ? undo.after.steps : []) as DocStep[];

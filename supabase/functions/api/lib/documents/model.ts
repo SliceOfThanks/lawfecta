@@ -1695,7 +1695,7 @@ export function carryPeople(before: DocBody, after: DocBody): DocBody {
   // Fix (AI review 122): nor the firm's "Share with the freelancer" ticks on an SOP
   if (after.type === "sop" && before.type === "sop" && !after.box_share && before.box_share) after.box_share = { ...before.box_share };
   // Step 142: nor does an AI edit of the whole document take away who it is written for
-  if (!after.audience && before.audience) after.audience = before.audience;
+  if (!("audience" in after) && before.audience) after.audience = before.audience;
   return after;
 }
 export const triggersText = (b: DocBody) => oldTrigger(b);
