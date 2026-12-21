@@ -3,7 +3,7 @@ slug: profile-menu
 title: Find your way around your Profile
 audience: freelancer
 wave: 66
-revised: 80, 81
+revised: 80, 81, 88
 kind: article
 switch: profile_menu
 screen: profile
@@ -61,6 +61,7 @@ Where things are now:
 
 ## How to use it
 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile). If you also have an Attorney workspace, click **Freelancer** at the top right of the page first. The **Profile sections** menu is at the left, under the status banner.
+![The Profile sections menu](shot:profile-menu/1.png)
 2. Click an item in the menu, for example **Basics**. It opens on the right, and the item is highlighted in the menu.
 3. Start with the items that have an orange dot. Open each one and fill in what is empty.
 4. In **Basics**, click **Change photo** (or **Add a photo**) at the right of your name, then click **Upload another photo** (or **Upload a photo**), **Use the default picture** or one of the ready-made pictures. To change your name, click **Edit name** under your name and type your **First name** and **Last name**. Then type your **Headline** and **Summary**. Click **✦ Write with Dela AI** at the right of a box's name to have Dela AI write that box from a few facts. To draft your headline, summary and services at once, open the **Draft with Dela AI** box, type a few sentences about your work and click **Draft with Dela AI**. To copy what your Lawfecta listing already has, click **Fill from listing** at the top right of **Basics**.

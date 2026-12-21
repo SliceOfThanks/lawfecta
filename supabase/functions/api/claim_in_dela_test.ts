@@ -186,6 +186,11 @@ Deno.test("the page shows the listing without contact details", async () => {
   assert(r.body.can_email && String(r.body.email_hint).startsWith("cl***@"), "only a hint of the email");
   const text = JSON.stringify(r.body);
   for (const bad of [`claim${BASE + 1}@site.example`, "555-0100", "555-0199", "hunter2"]) assert(!text.includes(bad), "never shown: " + bad);
+  // Stacey 2026-12-21: a freelancer's or an agency's website never shows on a public page; an attorney's firm website still does
+  members.get(BASE + 1)!.website = "freelance-site.example"; members.get(BASE + 3)!.website = "agency-site.example";
+  for (const k of [1, 3]) { const w = await call("GET", "/public/claim?m=" + (BASE + k)); assertEquals(w.body.listing.website, "", "no website on the claim page of listing " + k); assert(!JSON.stringify(w.body).includes("-site.example"), "the website is nowhere in the answer for listing " + k); }
+  assertEquals((await call("GET", "/public/claim?m=" + (BASE + 2))).body.listing.website, "https://personlaw.example", "an attorney listing keeps its firm website");
+  delete members.get(BASE + 1)!.website; delete members.get(BASE + 3)!.website;
   assertEquals((await call("GET", "/public/claim?m=" + (BASE + 5))).body.reason, "not_claim", "a member on a normal plan is not a claim listing");
   assertEquals((await call("GET", "/public/claim?m=" + (BASE + 6))).body.reason, "inactive", "an inactive listing is no longer available");
   assertEquals((await call("GET", "/public/claim?c=nope")).body.reason, "link_not_valid");

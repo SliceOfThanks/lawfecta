@@ -3,6 +3,7 @@ slug: meetings-and-calls
 title: Meetings and calls
 audience: everyone
 wave: 2
+revised: 88
 kind: article
 switch: meetings
 screen: meetings
@@ -19,7 +20,7 @@ Dela AI has its own video meeting rooms. Attorneys book calls from a freelancer'
 A short call settles scope faster than many messages, and keeps the meeting on record with the job.
 
 ## How to use it
-1. Freelancers: set **Your availability for meetings** on your Profile.
+1. Freelancers: set **Your availability for meetings** on your Profile, under **Meeting hours** in the **Profile sections** menu.
 2. Attorneys: click **Book a call** on a profile or in a conversation, and pick a time at least 12 hours ahead.
 3. Open **Meetings** in the menu to see what is coming. Reminders arrive 24 hours and 1 hour before.
 ![Meetings](shot:meetings-and-calls/1.png)

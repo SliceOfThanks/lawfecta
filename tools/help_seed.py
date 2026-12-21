@@ -82,7 +82,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "80": ROOT / "supabase" / "migrations" / "0704_help_profile_mockup.sql",
          # Wave 81 adds no article: the Profile guide after the Website, Booking link and LinkedIn profile address boxes
          # left the freelancer's form (step 130f, Stacey 2026-12-21)
-         "81": ROOT / "supabase" / "migrations" / "0705_help_profile_no_links.sql"}
+         "81": ROOT / "supabase" / "migrations" / "0705_help_profile_no_links.sql",
+         # Wave 88 adds no article: the older freelancer guides name the one Profile menu (step 130g, the page for everyone)
+         "88": ROOT / "supabase" / "migrations" / "0740_help_profile_everyone.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
