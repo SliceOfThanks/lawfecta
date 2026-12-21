@@ -8,6 +8,8 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Needs Stacey: her decision on the finer score scale (brief question 4) and on how the finishing pass counts against Dela AI actions (question 5).
 - Next: after her check, open the switch to the access list, then to everyone, with the change log entry and the hand-off document at that point. Then release 4 if she approves the scale.
 
+## Newest (2026-12-21): step 130e RELEASED for the Lawfecta Team and the access list, ab69afff (the freelancer Profile page in line with Stacey's mock-up; release record 56)
+- Waiting on Stacey: she tests by hand as stacey+test-freelancer@lawfecta.com and sends revisions; then her word to open profile_header, profile_menu and skills_layout to Everyone.
 ## Newest (2026-12-18): test numbers that cannot clash and the Profile form opened twice (built and tested on claude/nice-ramanujan-vivhw1, not released)
 - Done: the two causes of the chance failure in GitHub Tests run 49977950772 are fixed (STATUS.md, top), and two more found while proving it (the documents test depended on the order in which older playbooks are converted; the Library headings browser test did not wait for the page to put the focus back). API test files take their made-up website numbers from tests/lib/test_numbers.ts, a rule in tools/rules_check.py keeps numbers from the clock out, and the Profile form opened twice at the same moment now shows what is saved (supabase/functions/api/app.ts, with its test).
 - Testing: the whole API list on fresh databases, several times, no failure, again on 2026-12-21 with the live code 1b7f64dd merged in. GitHub Tests passed on d043268 (run 50848710010, 2026-12-21). AI review: GitHub issue 127, no "Must fix", its four test points done.

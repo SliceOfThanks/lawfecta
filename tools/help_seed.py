@@ -80,6 +80,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 80 adds no article: the two Profile guides after the page was brought in line with Stacey's mock-up of
          # 2026-12-20 (step 130e): five milestones, one flat menu, "Edit name", "Change photo" and "Save changes"
          "80": ROOT / "supabase" / "migrations" / "0704_help_profile_mockup.sql",
+         # Wave 81 adds no article: the Profile guide after the Website, Booking link and LinkedIn profile address boxes
+         # left the freelancer's form (step 130f, Stacey 2026-12-21)
+         "81": ROOT / "supabase" / "migrations" / "0705_help_profile_no_links.sql",
          # Wave 84: a draft made from a chat says what was written and what is left, the "Quick answers before I write
          # it" card and "Finish this with Dela AI" (step 142, switch chat_to_draft): one new guide, four revised
          "84": ROOT / "supabase" / "migrations" / "0722_help_chat_to_draft.sql"}
