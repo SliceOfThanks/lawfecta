@@ -64,6 +64,8 @@ jobs:
           SHOTS=shots node tests/pw/playbooks-test.js
           SHOTS=shots node tests/pw/recorder-test.js
           SHOTS=shots node tests/pw/connector-test.js
+          SHOTS=shots node tests/pw/ai-setup-test.js
+          SHOTS=shots node tests/pw/ai-options-test.js
           SHOTS=shots node tests/pw/profiles-test.js
           SHOTS=shots node tests/pw/linkedin-connect-test.js
           SHOTS=shots node tests/pw/profile-header-test.js

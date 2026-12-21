@@ -28,14 +28,14 @@ NUMBERS = ROOT / "docs" / "help" / "helpcrunch" / "numbers.json"
 IMAGES = ROOT / "docs" / "images" / "help"
 
 # Features still limited to the Lawfecta Team or the access list on 2026-11-30: their guides wait in add-later/
-HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "profile_header", "profile_menu"}
+HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "profile_header", "profile_menu", "settings_tabs"}
 
 # Category > Section > guides, in the order a reader needs them
 SECTIONS = [
     ("Platform Overview", "Getting started with Dela AI", "What Dela AI is, how to move around it, and the words it uses.",
-     ["what-is-dela", "switching-sides", "words-you-will-see", "act-on-a-notice", "notifications-and-emails", "inbox-and-messages", "meetings-and-calls", "settings-and-account", "community"]),
+     ["what-is-dela", "switching-sides", "words-you-will-see", "act-on-a-notice", "notifications-and-emails", "inbox-and-messages", "meetings-and-calls", "settings-and-account", "settings-three-tabs", "community"]),
     ("Platform Overview", "Dela AI", "Ask Dela AI, what it knows about you, its monthly actions, and using your own AI key.",
-     ["ask-dela", "teach-dela", "dela-actions-and-usage", "own-ai-key", "dela-in-chatgpt-claude", "webhooks"]),
+     ["ask-dela", "teach-dela", "dela-actions-and-usage", "own-ai-key", "dela-in-chatgpt-claude", "ai-options", "own-api-key", "dela-ai-mcp-connector", "webhooks"]),
     ("Platform Overview", "Dela AI: money, agreements and safety", "Fees, agreements, disputes, reviews, and the rules that keep everyone safe.",
      ["fees-minimums-refunds", "agreements-and-signing", "monthly-and-repeat-work", "disputes-and-chargebacks", "reviews", "off-platform-rule", "sensitive-data"]),
     ("Platform Overview", "Dela AI plans", "What each plan includes and how to change it.",
