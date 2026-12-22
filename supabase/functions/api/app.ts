@@ -5337,9 +5337,18 @@ async function profileImportRun(ctx: Ctx, s: Session & { side: "attorney" | "fre
   const prof = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
   const saved = normalizeProfile(prof?.body);
   const inFile = nameInFile(text, biggest);
-  const nameDiffers = !!inFile && !!saved.first_name && !!saved.last_name && !sameName(saved.first_name, saved.last_name, inFile);
+  // A profile with no name yet (a new member, or the other workspace of a member) is compared with the name on the
+  // account, so an empty profile is no way around the tick (Stacey's check of 2026-12-22). A name of three words is
+  // tried both ways, since nothing says where the first name ends.
+  let known: string[][] = saved.first_name && saved.last_name ? [[saved.first_name, saved.last_name]] : [];
+  if (inFile && !known.length) {
+    const me = await rpc<Record<string, any>>(ctx, "dela_me", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+    const w = String(me?.person?.name ?? "").trim().split(/\s+/).filter(Boolean);
+    if (w.length >= 2) known = [[w[0], w.slice(1).join(" ")], [w.slice(0, -1).join(" "), w[w.length - 1]]];
+  }
+  const nameDiffers = !!inFile && known.length > 0 && !known.some((k) => sameName(k[0], k[1], inFile));
   if (nameDiffers && !o.mine) {
-    return { ok: false, reason: "name_differs", file_person: inFile, profile_person: (saved.first_name + " " + saved.last_name).trim() };
+    return { ok: false, reason: "name_differs", file_person: inFile, profile_person: (known[0][0] + " " + known[0][1]).trim() };
   }
   const forAi = stripForAi(text);
   if (forAi.text.replace(/\s+/g, "").length < IMPORT_PDF_MIN) return { ok: false, reason: pasted ? "tell_us_more" : "no_text" };
