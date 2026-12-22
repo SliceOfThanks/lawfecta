@@ -10875,7 +10875,7 @@ async function claimPublicGet(ctx: Ctx) {
   return json(ctx, { ok: true, can_email: await claimCanEmail(ctx, t.email), email_hint: claimHint(t.email),
     trial_words: days > 0 && trialName ? `Claiming is free. You start on the Free plan with a ${days}-day ${trialName} trial.` : "Claiming is free. You start on the Free plan.",
     listing: { kind: t.kind, name: [p.first_name, p.last_name].filter(Boolean).join(" "), company: p.company, city: p.city, state: p.state, category: cat ?? "",
-      description: (p.summary || p.headline).slice(0, 1200), website: p.website },
+      description: (p.summary || p.headline).slice(0, 1200), website: t.kind === "attorney" ? p.website : "" }, // Stacey 2026-12-21: a freelancer's or agency's website is on no public page
     // Freelancers and agencies see their listing as its Talent profile; attorneys never show in Talent
     profile: t.kind === "attorney" ? null : await claimProfile(ctx, t.bd, t.kind, t.member, false) });
 }

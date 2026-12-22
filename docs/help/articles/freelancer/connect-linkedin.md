@@ -3,6 +3,7 @@ slug: connect-linkedin
 title: Pass the LinkedIn check with Connect LinkedIn
 audience: freelancer
 wave: 71
+revised: 88
 kind: article
 switch: linkedin_connect
 screen: ""
@@ -23,7 +24,7 @@ LinkedIn shares your name and profile photo with Dela AI. Dela AI keeps only you
 - You share no ID documents.
 
 ## How to use it
-1. Open **Profile**, then the tab **Matching & verification**.
+1. Open **Profile**. In the **Profile sections** menu at the left, click **LinkedIn check**.
 2. In the card **LinkedIn check**, type your address in **LinkedIn profile address**. It looks like linkedin.com/in/your-name.
 3. If you changed anything else on your profile, save it first. You leave the page for a moment.
 4. Click **Connect LinkedIn**. LinkedIn's sign-in page opens.

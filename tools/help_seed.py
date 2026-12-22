@@ -86,6 +86,8 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 83 adds no article: the swimlane chart article explains each button, grouped the way the screen is, under
          # the picture of the buttons that Stacey supplied (step 126f, Stacey 2026-12-21)
          "83": ROOT / "supabase" / "migrations" / "0710_help_swimlane_buttons.sql",
+         # Wave 88 adds no article: the older freelancer guides name the one Profile menu (step 130g, the page for everyone)
+         "88": ROOT / "supabase" / "migrations" / "0740_help_profile_everyone.sql",
          # Wave 90: "Import from LinkedIn" on the Profile page, one guide for freelancers and one for attorneys (step 141,
          # switch linkedin_import)
          "90": ROOT / "supabase" / "migrations" / "0714_help_linkedin_import.sql"}
@@ -286,17 +288,31 @@ def revised_text(block):
     return vals
 
 
-def revision(a, earlier=()):
+# Texts read from the site, by wave and guide: the md5 of the body the site held when the wave was written, for a guide
+# whose text on the site is not one the seeds can name (an earlier wave was held back and never applied there, or a
+# migration outside the seeds changed the text in place). Each was read with a read-only select and had never been
+# changed by the Team (updated_by empty). Without it the wave would skip the guide on the site and say nothing.
+# Wave 88, read 2026-12-21: wave 70 (0545, the tabs text) was never applied on the site (AI review 142, tests 1).
+SITE_BODIES = {"88": {"ask-dela": "fa32f43be0b591d66f765eb320735d39", "become-match-ready": "7d087cdd24655157920f29a4d5673496",
+                      "claim-your-listing": "8cee167589a417bf45073a54663ec188", "contact-details-rule": "8464e24a3911fb1def182ea9061b14df",
+                      "dela-helpers-for-freelancers": "7dc32a03a63debbd4cca863265c32a3b", "meetings-and-calls": "2e392600e7c5d4e6e892261ecc46db99",
+                      "quick-start-freelancer": "308c62c93acb3b1fc3a3814dc3e3450d", "services-and-prices": "665ec72c5c531519c9e40c6ce2d032d5",
+                      "your-live-profile": "715c012fdd96124ca73f52f0d09016d2"}}
+
+
+def revision(a, earlier=(), site=""):
     """The update a later wave makes to an article whose text changed after its own seed was applied. earlier: the
-    released updates of earlier waves; the article may also still hold one of those texts."""
+    released updates of earlier waves; the article may also still hold one of those texts. site: the md5 of the body
+    read from the site (SITE_BODIES), accepted only while the Team has not changed the guide."""
     first = "(select v.snapshot->>'{}' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1)"
     return [f"-- {a['slug']}: new text from docs/help/articles, only where the article still has the text it was seeded with",
             "update help_articles a set title = " + q(a["title"]) + ", summary = " + q(a["summary"]) + ", body = " + q(a["body"])
             + ", version = a.version + 1, last_checked = current_date, updated_at = now()",
-            "where a.slug = " + q(a["slug"]) + (" and ((" if earlier else " and ") + "a.title = " + first.format("title") + " and a.summary = " + first.format("summary")
+            "where a.slug = " + q(a["slug"]) + (" and ((" if earlier or site else " and ") + "a.title = " + first.format("title") + " and a.summary = " + first.format("summary")
             + " and a.body = " + first.format("body")
             + "".join(") or (a.title = " + q(t) + " and a.summary = " + q(su) + " and md5(a.body) = " + q(hashlib.md5(b.encode("utf-8")).hexdigest())
-                      for t, su, b in (revised_text(e) for e in earlier)) + ("))" if earlier else "") + ";",
+                      for t, su, b in (revised_text(e) for e in earlier))
+            + (") or (a.updated_by is null and md5(a.body) = " + q(site) if site else "") + ("))" if earlier or site else "") + ";",
             "insert into help_article_versions (slug, version, snapshot, action)",
             "select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = " + q(a["slug"]) + " and a.body = " + q(a["body"]),
             "and not exists (select 1 from help_article_versions v where v.slug = a.slug and v.version = a.version) on conflict do nothing;", ""]
@@ -323,7 +339,7 @@ def sql(arts, wave, revised=()):
         if wave != revs[-1]:
             out += (frozen_revision(wave, a["slug"]) or "").split("\n")
         else:
-            out += revision(a, [frozen_revision(r, a["slug"]) or "" for r in revs[:-1]])
+            out += revision(a, [frozen_revision(r, a["slug"]) or "" for r in revs[:-1]], SITE_BODIES.get(wave, {}).get(a["slug"], ""))
     out.append("insert into help_article_versions (slug, version, snapshot, action)")
     out.append("select a.slug, a.version, dela_help_row(a), 'created' from help_articles a")
     out.append("where not exists (select 1 from help_article_versions v where v.slug = a.slug) on conflict do nothing;")
