@@ -31,7 +31,7 @@ IMAGES = ROOT / "docs" / "images" / "help"
 PICS_FROM_PAGE = "../../../docs/images/help/"
 
 # Features still limited to the Lawfecta Team or the access list on 2026-11-30: their guides wait in add-later/
-HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "settings_tabs"}
+HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "linkedin_import", "settings_tabs"}
 
 # Category > Section > guides, in the order a reader needs them
 # Step 143 (switch settings_tabs, held): when it is on for everyone, take it out of HELD_SWITCHES and place

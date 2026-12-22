@@ -2,6 +2,15 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-21): step 141, Import from LinkedIn (freelancers and attorneys)
+Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release state.
+- Done: the import on the Profile page for both sides and on the freelancer's "Get started", in place of "Fill from listing", behind the switch linkedin_import; two help articles; the answers to AI review 129 and the small ones from 134.
+- Testing: Stacey's check file docs/tests/step-141-import-from-linkedin-chatgpt-prompt.md (owner login, two sample PDFs), after the switch is on "Access list".
+- Waiting on Stacey: her check; her yes or no on keeping the written draft for one day; her word to open it to Everyone.
+- Needs work before Everyone: the open items of AI review 134 listed in STATUS.md (prices in the review's "Now" column, four tests, the sign-in message, the one-day period as a setting).
+- On the day it goes to Everyone: the profile-menu help article revision, help screenshots, the change log entry and the hand-off document.
+- Needs real use: PILOT_CHECKS 141-1 to 141-4.
+## Newest (2026-12-21): step 130g, contact details off front-facing pages and the Profile page for everyone. Built, NOT released (STATUS.md, top)
 ## Newest (2026-12-22): jsDelivr's 50 MB limit solved without deleting anything (tooling, branch claude/affectionate-darwin-izo6t7, commit 2feefc8e)
 - Done: .gitattributes leaves documents, tests and the HelpCrunch copy out of the download package (21.8 MB, was 50.25 MB); tools/package_size.py and its test in GitHub Tests. STATUS.md, top.
 - Needs doing: every chat merges the branch before its next release. Pilot check PKG-1 (the next real api deploy through jsDelivr).
