@@ -80,12 +80,20 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 80 adds no article: the two Profile guides after the page was brought in line with Stacey's mock-up of
          # 2026-12-20 (step 130e): five milestones, one flat menu, "Edit name", "Change photo" and "Save changes"
          "80": ROOT / "supabase" / "migrations" / "0704_help_profile_mockup.sql",
+         # Wave 92 (step 143; it was 82 until step 142 released wave 84 for the same guide first): the guide to the wait while Dela AI writes a document (status card, countdown, the line
+         # in the left menu, the "ready" pop-up), and a link to it from the guide to the conversation. Wave 81 and
+         # 0705 belong to another chat's work; 0706 (the switch gen_progress) and 0708 are this release's own migrations.
+         # 0707 is kept for release 2 of step 143 and is in no release yet
+         "92": ROOT / "supabase" / "migrations" / "0708_help_gen_wait.sql",
          # Wave 81 adds no article: the Profile guide after the Website, Booking link and LinkedIn profile address boxes
          # left the freelancer's form (step 130f, Stacey 2026-12-21)
          "81": ROOT / "supabase" / "migrations" / "0705_help_profile_no_links.sql",
          # Wave 83 adds no article: the swimlane chart article explains each button, grouped the way the screen is, under
          # the picture of the buttons that Stacey supplied (step 126f, Stacey 2026-12-21)
          "83": ROOT / "supabase" / "migrations" / "0710_help_swimlane_buttons.sql",
+         # Wave 84: a draft made from a chat says what was written and what is left, the "Quick answers before I write
+         # it" card and "Finish this with Dela AI" (step 142, switch chat_to_draft): one new guide, four revised
+         "84": ROOT / "supabase" / "migrations" / "0722_help_chat_to_draft.sql",
          # Wave 86: Settings in three tabs, AI options, the own API key and the MCP connector (step 143, switch settings_tabs).
          # Waves 82, 84 and 85 are left for the steps of other chats still on their way (141 and 142).
          "86": ROOT / "supabase" / "migrations" / "0731_help_ai_options.sql",
@@ -300,7 +308,10 @@ SITE_BODIES = {"88": {"ask-dela": "fa32f43be0b591d66f765eb320735d39", "become-ma
                       "claim-your-listing": "8cee167589a417bf45073a54663ec188", "contact-details-rule": "8464e24a3911fb1def182ea9061b14df",
                       "dela-helpers-for-freelancers": "7dc32a03a63debbd4cca863265c32a3b", "meetings-and-calls": "2e392600e7c5d4e6e892261ecc46db99",
                       "quick-start-freelancer": "308c62c93acb3b1fc3a3814dc3e3450d", "services-and-prices": "665ec72c5c531519c9e40c6ce2d032d5",
-                      "your-live-profile": "715c012fdd96124ca73f52f0d09016d2"}}
+                      "your-live-profile": "715c012fdd96124ca73f52f0d09016d2"},
+               # Wave 84, read 2026-12-22: the site's "editor-workspace" still holds its text of 2026-12-11, which no
+               # seed names, so every wave since then skipped it without a word and 0722 would have too (step 142)
+               "84": {"editor-workspace": "280aaa5cf71f1b380c146de98ef2fc26"}}
 
 
 def revision(a, earlier=(), site=""):

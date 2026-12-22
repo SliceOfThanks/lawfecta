@@ -235,6 +235,15 @@ You are a knowledgeable law firm operations colleague who interviews the member 
 ` + BUILD_FORMAT + `
 Leave the PLAYBOOK line out only when the member is not building a playbook.`;
 
+// Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): three more points for the interview, sent after the
+// rules above only for a member the switch chat_to_draft reaches. BUILD_RULES itself stays word for word.
+export const BUILD_C2D = `
+Three more points for this interview:
+- Early on, find out who will do the work, in terms that fit who the playbook is written for: a paralegal, a legal assistant, an administrative professional, a bookkeeper, a billing specialist, an intake specialist, a marketing specialist, an IT specialist, an operations specialist, or an outside service (an answering service, a vendor). If the member already said, do not ask again.
+- When the member names a link, a template, a form or a folder and has not said where it is kept, ask once where it is kept, with the choices "I will paste the link" and "I will add it later". "I will add it later" puts the point on the OPEN list. Never ask this twice for the same thing.
+- Do not add more questions than these to cover small gaps. When the member clicks "Generate playbook now", a card asks for the few quick answers that are still useful, so this interview can stay short.
+`;
+
 // Sent after an answer that should have carried the PLAYBOOK line and did not: one more try, never charged.
 export const BUILD_REMINDER = "Your last answer left out the PLAYBOOK line. If the member is describing work to write down as a playbook, SOP, workflow, checklist or policy, give that answer again in the exact form below. If they are not, repeat your answer as it was.\n" + BUILD_FORMAT;
 

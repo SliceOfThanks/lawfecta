@@ -24,6 +24,12 @@ Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release st
 - Needs work: tools/helpcrunch_export.py stops on nine guides with no place in SECTIONS (from earlier releases); no HelpCrunch copy can be built until they are placed.
 - Open with Stacey: nothing. Pilot checks 128-5, 130g-1 and 130g-3 wait for real use.
 - The lines below are from before the release.
+## Newest (2026-12-21): step 142, from the Dela AI chat to an SOP that feels finished (releases 1 to 3 built behind chat_to_draft)
+- Needs testing: Stacey's ChatGPT check with the switch on "Access list" (the check uses the test attorney, who is on the list) (docs/tests/step-142-chat-to-draft-chatgpt-prompt.md). Only real use shows how the real AI words the quick answers and the finishing pass (docs/PILOT_CHECKS.md, 142-1 to 142-4).
+- Needs work: nothing known.
+- Needs Stacey: her decision on the finer score scale (brief question 4), on how the finishing pass counts against Dela AI actions (question 5), on the daily cap of free preparations (documents.chat.free_checks_per_day, 30 suggested) and on the two preparation costs (ai.credits.quick_answers and ai.credits.finish_plan, 0 today).
+- Next: after her check, open the switch to the access list, then to everyone, with the change log entry and the hand-off document at that point. Then release 4 if she approves the scale.
+## Newest (2026-12-21): step 130g, contact details off front-facing pages and the Profile page for everyone. Built, NOT released (STATUS.md, top)
 - Waiting on the swimlane chat's release (126f), then part 1 (the claim page fix) is released from this chat.
 - Waiting on Stacey: the website connector prompt (docs/handoff/bd-hide-provider-contact-prompt.md) and its report; the main category check on the test freelancer (pilot check 128-5); "above" or "under" for the privacy line in Basics.
 - Then part 2 in one release: help wave 88 (0740), the three switches to Everyone, the change log entry and the hand-off document.
