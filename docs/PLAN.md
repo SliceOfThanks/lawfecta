@@ -3,7 +3,7 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 ## Newest (2026-12-21): step 141, Import from LinkedIn (freelancers and attorneys)
-Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release state.
+Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release state. Open to Everyone since 2026-12-22 (release record 68); both of Stacey's checks passed. Next: current prices beside "Services" in the review, then the other open review points in STATUS.md.
 - Done: the import on the Profile page for both sides and on the freelancer's "Get started", in place of "Fill from listing", behind the switch linkedin_import; two help articles; the answers to AI review 129 and the small ones from 134.
 - Testing: Stacey's check file docs/tests/step-141-import-from-linkedin-chatgpt-prompt.md (owner login, two sample PDFs), after the switch is on "Access list".
 - Waiting on Stacey: her check; her yes or no on keeping the written draft for one day; her word to open it to Everyone.

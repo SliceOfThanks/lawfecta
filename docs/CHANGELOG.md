@@ -23,6 +23,41 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-22 · Version step 141 · Fill your profile from LinkedIn
+For: freelancers and attorneys (each side has its own import).
+Where: Live (www.lawfecta.co), for every member.
+
+Summary: A new button on the Profile page, "Import from LinkedIn", fills your profile from the PDF that LinkedIn makes of your own profile. Dela AI sorts it into your profile sections and rewrites it for the person who reads it: an attorney who is hiring, or a freelancer deciding whether to send your firm a proposal. You read every section before it goes on your profile, and nothing is saved until you save. The button takes the place of "Fill from listing", which is gone for attorneys and freelancers.
+
+What is new:
+- "Import from LinkedIn" on the Profile page (https://www.lawfecta.co/dela?tab=profile). Freelancers: in "Basics", at the top right of the section. Attorneys: click the tab "Profile", then in "Basics", the first section, the button is at the top. It opens a panel with three steps: "1. Get your LinkedIn PDF", "2. Upload it" and "3. Review". Your profile is filled in a few minutes without writing it from an empty page.
+- Step 1, get the PDF. Click "Open my LinkedIn profile". On LinkedIn, under your name, click "More", then "Save to PDF". The file goes to your Downloads folder, usually named Profile.pdf. Do this on a computer, then click "I have the PDF".
+- Step 2, upload it. Drag the file onto the box "Drop the PDF here" or click "Choose the PDF", then click "Read my profile". Dela AI reads the file in about 20 seconds.
+- Step 3, review. The screen "Review what Dela AI wrote" shows each section with a tick box. A section that is empty on your profile is ticked. A section you already wrote is not ticked, and shows your text under "Now" beside the new text under "From LinkedIn", so you can compare. Tick only what you want, then click "Add to my profile". The ticked sections fill their boxes on the page. Then click "Save changes" (freelancers) or the Save button at the bottom of the form (attorneys). Your profile is saved only then.
+- What it fills for freelancers: "Headline", "Summary", "Experience" (newest first), "Education", "Skills", "Tech tools", "Services" (a title and who each is for; you add the prices) and "Category" (a main category and specialties, picked from Lawfecta's own list). The text leads with the law firm work you do, then your years, roles and tools, because that is what an attorney looks for.
+- What it fills for attorneys: "Headline", "Summary" (your firm's work and how you like to work with outside help), "Experience", "Education", "Practice areas" (picked from Lawfecta's own list), "Tech tools", and "Firm" (the firm name and your role, only when those boxes are empty). The text is written for a freelancer deciding whether to send your firm a proposal.
+- What it never fills. For everyone: your name, your photo and contact details. The email, phone and links in the PDF are left out before Dela AI reads it. For freelancers: prices, time zone, hours, availability, the profile agreement and the LinkedIn check. For attorneys: your license, your bar number and the states you are licensed in, which the Lawfecta Team verifies with the state bar. The review screen says so under "Not filled from LinkedIn:".
+- Facts only. Dela AI uses only what is in your file. It adds no qualification, license, employer, school, date or result of its own.
+- On a phone. LinkedIn offers "Save to PDF" on a computer only. On step 1, click "On a phone? Paste the text instead", paste your About, experience, education and skills into the box "The text of your LinkedIn profile", and click "Read my profile". You get the same review screen.
+- A resume works too. When the PDF is not LinkedIn's, the panel says "This does not look like LinkedIn's PDF." Click "Use this file anyway" to go on with it.
+- A check that the profile is yours. When the name in the file differs from your name on Dela AI, the panel shows both names. Tick "This is my own LinkedIn profile" and click "Read my profile" again to go on.
+- For new freelancers, the same button is on the first screen of "Get started", "Tell Dela AI about your work", above the box "About your work". There Dela AI drafts your headline, summary, experience, tools and services and takes you to the next screens, where you check them.
+- "Fill from listing" is removed for freelancers and "Fill from my Lawfecta listing" for attorneys. Your profile and your Lawfecta listing already stay in step, so the button had nothing left to do.
+
+Things to know:
+- Cost: the first import in each workspace is free. After that, each import uses 2 Dela AI actions. The line under "Read my profile" says whether this import is free. An import is counted only when Dela AI gives you a draft. With your own AI key, an import uses no Dela AI actions.
+- Limits: up to 5 imports in 24 hours. The file must be a PDF of up to 5 MB and 15 pages, with no password on it.
+- Nothing is saved until you click the Save button on your profile. If you close the panel or leave the page first, your profile stays as it was.
+- Dela AI never replaces text you wrote unless you tick that section. For freelancers who already have services with prices: ticking "Services" replaces those services, and you add the prices again. That section is not ticked unless your services are empty.
+- Your file is read and not kept. The draft Dela AI writes from it is kept for one day, so the same file sent again is not counted twice, and is then removed.
+- Leave out client names and case details. Never upload a file with sensitive data such as an SSN, a government ID number or a financial account number.
+- The import and the LinkedIn check are separate. An import does not start the check and does not pass it.
+- If you have an Attorney workspace and a Freelancer workspace, each has its own import and its own free first import. An import changes only the workspace you are in.
+- Categories and practice areas come only from Lawfecta's own list, so Dela AI offers the closest match. Untick it if it does not fit.
+- Your plan, your fees and your other limits do not change.
+
+Help Center: for freelancers, "Fill your profile from LinkedIn" (https://www.lawfecta.co/dela?tab=help&article=import-from-linkedin). For attorneys, "Fill your profile from LinkedIn" (https://www.lawfecta.co/dela?tab=help&article=import-from-linkedin-attorney). The freelancer guide "Find your way around your Profile" (https://www.lawfecta.co/dela?tab=help&article=profile-menu) now names "Import from LinkedIn" in place of "Fill from listing".
+
 ## 2026-12-22 · Version step 130g · A new Profile page for freelancers: one menu, a status banner, and contact through Lawfecta only
 For: freelancers and agency owners (their own freelancer profile). One change is for attorneys: a freelancer's phone number, website, booking link and LinkedIn address are not shown to them.
 Where: Live (www.lawfecta.co), for every member.
