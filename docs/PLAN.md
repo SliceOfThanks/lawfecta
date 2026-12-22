@@ -6,7 +6,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Done: .gitattributes leaves documents, tests and the HelpCrunch copy out of the download package (21.8 MB, was 50.25 MB); tools/package_size.py and its test in GitHub Tests. STATUS.md, top.
 - Needs doing: every chat merges the branch before its next release. Pilot check PKG-1 (the next real api deploy through jsDelivr).
 - Done on Stacey's word (2026-12-22): the picture copies under exports/helpcrunch/images are removed; the export links the pictures in docs/images/help.
-- Needs work: tools/helpcrunch_export.py stops on 9 guides that have no HelpCrunch section yet (STATUS.md, top), so the HelpCrunch copy is out of date.
+- Stacey 2026-12-22: HelpCrunch work only when she asks (CLAUDE.md). The export tool stops on 9 guides without a section; nobody fixes that until she asks.
 - Waiting on Stacey (optional): compress the help pictures, or move old check files out. docs/briefs/jsdelivr-package-size.md.
 
 ## Newest (2026-12-22): step 130g RELEASED to everyone (release record 61, api 262, 0740). STATUS.md, top
