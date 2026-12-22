@@ -5715,7 +5715,7 @@
     // True when Lawfecta now lists an app that was not connected when this setup opened
     function check() {
       return api.get("/connections").then(function (r) {
-        var fresh = ((r && r.connections) || []).filter(function (c) { return !known[c.id]; });
+        var fresh = ((r && r.connections) || []).filter(function (c) { return !known[c.id] && c.side === me.side; }); // only an approval for this workspace finishes this setup
         if (!fresh.length) return false;
         if (!box.el.isConnected || st.step !== 3) return true;
         var n = String(fresh[0].client_name || "").toLowerCase();
@@ -7629,7 +7629,7 @@
     }
     function waiting() {
       body.appendChild(h("p", { style: "font-weight:700", id: "imp-wait", role: "status", text: "Dela AI is reading your profile. About 20 seconds." }));
-      body.appendChild(h("ul", { class: "imp-prog" }, ["Checking the file", "Leaving out contact details", "Sorting it into your profile sections", att ? "Rewriting for freelancers who may work with your firm" : "Rewriting for attorneys who are hiring"].map(function (t) { return h("li", { text: t }); })));
+      body.appendChild(h("ul", { class: "imp-prog" }, [st.mode === "text" ? "Checking the text" : "Checking the file", "Leaving out contact details", "Sorting it into your profile sections", att ? "Rewriting for freelancers who may work with your firm" : "Rewriting for attorneys who are hiring"].map(function (t) { return h("li", { text: t }); })));
       body.appendChild(note(inStart ? "Nothing is on your profile yet. You check everything on the next screens." : "Nothing is on your profile yet. You review everything on the next screen."));
     }
     // One request at a time: a second click while it runs does nothing
@@ -7671,7 +7671,9 @@
       var textSec = function (key, name) {
         var v = String(d[key] || "").trim(), cur = String(b[key] === null || b[key] === undefined ? "" : b[key]).trim();
         if (!v || v === cur) return;
-        add({ key: key, name: name, filled: !!cur, has: "You already wrote one", now: cur ? h("div", { class: "imp-text", text: cur }) : null, from: h("div", { class: "imp-text", text: v }), write: function () { b[key] = v; } });
+        // Summary, Experience and Education keep their marks (**bold**, lists), so the review shows them the way the profile will
+        var show = function (t) { if (key === "headline") return h("div", { class: "imp-text", text: t }); var m = mdRender(t, { bullets: key !== "summary" }); m.classList.add("imp-text"); m.classList.add("imp-md"); return m; };
+        add({ key: key, name: name, filled: !!cur, has: "You already wrote one", now: cur ? show(cur) : null, from: show(v), write: function () { b[key] = v; } });
       };
       var listSec = function (key, name, vals, tag) {
         var cur = words(b[key]);
@@ -7711,7 +7713,8 @@
       st.secs = secs;
     }
     function review() {
-      var r = st.res || {}, from = r.linkedin === false ? "From your file" : "From LinkedIn";
+      // Pasted text is called text, never a file (Stacey's check of 2026-12-21)
+      var r = st.res || {}, pasted = st.mode === "text", from = pasted ? "From your text" : r.linkedin === false ? "From your file" : "From LinkedIn";
       var msg = h("p", { class: "small", id: "imp-say", role: "status" });
       if (!st.secs.length) {
         body.appendChild(h("p", { id: "imp-none", text: "Dela AI found nothing new to add to your profile. Your profile was not changed." }));
@@ -7721,7 +7724,7 @@
       }
       // The server says whether the file is the one LinkedIn makes, so the mark is shown once it has been read
       if (r.linkedin === true && st.mode === "pdf" && st.file) body.appendChild(h("div", { class: "imp-file", id: "imp-chosen" }, h("span", { class: "imp-pdf", "aria-hidden": "true", text: "PDF" }), h("b", { class: "grow", text: st.file.name }), h("span", { class: "badge", id: "imp-looks", text: "Looks like LinkedIn's PDF" })));
-      body.appendChild(h("p", { class: "notice imp-warn", role: "note", id: "imp-warn", text: "Check every word. Dela AI used only what is in your " + (r.linkedin === false ? "file" : "LinkedIn profile") + ". Leave out client names and case details. Untick anything you do not want." }));
+      body.appendChild(h("p", { class: "notice imp-warn", role: "note", id: "imp-warn", text: "Check every word. Dela AI used only what is in " + (pasted ? "the text you pasted" : r.linkedin === false ? "your file" : "your LinkedIn profile") + ". Leave out client names and case details. Untick anything you do not want." }));
       st.secs.forEach(function (s) {
         var cb = h("input", { type: "checkbox", id: "imp-t-" + s.key });
         cb.checked = s.tick;
@@ -8583,7 +8586,7 @@
         h("p", { text: (st.name === "firm" ? "Your firm owner set this up." : aioCo(st.k.provider) + (part ? (st.byFirm ? " bills your firm for what runs on its key." : " bills you for what runs on your key.") : st.byFirm ? " bills your firm for what is used." : " bills you for what you use.")) + (saved && !part ? " " + saved : "") }));
     } else {
       box = h("div", { class: "card aio-good", id: "aio-status", "data-state": "ready", role: "region", "aria-label": "Dela AI status" }, h("h2", { text: "Dela AI is ready to use" }),
-        counted ? h("p", null, "You have ", h("b", { text: aioLeft(c) + " Dela AI actions" }), " left this month. They reset on the 1st.") : h("p", { text: "Dela AI actions are included with your plan." }),
+        counted ? h("p", null, "You have ", h("b", { text: aioLeft(c) + " Dela AI actions" }), " left this month. They reset on the 1st of each month (Pacific time).") : h("p", { text: "Dela AI actions are included with your plan." }),
         h("p", null, "You don't need to set anything up. ", counted ? h("button", { class: "linkish", type: "button", id: "aio-plans", onclick: function () { subTab = "plan"; goTab("subscription"); window.scrollTo(0, 0); } }, "Need more actions? See plans.") : null));
     }
     el.appendChild(box);
@@ -8598,8 +8601,8 @@
     var appBox = h("div", { class: "card", id: "aio-app" }, h("div", { class: "hhead aio-head" }, h("h2", { text: "Use Dela AI inside ChatGPT or Claude (MCP)" }),
       h("span", { class: "badge" + (appOn ? " aio-on" : ""), id: "aio-app-status", text: appOn ? "On" : "Off" })));
     if (!conn) appBox.appendChild(h("p", { class: "notice bad", role: "alert", text: "Your connected apps could not be shown right now. Reload the page." }));
-    else if (list.length) {
-      appBox.appendChild(h("ul", { class: "aio-apps" }, list.map(function (x) {
+    else if (here.length) {
+      appBox.appendChild(h("ul", { class: "aio-apps" }, here.map(function (x) {
         return h("li", { class: "row" }, h("span", { class: "grow" }, h("b", { text: x.client_name + " is connected through the Dela AI MCP connector." }),
           h("span", { class: "small muted", text: " " + D.SIDE[x.side] + " workspace, connected " + D.date(x.created_at) + (x.last_used_at ? ", last used " + D.date(x.last_used_at) : ", not used yet") + "." })),
           h("button", { class: "ghost small aio-app-disconnect", type: "button", onclick: function () {
@@ -8608,6 +8611,10 @@
           } }, "Disconnect " + x.client_name));
       })));
     }
+    // Step 143 fix 1 (Stacey's check, 2026-12-22): an app connected in the member's other workspace is no longer listed here
+    // with a "Disconnect" button, under a page that says it is for this workspace only. One line says where it is.
+    var away = list.length - here.length;
+    if (conn && away) appBox.appendChild(h("p", { class: "muted small", id: "aio-app-other", text: "Your " + D.SIDE[me.side === "attorney" ? "freelancer" : "attorney"] + " workspace has " + (away === 1 ? "1 connected app" : away + " connected apps") + ". Switch workspaces to see or disconnect " + (away === 1 ? "it" : "them") + "." }));
     if (conn && appOn) {
       appBox.appendChild(h("p", { id: "aio-app-try", text: "In " + (here.length === 1 ? here[0].client_name : "ChatGPT or Claude") + ", choose Lawfecta Dela AI and ask: \"What can you see in my Dela AI workspace?\"" }));
       if (conn.on && aioCan("app")) appBox.appendChild(h("div", { class: "row aio-acts" }, aioBtn("aio-app-another", "Connect another app", "ghost", function () { aioGo("app"); })));

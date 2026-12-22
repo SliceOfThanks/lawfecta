@@ -617,6 +617,8 @@ How to read the "State" column:
 
 ## Step 143: AI options (own API key and the MCP connector)
 
+Stacey 2026-12-22: the agent check on the site (docs/tests/reports/step-143-ai-options-report-2026-12-22.md) passed all 40 steps with the switch on for the Lawfecta Team. It used made-up keys and made no connection, so rows 143-1 to 143-6 stay open. Its one note: the Attorney box says "Off" yet lists the Freelancer workspace's two Claude connections with "Disconnect Claude"; that is the follow-up fix already planned.
+
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
 | 143-1 | A real OpenAI API key is accepted on the screen "Paste your OpenAI key", the page says "Your key works", and the next Ask Dela AI answer runs on it | A member with a real OpenAI key opens https://www.lawfecta.co/dela?tab=aioptions&open=key , chooses "OpenAI", pastes the key and clicks "Test and turn on"; then asks one question in Ask Dela AI. On https://www.lawfecta.co/dela?tab=aioptions the first box reads "Dela AI is running on your OpenAI account", the third box reads "On" with the key's last 4 characters, and "Manage key" counts 1 AI task | Not yet | Claude's own tests use a stand-in for OpenAI; no real key was typed in any test |
