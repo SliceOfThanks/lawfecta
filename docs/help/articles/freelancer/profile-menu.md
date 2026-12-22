@@ -3,7 +3,7 @@ slug: profile-menu
 title: Find your way around your Profile
 audience: freelancer
 wave: 66
-revised: 80, 81, 88
+revised: 80, 81, 88, 91
 kind: article
 switch: profile_menu
 screen: profile
@@ -33,7 +33,7 @@ Marks next to an item show how it stands:
 - Optional items, and items with nothing left to do, have no mark.
 
 **Basics** holds, from the top:
-- **Fill from listing**, at the top right. It fills only empty boxes from your Lawfecta listing, and nothing is saved until you save.
+- **Import from LinkedIn**, at the top right. It opens a panel where you upload the PDF that LinkedIn makes of your own profile, or paste its text. Dela AI sorts it into your profile sections and rewrites it, you tick the sections to add, and nothing is saved until you click **Save changes**. The guide "Fill your profile from LinkedIn" has the steps.
 - Your photo, with your name and "Freelancer" beside it. Under your name, **Edit name** opens the **First name** and **Last name** boxes. They are already open when a name is missing.
 - **Change photo**, at the right of your name. It opens **Upload another photo**, **Use the default picture** and "Or choose a ready-made picture", a set of pictures to choose from. With no photo yet it says **Add a photo**, it is already open, and the button in it is **Upload a photo**.
 - **Headline** and **Summary** together, each with **✦ Write with Dela AI** at the right of its name.
