@@ -281,6 +281,21 @@ async function until(fn, ms = 10000) { const end = Date.now() + ms; while (Date.
     ok(pa.includes("also clears what was prepared for you in the Promotions tab.") && pr.includes("also clears what was prepared for you in the Articles tab."), "each card names the other tab");
     ok((await dela(p).locator("#pf-panel-articles > *").first().getAttribute("id")) === "sec-prepared-articles" && (await dela(p).locator("#pf-panel-promotions > *").first().getAttribute("id")) === "sec-prepared-promotions", "the prepared cards are at the top of their tabs");
     await s.ctx.close();
+    // Step 130g (AI review 142, tests 2): with the one Profile menu on, each card names the other item of the menu
+    const before130g = await sql(`select key, state from feature_switches where key in ('profile_header', 'profile_menu', 'skills_layout')`);
+    await sql(`update feature_switches set state = 'everyone' where key in ('profile_header', 'profile_menu', 'skills_layout'); select 1`);
+    s = await open(browser, PRE, "", "tab=profile");
+    p = s.page;
+    await dela(p).locator("#pf-menu").waitFor({ timeout: 20000 });
+    await dela(p).locator("#pf-menu").getByText("Articles", { exact: true }).first().click();
+    await waitFor(p, "also clears what was prepared for you under \"Promotions\" in the menu.");
+    const paM = await txt("#sec-prepared-articles");
+    await dela(p).locator("#pf-menu").getByText("Promotions", { exact: true }).first().click();
+    await waitFor(p, "also clears what was prepared for you under \"Articles\" in the menu.");
+    const prM = await txt("#sec-prepared-promotions");
+    ok(paM.includes("also clears what was prepared for you under \"Promotions\" in the menu.") && !paM.includes("in the Promotions tab") && prM.includes("also clears what was prepared for you under \"Articles\" in the menu.") && !prM.includes("in the Articles tab"), "with the Profile menu on, each prepared card names the other menu item, not a tab");
+    await s.ctx.close();
+    for (const r of before130g) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`);
     await sql(`update feature_switches set state = 'off' where key = 'fl_promotions'; select 1`);
     s = await open(browser, PRE, "", "tab=profile");
     p = s.page;

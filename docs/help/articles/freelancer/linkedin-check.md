@@ -3,7 +3,7 @@ slug: linkedin-check
 title: The LinkedIn check
 audience: freelancer
 wave: 4
-revised: 79
+revised: 79, 88
 kind: article
 switch: freelancer_verification
 screen: ""
@@ -22,7 +22,7 @@ There is also a faster way in the same card: **Connect LinkedIn**. You sign in t
 Attorneys hire people they can trust. The check shows you are who you say you are, without sharing ID documents.
 
 ## How to use it
-1. Open **Profile**, then the tab **Matching & verification**.
+1. Open **Profile**. In the **Profile sections** menu at the left, click **LinkedIn check**.
 2. In the card **LinkedIn check**, type your address in **LinkedIn profile address**.
 3. Click **Ask for the check**. If you already had a check, the button is **Send for a new check**.
 4. Wait for the notice. The check usually takes up to {num:verify.target_business_days} business days.

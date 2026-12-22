@@ -7,6 +7,17 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Needs work: nothing known.
 - Needs Stacey: her decision on the finer score scale (brief question 4), on how the finishing pass counts against Dela AI actions (question 5), on the daily cap of free preparations (documents.chat.free_checks_per_day, 30 suggested) and on the two preparation costs (ai.credits.quick_answers and ai.credits.finish_plan, 0 today).
 - Next: after her check, open the switch to the access list, then to everyone, with the change log entry and the hand-off document at that point. Then release 4 if she approves the scale.
+## Newest (2026-12-21): step 130g, contact details off front-facing pages and the Profile page for everyone. Built, NOT released (STATUS.md, top)
+- Waiting on the swimlane chat's release (126f), then part 1 (the claim page fix) is released from this chat.
+- Waiting on Stacey: the website connector prompt (docs/handoff/bd-hide-provider-contact-prompt.md) and its report; the main category check on the test freelancer (pilot check 128-5); "above" or "under" for the privacy line in Basics.
+- Then part 2 in one release: help wave 88 (0740), the three switches to Everyone, the change log entry and the hand-off document.
+- Numbers held by this chat: help wave 88, migration 0740.
+## Newest (2026-12-21): step 130f RELEASED for the Lawfecta Team and the access list, fcef57fb (no Business phone, Website, Booking link or LinkedIn address box in the freelancer's form; api 261, migration 0705, release record 59)
+- Done: built, tested, AI review 128 handled, released (STATUS.md, top).
+- Needs testing: Stacey's own look as stacey+test-freelancer@lawfecta.com. Pilot checks 130f-1 and 130f-2.
+- Waiting on Stacey: more revisions if any; "above" or "under" for the privacy line in Basics; her word to open profile_header, profile_menu and skills_layout to Everyone.
+- Before profile_menu goes to Everyone (adds to the lists under steps 130c and 130e): the guide "Why contact details are removed from profiles" (contact-details-rule) still says "Your phone, website and booking link fields stay private"; reword it to say freelancer profiles have no such boxes. Check get-started-freelancer and your-live-profile for the same boxes. The agency profile on the Agency page was not looked at in this step: check whether it has a phone, website or booking link box and treat it the same way.
+- Open question for Stacey: values typed before (phone, website, booking link) stay saved and private. Deleting them needs her words. What members typed on the website's own listing is outside Dela AI; a website connector prompt can clear it.
 ## Newest (2026-12-21): step 126f, the swimlane chart article button by button, with Stacey's picture (built, waits for step 130f's release, then merge live, GitHub Tests, AI review and her go)
 - Done: the article, the picture (GIVEN in tools/help_shots.mjs), migration 0710 (help wave 83), the brief, the seven swimlane numbers for HelpCrunch.
 - Next: when step 130f is live, merge it, run GitHub Tests, ask Stacey, release (code release: no screen or server change), check the article and picture on the site, record the release, change log entry and hand-off.
