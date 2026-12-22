@@ -1,3 +1,12 @@
-# Files left out of the download package of a version (GitHub archive). Nothing is deleted: every file stays in the
-# repository. See docs/briefs/jsdelivr-package-size.md.
+# What is left out of the download package of a version (GitHub's archive of a commit, which jsDelivr builds its copy
+# from). Nothing here deletes a file: every file stays in the repository, on GitHub and in every chat's checkout.
+# jsDelivr refuses a version whose package is over 50 MB (docs/briefs/jsdelivr-package-size.md), so the package holds
+# only what a release reads through jsDelivr: the pages' code, the server function, the migrations, the help pictures.
+# tools/package_size.py measures the package; GitHub Tests fails when it comes near the limit.
 /exports export-ignore
+/tests export-ignore
+/supabase/tests export-ignore
+/docs/* export-ignore
+/docs/images -export-ignore
+*_test.ts export-ignore
+*-test.js export-ignore
