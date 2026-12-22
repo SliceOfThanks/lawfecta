@@ -47,8 +47,9 @@ export const SHOTS = [
   { id: "dela-in-chatgpt-claude/1", as: ATT, tab: "connect", boxes: ["ChatGPT"] },
   { id: "webhooks/1", as: ATT, tab: "ai", boxes: ["Advanced: webhooks"], scroll: "text=Advanced: webhooks" },
   { id: "quick-start-attorney/1", as: ATT, tab: "setup", boxes: ["Get set up"] },
-  { id: "quick-start-freelancer/1", as: FL, tab: "profile", boxes: ["Headline", "Summary"] },
+  { id: "quick-start-freelancer/1", as: FL, tab: "profile", click: ["Hide checklist"], scroll: "label:has-text(\"Summary\")", boxes: ["Headline", "Summary"] },
   { id: "quick-start-freelancer/2", as: FL, tab: "work", boxes: ["Work"] },
+  { id: "profile-menu/1", as: FL, tab: "profile", click: ["Hide checklist"], scroll: ".pf-nav", boxes: ["Services & skills", "Work availability", "LinkedIn check"], within: ".pf-nav" },
   // Wave 3: attorney guides. {approved} and {draft} are the sample documents made in main()
   { id: "get-set-up/1", as: ATT, tab: "setup", boxes: ["Your profile and verification", "Skip for now"] },
   { id: "verify-your-license/1", as: ATT, tab: "profile", boxes: ["License verification", "Add a license"], scroll: "text=License verification" },
@@ -190,6 +191,8 @@ async function shoot(browser, s) {
 async function main() {
   const only = process.argv.slice(2);
   await sql(`update feature_switches set state = 'everyone' where key in ('new_layout', 'profiles', 'ai_generation', 'playbook_library', 'flex_gigs', 'talent_search', 'meetings', 'guided_setup', 'community', 'mcp_connector', 'member_webhooks', 'byok', 'engagements', 'help_center', 'voice_input', 'gig_chat')`);
+  // Step 130g: the freelancer Profile page for everyone (the banner, the one menu, the skills layout)
+  await sql(`update feature_switches set state = 'everyone' where key in ('profile_header', 'profile_menu', 'skills_layout'); select 1`);
   await makeMember(ATT, "attorney", "att_pro", "Avery Attorney");
   await makeMember(FL, "freelancer", "fl_plus", "Riley Freelancer");
   await makeMember(BOTH, "attorney", "att_plus", "Jordan Both");

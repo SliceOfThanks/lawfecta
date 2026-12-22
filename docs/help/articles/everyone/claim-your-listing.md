@@ -3,7 +3,7 @@ slug: claim-your-listing
 title: Claim your Lawfecta listing
 audience: everyone
 wave: 5
-revised: 70
+revised: 70, 88
 kind: article
 screen: ""
 sort: 2
@@ -33,7 +33,7 @@ You are signed in to Dela AI, your profile is filled in from your listing, and y
 
 ## Use it to full capacity
 - Freelancers and agencies: finish your profile, pass the LinkedIn check and confirm your availability, so attorneys can find you in Talent. See [Become match-ready](help:become-match-ready).
-- Freelancers and agencies: if the Lawfecta Team prepared articles or promotions from your listing, they wait in the card "Prepared for your listing": articles at the top of the **Articles** tab of your Profile, promotions at the top of the **Promotions** tab. If your account has no Articles or Promotions tab, they show at the bottom of the **Public profile** tab.
+- Freelancers and agencies: if the Lawfecta Team prepared articles or promotions from your listing, they wait in the card "Prepared for your listing": articles at the top of **Articles** in the **Profile sections** menu of your Profile (under the small heading "More"), promotions at the top of **Promotions**. If your account has no **Articles** or **Promotions** item, they show at the bottom of the page when **Basics** is open.
 - Attorneys: if Lawfecta prepared a playbook for your firm, it waits as a draft in your Library the first time you open Dela AI.
 - You can upgrade any time from the Subscription page.
 

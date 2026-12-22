@@ -25,16 +25,26 @@ select t_ok((select snapshot->>'body' from help_article_versions where slug = 'p
   '0704 writes the new text of profile-menu (Edit name, Save changes) as version 2');
 select t_ok((select md5(snapshot->>'body') from help_article_versions where slug = 'profile-menu' and version = 2) = 'ccfba972725a66c1e7237d0edf36ec8b',
   'the text 0705 starts from for profile-menu is the text the site has (version 2)');
-select t_ok((select version from help_articles where slug = 'profile-menu') = 3
-  and (select body from help_articles where slug = 'profile-menu') like '%Your profile has no box for a phone number, a website, a booking link or a LinkedIn address.%'
-  and (select body from help_articles where slug = 'profile-menu') like '%**Edit name**%',
+select t_ok((select snapshot->>'body' from help_article_versions where slug = 'profile-menu' and version = 3) like '%Your profile has no box for a phone number, a website, a booking link or a LinkedIn address.%'
+  and (select snapshot->>'body' from help_article_versions where slug = 'profile-menu' and version = 3) like '%**Edit name**%',
   '0705 writes the new text of profile-menu (no link boxes) as version 3');
+-- Step 130g: 0740 adds the first picture to profile-menu (version 4). On 2026-12-21 the site had version 3 with body md5 753b0a6380009742d33b9d2a175a5dbf, read after 0705 was applied.
+select t_ok((select md5(snapshot->>'body') from help_article_versions where slug = 'profile-menu' and version = 3) = '753b0a6380009742d33b9d2a175a5dbf',
+  'the text 0740 starts from for profile-menu is the text the site has (version 3)');
+select t_ok((select version from help_articles where slug = 'profile-menu') = 4
+  and (select body from help_articles where slug = 'profile-menu') like '%(shot:profile-menu/1.png)%',
+  '0740 adds the picture to profile-menu as version 4');
+select t_ok((select body from help_articles where slug = 'contact-details-rule') like '%has no box for a phone number, a website, a booking link or a LinkedIn address%'
+  and (select body from help_articles where slug = 'services-and-prices') not like '%Save services and update my directory listing%'
+  and (select body from help_articles where slug = 'meeting-availability') like '%**Meeting hours**%'
+  and (select body from help_articles where slug = 'become-match-ready') not like '%Matching & verification%',
+  '0740 brings the older freelancer guides in line with the one Profile menu');
 select t_ok((select version from help_articles where slug = 'profile-status-banner') = 3
   and (select body from help_articles where slug = 'profile-status-banner') like '%The checklist lists five milestones%'
   and (select body from help_articles where slug = 'profile-status-banner') like '%"4 of 5 complete"%'
   and (select body from help_articles where slug = 'profile-status-banner') not like '%"Work hours & agreement", "LinkedIn verification"%',
   '0704 writes the new text of profile-status-banner (five milestones) as version 3');
-select t_ok((select count(*) from help_article_versions where slug = 'profile-status-banner') = 3 and (select count(*) from help_article_versions where slug = 'profile-menu') = 3,
+select t_ok((select count(*) from help_article_versions where slug = 'profile-status-banner') = 3 and (select count(*) from help_article_versions where slug = 'profile-menu') = 4,
   'every earlier text of the two guides is kept in the history');
 
 rollback;
