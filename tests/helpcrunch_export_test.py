@@ -25,6 +25,22 @@ class HelpCrunchExportTest(unittest.TestCase):
             self.assertNotIn(g, held, g + " is open to everyone")
             self.assertIn(g, placed, g + " has its section")
 
+    def test_pictures_are_linked_where_they_are_and_never_copied(self):
+        # Stacey 2026-12-22: exports/helpcrunch/images held a second copy of every help picture (10 MB). A page now
+        # shows and links each picture in docs/images/help, and the address pasted into HelpCrunch stays the public one.
+        body = "1. Open the page.\n\n![The menu on the left](shot:what-is-dela/2.png)\n"
+        content, pics = helpcrunch_export.to_html(body, {}, "what-is-dela", "https://pictures.example.invalid/help/")
+        self.assertIn('src="../../../docs/images/help/what-is-dela/2.png"', content)
+        self.assertIn('data-src="https://pictures.example.invalid/help/what-is-dela/2.png"', content)
+        self.assertNotIn("../images/", content)
+        self.assertTrue(pics[0][1].exists(), "the linked picture is in docs/images/help")
+        root = helpcrunch_export.ROOT
+        self.assertFalse((root / "exports" / "helpcrunch" / "images").exists(), "no copies of the pictures are kept")
+        page = (root / "exports" / "helpcrunch" / "articles" / "01-what-is-dela.html").read_text(encoding="utf-8")
+        self.assertNotIn("../images/", page)
+        for rel in set(__import__("re").findall(r'(?:src|href)="(\.\./\.\./\.\./docs/images/help/[^"]+)"', page)):
+            self.assertTrue((root / "exports" / "helpcrunch" / "articles" / rel).resolve().exists(), rel)
+
     def test_every_placed_guide_exists_once(self):
         arts, _ = helpcrunch_export.load()
         slugs = {a["slug"] for a in arts}
