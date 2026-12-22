@@ -2,6 +2,15 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-22): step 143W, the wait while Dela AI writes a document. Release 1 RELEASED for the Lawfecta Team and the Access list (record 67, fe33abb9)
+Brief docs/briefs/step-143-sop-writing-wait.md. STATUS.md has the release state.
+- Done: the status card with a countdown, the line in the left menu, the "ready" pop-up in the bottom left corner, the help article, behind the switch gen_progress (on "Access list").
+- Testing: Stacey's check file docs/tests/step-143-sop-writing-wait-chatgpt-prompt.md (owner login only).
+- Waiting on Stacey: her check; her word to open gen_progress to Everyone.
+- Needs work before Everyone: the three open items of AI review 135 in STATUS.md. On that day: the change log entry (held in the brief), the hand-off document, help pictures.
+- Next: release 2 (writing in the background, the email, the tab can be closed; switch gen_background). Built on a local branch only: merge with the released code, push, GitHub Tests, one AI review, release with migration 0707 and an api deploy, on Stacey's word.
+- Needs real use: PILOT_CHECKS 143W-1 and 143W-2.
+
 ## Newest (2026-12-21): step 141, Import from LinkedIn (freelancers and attorneys)
 Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release state.
 - Done: the import on the Profile page for both sides and on the freelancer's "Get started", in place of "Fill from listing", behind the switch linkedin_import; two help articles; the answers to AI review 129 and the small ones from 134.
