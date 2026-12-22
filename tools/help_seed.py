@@ -86,6 +86,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 83 adds no article: the swimlane chart article explains each button, grouped the way the screen is, under
          # the picture of the buttons that Stacey supplied (step 126f, Stacey 2026-12-21)
          "83": ROOT / "supabase" / "migrations" / "0710_help_swimlane_buttons.sql",
+         # Wave 86: Settings in three tabs, AI options, the own API key and the MCP connector (step 143, switch settings_tabs).
+         # Waves 82, 84 and 85 are left for the steps of other chats still on their way (141 and 142).
+         "86": ROOT / "supabase" / "migrations" / "0731_help_ai_options.sql",
          # Wave 88 adds no article: the older freelancer guides name the one Profile menu (step 130g, the page for everyone)
          "88": ROOT / "supabase" / "migrations" / "0740_help_profile_everyone.sql",
          # Wave 90: "Import from LinkedIn" on the Profile page, one guide for freelancers and one for attorneys (step 141,

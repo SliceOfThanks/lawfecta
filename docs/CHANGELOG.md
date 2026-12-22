@@ -23,6 +23,31 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-22 · Version step 130g · A new Profile page for freelancers: one menu, a status banner, and contact through Lawfecta only
+For: freelancers and agency owners (their own freelancer profile). One change is for attorneys: a freelancer's phone number, website, booking link and LinkedIn address are not shown to them.
+Where: Live (www.lawfecta.co), for every member.
+
+Summary: The freelancer Profile page (https://www.lawfecta.co/dela?tab=profile) has a new layout. A banner at the top says whether attorneys can find you in Talent and what is left to do, one menu at the left opens every part of your profile, and "Basics" keeps your photo, name, headline and summary together. A freelancer's profile form no longer has boxes for a phone number, a website, a booking link or a LinkedIn address, so attorneys and freelancers reach each other through Lawfecta.
+
+What is new:
+- A status banner at the top of the Profile page. Its title is "Visible in Talent", "Hidden from Talent", "Matching paused" or "Checking status", with one sentence that says what is needed. A progress bar counts five milestones, for example "4 of 5 complete": "Profile information", "Services & skills", "Professional experience", "LinkedIn verification" and "Work availability". You see at once whether attorneys can find you, without scrolling.
+- One button for the next step. The button on the right of the banner names the first thing you can do, for example "Continue setup", "Add services", "Start the LinkedIn check", "Confirm availability" or "Preview profile". It opens the right part of your profile with the cursor in the box that needs you.
+- A checklist inside the banner. Click "View checklist" to see each milestone with what is next, for example "Next: Headline (2 of 7 done)", and a button at the end of each milestone that goes straight to the step. Click "Hide checklist" to fold it.
+- One "Profile sections" menu at the left, in place of the row of tabs and the second menu. Its items are "Basics", "Services & skills", "Experience", "Work availability", "Meeting hours", "LinkedIn check" and "Documents", and under the small heading "More": "Articles", "Promotions" and "Reviews". An item shows only when its feature is on for you. Click an item to open it on the right.
+- Marks in the menu. An orange dot means a required item there is still empty or not done. A green tick on "Work availability" means your availability is confirmed, and on "LinkedIn check" that the check passed. A grey clock on "LinkedIn check" means the Lawfecta Team is checking it.
+- A simpler "Basics". From the top: "Fill from listing" at the top right, your photo with your name ("Edit name" opens the name boxes, "Change photo" opens the photo choices), then "Headline" and "Summary" together, each with "✦ Write with Dela AI". Below them, "Work hours & agreement" (time zone, usual hours, hours a week, the states you will not work for and the profile agreement) and "Contact details" (company or agency name, city and state) are lines you click to open. They are already open when something required in them is missing.
+- One save button. "Save changes" at the bottom right saves the part you are on.
+- Services and skills in one place. Under "Services & skills" you pick "1. Your main category" first, then its specialties, then the tasks of each specialty, and below them your skills, your tech tools and "Your services" with your services and prices. If you change your main category, the page asks first and tells you how many of your picks would be removed.
+- Contact stays on Lawfecta. The freelancer profile form no longer has the boxes "Business phone", "Website", "Booking link" and "LinkedIn profile address". These details are not shown to attorneys, on your profile as attorneys see it, on your public profile page (www.lawfecta.co/profile), or on the claim page of an unclaimed freelancer or agency listing. Attorneys invite you, message you and book meetings with you inside Dela AI. The LinkedIn check keeps its own card under "LinkedIn check": the address you type there, or "Connect LinkedIn", is used only for the check and is not shown to attorneys.
+
+Things to know:
+- Nothing you saved is lost. A phone number, website, booking link or LinkedIn address saved before is kept in the system. It is not shown to attorneys or on public pages, and the freelancer form no longer shows it.
+- Attorneys keep their Profile page as it was, with their own boxes.
+- Your plan, your fees and your limits do not change.
+- What makes you visible in Talent does not change: a complete profile, your services, the LinkedIn check and confirmed availability.
+
+Help Center: "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help&article=profile-status-banner) and "Find your way around your Profile" (https://www.lawfecta.co/dela?tab=help&article=profile-menu). 19 older guides were revised to match the new page, among them "Freelancer quick start: your first week", "Become match-ready", "Services and prices that win work", "Why contact details are removed from profiles" and "Your profile form and your public page always match".
+
 ## 2026-12-21 · Version step 126f · The swimlane chart guide explains each button, with a picture of the buttons
 For: attorneys
 Where: Live (lawfecta.com), on Lawfecta (www.lawfecta.co), for every attorney.
@@ -54,6 +79,25 @@ Things to know:
 
 Help Center: "Draw and change a swimlane chart" (https://www.lawfecta.co/dela?tab=help&article=swimlane-chart)
 
+## 2026-12-21 · Version step 116 fix 1 · Fix: the Profile page opened in two tabs at once now shows the same, newest words in both
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co), for everyone.
+
+Summary: Your profile form in Dela AI and your public Lawfecta directory page always match: a change saved in one place shows in the other. In one rare case that did not hold. If you changed your public page and then opened the Profile page twice at the same moment (two tabs, two windows, or a computer and a phone), one of the two could show your older words. Both now show what is saved.
+
+What is fixed:
+- Two forms opened at the same moment show the same words. After a change on your public page, open the Profile page (https://www.lawfecta.co/dela?tab=profile) in as many tabs or windows as you like: each one shows the change. Before, the form that opened a moment later could show the words from before the change. Why it helps: you never work from an older copy of your own profile.
+- A save from the second form is accepted. Before, when you changed a box in the form that showed the older words and clicked the save button at the bottom of the form ("Save and update my directory listing"), the save was refused with the message "Your profile was changed in another tab or window. Refresh the page to see the latest, then make your change again." You then had to refresh the page and type your change again. The second form now holds the saved profile, so its save goes through.
+- The same holds when you save in one tab at the very moment another tab is opening: the tab that was opening shows what you just saved.
+
+Things to know:
+- There is nothing to turn on and nothing to do.
+- The line "Updated from your public page:" with the names of the boxes shows once, in the form that took the change. The other form shows the new words without that line.
+- If you leave a tab open for a while and save in another tab in the meantime, the older tab still asks you to refresh before it saves. That protects your newer words, and it did not change.
+- How the form and the public page match did not change: a change shows in the other place after you save it, and the form reads your public page each time it opens.
+- Plans, prices and the 5% platform fee did not change.
+
+Help Center: no new article. "Your profile form and your public page always match" (https://www.lawfecta.co/dela?tab=help) stays correct as written.
 ## 2026-12-14 · Version step 133 · The Lawfecta Team can choose which AI model runs Dela AI (OpenAI or Claude)
 For: both attorneys and freelancers (nothing to do; the change is in the Lawfecta Team's admin area)
 Where: Live (www.lawfecta.co)
