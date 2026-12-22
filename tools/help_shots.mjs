@@ -70,6 +70,14 @@ export const SHOTS = [
   { id: "set-up-payouts/1", as: FL, tab: "earnings", boxes: ["Set up payouts with Stripe", "Check my payout status"] },
   { id: "run-your-agency/1", as: FL, tab: "agency", boxes: ["Run your own agency"] },
   { id: "get-started-freelancer/1", as: FL2, tab: "start", boxes: ["Tell Dela AI about your work", "Paste my LinkedIn About"] },
+  // Wave 92 (step 143): the wait while Dela AI writes a document. NOT TAKEN YET, so the three lines stay switched off
+  // and the article has no pictures: each needs a chat whose document is being written at that moment (the switches
+  // dela_conversation and gen_progress on, an answer that offers the button, and a slow /documents/draft), which this
+  // tool cannot set up with as, tab, click and boxes alone. Give the tool that set-up, switch the lines on, take the
+  // pictures and then add the ![...](shot:...) lines to steps 3, 4 and 5 of the article.
+  // { id: "while-dela-ai-writes-your-document/1", as: ATT, tab: "delegate", click: ["Generate SOP now"], boxes: ["Writing your SOP...", "Dela AI is writing your SOP"], scroll: "#dw-gen-card" },
+  // { id: "while-dela-ai-writes-your-document/2", as: ATT, tab: "library", boxes: ["Writing your SOP"], within: ".nl-side" },
+  // { id: "while-dela-ai-writes-your-document/3", as: ATT, tab: "library", boxes: ["Your SOP is ready", "Open SOP"], within: ".gen-pops" },
   // Step 143: Settings in three tabs, AI options and its two setups (switch settings_tabs)
   { id: "ai-options/1", as: ATT, tab: "aioptions", sw: "settings_tabs", tight: true, tall: 1180, height: 1100, boxes: [".nl-sub-b|AI options", "#aio-status", "#aio-app", "#aio-key"] },
   { id: "own-api-key/1", as: ATT, tab: "aioptions", query: "&open=key", sw: "settings_tabs", tight: true, boxes: ["Which company is your API key with?", "#kw-openai", "#kw-anthropic", ".aiow-explain|What is an API key?"] },

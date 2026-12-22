@@ -613,6 +613,8 @@ How to read the "State" column:
 | 141-2 | The rewrite reads well and states only facts from the file: no invented employer, year, license or result | Stacey reads three real imports beside the PDFs | Not yet | The instruction is tested, the AI's wording is not |
 | 141-3 | No phone number, email or street address from the file reaches the profile | The same three imports, checked box by box | Not yet | Contact details are cut before the AI sees the text; a detail written in an unusual way could pass |
 | 141-4 | A profile that mentions ordinary work such as "medical record summaries" is not stopped too often by the client information question | Members' imports in the first weeks: how often "It has no client information" is asked | Not yet | The question can be answered in the panel and the import goes on |
+| 143W-1 | With the real AI, the countdown on the card "Dela AI is writing your SOP" is close to the real wait (it starts at about a minute and then follows the last writings in that browser) | Stacey or a member writes three SOPs from Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate) and says if the countdown was far off | Not yet | The tests use a stand-in for the AI with a set wait |
+| 143W-2 | The pop-up "Your SOP is ready" appears in the bottom left corner on another Dela AI page, stays after a reload, and "Open SOP" opens the right document | Stacey's ChatGPT check of step 143 release 1, then a member | Not yet | The wide pop-up covers the bottom of the left menu until it is opened or closed |
 
 
 ## Step 143: AI options (own API key and the MCP connector)

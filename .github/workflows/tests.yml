@@ -157,6 +157,7 @@ jobs:
           SHOTS=shots node tests/pw/swimlane-test.js
           SHOTS=shots node tests/pw/sop-one-test.js
           SHOTS=shots node tests/pw/sop-two-test.js
+          SHOTS=shots node tests/pw/gen-wait-test.js
           SHOTS=shots node tests/pw/c2d-quick-test.js
           SHOTS=shots node tests/pw/c2d-finish-test.js
           SHOTS=shots node tests/pw/sop-two-delegate-test.js

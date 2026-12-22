@@ -3,7 +3,7 @@ slug: build-a-playbook-with-dela
 title: Build a playbook with Dela AI, one question at a time
 audience: attorney
 wave: 18
-revised: 24, 40, 41, 78, 84
+revised: 24, 40, 41, 78, 84, 92
 kind: article
 switch: dela_conversation
 screen: delegate
@@ -66,6 +66,7 @@ A draft playbook in your Library that already names your tools, who does each st
 
 ## Related
 - [SOP or Policy: the two types you write, and older Workflows and Playbooks](help:sop-or-policy)
+- [While Dela AI writes your SOP](help:while-dela-ai-writes-your-document)
 - [Create a document](help:create-a-document)
 - [Finish a draft with Dela AI](help:finish-a-draft-with-dela-ai)
 - [Record a process](help:record-a-process)

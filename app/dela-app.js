@@ -479,6 +479,7 @@
     if (g.account.length) { s.appendChild(h("div", { class: "nl-sep" })); g.account.forEach(function (t) { s.appendChild(navItem(t, folded)); }); }
     s.appendChild(h("div", { class: "nl-grow" }));
     // Step 109: the month's DELA actions as a percentage, above Settings and Help
+    if (gpOn()) s.appendChild(genSide());
     if (SU()) s.appendChild(sideUsage());
     s.appendChild(h("div", { class: "nl-sep" }));
     g.foot.forEach(function (t) { s.appendChild(navItem(t, folded)); });
@@ -3020,7 +3021,7 @@
   function dwQaMine() { return chat.messages.filter(function (m) { return m.role === "user"; }).length; }
   function dwGenLabel(b) {
     var q = dwQaNow();
-    return dw.genBusy ? "Writing your " + dwGenWord(b) + "..." : q && q.st === "loading" ? "Checking what is left..." : "Generate " + dwGenWord(b) + " now";
+    return dw.genBusy && genHere() ? "Writing your " + dwGenWord(b) + "..." : q && q.st === "loading" ? "Checking what is left..." : "Generate " + dwGenWord(b) + " now";
   }
   // True when the check was started and the card decides what comes next; false when the draft is written now
   function dwQaCheck() {
@@ -3162,6 +3163,227 @@
     for (var i = chat.messages.length - 1; i >= 0; i--) { var m = chat.messages[i]; if (m.role === "assistant" && m.meta && m.meta.build) return m.meta.build; }
     return null;
   }
+  // ---------- Step 143 (docs/briefs/step-143-sop-writing-wait.md): the wait while Dela AI writes a document ----------
+  // Stacey 2026-12-21: after "Generate SOP now" the page only showed a faded button for over a minute. Behind the switch
+  // gen_progress: a card under the button with what Dela AI is doing and a countdown, a line in the left menu, a
+  // question before the tab is closed, and a pop-up in the bottom left corner when the document is ready and the member
+  // has gone to another page. The usual time is this browser's own last writings (the middle one of the last five).
+  var GEN_FIRST = 60; // rules-ok: the first guess of a wait, in seconds, replaced by this browser's measured times ("about a minute", as the page has said since step 118a)
+  var GEN_REQ_MS = 3600000; // rules-ok: a technical window in this browser, not a business number: for one hour a kept request ID is sent again, so a click after a reload asks for the same document. The server alone decides what is written and counted.
+  var GEN_POPS = 12, GEN_SHOWN = 3; // rules-ok: how many pop-ups this browser keeps and how many fit in the corner at once (screen room, not a plan limit)
+  var gen = { job: null, timer: null, pops: [], side: [], host: null };
+  function gpOn() { return !!(me && (me.switches || {}).gen_progress); }
+  function genStore(k, v) {
+    try {
+      if (v === undefined) return JSON.parse(localStorage.getItem("dela.gen." + k) || "null");
+      // AI review of step 143 (security 1): after "Sign out" nothing more is kept in this browser
+      if (gen.gone) return v;
+      if (v === null) localStorage.removeItem("dela.gen." + k); else localStorage.setItem("dela.gen." + k, JSON.stringify(v));
+    } catch (e) { return null; }
+    return v;
+  }
+  // AI review of step 143 (security 1, privacy 2): a kept pop-up holds a document's title, so everything this step keeps
+  // in the browser leaves it when the member signs out
+  function genForget() {
+    gen.gone = true; gen.pops = [];
+    // Signing out while Dela AI writes: the browser must not ask "Leave site?" on the way to the logout page
+    // (AI review of step 143 after fixes, tests 1). A member who chose "Stay" was left on "Signing you out...".
+    window.removeEventListener("beforeunload", genLeaveAsk); clearInterval(gen.timer); gen.timer = null;
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("dela.gen.") === 0) localStorage.removeItem(k); }); } catch (e) { /* private windows */ }
+  }
+  // Whose writing or pop-up is it: the person and the workspace it was started in (AI review of step 143, privacy 1).
+  // The two workspaces never mix: a line or a pop-up shows only in the workspace of its document.
+  function genWho() { return me && me.person ? String(me.person.id || "") : ""; }
+  function genMine(x) { return !!me && !!x && x.who === genWho() && x.side === me.side; }
+  // AI review of step 143 (payments 1): one kept request for each chat, so writing in a second chat never loses the
+  // first chat's request. An entry older than the window is dropped; a finished document removes only its own chat's.
+  function genReqs() {
+    var m = genStore("req"), out = {}, now = Date.now();
+    if (!m || typeof m !== "object" || Array.isArray(m)) return out;
+    // The first build of this step kept one request, for one chat
+    if (typeof m.chat === "string" && typeof m.req === "string") { var one = {}; one[m.chat] = { req: m.req, at: m.at }; m = one; }
+    Object.keys(m).forEach(function (c) { var e = m[c]; if (e && typeof e.req === "string" && e.req && typeof e.at === "number" && Math.abs(now - e.at) < GEN_REQ_MS) out[c] = { req: e.req, at: e.at }; });
+    return out;
+  }
+  function genReqFor(chatId) { var e = genReqs()[chatId]; return e ? e.req : null; }
+  function genReqKeep(chatId, req) {
+    var m = genReqs();
+    if (req) m[chatId] = { req: req, at: Date.now() }; else delete m[chatId];
+    genStore("req", Object.keys(m).length ? m : null);
+  }
+  function genEstimate() {
+    var a = genStore("secs");
+    a = (Array.isArray(a) ? a : []).filter(function (n) { return typeof n === "number" && n > 0; }).sort(function (x, y) { return x - y; });
+    return a.length ? a[Math.floor(a.length / 2)] : GEN_FIRST;
+  }
+  function genLearn(secs) {
+    var a = genStore("secs");
+    a = (Array.isArray(a) ? a : []).filter(function (n) { return typeof n === "number" && n > 0; });
+    a.push(Math.max(5, Math.round(secs)));
+    genStore("secs", a.slice(-5));
+  }
+  function genWordA(word) { return word === "SOP" ? "an SOP" : "a " + word; }
+  function genSecs(job) { return Math.max(0, (Date.now() - job.at) / 1000); }
+  function genStage(job) {
+    var f = genSecs(job) / job.est;
+    return f < 0.15 ? "Reading your conversation" : f < 0.75 ? (job.word === "policy" ? "Writing the policy" : "Writing the steps") : "Checking the draft against the document standard";
+  }
+  function genLeft(job) {
+    var left = job.est - genSecs(job);
+    if (left > 90) return "About " + Math.ceil(left / 60) + " minutes left";
+    if (left > 5) return "About " + (Math.ceil(left / 5) * 5) + " seconds left";
+    if (left > 0) return "A few seconds left";
+    return genSecs(job) > job.est * 2.5 ? "This is taking much longer than usual. Dela AI is still working." : "Taking a little longer than usual. Dela AI is still working.";
+  }
+  function genClock(job) { var t = Math.floor(genSecs(job)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); }
+  function genPct(job) { return Math.min(96, Math.round(genSecs(job) * 100 / job.est)); }
+  // The card under the Generate button. The countdown is repainted in place each second, so the page is not redrawn
+  // and a screen reader hears the stage when it changes, not every second.
+  function genCard(id) {
+    var job = gen.job;
+    if (!job || !gpOn() || !genHere()) return null;
+    return h("div", { class: "gen-card", id: id, "data-gen": "card" },
+      h("div", { class: "gen-top" }, h("span", { class: "gen-spin", "aria-hidden": "true" }), h("b", { text: "Dela AI is writing your " + job.word })),
+      h("p", { class: "gen-stage", "data-gen": "stage", role: "status", text: genStage(job) }),
+      h("div", { class: "bar gen-bar", "aria-hidden": "true" }, h("span", { "data-gen": "bar", style: "width:" + genPct(job) + "%" })),
+      h("p", { class: "gen-left", "data-gen": "left", text: genLeft(job) }),
+      h("p", { class: "small muted gen-keep", text: "Keep this browser tab open. You can open other pages in Dela AI or work in other tabs: Dela AI tells you here when your " + job.word + " is ready." }));
+  }
+  // AI review of step 143 (tests 1): the card and the faded "Writing your SOP..." belong to the chat whose document is
+  // being written. Another chat opened meanwhile shows neither: its button waits, with one line that says why (one
+  // document is written at a time). No job (the switch is off): the page is the one from before.
+  function genHere() { var job = gen.job; return !job || (chat.id === job.chat && genMine(job)); }
+  function genOtherLine(id) { return h("p", { class: "small muted gen-other", id: id, text: "Dela AI is writing a document from another chat. You can generate this one when it is done." }); }
+  // The writing ended while another chat is open: its buttons work again, in place, so what the member is typing stays
+  function genFree() {
+    Array.prototype.forEach.call(app.querySelectorAll(".gen-other"), function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
+    ["aw-gen", "dw-build-go"].forEach(function (id) { var b = app.querySelector("#" + id); if (b) b.removeAttribute("disabled"); });
+  }
+  // The line in the left menu while a document is being written. It opens the chat.
+  function genSide() {
+    var b = h("button", { class: "nl-item nl-gen", type: "button", hidden: "", onclick: function () {
+      // The chat whose document is being written, also when another chat was opened meanwhile
+      // (the chat page opens the chat that chat.id names once it has loaded)
+      if (gen.job) chat.id = gen.job.chat;
+      goTab(genChatTab());
+      window.scrollTo(0, 0);
+    } });
+    gen.side = gen.side.filter(function (x) { return x.isConnected; });
+    gen.side.push(b);
+    genSideOne(b);
+    return b;
+  }
+  function genSideOne(b) {
+    var job = gen.job;
+    if (!job || !gpOn() || !genMine(job)) { b.setAttribute("hidden", ""); return; }
+    var said = "Writing your " + job.word + ": " + genLeft(job) + ". Open the chat";
+    if (!b.firstChild) { b.appendChild(h("span", { class: "gen-spin", "aria-hidden": "true" })); b.appendChild(h("span", { class: "lbl" }, h("span", { class: "g-top", text: "Writing your " + job.word }), h("span", { class: "g-sub", "data-gen": "sideleft" }))); }
+    b.removeAttribute("hidden");
+    b.setAttribute("data-tip", "Writing your " + job.word);
+    b.setAttribute("aria-label", said);
+    var sub = b.querySelector("[data-gen=sideleft]");
+    if (sub) sub.textContent = genClock(job) + " so far";
+  }
+  function genTick() {
+    var job = gen.job;
+    if (!job) { clearInterval(gen.timer); gen.timer = null; gen.side.forEach(genSideOne); return; }
+    var set = function (sel, fn) { Array.prototype.forEach.call(app.querySelectorAll("[data-gen=" + sel + "]"), fn); };
+    var stage = genStage(job), left = genLeft(job);
+    set("stage", function (el) { if (el.textContent !== stage) el.textContent = stage; });
+    set("left", function (el) { if (el.textContent !== left) el.textContent = left; });
+    set("bar", function (el) { el.style.width = genPct(job) + "%"; });
+    gen.side.forEach(genSideOne);
+  }
+  function genLeaveAsk(e) { if (!gen.job || gen.gone) return undefined; e.preventDefault(); e.returnValue = "Dela AI is still writing your document."; return e.returnValue; }
+  function genBegin(forChat, word, title) {
+    if (!gpOn()) return;
+    gen.job = { chat: forChat, word: word, title: title, at: Date.now(), est: genEstimate(), who: genWho(), side: me.side };
+    clearInterval(gen.timer);
+    gen.timer = setInterval(genTick, 1000);
+    // The line in the left menu shows at once, not at the first tick a second later
+    gen.side.forEach(genSideOne);
+    window.addEventListener("beforeunload", genLeaveAsk);
+  }
+  // The writing ended. ok: the middle of this browser's last five writings is the next estimate.
+  function genEnd(ok) {
+    var job = gen.job;
+    if (!job) return null;
+    if (ok) genLearn(genSecs(job));
+    gen.job = null;
+    clearInterval(gen.timer); gen.timer = null;
+    window.removeEventListener("beforeunload", genLeaveAsk);
+    gen.side.forEach(genSideOne);
+    return job;
+  }
+  // Is the member still looking at the chat this document is written from?
+  // The chat page is "delegate" for an attorney and "ask" for an agency that hires
+  function genChatTab() { return me.side === "attorney" ? "delegate" : "ask"; }
+  function genAtChat(forChat) { return dwOnAsk() && chat.id === forChat; }
+  // The pop-up in the bottom left corner. It stays until the member opens the document or closes it, on every page.
+  // It carries the person and the workspace its writing was started in (who, side); one made without them belongs to
+  // the workspace the member is in.
+  function genPop(p) {
+    if (typeof p.who !== "string") p.who = genWho();
+    if (!p.side) p.side = me.side;
+    gen.pops = gen.pops.filter(function (x) { return x.key !== p.key; });
+    gen.pops.unshift(p);
+    gen.pops = gen.pops.slice(0, GEN_POPS);
+    genUnkeep(p.key);
+    genKeep();
+    genPaint(true);
+  }
+  function genPopClose(key) { gen.pops = gen.pops.filter(function (x) { return x.key !== key; }); genUnkeep(key); genPaint(); }
+  // A "ready" pop-up is also kept in this browser for this member, so a reload does not lose it. Only what opens the
+  // document is kept: its ID, title and Library.
+  function genOpenDoc(org, id) { return function () { lib.org = org; lib2Forget(); tab = "library"; draw(); openPlaybook(id, "read"); window.scrollTo(0, 0); }; }
+  function genKept() {
+    var a = genStore("pops");
+    return (Array.isArray(a) ? a : []).filter(function (p) { return p && typeof p.key === "string" && typeof p.who === "string" && typeof p.side === "string" && typeof p.id === "string" && typeof p.org === "string"; }).slice(0, GEN_POPS);
+  }
+  // AI review of step 143 (tests 7): what is kept is shared by every tab of this browser, so this tab adds its own
+  // pop-ups to what is there and never writes over another tab's. Closing a pop-up removes that one only.
+  function genKeep() {
+    var mine = gen.pops.filter(function (p) { return p.ok && p.id; }), has = {};
+    mine.forEach(function (p) { has[p.key] = true; });
+    var all = mine.map(function (p) { return { who: p.who, side: p.side, key: p.key, word: p.word, title: p.title, id: p.id, org: p.org }; }).concat(genKept().filter(function (p) { return !has[p.key]; })).slice(0, GEN_POPS);
+    genStore("pops", all.length ? all : null);
+  }
+  function genUnkeep(key) { var a = genKept(), b = a.filter(function (p) { return p.key !== key; }); if (b.length !== a.length) genStore("pops", b.length ? b : null); }
+  // What is kept in this browser comes into this tab, for every person and workspace: genPaint shows the member's own.
+  // sync: another tab opened or closed a pop-up, so one that is no longer kept leaves this tab too.
+  function genTake(sync) {
+    var kept = genKept(), has = {};
+    kept.forEach(function (p) { has[p.key] = p.id; });
+    if (sync) gen.pops = gen.pops.filter(function (p) { return !p.ok || !p.id || has[p.key] === p.id; });
+    kept.forEach(function (p) {
+      if (gen.pops.some(function (x) { return x.key === p.key; })) return;
+      gen.pops.push({ key: p.key, ok: true, who: p.who, side: p.side, word: p.word === "policy" ? "policy" : p.word === "SOP" ? "SOP" : "playbook", title: String(p.title || "").slice(0, 200), id: p.id, org: p.org, open: genOpenDoc(p.org, p.id) });
+    });
+  }
+  function genRestore() {
+    if (gen.restored || !gpOn()) return;
+    gen.restored = true;
+    genTake();
+    window.addEventListener("storage", function (e) { if (gen.gone || !gpOn() || (e.key !== null && e.key !== "dela.gen.pops")) return; genTake(true); genPaint(); });
+  }
+  // AI review of step 143 (privacy 1): on every paint, only the pop-ups of this person and this workspace show. The
+  // others stay kept for their own workspace.
+  function genPaint(fresh) {
+    if (gen.host && gen.host.parentNode) gen.host.parentNode.removeChild(gen.host);
+    gen.host = null;
+    genRestore();
+    var shown = gen.pops.filter(genMine).slice(0, GEN_SHOWN);
+    if (!shown.length || !app) return;
+    gen.host = h("div", { class: "gen-pops", id: "gen-pops", role: "region", "aria-label": "Documents Dela AI wrote for you" }, shown.map(function (p, i) {
+      return h("div", { class: "gen-pop" + (p.ok ? "" : " bad"), id: i ? null : "gen-pop", role: fresh && !i && p === gen.pops[0] ? (p.ok ? "status" : "alert") : null },
+        h("span", { class: "gen-pop-i", "aria-hidden": "true" }, icon(p.ok ? "book" : "doc")),
+        h("div", { class: "gen-pop-t" }, h("b", { text: p.ok ? "Your " + p.word + " is ready" : "Your " + p.word + " could not be written" }),
+          h("span", { class: "small", text: p.ok ? p.title : p.why }),
+          h("button", { class: "linkish gen-pop-go", type: "button", onclick: function () { genPopClose(p.key); p.open(); } }, p.ok ? "Open " + p.word : "Open the chat")),
+        h("button", { class: "gen-pop-x", type: "button", "aria-label": "Close: " + (p.ok ? "your " + p.word + " is ready" : "your " + p.word + " could not be written"), onclick: function () { genPopClose(p.key); } }, "\u00D7"));
+    }));
+    app.appendChild(gen.host);
+  }
   // Check of 2026-12-12 (third): at the plan's limit for saved documents the page said "Writing your playbook..."
   // and then "Limit reached". The room is looked at first, so the pop-up comes at once and nothing is written.
   function dwGenerate() {
@@ -3187,30 +3409,59 @@
     var title = String(b.title || (cur ? cur.title : "") || "Playbook from a chat").slice(0, 200), forChat = chat.id;
     var old = function () { lib.fromChat = { id: forChat, title: cur ? cur.title : "this chat", text: chatTranscript() }; goTab("library"); };
     // The same request ID until it succeeds, so a second click or a lost answer never writes the playbook twice
+    // Step 143: the ID is also kept in this browser for this chat, so a click after a reload asks for the same
+    // document and never writes a second one. One request is kept for each chat (genReqs).
+    var kept = gpOn() ? genReqFor(forChat) : null;
+    if ((!dw.genReq || dw.genFor !== forChat) && kept) { dw.genReq = kept; dw.genFor = forChat; }
     if (!dw.genReq || dw.genFor !== forChat) { dw.genReq = newId(); dw.genFor = forChat; }
-    dw.genBusy = true; drawChat();
-    dwSay("Dela AI is writing your playbook from this conversation. This takes about a minute.");
-    var end = function () { dw.genBusy = false; };
+    if (gpOn()) genReqKeep(forChat, dw.genReq);
+    var word = dwGenWord(b);
+    dw.genBusy = true; genBegin(forChat, word, title); drawChat();
+    dwSay(gpOn() ? "Dela AI is writing your " + word + ". " + genLeft(gen.job) + ". Keep this browser tab open." : "Dela AI is writing your playbook from this conversation. This takes about a minute.");
+    // Another chat was opened meanwhile: its buttons work again now
+    var job = null, end = function (ok) { dw.genBusy = false; job = genEnd(ok); if (job && dwOnAsk() && chat.id !== forChat) genFree(); };
+    // Step 143: the member went to another page while Dela AI wrote. Nothing is opened over what they are doing: the
+    // corner pop-up says how it ended and opens it.
+    // The pop-up belongs to the person and the workspace the writing was started in, whatever workspace is open when
+    // it ends (AI review of step 143, privacy 1).
+    var away = function () { return !!job && (!genAtChat(forChat) || !genMine(job)); };
+    var backToChat = function () { chat.id = forChat; goTab(genChatTab()); window.scrollTo(0, 0); };
+    var failPop = function (why) { genPop({ key: forChat, ok: false, who: job.who, side: job.side, word: word, title: title, why: why, open: backToChat }); };
     api.get("/library").then(function (L) {
       if (!L || !L.org_id) throw new Error("library_off");
       return api.post("/documents/draft", { org_id: L.org_id, type: dwGenType(b), type_agreed: typeof stOn === "function" && stOn() ? true : undefined, request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, quick_answers: dwQaList(forChat), answers: { name: title } }).then(function (r) {
-        end();
+        end(!!(r && r.ok));
         if (r && r.ok) {
-          dw.genReq = null; lib.org = L.org_id; delete dwQa[forChat];
-          lib.questions = r.questions || []; lib.docNotices = r.notices || []; lib.suggested = r.suggested_type || null;
-          lib2Forget(); tab = "library"; draw(); openPlaybook(r.id, "read"); window.scrollTo(0, 0);
+          dw.genReq = null; genReqKeep(forChat, null); delete dwQa[forChat];
+          var openIt = function () {
+            lib.org = L.org_id;
+            lib.questions = r.questions || []; lib.docNotices = r.notices || []; lib.suggested = r.suggested_type || null;
+            lib2Forget(); tab = "library"; draw(); openPlaybook(r.id, "read"); window.scrollTo(0, 0);
+          };
+          if (away()) { genPop({ key: forChat, ok: true, who: job.who, side: job.side, word: word, title: title, id: String(r.id), org: L.org_id, open: openIt }); if (chat.id === forChat) drawChat(); return; }
+          openIt();
+          return;
+        }
+        if (away()) {
+          var rs = (r || {}).reason;
+          failPop(rs === "firm_profile_needed" ? "Dela AI needs your firm profile first. Open the chat and click the button again." : rs === "playbook_limit" ? "Your plan's limit for saved documents is reached. Nothing was written." : (DOC_ERR[rs] || failText(r || {})) + " Nothing was saved.");
+          if (chat.id === forChat && dwOnAsk()) drawChat();
           return;
         }
         // The firm profile is asked once, on the Library's own page, with this chat carried along
         // Step 118a fix (check of 2026-12-11): the firm profile is asked once, and then DELA writes the playbook from the
         // chat. The check ended in the new-document wizard, where a type had to be picked and the draft had no steps.
-        if (r && r.reason === "firm_profile_needed") { dw.genReq = null; lib.genAfter = { chat: forChat }; goTab("library"); return; }
-        if (r && r.reason === "documents_off") { dw.genReq = null; delete dwQa[forChat]; old(); return; }
+        if (r && r.reason === "firm_profile_needed") { dw.genReq = null; if (gpOn()) genReqKeep(forChat, null); lib.genAfter = { chat: forChat }; goTab("library"); return; }
+        if (r && r.reason === "documents_off") { dw.genReq = null; if (gpOn()) genReqKeep(forChat, null); delete dwQa[forChat]; old(); return; }
         if (chat.id === forChat && tab !== "library") drawChat();
         if (r && r.reason === "playbook_limit") { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
         D.toast(app, DOC_ERR[(r || {}).reason] || failText(r || {}), true);
       });
-    }).catch(function (e) { end(); drawChat(); D.toast(app, D.errorText(e.message), true); });
+    }).catch(function (e) {
+      end(false);
+      if (away()) { failPop(D.errorText(e.message) + " Nothing was opened. Open the chat and click the button again: the same " + word + " is asked for, never a second one."); return; }
+      drawChat(); D.toast(app, D.errorText(e.message), true);
+    });
   }
   // The ways to show DELA the work that DELA offered in its newest answer. Each button is one that already sits in or
   // under the message box; a way this account does not have is left out.
@@ -3294,12 +3545,17 @@
         composerText.focus(); D.toast(app, "Write what Dela AI got wrong and click Send. This corrects this chat only; it changes no playbook and no instruction.");
       } }, icon("pencil"), "Correct Dela AI's understanding"));
       card.appendChild(h("div", { class: "dw-ans-acts", role: "group", "aria-label": "Next steps for this answer" }, acts));
+      // Step 143: what Dela AI is doing and how long is left, right under the button that was clicked
+      // In another chat than the one being written: no card, one line under the waiting button
+      var gc = dw.genBusy && convOn() ? (genHere() ? genCard("dw-gen-card") : genOtherLine("dw-gen-other")) : null;
+      if (gc) { card.appendChild(gc); gen.inMsg = true; }
     }
     return h("div", { class: "dw-turn ai" }, h("span", { class: "dw-av ai", "aria-hidden": "true" }, icon("sparkles")), card);
   }
   function dwChat() {
     var w = chat.ws || {}, sw = me.switches || {};
     dwOpenMenu = null;
+    gen.inMsg = false;
     var cur = chat.list.filter(function (c) { return c.id === chat.id; })[0];
     var fresh = !chat.messages.length && !chat.pending && !chat.busy;
     // "Chats & pages": the earlier chats, then the pages of the workspace
@@ -3452,6 +3708,7 @@
         stOn() ? h("p", { class: "small", id: "dw-build-type", style: "margin:0 0 8px" }, h("span", { text: "Dela AI will write this as " + (dwGenType(build) === "policy" ? "a Policy (a rule with no steps). " : "an SOP (work that is done, in steps or with decisions). ") }),
           h("button", { class: "linkish", type: "button", id: "dw-build-type-b", onclick: function () { dwTypePick[chat.id] = dwGenType(build) === "policy" ? "sop" : "policy"; drawWs(); } }, dwGenType(build) === "policy" ? "Write an SOP instead" : "Write a policy instead")) : null,
         h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dwGenLabel(build)),
+        dw.genBusy && !gen.inMsg ? (genHere() ? genCard("dw-gen-card-side") : genOtherLine("dw-gen-other-side")) : null,
         h("p", { class: "small muted", style: "margin:8px 0 0", text: "You can generate it at any time. Anything Dela AI does not have yet shows in the draft's quality panel, so you can add it later." })));
     }
     if (chat.drafts.length) side.push(h("section", { class: "card", id: "aw-drafts" }, h("h2", { text: "Drafts from this chat" }), h("ul", { class: "aw-docs" }, chat.drafts.map(function (d) {
@@ -29899,9 +30156,22 @@
     if (start.busy) return;
     start.busy = true; if (go) go.disabled = true;
     if (!start.req) start.req = newId();
-    var stop = function (t) { start.busy = false; if (go) go.disabled = false; say(t); };
+    // Step 143: a countdown under the status line while the first document is written. The status line itself is said
+    // once to a screen reader; the countdown is for the eye and changes each second.
+    var leftT = null, leftEl = null;
+    var leftOff = function () { clearInterval(leftT); leftT = null; if (leftEl && leftEl.parentNode) leftEl.parentNode.removeChild(leftEl); leftEl = null; };
+    var leftOn = function () {
+      leftOff();
+      if (!gpOn() || !status || !status.parentNode) return;
+      var j = { at: Date.now(), est: genEstimate(), word: "SOP" };
+      leftEl = h("p", { class: "hsub gen-left", id: "st-doc-left", "aria-hidden": "true", text: genLeft(j) });
+      status.parentNode.insertBefore(leftEl, status.nextSibling);
+      leftT = setInterval(function () { if (!leftEl || !leftEl.isConnected) { leftOff(); return; } var t = genLeft(j); if (leftEl.textContent !== t) leftEl.textContent = t; }, 1000);
+    };
+    var stop = function (t) { leftOff(); start.busy = false; if (go) go.disabled = false; say(t); };
     var write = function (again) {
-      say("Dela AI is writing your first document, with your tools in the steps. This takes up to a minute.");
+      say(gpOn() ? "Dela AI is writing your first document, with your tools in the steps. This usually takes about a minute. Keep this page open until it is ready." : "Dela AI is writing your first document, with your tools in the steps. This takes up to a minute.");
+      leftOn();
       api.post("/start/document", { request_id: start.req, starter_id: start.pick ? start.pick.id : "", task: start.pick ? "" : start.task }).then(function (r) {
         // The tools screen was skipped, so the firm profile the document needs was never made: make it now, once
         if (r && r.ok === false && r.reason === "firm_profile_needed" && !again) {
@@ -29909,7 +30179,7 @@
           return;
         }
         if (!r || r.ok === false) { stop(r && r.reason === "firm_profile_needed" ? "Your firm's tools were not saved yet. Go back one screen and click \"Continue\"." : r && r.reason === "pick_a_task" ? "Pick one of the three tasks, or write your own in a few words." : attWords(r)); return; }
-        start.busy = false;
+        start.busy = false; leftOff();
         start.doc = r.doc || { id: r.id, title: start.pick ? start.pick.title : start.task };
         if (r.free) start.freeDocs = Math.max(start.freeDocs - 1, 0);
         start.req = "";
@@ -30690,6 +30960,7 @@
     main.setAttribute("tabindex", "-1");
     app.insertBefore(h("button", { class: "dela-skip", type: "button", id: "dela-skip", onclick: function () { try { main.focus({ preventScroll: false }); } catch (e) { main.focus(); } } }, "Skip to main content"), app.firstChild);
     cornerSoon();
+    genPaint();
   }
 
   function refresh() {
@@ -31181,6 +31452,7 @@
   function signOutNow() {
     show(frame("Signing you out...", "One moment."));
     D.whoForget();
+    genForget();
     var clearLocal = idb.clear().then(function () { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("dela.rec.") === 0 || k.indexOf("dela.chatdraft.") === 0) localStorage.removeItem(k); }); } catch (e) { /* private windows */ } });
     Promise.all([clearLocal, api.signOut()]).then(function () { location.href = logoutUrl; }, function () { location.href = logoutUrl; });
   }
