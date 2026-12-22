@@ -46,6 +46,6 @@ Answered by Claude (acceleration mode), for Stacey to overrule:
 3. Which address for the server function's two imports? jsDelivr again, from the first commit that has the marks. If jsDelivr answers 403 or 429, use raw.githubusercontent.com for the same commit. Both give the same files.
 
 Open, Stacey's decision (not needed for the limit any more; they only make the repository itself smaller):
-- Stop keeping exports/helpcrunch/images in the repository (10 MB, exact copies of docs/images/help made by tools/helpcrunch_export.py). The import guide tells her to upload pictures from that folder, so the tool would have to link the pictures on GitHub under docs/images/help instead, and three hand-off documents that link into the folder would be corrected.
+- DONE, Stacey 2026-12-22 ("let's delete them"): exports/helpcrunch/images is removed (10 MB, exact copies of docs/images/help made by tools/helpcrunch_export.py). The export pages link the pictures in docs/images/help, and the one hand-off document that named a copy is corrected.
 - Compress the 40 help pictures (10.7 MB, about 4 MB at 256 colours, same names). Members would see slightly flatter colours; each picture would need a look.
 - Move old check files and reviews out (docs/tests 2.4 MB, docs/reviews 1.4 MB). Older hand-offs and STATUS entries link to them.
