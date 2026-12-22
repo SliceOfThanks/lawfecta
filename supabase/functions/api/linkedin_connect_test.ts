@@ -140,6 +140,9 @@ Deno.test("off, not set up, and who may use it", async () => {
 Deno.test("a matching name passes the check at once, and the Team is not asked", async () => {
   const s = (await call("POST", "/linkedin/connect/start", fl.token, { url: FRAN })).body;
   assert(s.ok && s.go.startsWith("https://www.linkedin.com/oauth/v2/authorization?"), "the page is sent to LinkedIn's own sign-in");
+  // Step 130f: the address given for the sign-in is kept as the profile's LinkedIn address (the form has no box for it)
+  const kept130f = (await pool.query("select body->>'linkedin' li from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0];
+  assert(kept130f && kept130f.li === FRAN, "the profile holds the address the sign-in was started with: " + JSON.stringify(kept130f));
   const go = new URL(s.go), state = stateOf(s.go);
   assertEquals(go.searchParams.get("client_id"), CLIENT);
   assertEquals(go.searchParams.get("redirect_uri"), "https://lawfecta.com/dela");

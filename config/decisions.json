@@ -1081,6 +1081,51 @@
           "value": false,
           "status": "C",
           "source": "C-21"
+        },
+        {
+          "key": "profile.import_free",
+          "label": "Import from LinkedIn: imports that use no Dela AI actions, for each member and side",
+          "value": 1,
+          "unit": "imports",
+          "status": "C",
+          "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
+          "note": "An attorney workspace and a freelancer workspace each have their own. An import on the member's own AI key does not use it up. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
+        },
+        {
+          "key": "ai.credits.profile_import",
+          "label": "Import from LinkedIn: Dela AI actions for each import after the free ones",
+          "value": 2,
+          "unit": "credits",
+          "status": "C",
+          "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
+          "note": "On Lawfecta's key only. Nothing is counted on the member's own key. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
+        },
+        {
+          "key": "profile.import_per_day",
+          "label": "Import from LinkedIn: imports a member may make in a day, for each side",
+          "value": 5,
+          "unit": "a day",
+          "status": "C",
+          "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
+          "note": "Only imports that gave a draft are counted. The day is the last 24 hours. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
+        },
+        {
+          "key": "profile.import_max_mb",
+          "label": "Import from LinkedIn: the largest PDF",
+          "value": 5,
+          "unit": "MB",
+          "status": "C",
+          "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
+          "note": "A larger file is refused with the reason. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
+        },
+        {
+          "key": "profile.import_max_pages",
+          "label": "Import from LinkedIn: the most pages a PDF may have",
+          "value": 15,
+          "unit": "pages",
+          "status": "C",
+          "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
+          "note": "A longer file is refused with the reason. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
         }
       ]
     },
@@ -2433,6 +2478,51 @@
           "status": "O",
           "source": "Claude 2026-12-21 (step 143 release 2, acceleration mode)",
           "note": "With at least 3 finished writings, the wait shown is the middle value of the newest 20, rounded to 5 seconds."
+        },
+        {
+          "key": "documents.chat.quick_answers_max",
+          "label": "Quick answers Dela AI asks for before it writes a draft from a chat",
+          "value": 5,
+          "unit": "points",
+          "status": "R",
+          "source": "Claude 2026-12-21 (step 142 brief, Stacey's go)",
+          "note": "The points on the card \"Quick answers before I write it\" in Ask Dela AI. Each one is optional and \"Write it now\" is always there. With the setting missing the card is not shown and the draft is written at once."
+        },
+        {
+          "key": "documents.chat.finish_max_parts",
+          "label": "Points one \"Finish this with Dela AI\" pass covers, and parts of the document it may change",
+          "value": 12,
+          "unit": "parts",
+          "status": "R",
+          "source": "Claude 2026-12-21 (step 142 brief, Stacey's go)",
+          "note": "What is left after that many is counted and stays for the next pass. All answers are added as one version and undone together. With the setting missing the pass is not offered. The ordinary chat beside a document keeps its own limit (documents.chat.max_parts)."
+        },
+        {
+          "key": "ai.credits.quick_answers",
+          "label": "Dela AI actions to prepare the quick answers card before a draft from a chat (Lawfecta's key only)",
+          "value": 0,
+          "unit": "credits",
+          "status": "O",
+          "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
+          "note": "Dela AI actions used to prepare the quick answers card (0 = none). Stacey decides. Writing the draft counts as it always has. With the setting missing the card is not shown and the draft is written at once. If this goes above 0, change the help articles finish-a-draft-with-dela-ai and build-a-playbook-with-dela."
+        },
+        {
+          "key": "ai.credits.finish_plan",
+          "label": "Dela AI actions to prepare the questions of one \"Finish this with Dela AI\" pass (Lawfecta's key only)",
+          "value": 0,
+          "unit": "credits",
+          "status": "O",
+          "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
+          "note": "Dela AI actions used to prepare the questions of the finishing pass (0 = none). Stacey decides. Writing the answers into the document counts as one draft in the chat beside a document, as it always has. With the setting missing the pass is not offered. If this goes above 0, change the help articles finish-a-draft-with-dela-ai and build-a-playbook-with-dela."
+        },
+        {
+          "key": "documents.chat.free_checks_per_day",
+          "label": "Times a day one member can have Dela AI prepare quick answers or finishing questions without using an action",
+          "value": 30,
+          "unit": "times",
+          "status": "R",
+          "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
+          "note": "How many times a day one member can have Dela AI prepare quick answers or finishing questions without using an action. Past that number the draft is written at once with no card, and the finishing pass asks its questions without Dela AI's suggestions. With the setting missing neither is offered."
         }
       ]
     },
@@ -2793,6 +2883,11 @@
       "key": "workflow_links",
       "label": "Library: a workflow's \"Start and end points\" lists what starts it (\"Starts when\", including another document being finished), \"Finished when\" and \"Next after this is done\", and the links show on both documents (step 126)",
       "gate": "Stacey checks it on the site with the Lawfecta Team, then opens it to everyone"
+    },
+    {
+      "key": "chat_to_draft",
+      "label": "From the chat to a finished draft: who the document is written for, quick answers before the draft and one finishing pass (step 142)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
     }
   ]
 }

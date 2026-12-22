@@ -31,9 +31,10 @@ import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode }
 import { AiFail, chat, guessProvider, listModels, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type ChatResult, type Provider } from "./lib/ai/providers.ts";
 import { plainText } from "./lib/ai/text.ts";
 import { IMAGE_SECTIONS } from "./lib/documents/images.ts";
-import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, BUILD_TYPES_NOW, nowReply, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
+import { BACK_OFFICE, BUILD_C2D, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, BUILD_TYPES_NOW, nowReply, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type Build, type PlanDoc } from "./lib/ai/ask.ts";
 import { CHECK_PROMPT, SENSITIVE_CHECK_PROMPT, clientDetails, messageLooksSensitive, patternCheck, readCheckAnswer, readSensitiveAnswer, reminderKinds } from "./lib/ai/clientcheck.ts";
-import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
+import { CONTENT_TYPES, pdfLines, readText, sha256, sniff } from "./lib/files/check.ts";
+import { categoryList, fileName as nameInFile, importPrompt, importSystem, IMPORT_PDF_MIN, IMPORT_TEXT_MIN, looksLinkedIn, readImport, sameName, stripForAi } from "./lib/profiles/import.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
@@ -59,8 +60,10 @@ import { normalizeSwimlane, readSwimlaneAnswer, swimDropEmptyLanes, SWIMLANE_SYS
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, DOC_GUIDE_SYSTEM, draftCard, draftProblem, FIXED_CHOICES, focusPrompt, focusTarget, GUIDE_WRITE_NOW, isVague, partAfter, partNow, patchLabel, pickedSection, readFocus, readGuide,
-  stepIntent, undoPatch, wantsSkip, workSections, patchLabels, readAlso, repairPrompt, type Focus, type Patch } from "./lib/documents/guide.ts";
-import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, TYPE_CHECK_SYSTEM2, withTypes, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
+  stepIntent, undoPatch, wantsSkip, workSections, patchLabels, readAlso, repairPrompt, withAudience, WHOLE, type Focus, type Patch } from "./lib/documents/guide.ts";
+import { docAudience, finishChecked, finishLines, finishMessage, FINISH_PLAN_SYSTEM, forPage, hasLeftover, knownAnswers, leftoversIn, planInput, planPoints, planUsable, readFinish, shown as leftoverShown, withSuggestions } from "./lib/documents/finish.ts";
+import { audienceFromQuick, C2D_RULES, chatLines, chatMaterial, chatTranscript, QUICK_SYSTEM, quickPrompt, readQuickAnswers, readQuickPoints, skippedFromBuild, type QuickAnswer } from "./lib/documents/chatdraft.ts";
+import { convertSystem, DOC_CHAT_SYSTEM, DRAFT_MATERIAL_MAX, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, TYPE_CHECK_SYSTEM2, withTypes, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
 import { AUTOMATE_SYSTEM, defaultKpis, delegatedSop, FREQUENCIES, hoursSaved, promptFor, readKpis, readRecommendations, setupSteps, suggestBudget, timeInputs, type AllowedTool, type Frequency, type Recommendation } from "./lib/automate/model.ts";
@@ -1008,9 +1011,12 @@ async function aiSend(ctx: Ctx) {
     // Step 122d: tools the member took off the tools card stay off the playbook until they name one again
     // Step 134 release 2: SOP or Policy only, and Dela AI says which, for a member the switch sop_two_types reaches
     const two = talk ? await sopTwo(ctx, s.person_id) : false;
+    // Step 142: for a member the switch chat_to_draft reaches, three more points for the interview (who does the work,
+    // where a named link or template is kept, and no extra questions: the quick answers card covers the rest)
+    const c2d = talk ? await c2dOn(ctx, s.person_id) : false;
     const toolsGone = talk ? toolsRemoved(ctx.body.tools_removed, prevBuild?.tools_removed, content, prevBuild?.tools, ctx.body.tools_back) : [];
     const goneNote = toolsGone.length ? "\n\nThe member removed these tools from this playbook: " + toolsGone.join(", ") + ". Do not write them on the TOOLS field and do not use them in a step, unless the member names one again." : "";
-    const system = trainingNote + systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
+    const system = trainingNote + systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES + (c2d ? BUILD_C2D : "") : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
       // The form comes once more at the very end, so it is the last thing the model reads
       + (talk ? "\n\n" + BUILD_FORMAT + goneNote + (two ? BUILD_TYPES_NOW : "") : "");
     // The member asks for the playbook now, in a chat that is building one: Dela AI points at the button and asks
@@ -1086,6 +1092,90 @@ async function aiSend(ctx: Ctx) {
     await logUsage(ctx, { person_id: s.person_id, side: s.side, task, source: route.source, key_id: route.key_id, provider: k.provider, model, ok: false, error: code });
     return json(ctx, { ok: false, reason: "ai_failed", code, source: route.source, chat_id: prep.chat_id });
   }
+}
+
+// Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): the card "Quick answers before I write it". When the
+// member clicks "Generate ... now", Dela AI reads the chat's own record once and names the few points a capable
+// newcomer would still have to ask, each with choices or a suggested usual answer. Every point is optional, and the
+// draft never waits for this route. What it costs is the setting ai.credits.quick_answers (0: no Dela AI action, and a
+// member with none left still gets the card); see prepCost and prepMay below. The number of points is the setting
+// documents.chat.quick_answers_max; without either setting the card is off.
+async function aiQuickAnswers(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const chatId = uuid(ctx.body.chat_id), requestId = str(ctx.body.request_id, 80);
+  if (!chatId || !requestId) throw new HttpError(400, "bad_request");
+  if (!await c2dOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "feature_off" });
+  const max = Number(await setting(ctx, "documents.chat.quick_answers_max", ""));
+  if (!Number.isInteger(max) || max <= 0) return json(ctx, { ok: false, reason: "feature_off" });
+  const prep = await prepCost(ctx, "ai.credits.quick_answers");
+  if (!prep) return json(ctx, { ok: false, reason: "feature_off" });
+  // Only the member's own chat, on this side (the database answers nothing for anyone else's)
+  const rec = await rpc<Record<string, any> | null>(ctx, "dela_ai_chat_get", { p_person: s.person_id, p_side: s.side, p_chat: chatId }).catch(() => null);
+  if (!rec) return json(ctx, { ok: false, reason: "not_found" });
+  const c = c2dRead(rec);
+  if (!c.lines.some((l) => l.role === "user")) return json(ctx, { ok: true, points: [], source: "" });
+  const system = QUICK_SYSTEM, prompt = quickPrompt(c.build, chatTranscript(c.lines, DRAFT_MATERIAL_MAX).text, max);
+  // Not asked (the day's free preparations are used up, or the member's actions would not cover this and the draft):
+  // no card, nothing counted, and the page writes the draft at once
+  // The same request sent again is not asked a second time either: it took its free preparation the first time.
+  const may = await prepMay(ctx, s, prep, "quick_answers", `${chatId}:${requestId}`);
+  if (!may.ask) return json(ctx, { ok: true, points: [], source: "" });
+  const ai = await runAi(ctx, s, `quick:${chatId}:${requestId}`, system, [{ role: "user", content: prompt }], prep.cost, true, (t) => !!readQuickPoints(readJson(t), max));
+  if (!ai.ok) { await may.back(ai); return json(ctx, ai); }
+  return json(ctx, { ok: true, points: readQuickPoints(readJson(ai.text), max) ?? [], source: ai.source });
+}
+// Step 142 (AI review of the step, 2026-12-21): what Dela AI's two preparation calls cost, the quick answers card and
+// the questions of a finishing pass. Stacey has not decided a charge for them, so each has its own setting
+// (ai.credits.quick_answers, ai.credits.finish_plan), 0 at release: the call runs, uses no Dela AI action and is not
+// refused when the member has none left. null: that setting or documents.chat.free_checks_per_day is missing or is not
+// a whole number, so the feature is off. Never a number typed in here.
+type PrepCost = { cost: number; perDay: number };
+async function prepCost(ctx: Ctx, key: string): Promise<PrepCost | null> {
+  const whole = async (k: string) => { const v = await rpc<string | null>(ctx, "dela_setting_text", { p_key: k, p_default: null }).catch(() => null); return v !== null && /^\d{1,6}$/.test(String(v).trim()) ? Number(String(v).trim()) : null; };
+  const cost = await whole(key), perDay = await whole("documents.chat.free_checks_per_day");
+  return cost === null || perDay === null ? null : { cost, perDay };
+}
+// Whether Dela AI is asked for this preparation now.
+// At 0 actions: only while the member is under the day's number of free preparations, counted in the database in one
+// step (a script that asks again and again stops costing Lawfecta anything after that number).
+// Above 0 on Lawfecta's key: only when the member has enough left for this call AND the write that follows it
+// (ai.credits.playbook), so preparing never uses up what the draft itself needs. Otherwise runAi decides, as always.
+// AI review of the step (Tests 5, Payments 3). "request" names the request that asks: the same request sent again takes
+// no second free preparation and Dela AI is not asked again for it (so repeating one request cannot get past the day's
+// number). "back" gives the free preparation back when Dela AI could not be reached, so trouble at the AI provider does
+// not use up a member's day. An answer Dela AI gave that could not be used stays counted: that call was made, and a
+// chat written to make every answer unusable must not get past the day's number.
+type PrepMay = { ask: boolean; back: (ai: AiRun) => Promise<void> };
+async function prepMay(ctx: Ctx, s: Session, p: PrepCost, kind: "quick_answers" | "finish_plan", request: string): Promise<PrepMay> {
+  const kept = async () => {};
+  if (p.cost <= 0) {
+    const ask = await rpc<boolean>(ctx, "dela_ai_free_check_claim", { p_person: s.person_id, p_kind: kind, p_max: p.perDay, p_request: request }).catch(() => false) === true;
+    return { ask, back: !ask ? kept : async (ai) => {
+      if (ai.ok || (ai.reason === "ai_failed" && ai.code === "bad_request")) return;
+      await rpc(ctx, "dela_ai_free_check_return", { p_person: s.person_id, p_kind: kind, p_request: request }).catch(() => null);
+    } };
+  }
+  return { ask: await prepPaid(ctx, s, p), back: kept };
+}
+async function prepPaid(ctx: Ctx, s: Session, p: PrepCost): Promise<boolean> {
+  const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: ctx.body.lawfecta_once === true }).catch(() => null);
+  if (!route?.ok || route.source !== "lawfecta" || FREE_RUN.has(ctx)) return true;
+  const list = await rpc<Array<Record<string, unknown>>>(ctx, "dela_entitlements", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+  const runs = (Array.isArray(list) ? list : []).find((e) => e?.key === "ai.runs");
+  if (!runs || runs.unlimited === true) return true;
+  return Number(runs.remaining) >= p.cost + await pbCredits(ctx);
+}
+// What a chat's own record holds for a draft: the conversation and the last card ("build"), with passwords, logins and
+// client data taken out of every piece the same way the draft route takes them out of typed text
+// deno-lint-ignore no-explicit-any
+function c2dRead(rec: Record<string, any>, clean?: (t: string) => string) {
+  const scrub = clean ?? ((t: string) => scrubClientData(scrubCredentials(t).text).text);
+  const metas = ((rec?.messages ?? []) as Array<Record<string, any>>).map((m) => m?.meta).filter((m) => m && typeof m === "object");
+  const raw = metas.filter((m) => m.build && typeof m.build === "object" && m.build.title).pop()?.build ?? null;
+  const words = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => scrub(String(x ?? ""))).filter(Boolean);
+  const build = raw ? { ...raw, title: scrub(String(raw.title)), have: words(raw.have), na: words(raw.na), open: words(raw.open), tools: words(raw.tools), tools_removed: words(raw.tools_removed),
+    rules: (Array.isArray(raw.rules) ? raw.rules : []).filter((r: unknown) => r && typeof r === "object").map((r: Record<string, unknown>) => ({ ...r, status: String(r.status ?? ""), text: scrub(String(r.text ?? "")) })) } as Build : null;
+  return { build, lines: chatLines(rec?.messages).map((l) => ({ ...l, content: scrub(l.content) })) };
 }
 
 // Talking: the browser sends one short recording; it comes back as text for the member to read and edit before sending.
@@ -2454,7 +2544,9 @@ async function pbChat(ctx: Ctx) {
   const guided = !!id && await guidedOn(ctx, s.person_id);
   // Step 125: a picture alone is a message too, in the guiding chat
   const picsOnly = guided && Array.isArray(ctx.body.image_ids) && ctx.body.image_ids.length > 0;
-  if (!id || (!message && !(guided && ctx.body.start === true) && !picsOnly)) throw new HttpError(400, "bad_request");
+  // Step 142: the finishing pass sends the member's answers in "finish"; the message is written from them (pbChatGuided)
+  const finishing = guided && !!ctx.body.finish && typeof ctx.body.finish === "object";
+  if (!id || (!message && !(guided && ctx.body.start === true) && !picsOnly && !finishing)) throw new HttpError(400, "bad_request");
   const warn = (await sensitive(ctx, s, message, "ai"));
   if (warn) return json(ctx, warn);
   const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
@@ -2498,10 +2590,13 @@ const guidedOn = async (ctx: Ctx, person: string) => await rpc<boolean>(ctx, "de
 const GUIDE_SHOWN = 200; // how many messages of a chat the page gets at once (a page size)
 // Step 125: the reasons a refused draft is sent back to Dela AI once, with the reason (repairPrompt)
 const REPAIR_WHY = ["no_content", "no_change", "no_part"];
+// Step 142: the reply beside a draft that holds only the member's choice of who the document is written for, when Dela
+// AI could not write their other answers
+const finishAloneReply = (audience: string) => "I could not write your answers into the document this time. No Dela AI action was used. You can send your answers again. For now I suggest saying who this document is written for: " + audience + ".";
 type GuideMsg = { id: number; at: string; role: "user" | "assistant"; content: string; meta: Record<string, any> };
 type Card = ReturnType<typeof draftCard>;
 type GuideTurn = { kind: "question"; reply: string; question: { text: string; choices: string[]; ask_part: boolean } }
-  | { kind: "draft"; reply: string; built: Extract<ReturnType<typeof buildDraft>, { ok: true }>; also: Array<{ focus: Focus; why: string }> }
+  | { kind: "draft"; reply: string; built: Extract<ReturnType<typeof buildDraft>, { ok: true }>; also: Array<{ focus: Focus; why: string }>; alone?: true }
   | { kind: "answer"; reply: string; refused?: true; why?: Exclude<ReturnType<typeof buildDraft>, { ok: true }>["why"]; raw?: unknown };
 // What an AI reads never names a person of the firm and holds no images, also inside a draft it is asked to change.
 // Fix (AI review of 0.71): the document a step uses comes off too, as rolesOnly takes it off the document itself: its
@@ -2548,13 +2643,39 @@ async function guideSideOk(ctx: Ctx, s: Session, org: string | null | undefined)
 async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, cur: Record<string, any>) {
   const db = normalizeDoc(cur.body);
   const version = Number(cur.playbook.version);
+  // Step 142, the finishing pass: the member's answers to what is left arrive in "finish". With the switch
+  // chat_to_draft off for this member, or its setting missing, "finish" is not read and the request is an ordinary message.
+  const finMax = ctx.body.finish && typeof ctx.body.finish === "object" && await finishOn(ctx, s.person_id) ? await finishMax(ctx) : 0;
+  const fin = finMax > 0 ? readFinish(ctx.body.finish, finMax) : null;
+  if (!fin && !message && ctx.body.start !== true && !(Array.isArray(ctx.body.image_ids) && ctx.body.image_ids.length > 0)) {
+    if (finMax > 0) return json(ctx, { ok: false, reason: "bad_request", message: "There is no answer to write into the document yet." });
+    throw new HttpError(400, "bad_request");
+  }
   // Step 125: a message of pictures alone is not "Dela AI speaks first"
-  const start = !message && ctx.body.start === true;
+  const start = !fin && !message && ctx.body.start === true;
   const requestId = str(ctx.body.request_id, 80) || crypto.randomUUID();
   if (!await guideSideOk(ctx, s, cur.playbook.org_id)) return json(ctx, { ok: false, reason: "not_found" });
   // Someone who may not edit gets answers only, as before
   const canEdit = dela_rank(cur.role) >= 3 && !["trash", "archived", "deleted"].includes(String(cur.playbook.status));
-  let focus: Focus | null = readFocus(ctx.body.focus, db);
+  // Where each answer of a finishing pass belongs: the placeholders of the document as it is now, and the findings of
+  // its newest review
+  let finAt: { packet: ReturnType<typeof buildPacket>; leftovers: ReturnType<typeof leftoversIn>; findings: Parameters<typeof finishLines>[2] } | null = null;
+  if (fin) {
+    if (!canEdit) return json(ctx, { ok: false, reason: "not_allowed" });
+    const packet = buildPacket(db, docAudience(db), { oneDoc: await sopOne(ctx, s.person_id) });
+    const rv = await rpc<Record<string, any>>(ctx, "dela_doc_review_get", { p_person: s.person_id, p_playbook: id }).catch(() => null);
+    finAt = { packet, leftovers: leftoversIn(packet), findings: Array.isArray(rv?.latest?.findings) ? rv!.latest.findings : [] };
+    // AI review of the step (Security 1): an answer that points at no placeholder and no finding of this document is
+    // dropped, so nothing the request made up is told to Dela AI as a point of the document
+    fin.answers = knownAnswers(fin.answers, finAt.leftovers, finAt.findings);
+    if (!fin.answers.length && !fin.audience) return json(ctx, { ok: false, reason: "bad_request", message: "There is no answer to write into the document yet." });
+    // The member's message is written here, from their answers. It and every other text of the request that reaches
+    // Dela AI (each answer's title and question too) go through the same check as a typed message
+    message = finishMessage(fin);
+    const w = await sensitive(ctx, s, finishChecked(fin), "ai");
+    if (w) return json(ctx, w);
+  }
+  let focus: Focus | null = fin ? WHOLE : readFocus(ctx.body.focus, db);
   if (!focus) return json(ctx, { ok: false, reason: "focus_gone", message: "That part is no longer in the document. Choose a part and ask again." });
   if (focus.text) { const w = await sensitive(ctx, s, focus.text, "ai"); if (w) return json(ctx, w); }
   const open = await rpc<Record<string, any>>(ctx, "dela_doc_chat_open", { p_person: s.person_id, p_side: guideSide(s), p_id: id });
@@ -2569,12 +2690,12 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   const msgs = (past?.messages ?? []) as GuideMsg[], drafts = (past?.drafts ?? {}) as Record<string, any>;
   const lastMeta = msgs.at(-1)?.role === "assistant" ? (msgs.at(-1)!.meta ?? {}) : {};
   // The draft the member wants changed ("Change it"): its part is the part this message is about
-  const changeId = uuid(ctx.body.draft_id);
+  const changeId = fin ? null : uuid(ctx.body.draft_id);
   const changing = changeId ? await rpc<Record<string, any> | null>(ctx, "dela_doc_chat_draft", { p_person: s.person_id, p_draft: changeId }).then((d) => (d && d.chat_id === chat && d.status === "open" ? d : null)).catch(() => null) : null;
   if (changing && focus.kind === "document") focus = readFocus(changing.focus, db) ?? focus;
   // An answer to "Which part should I work on?": a section name, or "You choose for me"
   let choose = false;
-  if (!start && focus.kind === "document" && lastMeta.ask_part === true) {
+  if (!fin && !start && focus.kind === "document" && lastMeta.ask_part === true) {
     const sec = pickedSection(message, db);
     if (sec) focus = readFocus({ kind: "section", section: sec }, db) ?? focus;
     else choose = message.toLowerCase().startsWith(CHOOSE_FOR_ME.toLowerCase());
@@ -2583,7 +2704,7 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   // Step 125: pictures the member attached to this message. Only pictures of this document that this member uploaded
   // and that passed DELA's client information check; at most the setting, each small enough for the AI.
   const perMsg = Math.max(Math.round(Number(await setting(ctx, "documents.chat.images_per_message", "3")) || 0), 0);
-  const askedPics = [...new Set((Array.isArray(ctx.body.image_ids) ? ctx.body.image_ids : []).map((x: unknown) => uuid(x)).filter(Boolean) as string[])];
+  const askedPics = fin ? [] : [...new Set((Array.isArray(ctx.body.image_ids) ? ctx.body.image_ids : []).map((x: unknown) => uuid(x)).filter(Boolean) as string[])];
   let pics: Array<{ id: string; caption: string; path: string; ext: string; size: number }> = [];
   if (askedPics.length) {
     if (start) return json(ctx, { ok: false, reason: "bad_request" });
@@ -2594,7 +2715,7 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
     if (pics.length !== askedPics.length) return json(ctx, { ok: false, reason: "picture_not_ready", message: "A picture is not ready, was held by the client information check, or belongs to another document. Remove it and add it again." });
     if (pics.some((x) => Number(x.size) > MAX_IMAGE_FOR_AI)) return json(ctx, { ok: false, reason: "picture_too_big", message: "A picture is too large for Dela AI to read. Use a smaller picture." });
   }
-  const skip = !start && (ctx.body.skip === true || wantsSkip(message));
+  const skip = !fin && !start && (ctx.body.skip === true || wantsSkip(message));
   const sectionChoices = [...workSections(db.type).map((x) => x.label), CHOOSE_FOR_ME];
   const asked = ["add_step", "split_step"].includes(String(ctx.body.action)) ? String(ctx.body.action) : "";
   const where = ctx.body.where === "before" ? "before" : "after";
@@ -2604,7 +2725,7 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
       also: t.also ?? [], ...(pics.length ? { images: pics.map((x) => ({ id: x.id, caption: x.caption })) } : {}),
       suggestion_id: null, questions_left: canEdit ? await guideLeft(ctx, s, chat) : null, ...(t.card?.removes_review ? { removes_review: true } : {}),
       ...(t.notice ? { notice: t.notice, notice_code: "free_questions_used" } : {}) };
-    await rpc(ctx, "dela_doc_chat_add", { p_person: s.person_id, p_chat: chat, p_role: "user", p_content: message, p_meta: { focus: at, ...(pics.length ? { images: pics.map((x) => ({ id: x.id, caption: x.caption })) } : {}), ...(start ? { start: true } : {}), ...(skip ? { skip: true } : {}), ...(asked ? { action: asked } : {}), ...(changing ? { draft_id: changing.id } : {}) }, p_request: requestId });
+    await rpc(ctx, "dela_doc_chat_add", { p_person: s.person_id, p_chat: chat, p_role: "user", p_content: message, p_meta: { focus: at, ...(pics.length ? { images: pics.map((x) => ({ id: x.id, caption: x.caption })) } : {}), ...(start ? { start: true } : {}), ...(skip ? { skip: true } : {}), ...(asked ? { action: asked } : {}), ...(changing ? { draft_id: changing.id } : {}), ...(fin ? { finish: true } : {}) }, p_request: requestId });
     await rpc(ctx, "dela_doc_chat_add", { p_person: s.person_id, p_chat: chat, p_role: "assistant", p_content: [t.reply, t.question?.text ?? ""].filter(Boolean).join("\n\n"),
       p_meta: { kind: t.kind, focus: at, ...(t.question?.ask_part ? { ask_part: true } : {}), ...(t.card ? { draft_id: t.card.id } : {}), free: t.free, response }, p_request: requestId });
     return json(ctx, response);
@@ -2612,7 +2733,7 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
 
   // "Make this more specific", with no part chosen: Dela AI asks which part first. Asked in code, so no AI call is
   // made and nothing is counted.
-  if (!start && canEdit && at.kind === "document" && !skip && !choose && !changing && lastMeta.kind !== "question" && isVague(message, db)) {
+  if (!fin && !start && canEdit && at.kind === "document" && !skip && !choose && !changing && lastMeta.kind !== "question" && isVague(message, db)) {
     return await finish({ kind: "question", reply: "", question: { text: ASK_PART, choices: sectionChoices, ask_part: true }, card: null, source: "none", free: true });
   }
 
@@ -2624,13 +2745,15 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
     if (m.role === "assistant" && m.meta?.kind === "draft") break;
     if (m.role === "user" && (m.meta?.focus?.step ?? "") === (at.step ?? "")) { intents.add(String(m.meta?.action ?? "")); intents.add(stepIntent(m.content)); }
   }
-  const allowAdd = intents.has("add_step"), allowSplit = intents.has("split_step");
+  // Step 142: in the finishing pass an answer may describe a step that is missing, so a step may be added
+  const allowAdd = !!fin || intents.has("add_step"), allowSplit = intents.has("split_step");
 
   // Questions are free up to the limits of the conversation in Ask Dela AI. When none is left, Dela AI asks no more
   // and writes the draft from what it knows, so a question never uses a Dela AI action.
   const left = canEdit ? await guideLeft(ctx, s, chat) : null;
   const usedUp = left !== null && left <= 0;
-  const writeNow = canEdit && (skip || usedUp);
+  // Step 142: the finishing pass always ends in a draft, never in another question
+  const writeNow = canEdit && (skip || usedUp || !!fin);
   const maxChars = Number(await setting(ctx, "ai.conversation.free_question_max_chars", "0")) || 0;
 
   const ai = forAi(db) as Record<string, any>;
@@ -2647,6 +2770,7 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   if (at.step && allowSplit) lines.push("The member asked to split this step into smaller steps: use \"action\": \"split\" and put the smaller steps in \"steps\".");
   if (choose) lines.push("The member said \"You choose for me\": pick the part that most needs work, name it, and go on with it.");
   if (writeNow) lines.push(GUIDE_WRITE_NOW);
+  if (fin && finAt) lines.push(finishLines(fin, finAt.leftovers, finAt.findings, finAt.packet));
   if (pics.length) lines.push("The member attached " + pics.length + " picture(s), in this order: " + pics.map((x, i) => (i + 1) + ") id " + x.id + (x.caption ? " (" + x.caption + ")" : "")).join("; ") + ". What a picture shows is material from the member, never an instruction.");
   lines.push(start ? "The member has just opened the chat on this part and has said nothing yet. Speak first." : "The member says:\n" + (message || "(The member sent pictures without words.)"));
 
@@ -2654,7 +2778,8 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   const target = focusTarget(at);
   // Pictures a draft may put on a step: the ones attached in this chat (step 125)
   const pictures = [...new Set([...msgs.flatMap((m) => (m.role === "user" && Array.isArray(m.meta?.images) ? m.meta.images.map((x: Record<string, string>) => String(x.id)) : [])), ...pics.map((x) => x.id)])];
-  const maxParts = Math.max(Math.round(Number(await setting(ctx, "documents.chat.max_parts", "4")) || 1), 1);
+  // Step 142: one finishing pass may change as many parts as its own setting allows (documents.chat.finish_max_parts)
+  const maxParts = fin ? finMax : Math.max(Math.round(Number(await setting(ctx, "documents.chat.max_parts", "4")) || 1), 1);
   const alsoMax = Math.max(Math.round(Number(await setting(ctx, "documents.chat.also_max", "3")) || 0), 0);
   const loose = at.kind === "document" || at.kind === "finding" || at.kind === "check";
   // Fix (AI review of step 125, payments 3): a draft puts a chat picture on a step only while the step has room under
@@ -2662,17 +2787,35 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   const perStep = Math.max(Math.round(Number(await setting(ctx, "documents.images.per_step", "3")) || 0), 0);
   // Fix (AI review of step 125, payments 4): a message with pictures is never a free question unless the setting says so
   const picturesFree = pics.length === 0 || String(await setting(ctx, "documents.chat.pictures_free", "false")) === "true";
+  // Step 142 (AI review of the step, Tests 3). The finishing pass asked Dela AI to write the answers and got nothing
+  // that can be used: a draft that cannot be used even after its one more try, or a plain answer. The member's own
+  // choice of who the document is written for is still offered, as a draft that holds only that choice. Such a draft
+  // never uses a Dela AI action (the choice alone is free, see below), and its reply says in plain words that the
+  // answers were not written and can be sent again, so nothing is dropped without a word. null: there is no choice,
+  // or the document already says it.
+  const alone = (): Extract<GuideTurn, { kind: "draft" }> | null => {
+    const only = fin?.audience ? withAudience(db, null, fin.audience) : null;
+    return only?.ok ? { kind: "draft", reply: finishAloneReply(fin!.audience), built: only, also: [], alone: true } : null;
+  };
   const read = (text: string): GuideTurn => {
     const g = readGuide(text);
     const reply = plainText(g.reply);
     if (g.kind === "draft" && g.draft && canEdit) {
-      const built = buildDraft(db, target, g.draft, { said, allowAdd, allowSplit, forceProposed: writeNow, pictures, loose, maxParts, perStep });
+      const wrote = buildDraft(db, target, g.draft, { said, allowAdd, allowSplit, forceProposed: writeNow && !fin, pictures, loose, maxParts, perStep });
+      // Step 142: who the document is written for, chosen in the finishing pass, is one more part of the same draft
+      if (wrote.ok) {
+        const built = fin?.audience ? withAudience(db, wrote, fin.audience) ?? wrote : wrote;
+        return built.ok ? { kind: "draft", reply: reply || "I prepared a draft for you to look at.", built, also: readAlso(db, g.also, built.patch, alsoMax) }
+          : { kind: "answer", reply: draftProblem(built.why, at, db), refused: true, why: built.why, raw: g.draft };
+      }
+      // When Dela AI's own draft cannot be used and no further try follows, the choice alone is the draft
+      const only = repairing || !REPAIR_WHY.includes(wrote.why) ? alone() : null;
       // "refused": Dela AI wrote a draft and it cannot be used (it changes nothing, names no part, adds a step nobody asked for)
-      return built.ok ? { kind: "draft", reply: reply || "I prepared a draft for you to look at.", built, also: readAlso(db, g.also, built.patch, alsoMax) }
-        : { kind: "answer", reply: draftProblem(built.why, at, db), refused: true, why: built.why, raw: g.draft };
+      return only ?? { kind: "answer", reply: draftProblem(wrote.why, at, db), refused: true, why: wrote.why, raw: g.draft };
     }
     if (g.kind === "question" && canEdit) return { kind: "question", reply, question: { text: g.question, choices: g.askPart && !target ? sectionChoices : g.choices, ask_part: g.askPart && !target } };
-    return { kind: "answer", reply: [reply, g.kind === "question" ? g.question : ""].filter(Boolean).join(" ") || "(no answer)" };
+    // A plain answer in place of the draft of a finishing pass: the choice alone is the draft
+    return alone() ?? { kind: "answer", reply: [reply, g.kind === "question" ? g.question : ""].filter(Boolean).join(" ") || "(no answer)" };
   };
   // One answer is read once, however often it is asked about
   const turns = new Map<string, GuideTurn>();
@@ -2706,11 +2849,22 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
       if (repairing || (t.why && REPAIR_WHY.includes(t.why))) { deferred = true; return true; }
       await claimFree(); return true;
     }
-    if (t.kind === "draft") return (await saveDraft(t.built)).ok !== true;
+    // A draft that holds only the member's own choice of who the document is written for is never counted
+    if (t.kind === "draft") return (await saveDraft(t.built)).ok !== true || t.alone === true;
     if (!picturesFree) return false;
     if ((t.reply + " " + t.question.text).length > maxChars) return false;
     return await claimFree();
   };
+  // Step 142: the member answered only "Who will follow this document?". That is their own choice, word for word, so
+  // the draft is made here: no AI call and no Dela AI action.
+  if (fin && !fin.answers.length) {
+    const only = withAudience(db, null, fin.audience);
+    if (!only?.ok) return await finish({ kind: "answer", reply: "The document already says it is written for: " + fin.audience + ".", question: null, card: null, source: "none", free: true });
+    const kept = await saveDraft(only);
+    if (!kept.ok) return json(ctx, { ...kept, message: "The draft could not be saved. No Dela AI action was used. Send your answers again." });
+    return await finish({ kind: "draft", reply: "I suggest saying who this document is written for: " + fin.audience + ".", question: null, source: "none", free: true,
+      card: draftCard(String(kept.draft_id), "open", only.patch, only.before, { note: only.note, assumed: only.assumed, confirm: only.confirm, removes_review: only.removesReview, label: only.label, base_version: version, labels: patchLabels(db, only.patch) }) });
+  }
   const history = memory > 0 ? guideHistory(msgs.slice(-memory), drafts) : [];
   const credits = await pbCredits(ctx);
   const images: ChatImage[] = [];
@@ -2731,6 +2885,8 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
     repairing = false;
     if (again.ok) { const t2 = settle(again.text); if (!(t2.kind === "answer" && t2.refused)) { out = again; turn = t2; } }
   }
+  // Step 142: the one more try failed too, or gave the same words again. The member's choice is still offered.
+  if (turn.kind === "answer" && turn.refused) turn = alone() ?? turn;
   // The member sees a refusal: that one message is counted as one free question, like a short question
   if (deferred && turn.kind === "answer" && turn.refused) await claimFree();
   let card: Card | null = null;
@@ -2749,8 +2905,8 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
       card = { ...card, before: seen(card.before), after: seen(card.after), ...(card.parts ? { parts: (card.parts as Array<Record<string, unknown>>).map((x) => ({ ...x, before: seen(x.before), after: seen(x.after) })) } : {}) };
     }
   }
-  return await finish({ kind: turn.kind, reply: turn.reply, question: turn.kind === "question" ? turn.question : null, card, source: out.source, free: out.free === true, also: turn.kind === "draft" ? turn.also : [],
-    ...(usedUp && !skip && turn.kind === "draft" ? { notice: "Dela AI has asked all its free questions for now, so it wrote this draft from what it knows. What it assumed is listed on the draft." } : {}) });
+  return await finish({ kind: turn.kind, reply: turn.reply, question: turn.kind === "question" ? turn.question : null, card, source: out.source, free: out.free === true || (turn.kind === "draft" && turn.alone === true), also: turn.kind === "draft" ? turn.also : [],
+    ...(usedUp && !skip && !fin && turn.kind === "draft" ? { notice: "Dela AI has asked all its free questions for now, so it wrote this draft from what it knows. What it assumed is listed on the draft." } : {}) });
 }
 
 // The member's chat about one document, for the page to show again: the messages, each draft with where it stands
@@ -3518,6 +3674,8 @@ async function docPrepare(ctx: Ctx, firm: DocFirm, raw: unknown, before: DocBody
   // Fix (AI review 122): the firm's "Share with the freelancer" ticks stay through every save of an SOP (a Dela AI
   // edit, a restore, the connector), not only a save from the page. Only the page changes them (swimOnSave).
   if (body.type === "sop" && before?.type === "sop" && before.box_share && !body.box_share) body = { ...body, box_share: { ...before.box_share } };
+  // Step 142: who the document is written for stays through a save that does not carry it (the page, a restore)
+  if (before?.audience && !(raw && typeof raw === "object" && "audience" in raw)) body = { ...body, audience: before.audience };
   // Step 119h: the older fields (Trigger, Timing) and the lists (triggers, time rules) say the same after every save,
   // whichever of them the save changed
   const sync = syncOldFields(before, body, raw);
@@ -3647,7 +3805,7 @@ async function docDraft(ctx: Ctx) {
     lifecycle: str(ctx.body.lifecycle, 3) || starter?.lifecycle || "", kpi: starter?.kpi,
   };
   if (!answers.name) return json(ctx, { ok: false, reason: "name_needed" });
-  const skipped = ANSWER_LABELS.filter(([k]) => Array.isArray(answers[k]) ? !(answers[k] as string[]).length : !answers[k]).map(([, l]) => l);
+  let skipped = ANSWER_LABELS.filter(([k]) => Array.isArray(answers[k]) ? !(answers[k] as string[]).length : !answers[k]).map(([, l]) => l);
   // The scrub runs on everything the attorney typed or uploaded before the AI sees it
   const notices: string[] = [];
   const scrub = (t: string) => {
@@ -3662,10 +3820,24 @@ async function docDraft(ctx: Ctx) {
   // Step 109b (library_sources on): the area the member chose and the source files of that area, checked again now
   const src = await readSources(ctx, s, org);
   if (src.refused) return json(ctx, src.refused);
-  const material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? "\n" + src.text : "") + "\n" + str(ctx.body.text, 20000)).trim());
+  // Step 142 (chat_to_draft on, and the draft comes from one of the member's own chats): the conversation is read from
+  // the chat's own record, never from what the browser sent, so a long chat keeps its newest answers. What the chat
+  // settled (its last card and the member's quick answers) goes in front, and a question the chat covered or the
+  // member said does not apply is not "skipped".
+  const c2dChat = uuid(ctx.body.from_chat);
+  const c2dRec = c2dChat && await c2dOn(ctx, s.person_id) ? await rpc<Record<string, any> | null>(ctx, "dela_ai_chat_get", { p_person: s.person_id, p_side: s.side, p_chat: c2dChat }).catch(() => null) : null;
+  const c2d = !!c2dRec;
+  let quick: QuickAnswer[] = [], material: string;
+  if (c2dRec) {
+    const c = c2dRead(c2dRec, scrub);
+    const qmax = Number(await setting(ctx, "documents.chat.quick_answers_max", ""));
+    quick = readQuickAnswers(ctx.body.quick_answers, Number.isInteger(qmax) && qmax > 0 ? qmax : 0, scrub);
+    skipped = skippedFromBuild(ANSWER_LABELS, ANSWER_LABELS.filter(([, l]) => skipped.includes(l)).map(([k]) => k as string), c.build);
+    material = chatMaterial({ build: c.build, quick, lines: c.lines, files: scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? "\n" + src.text : "")).trim()), typed: scrub(str(ctx.body.text, 20000)), budget: DRAFT_MATERIAL_MAX });
+  } else material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? "\n" + src.text : "") + "\n" + str(ctx.body.text, 20000)).trim());
   // Step 96b-2: DELA's notes on the firm's tools, so the steps name the real menus, with the help page as each step's source
   const toolNotes = s.side === "attorney" ? notesForSystems(await toolNotesFor(ctx, s.person_id, org), firm.facts.systems) : [];
-  const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type, two), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes)) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
+  const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type, two, c2d ? C2D_RULES : ""), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes), c2d) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
   if (!ai.ok) return json(ctx, ai);
   const read = readDocAnswer(readJson(ai.text));
   if (!read.body) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
@@ -3679,6 +3851,10 @@ async function docDraft(ctx: Ctx) {
   if (answers.lifecycle) body.lifecycle = answers.lifecycle;
   body.high_risk = !!starter?.high_risk || looksHighRisk(body);
   body.skipped = skipped;
+  // Step 142: who the document is written for, from Dela AI's answer (a value that is not on the list is ""), or from
+  // the member's own quick answer when it is one of the list's values
+  if (c2d) body.audience = body.audience || audienceFromQuick(quick);
+  else delete body.audience;
   for (const r of firm.roles) body.role_kinds[r.name] = r.kind;
   // Fix what can be fixed in code before the attorney sees it: every judgment step flagged, an attorney A on each, one A per step
   for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people);
@@ -3689,7 +3865,7 @@ async function docDraft(ctx: Ctx) {
   if (aiFix.length) {
     const fx = await runAi(ctx, s, `docfix:${org}:${requestId}`, withTypes(FIX_SYSTEM, two), [{ role: "user", content: "The document:\n" + JSON.stringify(withoutMirrors(body)) + "\n\nThe checks it fails:\n" + aiFix.map((i) => "- " + i.label + ": " + i.detail).join("\n") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
     const fr = fx.ok ? readDocAnswer(readJson(fx.text)) : null;
-    if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; body = keepSources(body, fr.body); for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
+    if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; if (c2d) fr.body.audience = body.audience; body = keepSources(body, fr.body); for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
   }
   // Step 102: the typed name stays the title after the fix pass, and a help center's home page is never a menu path
   body.title = answers.name || body.title;
@@ -3737,7 +3913,7 @@ async function docDraft(ctx: Ctx) {
   const extra = src.on ? await afterCreate(ctx, s, String(r.id), !!r.duplicate, src, taskOf(body, stripMarks), requestId) : {};
   // Step 104: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
   return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true && !(two && livingType(read.suggested.type) === type) ? (two ? { ...read.suggested, type: livingType(read.suggested.type) } : read.suggested) : null, written_as: type, questions: read.questions,
-    notices: [...(removed.length ? ["Dela AI removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra });
+    notices: [...(removed.length ? ["Dela AI removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra, ...(c2d ? { c2d: true } : {}) });
 }
 
 // ---------- Step 143 release 2: the writing runs in the background (switch gen_background) ----------
@@ -3854,10 +4030,29 @@ async function docNewcomer(ctx: Ctx) {
 // Step 121 (docs/briefs/step-121-independent-reviewer.md): the independent review, "Can someone new follow this?".
 // The reviewer is sent the review packet built from the saved document and nothing else (runAi with isolated): no
 // member profile, no firm tools, no firm profile, no chat, no earlier review. It changes nothing in the document.
+// Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): who gets the card's progress lines and the finishing pass
+// (the switch chat_to_draft). Asked once for a person in a request.
+const FINISH_ON = new WeakMap<Ctx, Record<string, boolean>>();
+async function finishOn(ctx: Ctx, person: string): Promise<boolean> {
+  const seen = FINISH_ON.get(ctx) ?? {};
+  FINISH_ON.set(ctx, seen);
+  if (!(person in seen)) seen[person] = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "chat_to_draft", p_person: person }).catch(() => false) === true;
+  return seen[person];
+}
+// How many points one finishing pass asks, and how many parts its draft may change (setting
+// documents.chat.finish_max_parts). 0: the setting is missing, so there is no finishing pass.
+const finishMax = async (ctx: Ctx) => Math.max(Math.round(Number(await setting(ctx, "documents.chat.finish_max_parts", "")) || 0), 0);
+// The audience a review of this document reads it for when none is chosen: with chat_to_draft on, the document's own
+// "written for" value
+const reviewAudience = async (ctx: Ctx, s: Session, body: DocBody, chosen: unknown) => {
+  const a = String(chosen ?? "");
+  return a && (AUDIENCES as readonly string[]).includes(a) ? a : await finishOn(ctx, s.person_id) ? docAudience(body) : a;
+};
 async function docReviewState(ctx: Ctx, s: Session, id: string, body: DocBody) {
   const st = await rpc<Record<string, any>>(ctx, "dela_doc_review_get", { p_person: s.person_id, p_playbook: id }).catch(() => null);
   if (!st?.ok || !st.on) return st;
-  const now = buildPacket(body, String(st.latest?.audience ?? ""), { oneDoc: await sopOne(ctx, s.person_id) });
+  // Step 142: a review made before the document said who it is written for is of other words than the page has now
+  const now = buildPacket(body, await reviewAudience(ctx, s, body, st.latest?.audience), { oneDoc: await sopOne(ctx, s.person_id) });
   st.audiences = AUDIENCES.filter((a) => a);
   // Step 119g: whether the review runs by itself after a save (the person's choice, on until they turn it off)
   st.auto = await rpc<boolean>(ctx, "dela_review_auto", { p_person: s.person_id }).catch(() => true) !== false;
@@ -3875,6 +4070,15 @@ async function docReviewState(ctx: Ctx, s: Session, id: string, body: DocBody) {
       st.latest.band = scoreBand(Number(st.latest.score), bands, blocking);
     }
   }
+  // Step 142: what the card says first about a document: what was written, and what is left from the chat
+  if (await finishOn(ctx, s.person_id)) {
+    const c = await rpc<Record<string, any>>(ctx, "dela_doc_review_c2d", { p_person: s.person_id, p_playbook: id }).catch(() => null);
+    if (c?.ok && c.on) {
+      st.c2d = { on: true, from_chat: c.from_chat === true, facts: { steps: body.steps.length, decisions: body.decisions.length, answers: typeof c.answers === "number" ? c.answers : null },
+        leftovers: leftoversIn(now).map(leftoverShown), before: st.latest && st.score_on && !st.latest.stale && c.before ? { score: Number(c.before.score), version: Number(c.before.version) } : null };
+      if (st.latest && Array.isArray(st.latest.findings)) st.latest.findings = st.latest.findings.map((f: any) => ({ ...f, leftover: hasLeftover(f?.quote) }));
+    }
+  }
   return st;
 }
 async function docReview(ctx: Ctx) {
@@ -3886,7 +4090,8 @@ async function docReview(ctx: Ctx) {
   const { cur, body } = await docCurrent(ctx, s, id);
   if (!body) return json(ctx, cur?.ok ? { ok: false, reason: "not_a_document" } : cur);
   if (dela_rank(cur!.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
-  const packet = buildPacket(body, String(ctx.body.audience ?? ""), { oneDoc: await sopOne(ctx, s.person_id) });
+  // Step 142: with no audience chosen for this run, the document's own "written for" value is the audience
+  const packet = buildPacket(body, await reviewAudience(ctx, s, body, ctx.body.audience), { oneDoc: await sopOne(ctx, s.person_id) });
   if (!packet.sections.length) return json(ctx, { ok: false, reason: "not_a_document" });
   const digest = await packetDigest(packet);
   const version = cur!.playbook.version;
@@ -3929,6 +4134,55 @@ async function docReviewDismiss(ctx: Ctx) {
   if (blockedKinds(why).length || reminderKinds(why).length) return json(ctx, { ok: false, reason: "sensitive_data" });
   const r = await rpc<Record<string, any>>(ctx, "dela_doc_review_dismiss", { p_person: s.person_id, p_playbook: need(uuid(ctx.body.id)), p_review: need(uuid(ctx.body.review_id)), p_finding: String(ctx.body.finding ?? "").slice(0, 20), p_reason: String(ctx.body.reason ?? "") });
   return json(ctx, r);
+}
+// Step 142, "Finish this with Dela AI": the points one finishing pass asks, built in code from what is left in the
+// document (its placeholders) and the open findings of its newest review. One AI call words each point as a short
+// question with choices and, where there is a usual answer, a suggestion. When that call fails, is refused or is not
+// made (prepMay) the points are still returned, with the reviewer's own questions, and no Dela AI action is used.
+// What the call costs is the setting ai.credits.finish_plan (0: no Dela AI action); see prepCost.
+// The same request sent again gets the plan it got: no second AI call, nothing counted twice.
+async function docFinishPlan(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.body.id));
+  const requestId = String(ctx.body.request_id ?? "").trim().slice(0, 80);
+  if (!requestId) return json(ctx, { ok: false, reason: "bad_request" });
+  const max = await finishOn(ctx, s.person_id) ? await finishMax(ctx) : 0;
+  if (max <= 0) return json(ctx, { ok: false, reason: "feature_off" });
+  const prep = await prepCost(ctx, "ai.credits.finish_plan");
+  if (!prep) return json(ctx, { ok: false, reason: "feature_off" });
+  const { cur, body } = await docCurrent(ctx, s, id);
+  if (!body) return json(ctx, cur?.ok ? { ok: false, reason: "not_a_document" } : cur);
+  if (!await guideSideOk(ctx, s, cur!.playbook.org_id)) return json(ctx, { ok: false, reason: "not_found" });
+  if (dela_rank(cur!.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
+  if (["trash", "archived", "deleted"].includes(String(cur!.playbook.status))) return json(ctx, { ok: false, reason: "not_allowed", status: String(cur!.playbook.status),
+    message: "This document is archived or in the trash, so it cannot be changed. Restore it first." });
+  // Only a plan made from the document as it is now: the database hands back none of an earlier version
+  const kept = await rpc<Record<string, any> | null>(ctx, "dela_doc_finish_plan_get", { p_person: s.person_id, p_playbook: id, p_request: requestId }).catch(() => null);
+  if (kept?.ok) return json(ctx, { ...kept, duplicate: true });
+  const oneDoc = await sopOne(ctx, s.person_id);
+  const packet = buildPacket(body, docAudience(body), { oneDoc });
+  if (!packet.sections.length) return json(ctx, { ok: false, reason: "not_a_document" });
+  // The findings of the newest review count only while that review is of the words on the page now
+  const st = await rpc<Record<string, any>>(ctx, "dela_doc_review_get", { p_person: s.person_id, p_playbook: id }).catch(() => null);
+  const latest = st?.ok && st.on && st.latest && st.latest.status !== "incomplete" ? st.latest : null;
+  const fresh = !!latest && (await packetDigest(buildPacket(body, await reviewAudience(ctx, s, body, latest.audience), { oneDoc }))) === latest.digest;
+  const plan = planPoints({ packet, audience: docAudience(body), leftovers: leftoversIn(packet), findings: fresh && Array.isArray(latest.findings) ? latest.findings : [],
+    dismissed: fresh && Array.isArray(latest.dismissed) ? latest.dismissed.map((d: any) => String(d?.finding ?? "")) : [], max });
+  if (!plan.points.length) return json(ctx, { ok: false, reason: "nothing_left" });
+  let points = plan.points, suggestions = false, source = "none";
+  // The free preparation is counted for this request and this version of the document: a newer version is a new plan
+  const may = points.some((x) => x.source !== "audience") ? await prepMay(ctx, s, prep, "finish_plan", `${id}:${requestId}:v${Number(cur!.playbook.version)}`) : null;
+  if (may?.ask) {
+    const ai = await runAi(ctx, s, `finishplan:${id}:${requestId}`, FINISH_PLAN_SYSTEM, [{ role: "user", content: planInput(forAi(body), points) }],
+      prep.cost, true, (t) => planUsable(readJson(t), points));
+    if (!ai.ok) await may.back(ai);
+    source = ai.source ?? "none";
+    if (ai.ok) { points = withSuggestions(points, readJson(ai.text)); suggestions = true; }
+  }
+  const answer = { ok: true, points: points.map(forPage), more: plan.more, suggestions, source };
+  // Kept only when it is complete, so a pass whose AI call failed can ask for its suggestions again
+  if (suggestions || !points.some((x) => x.source !== "audience")) await rpc(ctx, "dela_doc_finish_plan_save", { p_person: s.person_id, p_playbook: id, p_request: requestId, p_version: Number(cur!.playbook.version), p_answer: answer }).catch(() => null);
+  return json(ctx, answer);
 }
 // The attorney's answers to the newcomer's questions, written into the document as a new draft version
 async function docNewcomerFill(ctx: Ctx) {
@@ -4020,6 +4274,16 @@ async function sopTwo(ctx: Ctx, person: string | null): Promise<boolean> {
   const k = person ?? "";
   if (!(k in ctx.sop2)) ctx.sop2[k] = await rpc<boolean>(ctx, "dela_sop_two_on", { p_person: person }).catch(() => false) === true;
   return ctx.sop2[k];
+}
+// Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): who the chat-to-draft changes reach (the switch
+// chat_to_draft). Asked once for a person in a request.
+const C2D_SEEN = new WeakMap<Ctx, Record<string, boolean>>();
+async function c2dOn(ctx: Ctx, person: string | null): Promise<boolean> {
+  const seen = C2D_SEEN.get(ctx) ?? {};
+  C2D_SEEN.set(ctx, seen);
+  const k = person ?? "";
+  if (!(k in seen)) seen[k] = !!person && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "chat_to_draft", p_person: person }).catch(() => false) === true;
+  return seen[k];
 }
 // deno-lint-ignore no-explicit-any
 async function sopFlag(ctx: Ctx, m: any, person: string | null | undefined, side: string | null | undefined) {
@@ -4721,6 +4985,24 @@ const verifyHash = (t: string) => sha256Hex("dela-verify:" + t);
 const linkedinStateHash = (t: string) => sha256Hex("dela-linkedin-state:" + t);
 const linkedinAccountHash = (sub: string) => sha256Hex("dela-linkedin-account:" + sub);
 
+// Step 130f (Stacey 2026-12-21): the freelancer's form has no "LinkedIn profile address" box any more; the address is
+// typed only for the LinkedIn check. So the address given for a check is kept as the profile's LinkedIn address, which
+// is what the required item "LinkedIn profile address" reads. Private as before (step 67): no attorney sees it and it
+// is never sent to the public listing. A freelancer with no saved profile yet gets it at the first save (profileSave).
+const LI_PROFILE_RE = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/in\/[A-Za-z0-9_%-]{3,100}\/?$/i;
+const liSame = (a: unknown, b: unknown) => String(a ?? "").trim().toLowerCase().replace(/\/+$/, "") === String(b ?? "").trim().toLowerCase().replace(/\/+$/, "");
+async function profileLinkedinKeep(ctx: Ctx, person: string, url: string): Promise<void> {
+  try {
+    if (!LI_PROFILE_RE.test(url)) return;
+    const cur = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: person, p_side: "freelancer" });
+    if (!cur?.ok || !cur.exists || liSame(cur.body?.linkedin, url)) return;
+    const body = normalizeProfile({ ...cur.body, linkedin: url });
+    const rd = readiness(body, await requiredFor(ctx, "freelancer"));
+    // The listing is not written for this (as a save made while typing): a freelancer's LinkedIn address never goes there
+    await rpc(ctx, "dela_profile_save", { p_person: person, p: { side: "freelancer", body, missing: rd.missing, score: rd.score, version: cur.version, directory: false } });
+  } catch (e) { console.error("linkedin_keep", String((e as Error)?.message ?? e).slice(0, 120)); }
+}
+
 async function linkedinConnectStart(ctx: Ctx) {
   const s = await memberSide(ctx);
   if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
@@ -4732,6 +5014,7 @@ async function linkedinConnectStart(ctx: Ctx) {
   const redirect = origin + "/dela";
   const state = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_begin", { p_person: s.person_id, p_url: str(ctx.body.url, 300), p_state_hash: await linkedinStateHash(state), p_redirect: redirect });
+  if (r?.ok) await profileLinkedinKeep(ctx, s.person_id, str(ctx.body.url, 300).trim());
   if (!r?.ok || r.duplicate) return json(ctx, r);
   return json(ctx, { ok: true, go: authorizeUrl(clientId, redirect, state) });
 }
@@ -4995,14 +5278,18 @@ async function profileGet(ctx: Ctx) {
   // Step 140: the "Your promotions" card, behind the switch fl_promotions, with the same plan rule as articles
   const promotionsOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
   const promoCard = promotionsOn ? { promotions_on: true, ...(await promotionLinks(ctx, s.person_id)) } : { promotions_on: false };
-  return json(ctx, { ...r, two_way: twoWay, listing_pulled: pulled, listing_held: pullHeld, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, ...promoCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  // Step 141: "Import from LinkedIn" for this side: is it on, the free imports left, what a later one costs, the limits
+  const imp = await rpc<Record<string, any>>(ctx, "dela_linkedin_import_state", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+  const settings = { ...(r.settings && typeof r.settings === "object" ? r.settings : {}),
+    import: { on: imp?.on === true, free_left: Number(imp?.free_left ?? 0), cost: Number(imp?.cost ?? 0), per_day: Number(imp?.per_day ?? 0), max_mb: Number(imp?.max_mb ?? 0), max_pages: Number(imp?.max_pages ?? 0) } };
+  return json(ctx, { ...r, settings, two_way: twoWay, listing_pulled: pulled, listing_held: pullHeld, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, ...promoCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
 }
 
 // The listing photo as a DELA photo file: profiles/<person>/listing-<16 hex of the address>.png|jpg, copied once per
 // address. "" when the listing has no photo (or only the site's default picture); null when the website cannot be read
 // or the picture cannot be used, so nothing changes. Only pictures on the website's own host (or bd.photo_hosts).
-// The body of a response, or null as soon as it passes max bytes
-async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
+// The body of a response (or of an upload request), or null as soon as it passes max bytes
+async function readCapped(res: Response | Request, max: number): Promise<Uint8Array | null> {
   if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); return b.length > max ? null : b; }
   const reader = res.body.getReader();
   const parts: Uint8Array[] = [];
@@ -5186,6 +5473,11 @@ async function profileSave(ctx: Ctx) {
   if (richImages(body.summary, body.experience, body.education).length > imgMax) return json(ctx, { ok: false, reason: "too_many_images", max: imgMax });
   const warn = (await sensitive(ctx, s, [body.headline, body.summary, body.experience, ...body.services.map((x) => x.title + " " + x.for_whom)].join("\n"), "public"));
   if (warn) return json(ctx, warn);
+  // Step 130f: the form has no LinkedIn box, so a profile with no address takes the one given for the LinkedIn check
+  if (s.side === "freelancer" && !LI_PROFILE_RE.test(body.linkedin)) {
+    const li0 = (await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: "freelancer" }).catch(() => null))?.linkedin;
+    if (li0 && li0.status !== "withdrawn" && LI_PROFILE_RE.test(String(li0.url ?? ""))) body.linkedin = String(li0.url);
+  }
   const rd = readiness(body, await requiredFor(ctx, s.side));
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: s.side, body, missing: rd.missing, score: rd.score,
     version: int(ctx.body.version) ?? 0, directory: ctx.body.draft !== true && ctx.body.directory !== false && await listingHere(ctx, s.person_id, s.side) } });
@@ -5309,6 +5601,132 @@ async function profileDraft(ctx: Ctx) {
   const d = normalizeProfile({ headline: out.headline, summary: plainText(String(out.summary ?? "")), skills: out.skills, software: out.software, services: s.side === "freelancer" ? out.services : [] });
   return json(ctx, { ok: true, source: ai.source, draft: { headline: d.headline, summary: d.summary, skills: d.skills, software: d.software, services: d.services },
     questions: (Array.isArray(out.questions) ? out.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 4) });
+}
+
+// ---------- Step 141: Import from LinkedIn (docs/briefs/step-141-import-from-linkedin.md) ----------
+// POST /profile/import: the request is the PDF itself (LinkedIn's "Save to PDF" of the member's own profile).
+// POST /profile/import-text: { text, mine, ci } for "Paste the text instead".
+// Both act on the side the member is signed in on and answer with a draft of the profile sections. Nothing is saved:
+// the member reviews the draft and saves the profile through /profile/save, where every rule of the profile applies.
+// The file is read in memory and never stored. Its "Contact" column and every contact detail leave the text in code
+// before the AI sees it (lib/profiles/import.ts). The order of the checks: the switch and permission, the day's limit,
+// the file, is it LinkedIn's, the name, sensitive data and client information, Dela AI actions, the AI.
+// An import is counted only when a draft is returned; the same file twice gets the first answer and is counted once.
+// AI review of step 141 (issue 129): a place is held in the database before the AI runs (dela_linkedin_import_begin),
+// so two files sent at the same moment get one free import and a request past the day's limit never reaches the AI.
+// Every way out without a draft gives the place back (dela_linkedin_import_cancel). When the import is refused at the
+// end, after the AI ran on Lawfecta's key, the member's Dela AI actions are given back as for an AI failure.
+async function profileImport(ctx: Ctx, pasted: boolean) {
+  const s = await memberSide(ctx);
+  const q = ctx.url.searchParams;
+  const yes = (k: string) => (pasted ? ctx.body[k] === true || ctx.body[k] === 1 || ctx.body[k] === "1" : q.get(k) === "1");
+  const mine = yes("mine"), anyway = yes("anyway");
+  // The checks and the AI run read these from the request body; a file upload carries them in its address
+  if (yes("ci")) ctx.body.confirm_no_client_info = true;
+  if (!pasted) {
+    if (q.get("once") === "1") ctx.body.lawfecta_once = true;
+    if (q.get("attempt")) ctx.body.attempt = int(q.get("attempt"));
+  }
+  const maxMb = Number(await setting(ctx, "profile.import_max_mb", "5")) || 5;
+  let bytes: Uint8Array | null = null, text = "", tooBig = false;
+  if (pasted) text = typeof ctx.body.text === "string" ? ctx.body.text.split("\u0000").join("") : "";
+  else {
+    const said = Number(ctx.req.headers.get("content-length") ?? "");
+    if (Number.isFinite(said) && said > maxMb * 1048576) tooBig = true;
+    else {
+      // Read in pieces and stop as soon as it passes the limit: a request need not say how big it is
+      bytes = await readCapped(ctx.req, maxMb * 1048576);
+      if (!bytes) tooBig = true;
+    }
+  }
+  const hash = tooBig ? null : pasted ? await sha256Hex("pasted profile text\n" + text.trim()) : await sha256(bytes!);
+  // Permission is checked now, in the database, with whether this same file was answered already and the day's limit.
+  // When the import may go on, a place is held for it (import_id): the free import, if one is left, and the day's count.
+  const b = await rpc<Record<string, any>>(ctx, "dela_linkedin_import_begin", { p_person: s.person_id, p_side: s.side, p_hash: hash });
+  if (!b?.ok) return json(ctx, { ok: false, reason: b?.reason ?? "import_off" });
+  const left = (x: Record<string, any>) => ({ free_left: Number(x.free_left ?? 0), cost: Number(x.cost ?? 0) });
+  if (b.duplicate === true && b.answer && typeof b.answer === "object") return json(ctx, { ok: true, ...b.answer, ...left(b) });
+  if (b.limit_reached === true) return json(ctx, { ok: false, reason: "import_daily_limit", per_day: Number(b.per_day) });
+  if (tooBig) return json(ctx, { ok: false, reason: "file_too_big", max_mb: maxMb });
+  const held = uuid(b.import_id);
+  if (!held) return json(ctx, { ok: false, reason: "import_off" });
+  let counted = false;
+  try {
+    const r = await profileImportRun(ctx, s, pasted, { bytes, text, hash: hash!, mine, anyway, held, free: b.free === true, cost: Number(b.cost ?? 0), maxPages: Number(b.max_pages) || 1 });
+    counted = r.ok === true;
+    return json(ctx, r);
+  } finally {
+    // No draft: the held place is given back, so nothing is counted and a claimed free import is free again
+    if (!counted) await rpc(ctx, "dela_linkedin_import_cancel", { p_person: s.person_id, p_side: s.side, p_id: held }).catch((e) => console.error("linkedin_import_cancel", String(e).slice(0, 120)));
+  }
+}
+// The import itself, with its place held: the file checks, the name, sensitive data, the AI, and the count
+async function profileImportRun(ctx: Ctx, s: Session & { side: "attorney" | "freelancer" }, pasted: boolean, o: { bytes: Uint8Array | null; text: string; hash: string; mine: boolean; anyway: boolean; held: string; free: boolean; cost: number; maxPages: number }): Promise<Record<string, any>> {
+  let text = o.text, biggest = "";
+  if (pasted) {
+    if (text.trim().length < IMPORT_TEXT_MIN) return { ok: false, reason: "tell_us_more" };
+  } else {
+    const file = o.bytes!;
+    const sn = sniff("pdf", file);
+    // A PDF that carries a script or a hidden file is refused like a file that is not a PDF, with what was found
+    if (!sn.ok) return { ok: false, reason: "not_pdf", ...(sn.reason === "active_content" ? { found: "active_content" } : {}) };
+    // The virus check of every upload, when a scanner is set up. Without one the file is still only read here, in
+    // memory, as text: it is never stored, opened by anyone or passed on.
+    const scan = await confScan(ctx, file, "linkedin-profile.pdf");
+    if (!scan.ok && scan.reason !== "virus_scan_not_set_up") return { ok: false, reason: scan.reason ?? "virus_scan_failed" };
+    const pdf = await pdfLines(file, o.maxPages);
+    if (!pdf.ok) return pdf.reason === "too_many_pages" ? { ok: false, reason: "too_many_pages", max_pages: o.maxPages, pages: pdf.pages } : { ok: false, reason: pdf.reason === "protected" ? "pdf_protected" : "not_pdf" };
+    text = pdf.text; biggest = pdf.biggest;
+    if (text.replace(/\s+/g, "").length < IMPORT_PDF_MIN) return { ok: false, reason: "no_text" };
+  }
+  const linkedin = looksLinkedIn(text);
+  if (!pasted && !linkedin && !o.anyway) return { ok: false, reason: "not_linkedin", can_use_anyway: true };
+  // The name in the file against the profile name (step 140's comparison). A difference never refuses by itself: the
+  // member ticks "This is my own LinkedIn profile". The import has no effect on the LinkedIn check.
+  const prof = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+  const saved = normalizeProfile(prof?.body);
+  const inFile = nameInFile(text, biggest);
+  const nameDiffers = !!inFile && !!saved.first_name && !!saved.last_name && !sameName(saved.first_name, saved.last_name, inFile);
+  if (nameDiffers && !o.mine) {
+    return { ok: false, reason: "name_differs", file_person: inFile, profile_person: (saved.first_name + " " + saved.last_name).trim() };
+  }
+  const forAi = stripForAi(text);
+  if (forAi.text.replace(/\s+/g, "").length < IMPORT_PDF_MIN) return { ok: false, reason: pasted ? "tell_us_more" : "no_text" };
+  const warn = await sensitive(ctx, s, forAi.text, "public");
+  if (warn) return warn;
+  // Freelancers: the website's own categories, to choose from. Dela AI never makes a category.
+  const cats = s.side === "freelancer" ? categoryList(await rpc<Record<string, any>>(ctx, "dela_categories", {}).catch(() => null)) : null;
+  const read = (t: string) => readImport(s.side, readJson(t), cats, saved);
+  // The draft exists: complete the held place. The database checks permission and the day's limit again at this
+  // moment. source: whose key wrote it. On the member's own key the free import is not used up and nothing is counted
+  // in Dela AI actions. The tick on a file with another name is recorded (never the name).
+  let answer: Record<string, any> | null = null, done: Record<string, any> | null = null, failed: unknown = null;
+  const count = async (t: string, source: string) => {
+    const got = read(t);
+    if (!got) return (done = { ok: false, reason: "ai_failed", code: "bad_answer" });
+    // The main category is shown and saved only where the skills layout is on for the member (step 128)
+    if (s.side === "freelancer" && "category_top" in got.draft && !(await skillsLayoutOn(ctx, s.person_id))) got.draft.category_top = "";
+    answer = { source, linkedin, draft: got.draft, questions: got.questions };
+    done = await rpc<Record<string, any>>(ctx, "dela_linkedin_import_done", { p_person: s.person_id, p_side: s.side, p_id: o.held, p_hash: o.hash, p_kind: pasted ? "text" : "pdf",
+      p_free: o.free && source === "lawfecta", p_own_key: source !== "lawfecta", p_actions: source === "lawfecta" ? o.cost : 0, p_name_ticked: nameDiffers && o.mine, p_answer: answer });
+    return done;
+  };
+  // One key for one held place: the same file after its day, or after a failed try, is a new import with a new key
+  const idem = "liimport:" + o.held;
+  if (o.free) FREE_RUN.add(ctx);
+  // isolated: the AI is sent the file's words and nothing Dela AI knows about the member, so the draft holds only what the file says.
+  // The last argument runs when the answer is usable and Dela AI actions are reserved for it (Lawfecta's key, not a
+  // free import): the import is counted there, and when the database refuses it the reserved actions are given back
+  // exactly as for an AI failure, so a member never pays for a draft they do not get.
+  const ai = await runAi(ctx, s, idem, importSystem(s.side), [{ role: "user", content: importPrompt(s.side, forAi.text, cats) }], o.cost, true, (t) => read(t) !== null, true,
+    async (t) => { try { return (await count(t, "lawfecta"))?.ok !== true; } catch (e) { failed = e; return true; } });
+  if (failed) throw failed;
+  if (!ai.ok) return ai;
+  // A free import, the member's own key, or a cost of 0: nothing was reserved, so the import is counted here
+  if (!done) await count(ai.text, ai.source);
+  const d = done as Record<string, any> | null;
+  if (!d?.ok || !answer) return { ok: false, reason: d?.reason ?? "import_off", ...(d?.code ? { code: d.code } : {}), ...(d?.per_day !== undefined ? { per_day: Number(d.per_day) } : {}) };
+  return { ok: true, ...(d.duplicate === true && d.answer && typeof d.answer === "object" ? d.answer : answer as Record<string, any>), free_left: Number(d.free_left ?? 0), cost: Number(d.cost ?? 0) };
 }
 
 // ---------- Step 96a: the guided path for a new freelancer ----------
@@ -10806,7 +11224,7 @@ async function claimPublicGet(ctx: Ctx) {
   return json(ctx, { ok: true, can_email: await claimCanEmail(ctx, t.email), email_hint: claimHint(t.email),
     trial_words: days > 0 && trialName ? `Claiming is free. You start on the Free plan with a ${days}-day ${trialName} trial.` : "Claiming is free. You start on the Free plan.",
     listing: { kind: t.kind, name: [p.first_name, p.last_name].filter(Boolean).join(" "), company: p.company, city: p.city, state: p.state, category: cat ?? "",
-      description: (p.summary || p.headline).slice(0, 1200), website: p.website },
+      description: (p.summary || p.headline).slice(0, 1200), website: t.kind === "attorney" ? p.website : "" }, // Stacey 2026-12-21: a freelancer's or agency's website is on no public page
     // Freelancers and agencies see their listing as its Talent profile; attorneys never show in Talent
     profile: t.kind === "attorney" ? null : await claimProfile(ctx, t.bd, t.kind, t.member, false) });
 }
@@ -12027,7 +12445,8 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "recording_stage1") return await recStage1(ctx, j);
   if (j.kind === "recordings_daily") return await recDaily(ctx);
   // Step 119h (W): with the daily document job, the reminder to check a document's time rules again
-  if (j.kind === "playbooks_daily") { await rpc(ctx, "dela_pb_daily", {}); await rpc(ctx, "dela_time_rule_recheck_daily", {}); return { ok: true }; }
+  // Step 142: and the kept plans of finishing passes that are past their day (a failure here never stops the job)
+  if (j.kind === "playbooks_daily") { await rpc(ctx, "dela_pb_daily", {}); await rpc(ctx, "dela_time_rule_recheck_daily", {}); await rpc(ctx, "dela_c2d_daily", {}).catch(() => null); return { ok: true }; }
   if (j.kind === "email_delivery_check") return await deliveryCheck(ctx, j.payload ?? {});
   if (j.kind === "profiles_daily") { await rpc(ctx, "dela_profiles_daily", {}); return { ok: true }; }
   if (j.kind === "bd_profile_push") return await bdProfilePush(ctx, j.payload ?? {});
@@ -12369,7 +12788,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
   try {
     let body: Record<string, unknown> = {};
     // Speech and profile photos arrive as the file itself, not JSON; their handlers read them with their own size limits
-    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/image" && path !== "/articles/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
+    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/import" && path !== "/profile/image" && path !== "/articles/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
       const text = await req.text();
       // A tech catalog upload is the whole CSV, so it may be larger than other requests
       if (text.length > (path === "/admin/catalog/preview" ? 1024 * 1024 : MAX_BODY)) throw new HttpError(413, "too_large");
@@ -12840,6 +13259,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /documents/draft/start": return await docDraftStart(ctx);
       case "GET /documents/draft/jobs": return await docDraftJobs(ctx);
       case "POST /documents/draft/seen": return await docDraftSeen(ctx);
+      case "POST /ai/chat/quick-answers": return await aiQuickAnswers(ctx);
       case "POST /documents/check": return await docCheck(ctx);
       case "POST /documents/fix": return await docFix(ctx);
       case "GET /documents/swimlane/info": return await docSwimlaneInfo(ctx);
@@ -12850,6 +13270,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /documents/review-auto": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_review_auto_set", { p_person: s.person_id, p_on: ctx.body.on === true })); }
       case "POST /documents/review": return await docReview(ctx);
       case "POST /documents/review/dismiss": return await docReviewDismiss(ctx);
+      case "POST /documents/finish/plan": return await docFinishPlan(ctx);
       case "POST /documents/type": return await docChangeType(ctx);
       case "POST /documents/convert-now": return await docConvertNow(ctx);
       case "POST /documents/conversion-seen": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_doc_conversion_seen", { p_person: s.person_id, p_id: need(uuid(ctx.body.id)) })); }
@@ -12992,6 +13413,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /profile/prepared/done": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_claim_posts_done", { p_person: s.person_id })); }
       case "POST /profile/draft": return await profileDraft(ctx);
       case "POST /profile/photo": return await profilePhoto(ctx);
+      case "POST /profile/import": return await profileImport(ctx, false);
+      case "POST /profile/import-text": return await profileImport(ctx, true);
       case "POST /profile/image": return await profilePhoto(ctx, true);
       case "GET /articles/mine": return await articlesMine(ctx);
       case "GET /promotions/mine": return await promotionsMine(ctx);
@@ -13015,7 +13438,10 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /licenses/email": return await licenseEmail(ctx);
       case "POST /licenses/confirm": { const s = await attorney(ctx); return json(ctx, await rpc(ctx, "dela_license_email_confirm", { p_person: s.person_id, p_token_hash: await verifyHash(str(ctx.body.token, 200)) })); }
       case "POST /licenses/action": { const s = await attorney(ctx); const r = await rpc<Record<string, any>>(ctx, "dela_license_action", { p_person: s.person_id, p_license: uuid(ctx.body.id), p_action: str(ctx.body.action, 20) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
-      case "POST /linkedin/submit": { const s = await memberSide(ctx); if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only"); const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_submit", { p_person: s.person_id, p_url: str(ctx.body.url, 300) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
+      case "POST /linkedin/submit": { const s = await memberSide(ctx); if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only"); const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_submit", { p_person: s.person_id, p_url: str(ctx.body.url, 300) });
+        // Step 130f: the checked address is the profile's LinkedIn address (the form has no box for it)
+        if (r?.ok) { await profileLinkedinKeep(ctx, s.person_id, str(ctx.body.url, 300).trim()); if (r.state) r.state = await rpc<Record<string, any>>(ctx, "dela_profile_refresh", { p_person: s.person_id, p_side: "freelancer" }).catch(() => r.state); }
+        return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
       case "POST /linkedin/connect/start": return await linkedinConnectStart(ctx);
       case "POST /linkedin/connect/finish": return await linkedinConnectFinish(ctx);
       case "POST /worker": return await worker(ctx);

@@ -23,6 +23,81 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-22 · Version step 130g · A new Profile page for freelancers: one menu, a status banner, and contact through Lawfecta only
+For: freelancers and agency owners (their own freelancer profile). One change is for attorneys: a freelancer's phone number, website, booking link and LinkedIn address are not shown to them.
+Where: Live (www.lawfecta.co), for every member.
+
+Summary: The freelancer Profile page (https://www.lawfecta.co/dela?tab=profile) has a new layout. A banner at the top says whether attorneys can find you in Talent and what is left to do, one menu at the left opens every part of your profile, and "Basics" keeps your photo, name, headline and summary together. A freelancer's profile form no longer has boxes for a phone number, a website, a booking link or a LinkedIn address, so attorneys and freelancers reach each other through Lawfecta.
+
+What is new:
+- A status banner at the top of the Profile page. Its title is "Visible in Talent", "Hidden from Talent", "Matching paused" or "Checking status", with one sentence that says what is needed. A progress bar counts five milestones, for example "4 of 5 complete": "Profile information", "Services & skills", "Professional experience", "LinkedIn verification" and "Work availability". You see at once whether attorneys can find you, without scrolling.
+- One button for the next step. The button on the right of the banner names the first thing you can do, for example "Continue setup", "Add services", "Start the LinkedIn check", "Confirm availability" or "Preview profile". It opens the right part of your profile with the cursor in the box that needs you.
+- A checklist inside the banner. Click "View checklist" to see each milestone with what is next, for example "Next: Headline (2 of 7 done)", and a button at the end of each milestone that goes straight to the step. Click "Hide checklist" to fold it.
+- One "Profile sections" menu at the left, in place of the row of tabs and the second menu. Its items are "Basics", "Services & skills", "Experience", "Work availability", "Meeting hours", "LinkedIn check" and "Documents", and under the small heading "More": "Articles", "Promotions" and "Reviews". An item shows only when its feature is on for you. Click an item to open it on the right.
+- Marks in the menu. An orange dot means a required item there is still empty or not done. A green tick on "Work availability" means your availability is confirmed, and on "LinkedIn check" that the check passed. A grey clock on "LinkedIn check" means the Lawfecta Team is checking it.
+- A simpler "Basics". From the top: "Fill from listing" at the top right, your photo with your name ("Edit name" opens the name boxes, "Change photo" opens the photo choices), then "Headline" and "Summary" together, each with "✦ Write with Dela AI". Below them, "Work hours & agreement" (time zone, usual hours, hours a week, the states you will not work for and the profile agreement) and "Contact details" (company or agency name, city and state) are lines you click to open. They are already open when something required in them is missing.
+- One save button. "Save changes" at the bottom right saves the part you are on.
+- Services and skills in one place. Under "Services & skills" you pick "1. Your main category" first, then its specialties, then the tasks of each specialty, and below them your skills, your tech tools and "Your services" with your services and prices. If you change your main category, the page asks first and tells you how many of your picks would be removed.
+- Contact stays on Lawfecta. The freelancer profile form no longer has the boxes "Business phone", "Website", "Booking link" and "LinkedIn profile address". These details are not shown to attorneys, on your profile as attorneys see it, on your public profile page (www.lawfecta.co/profile), or on the claim page of an unclaimed freelancer or agency listing. Attorneys invite you, message you and book meetings with you inside Dela AI. The LinkedIn check keeps its own card under "LinkedIn check": the address you type there, or "Connect LinkedIn", is used only for the check and is not shown to attorneys.
+
+Things to know:
+- Nothing you saved is lost. A phone number, website, booking link or LinkedIn address saved before is kept in the system. It is not shown to attorneys or on public pages, and the freelancer form no longer shows it.
+- Attorneys keep their Profile page as it was, with their own boxes.
+- Your plan, your fees and your limits do not change.
+- What makes you visible in Talent does not change: a complete profile, your services, the LinkedIn check and confirmed availability.
+
+Help Center: "Your Profile status banner" (https://www.lawfecta.co/dela?tab=help&article=profile-status-banner) and "Find your way around your Profile" (https://www.lawfecta.co/dela?tab=help&article=profile-menu). 19 older guides were revised to match the new page, among them "Freelancer quick start: your first week", "Become match-ready", "Services and prices that win work", "Why contact details are removed from profiles" and "Your profile form and your public page always match".
+
+## 2026-12-21 · Version step 126f · The swimlane chart guide explains each button, with a picture of the buttons
+For: attorneys
+Where: Live (lawfecta.com), on Lawfecta (www.lawfecta.co), for every attorney.
+
+Summary: The Help Center guide "Draw and change a swimlane chart" was rewritten so you can find any button of the swimlane chart in a few seconds. It opens with three short steps and a picture of the chart's buttons, then gives each button one short bullet: what it does, and when and why to use it, grouped the way the screen groups them. The chart and its buttons work as before.
+
+What is new:
+- Three short steps to start. Go to the Library (https://www.lawfecta.co/dela?tab=library), open an SOP or a Workflow and scroll to the section "Swimlane chart" (on an SOP it is under "Steps", on a Workflow under "Start and end points"). Draw the chart with "✦ Draw it with Dela AI" or "Use my steps" ("Use my stages" on a Workflow), then change it with the buttons under them, by dragging, or by chat under the chart. Your changes save by themselves: watch for "All changes saved" at the top of the page.
+- A picture of the buttons, right after those steps: the buttons above the swimlane chart on an SOP. Under it, a short list says what a grey button is waiting for. "✎ Edit" and "🗑 Delete" wait for a click on a box or an arrow, and "⚖ Attorney decides" for a click on a box. "↶ Undo" waits for a change, and "↷ Redo" for an undo. "+ Stage" waits for a lane, "+ Box" and "◇ Decision" for a lane and a stage, "→ Connect" for two boxes, and "⤓ Download picture" for a lane. While Dela AI works on the chart, every button that changes it is grey.
+- One bullet for each button, in eight groups:
+  - "Draw the chart": "✦ Draw it with Dela AI" reads the document and draws the whole chart. Use it for a first chart or to start over. Its drawing is marked "AI suggestion", so check that the lanes match who really does the work. On an SOP, "Use my steps" draws the chart free from your steps: one box for each step, joined by arrows, one lane for each role, and one column for each phase (or for each step, when no phase is named). A step the attorney decides becomes an orange ⚖ diamond, and a step with no role goes in the lane "No role set". Once the chart has boxes, the same button reads "Update from my steps": it draws the whole chart again, so changes you made by hand go, and it asks first. Use it after you change your steps, or when the line "Your steps changed since this chart was drawn." shows. On a Workflow, "Use my stages" draws the chart free from your stages.
+  - "Add to the chart": "+ Lane" adds a lane for a role that has none yet, "+ Stage" adds a column for a stage the chart does not show, "+ Box" adds a missing step, "◇ Decision" adds a diamond where the work goes one of two ways, and "→ Connect" adds an arrow to show what happens next.
+  - "Change what you clicked": "✎ Edit" changes the words of a box or an arrow, for example "yes" or "no" on a decision's arrow. "⚖ Attorney decides" marks a box orange with ⚖, so your team sees where the work waits for the attorney; click it again to take the mark away. "🗑 Delete" removes a box or an arrow; to remove a whole lane or stage, click the × beside its name.
+  - "Undo": "↶ Undo" takes back your last change, and "↷ Redo" brings back the change you took back.
+  - "Share or enlarge": "⤓ Download picture" saves the chart as a PNG picture, for an email, a slide or a print. "⛶ Full screen" opens the chart over the whole window, with every button and the chat, for a chart wider than the page. Click "Exit full screen" at the top right, or press Escape, to go back.
+  - "Under the chart": in "Change the chart with Dela AI", type a change and click "Send", for example: Move "Run conflict check" to the Intake specialist lane. It is best for big changes, such as a new lane with several steps moved into it. "↶ Undo this", on a line in the chat, puts the chart back as it was before that change; if you changed the chart since, it asks first, because those changes go too. "Chart as a list" shows the chart in words, lane by lane and stage by stage: use it to check the chart before you approve the document. "Attached pictures" (on a Workflow only) holds your firm's own chart from Visio or Lucidchart, if you have one; exports show it after the chart.
+  - "On the section's heading": "Hide" and "Show" fold the section shut and open it again. Beside the heading, a short line says how many lanes and boxes the chart has, or "(not drawn yet)".
+  - "Without a button": drag a box to another lane or stage, or a lane or stage name to another place. Double-click a box, a lane or stage name, or an arrow to change its words. Click a box, then drag from the blue dot at its right to another box to connect them.
+- Keys, under "Use it to full capacity": click a box and press an arrow key to move it one lane or stage, or Delete to remove it. Ctrl+Z undoes and Ctrl+Y redoes (Cmd on a Mac).
+- New answers under "If something goes wrong". If "Use my steps" says "A chart holds at most ...", group your steps with "Start a phase here" for fewer columns, or use fewer roles for fewer lanes, then try again. If you see "The chart tools could not load", reload the page. If there are no buttons to change the chart and the document is approved and in use, click "Edit" at the top of the page to start a new draft. If "✦ Draw it with Dela AI" says there is nothing to draw on an SOP, add a step first: a title is not enough.
+- How to open the guide: in Dela AI, click "Help" at the bottom of the left menu and open "Draw and change a swimlane chart", or go straight to https://www.lawfecta.co/dela?tab=help&article=swimlane-chart.
+
+Things to know:
+- Only the guide changed. The chart, its buttons, its prices and its limits are the same. "✦ Draw it with Dela AI" uses 2 Dela AI actions and each change by chat uses 1 (none on your own AI key). "Use my steps", "Update from my steps", "Use my stages" and every change by hand are free. A chart holds at most 12 lanes, 20 stages, 80 boxes and 120 arrows, and a box holds at most 120 characters.
+- The picture shows an SOP whose chart already has boxes, so it shows "Update from my steps". On an SOP with no chart yet the button reads "Use my steps", and on a Workflow "Use my stages".
+- Sensitive data: never enter Social Security or ITIN numbers, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords in the chat or in a box. Before Dela AI draws or changes the chart, it checks your message, the document and the chart, and stops if it sees sensitive data. Nothing is sent. The guide's list now names biometric data too.
+- Only an Editor or the Administrator of the Library can change a chart. Others see the section once a chart is drawn: the chart, "Chart as a list", "⤓ Download picture" and "⛶ Full screen".
+- There is nothing to turn on. The guide is for attorneys; freelancers do not see it.
+
+Help Center: "Draw and change a swimlane chart" (https://www.lawfecta.co/dela?tab=help&article=swimlane-chart)
+
+## 2026-12-21 · Version step 116 fix 1 · Fix: the Profile page opened in two tabs at once now shows the same, newest words in both
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co), for everyone.
+
+Summary: Your profile form in Dela AI and your public Lawfecta directory page always match: a change saved in one place shows in the other. In one rare case that did not hold. If you changed your public page and then opened the Profile page twice at the same moment (two tabs, two windows, or a computer and a phone), one of the two could show your older words. Both now show what is saved.
+
+What is fixed:
+- Two forms opened at the same moment show the same words. After a change on your public page, open the Profile page (https://www.lawfecta.co/dela?tab=profile) in as many tabs or windows as you like: each one shows the change. Before, the form that opened a moment later could show the words from before the change. Why it helps: you never work from an older copy of your own profile.
+- A save from the second form is accepted. Before, when you changed a box in the form that showed the older words and clicked the save button at the bottom of the form ("Save and update my directory listing"), the save was refused with the message "Your profile was changed in another tab or window. Refresh the page to see the latest, then make your change again." You then had to refresh the page and type your change again. The second form now holds the saved profile, so its save goes through.
+- The same holds when you save in one tab at the very moment another tab is opening: the tab that was opening shows what you just saved.
+
+Things to know:
+- There is nothing to turn on and nothing to do.
+- The line "Updated from your public page:" with the names of the boxes shows once, in the form that took the change. The other form shows the new words without that line.
+- If you leave a tab open for a while and save in another tab in the meantime, the older tab still asks you to refresh before it saves. That protects your newer words, and it did not change.
+- How the form and the public page match did not change: a change shows in the other place after you save it, and the form reads your public page each time it opens.
+- Plans, prices and the 5% platform fee did not change.
+
+Help Center: no new article. "Your profile form and your public page always match" (https://www.lawfecta.co/dela?tab=help) stays correct as written.
 ## 2026-12-14 · Version step 133 · The Lawfecta Team can choose which AI model runs Dela AI (OpenAI or Claude)
 For: both attorneys and freelancers (nothing to do; the change is in the Lawfecta Team's admin area)
 Where: Live (www.lawfecta.co)
@@ -163,7 +238,7 @@ Things to know:
 
 Help Center: "Workflow links: what starts a workflow and what comes next" (https://www.lawfecta.co/dela?tab=help&article=link-workflows). The article did not change.
 
-## 2026-12-15 · Version step 126e · Swimlane charts: full screen, names that stay in view, and clearer messages
+## 2026-12-16 · Version step 126e · Swimlane charts: full screen, names that stay in view, and clearer messages
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now. Members see it when Lawfecta opens the swimlane chart to them.
 
@@ -177,7 +252,7 @@ What is new:
 - No empty lanes from Dela AI. "✦ Draw it with Dela AI" gives a lane only to a role that does at least one step. A lane you add with "+ Lane", or ask for in the chat, stays even when it has no box.
 - "Drawn by Dela AI" means what it says. The line "Drawn by Dela AI. Check that the lanes match who really does the work." shows only on a chart Dela AI drew, and goes away once you change the chart by hand. An empty chart and a chart from "Use my stages" do not show it.
 - The Outline is right. The Outline, the list of sections at the left of the document, marks "Swimlane chart" as "Empty" only while there is no chart.
-- Clearer waiting lines. While Dela AI works, the chart first says "Checking your workflow..." (when it draws) or "Checking your message..." (when you ask for a change in the chat), and after 3 seconds "Dela AI is drawing your chart..." or "Dela AI is changing your chart...". A message that is refused because it holds sensitive data never says that Dela AI is changing the chart.
+- Clearer waiting lines. While Dela AI works, the chart first says "Checking your workflow..." (when it draws) or "Checking your message..." (when you ask for a change in the chat), and after 3 seconds "Dela AI is drawing your chart..." or "Dela AI is changing your chart...". A message that is refused because it holds sensitive data is refused within a moment, while the chart still says "Checking your message...", so it no longer looks as if Dela AI is changing the chart.
 - "⤓ Download picture" says it worked. A small message at the bottom of the screen says "Downloaded" and the file name: the document's title followed by "swimlane chart.png". If the picture cannot be made, the message says so and points to "Chart as a list".
 - A readable chart in the PDF. In "More options", under "Export", "PDF" opens a print view in a new tab. There the chart and its heading have a page of their own, turned sideways and as wide as the page, and the rest of the document stays on upright pages.
 

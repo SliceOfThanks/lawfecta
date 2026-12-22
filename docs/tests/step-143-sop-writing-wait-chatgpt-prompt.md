@@ -1,4 +1,4 @@
-You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 143, release 1: when a member clicks "Generate SOP now" in a chat with Dela AI, the page now shows what Dela AI is doing and about how long is left, and says when the SOP is ready. Before, the page only showed a faded button for a minute or more. You use one account and one chat, and you write two test SOPs. Use only the made-up details in the steps.
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 143, release 1: when a member clicks "Generate SOP now" in a chat with Dela AI, the page now shows what Dela AI is doing and about how long is left, and says when the SOP is ready. Before, the page only showed a faded button for a minute or more. You use one account and one chat, and you write three test SOPs. Use only the made-up details in the steps.
 
 Login (I log in for you once; ask me when step 1 says so):
 - owner: stacey@lawfecta.com (has an Attorney workspace and a Freelancer workspace; the whole test uses this one account, in the Attorney workspace)

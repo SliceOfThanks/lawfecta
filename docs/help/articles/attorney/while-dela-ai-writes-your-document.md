@@ -2,7 +2,7 @@
 slug: while-dela-ai-writes-your-document
 title: While Dela AI writes your SOP
 audience: attorney
-wave: 82
+wave: 92
 kind: article
 switch: gen_progress
 screen: delegate

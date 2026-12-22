@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export the Dela AI Help Center guides for HelpCrunch, Lawfecta's public FAQ and live chat knowledge base.
 
-  python3 tools/helpcrunch_export.py      writes exports/helpcrunch/ (index.html, articles/, images/, index.csv,
+  python3 tools/helpcrunch_export.py      writes exports/helpcrunch/ (index.html, articles/, index.csv,
                                           add-later/, HOW-TO-IMPORT.md)
 
 HelpCrunch is organised Category > Section > Article. Stacey 2026-11-30: the guides go into the four categories that
@@ -26,11 +26,17 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "exports" / "helpcrunch"
 NUMBERS = ROOT / "docs" / "help" / "helpcrunch" / "numbers.json"
 IMAGES = ROOT / "docs" / "images" / "help"
+# The pictures are not copied into the export (Stacey 2026-12-22: the copies were 10 MB of the repository). An article
+# page shows and links each picture where it already is, docs/images/help, three folders up from the page.
+PICS_FROM_PAGE = "../../../docs/images/help/"
 
 # Features still limited to the Lawfecta Team or the access list on 2026-11-30: their guides wait in add-later/
-HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "profile_header", "profile_menu"}
+HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "linkedin_import", "settings_tabs", "chat_to_draft"}
 
 # Category > Section > guides, in the order a reader needs them
+# Step 143 (switch settings_tabs, held): when it is on for everyone, take it out of HELD_SWITCHES and place
+# "settings-three-tabs" after "settings-and-account", and "ai-options", "own-api-key", "dela-ai-mcp-connector" after
+# "dela-in-chatgpt-claude" (docs/handoff/release-step-143-ai-options.md, sections 3 and 5)
 SECTIONS = [
     ("Platform Overview", "Getting started with Dela AI", "What Dela AI is, how to move around it, and the words it uses.",
      ["what-is-dela", "switching-sides", "words-you-will-see", "act-on-a-notice", "notifications-and-emails", "inbox-and-messages", "meetings-and-calls", "settings-and-account", "community"]),
@@ -51,7 +57,7 @@ SECTIONS = [
     ("Freelancer FAQs", "Dela AI: Getting started", "The first steps for freelancers, and the questions freelancers ask most.",
      ["quick-start-freelancer", "journey-freelancer", "faq-freelancer"]),
     ("Freelancer FAQs", "Dela AI: Profile and matching", "A profile that gets you matched with the right attorneys.",
-     ["become-match-ready", "choose-your-categories", "linkedin-check", "connect-linkedin", "your-live-profile", "contact-details-rule", "services-and-prices", "how-matching-works", "meeting-availability", "past-client-reviews", "write-a-community-article", "draft-an-article-with-dela"]),
+     ["profile-status-banner", "profile-menu", "become-match-ready", "choose-your-categories", "linkedin-check", "connect-linkedin", "your-live-profile", "contact-details-rule", "services-and-prices", "how-matching-works", "meeting-availability", "past-client-reviews", "write-a-community-article", "draft-an-article-with-dela"]),
     ("Freelancer FAQs", "Dela AI: Finding work and proposals", "Find gigs, ask questions and send proposals that win.",
      ["the-work-page", "gig-questions", "write-a-proposal", "free-until-hired", "joining-a-bench"]),
     ("Freelancer FAQs", "Dela AI: Delivering and getting paid", "Deliver milestones, pass Dela AI's check and get paid.",
@@ -115,7 +121,7 @@ def to_html(body, titles, slug, img_base):
             cap, s, n = m.group(1), m.group(2), m.group(3)
             name = f"{s}-{n}.png"
             pics.append((name, IMAGES / s / f"{n}.png", cap))
-            fig = '<p><img src="../images/' + name + '" data-src="' + img_base + s + "/" + n + '.png" alt="' + html.escape(cap) + '" width="640"><br><em>' + html.escape(cap) + "</em></p>"
+            fig = '<p><img src="' + PICS_FROM_PAGE + s + "/" + n + '.png" data-src="' + img_base + s + "/" + n + '.png" alt="' + html.escape(cap) + '" width="640"><br><em>' + html.escape(cap) + "</em></p>"
             if lst:  # a picture under a numbered step stays inside that step
                 out[-1] = out[-1][:-5] + fig + "</li>" if out[-1].endswith("</li>") else out[-1]
             else:
@@ -216,10 +222,10 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "articles").mkdir(parents=True)
-    (OUT / "images").mkdir()
     (OUT / "add-later").mkdir()
 
     rows, tree, n = [], {}, 0
+    seen_pics = set()
     def write_article(a, cat, sec, sec_desc, order, folder, prev_next):
         body = fill(a["body"], numbers, a["slug"])
         has_numbers = body != a["body"]
@@ -227,13 +233,13 @@ def main():
         for name, src, _ in pics:
             if not src.exists():
                 raise SystemExit(f"{a['slug']}: picture {src.relative_to(ROOT)} is missing")
-            shutil.copyfile(src, OUT / "images" / name)
+            seen_pics.add(name)
         fname = f"{order:02d}-{a['slug']}.html" if folder == "articles" else f"{a['slug']}.html"
         up = "../index.html"
         prev, nxt = prev_next
         nav = '<p class="nav"><a href="' + up + '">‹ All articles</a><span>' + \
               ((' <a href="' + prev + '">Previous</a>') if prev else "") + ((' &nbsp; <a href="' + nxt + '">Next ›</a>') if nxt else "") + "</span></p>"
-        pic_list = "".join('<li><a href="../images/' + nm + '" download>' + nm + "</a> (" + html.escape(cap) + ")</li>" for nm, _, cap in pics)
+        pic_list = "".join('<li><a href="' + PICS_FROM_PAGE + src.relative_to(IMAGES).as_posix() + '" download="' + nm + '">' + nm + "</a> (" + html.escape(cap) + ")</li>" for nm, src, cap in pics)
         fields = ('<div class="card"><div class="fields">'
                   f"<b>Category</b><span>{html.escape(cat)}</span>"
                   f"<b>Section</b><span>{html.escape(sec)}</span>"
@@ -293,7 +299,7 @@ def main():
         "",
         "1. For each section in index.html: click \"ADD NEW...\" at the top right, then \"Section\". Choose its category (for example \"Attorney FAQs\"), type the section name exactly as index.html shows it, and paste the one-line description under it.",
         "2. For each article in that section, in order: open it from index.html and click \"Copy article\". In HelpCrunch click \"ADD NEW...\", then \"Article\". Choose the category and section shown at the top of the article page. Type the article title, paste the short description if HelpCrunch asks for one, then click in the article body and paste.",
-        "3. Pictures: the pasted article shows its pictures straight away. To keep them in HelpCrunch itself, click each picture, delete it, and use HelpCrunch's picture button to upload the file listed under \"Pictures in this article\" (they are in the images folder).",
+        "3. Pictures: the pasted article shows its pictures straight away. To keep them in HelpCrunch itself, click each picture, delete it, and use HelpCrunch's picture button to upload the file listed under \"Pictures in this article\" (click its name there to save it; the pictures are in the project's folder docs/images/help, one folder for each article).",
         "4. Publish the article. When a section is done, open it on the knowledge base (\"VIEW KNOWLEDGE BASE\") and check one article reads well.",
         "",
         "Articles name other articles in bold (for example \"see **Disputes and chargebacks**\"). Once all are published you can turn those words into links in HelpCrunch if you like.",
@@ -305,7 +311,7 @@ def main():
     ]
     (OUT / "HOW-TO-IMPORT.md").write_text("\n".join(how), encoding="utf-8")
     print(f"HelpCrunch export: {len(rows)} articles in {len(SECTIONS)} sections, {len(later)} to add later, "
-          f"{len(list((OUT / 'images').iterdir()))} pictures, written to {OUT.relative_to(ROOT)}")
+          f"{len(seen_pics)} pictures (read from docs/images/help, not copied), written to {OUT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

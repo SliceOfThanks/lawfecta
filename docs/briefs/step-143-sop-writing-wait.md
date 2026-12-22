@@ -1,7 +1,7 @@
 # Feature brief: the wait while Dela AI writes a document
 
 Step: 143   Spec references: step 118a (the build conversation and "Generate ... now"), step 134 release 2 (SOP and Policy), step 96b (the first document of Get set up), step 109 (the left menu meter, the pattern for a box in the menu)
-Status: approved to build (Stacey 2026-12-21: plan confirmed in the chat, then "go"). Release 1 built. Release 2 in work.
+Status: approved to build (Stacey 2026-12-21: plan confirmed in the chat, then "go"). Release 1 released 2026-12-22 for the Lawfecta Team and the Access list (release record 67, commit fe33abb9, switch gen_progress on "Access list"). Release 2 built, not released.
 
 ## What Stacey reported (2026-12-21)
 She clicked "Generate SOP now" on Ask Dela AI and sat on a faded "Writing your SOP..." button for over 60 seconds. Nothing said how long it would take, whether she could leave the page, or what to do next. "These are busy people and they need to be aware of the next steps."

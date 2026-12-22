@@ -2,10 +2,77 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-22): step 143W, the wait while Dela AI writes a document. Release 1 RELEASED for the Lawfecta Team and the Access list (record 67, fe33abb9)
+Brief docs/briefs/step-143-sop-writing-wait.md. STATUS.md has the release state.
+- Done: the status card with a countdown, the line in the left menu, the "ready" pop-up in the bottom left corner, the help article, behind the switch gen_progress (on "Access list").
+- Testing: Stacey's check file docs/tests/step-143-sop-writing-wait-chatgpt-prompt.md (owner login only).
+- Waiting on Stacey: her check; her word to open gen_progress to Everyone.
+- Needs work before Everyone: the three open items of AI review 135 in STATUS.md. On that day: the change log entry (held in the brief), the hand-off document, help pictures.
+- Next: release 2 (writing in the background, the email, the tab can be closed; switch gen_background). Built on a local branch only: merge with the released code, push, GitHub Tests, one AI review, release with migration 0707 and an api deploy, on Stacey's word.
+- Needs real use: PILOT_CHECKS 143W-1 and 143W-2.
+
+## Newest (2026-12-21): step 141, Import from LinkedIn (freelancers and attorneys)
+Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release state.
+- Done: the import on the Profile page for both sides and on the freelancer's "Get started", in place of "Fill from listing", behind the switch linkedin_import; two help articles; the answers to AI review 129 and the small ones from 134.
+- Testing: Stacey's check file docs/tests/step-141-import-from-linkedin-chatgpt-prompt.md (owner login, two sample PDFs), after the switch is on "Access list".
+- Waiting on Stacey: her check; her yes or no on keeping the written draft for one day; her word to open it to Everyone.
+- Needs work before Everyone: the open items of AI review 134 listed in STATUS.md (prices in the review's "Now" column, four tests, the sign-in message, the one-day period as a setting).
+- On the day it goes to Everyone: the profile-menu help article revision, help screenshots, the change log entry and the hand-off document.
+- Needs real use: PILOT_CHECKS 141-1 to 141-4.
+## Newest (2026-12-21): step 130g, contact details off front-facing pages and the Profile page for everyone. Built, NOT released (STATUS.md, top)
+## Newest (2026-12-22): jsDelivr's 50 MB limit solved without deleting anything (tooling, branch claude/affectionate-darwin-izo6t7, commit 2feefc8e)
+- Done: .gitattributes leaves documents, tests and the HelpCrunch copy out of the download package (21.8 MB, was 50.25 MB); tools/package_size.py and its test in GitHub Tests. STATUS.md, top.
+- Needs doing: every chat merges the branch before its next release. Pilot check PKG-1 (the next real api deploy through jsDelivr).
+- Done on Stacey's word (2026-12-22): the picture copies under exports/helpcrunch/images are removed; the export links the pictures in docs/images/help.
+- Stacey 2026-12-22: HelpCrunch work only when she asks (CLAUDE.md). The export tool stops on 9 guides without a section; nobody fixes that until she asks.
+- Waiting on Stacey (optional): compress the help pictures, or move old check files out. docs/briefs/jsdelivr-package-size.md.
+
+## Newest (2026-12-22): step 130g RELEASED to everyone (release record 61, api 262, 0740). STATUS.md, top
+- Done: the three Profile switches are on for everyone, 19 guides revised on the site, the claim page fix is live, change log entry and hand-off document written.
+- Needs work, every chat: the repository is over jsDelivr's 50 MB limit, so an api deploy must import from raw.githubusercontent.com until the repository is smaller (STATUS.md, step 130g).
+- Needs work: tools/helpcrunch_export.py stops on nine guides with no place in SECTIONS (from earlier releases); no HelpCrunch copy can be built until they are placed.
+- Open with Stacey: nothing. Pilot checks 128-5, 130g-1 and 130g-3 wait for real use.
+- The lines below are from before the release.
+## Newest (2026-12-21): step 142, from the Dela AI chat to an SOP that feels finished (releases 1 to 3 built behind chat_to_draft)
+- Needs testing: Stacey's ChatGPT check with the switch on "Access list" (the check uses the test attorney, who is on the list) (docs/tests/step-142-chat-to-draft-chatgpt-prompt.md). Only real use shows how the real AI words the quick answers and the finishing pass (docs/PILOT_CHECKS.md, 142-1 to 142-4).
+- Needs work: nothing known.
+- Needs Stacey: her decision on the finer score scale (brief question 4), on how the finishing pass counts against Dela AI actions (question 5), on the daily cap of free preparations (documents.chat.free_checks_per_day, 30 suggested) and on the two preparation costs (ai.credits.quick_answers and ai.credits.finish_plan, 0 today).
+- Next: after her check, open the switch to the access list, then to everyone, with the change log entry and the hand-off document at that point. Then release 4 if she approves the scale.
+## Newest (2026-12-21): step 130g, contact details off front-facing pages and the Profile page for everyone. Built, NOT released (STATUS.md, top)
+- Waiting on the swimlane chat's release (126f), then part 1 (the claim page fix) is released from this chat.
+- Waiting on Stacey: the website connector prompt (docs/handoff/bd-hide-provider-contact-prompt.md) and its report; the main category check on the test freelancer (pilot check 128-5); "above" or "under" for the privacy line in Basics.
+- Then part 2 in one release: help wave 88 (0740), the three switches to Everyone, the change log entry and the hand-off document.
+- Numbers held by this chat: help wave 88, migration 0740.
+## Newest (2026-12-21): step 130f RELEASED for the Lawfecta Team and the access list, fcef57fb (no Business phone, Website, Booking link or LinkedIn address box in the freelancer's form; api 261, migration 0705, release record 59)
+- Done: built, tested, AI review 128 handled, released (STATUS.md, top).
+- Needs testing: Stacey's own look as stacey+test-freelancer@lawfecta.com. Pilot checks 130f-1 and 130f-2.
+- Waiting on Stacey: more revisions if any; "above" or "under" for the privacy line in Basics; her word to open profile_header, profile_menu and skills_layout to Everyone.
+- Before profile_menu goes to Everyone (adds to the lists under steps 130c and 130e): the guide "Why contact details are removed from profiles" (contact-details-rule) still says "Your phone, website and booking link fields stay private"; reword it to say freelancer profiles have no such boxes. Check get-started-freelancer and your-live-profile for the same boxes. The agency profile on the Agency page was not looked at in this step: check whether it has a phone, website or booking link box and treat it the same way.
+- Open question for Stacey: values typed before (phone, website, booking link) stay saved and private. Deleting them needs her words. What members typed on the website's own listing is outside Dela AI; a website connector prompt can clear it.
+## Newest (2026-12-21): step 126f, the swimlane chart article button by button, with Stacey's picture (built, waits for step 130f's release, then merge live, GitHub Tests, AI review and her go)
+- Done: the article, the picture (GIVEN in tools/help_shots.mjs), migration 0710 (help wave 83), the brief, the seven swimlane numbers for HelpCrunch.
+- Next: when step 130f is live, merge it, run GitHub Tests, ask Stacey, release (code release: no screen or server change), check the article and picture on the site, record the release, change log entry and hand-off.
+- Later (found while writing the article): on an SOP, two chart messages still name the Workflow words: "There is no chart yet. Click "✦ Draw it with Dela AI" or "Use my stages" first." and "Give the document a title or add a stage first, ..." (SL_ERR in app/dela-app.js). They should say "Use my steps" and "a step" on an SOP. A small screen fix for a later code release, with a test.
+- AI review 132 (41bed073): no "Must fix". In this release: biometric data in the article's sensitive data line (data 1), supabase/tests/help_swimlane_buttons_test.sql (tests 2), the GIVEN list must exist (tests 4). Security 1, releasing on Stacey's go in this chat instead of the Releases tab, stays her call.
+- Later, from AI review 132: (tests 1) the 126e tests AI review 117 asked for: the "Drawn by Dela AI" line only on a chart Dela AI drew and gone after a change by hand, a chat change and an error message in full screen, drag-scroll left, up and down, in tests/pw/swimlane-test.js, each failing on the code before 126e. (tests 3) a check that the quoted screen words in a guide exist in the app, not only the bold ones. (tests 5 and payments 1) a check that docs/help/helpcrunch/numbers.json matches config/decisions.json; tools/rules_check.py is shared by every chat, so this waits for a quiet day. (tests 6) a browser test that holds a refused chat message past 3 seconds (PILOT_CHECKS 126-11). (payments 2) when ai.credits.swimlane_create changes, ask Stacey for a new picture of the swimlane buttons: the picture shows the cost line.
+- Later: tools/helpcrunch_export.py stops on nine guides of other chats that have no place in its SECTIONS list (group-playbooks-under-a-heading, independent-review-score, sop-or-policy, claim-your-listing, profile-and-public-page, refer-and-earn, add-a-promotion, dela-helpers-for-freelancers, draft-a-proposal-with-dela) and on numbers missing from docs/help/helpcrunch/numbers.json. The Playbooks chat (step 131) changes that tool; left to it.
+
+## Newest (2026-12-21): test numbers that cannot clash and the Profile form opened twice (RELEASED 2026-12-21: the site runs bff037f, release record 58, api 259)
+## Newest (2026-12-21): step 130f RELEASED for the Lawfecta Team and the access list, fcef57fb (no Business phone, Website, Booking link or LinkedIn address box in the freelancer's form; api 261, migration 0705, release record 59)
+- Done: built, tested, AI review 128 handled, released (STATUS.md, top).
+- Needs testing: Stacey's own look as stacey+test-freelancer@lawfecta.com. Pilot checks 130f-1 and 130f-2.
+- Waiting on Stacey: more revisions if any; "above" or "under" for the privacy line in Basics; her word to open profile_header, profile_menu and skills_layout to Everyone.
+- Before profile_menu goes to Everyone (adds to the lists under steps 130c and 130e): the guide "Why contact details are removed from profiles" (contact-details-rule) still says "Your phone, website and booking link fields stay private"; reword it to say freelancer profiles have no such boxes. Check get-started-freelancer and your-live-profile for the same boxes. The agency profile on the Agency page was not looked at in this step: check whether it has a phone, website or booking link box and treat it the same way.
+- Open question for Stacey: values typed before (phone, website, booking link) stay saved and private. Deleting them needs her words. What members typed on the website's own listing is outside Dela AI; a website connector prompt can clear it.
+## Newest (2026-12-21): step 130e RELEASED for the Lawfecta Team and the access list, ab69afff (the freelancer Profile page in line with Stacey's mock-up; release record 56)
+- Waiting on Stacey: she tests by hand as stacey+test-freelancer@lawfecta.com and sends revisions; then her word to open profile_header, profile_menu and skills_layout to Everyone.
 ## Newest (2026-12-18): test numbers that cannot clash and the Profile form opened twice (built and tested on claude/nice-ramanujan-vivhw1, not released)
 - Done: the two causes of the chance failure in GitHub Tests run 49977950772 are fixed (STATUS.md, top), and two more found while proving it (the documents test depended on the order in which older playbooks are converted; the Library headings browser test did not wait for the page to put the focus back). API test files take their made-up website numbers from tests/lib/test_numbers.ts, a rule in tools/rules_check.py keeps numbers from the clock out, and the Profile form opened twice at the same moment now shows what is saved (supabase/functions/api/app.ts, with its test).
-- Testing: the whole API list on fresh databases, several times, no failure, again on 2026-12-21 with the live code 1b7f64dd merged in. GitHub Tests passed on d043268 (run 50848710010, 2026-12-21). AI review: GitHub issue 127, no "Must fix", its four test points done.
-- Waiting on Stacey: her go to release (an api deploy; no migration, no switch, nothing new on any screen). It can also go out with the next release from another chat that merges this branch.
+- Testing: the whole API list on fresh databases, several times, no failure, again on 2026-12-21 with the live code 1b7f64dd merged in. GitHub Tests passed on d043268 (run 50848710010, 2026-12-21). AI review: GitHub issue 127, no "Must fix", its four test points done. GitHub Tests passed on the released commit bff037f (run 50863703413).
+- Released 2026-12-21 on Stacey's word ("Release fixes"): no migration, no switch, nothing new on any screen. The Profile fix reaches every member (profile_two_way and bd_profile_sync are on for everyone). Change log entry "step 116 fix 1" given and added to docs/CHANGELOG.md.
+- Waiting on Stacey: nothing.
+- Needs testing in real use: pilot check 116-5 (the Profile page opened in two tabs right after a change on the public page).
+- Next for other chats: merge bff037f before the next release. A test file that still builds numbers from the clock fails tools/rules_check.py and takes a two-line change. The chat on claude/dazzling-feynman-3knhr0 drops its own listingPull fix (30645b3) in favour of the live one when it merges.
 - Needs work later: the browser tests (tests/pw) and the SQL tests still use fixed member numbers picked by hand. Those do not come from the clock, so they cannot clash by chance, only when someone picks a number already used.
 ## Newest (2026-12-14): step 133, choose the AI models in the admin area (OpenAI and Claude, main and secondary)
 Brief docs/briefs/step-133-ai-model-choice.md.
@@ -47,12 +114,14 @@ Brief docs/briefs/step-140-connect-linkedin.md. A freelancer signs in on LinkedI
 - Outside this step, for Stacey to decide (suggested tasks were left in the chat): the read-only database hook lets a select on the sign-in and storage tables run without asking her (AI review issue 119), and the document picker sends the typed search words in the web address.
 - Later (docs/ROADMAP.md, "2027 evaluation: one document screen"): the "Approved version" page in the new screen, one door for creating a document, removing the older screens, a check on every build, the squeezed step words.
 - Waiting on Stacey: her words to delete the 8 old test documents, and the suggested task about the picker's search words in the web address.
-## Newest (2026-12-15): step 126e, the swimlane chart after Stacey's third check (built; releases after the Header chat and the Promotions help fix)
+## Newest (2026-12-16): step 126e released, 5937555bf8044fe3c2b0172b3317b5ef5b8d54e5 (the swimlane chart after Stacey's third check; still for the Lawfecta Team and the test accounts only; release record 46)
 - Built on claude/sweet-lamport-qdu7n9 (brief docs/briefs/step-126e-swimlane-third-check.md): the "Drawn by Dela AI" line and the Outline's "Empty" flag tell the truth, "⤓ Download picture" says it worked, no empty lanes from Dela AI's first drawing, no busy line on a refused chat message, "⛶ Full screen", lane and stage names that stay in view, scrolling while dragging near the edge, bigger × and label click areas, a landscape chart page in the PDF print view. Help article revised (0393, wave 52).
-- Before release: merge what is live (Header, then Promotions), run GitHub Tests, check the merged commit on jsDelivr (size), ask Stacey for the go.
+- Released 2026-12-16 16:23 UTC on Stacey's go, after merging the live Header, 130c, 130d and the Promotions help fix; GitHub Tests run 49686248029 passed; AI review 117 had no Must fix.
 - Testing: the new Claude check as the test attorney, docs/tests/step-126e-swimlane-claude-prompt.md (keeps its draft).
-- Tomorrow (Stacey 2026-12-15): the refused-save message when the switch stops reaching a person mid-session, the four tests from AI review issue 105, drag-scroll tests left, up and for names (AI review 109 item 8), and the Library-wide items (address bar, "3 of 3" before the draft form, "All changes saved" beside "You have unsaved changes"), with the Playbooks chat.
+- Next (held by Stacey 2026-12-15 because they overlap the Playbooks chat): the refused-save message when the switch stops reaching a person mid-session, the four tests from AI review issue 105, and the Library-wide items (address bar, "3 of 3" before the draft form, "All changes saved" beside "You have unsaved changes"), after step 131 is live.
+- Next, tests from AI review 117 and 109 item 8: "Drawn by Dela AI" shows after "✦ Draw it with Dela AI" and goes away after a change by hand; a chat change and an error answer inside full screen show over the chart; drag-scroll left, up and down, the window scroll, and drags of a lane name, a stage name and the arrow dot.
 - Needs real use: PILOT_CHECKS 126-8 to 126-10 (full screen on a real wide chart, the landscape PDF page on paper, real Dela AI drawings with no empty lane).
+- Later (docs/ROADMAP.md, "2027 evaluation: Dela AI draws the swimlane chart when it drafts an SOP", Stacey 2026-12-21): an offer in the Dela AI chat to draw the chart with the draft, and a setting to always draw it or ask each time.
 ## Newest (2026-12-15): step 130d released, 63d453020df54fb6a811b1c0e6455c852ba93f96 (the held Profile link fixes, for every member; release record 44)
 - Released 2026-12-15 22:26 UTC on Stacey's go, GitHub Tests run 49635483476, browser code only, no migrations, no switch changed. What it holds: STATUS.md, step 130d.
 - Waiting on Stacey: the check, docs/tests/step-130d-profile-links-chatgpt-prompt.md (owner login). Save her report with dela_release_attach_report on release record 44 (and the 130c report on record 43).
@@ -250,6 +319,11 @@ Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies ge
 - Needs work, release 2: remove the Workflow and old Playbook types, convert the 7 Workflows and 3 judgment Playbooks, Parts E and F, the "Scripts and templates" and "Examples" boxes, "Delegate" from the KPIs box, the older help articles and the hand-off.
 - When the switch goes to everyone: revise the help articles that name the tabs "AI review" and "Checklist" (quality-check, review-approve-versions, document-stages, editor-workspace, independent-review, independent-review-score and the checklist articles), take sop_one_document out of HELD_SWITCHES, change log entry and hand-off document.
 - Decided by Stacey 2026-12-17, not built, needs its own step and brief: every use of Dela AI costs an action, and a chat costs 1 action for the whole conversation (today 1 for each answer), with no limit on one conversation. Open points are listed under question 6 of the step 134 brief.
+
+## Step 143, AI options in plain words (own API key and the MCP connector): RELEASED 2026-12-22 (f2b1ecf4, record 63) with settings_tabs OFF
+- Next: Stacey sets settings_tabs to "Lawfecta Team only" and sends docs/tests/step-143-ai-options-check.md to the agent. Then the AI review follow-ups (STATUS.md, step 143), each with a test. Then, on her word, the switch opens to everyone, with the change log entry and the hand-off document.
+Built, reviewed and tested locally 2026-12-21 (see STATUS.md). Next: push (GitHub refused it: the account email needs verifying), GitHub Tests, AI review, release with the switch off, Stacey turns it on for the Lawfecta Team and runs docs/tests/step-143-ai-options-check.md. After it is on for everyone: draft the three older help articles and revise the eight that link to them. Earlier note:
+Stacey 2026-12-21: the own-key and connector settings are jumbled and confusing; she sent a redesign and a prototype. Brief and plan docs/briefs/step-143-ai-options.md (14 gaps found in the attached design, 12 questions answered by Claude). Mock-up docs/mockups/step-143-ai-options-mockup.html (mock-up 2, after Stacey found the first hard to follow: one tab "AI options" with three boxes, each setup as three one-question screens, plain words). Revision 3: "MCP" added wherever the connector is named (Stacey: members know the acronym). Waiting on Stacey: look at mock-up 2 and say what to change, then the build starts (six parts, behind the new switch settings_tabs). Open with Stacey: whether the rest of the app is renamed from "DELA" to "Dela AI" as its own step.
 
 ## Newest (2026-12-15): read-only Supabase checks run without an approval prompt (tooling, nothing on the site)
 Brief docs/briefs/sql-readonly-hook.md. A hook (tools/sql_readonly_hook.py) allows one plain select on the Lawfecta AI project; releases, switches, writes, migrations and deploys still ask Stacey. Waiting on Stacey: paste the short message into each open chat so it merges the hook. Needs real use: PILOT_CHECKS HOOK-1.

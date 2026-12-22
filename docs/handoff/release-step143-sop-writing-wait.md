@@ -108,5 +108,3 @@ None. The new article has no screenshots yet. They are taken from the site after
 - [x] Every number comes from settings and matches config/decisions.json. The article names no price, fee or limit. "About a minute" is the starting estimate in the browser code.
 - [x] Every category and section name matches this project.
 - [ ] Every screenshot shows the released version: no screenshots yet.
-
-Known gap: tools/helpcrunch_export.py stops on nine older articles on the live code, so no HelpCrunch copy was built for this release. The text above is ready to paste.

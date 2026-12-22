@@ -4,7 +4,7 @@
 // holds the reviewer's instructions, and reads its answer strictly: a finding that points at a section that does not
 // exist, or quotes words that are not in the document, never reaches the screen.
 // Nothing here imports the firm-aware rules, the member's profile, the firm's tools, a chat or an earlier review.
-import { rolesOnly, type DocBody } from "./model.ts";
+import { AUDIENCES, rolesOnly, type DocBody } from "./model.ts";
 
 // Step 125: "2" adds the optional menu path rule, so a review under the old rubric is never reused
 export const RUBRIC_VERSION = "2";
@@ -15,7 +15,8 @@ export type Criterion = typeof CRITERIA[number];
 export const ASSESSMENTS = ["sufficient", "partial", "missing", "contradictory", "not_applicable"] as const;
 export const SEVERITIES = ["blocking", "important", "improvement", "verify"] as const;
 // Who the document is written for. "" means the attorney did not say, which the reviewer reports as a gap.
-export const AUDIENCES = ["", "Paralegal", "Legal assistant", "Administrative professional", "Bookkeeper", "Billing specialist", "Intake specialist", "Marketing specialist", "IT specialist", "Operations specialist"] as const;
+// Step 142: the list lives beside the document body (model.ts), which keeps the value; "Outside service" is its newest entry.
+export { AUDIENCES };
 
 export type PacketSection = { id: string; title: string; text: string };
 export type Packet = { title: string; type: string; audience: string; sections: PacketSection[]; chars: number; excluded: string[] };
