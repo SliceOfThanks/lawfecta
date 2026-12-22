@@ -152,7 +152,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     // ---------- 3. The status box: ready ----------
     ok(await state(p) === "ready", "nothing set up: the status box is \"ready\"");
     t = await boxText(p, "aio-status");
-    ok(t.includes("Dela AI is ready to use") && t.includes("You have " + limit + " of " + limit + " Dela AI actions left this month. They reset on the 1st."), "it says how many Dela AI actions are left, read from the plan: " + t.replace(/\n/g, " | "));
+    ok(t.includes("Dela AI is ready to use") && t.includes("You have " + limit + " of " + limit + " Dela AI actions left this month. They reset on the 1st of each month (Pacific time)."), "it says how many Dela AI actions are left, read from the plan: " + t.replace(/\n/g, " | "));
     ok(t.includes("You don't need to set anything up.") && t.includes("Need more actions? See plans."), "it says nothing needs setting up and links to the plans");
     ok(await dela(p).locator("#aio .aio-sect").innerText() === "Two optional extras" && (await text(p)).includes("For members who already use ChatGPT or Claude. Skip both if that is not you."), "the two extras have their small heading and line");
 
@@ -412,18 +412,18 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     }
     await dela(p).locator("#aio-app-connect").waitFor({ timeout: 10000 });
     ok(await chip(p, "app") === "Off" && (await sql(`select count(*)::int n from mcp_connections where person_id = ${person(ATT)} and revoked_at is null`))[0].n === 0, "Disconnect: the app is gone from the list and its connection is ended");
-    // A connection made in the member's other workspace is listed, and does not turn this workspace on
+    // Step 143 fix 1: a connection made in the member's other workspace is not listed here and has no Disconnect here; one line says where it is
     await sql(`insert into mcp_connections (person_id, side, client_id, client_name) select person_id, 'freelancer', client_id, 'ChatGPT' from mcp_connections where person_id = ${person(ATT)} limit 1; select 1`);
     await go(s, "tab=aioptions");
     await boxes(p);
     t = await boxText(p, "aio-app");
-    ok(await chip(p, "app") === "Off" && t.includes("ChatGPT is connected through the Dela AI MCP connector.") && t.includes("Freelancer workspace, connected"), "an app connected to the other workspace: listed with its workspace, and this workspace stays Off");
+    ok(await chip(p, "app") === "Off" && !t.includes("is connected through the Dela AI MCP connector.") && await dela(p).locator("#aio-app .aio-app-disconnect").count() === 0 && (await boxText(p, "aio-app-other")) === "Your Freelancer workspace has 1 connected app. Switch workspaces to see or disconnect it.", "an app connected to the other workspace: not listed here, no Disconnect here, one line says where it is, and this workspace stays Off: " + t.replace(/\n/g, " | "));
     ok((await has(p, "#aio-app-connect")) && !(await has(p, "#aio-app-try")) && !(await has(p, "#aio-app-another")) && t.includes("Chat in ChatGPT or Claude as usual") && t.includes("Good for") && !t.includes("choose Lawfecta Dela AI and ask"), "an app connected to the other workspace only: this workspace still gets the facts and \"Connect ChatGPT or Claude\", and no \"try it\" line");
     await sql(`insert into mcp_connections (person_id, side, client_id, client_name) select person_id, 'attorney', client_id, 'Claude' from mcp_connections where person_id = ${person(ATT)} limit 1; select 1`);
     await go(s, "tab=aioptions");
     await boxes(p);
     t = await boxText(p, "aio-app");
-    ok(await chip(p, "app") === "On" && (await dela(p).locator("#aio-app .aio-app-disconnect").allInnerTexts()).sort().join("|") === "Disconnect ChatGPT|Disconnect Claude" && (await boxText(p, "aio-app-try")) === "In Claude, choose Lawfecta Dela AI and ask: \"What can you see in my Dela AI workspace?\"" && (await has(p, "#aio-app-another")) && !(await has(p, "#aio-app-connect")), "one app in each workspace: both are listed, this workspace is On, and the \"try it\" line names only this workspace's app");
+    ok(await chip(p, "app") === "On" && (await dela(p).locator("#aio-app .aio-app-disconnect").allInnerTexts()).sort().join("|") === "Disconnect Claude" && (await boxText(p, "aio-app-other")) === "Your Freelancer workspace has 1 connected app. Switch workspaces to see or disconnect it." && (await boxText(p, "aio-app-try")) === "In Claude, choose Lawfecta Dela AI and ask: \"What can you see in my Dela AI workspace?\"" && (await has(p, "#aio-app-another")) && !(await has(p, "#aio-app-connect")), "one app in each workspace: only this workspace's app is listed, the other has its one line, this workspace is On, and the \"try it\" line names only this workspace's app");
     await sql(`update mcp_connections set revoked_at = now() where person_id = ${person(ATT)} and revoked_at is null; select 1`);
     // The connect page without a request points to AI options
     t = await go(s, "tab=connect");

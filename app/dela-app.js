@@ -3002,6 +3002,118 @@
       (o.length ? "\n\nPoints the attorney has not confirmed yet. Do not guess them. Where a point belongs to a step or a section, write \"[To confirm: the point]\" there:\n" + o.map(function (x) { return "- " + x; }).join("\n") : "");
   }
   function convOn() { return !!(v2() && (me.switches || {}).dela_conversation && (chat.ws || {}).library); }
+  // ---------- Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): the quick answers card ----------
+  // Switch chat_to_draft. A click on "Generate ... now" first asks Dela AI what a newcomer would still have to ask
+  // (POST /ai/chat/quick-answers). The points show on one card under the newest answer; every one is optional, and
+  // "Write it now" is always there. The check never holds the draft back: no points, a refusal, an error or a slow
+  // answer all go straight on to writing, and so does a second click on "Generate ... now".
+  // dwQa keeps one entry per chat until that chat's draft is written, so the answers survive a failed try, a visit to
+  // another chat and the firm profile page: st "loading" | "card" | "none", the points, the answers (ans), what is typed
+  // and not yet set (typed), and how the member chose to write (mode "answers" | "skip").
+  function qaOn() { return !!((me.switches || {}).chat_to_draft && convOn()); }
+  // How long the page waits for the points before it writes without them, and how close two clicks count as one.
+  // Both are about the screen only: what the card may hold comes from the server (documents.chat.quick_answers_max).
+  // The browser test shortens the wait through a value on the window that only its own page sets (as __delaHcWait
+  // does for the help chat); nothing on the site sets it, and no screen shows it.
+  var dwQa = {}, QA_WAIT_MS = Number(window.__delaQaWait) || 30000, QA_TWICE_MS = 700; // rules-ok: waiting times of the page, not business numbers
+  function dwQaNow() { return qaOn() && chat.id ? dwQa[chat.id] || null : null; }
+  function dwQaHere(forChat) { return chat.id === forChat && dwOnAsk() && dw.page === "chat" && !!chatEl; }
+  function dwQaMine() { return chat.messages.filter(function (m) { return m.role === "user"; }).length; }
+  function dwGenLabel(b) {
+    var q = dwQaNow();
+    return dw.genBusy && genHere() ? "Writing your " + dwGenWord(b) + "..." : q && q.st === "loading" ? "Checking what is left..." : "Generate " + dwGenWord(b) + " now";
+  }
+  // True when the check was started and the card decides what comes next; false when the draft is written now
+  function dwQaCheck() {
+    var forChat = chat.id, q = dwQa[forChat];
+    // A check that found nothing or failed is not final: once the conversation has gone on, the next click checks again
+    if (q && q.st === "none" && dwQaMine() > q.n) { delete dwQa[forChat]; q = null; }
+    if (q) {
+      // A second click: the member does not want to wait, or the card is already there. Write at once.
+      if (q.st === "loading") q.st = "none";
+      if (q.st === "card" && !q.mode) q.mode = "answers";
+      return false;
+    }
+    q = dwQa[forChat] = { st: "loading", t0: Date.now(), req: newId(), n: dwQaMine(), points: [], ans: {}, typed: {}, mode: "", focus: false };
+    drawChat();
+    dwSay("Dela AI is checking what is left before it writes.");
+    var onward = function () { q.st = "none"; if (!dwQaHere(forChat)) return; if (dw.genBusy) drawChat(); else dwGenerate2(); };
+    var timer = setTimeout(function () { if (dwQa[forChat] === q && q.st === "loading" && dwQaHere(forChat)) onward(); }, QA_WAIT_MS);
+    api.post("/ai/chat/quick-answers", { chat_id: forChat, request_id: q.req }).catch(function () { return null; }).then(function (r) {
+      clearTimeout(timer);
+      // The member already went on (a second click, or the wait ran out): the draft is being written without the card
+      if (dwQa[forChat] !== q || q.st !== "loading") return;
+      var seen = {}, pts = (r && r.ok && Array.isArray(r.points) ? r.points : []).map(function (p, i) {
+        var x = p || {}, id = String(x.id || "q" + (i + 1));
+        return { id: id, question: String(x.question || "").trim(), suggest: String(x.suggest || "").trim(),
+          choices: (Array.isArray(x.choices) ? x.choices : []).map(function (c) { return String(c || "").trim(); }).filter(Boolean) };
+      }).filter(function (p) { if (!p.question || seen[p.id]) return false; seen[p.id] = 1; return true; });
+      if (!pts.length) { onward(); return; }
+      q.st = "card"; q.points = pts; q.focus = true;
+      // On another chat or page the card waits: it is drawn, with the focus on its heading, when the member comes back
+      if (dwQaHere(forChat)) { drawChat(); dwSay("Quick answers before I write it. " + dwQaSub(pts.length)); }
+    });
+    return true;
+  }
+  function dwQaSub(n) { return n + (n === 1 ? " short answer" : " short answers") + " will make the first draft more complete. Each one is optional."; }
+  // What goes to the draft writer: only the points the member answered. A box that holds words counts as an answer.
+  function dwQaList(forChat) {
+    var q = qaOn() ? dwQa[forChat] : null, out = [];
+    if (!q || q.st !== "card" || q.mode === "skip") return undefined;
+    q.points.forEach(function (p) {
+      var a = q.ans[p.id], t = String(q.typed[p.id] || "").trim();
+      if (!a && t) a = { answer: t, how: "said" };
+      if (a) out.push({ question: p.question.slice(0, 300), answer: String(a.answer || "").slice(0, 600), how: a.how });
+    });
+    return out.length ? out : undefined;
+  }
+  // The card for the chat on screen, or nothing. A conversation that went on after the card was made gets a fresh
+  // check at the next click, unless the member already answered on the card: answers are never thrown away.
+  function dwQaShown() {
+    var q = dwQaNow();
+    if (!q || q.st !== "card" || chat.busy || chat.pending) return null;
+    if (dwQaMine() > q.n && !dw.genBusy && !q.mode && !Object.keys(q.ans).length && !Object.keys(q.typed).some(function (k) { return String(q.typed[k] || "").trim(); })) { delete dwQa[chat.id]; return null; }
+    return q;
+  }
+  function dwQaCard(q) {
+    var busy = !!dw.genBusy, word = dwGenWord(dwBuild() || {});
+    var touch = function () { q.mode = ""; };
+    function point(p) {
+      var a = q.ans[p.id], el = h("div", { class: "qa-point" + (a ? " done" : ""), "data-id": p.id, role: "group", "aria-label": p.question });
+      var again = function (focusOn) { var f = point(p); if (el.parentNode) el.parentNode.replaceChild(f, el); var t = f.querySelector(focusOn); if (t) t.focus(); };
+      var set = function (answer, how) { q.ans[p.id] = { answer: answer, how: how }; touch(); again(".qa-change"); };
+      el.appendChild(h("p", { class: "qa-q", text: p.question }));
+      if (a) {
+        el.appendChild(h("p", { class: "qa-a" }, a.how === "na" ? h("span", { text: "Marked: does not apply" }) : [h("b", { text: "Your answer: " }), h("span", { text: a.answer })], " ",
+          h("button", { class: "linkish qa-change", type: "button", disabled: busy ? "disabled" : null, "aria-label": "Change your answer to: " + p.question, onclick: function () {
+            // An answer the member typed goes back into the box, so it can be corrected and not typed again
+            if (a.how === "said" && p.choices.indexOf(a.answer) < 0) q.typed[p.id] = a.answer;
+            delete q.ans[p.id]; touch(); again(".qa-in");
+          } }, "Change")));
+        return el;
+      }
+      if (p.choices.length) el.appendChild(h("div", { class: "qa-row", role: "group", "aria-label": "Answers to pick" }, p.choices.map(function (c) {
+        return h("button", { class: "ghost small qa-choice", type: "button", disabled: busy ? "disabled" : null, onclick: function () { set(c, "said"); } }, c);
+      })));
+      if (p.suggest) el.appendChild(h("p", { class: "qa-sug" }, h("b", { text: "Dela AI suggests: " }), h("span", { text: p.suggest }), " ",
+        h("button", { class: "ghost small qa-use", type: "button", disabled: busy ? "disabled" : null, "aria-label": "Use this: " + p.suggest, onclick: function () { set(p.suggest, "suggested"); } }, "Use this")));
+      var box = h("input", { type: "text", class: "qa-in", maxlength: "600", placeholder: "Type your answer", "aria-label": "Your answer to: " + p.question, value: q.typed[p.id] || "", disabled: busy ? "disabled" : null });
+      box.addEventListener("input", function () { q.typed[p.id] = box.value; touch(); });
+      box.addEventListener("keydown", function (ev) { if (ev.key !== "Enter") return; ev.preventDefault(); var t = box.value.trim(); if (!t) return; delete q.typed[p.id]; set(t, "said"); });
+      el.appendChild(h("div", { class: "qa-row" }, box,
+        h("button", { class: "linkish qa-na", type: "button", disabled: busy ? "disabled" : null, "aria-label": "Does not apply: " + p.question, onclick: function () { delete q.typed[p.id]; set("", "na"); } }, "Does not apply")));
+      return el;
+    }
+    var write = function (mode) { return function () { if (dw.genBusy || dw.genAsk) return; q.mode = mode; dwGenerate(); }; };
+    return h("section", { class: "dw-ask qa-card", id: "qa-card", "aria-labelledby": "qa-h" },
+      h("h3", { class: "qa-h", id: "qa-h", tabindex: "-1", text: "Quick answers before I write it" }),
+      h("p", { class: "qa-sub", id: "qa-sub", text: dwQaSub(q.points.length) }),
+      aiNoticeShort(),
+      h("div", { class: "qa-points" }, q.points.map(point)),
+      h("div", { class: "qa-acts", role: "group", "aria-label": "Write the " + word },
+        h("button", { class: "blue", type: "button", id: "qa-go", disabled: busy ? "disabled" : null, onclick: write("answers") }, busy ? "Writing your " + word + "..." : "Write it with these answers"),
+        h("button", { class: "ghost", type: "button", id: "qa-skip", disabled: busy ? "disabled" : null, onclick: write("skip") }, "Write it now")));
+  }
   // What DELA has so far: from its newest answer that was about a playbook
   // Step 122b: the kind of work this chat is about. Dela AI uses the Lawfecta Team's guidance for that kind of work
   // only, so the member sees the focus on the card and can change it.
@@ -3276,6 +3388,9 @@
   // and then "Limit reached". The room is looked at first, so the pop-up comes at once and nothing is written.
   function dwGenerate() {
     if (dw.genBusy || dw.genAsk || !chat.id) return;
+    // Step 142: a double click on the button is one click, so it does not skip the quick answers by accident
+    var qa0 = dwQaNow();
+    if (qa0 && qa0.st === "loading" && Date.now() - qa0.t0 < QA_TWICE_MS) return;
     dw.genAsk = true;
     // AI review of step 119f (payments 1 and 3): a limit of 0 or less means no limit, as lim() reads it, and a check that
     // fails lifts the block: the server still refuses at the limit
@@ -3283,6 +3398,8 @@
       dw.genAsk = false;
       var pbu = u && u.playbooks;
       if (pbu && typeof pbu.limit === "number" && pbu.limit > 0 && pbu.used >= pbu.limit) { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
+      // Step 142: the quick answers card comes first, once per chat. It never refuses the draft.
+      if (qaOn() && dwQaCheck()) return;
       dwGenerate2();
     });
   }
@@ -3312,10 +3429,10 @@
     var failPop = function (why) { genPop({ key: forChat, ok: false, who: job.who, side: job.side, word: word, title: title, why: why, open: backToChat }); };
     api.get("/library").then(function (L) {
       if (!L || !L.org_id) throw new Error("library_off");
-      return api.post("/documents/draft", { org_id: L.org_id, type: dwGenType(b), type_agreed: typeof stOn === "function" && stOn() ? true : undefined, request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, answers: { name: title } }).then(function (r) {
+      return api.post("/documents/draft", { org_id: L.org_id, type: dwGenType(b), type_agreed: typeof stOn === "function" && stOn() ? true : undefined, request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, quick_answers: dwQaList(forChat), answers: { name: title } }).then(function (r) {
         end(!!(r && r.ok));
         if (r && r.ok) {
-          dw.genReq = null; genReqKeep(forChat, null);
+          dw.genReq = null; genReqKeep(forChat, null); delete dwQa[forChat];
           var openIt = function () {
             lib.org = L.org_id;
             lib.questions = r.questions || []; lib.docNotices = r.notices || []; lib.suggested = r.suggested_type || null;
@@ -3335,7 +3452,7 @@
         // Step 118a fix (check of 2026-12-11): the firm profile is asked once, and then DELA writes the playbook from the
         // chat. The check ended in the new-document wizard, where a type had to be picked and the draft had no steps.
         if (r && r.reason === "firm_profile_needed") { dw.genReq = null; if (gpOn()) genReqKeep(forChat, null); lib.genAfter = { chat: forChat }; goTab("library"); return; }
-        if (r && r.reason === "documents_off") { dw.genReq = null; if (gpOn()) genReqKeep(forChat, null); old(); return; }
+        if (r && r.reason === "documents_off") { dw.genReq = null; if (gpOn()) genReqKeep(forChat, null); delete dwQa[forChat]; old(); return; }
         if (chat.id === forChat && tab !== "library") drawChat();
         if (r && r.reason === "playbook_limit") { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
         D.toast(app, DOC_ERR[(r || {}).reason] || failText(r || {}), true);
@@ -3418,7 +3535,7 @@
         if (gigDoc) { gigs.newFrom = gigDoc.id; gigs.wiz = { doc: gigDoc.id }; gigs.fromDw = true; tab = "projects"; draw(); window.scrollTo(0, 0); } else dwGo("gigs");
       } }, icon("doc"), "Prepare gig draft"));
       // Step 118a: with the conversation on, one click writes the playbook from this chat, at any point in it
-      if (convOn()) acts.push(h("button", { class: meta.build ? "blue" : "ghost", type: "button", id: "aw-gen", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy && genHere() ? "Writing your " + dwGenWord(meta.build) + "..." : "Generate " + dwGenWord(meta.build) + " now"));
+      if (convOn()) acts.push(h("button", { class: meta.build ? "blue" : "ghost", type: "button", id: "aw-gen", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dwGenLabel(meta.build)));
       else if (w.library) acts.push(h("button", { class: "ghost", type: "button", id: "aw-draft", onclick: function () {
         var c0 = chat.list.filter(function (x) { return x.id === chat.id; })[0]; lib.fromChat = { id: chat.id, title: c0 ? c0.title : "this chat", text: chatTranscript() }; goTab("library");
       } }, icon("book"), "Save as a playbook draft"));
@@ -3551,7 +3668,12 @@
     if (chat.busy) list.appendChild(h("div", { class: "dw-turn ai" }, h("span", { class: "dw-av ai", "aria-hidden": "true" }, icon("sparkles")), h("div", { class: "dw-ans muted", text: "Dela AI is checking your message, then answering..." })));
     if (chat.stopped && !chat.busy) list.appendChild(h("div", { class: "msg assistant muted", id: "chat-stopped", role: "status", text: "Stopped. Your message is back in the box below, so you can change it. If Dela AI had already begun, that answer may still be saved to this chat and count as one Dela AI action. Sending the same message again picks that answer up." }));
     // Step 122a (Stacey 2026-12-12: "those arent questions"): the card shows Dela AI's question itself, then its answers.
-    if (chat.ask && chat.ask.question && !chat.busy && !chat.pending) list.appendChild(askCard("dw-ask aw-choices"));
+    // Step 142: the quick answers card stands in the same place while it shows, so one card asks at a time
+    var qaC = dwQaShown();
+    if (qaC) {
+      list.appendChild(dwQaCard(qaC));
+      if (qaC.focus) { qaC.focus = false; setTimeout(function () { var qh = app.querySelector("#qa-h"); if (qh) qh.focus(); }, 0); }
+    } else if (chat.ask && chat.ask.question && !chat.busy && !chat.pending) list.appendChild(askCard("dw-ask aw-choices"));
     box.appendChild(list);
     if (chat.problem) box.appendChild(problemBox(chat.problem));
     box.appendChild(composer());
@@ -3585,7 +3707,7 @@
           h("p", { class: "small muted", style: "margin:4px 0 0", text: "These are marked \"To confirm\" in the draft. Dela AI does not guess them." })) : null,
         stOn() ? h("p", { class: "small", id: "dw-build-type", style: "margin:0 0 8px" }, h("span", { text: "Dela AI will write this as " + (dwGenType(build) === "policy" ? "a Policy (a rule with no steps). " : "an SOP (work that is done, in steps or with decisions). ") }),
           h("button", { class: "linkish", type: "button", id: "dw-build-type-b", onclick: function () { dwTypePick[chat.id] = dwGenType(build) === "policy" ? "sop" : "policy"; drawWs(); } }, dwGenType(build) === "policy" ? "Write an SOP instead" : "Write a policy instead")) : null,
-        h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy && genHere() ? "Writing your " + dwGenWord(build) + "..." : "Generate " + dwGenWord(build) + " now"),
+        h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dwGenLabel(build)),
         dw.genBusy && !gen.inMsg ? (genHere() ? genCard("dw-gen-card-side") : genOtherLine("dw-gen-other-side")) : null,
         h("p", { class: "small muted", style: "margin:8px 0 0", text: "You can generate it at any time. Anything Dela AI does not have yet shows in the draft's quality panel, so you can add it later." })));
     }
@@ -5850,7 +5972,7 @@
     // True when Lawfecta now lists an app that was not connected when this setup opened
     function check() {
       return api.get("/connections").then(function (r) {
-        var fresh = ((r && r.connections) || []).filter(function (c) { return !known[c.id]; });
+        var fresh = ((r && r.connections) || []).filter(function (c) { return !known[c.id] && c.side === me.side; }); // only an approval for this workspace finishes this setup
         if (!fresh.length) return false;
         if (!box.el.isConnected || st.step !== 3) return true;
         var n = String(fresh[0].client_name || "").toLowerCase();
@@ -7764,7 +7886,7 @@
     }
     function waiting() {
       body.appendChild(h("p", { style: "font-weight:700", id: "imp-wait", role: "status", text: "Dela AI is reading your profile. About 20 seconds." }));
-      body.appendChild(h("ul", { class: "imp-prog" }, ["Checking the file", "Leaving out contact details", "Sorting it into your profile sections", att ? "Rewriting for freelancers who may work with your firm" : "Rewriting for attorneys who are hiring"].map(function (t) { return h("li", { text: t }); })));
+      body.appendChild(h("ul", { class: "imp-prog" }, [st.mode === "text" ? "Checking the text" : "Checking the file", "Leaving out contact details", "Sorting it into your profile sections", att ? "Rewriting for freelancers who may work with your firm" : "Rewriting for attorneys who are hiring"].map(function (t) { return h("li", { text: t }); })));
       body.appendChild(note(inStart ? "Nothing is on your profile yet. You check everything on the next screens." : "Nothing is on your profile yet. You review everything on the next screen."));
     }
     // One request at a time: a second click while it runs does nothing
@@ -7806,7 +7928,9 @@
       var textSec = function (key, name) {
         var v = String(d[key] || "").trim(), cur = String(b[key] === null || b[key] === undefined ? "" : b[key]).trim();
         if (!v || v === cur) return;
-        add({ key: key, name: name, filled: !!cur, has: "You already wrote one", now: cur ? h("div", { class: "imp-text", text: cur }) : null, from: h("div", { class: "imp-text", text: v }), write: function () { b[key] = v; } });
+        // Summary, Experience and Education keep their marks (**bold**, lists), so the review shows them the way the profile will
+        var show = function (t) { if (key === "headline") return h("div", { class: "imp-text", text: t }); var m = mdRender(t, { bullets: key !== "summary" }); m.classList.add("imp-text"); m.classList.add("imp-md"); return m; };
+        add({ key: key, name: name, filled: !!cur, has: "You already wrote one", now: cur ? show(cur) : null, from: show(v), write: function () { b[key] = v; } });
       };
       var listSec = function (key, name, vals, tag) {
         var cur = words(b[key]);
@@ -7846,7 +7970,8 @@
       st.secs = secs;
     }
     function review() {
-      var r = st.res || {}, from = r.linkedin === false ? "From your file" : "From LinkedIn";
+      // Pasted text is called text, never a file (Stacey's check of 2026-12-21)
+      var r = st.res || {}, pasted = st.mode === "text", from = pasted ? "From your text" : r.linkedin === false ? "From your file" : "From LinkedIn";
       var msg = h("p", { class: "small", id: "imp-say", role: "status" });
       if (!st.secs.length) {
         body.appendChild(h("p", { id: "imp-none", text: "Dela AI found nothing new to add to your profile. Your profile was not changed." }));
@@ -7856,7 +7981,7 @@
       }
       // The server says whether the file is the one LinkedIn makes, so the mark is shown once it has been read
       if (r.linkedin === true && st.mode === "pdf" && st.file) body.appendChild(h("div", { class: "imp-file", id: "imp-chosen" }, h("span", { class: "imp-pdf", "aria-hidden": "true", text: "PDF" }), h("b", { class: "grow", text: st.file.name }), h("span", { class: "badge", id: "imp-looks", text: "Looks like LinkedIn's PDF" })));
-      body.appendChild(h("p", { class: "notice imp-warn", role: "note", id: "imp-warn", text: "Check every word. Dela AI used only what is in your " + (r.linkedin === false ? "file" : "LinkedIn profile") + ". Leave out client names and case details. Untick anything you do not want." }));
+      body.appendChild(h("p", { class: "notice imp-warn", role: "note", id: "imp-warn", text: "Check every word. Dela AI used only what is in " + (pasted ? "the text you pasted" : r.linkedin === false ? "your file" : "your LinkedIn profile") + ". Leave out client names and case details. Untick anything you do not want." }));
       st.secs.forEach(function (s) {
         var cb = h("input", { type: "checkbox", id: "imp-t-" + s.key });
         cb.checked = s.tick;
@@ -8718,7 +8843,7 @@
         h("p", { text: (st.name === "firm" ? "Your firm owner set this up." : aioCo(st.k.provider) + (part ? (st.byFirm ? " bills your firm for what runs on its key." : " bills you for what runs on your key.") : st.byFirm ? " bills your firm for what is used." : " bills you for what you use.")) + (saved && !part ? " " + saved : "") }));
     } else {
       box = h("div", { class: "card aio-good", id: "aio-status", "data-state": "ready", role: "region", "aria-label": "Dela AI status" }, h("h2", { text: "Dela AI is ready to use" }),
-        counted ? h("p", null, "You have ", h("b", { text: aioLeft(c) + " Dela AI actions" }), " left this month. They reset on the 1st.") : h("p", { text: "Dela AI actions are included with your plan." }),
+        counted ? h("p", null, "You have ", h("b", { text: aioLeft(c) + " Dela AI actions" }), " left this month. They reset on the 1st of each month (Pacific time).") : h("p", { text: "Dela AI actions are included with your plan." }),
         h("p", null, "You don't need to set anything up. ", counted ? h("button", { class: "linkish", type: "button", id: "aio-plans", onclick: function () { subTab = "plan"; goTab("subscription"); window.scrollTo(0, 0); } }, "Need more actions? See plans.") : null));
     }
     el.appendChild(box);
@@ -8733,8 +8858,8 @@
     var appBox = h("div", { class: "card", id: "aio-app" }, h("div", { class: "hhead aio-head" }, h("h2", { text: "Use Dela AI inside ChatGPT or Claude (MCP)" }),
       h("span", { class: "badge" + (appOn ? " aio-on" : ""), id: "aio-app-status", text: appOn ? "On" : "Off" })));
     if (!conn) appBox.appendChild(h("p", { class: "notice bad", role: "alert", text: "Your connected apps could not be shown right now. Reload the page." }));
-    else if (list.length) {
-      appBox.appendChild(h("ul", { class: "aio-apps" }, list.map(function (x) {
+    else if (here.length) {
+      appBox.appendChild(h("ul", { class: "aio-apps" }, here.map(function (x) {
         return h("li", { class: "row" }, h("span", { class: "grow" }, h("b", { text: x.client_name + " is connected through the Dela AI MCP connector." }),
           h("span", { class: "small muted", text: " " + D.SIDE[x.side] + " workspace, connected " + D.date(x.created_at) + (x.last_used_at ? ", last used " + D.date(x.last_used_at) : ", not used yet") + "." })),
           h("button", { class: "ghost small aio-app-disconnect", type: "button", onclick: function () {
@@ -8743,6 +8868,10 @@
           } }, "Disconnect " + x.client_name));
       })));
     }
+    // Step 143 fix 1 (Stacey's check, 2026-12-22): an app connected in the member's other workspace is no longer listed here
+    // with a "Disconnect" button, under a page that says it is for this workspace only. One line says where it is.
+    var away = list.length - here.length;
+    if (conn && away) appBox.appendChild(h("p", { class: "muted small", id: "aio-app-other", text: "Your " + D.SIDE[me.side === "attorney" ? "freelancer" : "attorney"] + " workspace has " + (away === 1 ? "1 connected app" : away + " connected apps") + ". Switch workspaces to see or disconnect " + (away === 1 ? "it" : "them") + "." }));
     if (conn && appOn) {
       appBox.appendChild(h("p", { id: "aio-app-try", text: "In " + (here.length === 1 ? here[0].client_name : "ChatGPT or Claude") + ", choose Lawfecta Dela AI and ask: \"What can you see in my Dela AI workspace?\"" }));
       if (conn.on && aioCan("app")) appBox.appendChild(h("div", { class: "row aio-acts" }, aioBtn("aio-app-another", "Connect another app", "ghost", function () { aioGo("app"); })));
@@ -12582,6 +12711,8 @@
       if (k === "anchor" || x === null || x === undefined || x === "" || x === false || (Array.isArray(x) && !x.length)) return;
       // The older sentence says what its list says: one of them is enough
       if ((k === "trigger" && (v.triggers || []).length) || (k === "timing" && ((v.time_rules || []).length || v.no_deadlines)) || k === "timing_rule" || k === "time_rules_recheck_months") return;
+      // Step 142: who the document is written for, set by the finishing pass, reads as one line
+      if (k === "audience") { box.appendChild(h("p", { class: "gc-aud", text: "Written for: " + line(x) })); return; }
       if (GC_FIELD[k]) box.appendChild(h("p", { class: "gc-f", text: GC_FIELD[k] }));
       if (k === "steps") { x.forEach(function (st, i) { box.appendChild(gcStepEl(st, x.length > 1 ? i + 1 : 0)); }); return; }
       if (k === "no_deadlines") { box.appendChild(h("p", { text: TR_NONE })); return; }
@@ -12592,6 +12723,11 @@
   }
   function gcChatView(area) {
     var id = lib.pb.playbook.id, g = gcState(), P = lib.pb.playbook, d = docWork(), word = d.type === "workflow" ? "stage" : "step";
+    // Step 142: the finishing pass shows here in place of the chat while it runs. It belongs to this document at this
+    // version: another document, or a version it did not make, closes it.
+    if (lib.fin && lib.fin.id !== id) lib.fin = null;
+    if (lib.fin && !lib.fin.busy && (lib.fin.version !== P.version || !c2dState() || !gcCan())) { if (lib.fin.version !== P.version) g.say = FIN_CHANGED; lib.fin = null; }
+    if (lib.fin) return finView(area, lib.fin);
     var mayEdit = function () { return can(3) && g.canEdit !== false && P.status !== "trash" && P.status !== "archived" && !docLocked(P.id); };
     var top = h("div", { class: "gc-top", id: "gc-top" }), list = h("div", { class: "chat gc-chat", id: "gc-chat" }), chips = h("div", { class: "gc-chiprow", id: "gc-chiprow" });
     var ta = h("textarea", { "aria-label": "Message about this document", style: "width:100%;min-height:70px" });
@@ -12916,6 +13052,181 @@
         paint();
       }).catch(function () { g.loading = false; g.loaded = true; paint(); });
     }
+  }
+
+  // ---------- Step 142: "Finish this with Dela AI", the finishing pass ----------
+  // One short pass through what is left (the chat's open points, then the review's findings): one point at a time, each
+  // with Dela AI's suggested answer, answers to click, a box, "Does not apply" and "Later". The answers stay in the
+  // browser until "Write these into the document": Dela AI then writes them in as one draft, shown in the chat and added
+  // with "Add to playbook". "Cancel" keeps nothing. On only with review.c2d (the switch chat_to_draft).
+  var FIN_TITLE = "Finish this with Dela AI", FIN_NONE = "Nothing is left to answer.";
+  var FIN_CHANGED = "The document changed, so the finishing pass closed. Your answers were not written. Start it again from the card \"Can someone new follow this?\".";
+  var FIN_GROUP = { chat: "From your chat", needed: "Needed before anyone can start", worth: "Worth answering", optional: "Optional" };
+  function finPaint() { if (lib.finPaint) lib.finPaint(); }
+  // The button on the card. A second click while a pass is open only shows it again: one pass, one request.
+  function finStart() {
+    var P = lib.pb && lib.pb.playbook;
+    if (!P || !c2dState() || !gcCan()) return;
+    if (lib.fin && lib.fin.id === P.id) lib.fin.focus = true;
+    else { lib.fin = { id: P.id, version: P.version, stage: "loading", req: newId(), points: [], more: 0, at: 0, ans: {}, typed: {}, say: "", sayCredits: false, note: "", busy: false, focus: true, wreq: null, wreqFor: "", attempt: 0 }; finPlan(lib.fin); }
+    ewShowTab("chat");
+  }
+  // The points to go through. Asking again after a failure uses the same request id.
+  function finPlan(f) {
+    f.stage = "loading"; f.say = "";
+    api.post("/documents/finish/plan", { id: f.id, request_id: f.req }).then(function (r) {
+      if (lib.fin !== f) return;
+      if (r && r.ok && (r.points || []).length) {
+        f.points = r.points; f.more = Number(r.more) || 0; f.stage = "point"; f.at = 0; f.focus = true;
+        loadUsage(true); finPaint(); return;
+      }
+      if ((r && r.ok) || (r && r.reason === "nothing_left")) { finClose(FIN_NONE); return; }
+      f.stage = "failed"; f.say = failText(r || {}); f.focus = true; finPaint();
+    }).catch(function () {
+      if (lib.fin !== f) return;
+      f.stage = "failed"; f.say = "Dela AI did not answer. Check your connection and try again."; f.focus = true; finPaint();
+    });
+  }
+  // Leaves the pass: the chat shows again as it was. Nothing was kept on the server.
+  function finClose(say) {
+    var f = lib.fin, area = lib.finArea, g = lib.gc && f && lib.gc.id === f.id ? lib.gc : null;
+    lib.fin = null; lib.finPaint = null; lib.finArea = null;
+    if (g && say) { g.say = say; g.sayCredits = false; }
+    if (area && area.isConnected && lib.pb && lib.pb.playbook && f && lib.pb.playbook.id === f.id) {
+      D.clear(area); gcChatView(area);
+      var t = area.querySelector("textarea"); if (t && !say) { try { t.focus({ preventScroll: true }); } catch (x) { t.focus(); } }
+    }
+  }
+  function finView(area, f) {
+    var box = h("div", { class: "fin-pass", id: "fin-pass" });
+    area.classList.remove("ew-empty");
+    var answered = function () { return f.points.filter(function (pt) { var a = f.ans[pt.id]; return a && a.how !== "later"; }); };
+    var yours = function (a) { return a.how === "na" ? "Marked: does not apply" : a.how === "later" ? "Left for later" : "Your answer: " + a.answer; };
+    var cancel = function (cls) { return h("button", { class: cls, type: "button", id: "fin-cancel", disabled: f.busy ? "disabled" : null, onclick: function () { if (!f.busy) finClose(""); } }, "Cancel"); };
+    // An answer is kept in the browser, and the pass moves to the next point (after the last one, to the summary)
+    function keep(pt, a) {
+      f.ans[pt.id] = a; delete f.typed[pt.id]; f.note = "";
+      if (f.at < f.points.length - 1) f.at++; else f.stage = "sum";
+      f.focus = true; draw();
+    }
+    function back() {
+      if (f.busy) return;
+      f.note = "";
+      if (f.stage === "sum") { f.stage = "point"; f.at = f.points.length - 1; } else if (f.at > 0) f.at--;
+      f.focus = true; draw();
+    }
+    // "Write these into the document": one request for the same answers, however often it is pressed. The answers
+    // stay here until Dela AI's draft has arrived.
+    function write(o) {
+      o = o || {};
+      if (f.busy) return;
+      var fin = { answers: [] };
+      answered().forEach(function (pt) {
+        var a = f.ans[pt.id];
+        if (pt.source === "audience") { fin.audience = a.answer; return; }
+        fin.answers.push({ id: pt.id, source: pt.source, ref: pt.ref || "", title: pt.title || "", question: pt.question || "", answer: a.how === "na" ? "" : a.answer, how: a.how });
+      });
+      if (!fin.answers.length && !fin.audience) return;
+      var what = JSON.stringify(fin);
+      if (f.wreqFor !== what) { f.wreq = newId(); f.wreqFor = what; f.attempt = 0; }
+      f.busy = true; f.say = ""; f.sayCredits = false; draw();
+      // The chat reads the saved version, so what was typed in the document is saved first (as before any message)
+      gcSaved(null).then(function () {
+        if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === f.id) f.version = lib.pb.playbook.version;
+        return api.post("/playbooks/chat", { id: f.id, request_id: f.wreq, focus: { kind: "document" }, attempt: f.attempt, lawfecta_once: o.once === true, confirm_no_client_info: o.confirm === true, finish: fin });
+      }).then(function (r) {
+        f.busy = false;
+        if (!r || r.ok === false) { if (lib.fin === f) wfail(r || {}); return; }
+        // The draft is in the chat now: the chat is read again, so it shows the message the server wrote and the draft
+        var g = lib.gc && lib.gc.id === f.id ? lib.gc : null;
+        if (g) { g.loaded = false; g.loading = false; g.focus = null; g.change = ""; g.say = ""; g.sayCredits = false; g.todo = null; }
+        loadUsage(true);
+        if (lib.fin === f) finClose("");
+        ewPopAnswered();
+      }).catch(function (e) {
+        f.busy = false;
+        if (lib.fin !== f) return;
+        if (e && e.reason) wfail(e);
+        else { f.say = "Dela AI did not answer. Check your connection and press \"Write these into the document\" again. Your answers are kept."; f.focus = true; draw(); }
+      });
+    }
+    // A refusal says why in the usual words, and the answers stay
+    function wfail(r) {
+      if (r.reason === "looks_like_client_info" && confirm(ciNote(r, "This may include " + kindsText(r.kinds) + ". Send anyway? Only if it has no client information."))) { write({ confirm: true }); return; }
+      if (r.reason === "ai_failed" && r.source && r.source !== "lawfecta" && confirm(failText(r) + " Use Lawfecta's Dela AI actions this time?")) { f.attempt++; write({ once: true }); return; }
+      f.attempt++; f.sayCredits = r.reason === "no_credits_left";
+      if (f.sayCredits) { if (me.side === "attorney") limitPopup("actions"); f.say = D.errorText("no_credits_left"); }
+      else f.say = failText(r);
+      f.focus = true; draw();
+    }
+    function point() {
+      var pt = f.points[f.at], a = f.ans[pt.id] || null, aud = pt.source === "audience", choices = (pt.choices || []).filter(Boolean);
+      box.appendChild(h("p", { class: "small muted fin-count", id: "fin-count", role: "status", text: "Point " + (f.at + 1) + " of " + f.points.length }));
+      if (FIN_GROUP[pt.group]) box.appendChild(h("p", { class: "fin-group", id: "fin-group" }, h("span", { class: "badge" + (pt.group === "needed" ? " held" : ""), text: FIN_GROUP[pt.group] })));
+      var q = h("h4", { class: "fin-q", id: "fin-q", tabindex: "-1", text: pt.question || pt.title || "" });
+      box.appendChild(q);
+      if (pt.section_label) box.appendChild(h("p", { class: "small muted fin-in", id: "fin-in", text: "In: " + pt.section_label }));
+      // Back on a point that was answered: the answer shows, and any button or the box changes it
+      if (a) box.appendChild(h("p", { class: "small fin-yours", id: "fin-yours", text: yours(a) + (a.how === "later" ? "." : "") }));
+      if (!aud) box.appendChild(aiNoticeShort());
+      if (pt.suggest && !aud) box.appendChild(h("div", { class: "fin-sug", id: "fin-sug" }, h("p", { class: "fin-sug-t" }, h("b", { text: "Dela AI suggests: " }), h("span", { text: pt.suggest })),
+        h("button", { class: "ghost small fin-use", type: "button", id: "fin-use", onclick: function () { keep(pt, { answer: pt.suggest, how: "suggested" }); } }, "Use this")));
+      if (choices.length) box.appendChild(h("div", { class: "fin-choices", id: "fin-choices", role: "group", "aria-label": "Answers" }, choices.map(function (c) {
+        return h("button", { class: "ghost small fin-choice", type: "button", "aria-pressed": a && a.how === "said" && a.answer === c ? "true" : "false", onclick: function () { keep(pt, { answer: c, how: "said" }); } }, c);
+      })));
+      if (!aud) {
+        var ta = h("textarea", { class: "fin-box", id: "fin-box", rows: "2", "aria-label": "Your answer", placeholder: "Type your answer" });
+        ta.value = f.typed[pt.id] !== undefined ? f.typed[pt.id] : a && a.how === "said" && choices.indexOf(a.answer) < 0 ? a.answer : "";
+        ta.addEventListener("input", function () { f.typed[pt.id] = ta.value; });
+        box.appendChild(ta);
+        box.appendChild(h("div", { class: "fin-acts" }, h("button", { class: "blue small fin-save", type: "button", id: "fin-save", onclick: function () {
+          var v = ta.value.trim();
+          if (!v) { f.note = "Type your answer first, or choose \"Later\"."; var n = box.querySelector("#fin-note"); if (n) n.textContent = f.note; ta.focus(); return; }
+          keep(pt, { answer: v, how: "said" });
+        } }, "Save answer")));
+      }
+      box.appendChild(h("p", { class: "small fin-note", id: "fin-note", role: "status", text: f.note || "" }));
+      box.appendChild(h("div", { class: "fin-acts fin-nav" },
+        aud ? null : h("button", { class: "ghost small", type: "button", id: "fin-na", onclick: function () { keep(pt, { answer: "", how: "na" }); } }, "Does not apply"),
+        h("button", { class: "ghost small", type: "button", id: "fin-later", onclick: function () { keep(pt, { answer: "", how: "later" }); } }, "Later"),
+        h("button", { class: "ghost small", type: "button", id: "fin-back", disabled: f.at > 0 ? null : "disabled", onclick: back }, "Back"),
+        cancel("linkish fin-x")));
+      return q;
+    }
+    function sum() {
+      var done = answered(), n = done.length, all = f.points.length, later = all - n, g = lib.gc && lib.gc.id === f.id ? lib.gc : null;
+      var line = h("p", { class: "fin-sum", id: "fin-sum", tabindex: "-1", text: n ? n + " of " + all + " answered." + (later ? " " + later + " left for later." : "") : "Nothing answered yet." });
+      box.appendChild(line);
+      if (n) box.appendChild(h("ul", { class: "fin-list", id: "fin-list" }, done.map(function (pt) { return h("li", null, h("span", { class: "fin-list-q", text: pt.question || pt.title || "" }), h("span", { class: "small muted fin-list-a", text: yours(f.ans[pt.id]) })); })));
+      if (f.more > 0) box.appendChild(h("p", { class: "small muted", id: "fin-more", text: c2dN(f.more, "more point is", "more points are") + " not in this pass. Start the pass again after this one." }));
+      if (f.busy) box.appendChild(h("p", { class: "small muted fin-wait", id: "fin-writing", role: "status", text: "Dela AI is writing your answers into a draft..." }));
+      if (f.say && f.sayCredits) { var cn = ewCreditsNote(false); cn.id = "fin-say"; box.appendChild(cn); }
+      else if (f.say) box.appendChild(h("p", { class: "notice gc-err", id: "fin-say", role: "alert", text: f.say }));
+      if (n && g && g.onLawfecta === true) box.appendChild(h("p", { class: "small muted", id: "fin-cost", text: "Writing a change uses Dela AI actions." }));
+      box.appendChild(h("div", { class: "fin-acts fin-nav" },
+        n ? h("button", { class: "blue small ai-btn", type: "button", id: "fin-write", disabled: f.busy ? "disabled" : null, onclick: function (ev) { ev.currentTarget.disabled = true; write(); } }, "Write these into the document") : null,
+        h("button", { class: "ghost small", type: "button", id: "fin-back", disabled: f.busy ? "disabled" : null, onclick: back }, "Back"),
+        cancel("ghost small")));
+      return line;
+    }
+    function draw() {
+      D.clear(box);
+      var head = h("h3", { class: "fin-h", id: "fin-h", tabindex: "-1", text: FIN_TITLE }), to = head;
+      box.appendChild(head);
+      if (f.stage === "loading") {
+        box.appendChild(h("p", { class: "small muted fin-wait", id: "fin-wait", role: "status", text: "Dela AI is preparing your questions..." }));
+        box.appendChild(h("div", { class: "fin-acts fin-nav" }, cancel("ghost small")));
+      } else if (f.stage === "failed") {
+        box.appendChild(h("p", { class: "notice gc-err", id: "fin-say", role: "alert", text: f.say }));
+        box.appendChild(h("div", { class: "fin-acts fin-nav" }, h("button", { class: "blue small ai-btn", type: "button", id: "fin-again", onclick: function (ev) { ev.currentTarget.disabled = true; finPlan(f); f.focus = true; draw(); } }, "Try again"), cancel("ghost small")));
+      } else if (f.stage === "sum") to = sum();
+      else to = point();
+      // The keyboard and a screen reader land on the heading of what is new: the point's question, or the summary
+      if (f.focus) setTimeout(function () { if (!to.isConnected) return; f.focus = false; try { to.focus({ preventScroll: true }); } catch (x) { to.focus(); } if (to.scrollIntoView) to.scrollIntoView({ block: "nearest" }); }, 0);
+    }
+    lib.finPaint = draw; lib.finArea = area;
+    area.appendChild(box);
+    draw();
   }
 
   // What a suggestion would change, part by part
@@ -26018,8 +26329,49 @@
     if (old && lib.pb && lib.ewToReview) { var fresh = ewScore(lib.pb.playbook, lib.ewToReview); if (fresh) old.parentNode.replaceChild(fresh, old); }
     ewPopScorePaint();
   }
+  // ---------- Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): the card says what was done, then what is left ----------
+  // On only when the server says so (review.c2d, the switch chat_to_draft). With the switch off nothing below runs
+  // and the card is as it was.
+  function c2dState() { var st = lib.pb && lib.pb.review, c = st && st.c2d; return reviewOn() && c && c.on ? c : null; }
+  function c2dN(n, one, many) { return n + " " + (Number(n) === 1 ? one : many); }
+  // What is left, by group. A placeholder from the chat counts once, in "chat": the finding the reviewer wrote about it
+  // (leftover) is not counted again. The review's findings count only while the review is current.
+  function c2dLeft() {
+    var c = c2dState(), L = lib.pb.review.latest || null, out = { chat: (c.leftovers || []).length, needed: 0, worth: 0, optional: 0, known: !!L && !L.stale };
+    if (out.known) rvToFix().forEach(function (f) {
+      if (f.leftover) return;
+      if (f.severity === "blocking") out.needed++; else if (f.severity === "improvement") out.optional++; else out.worth++;
+    });
+    out.total = out.chat + out.needed + out.worth + out.optional;
+    return out;
+  }
+  // "Finish this with Dela AI": for someone who can change the document, when something is left, the review is
+  // current, nothing is running and nothing typed waits for a save
+  function c2dCanFinish(P, left) {
+    var st = lib.pb.review, g = lib.gc && lib.gc.id === P.id ? lib.gc : null;
+    return !!(gcCan() && st.can_run && left.total > 0 && !(st.latest && st.latest.stale) && !lib.rvBusy && !dpDirty() && !(g && (g.busy || g.acting)) && P.status !== "trash" && P.status !== "archived" && !docLocked(P.id));
+  }
+  function c2dLines(P) {
+    var c = c2dState(); if (!c) return null;
+    var st = lib.pb.review, L = st.latest || null, left = c2dLeft(), box = h("div", { class: "c2d-box", id: "c2d-box" }), f = c.facts || {};
+    if (c.from_chat && Number(P.version) === 1) {
+      var steps = Number(f.steps) || 0, decs = Number(f.decisions) || 0, ans = f.answers === null || f.answers === undefined ? 0 : Number(f.answers) || 0;
+      var wrote = [steps ? c2dN(steps, "step", "steps") : "", decs ? c2dN(decs, "decision rule", "decision rules") : ""].filter(Boolean).join(" and ");
+      box.appendChild(h("p", { class: "c2d-done", id: "c2d-done", text: "Your draft is written" + (wrote ? ": " + wrote : "") + (ans ? (wrote ? ", " : " ") + "from your " + c2dN(ans, "answer", "answers") : "") + "." }));
+    }
+    if (left.total) {
+      var rows = [["chat", c2dN(left.chat, "answer", "answers") + " left from your chat"], ["needed", left.needed + " needed before anyone can start"], ["worth", left.worth + " worth answering"], ["optional", left.optional + " optional"]];
+      box.appendChild(h("div", { class: "c2d-left", id: "c2d-left" }, h("p", { class: "c2d-left-h", text: "What is left:" }),
+        h("ul", { class: "c2d-groups" }, rows.filter(function (x) { return left[x[0]] > 0; }).map(function (x) { return h("li", { id: "c2d-g-" + x[0], text: x[1] }); }))));
+    } else if (left.known) box.appendChild(h("p", { class: "c2d-none", id: "c2d-left", text: FIN_NONE }));
+    if (c2dCanFinish(P, left)) box.appendChild(h("p", { class: "c2d-go" }, h("button", { class: "blue small ai-btn c2d-finish", type: "button", id: "c2d-finish", onclick: function () { finStart(); } }, FIN_TITLE)));
+    if (c.before && L && !L.stale && st.score_on && L.score !== null && L.score !== undefined) box.appendChild(h("p", { class: "small c2d-delta", id: "c2d-delta", text: "Was " + c.before.score + " at version " + c.before.version + ". Now " + L.score + "." }));
+    return box.firstChild ? box : null;
+  }
   function ewScore(P, toReview) {
     var st = lib.pb && lib.pb.review;
+    // Step 142: a finishing pass belongs to one document; opening another one closes it
+    if (lib.fin && P && lib.fin.id !== P.id) lib.fin = null;
     if (!reviewOn()) return null;
     // Step 119h (M): the last score stays on the card. Unsaved changes dim it, a running review says "Updating...",
     // and a saved change with "Review after every save" off says which version the score is from. Only a document that was
@@ -26066,6 +26418,8 @@
     // is happening, and why when an automatic review did not run
     var auto = !!(st.can_run && st.auto);
     if (lib.rvNote && lib.rvNoteFor === P.id) box.appendChild(h("p", { class: "small", id: "ew-score-note", role: "status", style: "margin:2px 0 8px", text: lib.rvNote }));
+    // Step 142: what was written and what is left stand above the number
+    add(c2dLines(P));
     if (!L) {
       if (lib.rvBusy && auto) { box.appendChild(h("p", { class: "small muted", id: "ew-score-busy", role: "status", style: "margin:2px 0 0", text: "Reviewing..." })); return box; }
       box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: st.can_run ? "Independent AI assessment" : "No review yet. Someone who can edit this document can run one." })); add(runB("Run review", true)); return box;
@@ -27153,7 +27507,9 @@
       var more = h("div", { class: "rv-more", id: "rv-more-" + f.id });
       var topB = h("button", { class: "rv-top", type: "button", "aria-expanded": String(isOpen), "aria-controls": "rv-more-" + f.id, onclick: function () {
         var on = !box.classList.contains("open"); box.classList.toggle("open", on); topB.setAttribute("aria-expanded", String(on)); if (on) openMap[f.id] = true; else delete openMap[f.id];
-      } }, h("span", { class: "rv-caret", "aria-hidden": "true", text: "▸" }), h("span", { class: "rv-dot", "data-kind": f.severity, "aria-hidden": "true" }), h("span", { class: "rv-tt" }, h("span", { class: "rv-t", title: f.title, text: f.title }), h("span", { class: "small muted rv-in", text: rvSectionName(f.section) })));
+      } }, h("span", { class: "rv-caret", "aria-hidden": "true", text: "▸" }), h("span", { class: "rv-dot", "data-kind": f.severity, "aria-hidden": "true" }), h("span", { class: "rv-tt" }, h("span", { class: "rv-t", title: f.title, text: f.title }), h("span", { class: "small muted rv-in", text: rvSectionName(f.section) }),
+        // Step 142: a finding about a point the chat left open says so
+        f.leftover && c2dState() ? h("span", { class: "c2d-tag", text: "From your chat" }) : null));
       box.appendChild(topB);
       // Step 119h (I): the main button is on the closed row too
       if (!set && canRun && edit) box.appendChild(h("button", { class: "blue small ai-btn rv-work", type: "button", onclick: function () { rvAskDela(f); } }, "Work on this with Dela AI"));

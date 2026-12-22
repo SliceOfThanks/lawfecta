@@ -138,7 +138,47 @@ function guideAnswer(user: string): unknown {
     : { [key]: String(old[key] ?? "").replace(/[.\s]+$/, "") + (changing ? ", for every office" : "") + ", including walk-in clients." };
   return { kind: "draft", reply: "I suggest this wording.", draft: { section: key, values, note: changing ? "Clearer wording, for every office" : "Clearer wording", ...more } };
 }
+// Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): the three new requests. Each is matched on its own
+// marker sentence and checked before the older answers, so none of those changes.
+const C2D_PLACEHOLDER = /\[\s*(?:to confirm|attorney to verify|add|check|fill in|insert)\b[^\]]*\]/i;
+function c2dAnswer(system: string, user: string): unknown {
+  let c = user; try { c = String(JSON.parse(user).content ?? user); } catch { c = user; }
+  // The quick answers card in Ask Dela AI: three points, one with choices, one with a suggestion, one plain
+  if (system.includes("You prepare the quick answers card.")) return { points: [
+    { id: "q1", kind: "open", question: "What happens after the second unanswered call?", choices: ["Send a closing email", "Close the inquiry", "Tell the attorney"], suggest: "" },
+    { id: "q2", kind: "gap", question: "What should happen when a form arrives after hours?", choices: [], suggest: "A form that arrives after hours is handled at the start of the next business day." },
+    { id: "q3", kind: "where", question: "Where is the booking link kept?", choices: [], suggest: "" }] };
+  // The plan of a finishing pass: a question, two choices and a suggestion for every point it was sent (the api must
+  // drop the suggestion where none is allowed)
+  if (system.includes("You prepare the finishing pass.")) {
+    let pts: Array<Record<string, unknown>> = [];
+    try { pts = JSON.parse(c.split("The open points:\n")[1] ?? "[]"); } catch { pts = []; }
+    return { points: pts.map((x) => ({ id: x.id, question: "What does your firm do about this: " + String(x.point ?? "").replace(/[.?\s]+$/, "").slice(0, 120) + "?", choices: ["The attorney decides", "The paralegal handles it"],
+      suggest: "The paralegal handles it the same business day and tells the attorney." })) };
+  }
+  // The finishing pass in the chat beside the document: one draft with two parts. The first takes a placeholder out
+  // and puts the member's first answer there; the second adds the next answer to another section.
+  if (system.includes("in a chat beside the document") && c.includes("This is the finishing pass.")) {
+    const at = c.indexOf("as JSON:\n");
+    let d: Record<string, any> = {};
+    try { d = JSON.parse(c.slice(at + 9).split("\n\n")[0]); } catch { d = {}; }
+    const answers = [...c.matchAll(/^\d+\. .*? The member's answer: (.*)$/gm)].map((m) => (m[1].trim() === "does not apply" ? "This does not apply here." : m[1].trim().replace(/[.\s]*$/, ".")));
+    const a1 = answers[0] ?? "The paralegal handles it.", a2 = answers[1] ?? "The attorney was told.";
+    const parts: unknown[] = [];
+    const fields = ["trigger", "purpose", "scope", "done_when", "timing", "preferred", "start_point", "end_point", "exceptions"].filter((k) => typeof d[k] === "string" && d[k]);
+    const st = (Array.isArray(d.steps) ? d.steps : []).find((x: Record<string, any>) => C2D_PLACEHOLDER.test(String(x?.text ?? "")));
+    let used = "";
+    if (st) parts.push({ step_id: st.id, action: "replace", step: { ...st, text: String(st.text).replace(C2D_PLACEHOLDER, a1.replace(/\.$/, "")), basis: "said" } });
+    else { used = fields.find((k) => C2D_PLACEHOLDER.test(d[k])) ?? ""; if (used) parts.push({ section: used, values: { [used]: String(d[used]).replace(C2D_PLACEHOLDER, a1.replace(/\.$/, "")) } }); }
+    const other = fields.find((k) => k !== used && !C2D_PLACEHOLDER.test(d[k]));
+    if (other) parts.push({ section: other, values: { [other]: String(d[other]).replace(/\s+$/, "") + " " + a2 } });
+    return { kind: "draft", reply: "I suggest writing your answers into " + parts.length + " parts.", draft: { parts, note: "Your answers to what was left", assumed: [], confirm: [] }, also: [] };
+  }
+  return null;
+}
 function documentAnswer(system: string, user = ""): unknown {
+  const c2d = c2dAnswer(system, user);
+  if (c2d) return c2d;
   if (system.includes("in a chat beside the document")) return guideAnswer(user);
   // Step 121: the independent reviewer. The answer is built from the packet it was sent: a document that names who approves
   // is ready; otherwise two real findings and one with a made-up quote, which must never reach the screen.

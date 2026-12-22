@@ -80,14 +80,18 @@ export const withTypes = (system: string, two: boolean) => (two ? system + "\n" 
 
 const ANSWER = (type: DocType) => `Answer with one JSON object: {"document": ${SHAPES[type]}, "suggested_type": null or {"type": "policy|workflow|sop|playbook", "reason": "one sentence"}, "questions": ["up to 4 short questions that would fill what is still missing"], "notices": ["what you removed or changed and why"]}`;
 
-export function draftSystem(type: DocType, two = false): string {
-  return `You are Dela AI, the document assistant inside Lawfecta, writing one ${TYPE_INFO[type].label} for a law firm: ${TYPE_INFO[type].line}\n${BACK_OFFICE}\n${RULES}${two ? "\n" + TYPES_NOW : ""}\n${two ? ANSWER2(type) : ANSWER(type)}`;
+// "more" (step 142): extra rules for one case, placed after the document rules and before the answer's shape
+export function draftSystem(type: DocType, two = false, more = ""): string {
+  return `You are Dela AI, the document assistant inside Lawfecta, writing one ${TYPE_INFO[type].label} for a law firm: ${TYPE_INFO[type].line}\n${BACK_OFFICE}\n${RULES}${two ? "\n" + TYPES_NOW : ""}${more ? "\n" + more.trim() : ""}\n${two ? ANSWER2(type) : ANSWER(type)}`;
 }
 
 export type FirmFacts = { size: string; practice_areas: string[]; jurisdictions: string; roles: Array<{ name: string; kind: string }>; systems: Record<string, string[]> };
 export type ProcessAnswers = { name: string; trigger: string; done: string; roles: string[]; systems: string[]; timing: string; attorney_steps: string; problems: string; lifecycle: string; kpi?: string };
 
-export function draftPrompt(type: DocType, firm: FirmFacts, a: ProcessAnswers, material: string, toolNotes = ""): string {
+// How much material one draft reads (characters)
+export const DRAFT_MATERIAL_MAX = 20000;
+// fromChat (step 142): the material is a conversation the api read from the chat's own record, with what it settled
+export function draftPrompt(type: DocType, firm: FirmFacts, a: ProcessAnswers, material: string, toolNotes = "", fromChat = false): string {
   const sys = Object.entries(firm.systems).filter(([, v]) => v.length).map(([k, v]) => k.split("_").join(" ") + ": " + v.join(", ")).join("; ");
   const kpi = type === "workflow" && a.kpi && KPI_EXAMPLES[a.kpi] ? "\nStart the KPIs from these examples for this kind of workflow, then tailor them: " + KPI_EXAMPLES[a.kpi].join("; ") + "." : type === "workflow" ? "\nKPI examples by workflow: " + Object.entries(KPI_EXAMPLES).map(([k, v]) => k + ": " + v.join(", ")).join(" | ") : "";
   return `The firm:
@@ -106,7 +110,7 @@ The process (the attorney's answers; empty means skipped):
 - Systems it uses: ${a.systems.join(", ")}
 - Deadline or time target: ${a.timing}
 - Steps the attorney must decide or approve: ${a.attorney_steps}
-- What goes wrong today: ${a.problems}${kpi}${material ? "\n\nMaterial the attorney uploaded (already checked for client data and passwords; rewrite it to the standard):\n" + material.slice(0, 20000) : ""}${toolNotes ? "\n\n" + toolNotes : ""}`;
+- What goes wrong today: ${a.problems}${kpi}${material ? (fromChat ? "\n\nThe attorney described this work to Dela AI in a conversation (already checked for client data and passwords). An empty answer above is not skipped when the conversation covers it. Write the document from it:\n" : "\n\nMaterial the attorney uploaded (already checked for client data and passwords; rewrite it to the standard):\n") + material.slice(0, DRAFT_MATERIAL_MAX) : ""}${toolNotes ? "\n\n" + toolNotes : ""}`;
 }
 
 export const TYPE_CHECK_SYSTEM = `You classify one existing law firm document by the firm's document standard. Step-by-step content with one clear path is an "sop". Content that moves work across several roles and stages is a "workflow". Content that offers options, fallbacks or judgment calls is a "playbook". Rules and boundaries (what must and must not happen) are a "policy".

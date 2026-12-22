@@ -494,6 +494,14 @@ async function approve(ctx, uid, name) {
     await p.waitForTimeout(500);
     ok((await inner(p, "#aw-msg")).startsWith("Lawfecta has not received the approval yet.") && await dela(p).locator("#aw[data-step='3']").count() === 1, "\"Check again\" with no approval still says so");
 
+    // Step 143 fix 1: an approval that arrived for the member's other workspace does not finish this workspace's setup
+    const otherSide = await startSignIn("ChatGPT");
+    await sql(`insert into mcp_connections (person_id, side, client_id, client_name) values (${person(APP_ATT)}, 'freelancer', '${otherSide.client}', 'ChatGPT'); select 1`);
+    await dela(p).locator("#aw-check-again").click();
+    await p.waitForTimeout(800);
+    ok((await inner(p, "#aw-msg")).startsWith("Lawfecta has not received the approval yet.") && await dela(p).locator("#aw[data-step='3']").count() === 1, "a connection made in the other workspace is not taken for this workspace's approval");
+    await sql(`update mcp_connections set revoked_at = now() where person_id = ${person(APP_ATT)} and side = 'freelancer'; select 1`);
+
     // Claude's steps
     await dela(p).locator("#aw-prev").click();
     await at(p, "aw", 2);

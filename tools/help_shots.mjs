@@ -70,7 +70,7 @@ export const SHOTS = [
   { id: "set-up-payouts/1", as: FL, tab: "earnings", boxes: ["Set up payouts with Stripe", "Check my payout status"] },
   { id: "run-your-agency/1", as: FL, tab: "agency", boxes: ["Run your own agency"] },
   { id: "get-started-freelancer/1", as: FL2, tab: "start", boxes: ["Tell Dela AI about your work", "Paste my LinkedIn About"] },
-  // Wave 82 (step 143): the wait while Dela AI writes a document. NOT TAKEN YET, so the three lines stay switched off
+  // Wave 92 (step 143): the wait while Dela AI writes a document. NOT TAKEN YET, so the three lines stay switched off
   // and the article has no pictures: each needs a chat whose document is being written at that moment (the switches
   // dela_conversation and gen_progress on, an answer that offers the button, and a slow /documents/draft), which this
   // tool cannot set up with as, tab, click and boxes alone. Give the tool that set-up, switch the lines on, take the

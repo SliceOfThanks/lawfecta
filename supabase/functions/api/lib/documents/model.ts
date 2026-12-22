@@ -116,6 +116,8 @@ export const ATTORNEY_ONLY = "attorney_only";
 // Hard ceilings while reading a body; the settings library.checklist_max_items and library.checklist_item_max_chars are
 // the limits, applied by the self-check (blocking) and on create
 export const CHECKLIST_CEILING = { items: 500, chars: 2000 };
+// Step 142: who a document is written for. "" means nobody said. The independent review reads it (reviewer.ts).
+export const AUDIENCES = ["", "Paralegal", "Legal assistant", "Administrative professional", "Bookkeeper", "Billing specialist", "Intake specialist", "Marketing specialist", "IT specialist", "Operations specialist", "Outside service"] as const;
 export type DocBody = {
   schema: 2; type: DocType; title: string; lifecycle: string; high_risk: boolean; owner_role: string; process_owner_role: string;
   practice_area: string; jurisdiction: string; role_kinds: Record<string, RoleKind>;
@@ -138,6 +140,9 @@ export type DocBody = {
   // writes it; a box that is not in it follows BOX_SHARE_DEFAULT. Absent on every document saved before, and what a
   // freelancer is shown of such a document is what it was before step 134.
   box_share?: Record<string, boolean>;
+  // Step 142: who the document is written for ("" or one of AUDIENCES). Absent on a document nobody set it on; a body
+  // that carries the key keeps it through every save, on every type, and a value that is not on the list reads as "".
+  audience?: string;
 };
 // Step 134 (docs/briefs/step-134-sop-one-document.md): the parts of an SOP that are boxes under "Details", not sections
 // on the page, and whether each is shown to the hired freelancer unless the firm says otherwise. An empty box is
@@ -463,6 +468,7 @@ export function normalizeDoc(raw: unknown): DocBody {
     // Step 134: an SOP holds a chart too (the api keeps one only for a member the new SOP page reaches)
     ...((type === "workflow" || type === "sop") && "swimlane" in b ? { swimlane: normalizeSwimlane(b.swimlane) } : {}),
     ...(type === "sop" && readBoxShare(b.box_share) ? { box_share: readBoxShare(b.box_share)! } : {}),
+    ...("audience" in b ? { audience: typeof b.audience === "string" && (AUDIENCES as readonly string[]).includes(b.audience) ? b.audience : "" } : {}),
   };
 }
 
@@ -1688,6 +1694,8 @@ export function carryPeople(before: DocBody, after: DocBody): DocBody {
   if (after.type === before.type && (after.type === "workflow" || after.type === "sop") && !("swimlane" in after) && "swimlane" in before) after.swimlane = before.swimlane;
   // Fix (AI review 122): nor the firm's "Share with the freelancer" ticks on an SOP
   if (after.type === "sop" && before.type === "sop" && !after.box_share && before.box_share) after.box_share = { ...before.box_share };
+  // Step 142: nor does an AI edit of the whole document take away who it is written for
+  if (!("audience" in after) && before.audience) after.audience = before.audience;
   return after;
 }
 export const triggersText = (b: DocBody) => oldTrigger(b);
