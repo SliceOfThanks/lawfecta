@@ -303,7 +303,10 @@ SITE_BODIES = {"88": {"ask-dela": "fa32f43be0b591d66f765eb320735d39", "become-ma
                       "claim-your-listing": "8cee167589a417bf45073a54663ec188", "contact-details-rule": "8464e24a3911fb1def182ea9061b14df",
                       "dela-helpers-for-freelancers": "7dc32a03a63debbd4cca863265c32a3b", "meetings-and-calls": "2e392600e7c5d4e6e892261ecc46db99",
                       "quick-start-freelancer": "308c62c93acb3b1fc3a3814dc3e3450d", "services-and-prices": "665ec72c5c531519c9e40c6ce2d032d5",
-                      "your-live-profile": "715c012fdd96124ca73f52f0d09016d2"}}
+                      "your-live-profile": "715c012fdd96124ca73f52f0d09016d2"},
+               # Wave 84, read 2026-12-22: the site's "editor-workspace" still holds its text of 2026-12-11, which no
+               # seed names, so every wave since then skipped it without a word and 0722 would have too (step 142)
+               "84": {"editor-workspace": "280aaa5cf71f1b380c146de98ef2fc26"}}
 
 
 def revision(a, earlier=(), site=""):
