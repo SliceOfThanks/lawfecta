@@ -433,6 +433,29 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     await boxes(p);
     ok(new URL(p.url()).searchParams.get("tab") === "aioptions", "and its button opens AI options");
 
+    // ---------- 12b. Outages (AI review 138): the page says what could not be shown, and offers nothing it cannot do ----------
+    // The list of connected apps cannot be read: the other two boxes still work, and box 2 offers no setup
+    const connPath = (u) => new URL(u).pathname.endsWith("/api/connections"), aiPath = (u) => new URL(u).pathname.endsWith("/api/ai");
+    await p.route(connPath, (r) => r.abort());
+    await go(s, "tab=aioptions");
+    await boxes(p);
+    t = await boxText(p, "aio-app");
+    ok(t.includes("Your connected apps could not be shown right now. Reload the page.") && await dela(p).locator("#aio-app .notice.bad").getAttribute("role") === "alert", "connected apps cannot be read: box 2 says so, as an alert");
+    ok(!(await has(p, "#aio-app-connect")) && !(await has(p, "#aio-app-another")) && !(await has(p, "#aio-app-try")) && await dela(p).locator("#aio-app .aio-app-disconnect").count() === 0 && !t.includes("Good for") && !t.includes("Opens soon"), "connected apps cannot be read: box 2 offers no connect button, no facts and no \"Opens soon\"");
+    ok((await has(p, "#aio-status")) && (await has(p, "#aio-key")) && (await boxText(p, "aio-key")).includes("Run Dela AI on your own OpenAI or Claude account"), "connected apps cannot be read: the status box and the own key box are still shown");
+    await p.unroute(connPath);
+    // The AI settings cannot be read: the page keeps its heading and says so, with none of the three boxes
+    await p.route(aiPath, (r) => r.abort());
+    await go(s, "tab=aioptions");
+    await dela(p).locator(".notice.bad[role='alert']").first().waitFor({ timeout: 10000 });
+    t = await text(p);
+    ok(t.includes("AI options") && (await dela(p).locator(".notice.bad[role='alert']").first().innerText()).trim().length > 10 && !(await has(p, "#aio-status")) && !(await has(p, "#aio-app")) && !(await has(p, "#aio-key")), "AI settings cannot be read: the heading and one alert, and none of the three boxes: " + (await dela(p).locator(".notice.bad[role='alert']").first().innerText()));
+    ok((await subTabs(p)).join("|") === "General|Subscription|AI options", "AI settings cannot be read: the three tabs are still there to leave by");
+    await p.unroute(aiPath);
+    await go(s, "tab=aioptions");
+    await boxes(p);
+    ok((await has(p, "#aio-status")) && (await has(p, "#aio-app-connect")), "after the outage, a reload shows the page again");
+
     // ---------- 13. Ask Dela AI with no actions left: "Add my own key" opens the key setup ----------
     await sql(`insert into quota_usage (person_id, side, feature_key, period_start, used) values (${person(ATT)}, 'attorney', 'ai.runs', dela_period_start('month'), ${limit})
       on conflict (person_id, side, feature_key, period_start) do update set used = excluded.used; select 1`);
