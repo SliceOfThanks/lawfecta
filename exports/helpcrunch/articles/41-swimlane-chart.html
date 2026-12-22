@@ -1,0 +1,133 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Draw and change a swimlane chart (HelpCrunch export)</title><style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--muted:#5b6472;--line:#dde1e7;--accent:#2f6fe4;--pink:#a3195b}
+@media (prefers-color-scheme: dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#eef1f5;--muted:#a3abb8;--line:#2c323d;--accent:#7aa7ff;--pink:#f19ab8}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0}
+.fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:15px}
+.fields b{color:var(--muted);font-weight:600}
+.copy{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.copied{color:#1f8a4c;font-weight:600;margin-left:10px}
+.article img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.cat{font-size:22px;margin:28px 0 6px;color:var(--pink)} .sec{font-size:17px;margin:14px 0 4px}
+.tree ol{margin:4px 0 10px 0} .tree li{margin:2px 0}
+.nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
+.pics li{margin:4px 0}
+</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="40-pictures-in-documents.html">Previous</a> &nbsp; <a href="42-export-a-document.html">Next ›</a></span></p><h1>Draw and change a swimlane chart</h1><div class="card"><div class="fields"><b>Category</b><span>Attorney FAQs</span><b>Section</b><span>Dela AI: Library and documents</span><b>Article title</b><span>Draw and change a swimlane chart</span><b>Short description</b><span>On an SOP or a Workflow, Dela AI draws the swimlane chart for you, or you draw it free from your own steps. What each button does and when to use it. The chart saves with the document and shows in its exports.</span><b>For</b><span>Attorneys</span><b>Numbers</b><span>Prices and limits filled in on 2026-11-30. Check them if a price changes.</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
+<p>What each button of the swimlane chart does and when to use it, on an SOP or a Workflow.</p>
+<h2>What it is</h2>
+<p>A swimlane chart is a map of the work. Each lane (a row) is a role, such as "Paralegal". Each column is a stage, or on an SOP a phase of your steps. Each box is a piece of work, in the lane of the role that does it. Arrows show what comes next, a diamond is a decision, and an orange box with ⚖ is where the attorney decides.</p>
+<p>The section "Swimlane chart" is on every SOP, under "Steps", and on every Workflow, under "Start and end points". See <strong>How an SOP page is laid out</strong>.</p>
+<h2>Why you would use it</h2>
+<ul>
+<li>New team members see at a glance whose lane they are in and where the attorney decides.</li>
+<li>Dela AI draws a first chart in under a minute.</li>
+<li>The chart saves with the document and shows in its exports.</li>
+</ul>
+<h2>How to use it</h2>
+<ol>
+<li>In the <strong>Library</strong> (https://www.lawfecta.co/dela?tab=library), open an SOP or a Workflow and scroll to the section "Swimlane chart". If it is folded shut, click <strong>Show</strong> at the right of its heading.</li>
+<li>Draw the chart with "✦ Draw it with Dela AI" or "Use my steps" ("Use my stages" on a Workflow). Then change it with the buttons under them, by dragging, or by chat under the chart.</li>
+<li>Your changes save by themselves. Watch for "All changes saved" at the top of the page.</li>
+</ol>
+<p><img src="../images/swimlane-chart-1.png" data-src="https://ojshgsxgsypbywtqhkch.supabase.co/storage/v1/object/public/dela-code/3222ceb6b256eafdfbe42cdaec0ccbe353730f37/docs/images/help/swimlane-chart/1.png" alt="The buttons above the swimlane chart on an SOP" width="640"><br><em>The buttons above the swimlane chart on an SOP</em></p>
+<p>A grey button is waiting for something:</p>
+<ul>
+<li>"✎ Edit" and "🗑 Delete" wait for a click on a box or an arrow, and "⚖ Attorney decides" for a click on a box.</li>
+<li>"↶ Undo" waits for a change, and "↷ Redo" for an undo.</li>
+<li>"+ Stage" waits for a lane, "+ Box" and "◇ Decision" for a lane and a stage, "→ Connect" for two boxes, and "⤓ Download picture" for a lane.</li>
+<li>While Dela AI works on the chart, every button that changes it is grey.</li>
+</ul>
+<h3>Draw the chart</h3>
+<ul>
+<li><strong>✦ Draw it with Dela AI</strong>: Dela AI reads the document and draws the whole chart. Use it for a first chart or to start over. It uses 2 Dela AI actions (none on your own AI key). Its drawing is marked "AI suggestion": check that the lanes match who really does the work.</li>
+<li><strong>Use my steps</strong>: on an SOP, draws the chart from your steps, free. One box for each step, joined by arrows; one lane for each role; one column for each phase (or for each step, when no phase is named). A step the attorney decides becomes an orange ⚖ diamond, and a step with no role goes in the lane "No role set".</li>
+<li><strong>Update from my steps</strong>: the same button once the chart has boxes. It draws the whole chart again, so changes you made by hand go; it asks first. Use it after you change your steps, or when the line "Your steps changed since this chart was drawn." shows.</li>
+<li><strong>Use my stages</strong>: on a Workflow, draws the chart from your stages, free. One lane for each role and one column for each stage.</li>
+</ul>
+<h3>Add to the chart</h3>
+<ul>
+<li><strong>+ Lane</strong>: adds a row for a role that has no lane yet. Type the name and press Enter.</li>
+<li><strong>+ Stage</strong>: adds a column for a stage the chart does not show. Type the name and press Enter.</li>
+<li><strong>+ Box</strong>: adds a missing step. Click it, then the cell (a lane and a stage) where the step goes, and type its words.</li>
+<li><strong>◇ Decision</strong>: adds a diamond the same way, where the work goes one of two ways.</li>
+<li><strong>→ Connect</strong>: adds an arrow to show what happens next. Click it, then the box the arrow starts from, then the box it goes to.</li>
+</ul>
+<h3>Change what you clicked</h3>
+<ul>
+<li><strong>✎ Edit</strong>: changes the words of the box or arrow, for example "yes" or "no" on a decision's arrow.</li>
+<li><strong>⚖ Attorney decides</strong>: marks the box orange with ⚖, so your team sees where the work waits for the attorney. Click it again to take the mark away.</li>
+<li><strong>🗑 Delete</strong>: removes the box or arrow. To remove a whole lane or stage, click the × beside its name.</li>
+</ul>
+<h3>Undo</h3>
+<ul>
+<li><strong>↶ Undo</strong>: takes back your last change. Use it right after a mistake.</li>
+<li><strong>↷ Redo</strong>: brings back the change you took back.</li>
+</ul>
+<h3>Share or enlarge</h3>
+<ul>
+<li><strong>⤓ Download picture</strong>: saves the chart as a PNG picture, for an email, a slide or a print.</li>
+<li><strong>⛶ Full screen</strong>: opens the chart over the whole window, with every button and the chat. Use it when the chart is wider than the page. Click <strong>Exit full screen</strong> at the top right, or press Escape, to go back.</li>
+</ul>
+<h3>Under the chart</h3>
+<ul>
+<li><strong>Change the chart with Dela AI</strong>: type a change and click <strong>Send</strong>, for example: Move "Run conflict check" to the Intake specialist lane. Best for big changes, such as a new lane with several steps moved into it. Each change uses 1 Dela AI action (none on your own AI key).</li>
+<li><strong>↶ Undo this</strong>: on a line in the chat, puts the chart back as it was before that change. If you changed the chart since, it asks first, because those changes go too.</li>
+<li><strong>Chart as a list</strong>: the chart in words, lane by lane and stage by stage. Use it to check the chart before you approve the document.</li>
+<li><strong>Attached pictures</strong> (on a Workflow only): add your firm's own chart from Visio or Lucidchart, if you have one. Exports show it after the chart.</li>
+</ul>
+<h3>On the section's heading</h3>
+<ul>
+<li><strong>Hide</strong> and <strong>Show</strong>: fold the section shut, and open it again. Beside the heading, a short line says how many lanes and boxes the chart has, or "(not drawn yet)".</li>
+</ul>
+<h3>Without a button</h3>
+<ul>
+<li>Drag a box to another lane or stage. Drag a lane or stage name to put it in another place.</li>
+<li>Double-click a box, a lane or stage name, or an arrow to change its words.</li>
+<li>Click a box, then drag from the blue dot at its right to another box to connect them.</li>
+</ul>
+<h2>The goal</h2>
+<p>Every role that does part of the work has a lane, every box is in the right place, and the attorney's decisions are marked. "Chart as a list" reads like the work you would explain to a new team member.</p>
+<h2>Use it to full capacity</h2>
+<ul>
+<li>Let Dela AI draw first, then drag the few boxes it put in the wrong lane.</li>
+<li>On an SOP, give each step its role, and group steps with "Start a phase here" (under "More actions" on a step). "Use my steps" then draws one column for each phase.</li>
+<li>Keys: click a box and press an arrow key to move it one lane or stage, or Delete to remove it. Ctrl+Z undoes and Ctrl+Y redoes (Cmd on a Mac).</li>
+<li>Exports ("More options", then "Export"): "PDF" gives the chart its own page, turned sideways; "Web page" shows it as a picture; "Word" and "Markdown" show it as a table.</li>
+</ul>
+<h2>Rules and common mistakes</h2>
+<ul>
+<li>Name lanes after roles, never people.</li>
+<li>Never enter sensitive data in the chat or in a box: no Social Security or ITIN numbers, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Before Dela AI draws or changes the chart, it checks your message, the document and the chart, and stops if it sees sensitive data. Nothing is sent. See <strong>What never goes in Dela AI (sensitive data)</strong>.</li>
+<li>The chart and your steps or stages do not change each other. To draw the chart again, click "Update from my steps" on an SOP or "Use my stages" on a Workflow.</li>
+<li>Replacing a chart you have, or removing a lane or stage that has boxes, asks first. You can undo all of them.</li>
+<li>A chart holds at most 12 lanes, 20 stages, 80 boxes and 120 arrows. A box holds at most 120 characters.</li>
+<li>Undo works while the page is open. After a reload, earlier versions are under "More options", "Versions".</li>
+<li>Only an Editor or the Administrator of the Library can change the chart. Others see the section once a chart is drawn: the chart, "Chart as a list", "⤓ Download picture" and "⛶ Full screen".</li>
+</ul>
+<h2>If something goes wrong</h2>
+<ul>
+<li><strong>"✦ Draw it with Dela AI" says there is nothing to draw:</strong> on an SOP, add a step first; a title is not enough. On a Workflow, give it a title or add a stage.</li>
+<li><strong>The chat says there is no chart yet:</strong> draw one first, with "✦ Draw it with Dela AI" or "Use my steps" ("Use my stages" on a Workflow).</li>
+<li><strong>Dela AI could not finish:</strong> try again in a minute. A try that gives no chart uses no Dela AI actions.</li>
+<li><strong>You are out of Dela AI actions:</strong> "Use my steps", "Update from my steps", "Use my stages" and every change by hand still work, and cost nothing.</li>
+<li><strong>It says "Not saved yet":</strong> keep the page open and make your next change. Dela AI tries to save again.</li>
+<li><strong>"⤓ Download picture" says the picture could not be made:</strong> try again, or use "Chart as a list" or an export.</li>
+<li><strong>"Use my steps" says "A chart holds at most ...":</strong> group your steps with "Start a phase here" for fewer columns, or use fewer roles for fewer lanes, then try again.</li>
+<li><strong>"The chart tools could not load":</strong> reload the page.</li>
+<li><strong>There are no buttons to change the chart:</strong> if the document is approved and in use, click "Edit" at the top of the page to start a new draft. Otherwise you can read this document but not edit it, or it is read-only on your plan ("🔒 Upgrade to edit this document").</li>
+</ul>
+<h2>Related</h2>
+<ul>
+<li><strong>The Library and the four document types</strong></li>
+<li><strong>How an SOP page is laid out</strong></li>
+<li><strong>Export a document</strong></li>
+<li><strong>Add pictures to a document safely</strong></li>
+<li><strong>What never goes in Dela AI (sensitive data)</strong></li>
+</ul></div><div class="card"><b>Pictures in this article</b> (upload these in HelpCrunch if a pasted picture does not show)<ul class="pics"><li><a href="../images/swimlane-chart-1.png" download>swimlane-chart-1.png</a> (The buttons above the swimlane chart on an SOP)</li></ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="40-pictures-in-documents.html">Previous</a> &nbsp; <a href="42-export-a-document.html">Next ›</a></span></p></main><script>
+function copyArticle(){var el=document.getElementById('article').cloneNode(true);el.querySelectorAll('img[data-src]').forEach(function(i){i.setAttribute('src',i.getAttribute('data-src'));i.removeAttribute('data-src');});var shown=document.getElementById('article');var done=function(){document.getElementById('copied').textContent='Copied. Paste it into the HelpCrunch article editor.';};
+try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([shown.innerText],{type:'text/plain'})})]).then(done,fallback);return;}}catch(e){}
+fallback();
+function fallback(){var r=document.createRange();r.selectNodeContents(shown);var s=window.getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');done();}catch(e){document.getElementById('copied').textContent='Press Ctrl+C (Cmd+C on a Mac) to copy the selected article.';}}}
+</script></body></html>

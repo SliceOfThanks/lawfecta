@@ -4635,6 +4635,24 @@ const verifyHash = (t: string) => sha256Hex("dela-verify:" + t);
 const linkedinStateHash = (t: string) => sha256Hex("dela-linkedin-state:" + t);
 const linkedinAccountHash = (sub: string) => sha256Hex("dela-linkedin-account:" + sub);
 
+// Step 130f (Stacey 2026-12-21): the freelancer's form has no "LinkedIn profile address" box any more; the address is
+// typed only for the LinkedIn check. So the address given for a check is kept as the profile's LinkedIn address, which
+// is what the required item "LinkedIn profile address" reads. Private as before (step 67): no attorney sees it and it
+// is never sent to the public listing. A freelancer with no saved profile yet gets it at the first save (profileSave).
+const LI_PROFILE_RE = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/in\/[A-Za-z0-9_%-]{3,100}\/?$/i;
+const liSame = (a: unknown, b: unknown) => String(a ?? "").trim().toLowerCase().replace(/\/+$/, "") === String(b ?? "").trim().toLowerCase().replace(/\/+$/, "");
+async function profileLinkedinKeep(ctx: Ctx, person: string, url: string): Promise<void> {
+  try {
+    if (!LI_PROFILE_RE.test(url)) return;
+    const cur = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: person, p_side: "freelancer" });
+    if (!cur?.ok || !cur.exists || liSame(cur.body?.linkedin, url)) return;
+    const body = normalizeProfile({ ...cur.body, linkedin: url });
+    const rd = readiness(body, await requiredFor(ctx, "freelancer"));
+    // The listing is not written for this (as a save made while typing): a freelancer's LinkedIn address never goes there
+    await rpc(ctx, "dela_profile_save", { p_person: person, p: { side: "freelancer", body, missing: rd.missing, score: rd.score, version: cur.version, directory: false } });
+  } catch (e) { console.error("linkedin_keep", String((e as Error)?.message ?? e).slice(0, 120)); }
+}
+
 async function linkedinConnectStart(ctx: Ctx) {
   const s = await memberSide(ctx);
   if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
@@ -4646,6 +4664,7 @@ async function linkedinConnectStart(ctx: Ctx) {
   const redirect = origin + "/dela";
   const state = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_connect_begin", { p_person: s.person_id, p_url: str(ctx.body.url, 300), p_state_hash: await linkedinStateHash(state), p_redirect: redirect });
+  if (r?.ok) await profileLinkedinKeep(ctx, s.person_id, str(ctx.body.url, 300).trim());
   if (!r?.ok || r.duplicate) return json(ctx, r);
   return json(ctx, { ok: true, go: authorizeUrl(clientId, redirect, state) });
 }
@@ -5100,6 +5119,11 @@ async function profileSave(ctx: Ctx) {
   if (richImages(body.summary, body.experience, body.education).length > imgMax) return json(ctx, { ok: false, reason: "too_many_images", max: imgMax });
   const warn = (await sensitive(ctx, s, [body.headline, body.summary, body.experience, ...body.services.map((x) => x.title + " " + x.for_whom)].join("\n"), "public"));
   if (warn) return json(ctx, warn);
+  // Step 130f: the form has no LinkedIn box, so a profile with no address takes the one given for the LinkedIn check
+  if (s.side === "freelancer" && !LI_PROFILE_RE.test(body.linkedin)) {
+    const li0 = (await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: "freelancer" }).catch(() => null))?.linkedin;
+    if (li0 && li0.status !== "withdrawn" && LI_PROFILE_RE.test(String(li0.url ?? ""))) body.linkedin = String(li0.url);
+  }
   const rd = readiness(body, await requiredFor(ctx, s.side));
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: s.side, body, missing: rd.missing, score: rd.score,
     version: int(ctx.body.version) ?? 0, directory: ctx.body.draft !== true && ctx.body.directory !== false && await listingHere(ctx, s.person_id, s.side) } });
@@ -10720,7 +10744,7 @@ async function claimPublicGet(ctx: Ctx) {
   return json(ctx, { ok: true, can_email: await claimCanEmail(ctx, t.email), email_hint: claimHint(t.email),
     trial_words: days > 0 && trialName ? `Claiming is free. You start on the Free plan with a ${days}-day ${trialName} trial.` : "Claiming is free. You start on the Free plan.",
     listing: { kind: t.kind, name: [p.first_name, p.last_name].filter(Boolean).join(" "), company: p.company, city: p.city, state: p.state, category: cat ?? "",
-      description: (p.summary || p.headline).slice(0, 1200), website: p.website },
+      description: (p.summary || p.headline).slice(0, 1200), website: t.kind === "attorney" ? p.website : "" }, // Stacey 2026-12-21: a freelancer's or agency's website is on no public page
     // Freelancers and agencies see their listing as its Talent profile; attorneys never show in Talent
     profile: t.kind === "attorney" ? null : await claimProfile(ctx, t.bd, t.kind, t.member, false) });
 }
@@ -12924,7 +12948,10 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /licenses/email": return await licenseEmail(ctx);
       case "POST /licenses/confirm": { const s = await attorney(ctx); return json(ctx, await rpc(ctx, "dela_license_email_confirm", { p_person: s.person_id, p_token_hash: await verifyHash(str(ctx.body.token, 200)) })); }
       case "POST /licenses/action": { const s = await attorney(ctx); const r = await rpc<Record<string, any>>(ctx, "dela_license_action", { p_person: s.person_id, p_license: uuid(ctx.body.id), p_action: str(ctx.body.action, 20) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
-      case "POST /linkedin/submit": { const s = await memberSide(ctx); if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only"); const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_submit", { p_person: s.person_id, p_url: str(ctx.body.url, 300) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
+      case "POST /linkedin/submit": { const s = await memberSide(ctx); if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only"); const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_submit", { p_person: s.person_id, p_url: str(ctx.body.url, 300) });
+        // Step 130f: the checked address is the profile's LinkedIn address (the form has no box for it)
+        if (r?.ok) { await profileLinkedinKeep(ctx, s.person_id, str(ctx.body.url, 300).trim()); if (r.state) r.state = await rpc<Record<string, any>>(ctx, "dela_profile_refresh", { p_person: s.person_id, p_side: "freelancer" }).catch(() => r.state); }
+        return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
       case "POST /linkedin/connect/start": return await linkedinConnectStart(ctx);
       case "POST /linkedin/connect/finish": return await linkedinConnectFinish(ctx);
       case "POST /worker": return await worker(ctx);

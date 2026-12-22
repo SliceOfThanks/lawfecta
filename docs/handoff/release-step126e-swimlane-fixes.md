@@ -7,7 +7,8 @@ Categories and sections are named exactly as the help articles in this project n
 
 ## 1. What was released
 - Feature: fixes and additions to the section "Swimlane chart" on Workflow documents, from Stacey's third check: "⛶ Full screen", lane names that stay in view while the chart scrolls (and stage names in full screen), scrolling while you drag near the edge, bigger click areas for the "×" marks and the words on arrows, the "Downloaded" message after "⤓ Download picture", no empty lanes in Dela AI's first drawing, the line "Drawn by Dela AI" only on Dela AI's own drawing, the Outline's "Empty" only while there is no chart, clearer waiting lines ("Checking your message..."), "All changes saved" in full screen, and a sideways page of its own for the chart in the PDF.
-- Version: step 126e
+- Version: step 126e (commit 5937555b, release record 46)
+- Released: 2026-12-16 at 16:23 UTC
 - Where: Live (www.lawfecta.co)
 - For: attorneys
 - Switch: swimlane_editor, still on "staff": the Lawfecta Team, and Lawfecta's test accounts since step 126b. Members do not see the chart until Stacey opens the switch.
