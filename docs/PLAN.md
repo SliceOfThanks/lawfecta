@@ -2,7 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-21): step 130g, contact details off front-facing pages and the Profile page for everyone. Built, NOT released (STATUS.md, top)
+## Newest (2026-12-22): step 130g RELEASED to everyone (release record 61, api 262, 0740). STATUS.md, top
+- Done: the three Profile switches are on for everyone, 19 guides revised on the site, the claim page fix is live, change log entry and hand-off document written.
+- Needs work, every chat: the repository is over jsDelivr's 50 MB limit, so an api deploy must import from raw.githubusercontent.com until the repository is smaller (STATUS.md, step 130g).
+- Needs work: tools/helpcrunch_export.py stops on nine guides with no place in SECTIONS (from earlier releases); no HelpCrunch copy can be built until they are placed.
+- Open with Stacey: nothing. Pilot checks 128-5, 130g-1 and 130g-3 wait for real use.
+- The lines below are from before the release.
 - Waiting on the swimlane chat's release (126f), then part 1 (the claim page fix) is released from this chat.
 - Waiting on Stacey: the website connector prompt (docs/handoff/bd-hide-provider-contact-prompt.md) and its report; the main category check on the test freelancer (pilot check 128-5); "above" or "under" for the privacy line in Basics.
 - Then part 2 in one release: help wave 88 (0740), the three switches to Everyone, the change log entry and the hand-off document.
