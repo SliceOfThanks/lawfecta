@@ -394,7 +394,7 @@
   var SVG_NS = "http://www.w3.org/2000/svg"; // rules-ok: the SVG namespace name, not a web address DELA calls
   function icon(name) { return D.icon(name); }
   var ICON_FOR = { home: "home", delegate: "ask", ask: "ask", library: "library", files: "files", projects: "projects", talent: "talent", setup: "check", profile: "profile", work: "work", earnings: "earnings", agency: "agency", members: "agency", community: "inbox", teamwork: "check", ai: "settings", help: "help", subscription: "plan", meetings: "meet", notices: "bell", refer: "earnings" };
-  var PAGE_NAMES = { services: "Services", promotions: "Promotions", notices: "Notifications", files: "Files", teamwork: "Team work", subscription: "Subscription", inbox: "Inbox", meetings: "Meetings", usage: "Usage", connect: "Connect", record: "Record a process", ai: "Settings", help: "Help", profile: "Profile", start: "Get started", refer: "Refer and earn" };
+  var PAGE_NAMES = { services: "Services", promotions: "Promotions", notices: "Notifications", files: "Files", teamwork: "Team work", subscription: "Subscription", aioptions: "AI options", inbox: "Inbox", meetings: "Meetings", usage: "Usage", connect: "Connect", record: "Record a process", ai: "Settings", help: "Help", profile: "Profile", start: "Get started", refer: "Refer and earn" };
   var WORKSPACE = { attorney: "Attorney workspace", freelancer: "Freelancer workspace" };
   // "Get set up" leaves the attorney's menu once it is finished or dismissed (Stacey 2026-11-11); it stays reachable from Help
   var setupDone = null;
@@ -441,11 +441,13 @@
   }
   // Pages that live inside another menu item, and the row of choices shown at the top of both
   var SUBNAV = { talent: [["talent", "Find talent"], ["services", "Services"], ["promotions", "Promotions"]], library: [["library", "Documents"], ["files", "Files"]], projects: [["projects", "Projects"], ["teamwork", "Team work"]], ai: [["ai", "Settings"], ["subscription", "Subscription"]] };
-  var SUBPARENT = { services: "talent", promotions: "talent", files: "library", teamwork: "projects", subscription: "ai" };
+  var SUBPARENT = { services: "talent", promotions: "talent", files: "library", teamwork: "projects", subscription: "ai", aioptions: "ai" };
   function masterOn() { var sw = me.switches || {}; return me.side === "attorney" && !!sw.master_pages && !!sw.talent_search; }
   function subNav() {
     var group = SUBNAV[SUBPARENT[tab] || tab];
     if (!group || !NL()) return null;
+    // Step 143: Settings in three tabs; an open setup on AI options shows without the tab row
+    if (group === SUBNAV.ai && ST()) { if (tab === "aioptions" && aio.open && aioCan(aio.open)) return null; group = AIO_TABS; }
     // Step 109a: the new Library has its own "Playbooks" and "Files" tabs; the Files page (storage and Trash) leads back to them
     if (lib2On() && (tab === "library" || tab === "files")) {
       if (tab === "library") return null;
@@ -453,7 +455,7 @@
         return h("button", { class: "nl-sub-b", type: "button", onclick: function () { lib.ar.tab = g[0]; lib.ar.page = "list"; lib.pb = null; lib.doc = null; lib.dp = null; goTab("library"); window.scrollTo(0, 0); } }, g[1]);
       }).concat(h("button", { class: "nl-sub-b", type: "button", "aria-current": "page" }, "Storage and Trash")));
     }
-    var have = { ai: 1, subscription: 1 };
+    var have = { ai: 1, subscription: 1, aioptions: 1 };
     tabsFor().forEach(function (t) { have[t[0]] = 1; });
     // Step 83: Services and Promotions sit under Talent for attorneys
     if (masterOn()) { have.services = 1; have.promotions = 1; }
@@ -650,7 +652,7 @@
       var wsWant = dwOnAsk() && v2() && dw.page !== "chat" ? dw.page : "", wsKeep = dwOnAsk() && !chat.ws;
       var docWant = wsWant === "opportunities" && dw.pb ? dw.pb : wsWant === "changes" && dw.chg ? dw.chg : "", handWant = wsWant === "handoff" && dw.hand ? dw.hand : "", draftWant = (wsWant === "gig" || wsWant === "preview") && dw.gig ? dw.gig : "";
       if (u.searchParams.get("tab") === tab && (wsKeep || ((u.searchParams.get("ws") || "") === wsWant && (u.searchParams.get("doc") || "") === docWant && (u.searchParams.get("handoff") || "") === handWant && (u.searchParams.get("draft") || "") === draftWant))) return;
-      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article", "write"].forEach(function (k) { u.searchParams.delete(k); });
+      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article", "write", "open"].forEach(function (k) { u.searchParams.delete(k); });
       u.searchParams.set("tab", tab);
       if (!wsKeep) [["ws", wsWant], ["doc", docWant], ["handoff", handWant], ["draft", draftWant]].forEach(function (kv) { if (kv[1]) u.searchParams.set(kv[0], kv[1]); else u.searchParams.delete(kv[0]); });
       history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -2735,7 +2737,7 @@
   // The cost is stated on the button every time (Stacey 2026-12-12). A member on their own AI key uses that key.
   var FIND_ERR = { not_found: "Dela AI could not find a help site for this tool. Paste the link to its help page instead. No Dela AI action was used.",
     no_credits_left: "You have no Dela AI actions left this month, so Dela AI cannot search. You can still paste the link.",
-    own_key_failed: "Your own AI key did not work, so nothing was searched. Check the key on the AI settings page, or paste the link.",
+    get own_key_failed() { return "Your own AI key did not work, so nothing was searched. Check the key " + (ST() ? "in Settings, AI options" : "on the AI settings page") + ", or paste the link."; },
     search_failed: "The search did not finish. No Dela AI action was used. Try again, or paste the link.",
     search_unavailable: "Web search is not available on this AI key or model. Paste the link instead.",
     in_progress: "Dela AI is still searching. Give it a moment.", daily_cap_reached: "Your firm has used today's searches. Paste the link, or try again tomorrow.",
@@ -4980,7 +4982,7 @@
     var ai = chat.ai || {};
     var box = h("div", { class: "problem", role: "alert" });
     function btn(label, fn, cls) { return h("button", { class: (cls || "ghost") + " small", onclick: fn }, label); }
-    var fix = btn("Fix my key", function () { tab = "ai"; draw(); });
+    var fix = btn("Fix my key", function () { if (ST()) aio.open = null; tab = ST() ? "aioptions" : "ai"; draw(); });
     var once = ai.backup_credits !== false ? btn("Use Lawfecta's Dela AI actions this time", function () { send({ lawfecta_once: true, retry: true }); }, "blue") : null;
     if (pr.reason === "sensitive_data") {
       // Sensitive data never goes, so there is no "send anyway" (step 9c)
@@ -5003,7 +5005,7 @@
     } else if (pr.reason === "no_credits_left") {
       if (me.side === "attorney" && !pr.popped) { pr.popped = true; limitPopup("actions"); }
       box.appendChild(h("p", { text: D.errorText(pr.reason) }));
-      box.appendChild(h("div", { class: "row" }, btn("Add my own key", function () { tab = "ai"; draw(); }, "blue")));
+      box.appendChild(h("div", { class: "row" }, btn("Add my own key", function () { if (ST()) { aioGo("key", 1); return; } tab = "ai"; draw(); }, "blue")));
     } else {
       box.appendChild(h("p", { text: D.errorText(pr.reason || "server_error") }));
       box.appendChild(h("div", { class: "row" }, btn("Try again", function () { send({ retry: true }); })));
@@ -5469,8 +5471,11 @@
     D.clear(aiEl);
     aiEl.appendChild(h("h1", { text: NL() ? "Settings" : "AI settings" }));
     aiEl.appendChild(h("p", { class: "muted", text: "These settings are for your " + D.SIDE[me.side] + " workspace only." }));
-    if (NL()) { aiEl.appendChild(settingsTop()); aiEl.appendChild(h("h2", { style: "margin-top:20px", text: "AI and messages" })); }
+    var aioNote = ST() ? aioGeneralNote(ai) : null; // step 143: the AI cards live on the AI options tab; a key that needs attention is said here too
+    if (aioNote) aiEl.appendChild(aioNote);
+    if (NL()) { aiEl.appendChild(settingsTop()); if (!ST()) aiEl.appendChild(h("h2", { style: "margin-top:20px", text: "AI and messages" })); }
     else { aiEl.appendChild(D.accountCard(me)); if (settingsJump === "set-account") settingsJump = null; }
+    if (!ST()) { // step 143: from here to the end of "Talking to the AI", only with settings_tabs off
     var c = ai.credits;
     var radios = h("div", null,
       choice("lawfecta", "Use Lawfecta's AI", c ? (c.unlimited ? "Included with your plan." : "Included with your plan: " + (c.remaining === null ? c.limit : c.remaining) + " of " + c.limit + " Dela AI actions left this month. Dela AI actions reset on the 1st of each month (Pacific time).") : "Included with your plan."),
@@ -5507,6 +5512,7 @@
     aiEl.appendChild(h("div", { class: "card" }, h("h2", { text: "Talking to the AI" }),
       h("p", { text: ai.voice_on ? "Press Talk in any AI chat, say what you need, and press Stop. Your words appear in the box so you can fix them before you press Send. Recordings are turned into text and not kept." : "Talking to the AI opens soon." }),
       ai.voice_on ? h("p", { class: "small muted", text: "Each recording can be up to " + ai.voice_max_seconds + " seconds. Claude keys cannot turn speech into text, so members on a Claude key use Lawfecta's speech to text, which uses included Dela AI actions. OpenAI keys handle it themselves." }) : null));
+    }
     if ((me.switches || {}).profiles) {
       aiEl.appendChild(h("div", { class: "card" }, h("h2", { text: "What Dela AI knows about you" }),
         h("p", { text: "Dela AI reads your own " + D.SIDE[me.side] + " profile (headline, practice areas, where you practice, your tech tools and services) to tailor its answers, for example by naming your own tools in document steps. It never reads other members' profiles." }),
@@ -5515,7 +5521,7 @@
     if ((me.switches || {}).member_insights) aiEl.appendChild(insightsCard());
     if (!NL()) aiEl.appendChild(emailsCard());
     if ((me.switches || {}).gig_chat) aiEl.appendChild(prefsCard());
-    aiEl.appendChild(connectionsCard());
+    if (!ST()) aiEl.appendChild(connectionsCard());
     // Webhooks are for technical setups, so they fold closed under "Advanced" (step 8b Part C, R12)
     if ((me.switches || {}).member_webhooks) {
       var adv = h("details", { id: "ai-advanced", style: "margin:12px 0" }, h("summary", { style: "cursor:pointer;font-weight:700", text: "Advanced: webhooks" }));
@@ -5630,6 +5636,311 @@
       h("label", { text: "Use it for" }), use,
       h("p", { class: "small muted", text: "Dela AI tests the key, then stores it encrypted. It is used only to run your requests, and the Lawfecta Team cannot see it. Only the last 4 characters are shown." }),
       h("div", { class: "row" }, save), msg);
+  }
+
+  // ---------- Step 143: AI options (setup screens) ----------
+  // Two short setups for members who are not technical (docs/briefs/step-143-ai-options.md, mock-up 2): the member's own
+  // API key (aioKeySetup) and the Dela AI MCP connector for ChatGPT or Claude (aioAppSetup). One question per screen,
+  // three screens and a result each. Each one draws inside its own container and never calls the app's draw().
+  // The styles travel with the container (classes "aiow-"), on the app's own color variables so light and dark both read.
+  var AIOW_CSS = ".aiow{max-width:760px;scroll-margin-top:96px}.dela .aiow-back{background:none;border:0;border-radius:6px;color:var(--pink-ink);font-weight:700;padding:6px 0;min-height:44px;margin:0 0 6px}" +
+    ".dela .aiow-step{margin:0;color:var(--pink-ink);font-weight:700;font-size:14px;letter-spacing:.03em;text-transform:uppercase}.dela .aiow h1{margin:4px 0 0}.aiow h1:focus,.aiow h2:focus{outline:none}" +
+    ".aiow-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0 0}" +
+    ".dela .aiow-pick button{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:18px;color:var(--ink);font-weight:400;box-shadow:var(--shadow)}" +
+    ".dela .aiow-pick button:hover,.dela .aiow-pick button:focus-visible{border-color:var(--pink-ink)}.aiow-pick b{display:block;font-size:18px;color:var(--pink-ink)}.aiow-pick span{color:var(--muted);font-size:15px}" +
+    ".aiow-explain{background:var(--soft,#f1f2f6);border-radius:12px;padding:14px 16px;margin:18px 0 0;font-size:15px;line-height:1.55}.aiow-explain b{display:block}" +
+    ".dela .aiow-explain .linkish{background:none;border:0;border-radius:6px;padding:0;min-height:0;color:var(--pink-ink);font-weight:700;text-decoration:underline}" +
+    ".aiow-todo{list-style:none;padding:0;margin:16px 0 0;counter-reset:aiow}.aiow-todo li{counter-increment:aiow;display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line)}" +
+    ".aiow-todo li:before{content:counter(aiow);flex:none;width:30px;height:30px;border-radius:50%;background:var(--pink);color:var(--pink-ink);font-weight:800;display:flex;align-items:center;justify-content:center}" +
+    ".aiow-todo li>div{flex:1;min-width:0;line-height:1.55}.dela .aiow a.aiow-ext{background:transparent;color:var(--pink-ink);border:1.5px solid var(--pink-ink);margin-top:8px}.dela .aiow a.aiow-link{color:var(--pink-ink);font-weight:700}" +
+    ".aiow-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0 0}.dela .aiow-field{font-size:16px;margin:16px 0 6px}.dela .aiow .aiow-in{width:100%;box-sizing:border-box}" +
+    ".dela .aiow p.aiow-lead{margin:8px 0 10px}.dela .aiow p.aiow-hint{margin:8px 0 0}.aiow details{margin:14px 0 0}.aiow summary{color:var(--pink-ink);font-weight:700}.dela .aiow #kw-msg.small:empty,.dela .aiow #aw-msg:empty{display:none}.dela .aiow #aw-msg{margin:12px 0 0}" +
+    ".dela .aiow-done{background:var(--okbg);border-color:var(--okline)}.dela .aiow-done h2{margin-top:0}@media (max-width:680px){.aiow-pick{grid-template-columns:minmax(0,1fr)}}";
+  // The other companies' own pages. The links are Stacey's (2026-12-21) and are on the pilot checks.
+  var AIOW_KEY = {
+    openai: { co: "OpenAI", makes: "ChatGPT", bill: "https://platform.openai.com/settings/organization/billing/overview", keys: "https://platform.openai.com/api-keys", billName: "Open OpenAI billing", keyName: "Open OpenAI API keys" },
+    anthropic: { co: "Anthropic", makes: "Claude", bill: "https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage", keys: "https://platform.claude.com/keys/api-keys", billName: "Open Claude billing help", keyName: "Open Claude API keys" }
+  };
+  // Menu names are written as ChatGPT and Claude show them (every second piece is bold), so they must stay as they are
+  var AIOW_APP = {
+    ChatGPT: { from: "From OpenAI", open: "https://chatgpt.com", help: "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt",
+      menu: ["Open ", "Plugins", " and choose ", "Add custom MCP server", ". If you do not see it, look for ", "Apps", ", then ", "Create", "."], signin: [" If it asks how to sign in, choose ", "OAuth", "."] },
+    Claude: { from: "From Anthropic", open: "https://claude.ai", help: "https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities",
+      menu: ["Open ", "Customize", ", then ", "Connectors", ". Choose ", "Add", ", then ", "Custom", ", then ", "Web", "."], signin: [] }
+  };
+  function aiowBold(parts) { return parts.map(function (t, i) { return i % 2 ? h("b", { text: t }) : t; }); }
+  function aiowExt(href, text, id, cls) { return h("a", { class: cls || "btn aiow-ext", id: id || null, href: href, target: "_blank", rel: "noopener noreferrer", text: text + " (new tab)" }); }
+  function aiowExplain(title) { var d = h("div", { class: "aiow-explain" }, h("b", { text: title })); for (var i = 1; i < arguments.length; i++) if (arguments[i]) d.appendChild(typeof arguments[i] === "string" ? document.createTextNode(arguments[i]) : arguments[i]); return d; }
+  function aiowHead(pre, n, title, leave) {
+    return [h("button", { class: "aiow-back", type: "button", id: pre + "-back", onclick: leave }, "\u2190 Back to AI options"),
+      h("p", { class: "aiow-step", text: "Step " + n + " of 3" }), h("h1", { tabindex: "-1", text: title })];
+  }
+  // The container of a setup. show() draws one screen, then moves focus to its heading and, after a step change, scrolls to its top
+  function aiowBox(id) {
+    var wrap = h("div", { class: "aiow", id: id }), drawn = false;
+    return { el: wrap, show: function (step, kids) {
+      D.clear(wrap);
+      wrap.setAttribute("data-step", String(step));
+      wrap.appendChild(h("style", { text: AIOW_CSS }));
+      kids.forEach(function (k) { if (k) wrap.appendChild(k); });
+      var moved = drawn, head = wrap.querySelector("h1, h2");
+      drawn = true;
+      setTimeout(function () {
+        if (!wrap.isConnected) return;
+        if (moved && wrap.scrollIntoView) wrap.scrollIntoView({ block: "start" });
+        if (head && head.isConnected) head.focus({ preventScroll: true });
+      }, 0);
+    } };
+  }
+
+  // The member's own API key: which company, get the key, paste it. ai is GET /ai.
+  // opts: step (1, or 3 for "Replace key"), scopeHint ("person" or "org"), done() after the result, leave() for the ways out.
+  function aioKeySetup(ai, opts) {
+    ai = ai || {}; opts = opts || {};
+    var allowed = ["openai", "anthropic"].filter(function (p) { return !Array.isArray(ai.providers) || !ai.providers.length || ai.providers.indexOf(p) >= 0; });
+    if (!allowed.length) allowed = ["openai", "anthropic"];
+    // The firm key is replaced only by someone it belongs to (the server's firm_key.mine); a firm without one yet goes by may_manage_firm_key
+    var forFirm = opts.scopeHint === "org" && !!ai.may_manage_firm_key && (!ai.firm_key || !!ai.firm_key.mine);
+    var old = forFirm ? ai.firm_key : ai.own_key;
+    // "Replace key" keeps what the key being replaced is used for
+    var st = { step: opts.step === 3 ? 3 : 1, prov: old && allowed.indexOf(old.provider) >= 0 ? old.provider : allowed[0],
+      scope: forFirm ? "org" : "person", use: opts.step === 3 && old && old.use_for === "chat" ? "chat" : "all", held: "", note: "", turned: false, hadOwn: false };
+    var box = aiowBox("kw");
+    function leave() { if (opts.leave) opts.leave(); }
+    function go(n) { st.step = n; paint(); }
+    function acts() { return h("div", { class: "aiow-acts" }, Array.prototype.slice.call(arguments)); }
+    function back(n) { return h("button", { class: "ghost", type: "button", id: "kw-prev", onclick: function () { go(n); } }, "Back"); }
+
+    function which() {
+      return aiowHead("kw", 1, "Which company is your API key with?", leave).concat([
+        h("div", { class: "aiow-pick" }, allowed.map(function (k) {
+          return h("button", { type: "button", id: "kw-" + k, onclick: function () { st.prov = k; go(2); } }, h("b", { text: AIOW_KEY[k].co }), h("span", { text: "The company that makes " + AIOW_KEY[k].makes }));
+        })),
+        aiowExplain("What is an API key?", "A long password from OpenAI or Anthropic. It lets Dela AI use your account with them, and they bill you for what you use. It is separate from a ChatGPT or Claude subscription."),
+        aiowExplain("Don't have one and not sure you want one?", "You don't need it. Dela AI already works with your plan. ", h("button", { class: "linkish", type: "button", id: "kw-leave", onclick: leave }, "Go back"))]);
+    }
+    function get(p) {
+      return aiowHead("kw", 2, "Get your key from " + p.co, leave).concat([
+        h("p", { class: "muted aiow-lead", text: "Each button opens " + p.co + " in a new tab. This page stays open." }),
+        h("ol", { class: "aiow-todo" },
+          h("li", null, h("div", null, h("b", { text: "Add a way to pay." }), " " + p.co + " bills you for what you use.", h("br"), aiowExt(p.bill, p.billName, "kw-bill"))),
+          h("li", null, h("div", null, h("b", { text: "Create a key and copy it." }), " " + p.co + " shows the key only once.", h("br"), aiowExt(p.keys, p.keyName, "kw-keys")))),
+        acts(h("button", { class: "blue", type: "button", id: "kw-have", onclick: function () { go(3); } }, "I have my key"), back(1))]);
+    }
+    function paste(p) {
+      var kids = aiowHead("kw", 3, "Paste your " + p.co + " key", leave);
+      if (!ai.byok_on) return kids.concat([h("p", { class: "notice", text: "Adding your own key opens soon." }), acts(back(2))]);
+      if (ai.encryption_ready === false) return kids.concat([h("p", { class: "notice", text: "Adding a key is still being set up. Try again later." }), acts(back(2))]);
+      var id = newId();
+      // The key lives only in this box: never in a link, a message, the console or an attribute
+      var key = h("input", { id: "kw-key", class: "aiow-in", type: "password", autocomplete: "off", spellcheck: "false" });
+      key.value = st.held; st.held = "";
+      key.addEventListener("input", function () { id = newId(); }); // another key is another request
+      var use = h("select", { id: "kw-use" }, h("option", { value: "all", text: "All AI tasks (recommended)" }), h("option", { value: "chat", text: "Chat and documents only" }));
+      use.value = st.use;
+      use.addEventListener("change", function () { st.use = use.value; });
+      var who = ai.may_manage_firm_key ? h("select", { id: "kw-who" }, h("option", { value: "person", text: "Only me" }), h("option", { value: "org", text: "Everyone in my firm" })) : null;
+      if (who) { who.value = st.scope; who.addEventListener("change", function () { st.scope = who.value; }); }
+      var msg = h("div", { id: "kw-msg", role: "status", class: "small" });
+      var test = h("button", { class: "blue", type: "button", id: "kw-test" }, "Test and turn on");
+      function say(bad, lead, rest, extra) {
+        D.clear(msg);
+        msg.setAttribute("role", bad ? "alert" : "status");
+        msg.className = bad ? "notice bad" : "small";
+        if (lead) msg.appendChild(h("b", { text: lead + " " }));
+        if (rest) msg.appendChild(document.createTextNode(rest));
+        if (extra) msg.appendChild(h("div", { class: "aiow-acts" }, extra));
+      }
+      function fail(r) {
+        var other = r.looks_like === "openai" || r.looks_like === "anthropic" ? r.looks_like : "";
+        if (r.reason === "wrong_provider" && other) {
+          var o = AIOW_KEY[other];
+          say(true, "That looks like " + (other === "openai" ? "an OpenAI" : "a Claude") + " key.", "Go back to step 1 and choose " + o.co + ", or paste your " + p.co + " key.",
+            allowed.indexOf(other) >= 0 ? h("button", { class: "ghost small", type: "button", id: "kw-switch", onclick: function () {
+              st.prov = other; st.held = key.value; st.note = "Changed to " + o.co + ". Click \"Test and turn on\"."; go(3);
+            } }, "Switch to " + o.co) : null);
+        } else if (r.reason === "key_test_failed" && r.code === "bad_key") {
+          say(true, p.co + " did not accept this key.", "Check that you copied the whole key and that it is from " + p.co + ", then try again. Nothing was changed.");
+        } else if (r.reason === "key_test_failed" && r.code === "no_credit") {
+          say(true, p.co + " declined the test because of a billing issue.", "Check billing or credit on your " + p.co + " account, then try again. Nothing was changed.", aiowExt(p.bill, p.billName, "kw-bill"));
+        } else if (r.reason === "key_test_failed" && (r.code === "provider_down" || r.code === "rate_limited")) {
+          say(true, "We couldn't test your key right now.", "Try again in a few minutes. Nothing was changed.");
+        } else if (r.reason === "key_test_failed") {
+          say(true, "The key did not work.", aioWhy(r.code, st.prov) + " Nothing was changed.");
+        } else {
+          say(true, "", D.errorText(r.reason) + " Nothing was changed.");
+        }
+      }
+      test.addEventListener("click", function () {
+        if (!key.value.trim()) { say(true, "", "Paste your key first."); key.focus(); return; }
+        var scope = who ? who.value : "person";
+        test.disabled = true;
+        say(false, "", "Testing your key with " + p.co + "...");
+        api.post("/ai/key", { provider: st.prov, key: key.value, scope: scope, use_for: use.value, request_id: id }).then(function (r) {
+          test.disabled = false;
+          if (r.ok) {
+            key.value = ""; keyAsk.guide = null; me.key_ask = false; st.scope = scope;
+            var fin = function () {
+              api.get("/ai").then(function (x) { if (x) chat.ai = x; }).catch(function () { /* the next page load shows it */ });
+              go("done");
+            };
+            // A firm key changes nobody's choice on the server, so it is turned on here for the person who pressed the button.
+            // Someone with a key of their own keeps their choice: that key is used first either way.
+            st.hadOwn = !!ai.own_key; st.turned = scope === "org" && !st.hadOwn && ai.mode === "own_key";
+            if (scope === "org" && !st.hadOwn && !st.turned) {
+              test.disabled = true;
+              api.post("/ai/mode", { mode: "own_key" }).then(function (m) { st.turned = !(m && m.ok === false); }, function () { st.turned = false; }).then(fin);
+              return;
+            }
+            fin();
+            return;
+          }
+          id = newId();
+          fail(r);
+        }).catch(function (e) { test.disabled = false; say(true, "", D.errorText(e.message) + " Please try again."); });
+      });
+      if (st.note) { say(false, "", st.note); st.note = ""; }
+      return kids.concat([
+        h("label", { class: "aiow-field", for: "kw-key", text: "Your API key" }), key,
+        h("p", { class: "small muted aiow-hint", text: "Paste it here only. Never send your key to anyone by email or chat, the Lawfecta Team included." }),
+        msg,
+        h("p", { class: "notice", text: "Dela AI tests the key first. Nothing changes unless the test passes. The key is stored encrypted and only its last 4 characters are ever shown." }),
+        h("details", { id: "kw-more", open: st.use !== "all" || st.scope === "org" }, h("summary", { text: "More options" }),
+          h("label", { class: "aiow-field", for: "kw-use", text: "Use this key for" }), use,
+          h("p", { class: "small muted aiow-hint", text: "With \"Chat and documents only\", other AI tasks use the actions included in your plan." }),
+          who ? h("label", { class: "aiow-field", for: "kw-who", text: "Who can use this key" }) : null, who,
+          who ? h("p", { class: "small muted aiow-hint", text: "With \"Everyone in my firm\", a person's own key is used first." }) : null),
+        acts(test, back(2))]);
+    }
+    function works(p) {
+      return [h("div", { class: "card aiow-done" }, h("h2", { tabindex: "-1", text: "Your key works" }),
+        h("p", { id: "kw-result", text: st.scope !== "org" ? "Dela AI now runs on your " + p.co + " account. Your included Dela AI actions are saved."
+          : st.turned ? "Your firm key works and is saved. Dela AI now runs on it for you. Each person in your firm turns it on for themselves in Settings, AI options. A person's own key is used first."
+          : st.hadOwn ? "Your firm key works and is saved. Each person in your firm turns it on for themselves in Settings, AI options. A person's own key is used first."
+          : "Your firm key works and is saved. Turn it on in Settings, AI options." }),
+        st.scope !== "org" || st.turned ? h("p", { text: "You can turn this off any time in Settings, AI options." }) : null,
+        st.prov === "anthropic" && ai.voice_on ? h("p", { class: "muted", id: "kw-talk", text: "One thing to know: Talk (speaking in place of typing) still uses your included actions with a Claude key." }) : null,
+        acts(h("button", { class: "blue", type: "button", id: "kw-done", onclick: function () { if (opts.done) opts.done(); } }, "Done")))];
+    }
+    function paint() {
+      var p = AIOW_KEY[st.prov] || AIOW_KEY.openai;
+      box.show(st.step, st.step === "done" ? works(p) : st.step === 3 ? paste(p) : st.step === 2 ? get(p) : which());
+    }
+    paint();
+    return box.el;
+  }
+
+  // The Dela AI MCP connector: which app, copy the MCP address, add it in the app and approve. conn is GET /connections.
+  // opts: done() after the result, leave() for the ways out.
+  function aioAppSetup(conn, opts) {
+    conn = conn || {}; opts = opts || {};
+    var known = {};
+    (conn.connections || []).forEach(function (c) { known[c.id] = true; });
+    var st = { step: 1, which: "ChatGPT", asked: false, say: "" };
+    var box = aiowBox("aw"), watching = false;
+    // Coming back to this browser tab on screen 3 checks quietly whether the approval arrived
+    function seen() { if (!box.el.isConnected) { unwatch(); return; } if (document.visibilityState === "visible" && st.step === 3) check().catch(function () { /* the button checks out loud */ }); }
+    function watch() { if (!watching) { document.addEventListener("visibilitychange", seen); watching = true; } }
+    function unwatch() { if (watching) { document.removeEventListener("visibilitychange", seen); watching = false; } }
+    function leave() { unwatch(); if (opts.leave) opts.leave(); }
+    function go(n) { st.step = n; if (n === 3) watch(); else unwatch(); paint(); }
+    function acts() { return h("div", { class: "aiow-acts" }, Array.prototype.slice.call(arguments)); }
+    function back(n) { return h("button", { class: "ghost", type: "button", id: "aw-prev", onclick: function () { go(n); } }, "Back"); }
+    function reads() { return me.side === "attorney" ? "read your Dela AI documents and save drafts for you" : "read your gigs, jobs and messages and save proposal and reply drafts for you"; }
+    // True when Lawfecta now lists an app that was not connected when this setup opened
+    function check() {
+      return api.get("/connections").then(function (r) {
+        var fresh = ((r && r.connections) || []).filter(function (c) { return !known[c.id]; });
+        if (!fresh.length) return false;
+        if (!box.el.isConnected || st.step !== 3) return true;
+        var n = String(fresh[0].client_name || "").toLowerCase();
+        if (n.indexOf("chatgpt") >= 0 || n.indexOf("openai") >= 0) st.which = "ChatGPT"; else if (n.indexOf("claude") >= 0) st.which = "Claude";
+        go("done");
+        return true;
+      });
+    }
+
+    function which() {
+      return aiowHead("aw", 1, "Which app do you use?", leave).concat([
+        h("div", { class: "aiow-pick" }, ["ChatGPT", "Claude"].map(function (w) {
+          return h("button", { type: "button", id: "aw-" + w.toLowerCase(), onclick: function () { st.which = w; st.asked = false; st.say = ""; go(2); } }, h("b", { text: w }), h("span", { text: AIOW_APP[w].from }));
+        })),
+        aiowExplain("What connecting does", "It lets the app " + reads() + ", when you ask it to. " + CONNECT_CANNOT),
+        aiowExplain("What is MCP?", "MCP is the standard way apps such as ChatGPT and Claude connect to other tools. Dela AI has an MCP connector, and these steps add it to your app."),
+        h("p", { class: "notice", role: "note", text: "Never enter sensitive data in Dela AI, and that includes what you type in ChatGPT or Claude for Dela AI: " + SENSITIVE_KINDS + ". Keep it in your own storage. You are responsible for what you enter." })]);
+    }
+    function copy(w) {
+      var addr = h("input", { id: "aw-addr", class: "aiow-in", type: "text", readonly: true, value: conn.url || "", "aria-label": "Your Dela AI MCP address" });
+      var copied = h("span", { id: "aw-copied", role: "status", class: "small" });
+      return aiowHead("aw", 2, "Copy your Dela AI MCP address", leave).concat([
+        h("p", { class: "aiow-lead", text: "You will paste this into " + w + " in the next step." }), addr,
+        acts(h("button", { class: "blue", type: "button", id: "aw-copy", onclick: function () {
+          addr.select();
+          var done = function () { copied.textContent = "MCP address copied"; };
+          var older = function () { var yes = false; try { yes = document.execCommand("copy"); } catch (e) { yes = false; } if (yes) done(); else copied.textContent = "Select the address and copy it."; };
+          if (navigator.clipboard) navigator.clipboard.writeText(addr.value).then(done, older); else older();
+        } }, "Copy MCP address"), copied),
+        acts(h("button", { class: "ghost", type: "button", id: "aw-next", onclick: function () { go(3); } }, "Next"), back(1))]);
+    }
+    function add(w) {
+      var a = AIOW_APP[w];
+      var msg = h("p", { id: "aw-msg", role: "status", class: "notice", text: st.say });
+      var btn = h("button", { class: "blue", type: "button", id: st.asked ? "aw-check-again" : "aw-approved" }, st.asked ? "Check again" : "I approved it");
+      btn.addEventListener("click", function () {
+        btn.disabled = true;
+        msg.textContent = "Checking with Lawfecta...";
+        check().then(function (yes) {
+          btn.disabled = false;
+          if (yes) return;
+          st.asked = true;
+          st.say = "Lawfecta has not received the approval yet. Finish the steps in " + w + ", click Approve on the Lawfecta page, then check again.";
+          msg.textContent = st.say;
+          btn.id = "aw-check-again";
+          btn.textContent = "Check again";
+        }).catch(function (e) { btn.disabled = false; msg.textContent = D.errorText(e.message) + " Please check again."; });
+      });
+      return aiowHead("aw", 3, "Add the Dela AI MCP connector in " + w, leave).concat([
+        h("ol", { class: "aiow-todo" },
+          h("li", null, h("div", null, h("b", { text: "Open " + w + "." }), h("br"), aiowExt(a.open, "Open " + w, "aw-open"))),
+          h("li", null, h("div", null, aiowBold(a.menu))),
+          h("li", null, h("div", null, "Type the name ", h("b", { text: "Lawfecta Dela AI" }), " and paste your MCP address.", aiowBold(a.signin))),
+          h("li", null, h("div", null, w + " sends you to Lawfecta. Click ", h("b", { text: "Approve" }), ", then come back to this page."))),
+        aiowExplain("Can't find the menu in step 2?", "Your " + w + " plan may not allow custom MCP connectors, or your workspace admin may need to turn it on. ", aiowExt(a.help, "See " + w + "'s own guide", "aw-help", "aiow-link")),
+        msg, acts(btn, back(2))]);
+    }
+    function connected(w) {
+      return [h("div", { class: "card aiow-done" }, h("h2", { tabindex: "-1", text: w + " is connected" }),
+        h("p", { text: "The Dela AI MCP connector is now in your " + w + "." }),
+        h("p", null, h("b", { text: "Try it:" }), " in " + w + ", choose Lawfecta Dela AI and ask: \"What can you see in my Dela AI workspace?\""),
+        h("p", { text: "You can disconnect any time in Settings, AI options." }),
+        acts(h("button", { class: "blue", type: "button", id: "aw-done", onclick: function () { unwatch(); if (opts.done) opts.done(); } }, "Done")))];
+    }
+    function paint() {
+      if (!conn.on) {
+        box.show(st.step, [h("button", { class: "aiow-back", type: "button", id: "aw-back", onclick: leave }, "\u2190 Back to AI options"),
+          h("h1", { tabindex: "-1", text: "Use Dela AI inside ChatGPT or Claude (MCP)" }), h("p", { class: "notice", id: "aw-soon", text: "This opens soon." })]);
+        return;
+      }
+      box.show(st.step, st.step === "done" ? connected(st.which) : st.step === 3 ? add(st.which) : st.step === 2 ? copy(st.which) : which());
+    }
+    paint();
+    return box.el;
+  }
+
+  // For the browser tests only (tests/pw/ai-setup-test.js): the test server's address with aiow_test=1 can open either setup on its own
+  if ((location.hostname === "127.0.0.1" || location.hostname === "localhost") && location.search.indexOf("aiow_test=1") >= 0) {
+    window.__aiowTest = (function () {
+      function mount(make) {
+        var w = app.querySelector(".wrap") || app;
+        var end = function (word) { return function () { D.clear(w); w.appendChild(h("p", { id: "aiow-end", text: "Setup closed: " + word })); }; };
+        D.clear(w);
+        w.appendChild(make({ done: end("done"), leave: end("leave") }));
+      }
+      return {
+        key: function (step, scopeHint) { return api.get("/ai").then(function (ai) { mount(function (o) { o.step = step; o.scopeHint = scopeHint; return aioKeySetup(ai, o); }); }); },
+        app: function () { return api.get("/connections").then(function (c) { mount(function (o) { return aioAppSetup(c, o); }); }); }
+      };
+    })();
   }
 
   // ---------- Step 3: Profile and verification (both sides) ----------
@@ -6897,12 +7208,31 @@
       }).catch(function (e) { fill.disabled = false; err(e); });
     });
     // Step 130c (Stacey's mock-up): with the menu, the button sits at the right of the Basics heading
-    if (pm) {
+    // Step 141 (Stacey 2026-12-21): with linkedin_import on, "Import from LinkedIn" takes this place on both sides and
+    // "Fill from listing" is not shown. The form and the listing stay in step both ways (step 116), so nothing is lost.
+    // AI review 129: the button shows only when this member may import (settings.import.on: not on hold, a profile
+    // they can edit). With the switch on and no permission there is no button at all: the old one is gone for everyone.
+    var impOn = liImportOn(), impMay = liImportMay((r.settings || {}).import);
+    var impBtn = !impMay ? null : pm ? h("button", { class: "ghost small pf-fill-m", id: "pf-import", type: "button", "aria-describedby": "pf-import-note", title: IMP_HINT }, icon("upload"), h("span", { text: "Import from LinkedIn" }))
+      : h("button", { class: "ghost small", id: "pf-import", type: "button" }, "Import from LinkedIn");
+    if (impBtn) impBtn.addEventListener("click", function () {
+      linkedinImport({ opener: impBtn, set: (r.settings || {}).import || {}, body: prof.body, linkedin: prof.body.linkedin, areas: r.practice_areas || [],
+        saveName: function () { return save.textContent; },
+        done: function (n) {
+          prof.dirty = true;
+          drawProfile();
+          var again = app.querySelector("#pf-import"); if (again) again.focus();
+          D.toast(app, "Added " + n + (n === 1 ? " section" : " sections") + " from LinkedIn. Check " + (n === 1 ? "it" : "them") + ", then click \"" + save.textContent + "\".");
+        } });
+    });
+    var topBtn = impOn ? impBtn : fill, topId = impOn ? "pf-import-note" : "pf-fill-note";
+    if (!topBtn) { /* the switch is on and this member may not import: no button and no hint */ }
+    else if (pm) {
       var bHead = secs.basics.querySelector(".pf-sec-h");
-      bHead.appendChild(h("span", { class: "grow" })); bHead.appendChild(fill);
+      bHead.appendChild(h("span", { class: "grow" })); bHead.appendChild(topBtn);
       // Step 130e: the hint is the button's description (read by screen readers, shown on hover), not a line of its own
-      card.appendChild(h("p", { class: "sr", id: "pf-fill-note", text: "Fills only empty boxes from your Lawfecta listing. Nothing is saved until you save." }));
-    } else card.appendChild(h("div", { class: "row" }, fill, h("span", { class: "small muted", text: "Fills only empty boxes. Nothing is saved until you save." })));
+      card.appendChild(h("p", { class: "sr", id: topId, text: impOn ? IMP_HINT : "Fills only empty boxes from your Lawfecta listing. Nothing is saved until you save." }));
+    } else card.appendChild(h("div", { class: "row" }, topBtn, h("span", { class: "small muted", text: impOn ? IMP_HINT : "Fills only empty boxes. Nothing is saved until you save." })));
     // Step 116: boxes that were changed on the public page since the form was last open
     if (r.two_way && (r.listing_pulled || []).length) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-pulled", text: "Updated from your public page: " + r.listing_pulled.join(", ") + ". These boxes were changed on your public page, so the form now shows the same. Never put ID numbers, account numbers, health details or passwords in your profile." }));
     if (r.two_way && r.listing_held) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-held", text: "A change on your public page was not copied into this form, because it looks like it holds sensitive or client information. Open your public page and take it out." }));
@@ -7226,6 +7556,337 @@
     box.appendChild(listEl);
     box.appendChild(h("button", { class: "ghost small", onclick: function () { if (prof.body.services.length >= lim("services_max")) return; prof.body.services.push({ title: "", for_whom: "", price_from_cents: null, price_to_cents: null, unit: "fixed" }); prof.dirty = true; drawList(); } }, "Add a service"));
     return box;
+  }
+
+  // ---------- Step 141: Import from LinkedIn (docs/briefs/step-141-import-from-linkedin.md) ----------
+  // The member hands over the PDF LinkedIn makes of their own profile (or pastes its text) and DELA sorts it into the
+  // profile sections. The panel writes nothing by itself: the Profile page shows a review and fills only what is
+  // ticked, "Get started" drafts its next screens. Stacey 2026-12-21: with the switch on the button takes the place of
+  // "Fill from listing" on both sides ("we are moving away from this", "Remove it for attorneys too").
+  function liImportOn() { return !!(me && (me.switches || {}).linkedin_import); }
+  // set is settings.import from GET /profile: its "on" says whether this member may import (the switch, not on hold,
+  // a profile they can edit). The button is shown only then (AI review 129).
+  function liImportMay(set) { return liImportOn() && !!set && set.on === true; }
+  var IMP_HINT = "Dela AI fills your profile from the PDF LinkedIn makes of your profile. You review everything first. Nothing is saved until you save.";
+  function impActions(n) { return n + (n === 1 ? " Dela AI action" : " Dela AI actions"); }
+  // A service from the file never has a price: the member adds it
+  function impService(sv) { return { title: String(sv.title || "").trim(), for_whom: String(sv.for_whom || "").trim(), price_from_cents: null, price_to_cents: null, unit: "fixed" }; }
+  // The words for each refusal. The limits come from the profile's settings, never from here.
+  function impWords(r, set, text) {
+    var k = r && r.reason, mb = Number(set.max_mb), pages = Number(set.max_pages), day = Number(set.per_day);
+    if (k === "import_off") return "Import from LinkedIn is not open for your account right now.";
+    if (k === "not_pdf") return "That file is not a PDF. On LinkedIn, click \"More\", then \"Save to PDF\", and choose that file.";
+    if (k === "file_too_big") return "That file is too big." + (mb > 0 ? " Choose a PDF up to " + mb + " MB." : "");
+    if (k === "too_many_pages") return "That PDF has too many pages." + (pages > 0 ? " The most is " + pages + " pages." : "");
+    if (k === "pdf_protected") return "That PDF is locked with a password. Save it again without a password, then choose it.";
+    if (k === "no_text") return "Dela AI found no words in that PDF. It may be a scan or a picture. Use the PDF LinkedIn makes, or paste the text instead.";
+    if (k === "tell_us_more") return "That is too short to write a profile from. Paste more of your LinkedIn profile: your About, experience, education and skills.";
+    if (k === "not_linkedin") return "This does not look like LinkedIn's PDF.";
+    if (k === "name_differs") return "The name in this " + (text ? "text" : "file") + " is \"" + String(r.file_person || "") + "\". The name on your profile is \"" + String(r.profile_person || "") + "\".";
+    // The limit counts the last 24 hours, not the calendar day (AI review 129), so the words never say "tomorrow"
+    if (k === "import_daily_limit") return "You have reached the limit of " + (day > 0 ? day + (day === 1 ? " import" : " imports") : "imports") + " in 24 hours. Try again later.";
+    // The button is hidden for these members; this is for a hold that starts while the panel is open
+    if (k === "on_hold" || k === "profiles_off" || k === "no_side") return D.errorText(k);
+    if (k === "looks_like_client_info") return ciNote(r, "This may include client information.");
+    // A member's own AI key that failed keeps its own words (which key, and that nothing ran on Lawfecta's AI)
+    if (k === "ai_failed" && r.source && r.source !== "lawfecta") return failText(r);
+    if (k === "ai_failed" || k === "ai_unclear" || k === "ai_busy" || k === "import_failed" || !k) return "Dela AI could not read it this time. Nothing was changed. Try again.";
+    return failText(r);
+  }
+  // o: opener (the button), set (settings.import), body (the profile as it stands), linkedin (the saved address),
+  //    areas (Lawfecta's practice areas), saveName() (this page's save button), done(n) after "Add to my profile";
+  //    or draft(d, questions) on "Get started", where the next screens are the review
+  function linkedinImport(o) {
+    var set = o.set || {}, att = me.side === "attorney", inStart = !!o.draft;
+    var st = { step: 1, mode: "pdf", file: null, text: "", busy: false, flags: {}, ask: null, res: null, secs: [], closed: false, say: "" };
+    var opener = o.opener || dwRoot().activeElement;
+    var back = h("div", { class: "dw-modal-back", id: "imp-back" });
+    var title = h("h2", { class: "grow", id: "imp-h", style: "margin:0", tabindex: "-1" });
+    var steps = h("ol", { class: "imp-steps", "aria-label": "Steps" });
+    var body = h("div", { class: "imp-body" });
+    var dlg = h("div", { class: "dw-modal imp-modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "imp-h", id: "imp" },
+      h("div", { class: "row", style: "align-items:flex-start;gap:12px" }, title,
+        h("button", { class: "ghost small", type: "button", id: "imp-x", "aria-label": "Close", onclick: function () { close(); } }, "Close ", icon("close"))), steps, body);
+    back.appendChild(dlg);
+    // quiet: the page behind was drawn again, so its own code puts the keyboard where it belongs
+    function close(quiet) {
+      st.closed = true;
+      if (back.parentNode) back.parentNode.removeChild(back);
+      document.removeEventListener("keydown", esc, true);
+      if (quiet) return;
+      var to = opener && opener.isConnected ? opener : opener && opener.id ? app.querySelector("#" + opener.id) : null;
+      if (to && to.focus) to.focus();
+    }
+    function esc(e) { if (e.key === "Escape" && !st.closed) { e.preventDefault(); e.stopPropagation(); close(); } }
+    document.addEventListener("keydown", esc, true);
+    dlg.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") return;
+      var fs = [].slice.call(dlg.querySelectorAll("a[href],button:not([disabled]),input:not([type=file]),select,textarea")).filter(function (n) { return n.offsetParent !== null; });
+      var first = fs[0], lastEl = fs[fs.length - 1], act = dwRoot().activeElement;
+      if (!first) { e.preventDefault(); return; }
+      if (e.shiftKey && (act === first || act === title)) { e.preventDefault(); lastEl.focus(); } else if (!e.shiftKey && act === lastEl) { e.preventDefault(); first.focus(); }
+    });
+    var names = function () { var a = ["Get your LinkedIn PDF", st.mode === "text" ? "Paste it" : "Upload it"]; return inStart ? a : a.concat(["Review"]); };
+    function foot() { var f = h("div", { class: "imp-foot" }); [].slice.call(arguments).forEach(function (n) { if (n) f.appendChild(n); }); return f; }
+    function note(text, id) { return h("p", { class: "dw-note imp-note", role: "note", id: id || null }, h("span", { class: "dw-i", "aria-hidden": "true", text: "i" }), h("span", { text: text })); }
+    function paint(focus) {
+      D.clear(steps); D.clear(body);
+      var at = st.busy ? 3 : st.step;
+      title.textContent = at === 3 && !st.busy ? "Review what Dela AI wrote" : "Import from LinkedIn";
+      names().forEach(function (n, i) {
+        var done = i + 1 < at, on = i + 1 === at;
+        steps.appendChild(h("li", { class: done ? "done" : on ? "on" : "", "aria-current": on ? "step" : null }, done ? h("span", { "aria-hidden": "true", text: "✓ " }) : (i + 1) + ". ", n, done ? h("span", { class: "sr", text: " (done)" }) : null));
+      });
+      if (st.busy) waiting(); else if (st.step === 1) getIt(); else if (st.step === 2) upload(); else review();
+      var to = focus === "msg" ? body.querySelector("#imp-msg") : focus ? body.querySelector(focus) : null;
+      (to || title).focus();
+    }
+
+    // 1. Where the PDF comes from. DELA never visits LinkedIn: the member opens their own profile there.
+    function getIt() {
+      var url = "https://www.linkedin.com/in/";
+      try { var u = new URL(String(o.linkedin || "").trim()); if (u.protocol === "https:" && (u.hostname === "linkedin.com" || u.hostname.slice(-13) === ".linkedin.com")) url = u.href; } catch (e) { /* no saved address: LinkedIn's own profile page */ }
+      body.appendChild(h("p", { text: "LinkedIn makes a PDF of your own profile. It takes three clicks." }));
+      body.appendChild(h("ol", { class: "imp-how" },
+        h("li", null, "Click ", h("a", { class: "imp-open", id: "imp-open", href: url, target: "_blank", rel: "noopener noreferrer" }, "Open my LinkedIn profile", h("span", { "aria-hidden": "true", text: " ↗" })), " ", h("span", { class: "small muted", text: "(opens in a new tab)" })),
+        h("li", null, "On LinkedIn, under your name, click ", h("b", { text: "\"More\"" }), "."),
+        h("li", null, "Click ", h("b", { text: "\"Save to PDF\"" }), ". The file goes to your Downloads folder.")));
+      body.appendChild(h("div", { class: "imp-li", role: "img", "aria-label": "What you will see on LinkedIn: the \"More\" button under your name, and \"Save to PDF\" in its menu" },
+        h("div", { class: "small muted", style: "margin-bottom:6px", text: "What you will see on LinkedIn" }),
+        h("div", { class: "imp-li-bar" }, h("span", { class: "f", text: "Open to" }), h("span", { text: "Add profile section" }), h("span", { class: "hit", text: "More" })),
+        h("div", { class: "imp-li-menu" }, h("div", { text: "Send profile in a message" }), h("div", { class: "hit", text: "Save to PDF" }), h("div", { text: "Build a resume" }), h("div", { text: "About this profile" }))));
+      body.appendChild(foot(
+        h("button", { class: "blue", type: "button", id: "imp-have", onclick: function () { st.mode = "pdf"; st.step = 2; paint(); } }, "I have the PDF"),
+        h("button", { class: "linkish", type: "button", id: "imp-paste", onclick: function () { st.mode = "text"; st.step = 2; st.ask = null; paint("#imp-text"); } }, "On a phone? Paste the text instead")));
+    }
+
+    // 2. The file or the pasted text, with every refusal in plain words
+    function costLine() {
+      var free = Number(set.free_left), cost = Number(set.cost), day = Number(set.per_day), t = "";
+      if (free > 0) t = "This import is free." + (cost > 0 ? " After that each import uses " + impActions(cost) + "." : "");
+      else if (cost > 0) t = "This import uses " + impActions(cost) + ".";
+      if (day > 0) t += (t ? " " : "") + "You can import up to " + day + (day === 1 ? " time" : " times") + " in 24 hours.";
+      return t;
+    }
+    function pick(f) {
+      if (!f || st.busy) return;
+      var pdf = f.type === "application/pdf" || String(f.name || "").toLowerCase().slice(-4) === ".pdf";
+      var mb = Number(set.max_mb);
+      st.flags = {}; st.say = "";
+      // The server checks again; these two are caught here so a wrong file is not sent at all
+      if (!pdf) { st.file = null; st.ask = { reason: "not_pdf" }; }
+      else if (mb > 0 && f.size > mb * 1024 * 1024) { st.file = null; st.ask = { reason: "file_too_big" }; }
+      else { st.file = f; st.ask = null; }
+      paint(st.ask ? "msg" : "#imp-read");
+    }
+    function why() {
+      var r = st.ask, k = r.reason, box = h("div", { class: "notice imp-msg", id: "imp-msg", role: "alert", tabindex: "-1" });
+      if (k === "no_credits_left") {
+        // The same words as everywhere, with "AI settings" and "upgrade your plan" as links (as ewCreditsNote does)
+        var words = D.errorText("no_credits_left"), a = "AI settings", b = "upgrade your plan", ia = words.indexOf(a), ib = words.indexOf(b);
+        var link = function (id, key, text) { return h("a", { id: id, href: location.pathname + "?tab=" + key, onclick: function (ev) { ev.preventDefault(); close(true); if (key === "subscription") subTab = "plan"; goTab(key); } }, text); };
+        var p = h("p", { style: "margin:0" });
+        if (ia < 0 || ib < ia) p.appendChild(h("span", { text: words }));
+        else {
+          p.appendChild(h("span", { text: words.slice(0, ia) })); p.appendChild(link("imp-link-ai", "ai", a));
+          p.appendChild(h("span", { text: words.slice(ia + a.length, ib) })); p.appendChild(link("imp-link-plan", att && !NL() ? "usage" : "subscription", b));
+          p.appendChild(h("span", { text: words.slice(ib + b.length) }));
+        }
+        p.appendChild(h("span", { text: " Nothing was changed." }));
+        box.appendChild(p);
+        return box;
+      }
+      box.appendChild(h("p", { style: "margin:0", text: impWords(r, set, st.mode === "text") }));
+      if (k === "not_linkedin" && r.can_use_anyway !== false && st.file) {
+        box.appendChild(h("p", { style: "margin:8px 0", text: "If it is your resume or another file about your own work, Dela AI can still write your profile from it." }));
+        box.appendChild(h("button", { class: "ghost small", type: "button", id: "imp-anyway", onclick: function () { st.flags.anyway = true; send(); } }, "Use this file anyway"));
+      }
+      if (k === "name_differs") {
+        var mine = h("input", { type: "checkbox", id: "imp-mine" });
+        mine.checked = !!st.flags.mine;
+        mine.addEventListener("change", function () { st.flags.mine = mine.checked; var s = body.querySelector("#imp-say"); if (s) s.textContent = ""; });
+        box.appendChild(h("label", { class: "imp-tick", for: "imp-mine" }, mine, h("span", { text: "This is my own LinkedIn profile" })));
+        box.appendChild(h("p", { class: "small", style: "margin:6px 0 0", text: "Tick the box and click \"Read my profile\" to go on. This does not change your LinkedIn check." }));
+      }
+      if (k === "looks_like_client_info") {
+        box.appendChild(h("p", { style: "margin:8px 0", text: "Other members and website visitors read your profile. Take the client information out, or confirm there is none." }));
+        box.appendChild(h("button", { class: "ghost small", type: "button", id: "imp-ci", onclick: function () { st.flags.ci = true; send(); } }, "It has no client information"));
+      }
+      return box;
+    }
+    function upload() {
+      var text = st.mode === "text";
+      var say = h("p", { class: "small", id: "imp-say", role: "status", text: st.say });
+      if (text) {
+        var ta = h("textarea", { id: "imp-text", rows: "9", style: "width:100%", "aria-describedby": "imp-text-hint" });
+        ta.value = st.text;
+        ta.addEventListener("input", function () { st.text = ta.value; st.flags = {}; say.textContent = ""; });
+        body.appendChild(h("label", { for: "imp-text", class: "imp-lab", text: "The text of your LinkedIn profile" }));
+        body.appendChild(ta);
+        body.appendChild(h("p", { class: "small muted", id: "imp-text-hint", text: "On LinkedIn, open your own profile. Copy your About, experience, education and skills, and paste them here. Leave out your email and phone." }));
+      } else {
+        var input = h("input", { type: "file", accept: "application/pdf,.pdf", style: "display:none", id: "imp-file", "aria-label": "Choose your LinkedIn PDF" });
+        input.addEventListener("change", function () { if (input.files.length) pick(input.files[0]); });
+        var mb = Number(set.max_mb);
+        var drop = h("div", { class: "imp-drop", id: "imp-drop" }, h("div", { style: "font-weight:700", text: st.file ? "Drop another PDF here" : "Drop the PDF here" }), h("div", { class: "small muted", style: "margin:4px 0 10px", text: "or" }),
+          h("button", { class: "ghost", type: "button", id: "imp-choose", onclick: function () { input.click(); } }, st.file ? "Choose another PDF" : "Choose the PDF"),
+          h("div", { class: "small muted", style: "margin-top:10px", text: mb > 0 ? "A PDF up to " + mb + " MB." : "A PDF." }), input);
+        drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
+        drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
+        drop.addEventListener("drop", function (e) { e.preventDefault(); drop.classList.remove("over"); var fs = e.dataTransfer && e.dataTransfer.files; if (fs && fs.length) pick(fs[0]); });
+        body.appendChild(drop);
+        if (st.file) {
+          var kb = Math.max(1, Math.round(st.file.size / 1024));
+          body.appendChild(h("div", { class: "imp-file", id: "imp-chosen" }, h("span", { class: "imp-pdf", "aria-hidden": "true", text: "PDF" }), h("div", null, h("b", { text: st.file.name }), h("div", { class: "small muted", text: kb >= 1024 ? (Math.round(kb / 102.4) / 10) + " MB" : kb + " KB" }))));
+        }
+      }
+      if (st.ask) body.appendChild(why());
+      body.appendChild(note(text ? "Dela AI reads the text and does not keep it. Your email, phone and links are left out. Do not paste text with client names or case details."
+        : "Dela AI reads the file and does not keep it. Your email, phone and links are left out. Do not upload a file with client names or case details.", "imp-keep"));
+      // The sensitive data notice, shown where people upload or type
+      body.appendChild(h("p", { class: "small muted", role: "note", id: "imp-sensitive", text: me.notice ? String(me.notice) : "Never put sensitive data in Dela AI: " + SENSITIVE_KINDS + "." }));
+      if (inStart && (String(o.body.headline || "").trim() || String(o.body.summary || "").trim() || String(o.body.experience || "").trim() || (o.body.software || []).length || (o.body.services || []).some(function (sv) { return String((sv || {}).title || "").trim(); }))) body.appendChild(h("p", { class: "small", id: "imp-replaces", text: "Your profile already has text. Importing replaces the headline, summary, experience, tools and services on the next screens." }));
+      var read = h("button", { class: "blue", type: "button", id: "imp-read" }, "Read my profile");
+      read.addEventListener("click", function () {
+        if (st.busy) return;
+        var stop = "";
+        if (text && !st.text.trim()) stop = "Paste the text of your LinkedIn profile first.";
+        else if (!text && !st.file) stop = "Choose the PDF first.";
+        else if (st.ask && st.ask.reason === "name_differs" && !st.flags.mine) stop = "Tick \"This is my own LinkedIn profile\" to go on, or " + (text ? "paste your own profile." : "choose another file.");
+        if (stop) { st.say = stop; say.textContent = stop; var bad = body.querySelector(text && !st.text.trim() ? "#imp-text" : !text && !st.file ? "#imp-choose" : "#imp-mine"); if (bad) bad.focus(); return; }
+        send();
+      });
+      var cost = costLine();
+      body.appendChild(foot(read, cost ? h("span", { class: "small muted", id: "imp-cost", text: cost }) : null));
+      body.appendChild(say);
+      body.appendChild(h("div", { class: "imp-more" }, h("button", { class: "linkish", type: "button", id: "imp-swap", onclick: function () { st.mode = text ? "pdf" : "text"; st.ask = null; st.say = ""; st.flags = {}; paint(text ? "#imp-choose" : "#imp-text"); } }, text ? "Have the PDF? Upload it instead" : "On a phone? Paste the text instead"),
+        h("button", { class: "linkish", type: "button", id: "imp-back-1", onclick: function () { st.step = 1; paint(); } }, "Back to step 1")));
+    }
+    function waiting() {
+      body.appendChild(h("p", { style: "font-weight:700", id: "imp-wait", role: "status", text: "Dela AI is reading your profile. About 20 seconds." }));
+      body.appendChild(h("ul", { class: "imp-prog" }, ["Checking the file", "Leaving out contact details", "Sorting it into your profile sections", att ? "Rewriting for freelancers who may work with your firm" : "Rewriting for attorneys who are hiring"].map(function (t) { return h("li", { text: t }); })));
+      body.appendChild(note(inStart ? "Nothing is on your profile yet. You check everything on the next screens." : "Nothing is on your profile yet. You review everything on the next screen."));
+    }
+    // One request at a time: a second click while it runs does nothing
+    function send() {
+      if (st.busy) return;
+      st.busy = true; st.say = "";
+      paint();
+      var f = st.flags, q = ["mine", "anyway", "ci"].filter(function (k) { return f[k]; }).map(function (k) { return k + "=1"; });
+      var p = st.mode === "text" ? api.post("/profile/import-text", { text: st.text, mine: !!f.mine, ci: !!f.ci })
+        : api.raw("/profile/import" + (q.length ? "?" + q.join("&") : ""), st.file, "application/pdf");
+      p.then(function (r) {
+        if (st.closed) return;
+        if (!r || r.ok !== true) { st.busy = false; st.step = 2; st.ask = r && r.reason ? r : { reason: "import_failed" }; paint("msg"); return; }
+        if (typeof r.free_left === "number") set.free_left = r.free_left;
+        if (typeof r.cost === "number") set.cost = r.cost;
+        var d = r.draft || {};
+        if (Array.isArray(d.services)) d.services = d.services.map(impService).filter(function (sv) { return sv.title; });
+        if (inStart) { close(true); o.draft(d, r.questions || []); return; }
+        st.res = r;
+        // The category names come from the website's list the Profile page already reads
+        return (att ? Promise.resolve(null) : loadCats().catch(function () { return null; })).then(function (idx) {
+          if (st.closed) return;
+          sections(d, idx && idx.ok ? idx : null);
+          st.busy = false; st.step = 3; st.ask = null;
+          paint();
+        });
+      }).catch(function () { if (st.closed) return; st.busy = false; st.step = 2; st.ask = { reason: "import_failed" }; paint("msg"); });
+    }
+
+    // 3. Review. A box that is empty on the profile starts ticked; one that has text or items shows "Now" beside what
+    // came from the file and starts unticked, so nothing the member wrote is replaced without their tick.
+    function chips(list) { return h("div", null, list.map(function (t) { return h("span", { class: "imp-chip", text: t }); })); }
+    function words(list) { var out = [], seen = {}; (Array.isArray(list) ? list : []).forEach(function (t) { t = String(t || "").trim(); var k = t.toLowerCase(); if (t && !seen[k]) { seen[k] = true; out.push(t); } }); return out; }
+    function same(a, b) { return a.length === b.length && a.every(function (t, i) { return t === b[i]; }); }
+    function sections(d, idx) {
+      var b = o.body, secs = [];
+      var add = function (s) { s.tick = !s.filled; secs.push(s); };
+      var cap = function (list, key) { var n = lim(key); return n === Infinity ? list : list.slice(0, n); };
+      var textSec = function (key, name) {
+        var v = String(d[key] || "").trim(), cur = String(b[key] === null || b[key] === undefined ? "" : b[key]).trim();
+        if (!v || v === cur) return;
+        add({ key: key, name: name, filled: !!cur, has: "You already wrote one", now: cur ? h("div", { class: "imp-text", text: cur }) : null, from: h("div", { class: "imp-text", text: v }), write: function () { b[key] = v; } });
+      };
+      var listSec = function (key, name, vals, tag) {
+        var cur = words(b[key]);
+        if (!vals.length || same(vals, cur)) return;
+        add({ key: key, name: name, tag: tag, filled: !!cur.length, has: "You already have some", now: cur.length ? chips(cur) : null, from: chips(vals), write: function () { b[key] = vals.slice(); if (key === "software") b.software_none = false; } });
+      };
+      var svcLines = function (list) { return h("div", null, list.map(function (sv) { return h("div", null, h("b", { text: sv.title }), sv.for_whom ? h("span", { class: "muted", text: " · " + sv.for_whom }) : null); })); };
+      textSec("headline", "Headline"); textSec("summary", "Summary"); textSec("experience", "Experience"); textSec("education", "Education");
+      if (att) {
+        // Only Lawfecta's own practice areas, whatever the answer holds
+        var known = o.areas || [];
+        listSec("practice_areas", "Practice areas", cap(words(d.practice_areas).filter(function (a) { return known.indexOf(a) >= 0; }), "practice_areas_max"), "From Lawfecta's list");
+        listSec("software", "Tech tools", cap(words(d.software), "software_max"));
+        // The firm's name and the role are offered only for a box that is empty
+        var fn = String(b.firm_name || "").trim() ? "" : String(d.firm_name || "").trim(), fr = String(b.firm_role || "").trim() ? "" : String(d.firm_role || "").trim();
+        if (fn || fr) add({ key: "firm", name: "Firm", filled: false, from: h("div", null, fn ? h("span", null, "Firm name: ", h("b", { text: fn })) : null, fn && fr ? " · " : null, fr ? h("span", null, "Your role at the firm: ", h("b", { text: fr })) : null), write: function () { if (fn) b.firm_name = fn; if (fr) b.firm_role = fr; } });
+      } else {
+        listSec("skills", "Skills", words(d.skills));
+        listSec("software", "Tech tools", cap(words(d.software), "software_max"));
+        var svc = cap(Array.isArray(d.services) ? d.services : [], "services_max"), curSvc = (Array.isArray(b.services) ? b.services : []).filter(function (sv) { return String(sv.title || "").trim(); });
+        if (svc.length) add({ key: "services", name: "Services", tag: "You add the prices", filled: !!curSvc.length, has: "You already have some", now: curSvc.length ? svcLines(curSvc) : null, from: svcLines(svc), write: function () { b.services = svc.map(impService); } });
+        // Categories only from the website's own list: a key the list does not have is dropped, never made
+        if (idx) {
+          var top = idx.byKey[d.category_top] && idx.byKey[d.category_top].level === 1 ? d.category_top : "";
+          var subs = words(d.categories).filter(function (k) { return idx.byKey[k] && idx.byKey[k].level > 1; }).slice(0, idx.max);
+          var curSubs = words(b.categories).filter(function (k) { return idx.byKey[k]; });
+          var curTop = b.category_top && idx.byKey[b.category_top] ? b.category_top : curSubs[0] ? idx.byKey[curSubs[0]].top : "";
+          var showTop = top || (subs[0] ? idx.byKey[subs[0]].top : "");
+          var catLine = function (t, list) { return h("div", null, t ? h("span", null, "Main category: ", h("b", { text: idx.byKey[t].name })) : null, t && list.length ? " · " : null, list.length ? h("span", null, "Specialties: ", list.map(function (k) { return h("span", { class: "imp-chip", text: idx.byKey[k].name }); })) : null); };
+          if ((top || subs.length) && !(same(subs, curSubs) && (!top || top === curTop))) {
+            // The same main category with no specialties yet counts as empty: the tick only adds to it
+            var catFilled = !!curSubs.length || !!(curTop && top && curTop !== top);
+            add({ key: "category", name: "Category", tag: "From Lawfecta's list", filled: catFilled, has: "You already have some", now: catFilled ? catLine(curTop, curSubs) : null, from: catLine(showTop, subs), write: function () { if (top) b.category_top = top; b.categories = subs.slice(); } });
+          }
+        }
+      }
+      st.secs = secs;
+    }
+    function review() {
+      var r = st.res || {}, from = r.linkedin === false ? "From your file" : "From LinkedIn";
+      var msg = h("p", { class: "small", id: "imp-say", role: "status" });
+      if (!st.secs.length) {
+        body.appendChild(h("p", { id: "imp-none", text: "Dela AI found nothing new to add to your profile. Your profile was not changed." }));
+        if (att) body.appendChild(attNote());
+        body.appendChild(foot(h("button", { class: "blue", type: "button", id: "imp-cancel", onclick: function () { close(); } }, "Close")));
+        return;
+      }
+      // The server says whether the file is the one LinkedIn makes, so the mark is shown once it has been read
+      if (r.linkedin === true && st.mode === "pdf" && st.file) body.appendChild(h("div", { class: "imp-file", id: "imp-chosen" }, h("span", { class: "imp-pdf", "aria-hidden": "true", text: "PDF" }), h("b", { class: "grow", text: st.file.name }), h("span", { class: "badge", id: "imp-looks", text: "Looks like LinkedIn's PDF" })));
+      body.appendChild(h("p", { class: "notice imp-warn", role: "note", id: "imp-warn", text: "Check every word. Dela AI used only what is in your " + (r.linkedin === false ? "file" : "LinkedIn profile") + ". Leave out client names and case details. Untick anything you do not want." }));
+      st.secs.forEach(function (s) {
+        var cb = h("input", { type: "checkbox", id: "imp-t-" + s.key });
+        cb.checked = s.tick;
+        cb.addEventListener("change", function () { s.tick = cb.checked; msg.textContent = ""; });
+        body.appendChild(h("div", { class: "imp-sec", "data-sec": s.key },
+          h("label", { class: "imp-sec-t", for: "imp-t-" + s.key }, cb, h("span", { text: s.name }), h("span", { class: "grow" }),
+            s.tag ? h("span", { class: "badge off", text: s.tag }) : null, h("span", { class: s.filled ? "badge off" : "badge", text: s.filled ? s.has : "Empty on your profile" })),
+          s.filled ? h("div", { class: "imp-sec-b imp-two" }, h("div", { class: "imp-now" }, h("b", { text: "Now" }), s.now), h("div", { class: "imp-from" }, h("b", { text: from }), s.from)) : h("div", { class: "imp-sec-b" }, s.from)));
+      });
+      var qs = words(r.questions).slice(0, 4);
+      if (qs.length) body.appendChild(h("p", { class: "dw-note imp-note", role: "note", id: "imp-asks" }, h("span", { class: "dw-i", "aria-hidden": "true", text: "i" }),
+        h("span", null, h("b", { text: "Dela AI asks:" }), " " + qs.join(" "), h("span", { class: "muted", text: att ? " Answering these in your Summary helps freelancers decide to work with you." : " Answering these in your Summary helps attorneys choose you." }))));
+      if (att) body.appendChild(attNote());
+      var addBtn = h("button", { class: "blue", type: "button", id: "imp-add" }, "Add to my profile");
+      addBtn.addEventListener("click", function () {
+        if (st.closed) return;
+        var picks = st.secs.filter(function (s) { return s.tick; });
+        if (!picks.length) { msg.textContent = "Tick at least one section, or click \"Cancel\"."; return; }
+        picks.forEach(function (s) { s.write(); });
+        close(true);
+        o.done(picks.length);
+      });
+      body.appendChild(foot(addBtn, h("button", { class: "ghost", type: "button", id: "imp-cancel", onclick: function () { close(); } }, "Cancel"),
+        h("span", { class: "small muted", id: "imp-unsaved", text: "Nothing is saved until you click \"" + o.saveName() + "\" on your profile." })));
+      body.appendChild(msg);
+    }
+    // The license is never read from a file: the Lawfecta Team verifies it
+    function attNote() { return h("p", { class: "dw-note imp-note", role: "note", id: "imp-not-filled" }, h("span", { class: "dw-i", "aria-hidden": "true", text: "i" }), h("span", null, h("b", { text: "Not filled from LinkedIn:" }), " your license, bar number and the states you are licensed in. The Lawfecta Team verifies those with the state bar.")); }
+    app.appendChild(back);
+    paint();
   }
 
   function draftHelper() {
@@ -7844,7 +8505,7 @@
     box.appendChild(h("h2", { text: "What leaves Dela AI" }));
     box.appendChild(h("p", { text: "What " + who + " reads from Dela AI is processed by " + (who === "ChatGPT" ? "OpenAI" : who === "Claude" ? "Anthropic" : "OpenAI (ChatGPT) or Anthropic (Claude)") + " under your own account with them, and their terms apply to it. Disconnecting stops new reading right away, but it cannot recall what was already read." }));
     box.appendChild(h("h2", { text: "How to disconnect" }));
-    box.appendChild(h("p", { text: "Open " + setName() + ", find the card \"Use Dela AI in ChatGPT and Claude\" and click \"Disconnect\". It stops working right away." }));
+    box.appendChild(h("p", { text: ST() ? "Open Settings, then AI options, and click Disconnect. It stops working right away." : "Open " + setName() + ", find the card \"Use Dela AI in ChatGPT and Claude\" and click \"Disconnect\". It stops working right away." }));
   }
 
   // The page ChatGPT or Claude sends a member to when they connect DELA (/dela?tab=connect&req=...)
@@ -7852,7 +8513,7 @@
     var box = h("div", { class: "card", style: "max-width:620px;margin:0 auto" }, h("p", { class: "muted", text: "Loading..." }));
     var req = "";
     try { req = new URLSearchParams(location.search).get("req") || ""; } catch (e) { req = ""; }
-    if (!req) { D.clear(box); connectExplain(box, me.side, "ChatGPT or Claude"); box.appendChild(h("p", { text: "To connect: open ChatGPT or Claude and add Dela AI there. It brings you back to this page to approve. The steps are in " + setName() + "." })); box.appendChild(h("button", { onclick: function () { tab = "ai"; draw(); } }, "Open " + setName())); return box; }
+    if (!req) { D.clear(box); connectExplain(box, me.side, "ChatGPT or Claude"); box.appendChild(h("p", { text: "To connect: open ChatGPT or Claude and add Dela AI there. It brings you back to this page to approve. The steps are in " + aioPlace() + "." })); box.appendChild(h("button", { onclick: function () { if (ST()) aio.open = null; tab = ST() ? "aioptions" : "ai"; draw(); } }, "Open " + aioPlace())); return box; }
     api.get("/oauth/request?req=" + encodeURIComponent(req)).then(function (r) {
       D.clear(box);
       if (!r.ok) { box.appendChild(h("h1", { text: "Connect Dela AI" })); box.appendChild(h("p", { class: "notice bad", text: CONNECT_ERR[r.reason] || D.errorText(r.reason) })); return; }
@@ -7934,6 +8595,266 @@
           } }, "Disconnect"));
       })));
     }).catch(function () { D.clear(card); });
+    return card;
+  }
+
+  // ---------- Step 143: AI options (page) ----------
+  // docs/briefs/step-143-ai-options.md, switch settings_tabs. Settings has three tabs: General (tab=ai, the page as before
+  // without the AI cards), Subscription, and AI options (tab=aioptions): a status box and two optional extras, the MCP
+  // connector and the member's own API key. The two setups (aioKeySetup, aioAppSetup) are built apart from this page and
+  // open in its place. With the switch off none of this is used. Nothing here moves a member to Lawfecta's key by itself:
+  // only "Use my included actions" and "Turn off" change which AI runs, and only when the member presses them.
+  function ST() { return NL() && !!(me.switches || {}).settings_tabs; }
+  var AIO_TABS = [["ai", "General"], ["subscription", "Subscription"], ["aioptions", "AI options"]];
+  var AIO_BILL = { openai: ["https://platform.openai.com/settings/organization/billing/overview", "Open OpenAI billing"], anthropic: ["https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage", "Open Claude billing help"] };
+  var aio = { open: null, step: 1, scope: undefined };
+  var aioEl = null;
+  function aioCo(p) { return p === "anthropic" ? "Anthropic" : "OpenAI"; }
+  // The setups are their own functions; the page still loads when one is not there
+  function aioCan(which) { return which === "key" ? typeof aioKeySetup === "function" : which === "app" ? typeof aioAppSetup === "function" : false; }
+  // "Check the key in ..." in messages shown elsewhere in the app
+  function aioPlace() { return ST() ? "Settings, AI options" : setName(); }
+  // Opens the AI options tab, with one of the two setups when asked for
+  function aioGo(which, step, scope) {
+    aio.open = which && aioCan(which) ? which : null; aio.step = step === 3 ? 3 : 1; aio.scope = scope; aio.focus = "h1";
+    if (tab === "aioptions") draw(); else goTab("aioptions");
+    window.scrollTo(0, 0);
+  }
+  function aioBack() { aio.open = null; aio.step = 1; aio.scope = undefined; aio.focus = "h1"; draw(); window.scrollTo(0, 0); }
+  // The address carries the open setup (?tab=aioptions&open=key), so a reload stays on it and a closed one stays closed
+  function aioAddress() {
+    try {
+      var u = new URL(location.href);
+      if ((u.searchParams.get("open") || "") === (aio.open || "")) return;
+      if (aio.open) u.searchParams.set("open", aio.open); else u.searchParams.delete("open");
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* the address stays as it was */ }
+  }
+  function aioFocus(el) { if (!el) return; el.setAttribute("tabindex", "-1"); try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+  function aioBtn(id, label, cls, fn) { return h("button", { class: cls, type: "button", id: id, onclick: fn }, label); }
+  function aioFacts(good, need, cost) {
+    return h("ul", { class: "aio-facts" }, [["Good for", good], ["You need", need], ["Cost", cost]].map(function (f) { return h("li", null, h("b", { text: f[0] }), h("span", { text: f[1] })); }));
+  }
+  // Why a key stopped working, in a sentence that names the company and never says "provider"
+  function aioWhy(code, provider) {
+    var co = providerName(provider);
+    if (code === "no_credit") return "Your " + co + " account is out of credit or has no billing set up.";
+    var w = KEY_PROBLEM[code];
+    if (!w) return co + " refused it.";
+    w = w.split("your account with the provider").join("your " + co + " account").split("the provider").join(co);
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }
+  function aioLeft(c) { return (c.remaining === null || c.remaining === undefined ? c.limit : c.remaining) + " of " + c.limit; }
+  // Which key runs the AI now, as the server decides it: with "own key" chosen, the member's own key first, then the firm's
+  function aioState(ai) {
+    var own = ai.own_key || null, firm = ai.firm_key || null, on = !!ai.byok_on && ai.mode === "own_key";
+    var k = on ? (own || firm) : null, byFirm = !!k && !own;
+    return { own: own, firm: firm, on: on, k: k, byFirm: byFirm, bad: on && (!k || k.status === "failed"),
+      name: !on ? "ready" : !k || k.status === "failed" ? "attention" : byFirm && !firm.mine ? "firm" : "own" };
+  }
+  function aiOptionsView() {
+    if (aio.open && !aioCan(aio.open)) aio.open = null;
+    aioAddress();
+    aioEl = h("div", { id: "aio" }, h("p", { class: "muted", role: "status", text: "Loading..." }));
+    loadAio();
+    return aioEl;
+  }
+  function loadAio() {
+    var el = aioEl;
+    Promise.all([api.get("/ai"), api.get("/connections").catch(function () { return null; })]).then(function (r) {
+      if (el !== aioEl) return;
+      chat.ai = r[0];
+      drawAio(r[0], r[1]);
+    }).catch(function (e) { if (el !== aioEl) return; D.clear(el); el.appendChild(h("h1", { text: "AI options" })); el.appendChild(h("p", { class: "notice bad", role: "alert", text: D.errorText(e.message) })); });
+  }
+  // A change the member asked for (turn off, turn on, remove, disconnect): send it, say so, and read the page again
+  function aioDo(b, path, body, said) {
+    if (b) b.disabled = true;
+    return api.post(path, body).then(function (x) { if (x && x.ok === false) throw new Error(x.reason); if (said) D.toast(app, said); aio.focus = "status"; loadAio(); }).catch(function (e) { if (b) b.disabled = false; err(e); });
+  }
+  function drawAio(ai, conn) {
+    var el = aioEl, st = aioState(ai), c = ai.credits, counted = !!c && !c.unlimited && c.limit !== null && c.limit !== undefined;
+    D.clear(el);
+    aioAddress(); // again here: arriving from another page, the app's own address update has run by now
+    // A setup is open: the page shows only that
+    if (aio.open === "key" && !ai.byok_on) { aio.open = null; draw(); return; }
+    if (aio.open === "app" && !(conn && conn.on)) { aio.open = null; draw(); return; }
+    if (aio.open && aioCan(aio.open)) {
+      var opts = { step: aio.step, scopeHint: aio.scope, done: aioBack, leave: aioBack };
+      var setup = aio.open === "key" ? aioKeySetup(ai, opts) : aioAppSetup(conn, { done: aioBack, leave: aioBack });
+      el.appendChild(setup);
+      if (aio.focus) { aio.focus = null; aioFocus(setup.querySelector ? setup.querySelector("h1") : null); }
+      return;
+    }
+    var h1 = h("h1", { text: "AI options" });
+    el.appendChild(h1);
+    el.appendChild(h("p", { class: "muted", text: "These settings are for your " + D.SIDE[me.side] + " workspace only." }));
+
+    // ----- 1. What Dela AI runs on now -----
+    var co = st.k ? providerName(st.k.provider) : "", box;
+    var saved = counted ? "Your " + aioLeft(c) + " included Dela AI actions are saved." : "";
+    // A key used for chat and documents only, or a Claude key with Talk on, leaves some work on the included actions: "Manage key" has the detail
+    var part = !!st.k && (st.k.use_for === "chat" || (st.k.provider === "anthropic" && !!ai.voice_on));
+    var included = function (b) { aioDo(b, "/ai/mode", { mode: "lawfecta" }, "Dela AI now uses the actions included in your plan."); };
+    if (st.name === "attention") {
+      box = h("div", { class: "card aio-warn", id: "aio-status", "data-state": "attention", role: "region", "aria-label": "Dela AI status" }, h("h2", { text: "Dela AI needs your attention" }));
+      var mayFix = !!st.k && (!st.byFirm || !!st.firm.mine), scope = st.byFirm ? "org" : "person";
+      if (!st.k) {
+        box.appendChild(h("p", { text: "Dela AI is set to run on your own OpenAI or Claude account, but no key is saved." }));
+        box.appendChild(h("p", { text: "AI requests will not run until you add a key or switch to the actions included in your plan." }));
+      } else {
+        box.appendChild(h("p", { text: (st.byFirm ? "Your firm's " + co + " key stopped working" : "Your " + co + " key stopped working") + (st.k.failed_since ? " on " + D.date(st.k.failed_since) : "") + ". " + aioWhy(st.k.last_error, st.k.provider) }));
+        box.appendChild(h("p", { text: mayFix ? "AI requests will not run until you fix the key or switch to the actions included in your plan." : "AI requests will not run until your firm owner fixes the key or you switch to the actions included in your plan." }));
+      }
+      var bill = st.k && mayFix && st.k.last_error === "no_credit" ? AIO_BILL[st.k.provider] : null;
+      box.appendChild(h("div", { class: "row aio-acts" },
+        bill ? h("a", { class: "btn blue", id: "aio-fix-billing", href: bill[0], target: "_blank", rel: "noopener noreferrer" }, bill[1] + " (new tab)") : null,
+        aioBtn("aio-use-included", "Use my included actions", bill ? "ghost" : "blue", function () { included(this); }),
+        !st.k ? aioBtn("aio-fix-setup", "Set up my API key", "ghost", function () { aioGo("key", 1); }) : null,
+        mayFix && aioCan("key") ? aioBtn("aio-fix-replace", "Replace key", "ghost", function () { aioGo("key", 3, scope); }) : null));
+    } else if (st.name === "own" || st.name === "firm") {
+      box = h("div", { class: "card aio-good", id: "aio-status", "data-state": st.name, role: "region", "aria-label": "Dela AI status" },
+        h("h2", { text: "Dela AI is running on your " + (st.byFirm ? "firm's " : "") + co + " account" }),
+        h("p", { text: (st.name === "firm" ? "Your firm owner set this up." : aioCo(st.k.provider) + (part ? (st.byFirm ? " bills your firm for what runs on its key." : " bills you for what runs on your key.") : st.byFirm ? " bills your firm for what is used." : " bills you for what you use.")) + (saved && !part ? " " + saved : "") }));
+    } else {
+      box = h("div", { class: "card aio-good", id: "aio-status", "data-state": "ready", role: "region", "aria-label": "Dela AI status" }, h("h2", { text: "Dela AI is ready to use" }),
+        counted ? h("p", null, "You have ", h("b", { text: aioLeft(c) + " Dela AI actions" }), " left this month. They reset on the 1st.") : h("p", { text: "Dela AI actions are included with your plan." }),
+        h("p", null, "You don't need to set anything up. ", counted ? h("button", { class: "linkish", type: "button", id: "aio-plans", onclick: function () { subTab = "plan"; goTab("subscription"); window.scrollTo(0, 0); } }, "Need more actions? See plans.") : null));
+    }
+    el.appendChild(box);
+
+    el.appendChild(h("h2", { class: "aio-sect", text: "Two optional extras" }));
+    el.appendChild(h("p", { class: "muted", text: "For members who already use ChatGPT or Claude. Skip both if that is not you." }));
+
+    // ----- 2. The MCP connector: Dela AI inside ChatGPT or Claude -----
+    // On or Off is for this workspace: a connection made in the member's other workspace is listed, and does not turn this one on
+    var list = (conn && conn.connections) || [], here = list.filter(function (x) { return x.side === me.side; }), appOn = here.length > 0;
+    var reads = me.side === "attorney" ? "read your Dela AI documents and save drafts for you" : "read your gigs, jobs and messages and save proposal and reply drafts for you";
+    var appBox = h("div", { class: "card", id: "aio-app" }, h("div", { class: "hhead aio-head" }, h("h2", { text: "Use Dela AI inside ChatGPT or Claude (MCP)" }),
+      h("span", { class: "badge" + (appOn ? " aio-on" : ""), id: "aio-app-status", text: appOn ? "On" : "Off" })));
+    if (!conn) appBox.appendChild(h("p", { class: "notice bad", role: "alert", text: "Your connected apps could not be shown right now. Reload the page." }));
+    else if (list.length) {
+      appBox.appendChild(h("ul", { class: "aio-apps" }, list.map(function (x) {
+        return h("li", { class: "row" }, h("span", { class: "grow" }, h("b", { text: x.client_name + " is connected through the Dela AI MCP connector." }),
+          h("span", { class: "small muted", text: " " + D.SIDE[x.side] + " workspace, connected " + D.date(x.created_at) + (x.last_used_at ? ", last used " + D.date(x.last_used_at) : ", not used yet") + "." })),
+          h("button", { class: "ghost small aio-app-disconnect", type: "button", onclick: function () {
+            if (!confirm("Disconnect " + x.client_name + "? It stops working with Dela AI right away. You can connect it again later.")) return;
+            aioDo(this, "/connections/disconnect", { id: x.id }, "Disconnected");
+          } }, "Disconnect " + x.client_name));
+      })));
+    }
+    if (conn && appOn) {
+      appBox.appendChild(h("p", { id: "aio-app-try", text: "In " + (here.length === 1 ? here[0].client_name : "ChatGPT or Claude") + ", choose Lawfecta Dela AI and ask: \"What can you see in my Dela AI workspace?\"" }));
+      if (conn.on && aioCan("app")) appBox.appendChild(h("div", { class: "row aio-acts" }, aioBtn("aio-app-another", "Connect another app", "ghost", function () { aioGo("app"); })));
+    } else if (conn) {
+      appBox.appendChild(h("p", { text: "Chat in ChatGPT or Claude as usual, and let it " + reads + ". This is the Dela AI MCP connector." }));
+      if (!conn.on) appBox.appendChild(h("p", { class: "muted", text: "Opens soon." }));
+      else {
+        appBox.appendChild(aioFacts("People who already work in the ChatGPT or Claude app.", "A ChatGPT or Claude plan that allows custom MCP connectors.", "Nothing extra from Lawfecta."));
+        if (aioCan("app")) appBox.appendChild(h("div", { class: "row aio-acts" }, aioBtn("aio-app-connect", "Connect ChatGPT or Claude", "blue", function () { aioGo("app"); })));
+      }
+    }
+    el.appendChild(appBox);
+
+    // ----- 3. The member's own OpenAI or Claude account (API key) -----
+    var chip = st.bad ? "Needs attention" : st.on ? "On" : st.own ? "Off, key saved" : "Off";
+    var keyBox = h("div", { class: "card", id: "aio-key" }, h("div", { class: "hhead aio-head" }, h("h2", { text: "Run Dela AI on your own OpenAI or Claude account" }),
+      h("span", { class: "badge" + (st.bad ? " aio-bad" : st.on ? " aio-on" : ""), id: "aio-key-status", text: chip })));
+    var removeKey = function (b, sc) {
+      if (!confirm(sc === "org" ? "Remove the firm key? Any waiting AI work that was going to use it will stop. Nobody is moved to the actions included in their plan unless they choose it." : "Remove this key? Any waiting AI work that was going to use it will stop. Dela AI goes back to the actions included in your plan.")) return;
+      aioDo(b, "/ai/key/remove", { scope: sc }, "Key removed");
+    };
+    var testKey = function (b, sc, k) {
+      b.disabled = true;
+      api.post("/ai/key/test", { scope: sc }).then(function (r) { D.toast(app, r.ok ? "The key works." : "The key did not work. " + (r.code ? aioWhy(r.code, k.provider) : D.errorText(r.reason)), !r.ok); aio.focus = "status"; loadAio(); }).catch(function (e) { b.disabled = false; err(e); });
+    };
+    // "Manage key": what a member rarely needs. The firm key is listed apart from the personal one, and only someone who
+    // may manage it gets "Replace key" and "Remove key" for it.
+    var firmPart = function () {
+      var f = st.firm, mine = !!f.mine; // the server's word: the key is this member's firm's, and they may manage it
+      var part = h("div", { id: "aio-firm" }, h("h3", { style: "margin-top:14px", text: "Firm key" }),
+        h("p", { text: "Your firm's " + providerName(f.provider) + " key ending " + f.last4 + ". " + (mine ? "Everyone in your firm can use this key. A person's own key is used first." : "Your firm owner added this key for the team.") }),
+        h("p", { text: "Used for: " + (f.use_for === "chat" ? "chat and documents only." : "all AI tasks.") }),
+        f.status === "failed" ? h("p", { class: "notice bad", text: "This key has stopped working. " + aioWhy(f.last_error, f.provider) }) : null);
+      part.appendChild(h("div", { class: "row aio-acts" }, aioBtn("aio-firm-test", "Test key", "ghost small", function () { testKey(this, "org", f); }),
+        mine && aioCan("key") ? aioBtn("aio-firm-replace", "Replace key", "ghost small", function () { aioGo("key", 3, "org"); }) : null,
+        mine ? aioBtn("aio-firm-remove", "Remove key", "danger small", function () { removeKey(this, "org"); }) : null));
+      return part;
+    };
+    var manage = function (withOwn) {
+      var d = h("details", { id: "aio-key-manage" }, h("summary", { text: "Manage key" }));
+      if (withOwn) {
+        var n = Number((ai.usage || {}).own_tasks || 0);
+        d.appendChild(h("p", { text: n + (n === 1 ? " AI task ran" : " AI tasks ran") + " on your key this month. Your " + providerName(st.own.provider) + " billing page shows the cost." }));
+        d.appendChild(h("p", { text: "Used for: " + (st.own.use_for === "chat" ? "chat and documents only. Other AI tasks use the actions included in your plan." : "all AI tasks.") }));
+        if (st.own.provider === "anthropic" && ai.voice_on) d.appendChild(h("p", { class: "muted", text: "Talk (speaking in place of typing) still uses your included actions with a Claude key." }));
+        d.appendChild(h("div", { class: "row aio-acts" }, aioBtn("aio-key-test", "Test key", "ghost small", function () { testKey(this, "person", st.own); }),
+          aioCan("key") ? aioBtn("aio-key-replace", "Replace key", "ghost small", function () { aioGo("key", 3, "person"); }) : null,
+          aioBtn("aio-key-remove", "Remove key", "danger small", function () { removeKey(this, "person"); })));
+      }
+      if (st.firm && (st.byFirm || ai.may_manage_firm_key || !st.firm.mine)) d.appendChild(firmPart());
+      return d;
+    };
+    var sentence = "Keep working in Lawfecta as usual. OpenAI or Anthropic bills you for what you use, and your included Dela AI actions are saved.";
+    var turnOn = function (label) { return aioBtn("aio-key-on", label, "blue", function () { aioDo(this, "/ai/mode", { mode: "own_key" }, "Turned on. Dela AI now runs on this key."); }); };
+    var turnOff = function () { return aioBtn("aio-key-off", "Turn off", "ghost", function () { aioDo(this, "/ai/mode", { mode: "lawfecta" }, "Turned off. The key stays saved."); }); };
+    // A member covered by the firm key, with no key of their own, can still add one: it is used before the firm's
+    var ownInstead = function () { return !st.own && ai.encryption_ready !== false && aioCan("key") ? aioBtn("aio-key-own", "Use my own key instead", "ghost", function () { aioGo("key", 1, "person"); }) : null; };
+    if (!ai.byok_on) {
+      keyBox.appendChild(h("p", { text: sentence }));
+      keyBox.appendChild(h("p", { class: "muted", text: "Opens soon." }));
+      if (st.own) keyBox.appendChild(h("div", { class: "row aio-acts" }, aioBtn("aio-key-remove", "Remove key", "danger", function () { removeKey(this, "person"); })));
+    } else if (st.on && st.k) {
+      keyBox.appendChild(h("p", { text: "Using your " + (st.byFirm ? "firm's " : "") + co + " key ending " + st.k.last4 + "." }));
+      if (st.byFirm && st.firm.use_for === "chat") keyBox.appendChild(h("p", { class: "muted", text: "It is used for chat and documents only. Other AI tasks use the actions included in your plan." }));
+      if (st.byFirm && st.firm.provider === "anthropic" && ai.voice_on) keyBox.appendChild(h("p", { class: "muted", text: "Talk (speaking in place of typing) still uses your included actions with a Claude key." }));
+      keyBox.appendChild(h("div", { class: "row aio-acts" }, turnOff(), st.byFirm ? ownInstead() : null));
+      keyBox.appendChild(manage(!st.byFirm));
+    } else if (st.own) {
+      keyBox.appendChild(h("p", { text: "Your " + providerName(st.own.provider) + " key ending " + st.own.last4 + " is saved but not in use. Dela AI is using the actions included in your plan." }));
+      keyBox.appendChild(h("div", { class: "row aio-acts" }, turnOn("Turn back on"), aioBtn("aio-key-remove", "Remove key", "danger", function () { removeKey(this, "person"); })));
+      if (st.firm && (ai.may_manage_firm_key || !st.firm.mine)) keyBox.appendChild(manage(false));
+    } else if (st.firm && !st.on) {
+      // A firm key covers this member, and they chose the included actions: it is theirs to turn on, never done for them
+      keyBox.appendChild(h("p", { text: "Your firm has " + (st.firm.provider === "anthropic" ? "a Claude" : "an OpenAI") + " key ending " + st.firm.last4 + ". It is not in use for you: Dela AI is using the actions included in your plan." }));
+      keyBox.appendChild(h("div", { class: "row aio-acts" }, turnOn("Turn on"), ownInstead()));
+      keyBox.appendChild(manage(false));
+    } else {
+      keyBox.appendChild(h("p", { text: sentence }));
+      keyBox.appendChild(aioFacts("People who use Dela AI a lot.", "An API key. A ChatGPT or Claude subscription does not include one.", "Billed by OpenAI or Anthropic, by use."));
+      if (ai.encryption_ready === false) keyBox.appendChild(h("p", { class: "notice", text: "Adding a key is still being set up. Try again later." }));
+      else if (aioCan("key")) keyBox.appendChild(h("div", { class: "row aio-acts" }, aioBtn("aio-key-setup", "Set up my API key", "blue", function () { aioGo("key", 1); })));
+    }
+    el.appendChild(keyBox);
+    var f = aio.focus;
+    aio.focus = null;
+    if (f === "h1") aioFocus(h1); else if (f === "status") aioFocus(box.querySelector("h2"));
+  }
+  // On General (tab=ai): a key that needs attention is said there too, because older notices and emails link to that page
+  function aioGeneralNote(ai) {
+    var st = aioState(ai);
+    if (!st.bad) return null;
+    return h("div", { class: "notice bad", id: "aio-general-note", role: "alert" }, h("span", { text: (st.k ? "Your " + (st.byFirm ? "firm's " : "") + providerName(st.k.provider) + " key stopped working, so AI requests will not run. " : "Dela AI is set to run on your own account, but no key is saved. ") }),
+      h("button", { class: "linkish", type: "button", id: "aio-general-open", onclick: function () { aioGo(null); } }, "Open AI options to fix it"));
+  }
+  // Home (step 63, reworded): one question a member can answer yes or no to. "Show me how" opens the key setup at its first
+  // screen and records nothing; "Not now" closes the card for good. Not shown on a plan with unlimited Dela AI actions,
+  // where there is nothing to save: the count comes from the same reading as the sidebar meter.
+  function keyHaveCard() {
+    var md = meterData(), known = !!(md && md.actions);
+    if (known && (md.actions.limit === null || md.actions.limit === undefined)) return null;
+    var card = h("div", { class: "card aio-home", id: "key-have", role: "region", "aria-label": "Your own API key" }, h("div", { class: "aio-home-in" },
+      h("div", { class: "grow" }, h("h2", { style: "margin-top:0", text: "Have an OpenAI or Claude API key?" }),
+        h("p", { text: "Dela AI can run on it, so your included Dela AI actions are saved. An API key is separate from a ChatGPT or Claude subscription." }),
+        h("p", { class: "small muted", style: "margin-bottom:0", text: "No key? You don't need one. Dela AI already works with your plan." })),
+      h("div", { class: "row" },
+        aioBtn("key-have-show", "Show me how", "blue", function () { aioGo("key", 1); }),
+        aioBtn("key-have-later", "Not now", "ghost", function () { var b = this; b.disabled = true; keyAskAnswer("none").then(function () { draw(); }).catch(function (e) { b.disabled = false; D.toast(app, D.errorText(e.message)); }); }))));
+    if (!known) {
+      card.hidden = true;
+      var side = me.side;
+      loadMeter().then(function (u) { if (u && u.side === side && u.actions && (u.actions.limit === null || u.actions.limit === undefined)) card.remove(); else card.hidden = false; }).catch(function () { card.hidden = false; });
+    }
     return card;
   }
 
@@ -8192,7 +9113,7 @@
     if (r.reason === "library_off") return "The document library is not open for your account yet.";
     if (r.reason === "import_off") return "Import from Scribe is not open for your account yet.";
     if (r.reason === "image_host_not_allowed") return "Dela AI only fetches screenshots from Scribe's own image addresses. This one was skipped: " + (r.host || "") + ".";
-    if (r.reason === "ai_failed" && r.source && r.source !== "lawfecta") return "Your own AI key did not work: " + (KEY_PROBLEM[r.code] || "the provider refused it.") + " Nothing ran on Lawfecta's AI. Open " + setName() + " to fix it.";
+    if (r.reason === "ai_failed" && r.source && r.source !== "lawfecta") return "Your own AI key did not work: " + (KEY_PROBLEM[r.code] || "the provider refused it.") + " Nothing ran on Lawfecta's AI. Open " + aioPlace() + " to fix it.";
     if (r.reason === "ai_failed") return "Dela AI could not finish: " + (KEY_PROBLEM[r.code] || "something went wrong.") + " No Dela AI actions were used. Please try again.";
     return D.errorText(r.reason || "server_error");
   }
@@ -11454,7 +12375,7 @@
   function ewCreditsNote(draftWaiting) {
     var words = D.errorText("no_credits_left"), a = "AI settings", b = "upgrade your plan", ia = words.indexOf(a), ib = words.indexOf(b);
     var box = h("p", { class: "notice gc-err gc-credits", id: "gc-say", role: "alert" });
-    var link = function (id, key, text) { return h("a", { id: id, href: location.pathname + "?tab=" + key, onclick: function (ev) { ev.preventDefault(); if (key === "subscription") subTab = "plan"; goTab(key); } }, text); };
+    var link = function (id, key, text) { return h("a", { id: id, href: location.pathname + "?tab=" + key, onclick: function (ev) { ev.preventDefault(); if (key === "subscription") subTab = "plan"; goTab(key === "ai" && ST() ? "aioptions" : key); } }, text); };
     if (ia < 0 || ib < ia) box.appendChild(h("span", { text: words }));
     else {
       box.appendChild(h("span", { text: words.slice(0, ia) })); box.appendChild(link("gc-link-ai", "ai", a));
@@ -27937,6 +28858,7 @@
       start.version = Number(p.version) || 0;
       start.lists = { areas: p.practice_areas || [], tools: p.tech_tools || [], zones: p.timezones || [], groups: p.tech_groups || [], regions: (p.settings || {}).regions || [] };
       start.linkedin = p.linkedin || null;
+      start.imp = (p.settings || {}).import || {};
       start.avatars = p.avatars && p.avatars.base ? p.avatars : { base: "", files: [] };
       start.photoUrl = p.photo_view_url || ""; start.photoSource = p.photo_source || "";
       start.state = p.state || {};
@@ -28329,19 +29251,37 @@
         startGo(2);
       }).catch(function (e) { start.busy = false; go.removeAttribute("aria-busy"); wrong(D.errorText(e && e.message ? e.message : "ai_failed")); });
     });
+    // Step 141: the freelancer's LinkedIn PDF drafts the next screens the way the notes do. There is no review step
+    // in the panel here: screens 2 and 3 are the review, and every word on them can be changed.
+    var impOn = liImportMay(start.imp);
+    var impBtn = impOn ? h("button", { class: "ghost st-import-btn", type: "button", id: "st-import" }, icon("upload"), h("span", { text: "Import from LinkedIn" })) : null;
+    if (impBtn) impBtn.addEventListener("click", function () {
+      if (start.busy) return;
+      linkedinImport({ opener: impBtn, set: start.imp || {}, body: b, linkedin: b.linkedin,
+        draft: function (d, questions) {
+          // The member has moved on, or the page was left: nothing is changed under them
+          if (start.step !== 1 || !start.el || !start.el.contains(impBtn)) return;
+          d.questions = questions;
+          startApplyDraft(d);
+          start.confirm = false;
+          dwSay("Dela AI drafted your profile from LinkedIn. Check every word on the next screens.");
+          startGo(2);
+        } });
+    });
     var ways = [["st-way-linkedin", "c-blue", "profile", "Paste my LinkedIn About", "Open your LinkedIn profile, copy the About section, and paste it here.", "Paste your LinkedIn About section here."],
       ["st-way-resume", "c-teal", "doc", "Paste my resume", "Copy the text of your resume and paste it here. Leave out your address and phone.", "Paste the text of your resume here. Leave out your address and phone number."],
       ["st-way-own", "c-peach", "pencil", "Describe it in my own words", "What you do, for whom, how long, the tools you use and what you charge.", ""]];
     return h("div", { class: "dw-first" },
       h("div", { class: "dw-first-top" },
-        h("section", { class: "dw-hero", "aria-labelledby": "st-h" }, h("div", { class: "dw-hero-t" }, h("h2", { id: "st-h", tabindex: "-1", text: START_STEPS[0][0] }), h("p", { text: START_STEPS[0][1] })), dwHeroArt()),
+        h("section", { class: "dw-hero", "aria-labelledby": "st-h" }, h("div", { class: "dw-hero-t" }, h("h2", { id: "st-h", tabindex: "-1", text: START_STEPS[0][0] }), h("p", { id: "st-sub", text: impOn ? "Import your LinkedIn profile, or write a few lines. Dela AI writes your profile from it." : START_STEPS[0][1] })), dwHeroArt()),
         h("section", { class: "card dw-ctxcard", "aria-labelledby": "st-what-h" }, h("div", { class: "dw-ctx-top" }, icon("list"), h("h2", { id: "st-what-h", text: "What Dela AI writes for you" })),
           h("ul", { class: "st-list" }, ["Your headline and summary", "Your practice areas and tools", "The services attorneys can hire you for", "Your experience, in a few lines"].map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })),
           h("p", { class: "hsub", text: "You check every word before attorneys see it." }))),
       h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "About your work" },
         h("div", { class: "st-two" }, field("First name", first), field("Last name", last)),
         startPhoto(),
-        h("div", { class: "dw-composer" }, h("label", { for: "st-notes", class: "st-label", text: "About your work" }), notes,
+        h("div", { class: "dw-composer" }, impBtn ? h("div", { class: "st-import" }, impBtn, h("p", { class: "hsub", id: "st-import-or", text: "or write it here" })) : null,
+          h("label", { for: "st-notes", class: "st-label", text: "About your work" }), notes,
           start.notesFromListing ? h("p", { class: "hsub muted", id: "st-notes-from", text: "Your About text from your profile. Edit it, or draft your profile from it." }) : null,
           h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details, and never ID numbers, account numbers or passwords. No phone number, email or links either: Dela AI takes contact details out of a profile." }),
           status,
@@ -28585,7 +29525,7 @@
     firm_cap: "Dela AI has read as many help pages as it can for your firm today. Click \"Read again\" tomorrow.",
     free_used: "Your firm's free readings are used. Click \"Read again\" to read this one with your Dela AI actions.",
     ai_failed: "Dela AI could not finish its note this time. Click \"Read again\" in a few minutes.", read_failed: "Dela AI could not finish its note this time. Click \"Read again\" in a few minutes.",
-    own_key_failed: "Your own AI key did not work, so Dela AI did not write its note. Check your key on the AI keys page, then click \"Read again\"."
+    get own_key_failed() { return "Your own AI key did not work, so Dela AI did not write its note. Check your key " + (ST() ? "in Settings, AI options" : "on the AI keys page") + ", then click \"Read again\"."; }
   };
   // Step 96b-3: a help site that turns automatic readers away, and a note from the Lawfecta Team's materials
   var TEAM_WORDS = "From the Lawfecta Team's materials";
@@ -29581,6 +30521,8 @@
       return;
     }
     applyTheme();
+    if (tab === "aioptions" && !ST()) tab = "ai"; // step 143: the AI options tab exists only with settings_tabs on
+    if (tab !== "aioptions") aio.open = null; // a setup left open closes when the member goes to another page
     // Step 108: an old link to the freelancer Ask DELA page opens the Help Center, which says where DELA's help is now
     if ((tab === "ask" || tab === "delegate") && me.side === "freelancer" && !askPageOn() && NL()) { tab = "help"; hc.slug = null; hc.moved = true; }
     if (tab !== "help" || hc.slug) hc.moved = false; // the note stays while the Help Center's first page is open, and goes with it
@@ -29595,7 +30537,7 @@
     // Not on Home, Files, Projects, Talent, Work, Earnings, Profile or Settings (Stacey 2026-11-05). Files and profile
     // documents keep their short reminder and tick box at the upload, and the client information check still runs on save.
     // The Inbox shows the notice itself, at the top of the list and of a conversation (step 30)
-    var noNotice = ["home", "files", "projects", "talent", "work", "earnings", "profile", "ai", "help", "usage", "subscription", "inbox", "start"];
+    var noNotice = ["home", "files", "projects", "talent", "work", "earnings", "profile", "ai", "aioptions", "help", "usage", "subscription", "inbox", "start"];
     if (me.notice && noNotice.indexOf(tab) < 0) main.appendChild(D.infoNotice(String(me.notice), "sensitive"));
     if (me.pause && me.pause.all) main.appendChild(h("div", { class: "notice bad", role: "alert", text: "Dela AI is paused for members right now. You can still use it because you are on the Lawfecta Team." }));
     if (me.on_hold) main.appendChild(h("div", { class: "notice bad", role: "alert", text: "Some actions are paused on your account. Contact the Lawfecta Team." }));
@@ -29609,6 +30551,7 @@
     else if (tab === "home") main.appendChild(NL() ? homeDash() : me.side === "attorney" ? attorneyHome() : freelancerHome());
     else if (tab === "help" && NL()) main.appendChild(helpView());
     else if (tab === "subscription" && NL()) main.appendChild(subscriptionView());
+    else if (tab === "aioptions" && ST()) main.appendChild(aiOptionsView());
     else if (tab === "ai") main.appendChild(aiSettingsView());
     else if ((tab === "delegate" || tab === "ask") && askPageOn()) main.appendChild(chatView());
     else if (tab === "files" && me.side === "attorney" && (me.switches || {}).file_uploads) main.appendChild(filesView());
@@ -29639,7 +30582,7 @@
     else if (SECTIONS[tab]) main.appendChild(sectionSoon(SECTIONS[tab][0], SECTIONS[tab][1] + (me.side === "attorney" && (tab === "projects" || tab === "talent") && (sideInfo() || {}).verification_state !== "verified" ? " Posting work and hiring need a verified license: open Profile and verification from your account menu." : "")));
     else { tab = "home"; main.appendChild(NL() ? homeDash() : me.side === "attorney" ? attorneyHome() : freelancerHome()); }
     // Step 63: Home asks once whether the member already uses ChatGPT or Claude
-    if (tab === "home" && me.key_ask && !keyAsk.hide && main.firstChild && main.firstChild.firstChild) { var kh = main.firstChild; kh.insertBefore(keyAskCard(), window.innerWidth < 700 ? null : (kh.children[1] || null)); } // on a phone it goes under Home's own cards, so the first screen keeps the greeting and the next step (step 33)
+    if (tab === "home" && me.key_ask && !keyAsk.hide && main.firstChild && main.firstChild.firstChild) { var kh = main.firstChild; var kc = ST() ? keyHaveCard() : keyAskCard(); if (kc) kh.insertBefore(kc, window.innerWidth < 700 ? null : (kh.children[1] || null)); } // on a phone it goes under Home's own cards, so the first screen keeps the greeting and the next step (step 33)
     // Step 103: the Refer and earn card on Home
     if (tab === "home" && me.side && (me.switches || {}).referrals && main.firstChild) main.firstChild.appendChild(referView("home"));
     // Step 69: Recent activity sits under Home's own cards
@@ -30426,6 +31369,9 @@
   try {
     var want = new URLSearchParams(location.search).get("tab");
     if (want && /^[a-z]+$/.test(want)) tab = want;
+    // Step 143: dela?tab=aioptions&open=key (or app) opens that setup
+    var wantOpen = new URLSearchParams(location.search).get("open");
+    if (tab === "aioptions" && (wantOpen === "key" || wantOpen === "app")) aio.open = wantOpen;
     // Step 140: back from LinkedIn's sign-in (dela?code=...&state=..., or dela?error=...&state=... when the member
     // said no there). The "LinkedIn check" card on the Profile page gives the answer; the code is taken out of the
     // address at once so a reload or a copied link does not carry it.
