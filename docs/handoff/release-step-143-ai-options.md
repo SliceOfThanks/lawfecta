@@ -352,7 +352,7 @@ Once settings_tabs is on for everyone and the three articles in section 5 are ta
 | Webhooks (advanced) (Platform Overview, Dela AI) | docs/help/articles/everyone/webhooks.md | How to use it, step 1 | Open **Settings** and find **Advanced: webhooks**. | Open **Settings**, stay on the **General** tab and scroll to **Advanced: webhooks** at the bottom. |
 | Webhooks (advanced) (Platform Overview, Dela AI) | docs/help/articles/everyone/webhooks.md | Related | [Use Dela AI from ChatGPT or Claude](help:dela-in-chatgpt-claude) | [Use Dela AI from ChatGPT or Claude (MCP connector)](help:dela-ai-mcp-connector) |
 | What Dela AI is and how it works (Platform Overview, Getting started with Dela AI) | docs/help/articles/everyone/what-is-dela.md | Use it to full capacity | (see [Use Dela AI from ChatGPT or Claude](help:dela-in-chatgpt-claude)) | (see [Use Dela AI from ChatGPT or Claude (MCP connector)](help:dela-ai-mcp-connector)) |
-| Dela AI helpers for freelancers (TO FILL AT RELEASE: its category and section, from tools/helpcrunch_export.py) | docs/help/articles/freelancer/dela-helpers-for-freelancers.md | If something goes wrong | add your own AI key in Settings, or wait for the 1st of the month. See [Use your own AI key](help:own-ai-key). | add your own API key in Settings, AI options, or wait for the 1st of the month. See [Use your own API key (OpenAI or Claude)](help:own-api-key). |
+| Dela AI helpers for freelancers | docs/help/articles/freelancer/dela-helpers-for-freelancers.md | If something goes wrong | add your own AI key in Settings, or wait for the 1st of the month. See [Use your own AI key](help:own-ai-key). | add your own API key in Settings, AI options, or wait for the 1st of the month. See [Use your own API key (OpenAI or Claude)](help:own-api-key). |
 
 TO FILL AT RELEASE: check every row's old wording against docs/help/articles on the day the table is used, in case an article changed in between.
 
@@ -389,7 +389,7 @@ The eight pictures to add were taken on 2026-12-21 with tools/help_shots.mjs, th
 | Remove, once settings_tabs is on for everyone | docs/images/help/dela-in-chatgpt-claude/1.png | Use Dela AI from ChatGPT or Claude, step 1 | Goes with the article in section 5 | The connector card |
 | Remove, once settings_tabs is on for everyone | docs/images/help/settings-and-account/1.png | Your settings and account, step 1 | Goes with the article in section 5 | Settings |
 
-How to add them in HelpCrunch: follow exports/helpcrunch/HOW-TO-IMPORT.md.
+(The HelpCrunch copy under exports/helpcrunch is rebuilt only when Stacey asks for it, CLAUDE.md "HelpCrunch only when Stacey asks".)
 
 ## 8. Consistency check
 - [ ] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version.
@@ -398,7 +398,6 @@ How to add them in HelpCrunch: follow exports/helpcrunch/HOW-TO-IMPORT.md.
 - [ ] Every category and section name matches this project.
 - [ ] Every screenshot shows the released version.
 - [ ] TO FILL AT RELEASE: python3 tools/help_seed.py --check passes with wave 86 in SEEDS and the eight pictures listed in tools/help_shots.mjs.
-- [ ] TO FILL AT RELEASE: tools/helpcrunch_export.py holds the four new guides in add-later/ (HELD_SWITCHES) while settings_tabs is not on for everyone, and places them in its sections once it is (the note above SECTIONS in that file says where). On 2026-12-21 the tool stops before writing anything, because nine guides from earlier steps have no place in SECTIONS yet: place those first.
 
 ## 9. Names quoted from the screens, to check at release
 Checked on 2026-12-21 against the screens as built (app/dela-app.js, drawn on the local test server), and the articles in section 3 were corrected to match. TO FILL AT RELEASE: tick each against the released screens again only if a screen changed after that date.
