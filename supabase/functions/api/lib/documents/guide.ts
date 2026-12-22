@@ -21,7 +21,10 @@ export const SECTION_FIELDS: Record<string, string[]> = {
   fallbacks: ["fallbacks"], hard_limits: ["hard_limits"], escalation: ["escalation"], scripts: ["scripts"], examples: ["examples"], items: ["items"],
 };
 export const workSections = (type: DocType) => (SECTIONS[type] ?? []).filter((x) => SECTION_FIELDS[x.key]);
-const sectionLabel = (type: DocType, key: string) => workSections(type).find((x) => x.key === key)?.label ?? key;
+// Step 142: who the document is written for. It is one field of the document and no section of it, so Dela AI cannot
+// write it in a draft: only the code puts it on a draft (withAudience), from the member's own choice.
+export const AUDIENCE_PART = "audience";
+const sectionLabel = (type: DocType, key: string) => (key === AUDIENCE_PART ? "Written for" : workSections(type).find((x) => x.key === key)?.label ?? key);
 const sectionKey = (type: DocType, v: unknown): string => {
   const t = String(v ?? "").trim().replace(/[.!]+$/, "").toLowerCase();
   if (!t) return "";
@@ -289,7 +292,7 @@ export function namedTarget(b: DocBody, raw: Record<string, any>): Target | null
 }
 const sameTarget = (a: Target, c: Target) => a.kind === c.kind && (a.kind === "step" ? a.step === (c as { step: string }).step : a.section === (c as { section: string }).section);
 // The fields of the document a part changes, to keep two parts of one draft apart
-const partFields = (t: Target) => (t.kind === "step" ? ["steps:" + t.step] : (SECTION_FIELDS[t.section] ?? []));
+const partFields = (t: Target) => (t.kind === "step" ? ["steps:" + t.step] : (SECTION_FIELDS[t.section] ?? (t.section === AUDIENCE_PART ? [AUDIENCE_PART] : [])));
 const overlaps = (a: Target, c: Target) => {
   const fa = partFields(a), fc = partFields(c);
   const steps = (f: string[]) => f.includes("steps") || f.some((x) => x.startsWith("steps:"));
@@ -329,6 +332,21 @@ export function buildDraft(b: DocBody, target: Target | null, raw: Record<string
   const next = applyPatch(b, patch);
   if (!next) return { ok: false, why: "part_gone" };
   return { ok: true, patch, before: { parts: kept.map((k) => k.before) }, note: note || "Change " + kept.length + " parts", ...all, removesReview: weakensReview(b, next), label: kept.map((k) => k.label).join("; ") };
+}
+// Step 142, the finishing pass: the member's choice of who the document is written for travels with the draft as one
+// more part, so it is added with the same click, saved in the same version and taken back by the same "Undo".
+// "built" is the draft Dela AI wrote (null or refused: the choice alone is the draft). A choice that is already the
+// document's value adds nothing.
+export function withAudience(b: DocBody, built: Built | null, audience: string): Built | null {
+  const cur = String((b as unknown as Record<string, unknown>)[AUDIENCE_PART] ?? "");
+  if (!audience || audience === cur) return built;
+  const part: OnePatch = { target: { kind: "section", section: AUDIENCE_PART }, action: cur ? "replace_section" : "add_section", fields: [AUDIENCE_PART], values: { [AUDIENCE_PART]: audience } };
+  const before = pick(b as unknown as Record<string, unknown>, [AUDIENCE_PART]);
+  if (!built || !built.ok) return { ok: true, patch: part, before, note: "Say who the document is written for", assumed: [], confirm: [], removesReview: false, label: "Written for" };
+  const parts = isMulti(built.patch) ? built.patch.parts : [built.patch];
+  if (parts.some((x) => x.target.kind === "section" && x.target.section === AUDIENCE_PART)) return built;
+  const befores = isMulti(built.patch) ? (Array.isArray((built.before as { parts?: unknown[] }).parts) ? (built.before as { parts: unknown[] }).parts : []) : [built.before];
+  return { ...built, patch: { multi: true, parts: [...parts, part] }, before: { parts: [...befores, before] }, label: built.label + "; Written for" };
 }
 const oneTarget = (p: OnePatch): Target => p.target.kind === "step" ? { kind: "step", step: p.target.step } : { kind: "section", section: p.target.section };
 // Which part an entry changes. A one-step draft under the steps section is that step; a draft about a finding or the
@@ -487,6 +505,9 @@ export function undoPatch(b: DocBody, p: Patch, undo: { before: Record<string, a
     const fields = (p as Extract<Patch, { fields: string[] }>).fields, cur = pick(b, fields);
     if (!sameDoc(cur, undo.after)) return { ok: false, current: cur };
     for (const f of fields) if (f in undo.before) (out as Record<string, any>)[f] = undo.before[f];
+    // Step 142: "written for" is a key a document may not have at all; undo leaves it stated as empty, so no later
+    // save carries the undone value back (carryPeople keeps it only when the key is absent)
+    if (fields.includes(AUDIENCE_PART) && !(AUDIENCE_PART in undo.before)) (out as Record<string, any>)[AUDIENCE_PART] = "";
     return { ok: true, next: normalizeDoc(out) };
   }
   const after = (Array.isArray(undo.after?.steps) ? undo.after.steps : []) as DocStep[];
@@ -513,6 +534,7 @@ export function draftCard(id: string, status: string, p: Patch, before: unknown,
 // The label of the part a stored draft belongs to, from the document as it is now
 export function patchLabel(b: DocBody, p: Patch): string {
   if (isMulti(p)) return p.parts.map((x) => patchLabel(b, x)).filter(Boolean).join("; ");
+  if (p.target.kind === "section" && p.target.section === AUDIENCE_PART) return "Written for";
   return p.target.kind === "section" ? "Section: " + sectionLabel(b.type, p.target.section) : stepLabel(b, p.target.step) || stepWord(b);
 }
 

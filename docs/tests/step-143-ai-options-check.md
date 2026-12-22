@@ -58,7 +58,7 @@ GROUP 1: the owner
    Do: write down the two small labels in your report line (for example "Off" and "Off"). Later steps call them "the label of box 2" and "the label of box 3".
 
 7. The first box. Find: the first box on the AI options page, at the top, under the grey line.
-   Expect: if the heading is "Dela AI is ready to use": under it one of these two sentences: "You have (a number) of (a number) Dela AI actions left this month. They reset on the 1st." or "Dela AI actions are included with your plan." Then the sentence: You don't need to set anything up. If the first sentence had numbers, the underlined words "Need more actions? See plans." follow it.
+   Expect: if the heading is "Dela AI is ready to use": under it one of these two sentences: "You have (a number) of (a number) Dela AI actions left this month. They reset on the 1st of each month (Pacific time)." or "Dela AI actions are included with your plan." Then the sentence: You don't need to set anything up. If the first sentence had numbers, the underlined words "Need more actions? See plans." follow it.
    Expect: if the heading is something else (it starts "Dela AI is running on your" or reads "Dela AI needs your attention"), write PASS and copy the heading and the text under it into your report line.
    Do: nothing.
 

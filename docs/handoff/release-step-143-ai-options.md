@@ -9,10 +9,10 @@ TO FILL AT RELEASE: check every button and heading named in sections 3 and 7 aga
 
 ## 1. What was released
 - Feature: AI options. Settings has three tabs (General, Subscription, AI options). The AI options tab says what Dela AI runs on and holds two optional extras, each set up in three short screens: the member's own API key from OpenAI or Anthropic, and the Dela AI MCP connector for ChatGPT or Claude.
-- Version: step 143. TO FILL AT RELEASE: the release commit and the release record number.
-- Where: Lawfecta (www.lawfecta.co). TO FILL AT RELEASE: the date.
+- Version: step 143. Release commit f2b1ecf44f745e7389034ca9cba60479b941fac4, release record 63.
+- Where: Lawfecta (www.lawfecta.co). Released 2026-12-22.
 - For: attorneys and freelancers
-- Switch: settings_tabs. Off at release, then on for the Lawfecta Team, then on for everyone. TO FILL AT RELEASE: its state today and since when ("Off", "Lawfecta Team" or "Everyone").
+- Switch: settings_tabs. Off at release, then on for the Lawfecta Team, then on for everyone. State on 2026-12-22: "Off".
 - In short: with the switch on, a member opens Settings and sees three tabs. "AI options" first says "Dela AI is ready to use" and how many Dela AI actions are left, so a member who wants nothing more can stop there. Below it are two optional boxes: "Use Dela AI inside ChatGPT or Claude (MCP)" and "Run Dela AI on your own OpenAI or Claude account". Each opens a setup of three screens with one question per screen. With the switch off, Settings is exactly as before.
 - Page: https://www.lawfecta.co/dela?tab=aioptions (Settings, the tab "AI options"). The General tab is https://www.lawfecta.co/dela?tab=ai and the Subscription tab is https://www.lawfecta.co/dela?tab=subscription
 
@@ -20,7 +20,7 @@ How the help articles follow the switch:
 - Dela AI's Help Center can show an article only when a switch is on. It cannot hide an article when a switch is on.
 - So this release adds four new articles tied to settings_tabs and leaves the three earlier articles as they are. A member with the earlier Settings page sees only the earlier articles. A member with the new Settings page sees the new articles, and the earlier three as well until they are taken down.
 - The outside knowledge base has no switches. Do sections 3 and 7 there only once settings_tabs is on for everyone, and do section 5 at the same time. Until then, change nothing in the outside knowledge base.
-- TO FILL AT RELEASE: if settings_tabs is not yet on for everyone, write here "Hold this whole document until settings_tabs is on for everyone."
+- Hold this whole document until settings_tabs is on for everyone.
 
 ## 2. Summary of changes
 - Articles to create: 4
@@ -397,7 +397,7 @@ The eight pictures to add were taken on 2026-12-21 with tools/help_shots.mjs, th
 - [ ] Every number comes from settings and matches config/decisions.json. (These four articles hold no number from settings.)
 - [ ] Every category and section name matches this project.
 - [ ] Every screenshot shows the released version.
-- [ ] TO FILL AT RELEASE: python3 tools/help_seed.py --check passes with wave 86 in SEEDS and the eight pictures listed in tools/help_shots.mjs.
+- [x] 2026-12-22: python3 tools/help_seed.py --check passes with wave 86 in SEEDS and the eight pictures listed in tools/help_shots.mjs.
 
 ## 9. Names quoted from the screens, to check at release
 Checked on 2026-12-21 against the screens as built (app/dela-app.js, drawn on the local test server), and the articles in section 3 were corrected to match. TO FILL AT RELEASE: tick each against the released screens again only if a screen changed after that date.

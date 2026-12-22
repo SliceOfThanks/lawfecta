@@ -138,7 +138,47 @@ function guideAnswer(user: string): unknown {
     : { [key]: String(old[key] ?? "").replace(/[.\s]+$/, "") + (changing ? ", for every office" : "") + ", including walk-in clients." };
   return { kind: "draft", reply: "I suggest this wording.", draft: { section: key, values, note: changing ? "Clearer wording, for every office" : "Clearer wording", ...more } };
 }
+// Step 142 (docs/briefs/step-142-chat-to-sop-first-draft.md): the three new requests. Each is matched on its own
+// marker sentence and checked before the older answers, so none of those changes.
+const C2D_PLACEHOLDER = /\[\s*(?:to confirm|attorney to verify|add|check|fill in|insert)\b[^\]]*\]/i;
+function c2dAnswer(system: string, user: string): unknown {
+  let c = user; try { c = String(JSON.parse(user).content ?? user); } catch { c = user; }
+  // The quick answers card in Ask Dela AI: three points, one with choices, one with a suggestion, one plain
+  if (system.includes("You prepare the quick answers card.")) return { points: [
+    { id: "q1", kind: "open", question: "What happens after the second unanswered call?", choices: ["Send a closing email", "Close the inquiry", "Tell the attorney"], suggest: "" },
+    { id: "q2", kind: "gap", question: "What should happen when a form arrives after hours?", choices: [], suggest: "A form that arrives after hours is handled at the start of the next business day." },
+    { id: "q3", kind: "where", question: "Where is the booking link kept?", choices: [], suggest: "" }] };
+  // The plan of a finishing pass: a question, two choices and a suggestion for every point it was sent (the api must
+  // drop the suggestion where none is allowed)
+  if (system.includes("You prepare the finishing pass.")) {
+    let pts: Array<Record<string, unknown>> = [];
+    try { pts = JSON.parse(c.split("The open points:\n")[1] ?? "[]"); } catch { pts = []; }
+    return { points: pts.map((x) => ({ id: x.id, question: "What does your firm do about this: " + String(x.point ?? "").replace(/[.?\s]+$/, "").slice(0, 120) + "?", choices: ["The attorney decides", "The paralegal handles it"],
+      suggest: "The paralegal handles it the same business day and tells the attorney." })) };
+  }
+  // The finishing pass in the chat beside the document: one draft with two parts. The first takes a placeholder out
+  // and puts the member's first answer there; the second adds the next answer to another section.
+  if (system.includes("in a chat beside the document") && c.includes("This is the finishing pass.")) {
+    const at = c.indexOf("as JSON:\n");
+    let d: Record<string, any> = {};
+    try { d = JSON.parse(c.slice(at + 9).split("\n\n")[0]); } catch { d = {}; }
+    const answers = [...c.matchAll(/^\d+\. .*? The member's answer: (.*)$/gm)].map((m) => (m[1].trim() === "does not apply" ? "This does not apply here." : m[1].trim().replace(/[.\s]*$/, ".")));
+    const a1 = answers[0] ?? "The paralegal handles it.", a2 = answers[1] ?? "The attorney was told.";
+    const parts: unknown[] = [];
+    const fields = ["trigger", "purpose", "scope", "done_when", "timing", "preferred", "start_point", "end_point", "exceptions"].filter((k) => typeof d[k] === "string" && d[k]);
+    const st = (Array.isArray(d.steps) ? d.steps : []).find((x: Record<string, any>) => C2D_PLACEHOLDER.test(String(x?.text ?? "")));
+    let used = "";
+    if (st) parts.push({ step_id: st.id, action: "replace", step: { ...st, text: String(st.text).replace(C2D_PLACEHOLDER, a1.replace(/\.$/, "")), basis: "said" } });
+    else { used = fields.find((k) => C2D_PLACEHOLDER.test(d[k])) ?? ""; if (used) parts.push({ section: used, values: { [used]: String(d[used]).replace(C2D_PLACEHOLDER, a1.replace(/\.$/, "")) } }); }
+    const other = fields.find((k) => k !== used && !C2D_PLACEHOLDER.test(d[k]));
+    if (other) parts.push({ section: other, values: { [other]: String(d[other]).replace(/\s+$/, "") + " " + a2 } });
+    return { kind: "draft", reply: "I suggest writing your answers into " + parts.length + " parts.", draft: { parts, note: "Your answers to what was left", assumed: [], confirm: [] }, also: [] };
+  }
+  return null;
+}
 function documentAnswer(system: string, user = ""): unknown {
+  const c2d = c2dAnswer(system, user);
+  if (c2d) return c2d;
   if (system.includes("in a chat beside the document")) return guideAnswer(user);
   // Step 121: the independent reviewer. The answer is built from the packet it was sent: a document that names who approves
   // is ready; otherwise two real findings and one with a made-up quote, which must never reach the screen.
@@ -374,6 +414,26 @@ async function fakeArea(u: string, opts: RequestInit): Promise<Response | null> 
     : { area: keys, confidence: "clear", options: [], reason: "It opens and organises a matter." };
   return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(a) } }], usage: { prompt_tokens: 40, completion_tokens: 12 } });
 }
+// Step 143: gen-wait-test.js makes Dela AI slow, or fail, when it writes a document from a chat, with POST
+// /test/draftwait: a number of milliseconds ("12000"), "down", "down:<milliseconds>" (wait, then fail), or "hold" (the
+// draft waits until the test posts another value: "" lets it be written, "down" makes it fail; two minutes at most).
+// With "hold" a test decides when the document is ready, so no check depends on how fast the machine is. Only the
+// request that writes the draft is touched (its system prompt opens as draftSystem does); after the wait it is answered
+// as before. Empty (the default): nothing waits, so no other suite changes.
+let draftWait = "";
+async function fakeDraftWait(u: string, opts: RequestInit): Promise<Response | null> {
+  if (!draftWait || !u.startsWith("https://api.openai.com/v1/chat/completions") || typeof opts.body !== "string") return null;
+  const body = JSON.parse(opts.body);
+  if (!String(body?.messages?.[0]?.content ?? "").startsWith("You are Dela AI, the document assistant inside Lawfecta, writing one ")) return null;
+  if (draftWait === "hold") {
+    const until = Date.now() + 120000;
+    while (draftWait === "hold" && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
+    return draftWait === "down" ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
+  }
+  const [first, second] = draftWait.split(":"), down = first === "down", wait = Number(down ? second : first);
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  return down ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
+}
 // Webhook receiver stand-in (Step 7): hooks.example.com is a public address that records what it gets
 const webhookHits: Array<{ type: string; body: string; signature: string }> = [];
 // Step 96b-2: the public help sites DELA reads in tool-reading-test.js
@@ -508,6 +568,8 @@ const deps = {
     if (st) return st;
     const area = await fakeArea(u, url instanceof Request ? { body: opts.body } : opts);
     if (area) return area;
+    const slow = await fakeDraftWait(u, url instanceof Request ? { body: opts.body } : opts);
+    if (slow) return slow;
     const ai = fakeAi(u, url instanceof Request ? { headers: url.headers, body: opts.body } : opts);
     if (ai) return ai;
     if (u.endsWith("/dispatches")) { lastDispatch = JSON.parse(String(opts.body)); return new Response(null, { status: 204 }); }
@@ -539,6 +601,7 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
     return Response.json({ rows: Array.isArray(r) ? r.at(-1).rows : r.rows });
   }
   if (url.pathname === "/test/ckmode" && req.method === "POST") { ckMode = (await req.text()).trim(); return Response.json({ ok: true, mode: ckMode }); }
+  if (url.pathname === "/test/draftwait" && req.method === "POST") { draftWait = (await req.text()).trim(); return Response.json({ ok: true, mode: draftWait }); }
   if (url.pathname === "/test/area" && req.method === "POST") { areaMode = (await req.text()).trim(); return Response.json({ ok: true, mode: areaMode }); }
   // Step 114 (articles-card-test.js): what DELA sent to the website as community articles
   if (url.pathname === "/test/bd-articles") return Response.json(bdArts);
