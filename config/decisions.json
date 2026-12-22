@@ -1081,6 +1081,51 @@
           "value": false,
           "status": "C",
           "source": "C-21"
+        },
+        {
+          "key": "profile.import_free",
+          "label": "Import from LinkedIn: imports that use no Dela AI actions, for each member and side",
+          "value": 1,
+          "unit": "imports",
+          "status": "C",
+          "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
+          "note": "An attorney workspace and a freelancer workspace each have their own. An import on the member's own AI key does not use it up. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
+        },
+        {
+          "key": "ai.credits.profile_import",
+          "label": "Import from LinkedIn: Dela AI actions for each import after the free ones",
+          "value": 2,
+          "unit": "credits",
+          "status": "C",
+          "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
+          "note": "On Lawfecta's key only. Nothing is counted on the member's own key. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
+        },
+        {
+          "key": "profile.import_per_day",
+          "label": "Import from LinkedIn: imports a member may make in a day, for each side",
+          "value": 5,
+          "unit": "a day",
+          "status": "C",
+          "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
+          "note": "Only imports that gave a draft are counted. The day is the last 24 hours. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
+        },
+        {
+          "key": "profile.import_max_mb",
+          "label": "Import from LinkedIn: the largest PDF",
+          "value": 5,
+          "unit": "MB",
+          "status": "C",
+          "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
+          "note": "A larger file is refused with the reason. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
+        },
+        {
+          "key": "profile.import_max_pages",
+          "label": "Import from LinkedIn: the most pages a PDF may have",
+          "value": 15,
+          "unit": "pages",
+          "status": "C",
+          "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
+          "note": "A longer file is refused with the reason. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
         }
       ]
     },

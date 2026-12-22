@@ -31,9 +31,12 @@ IMAGES = ROOT / "docs" / "images" / "help"
 PICS_FROM_PAGE = "../../../docs/images/help/"
 
 # Features still limited to the Lawfecta Team or the access list on 2026-11-30: their guides wait in add-later/
-HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "chat_to_draft"}
+HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "checklist_generate", "dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments", "linkedin_import", "settings_tabs", "chat_to_draft"}
 
 # Category > Section > guides, in the order a reader needs them
+# Step 143 (switch settings_tabs, held): when it is on for everyone, take it out of HELD_SWITCHES and place
+# "settings-three-tabs" after "settings-and-account", and "ai-options", "own-api-key", "dela-ai-mcp-connector" after
+# "dela-in-chatgpt-claude" (docs/handoff/release-step-143-ai-options.md, sections 3 and 5)
 SECTIONS = [
     ("Platform Overview", "Getting started with Dela AI", "What Dela AI is, how to move around it, and the words it uses.",
      ["what-is-dela", "switching-sides", "words-you-will-see", "act-on-a-notice", "notifications-and-emails", "inbox-and-messages", "meetings-and-calls", "settings-and-account", "community"]),

@@ -89,8 +89,14 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 84: a draft made from a chat says what was written and what is left, the "Quick answers before I write
          # it" card and "Finish this with Dela AI" (step 142, switch chat_to_draft): one new guide, four revised
          "84": ROOT / "supabase" / "migrations" / "0722_help_chat_to_draft.sql",
+         # Wave 86: Settings in three tabs, AI options, the own API key and the MCP connector (step 143, switch settings_tabs).
+         # Waves 82, 84 and 85 are left for the steps of other chats still on their way (141 and 142).
+         "86": ROOT / "supabase" / "migrations" / "0731_help_ai_options.sql",
          # Wave 88 adds no article: the older freelancer guides name the one Profile menu (step 130g, the page for everyone)
-         "88": ROOT / "supabase" / "migrations" / "0740_help_profile_everyone.sql"}
+         "88": ROOT / "supabase" / "migrations" / "0740_help_profile_everyone.sql",
+         # Wave 90: "Import from LinkedIn" on the Profile page, one guide for freelancers and one for attorneys (step 141,
+         # switch linkedin_import)
+         "90": ROOT / "supabase" / "migrations" / "0714_help_linkedin_import.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

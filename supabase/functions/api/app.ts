@@ -33,7 +33,8 @@ import { plainText } from "./lib/ai/text.ts";
 import { IMAGE_SECTIONS } from "./lib/documents/images.ts";
 import { BACK_OFFICE, BUILD_C2D, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, BUILD_TYPES_NOW, nowReply, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type Build, type PlanDoc } from "./lib/ai/ask.ts";
 import { CHECK_PROMPT, SENSITIVE_CHECK_PROMPT, clientDetails, messageLooksSensitive, patternCheck, readCheckAnswer, readSensitiveAnswer, reminderKinds } from "./lib/ai/clientcheck.ts";
-import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
+import { CONTENT_TYPES, pdfLines, readText, sha256, sniff } from "./lib/files/check.ts";
+import { categoryList, fileName as nameInFile, importPrompt, importSystem, IMPORT_PDF_MIN, IMPORT_TEXT_MIN, looksLinkedIn, readImport, sameName, stripForAi } from "./lib/profiles/import.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
@@ -5191,14 +5192,18 @@ async function profileGet(ctx: Ctx) {
   // Step 140: the "Your promotions" card, behind the switch fl_promotions, with the same plan rule as articles
   const promotionsOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
   const promoCard = promotionsOn ? { promotions_on: true, ...(await promotionLinks(ctx, s.person_id)) } : { promotions_on: false };
-  return json(ctx, { ...r, two_way: twoWay, listing_pulled: pulled, listing_held: pullHeld, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, ...promoCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  // Step 141: "Import from LinkedIn" for this side: is it on, the free imports left, what a later one costs, the limits
+  const imp = await rpc<Record<string, any>>(ctx, "dela_linkedin_import_state", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+  const settings = { ...(r.settings && typeof r.settings === "object" ? r.settings : {}),
+    import: { on: imp?.on === true, free_left: Number(imp?.free_left ?? 0), cost: Number(imp?.cost ?? 0), per_day: Number(imp?.per_day ?? 0), max_mb: Number(imp?.max_mb ?? 0), max_pages: Number(imp?.max_pages ?? 0) } };
+  return json(ctx, { ...r, settings, two_way: twoWay, listing_pulled: pulled, listing_held: pullHeld, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, ...promoCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
 }
 
 // The listing photo as a DELA photo file: profiles/<person>/listing-<16 hex of the address>.png|jpg, copied once per
 // address. "" when the listing has no photo (or only the site's default picture); null when the website cannot be read
 // or the picture cannot be used, so nothing changes. Only pictures on the website's own host (or bd.photo_hosts).
-// The body of a response, or null as soon as it passes max bytes
-async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
+// The body of a response (or of an upload request), or null as soon as it passes max bytes
+async function readCapped(res: Response | Request, max: number): Promise<Uint8Array | null> {
   if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); return b.length > max ? null : b; }
   const reader = res.body.getReader();
   const parts: Uint8Array[] = [];
@@ -5510,6 +5515,132 @@ async function profileDraft(ctx: Ctx) {
   const d = normalizeProfile({ headline: out.headline, summary: plainText(String(out.summary ?? "")), skills: out.skills, software: out.software, services: s.side === "freelancer" ? out.services : [] });
   return json(ctx, { ok: true, source: ai.source, draft: { headline: d.headline, summary: d.summary, skills: d.skills, software: d.software, services: d.services },
     questions: (Array.isArray(out.questions) ? out.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 4) });
+}
+
+// ---------- Step 141: Import from LinkedIn (docs/briefs/step-141-import-from-linkedin.md) ----------
+// POST /profile/import: the request is the PDF itself (LinkedIn's "Save to PDF" of the member's own profile).
+// POST /profile/import-text: { text, mine, ci } for "Paste the text instead".
+// Both act on the side the member is signed in on and answer with a draft of the profile sections. Nothing is saved:
+// the member reviews the draft and saves the profile through /profile/save, where every rule of the profile applies.
+// The file is read in memory and never stored. Its "Contact" column and every contact detail leave the text in code
+// before the AI sees it (lib/profiles/import.ts). The order of the checks: the switch and permission, the day's limit,
+// the file, is it LinkedIn's, the name, sensitive data and client information, Dela AI actions, the AI.
+// An import is counted only when a draft is returned; the same file twice gets the first answer and is counted once.
+// AI review of step 141 (issue 129): a place is held in the database before the AI runs (dela_linkedin_import_begin),
+// so two files sent at the same moment get one free import and a request past the day's limit never reaches the AI.
+// Every way out without a draft gives the place back (dela_linkedin_import_cancel). When the import is refused at the
+// end, after the AI ran on Lawfecta's key, the member's Dela AI actions are given back as for an AI failure.
+async function profileImport(ctx: Ctx, pasted: boolean) {
+  const s = await memberSide(ctx);
+  const q = ctx.url.searchParams;
+  const yes = (k: string) => (pasted ? ctx.body[k] === true || ctx.body[k] === 1 || ctx.body[k] === "1" : q.get(k) === "1");
+  const mine = yes("mine"), anyway = yes("anyway");
+  // The checks and the AI run read these from the request body; a file upload carries them in its address
+  if (yes("ci")) ctx.body.confirm_no_client_info = true;
+  if (!pasted) {
+    if (q.get("once") === "1") ctx.body.lawfecta_once = true;
+    if (q.get("attempt")) ctx.body.attempt = int(q.get("attempt"));
+  }
+  const maxMb = Number(await setting(ctx, "profile.import_max_mb", "5")) || 5;
+  let bytes: Uint8Array | null = null, text = "", tooBig = false;
+  if (pasted) text = typeof ctx.body.text === "string" ? ctx.body.text.split("\u0000").join("") : "";
+  else {
+    const said = Number(ctx.req.headers.get("content-length") ?? "");
+    if (Number.isFinite(said) && said > maxMb * 1048576) tooBig = true;
+    else {
+      // Read in pieces and stop as soon as it passes the limit: a request need not say how big it is
+      bytes = await readCapped(ctx.req, maxMb * 1048576);
+      if (!bytes) tooBig = true;
+    }
+  }
+  const hash = tooBig ? null : pasted ? await sha256Hex("pasted profile text\n" + text.trim()) : await sha256(bytes!);
+  // Permission is checked now, in the database, with whether this same file was answered already and the day's limit.
+  // When the import may go on, a place is held for it (import_id): the free import, if one is left, and the day's count.
+  const b = await rpc<Record<string, any>>(ctx, "dela_linkedin_import_begin", { p_person: s.person_id, p_side: s.side, p_hash: hash });
+  if (!b?.ok) return json(ctx, { ok: false, reason: b?.reason ?? "import_off" });
+  const left = (x: Record<string, any>) => ({ free_left: Number(x.free_left ?? 0), cost: Number(x.cost ?? 0) });
+  if (b.duplicate === true && b.answer && typeof b.answer === "object") return json(ctx, { ok: true, ...b.answer, ...left(b) });
+  if (b.limit_reached === true) return json(ctx, { ok: false, reason: "import_daily_limit", per_day: Number(b.per_day) });
+  if (tooBig) return json(ctx, { ok: false, reason: "file_too_big", max_mb: maxMb });
+  const held = uuid(b.import_id);
+  if (!held) return json(ctx, { ok: false, reason: "import_off" });
+  let counted = false;
+  try {
+    const r = await profileImportRun(ctx, s, pasted, { bytes, text, hash: hash!, mine, anyway, held, free: b.free === true, cost: Number(b.cost ?? 0), maxPages: Number(b.max_pages) || 1 });
+    counted = r.ok === true;
+    return json(ctx, r);
+  } finally {
+    // No draft: the held place is given back, so nothing is counted and a claimed free import is free again
+    if (!counted) await rpc(ctx, "dela_linkedin_import_cancel", { p_person: s.person_id, p_side: s.side, p_id: held }).catch((e) => console.error("linkedin_import_cancel", String(e).slice(0, 120)));
+  }
+}
+// The import itself, with its place held: the file checks, the name, sensitive data, the AI, and the count
+async function profileImportRun(ctx: Ctx, s: Session & { side: "attorney" | "freelancer" }, pasted: boolean, o: { bytes: Uint8Array | null; text: string; hash: string; mine: boolean; anyway: boolean; held: string; free: boolean; cost: number; maxPages: number }): Promise<Record<string, any>> {
+  let text = o.text, biggest = "";
+  if (pasted) {
+    if (text.trim().length < IMPORT_TEXT_MIN) return { ok: false, reason: "tell_us_more" };
+  } else {
+    const file = o.bytes!;
+    const sn = sniff("pdf", file);
+    // A PDF that carries a script or a hidden file is refused like a file that is not a PDF, with what was found
+    if (!sn.ok) return { ok: false, reason: "not_pdf", ...(sn.reason === "active_content" ? { found: "active_content" } : {}) };
+    // The virus check of every upload, when a scanner is set up. Without one the file is still only read here, in
+    // memory, as text: it is never stored, opened by anyone or passed on.
+    const scan = await confScan(ctx, file, "linkedin-profile.pdf");
+    if (!scan.ok && scan.reason !== "virus_scan_not_set_up") return { ok: false, reason: scan.reason ?? "virus_scan_failed" };
+    const pdf = await pdfLines(file, o.maxPages);
+    if (!pdf.ok) return pdf.reason === "too_many_pages" ? { ok: false, reason: "too_many_pages", max_pages: o.maxPages, pages: pdf.pages } : { ok: false, reason: pdf.reason === "protected" ? "pdf_protected" : "not_pdf" };
+    text = pdf.text; biggest = pdf.biggest;
+    if (text.replace(/\s+/g, "").length < IMPORT_PDF_MIN) return { ok: false, reason: "no_text" };
+  }
+  const linkedin = looksLinkedIn(text);
+  if (!pasted && !linkedin && !o.anyway) return { ok: false, reason: "not_linkedin", can_use_anyway: true };
+  // The name in the file against the profile name (step 140's comparison). A difference never refuses by itself: the
+  // member ticks "This is my own LinkedIn profile". The import has no effect on the LinkedIn check.
+  const prof = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+  const saved = normalizeProfile(prof?.body);
+  const inFile = nameInFile(text, biggest);
+  const nameDiffers = !!inFile && !!saved.first_name && !!saved.last_name && !sameName(saved.first_name, saved.last_name, inFile);
+  if (nameDiffers && !o.mine) {
+    return { ok: false, reason: "name_differs", file_person: inFile, profile_person: (saved.first_name + " " + saved.last_name).trim() };
+  }
+  const forAi = stripForAi(text);
+  if (forAi.text.replace(/\s+/g, "").length < IMPORT_PDF_MIN) return { ok: false, reason: pasted ? "tell_us_more" : "no_text" };
+  const warn = await sensitive(ctx, s, forAi.text, "public");
+  if (warn) return warn;
+  // Freelancers: the website's own categories, to choose from. Dela AI never makes a category.
+  const cats = s.side === "freelancer" ? categoryList(await rpc<Record<string, any>>(ctx, "dela_categories", {}).catch(() => null)) : null;
+  const read = (t: string) => readImport(s.side, readJson(t), cats, saved);
+  // The draft exists: complete the held place. The database checks permission and the day's limit again at this
+  // moment. source: whose key wrote it. On the member's own key the free import is not used up and nothing is counted
+  // in Dela AI actions. The tick on a file with another name is recorded (never the name).
+  let answer: Record<string, any> | null = null, done: Record<string, any> | null = null, failed: unknown = null;
+  const count = async (t: string, source: string) => {
+    const got = read(t);
+    if (!got) return (done = { ok: false, reason: "ai_failed", code: "bad_answer" });
+    // The main category is shown and saved only where the skills layout is on for the member (step 128)
+    if (s.side === "freelancer" && "category_top" in got.draft && !(await skillsLayoutOn(ctx, s.person_id))) got.draft.category_top = "";
+    answer = { source, linkedin, draft: got.draft, questions: got.questions };
+    done = await rpc<Record<string, any>>(ctx, "dela_linkedin_import_done", { p_person: s.person_id, p_side: s.side, p_id: o.held, p_hash: o.hash, p_kind: pasted ? "text" : "pdf",
+      p_free: o.free && source === "lawfecta", p_own_key: source !== "lawfecta", p_actions: source === "lawfecta" ? o.cost : 0, p_name_ticked: nameDiffers && o.mine, p_answer: answer });
+    return done;
+  };
+  // One key for one held place: the same file after its day, or after a failed try, is a new import with a new key
+  const idem = "liimport:" + o.held;
+  if (o.free) FREE_RUN.add(ctx);
+  // isolated: the AI is sent the file's words and nothing Dela AI knows about the member, so the draft holds only what the file says.
+  // The last argument runs when the answer is usable and Dela AI actions are reserved for it (Lawfecta's key, not a
+  // free import): the import is counted there, and when the database refuses it the reserved actions are given back
+  // exactly as for an AI failure, so a member never pays for a draft they do not get.
+  const ai = await runAi(ctx, s, idem, importSystem(s.side), [{ role: "user", content: importPrompt(s.side, forAi.text, cats) }], o.cost, true, (t) => read(t) !== null, true,
+    async (t) => { try { return (await count(t, "lawfecta"))?.ok !== true; } catch (e) { failed = e; return true; } });
+  if (failed) throw failed;
+  if (!ai.ok) return ai;
+  // A free import, the member's own key, or a cost of 0: nothing was reserved, so the import is counted here
+  if (!done) await count(ai.text, ai.source);
+  const d = done as Record<string, any> | null;
+  if (!d?.ok || !answer) return { ok: false, reason: d?.reason ?? "import_off", ...(d?.code ? { code: d.code } : {}), ...(d?.per_day !== undefined ? { per_day: Number(d.per_day) } : {}) };
+  return { ok: true, ...(d.duplicate === true && d.answer && typeof d.answer === "object" ? d.answer : answer as Record<string, any>), free_left: Number(d.free_left ?? 0), cost: Number(d.cost ?? 0) };
 }
 
 // ---------- Step 96a: the guided path for a new freelancer ----------
@@ -12569,7 +12700,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
   try {
     let body: Record<string, unknown> = {};
     // Speech and profile photos arrive as the file itself, not JSON; their handlers read them with their own size limits
-    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/image" && path !== "/articles/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
+    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/import" && path !== "/profile/image" && path !== "/articles/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
       const text = await req.text();
       // A tech catalog upload is the whole CSV, so it may be larger than other requests
       if (text.length > (path === "/admin/catalog/preview" ? 1024 * 1024 : MAX_BODY)) throw new HttpError(413, "too_large");
@@ -13191,6 +13322,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /profile/prepared/done": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_claim_posts_done", { p_person: s.person_id })); }
       case "POST /profile/draft": return await profileDraft(ctx);
       case "POST /profile/photo": return await profilePhoto(ctx);
+      case "POST /profile/import": return await profileImport(ctx, false);
+      case "POST /profile/import-text": return await profileImport(ctx, true);
       case "POST /profile/image": return await profilePhoto(ctx, true);
       case "GET /articles/mine": return await articlesMine(ctx);
       case "GET /promotions/mine": return await promotionsMine(ctx);

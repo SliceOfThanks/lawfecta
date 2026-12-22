@@ -79,6 +79,25 @@ Things to know:
 
 Help Center: "Draw and change a swimlane chart" (https://www.lawfecta.co/dela?tab=help&article=swimlane-chart)
 
+## 2026-12-21 · Version step 116 fix 1 · Fix: the Profile page opened in two tabs at once now shows the same, newest words in both
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co), for everyone.
+
+Summary: Your profile form in Dela AI and your public Lawfecta directory page always match: a change saved in one place shows in the other. In one rare case that did not hold. If you changed your public page and then opened the Profile page twice at the same moment (two tabs, two windows, or a computer and a phone), one of the two could show your older words. Both now show what is saved.
+
+What is fixed:
+- Two forms opened at the same moment show the same words. After a change on your public page, open the Profile page (https://www.lawfecta.co/dela?tab=profile) in as many tabs or windows as you like: each one shows the change. Before, the form that opened a moment later could show the words from before the change. Why it helps: you never work from an older copy of your own profile.
+- A save from the second form is accepted. Before, when you changed a box in the form that showed the older words and clicked the save button at the bottom of the form ("Save and update my directory listing"), the save was refused with the message "Your profile was changed in another tab or window. Refresh the page to see the latest, then make your change again." You then had to refresh the page and type your change again. The second form now holds the saved profile, so its save goes through.
+- The same holds when you save in one tab at the very moment another tab is opening: the tab that was opening shows what you just saved.
+
+Things to know:
+- There is nothing to turn on and nothing to do.
+- The line "Updated from your public page:" with the names of the boxes shows once, in the form that took the change. The other form shows the new words without that line.
+- If you leave a tab open for a while and save in another tab in the meantime, the older tab still asks you to refresh before it saves. That protects your newer words, and it did not change.
+- How the form and the public page match did not change: a change shows in the other place after you save it, and the form reads your public page each time it opens.
+- Plans, prices and the 5% platform fee did not change.
+
+Help Center: no new article. "Your profile form and your public page always match" (https://www.lawfecta.co/dela?tab=help) stays correct as written.
 ## 2026-12-14 · Version step 133 · The Lawfecta Team can choose which AI model runs Dela AI (OpenAI or Claude)
 For: both attorneys and freelancers (nothing to do; the change is in the Lawfecta Team's admin area)
 Where: Live (www.lawfecta.co)
