@@ -2,6 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-22): jsDelivr's 50 MB limit solved without deleting anything (tooling, branch claude/affectionate-darwin-izo6t7, commit 2feefc8e)
+- Done: .gitattributes leaves documents, tests and the HelpCrunch copy out of the download package (21.8 MB, was 50.25 MB); tools/package_size.py and its test in GitHub Tests. STATUS.md, top.
+- Needs doing: every chat merges the branch before its next release. Pilot check PKG-1 (the next real api deploy through jsDelivr).
+- Waiting on Stacey (optional): whether to also remove the 10 MB of picture copies under exports/helpcrunch/images, compress the help pictures, or move old check files out. docs/briefs/jsdelivr-package-size.md.
+
 ## Newest (2026-12-22): step 130g RELEASED to everyone (release record 61, api 262, 0740). STATUS.md, top
 - Done: the three Profile switches are on for everyone, 19 guides revised on the site, the claim page fix is live, change log entry and hand-off document written.
 - Needs work, every chat: the repository is over jsDelivr's 50 MB limit, so an api deploy must import from raw.githubusercontent.com until the repository is smaller (STATUS.md, step 130g).
