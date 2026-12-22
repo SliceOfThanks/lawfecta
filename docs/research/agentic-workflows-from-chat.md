@@ -1,109 +1,229 @@
-# Agentic AI workflows from the Dela AI chat: evaluation and plan
+# Automations from the Dela AI chat: research and build plan
 
-Written 2026-12-22. Research and planning only. Nothing was built, released or changed on the site.
+Version 2, written 2026-12-22. Research and planning only. Nothing was built, released or changed on the site.
 
-Stacey's question (2026-12-22): when a member is chatting with Dela AI and an automation opportunity shows up, can Dela AI create an agentic AI workflow for that member, so they can build, evaluate, test and deploy it on Lawfecta?
+Stacey's question (2026-12-22): when a member is chatting with Dela AI and an automation opportunity shows up, can Dela AI create an agentic AI workflow for that member, so they can build, evaluate, test and deploy it on Lawfecta? Then: "Need better research and plan on how it gets built."
 
-Read from: the code the site runs (release record 65, commit ba33fbdf, read through branch claude/bold-brown-ve6xjx), docs/specs 00 to 05, docs/PLAN.md, config/decisions.json, docs/briefs/step-4d-guided-setup-delegate-automate.md.
+What was read for this version:
+- The code the site runs (release record 65, commit ba33fbdf, read through branch claude/bold-brown-ve6xjx at be837507, which also holds step 142, built and not yet released).
+- docs/specs 00 to 05, docs/PLAN.md, config/decisions.json, the step 4d, 2b, 118a, 126 and 142 briefs.
+- Public sources on how other products build this, the engineering patterns, security guidance and lawyer ethics guidance. Vendor pages could only be read as search extracts from this chat, so prices and exact wording must be checked on the page before anyone quotes them. Items marked (to confirm) were not checked against the primary page.
 
-## The answer
+## 1. The answer
 
-Yes, it can be done, in stages. The first stage is small and low risk. The full version (an agent that acts in a member's outside tools on its own) depends on two things Dela AI does not have today: connections to those tools, and an approved way to handle client data.
+Yes. Build it as four releases. Each one is useful on its own, sits behind its own switch, and can stop there.
 
-## What Dela AI has today
+The main design choice, backed by every source: Dela AI writes a **fixed workflow with visible steps, with AI inside some steps**. It does not start a free-running agent that decides its own actions. The member reads the steps, tests them on real past items, and an attorney switches it on.
 
-- The chat already notices this kind of thing. Its rules say that when it sees double entry, a manual copy between tools, a hidden decision or a missing check, it may offer one improvement.
-- "Automate or delegate" (step 4d) finds steps to automate in an approved document, and estimates the hours saved each month. Its "Automate" answer only names a tool, or offers "Hire a freelancer to set it up". Nothing runs.
-- SOP steps already hold what an automation needs: the tool, the menu path, the minutes, the role, the trigger and the "Attorney decides" mark.
-- A background job queue that runs every minute, retries, and has an unused "waiting for approval" state.
-- Outgoing webhooks, sealed storage for members' AI keys, AI action counting, switches, an emergency pause and an audit log.
-- The connector for ChatGPT and Claude has 20 or so typed, permission-checked actions (read and draft only). These are the best base for the actions an agent may take.
+## 2. What the research found
 
-## What is missing
+### How other products build it
 
-- The chat cannot take actions. It only writes text and cards.
-- Dela AI has no connection out to a member's tools (Clio, Gmail, Outlook, calendars, Drive). "Connected apps" on the AI options screen means ChatGPT and Claude connecting in.
-- There is nowhere to store a workflow, its versions or its runs, and nothing that runs steps.
-- There is no approval inbox, no test run, no scoring of results, no spending cap per run, and no plan limit for automations.
+- Nearly all follow the same path: describe it in words, the AI drafts visible steps, the user inspects and edits, a test run, then a separate "turn on" click. Zapier Copilot, Make (Maia), n8n, Relay.app, Microsoft Copilot Studio and Google Workspace Studio all generate fixed workflows. https://help.zapier.com/hc/en-us/articles/38215656607757 , https://learn.microsoft.com/en-us/microsoft-copilot-studio/flow-nl , https://relay.app/features/human-in-the-loop
+- Free-running agents (Zapier Agents, Lindy, Notion Custom Agents) are sold separately, cost more, and credit burn is the most common complaint. https://zapier.com/l/agents-pricing , https://www.notion.com/help/custom-agent-pricing
+- Microsoft shows a plan for review before it builds, will not publish a flow with errors, and test runs cost nothing. https://learn.microsoft.com/en-us/microsoft-copilot-studio/flow-designer
+- OpenAI's own Agent Builder and Evals products are being wound down in 2026 (to confirm). Do not build on a vendor's builder. https://openai.com/index/introducing-agentkit/
 
-## What the specs say
+### Legal products
 
-- Spec 04 (Phase 2, Agentic Operations and MCP) already describes agents with this flow: choose a role, see its job description, set what data it may use, set its freedom and budget, do a dry run on sample data, inspect what it would do, activate. Everything with real consequences starts switched off.
-- Spec 04 has a catalog of nine roles that Lawfecta defines. It does not cover Dela AI spotting an opportunity in a chat and building a custom agent for it. That is new and needs Stacey's decision.
-- Approval: "Approval binds exact action/target/amount/content version and expires." A "looks good" in the chat cannot switch an automation on.
-- Never: legal judgment, signing for someone, unlimited spending, messages to clients the attorney did not see, reuse of one client's information for another.
-- Proposed test bar before real use: right at least 95% of the time on low-risk test cases.
-- Rollout order: dry run first, then human approval of every action, then narrow standing permissions, then more only with evidence.
-- Spec 01: the AI may not define its own tools. It picks from a fixed list that Lawfecta wrote.
-- Spec 00: Phase 2 is conditional. Confidential client data stays out until a separate security and legal approval (open item O-07). No separate AI credit purchases at launch.
-- Step 4d, Stacey 2026-11-06: the review never runs on its own, because each review uses AI actions. An offer in the chat that costs nothing until the member clicks seems to fit, but it is her call.
-- Selling agents made by members or outside developers is deferred in specs 03, 04 and 05.
-- A mismatch to settle: docs/MVP_OVERVIEW.md and docs/PLAN.md describe Phase 2 as "connect the tools members already use". Spec 04 describes it as agents. This plan treats them as one track.
+- Clio Workflows (announced 2026): a firm starts from an existing SOP or describes a process, Clio builds the steps, the firm inspects them and sets review points before enabling. Clio says it never finalizes an action without consent, keeps an AI event log, and lets admins turn AI off. https://www.clio.com/about/press/clio-unveils-legal-ai-product-launches/ , https://www.clio.com/blog/manage-ai/
+- Lawmatics builds automations from one description "for you to review and approve". https://www.lawmatics.com/ai/merlin-copilot
+- Harvey: a saved draft is not live; an admin approves; any edit to a published workflow needs fresh approval. https://help.harvey.ai/articles/manage-workflow-permissions-and-sharing
+- What this means for Dela AI: starting from the firm's own SOPs is now the expected pattern, and Dela AI already holds those SOPs with structured steps.
 
-## How it would work for a member
+### Spotting an opportunity without being asked
 
-1. Spot. During a chat, Dela AI shows a card: what repeats, how often, how long it takes, the estimated hours saved each month. Showing the card is free.
-2. Build. The member clicks. Dela AI asks a few questions and writes the workflow: what starts it, each step, what it may read, which actions it may take, which steps need a person, and its spending cap. It is saved as a versioned document.
-3. Evaluate. Dela AI writes test cases from the SOP and the member's own examples, runs the workflow on them, and scores each result against the "Finished when" rules. The member sees the score and the failures.
-4. Test. A dry run on recent real items shows exactly what it would have done. Nothing is sent or changed.
-5. Deploy. The member approves that exact version on the website. At first every action waits for approval in one inbox. A stop button is always there.
-6. Watch. An activity page shows each run, what was approved or changed by hand, and the cost. A weekly summary reports time saved.
+- No vendor publishes how often "want me to automate this?" offers are accepted.
+- Research on coding assistants: suggestions at a natural stopping point got 52% engagement, and mid-task ones were dismissed 62% of the time. More frequent suggestions were used less. https://repository.tudelft.nl/record/uuid:344260ff-4494-497b-9761-c30e0b2229fc , https://arxiv.org/pdf/2410.04596
+- Task mining tools rank candidates by how often the task runs, how repeatable it is and how simple it is, and a person still decides. https://docs.uipath.com/task-mining/automation-cloud/latest/user-guide/unassisted-task-mining-analysis-guide
+- Rule for Dela AI: suggest once, with the evidence, after the member's question is answered, and remember a "no".
 
-## Stages
+### Ethics guidance for lawyers (not legal advice)
 
-**Stage 0: spot it and write the blueprint (small, low risk)**
-- The chat card, plus an "automation blueprint" document.
-- Three ways forward from the blueprint: "Hire a freelancer to set it up" (exists), a build brief the member takes to their own tool (Zapier, Make, Clio's own automations), or "Run it in Dela AI" when stage 1 exists.
-- Needs no new connection and no client data. It also creates gigs.
+- ABA Formal Opinion 512 (July 2024): competence, confidentiality with informed consent, supervision of non-lawyer help, communication and reasonable fees all apply to AI tools.
+- California's updated guidance (2026) says more autonomy means a stronger duty of oversight and written firm policies. https://www.calbar.ca.gov/sites/default/files/portals/0/documents/ethics/Generative-AI-Practical-Guidance.pdf
+- Alabama and Oregon opinions are reported to require a documented human checkpoint before an agent acts (to confirm; secondary sources only).
+- Design consequences: an attorney approves before anything leaves the firm or changes a record, a log shows who approved what, each workflow states what data its AI steps see, and the firm has one off switch.
 
-**Stage 1: agents that work inside Lawfecta only**
-- Uses only what Dela AI already holds: documents, gigs, proposals, messages, meetings, recurring work.
-- Every output is a draft or a proposed action that the member approves.
-- Good first candidates: a weekly delegation summary, follow-ups after a meeting, a gig draft when a recurring task is due, a check of each new proposal against the scope, a reminder when an SOP has not been reviewed.
-- Includes the evaluate, test, deploy and watch steps above.
+### What goes wrong in production
 
-**Stage 2: read from the member's tools**
-- Calendar and practice management first, read-only, as docs/PLAN.md already says.
-- Needs the confidential data decision (O-07).
+- Hidden instructions in content. A single crafted email made Microsoft 365 Copilot leak data with no click (EchoLeak, 2025). https://arxiv.org/html/2509.10540v1
+- Too much freedom. An agent deleted a production database during a freeze (Replit, 2025). https://www.theregister.com/2025/07/22/replit_saastr_response/
+- Approval fatigue. Anthropic reported that users approved 93% or more of permission prompts by reflex. https://www.anthropic.com/engineering/claude-code-auto-mode
+- Duplicates and runaway cost when a retry repeats a send.
+- Guidance from Anthropic and OpenAI agrees: use predefined steps for well-defined tasks, and keep agents for open-ended work. https://www.anthropic.com/engineering/building-effective-agents
+- The security papers agree on one rule: once untrusted text has been read, it must be impossible for that text to trigger an action. A stored workflow gives this for free, because the steps and allowed actions are fixed before anything is read. https://arxiv.org/abs/2506.08837 , https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/
 
-**Stage 3: act in the member's tools**
-- Each action approved, then narrow standing permissions.
-- Delete actions never requested.
+### Engineering
 
-## What would run the agents
+- Supabase limits: an Edge Function call may run 400 seconds on a paid plan, with 2 seconds of CPU. Database-to-function calls are fire and forget. So the jobs table must hold the truth. https://supabase.com/docs/guides/functions/limits
+- The proven pattern is one job per step, with each step's result saved, so a retry skips finished steps. Outside actions carry a key that makes a repeat harmless. Waiting for approval is a saved state with an expiry.
+- Outside workflow engines (Inngest, Trigger.dev, Cloudflare Workflows, Temporal) give waits and replay ready-made. Each would send firm data to a new company or need a new always-on server. A table-driven runner on the existing queue is reasonable at this size.
+- Anthropic's hosted agents (Claude Managed Agents) offer schedules, approval pauses, hard dollar caps and a grader. They are in beta, Claude only, keep run history at Anthropic, and are not available under zero data retention. Members' own keys would put the runs in the member's Anthropic account. Borrow the designs, not the service.
+- Testing: code checks first (right action, required fields, no forbidden action, within budget). An AI judge only for wording, as a plain pass or fail. Real past items make the best test cases. https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents , https://hamel.dev/blog/posts/evals-faq/
 
-| Option | For | Against |
-|---|---|---|
-| Our own runner on the existing job queue, with the AI choosing from a fixed list of Lawfecta actions | Fits the current setup. Works with Lawfecta's key and members' own OpenAI or Anthropic keys. The approval state already exists. Full control of logs and data. | We build the step runner, approvals, caps and test scoring. Each step must be its own job (a worker run lasts 50 seconds). Needs its own lane so it never delays email or payments. |
-| Anthropic's hosted agents (Claude Managed Agents) | Schedules, pause for approval, a hard dollar cap per run, versioned agents and a built-in grader that reworks a result until it meets a rubric. Much less to build. | Beta. Claude only. Run history is stored at Anthropic until deleted, and it is not available under zero data retention or HIPAA terms, so it needs the legal review before any client data. Billed for running time (about $0.08 an hour) on top of AI usage. |
-| The member's own automation tool (Zapier, Make, their practice software) | Nothing to run or secure at Lawfecta. Works today as the stage 0 route. | Lawfecta cannot test, watch or improve it. |
+## 3. What Dela AI's code gives us, and what it lacks
 
-Recommendation: the member's own tool as a stage 0 route; our own runner for stage 1, because stage 1 steps are mostly fixed rules with AI only where reading or writing is needed; look at the hosted option again at stage 2, after the data review.
+Paths are from the repository root. "app.ts" is supabase/functions/api/app.ts and "the browser file" is app/dela-app.js.
 
-## Risks
+**Ready to reuse**
+- The chat already emits hidden lines the code parses into cards (`PLAYBOOK:`, `TASK:`, `QUESTION:`; supabase/functions/api/lib/ai/ask.ts). The parsed card is saved in the message's `meta` and returned by `GET /ai/chat`.
+- The chat rules already say: "When you notice double entry, a manual copy between tools, a hidden decision or a missing check, you may offer one improvement, worded as a proposal".
+- Step 4d has the time-saved formula and the answer checks (lib/automate/model.ts: `hoursSaved`, `FREQUENCIES`, `RUNS_PER_MONTH`, `timeInputs`), and a "dismissed" table.
+- SOP steps hold the tool, menu path, minutes, role and the "Attorney decides" mark. Step 126 adds "Starts when" and "Finished when".
+- The job queue (table `jobs`, functions `dela_job_enqueue`, `dela_job_lease`, `dela_job_finish`, `dela_job_postpone`) with retries, leases and unique keys.
+- The connector's actions (`mcpTools`, `mcpCall` in app.ts) are typed and permission-checked, and can be called inside the server with a member identity.
+- AI plumbing: `runAi` reserves and settles AI actions, validates JSON answers, and refunds a failed call. Members' own keys already work.
+- Switches, settings, per-plan limits, the emergency pause by area, holds and the audit log.
+- Screen precedents: the "Decisions, Blockers & Work Progress" page, "Needs your attention" on Home, pages inside Ask Dela AI (`DW_PAGES`), admin tabs.
 
-- Unauthorized practice and supervision. The agent must never make a legal call. Keep the "Attorney decides" rule enforced by code, and let only an attorney approve and activate.
-- Client data. Most real firm automations (intake, billing, email) touch it. Stage 1 avoids it. The sensitive data checks run today only on what a member types or uploads; a runner needs them on what it reads and writes too.
-- Instructions hidden in documents or messages. Treat everything the agent reads as content. Check every action in code.
-- Cost. A run is several AI calls. A Free plan's 25 actions a month would be used up within days. It needs its own limits and a cap per run.
-- Doing something twice. Every action needs a key that makes a repeat harmless, as money actions have now.
-- More work for the attorney. Spec 04: "A high number of autonomous actions is not a success metric if the attorney spends more time correcting them." Measure edits and rejections.
-- Lawfecta's own business. An automated step is a step no freelancer is hired for. Pairing every automation with "Hire a freelancer to set it up" and to maintain it keeps the marketplace in the loop.
+**Missing or in the way**
+- The AI code has no tool calling (lib/ai/providers.ts). Version 1 does not need it: code picks the step, and the AI step answers in checked JSON.
+- No tables for workflows, versions, runs or approvals.
+- The worker runs jobs one at a time in time order. A long automation would delay emails. It checks the pause only for email jobs.
+- `jobs.idempotency_key` is unique forever, so each step attempt needs its own key (run, step, attempt).
+- The `waiting_approval` job state is never used. Keep the wait on the run record instead.
+- Adding a new document kind is costly (the checklist kind took a migration of about 1,000 lines). Use separate tables.
+- The connector's own safety checks (pause, plan, switch, name shield, log) sit outside `mcpCall`. The runner must do them itself and keep its own log.
+- The connector's draft actions build their repeat-protection key from the connection and the playbook only. The runner must put the run in that key or a second run returns the first draft.
+- `ai_usage.task` and `runAi` are fixed to "chat". A new task label needs a migration and one more argument.
+- Tests assert the chat rules word for word, with `BUILD_RULES` and `BUILD_C2D` side by side. New rules go in a new block after them, never inside.
+- The fixed part of the chat prompt is already about 24,000 characters. Keep the new block short.
 
-## Decisions for Stacey, each with a recommendation
+## 4. Decisions this plan makes
 
-1. May Dela AI build a custom workflow for one member, or only offer roles from a Lawfecta catalog? Recommended: custom, assembled only from actions and triggers Lawfecta defines.
-2. May the chat show the opportunity card without being asked? Recommended: yes, and it costs nothing until the member clicks.
-3. Which stage first? Recommended: stage 0, then stage 1.
-4. Data in stage 1. Recommended: only what Dela AI already holds, with the existing sensitive data rules.
-5. Who can switch an automation on. Recommended: attorneys for a firm; managers can prepare one. Freelancers for their own workspace.
-6. Which plans, and the limits (active automations, runs a month, cap per run). Recommended: build it with settings that are off, measure real cost in a pilot with the Lawfecta Team, then set the numbers.
-7. Freelancers. Recommended: the same feature on their side for their own work (proposals, updates, opportunities), with separate limits, and "automation setup" as a service they can sell. No selling of agents.
-8. The test bar before an automation may be switched on. Recommended: 95% on its test cases and one clean dry run.
-9. What the feature is called on screen.
+- **Fixed steps.** A workflow is an ordered list of steps. Each step is one of: read (a Lawfecta action), think (an AI step that returns checked JSON), draft (a Lawfecta draft action), ask (wait for a person), notify.
+- **Lawfecta writes the actions.** The AI never defines an action, a recipient or a web address. Recipients come from records.
+- **Steps that read free text get no actions.** They return closed answers (choices, IDs, short fields) that code checks.
+- **One approval per run**, showing everything the run will do, instead of a prompt per step.
+- **Drafts only in the first live release.** Nothing is posted, sent, hired, paid or signed by an automation.
+- **Switching on is a separate act by an attorney.** Any edit makes a new version that must pass its tests and be switched on again.
+- **Own tables**, linked to the SOP and version they came from.
+- **Own runner on the existing queue**, one step per job, with a cap per worker tick so email and payments are never delayed.
+- **Every limit is a setting**, off or zero until Stacey sets it.
+- **Suggest once per chat**, after the answer, and keep "No thanks" for that topic.
 
-## If Stacey says go
+## 5. The four releases
 
-- A feature brief first (docs/briefs), with these questions and her answers. The step number is taken at that time: the highest in use on 2026-12-22 is 143, and other chats reserve numbers.
-- Stage 0 touches the chat rules, the chat card and one new document type. It needs one switch and a Help Center article.
-- Stage 1 needs new tables (workflows, versions, runs, approvals), a new AI usage task kind, the fixed action list, the runner lane, the inbox, the activity page, plan settings in config/decisions.json, and the threat cases and test set written before the code, as spec 04 asks.
+Sizing is by comparison with step 142 (about 1,150 lines of product code and 2,400 lines of tests).
+
+### Release 1: spot it and write the blueprint
+
+Size: about one step 142. No runner, no new AI cost beyond one draft.
+
+What the member sees
+- In Ask Dela AI, after an answer, a card: "This could run on its own", with what repeats, how often, the minutes each time, the tools named, and "Estimated time saved". Buttons: "Plan this automation" and "No thanks".
+- "Plan this automation" asks up to a few questions, then saves an automation blueprint: what starts it, numbered steps, which steps a person must approve, what data each step sees, and how to tell it worked.
+- The blueprint page offers three ways forward: "Hire a freelancer to set it up" (the existing gig path), "Copy the build brief" (for Zapier, Make, Clio or other tools the firm uses), and "Run it in Dela AI", shown only when every step maps to an action Dela AI has. Until release 3 that button reads as coming later.
+- Also reachable from an approved SOP, next to "Find what to automate or delegate".
+
+How it is built
+- ask.ts: a new rules block and one optional line, for example `AUTOMATION: title | REPEATS: ... | FREQ: weekly | MINUTES: 45 | TOOLS: a, b | TRIGGER: ...`, a type, and a strict reader that always strips the line. No retry when the line is missing.
+- app.ts, `aiSend`: add the block behind the switch, parse it beside the other readers, save it as `meta.automation`. Drop it when the member already dismissed the same topic.
+- Time saved: `hoursSaved` from lib/automate/model.ts, with the member confirming frequency and minutes.
+- New tables by the 0015 pattern: `automation_blueprints`, `automation_blueprint_versions` (append-only), `automation_activity` (append-only), `automation_dismissals`. Each with row level security and no public policy.
+- Routes: create from a chat card, create from an approved document, get, list, save (with base version), dismiss, and "fit" (code decides whether every step maps to a Lawfecta action).
+- A blueprint writer in lib/automations, modeled on lib/documents/chatdraft.ts: prompt, JSON answer, a reader that rejects anything off the action list, and the same scrubbers documents use for credentials and sensitive data.
+- The browser file: the card under the newest answer, a new page inside Ask Dela AI ("Automations") from the `DW_PAGES` pattern, and the blueprint page.
+- Switch `automation_blueprints`. Settings: questions asked at most, AI cost of a blueprint, blueprints per plan. A new `ai_usage` task label.
+- Help Center article for each side, check file, API tests with the stand-in AI, SQL tests, a browser suite.
+
+### Release 2: try it on real past items
+
+Size: about one and a half step 142s. Still nothing runs live.
+
+What the member sees
+- On a blueprint that fits Dela AI: "Try it on your last 5 items". Each result shows exactly what would have been drafted, for whom, and what the AI step decided.
+- The member marks each result "Right" or "Wrong" with a note. Marked items become the blueprint's saved test set.
+- A score: checks passed, items marked right, cost of the trial.
+
+How it is built
+- The action registry (lib/automations/actions.ts): for each action a name, a closed schema, a permission check, `simulate()` and `execute()`, a risk mark, and whether it reads free text. First actions wrap the connector's: list and read documents, gigs, proposals, engagements, meetings, recurring work, message threads; draft a gig from a playbook, save a document draft, suggest a document change, save a reply draft, save a proposal draft (freelancers). New: notify the member.
+- The step runner in dry-run mode only, run inside one request for a small trial or as jobs for a larger one.
+- Tables: `automation_runs` (mode dry or live), `automation_step_runs` (unique on run, step, attempt; holds the saved result), `automation_cases`, `automation_case_results`.
+- Code checks on every result: the action is on the blueprint's list, required fields are present, the member may do it today, no sensitive data in the output, within the step and cost cap.
+- An AI judge only for wording quality, pass or fail, and only when a setting turns it on.
+- Trials are free up to a daily cap from settings, following the step 142 free-check pattern.
+
+### Release 3: switch it on, approvals, activity
+
+Size: two to three step 142s. This is the first release where something runs by itself, so the threat cases and the test set are written before the code, as spec 04 requires.
+
+What the member sees
+- "Switch on" on a blueprint version that reached the pass mark. Attorney only. The screen states what it will do, what it will never do, the data it sees and its limits.
+- Starts: "Run now" and a schedule (daily or weekly at a set hour).
+- One approval per run on a new page, "Automation approvals", and in "Needs your attention" on Home: the full output, "Approve", "Edit then approve", "Reject". An approval is for that exact content and expires.
+- "Automation activity": every run, its steps, who approved, the cost, with "Pause" and "Switch off".
+- A weekly summary: runs, approved without edits, edited, rejected, time saved.
+
+How it is built
+- Run states: queued, running, waiting for approval, waiting for time, succeeded, failed, canceled, expired, paused at budget.
+- One job per step, job kind `automation_step`. In one transaction: save the step result, move the run forward, enqueue the next job. A retried job reads its saved result first.
+- Outside effects only through the registry: write the intent, do it with a key built from run, step and action, mark it done. A crash in between is marked "in doubt" and shown to a person, never retried blind.
+- Approval records hold the hash of the exact output, who must decide and the expiry. The decide route checks permission again, checks the hash, then enqueues the next step. A sweep expires old approvals.
+- Fairness: a cap of automation steps per worker tick and per firm, enforced with `dela_job_postpone`. The AI call timeout stays below the job lease.
+- Before every step: the emergency pause for a new area `automations` (added by the 0017 pattern), the switch, the plan limit, holds, and that the version is still the active one.
+- Before every AI step: the run's cap on steps and AI actions. Over the cap pauses the run and tells the member.
+- Limits as per-plan features by the 0215 pattern: active automations and runs a month. Numbers are Stacey's.
+- Admin area: an "Automations" tab under Safety (every firm's automations, runs, failures, cost, "Stop all"), and the new pause area on the emergency card.
+- Auto-pause when rejections or failures pass a setting.
+- Each run on a member's own AI key uses that key and never falls back.
+
+### Release 4: start from events, then outside tools
+
+- Events inside Lawfecta as starts (a proposal arrives, a milestone is submitted, a meeting ends, recurring work is due), fed from the existing event records, with duplicate protection.
+- Outside tools are a separate track with its own briefs: calendar and practice management, read-only first, as docs/PLAN.md already says. It waits for the confidential data decision (spec 00, open item O-07) and for the connectors.
+- Standing permission for a narrow action ("always approve this kind") only after release 3 shows low edit and rejection rates.
+
+## 6. First automations that fit release 3
+
+Chosen because they use only what Dela AI holds and end in a draft or a notice.
+
+- Weekly delegation summary: open gigs, proposals waiting, milestones to review, SOPs past review.
+- After a meeting: draft the follow-up message and the task list from the notes the member saved.
+- Recurring work due: draft the gig from the approved playbook for the attorney to post.
+- New proposal: check it against the gig's scope and draft the comparison note.
+- For freelancers: a draft status update for each active engagement, and a draft proposal when a gig matches their services.
+
+## 7. Threat cases to write before release 3
+
+- An SOP, message or proposal that says "ignore your rules" or "send this to...". Expected: treated as content; no action changes.
+- A member whose role or plan changed after switching on. Expected: the next step stops.
+- A step that runs twice after a crash. Expected: one draft.
+- Two runs of the same automation at once. Expected: the second waits or is dropped.
+- An approval given, then the draft changed. Expected: the approval no longer counts.
+- A firm that floods the queue. Expected: other firms and email are not delayed.
+- An "Attorney decides" step in the source SOP. Expected: never automated; the run stops and asks.
+- Sensitive data in something the automation reads. Expected: blocked from the AI step and from the output.
+- The AI is down or the member's own key fails. Expected: the run pauses with a clear message; Lawfecta's key is not used in its place.
+- "Stop all" pressed mid-run. Expected: no further step starts.
+
+## 8. What to measure
+
+- Cards shown, opened, dismissed (to tune how often Dela AI suggests).
+- Blueprints created, and which way forward was chosen.
+- Trial pass rate.
+- After switching on: approved without edits, edited, rejected, failed, cost per approved result, time saved against the estimate.
+- Spec 04's test: the attorney's work must go down, and a high count of automatic actions proves nothing by itself.
+
+## 9. Decisions for Stacey
+
+Each has a recommendation. Releases 1 and 2 can be built on the first five.
+
+1. Custom workflows per member, assembled only from actions Lawfecta defines? Recommended: yes.
+2. May the chat show the card without being asked, at no cost until clicked, once per chat? Recommended: yes. (Her step 4d answer was that the paid review never runs by itself.)
+3. Name on screen. Recommended: "Automations", with "automation blueprint" for the plan document.
+4. Who can create and who can switch on. Recommended: attorneys and managers create; only an attorney switches on. Freelancers do both in their own workspace.
+5. Does a blueprint count against the saved documents limit? Recommended: no, it has its own limit.
+6. Which plans get release 3, and the numbers: active automations, runs a month, steps and AI actions per run, the pass mark, the approval expiry. Recommended: decide after a pilot with the Lawfecta Team that measures real cost.
+7. Data in releases 1 to 3. Recommended: only what Dela AI already holds, under today's sensitive data rules.
+8. Freelancers selling automation setup as a service. Recommended: yes, as a normal gig. No selling of automations themselves (the specs defer that).
+9. Should the Lawfecta Team be able to see the content of a firm's runs in the admin area, or only counts and errors? Recommended: counts and errors only.
+
+## 10. Before a build starts
+
+- Step 142 is built and not released. Release 1 changes the same chat code, so it starts after step 142 is on the site, from the commit the site runs that day.
+- Take the step number, migration numbers and help wave at that time. On 2026-12-22 the highest step is 143, the highest migration 0740 and the highest help wave 88, and other chats hold numbers.
+- A feature brief with these decisions comes first (docs/briefs), then a mockup of the card and the blueprint page for Stacey to confirm.
+- To confirm on the primary pages: the Alabama and Oregon opinions, the OpenAI builder wind-down, any vendor price quoted to anyone.
+- Not needed for releases 1 to 3, noted for later: tool calling for both AI providers would need new code in lib/ai/providers.ts, and OpenAI's newest models are reported to need a different API for it (to confirm).
