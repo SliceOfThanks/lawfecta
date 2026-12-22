@@ -312,6 +312,17 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
     await read(p).click();
     await panelSays(p, "That is too short to write a profile from. Paste more of your LinkedIn profile: your About, experience, education and skills.");
     ok(sent.length === n0 + 1 && sent[sent.length - 1].path === "/profile/import-text" && sent[sent.length - 1].body.text === "Paralegal." && sent[sent.length - 1].body.mine === false, "pasted text goes to /profile/import-text");
+    // Fix (Stacey's check of 2026-12-21): pasted text is called text, never a file, and the review shows **bold** as bold
+    answers[FL] = [Object.assign(good(Object.assign({}, FL_DRAFT, { headline: "Litigation paralegal, pasted", experience: "**Freelance Paralegal**, self-employed, 2021 to now\nDiscovery and trial binders." })), { linkedin: false, source: "text" })];
+    await panel(p).locator("#imp-text").fill("Jordan Avery. Freelance Paralegal, self-employed, 2021 to now. Discovery and trial binders for small firms.");
+    await read(p).click();
+    t = await panelSays(p, "Review what Dela AI wrote");
+    ok(t.includes("Check every word. Dela AI used only what is in the text you pasted. Leave out client names and case details. Untick anything you do not want.") && !/your file/i.test(t), "after pasting, the review says \"the text you pasted\" and never \"your file\"");
+    const expSec = panel(p).locator("[data-sec='experience']");
+    ok(!(await expSec.innerText()).includes("**") && (await expSec.locator("strong, b").allInnerTexts()).some((x) => x.trim() === "Freelance Paralegal"), "the review shows the role in bold, with no asterisks");
+    await panel(p).locator("#imp-t-experience").check(); await panel(p).locator("#imp-t-headline").check();
+    const sumNow = panel(p).locator("[data-sec='summary'] .imp-two");
+    ok(await sumNow.count() === 0 || /From your text/i.test(await sumNow.innerText()), "the column beside \"Now\" reads \"From your text\"");
     await p.keyboard.press("Escape");
     await s.ctx.close();
 
