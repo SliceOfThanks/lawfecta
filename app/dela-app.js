@@ -7196,7 +7196,7 @@
     }
     function waiting() {
       body.appendChild(h("p", { style: "font-weight:700", id: "imp-wait", role: "status", text: "Dela AI is reading your profile. About 20 seconds." }));
-      body.appendChild(h("ul", { class: "imp-prog" }, ["Checking the file", "Leaving out contact details", "Sorting it into your profile sections", att ? "Rewriting for freelancers who may work with your firm" : "Rewriting for attorneys who are hiring"].map(function (t) { return h("li", { text: t }); })));
+      body.appendChild(h("ul", { class: "imp-prog" }, [st.mode === "text" ? "Checking the text" : "Checking the file", "Leaving out contact details", "Sorting it into your profile sections", att ? "Rewriting for freelancers who may work with your firm" : "Rewriting for attorneys who are hiring"].map(function (t) { return h("li", { text: t }); })));
       body.appendChild(note(inStart ? "Nothing is on your profile yet. You check everything on the next screens." : "Nothing is on your profile yet. You review everything on the next screen."));
     }
     // One request at a time: a second click while it runs does nothing
@@ -7238,7 +7238,9 @@
       var textSec = function (key, name) {
         var v = String(d[key] || "").trim(), cur = String(b[key] === null || b[key] === undefined ? "" : b[key]).trim();
         if (!v || v === cur) return;
-        add({ key: key, name: name, filled: !!cur, has: "You already wrote one", now: cur ? h("div", { class: "imp-text", text: cur }) : null, from: h("div", { class: "imp-text", text: v }), write: function () { b[key] = v; } });
+        // Summary, Experience and Education keep their marks (**bold**, lists), so the review shows them the way the profile will
+        var show = function (t) { if (key === "headline") return h("div", { class: "imp-text", text: t }); var m = mdRender(t, { bullets: key !== "summary" }); m.classList.add("imp-text"); m.classList.add("imp-md"); return m; };
+        add({ key: key, name: name, filled: !!cur, has: "You already wrote one", now: cur ? show(cur) : null, from: show(v), write: function () { b[key] = v; } });
       };
       var listSec = function (key, name, vals, tag) {
         var cur = words(b[key]);
@@ -7278,7 +7280,8 @@
       st.secs = secs;
     }
     function review() {
-      var r = st.res || {}, from = r.linkedin === false ? "From your file" : "From LinkedIn";
+      // Pasted text is called text, never a file (Stacey's check of 2026-12-21)
+      var r = st.res || {}, pasted = st.mode === "text", from = pasted ? "From your text" : r.linkedin === false ? "From your file" : "From LinkedIn";
       var msg = h("p", { class: "small", id: "imp-say", role: "status" });
       if (!st.secs.length) {
         body.appendChild(h("p", { id: "imp-none", text: "Dela AI found nothing new to add to your profile. Your profile was not changed." }));
@@ -7288,7 +7291,7 @@
       }
       // The server says whether the file is the one LinkedIn makes, so the mark is shown once it has been read
       if (r.linkedin === true && st.mode === "pdf" && st.file) body.appendChild(h("div", { class: "imp-file", id: "imp-chosen" }, h("span", { class: "imp-pdf", "aria-hidden": "true", text: "PDF" }), h("b", { class: "grow", text: st.file.name }), h("span", { class: "badge", id: "imp-looks", text: "Looks like LinkedIn's PDF" })));
-      body.appendChild(h("p", { class: "notice imp-warn", role: "note", id: "imp-warn", text: "Check every word. Dela AI used only what is in your " + (r.linkedin === false ? "file" : "LinkedIn profile") + ". Leave out client names and case details. Untick anything you do not want." }));
+      body.appendChild(h("p", { class: "notice imp-warn", role: "note", id: "imp-warn", text: "Check every word. Dela AI used only what is in " + (pasted ? "the text you pasted" : r.linkedin === false ? "your file" : "your LinkedIn profile") + ". Leave out client names and case details. Untick anything you do not want." }));
       st.secs.forEach(function (s) {
         var cb = h("input", { type: "checkbox", id: "imp-t-" + s.key });
         cb.checked = s.tick;

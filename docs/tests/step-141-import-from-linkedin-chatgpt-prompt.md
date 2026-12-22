@@ -55,7 +55,7 @@ GROUP 1: the owner, Freelancer workspace
    Expect: the second step in the row now reads "2. Paste it".
    Expect: a large box labelled "The text of your LinkedIn profile".
    Expect: under the box, a note that reads: Dela AI reads the text and does not keep it. Your email, phone and links are left out. Do not paste text with client names or case details.
-   Expect: beside the dark red button "Read my profile", grey text that reads one of these two lines. Either one is a PASS. The first: This import is free. After that each import uses 2 Dela AI actions. You can import up to 5 times in 24 hours. The second: This import uses 2 Dela AI actions. You can import up to 5 times in 24 hours.
+   Expect: under the dark red button "Read my profile", grey text that reads one of these two lines. Either one is a PASS. The first: This import is free. After that each import uses 2 Dela AI actions. You can import up to 5 times in 24 hours. The second: This import uses 2 Dela AI actions. You can import up to 5 times in 24 hours.
 
 6. Nothing pasted. Do: click "Read my profile" with the box empty.
    Expect: under the button, the words: Paste the text of your LinkedIn profile first.
@@ -89,7 +89,7 @@ Clio, Microsoft Word, Adobe Acrobat, Westlaw
    If instead a message appears that starts "The name in this text is", tick the box "This is my own LinkedIn profile" under it, click "Read my profile" again, and note it in the report.
 
 9. Read the review. Find: the panel "Review what Dela AI wrote". Scroll inside the panel to see all of it.
-   Expect: near the top, a blue note that reads: Check every word. Dela AI used only what is in your LinkedIn profile. Leave out client names and case details. Untick anything you do not want.
+   Expect: near the top, a blue note that reads: Check every word. Dela AI used only what is in the text you pasted. Leave out client names and case details. Untick anything you do not want.
    Expect: a list of sections, each with a tick box at its left and its name in bold. The names include "Headline", "Summary", "Experience", "Education", "Skills" and "Tech tools". There may also be "Services" and "Category".
    Expect: "Headline", "Summary", "Experience" and "Education" are ticked and each has the small label "Empty on your profile" at its right. Any other section is a PASS whether it is ticked or not.
    Expect: "Experience" names "Harbor Street Law Group", and "Education" names "Lakeside Community College".
@@ -139,7 +139,7 @@ GROUP 2: the owner, Attorney workspace (the same login; do not sign out between 
    Do: click "Attorney". Wait 5 seconds. Then go to: https://www.lawfecta.co/dela?tab=profile
    Expect: the Profile page of the Attorney workspace. The left menu starts "Home", "Projects", "Ask Dela AI".
 
-18. The new button for attorneys. Find: on the Profile page, the button "Import from LinkedIn". It is at the top right of the section "Basics". If the page shows a row with the words "Verification" and "Profile" near the top, click "Profile" first.
+18. The new button for attorneys. Find: on the Profile page, the button "Import from LinkedIn". It is in the section "Basics", at the left, under the blue note about your public profile. If the page shows a row with the words "Firm & verification" and "Profile" near the top, click "Profile" first.
    Expect: the button "Import from LinkedIn" is there.
    Expect: no button named "Fill from my Lawfecta listing" or "Fill from listing" on the page.
 
