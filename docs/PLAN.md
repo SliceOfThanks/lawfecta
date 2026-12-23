@@ -7,6 +7,13 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Waiting on Stacey: her word to open chat_to_draft to everyone. The change log entry and the hand-off document come then.
 - Next, if she wants it: one set of words for the open points on the card and the Review tab; the other rem font sizes on the site.
 
+## Newest (2026-12-23): step 143W release 2, writing in the background, RELEASED for the Lawfecta Team and the Access list (record 72, 0861ec70, api 267)
+- Done: background writing, the pop-up on any page or at the next visit, the notification, the email when the member has left, behind gen_background (on "Access list", the same as gen_progress); the first countdown at 90 seconds; the help guide revised.
+- Testing: Stacey's check file docs/tests/step-143-release-2-background-writing-chatgpt-prompt.md and her inbox check.
+- Needs work before Everyone: the nine open items of AI review 144 in STATUS.md, and the three of review 135.
+- Waiting on Stacey: her check; whether the email may carry the document title; her word to open both switches to Everyone (change log entry and hand-off document on that day).
+- Needs real use: PILOT_CHECKS 143W-1 to 143W-5.
+- The entry below is from before release 2.
 ## Newest (2026-12-22): step 143W, the wait while Dela AI writes a document. Release 1 RELEASED for the Lawfecta Team and the Access list (record 67, fe33abb9)
 Brief docs/briefs/step-143-sop-writing-wait.md. STATUS.md has the release state.
 - Done: the status card with a countdown, the line in the left menu, the "ready" pop-up in the bottom left corner, the help article, behind the switch gen_progress (on "Access list").
