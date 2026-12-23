@@ -55,6 +55,16 @@ To check before the build: whether the website's API tells Dela AI who bought wh
 - TO CHECK IN THE AUDIT, not proven: (1) how Dela AI learns of a digital product purchase on the website (a webhook, or reading orders through the website's API); (2) whether Heights can sign a member in from Lawfecta without a second password.
 - If (1) is not possible: the Lawfecta Team adds the buyer on the "Programs" page with one click, or the program is sold through Heights' own checkout, whose "new order" event Dela AI can receive.
 
+### Program tools: website pages shown inside Dela AI (Stacey 2026-12-23, third message)
+Her words, in short: Heights is the course. Beside it she builds custom web pages in Brilliant Directories, with material embedded in them, that show only to buyers of the digital product. The member opens them from the program they bought, the page shows inside Dela AI, and it must feel like one product. A freelancer who is hired must reach these tools quickly while working.
+- On the admin "Programs" page each program has a list "Tools and pages". "Add page" asks for a title, one line about it, the website page (only an address on www.lawfecta.co is accepted), a group heading and the order. No release to add, change or remove one.
+- The program space has "Course" (the button to Heights), "Tools" (these pages), "Discussions" and "Resources".
+- A click on a tool opens the page inside Dela AI: the left menu stays, the tool fills the page area, with "Back to the program" above it. The member does not leave Dela AI.
+- Two locks. Dela AI lists a tool only for a member who bought the product. The website page keeps its own "Protect Page", "Only Allow Digital Product Buyers" setting, so the address refuses anyone else even when it is copied.
+- Quick access while working: a button "My tools" on the freelancer's work screens (the project page and the work page) opens a side panel with the tools of every program the member bought; a click opens the tool beside the work. The left menu is not changed. Claude's reading of "if an attorney hires a freelancer, they're able to quickly access these tools": "they" is the hired freelancer. To confirm with Stacey.
+- The same list serves attorneys when a program is for attorneys.
+- TO CHECK IN THE AUDIT: that a website page can show without the website's header and footer inside the Dela AI page; that material embedded in such a page still works one frame deeper; that the page's own protection knows the member is signed in when shown this way.
+
 ### One vault page, two possible sources
 The "Member Vault" page is a Lawfecta frame (heading, one line, loading, "Try again") around a source. The source is a setting for each audience (attorneys; freelancers and agencies), changed in the admin area with no release:
 - "Baseline embed" (now): the address taken from the embed code, allowed only for Baseline's own host.
