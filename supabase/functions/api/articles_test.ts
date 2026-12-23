@@ -153,6 +153,25 @@ Deno.test("an article written on the website before is copied in once, with its 
   assertEquals((await call("POST", "/articles/state", fl.token, { id: held.id, action: "publish" })).body.reason, "held_by_team", "only the Team can put it up");
   assertEquals((await call("POST", "/articles/save", fl.token, { id: held.id, version: held.version, title: "Mine now", body: BODY, request_id: "h1", publish: true })).body.reason, "held_by_team");
   assertEquals((await call("GET", "/articles/mine", fl.token)).body.articles.length, 2, "read again: not copied twice");
+  // Fix 2026-12-23: the Team publishes the held post on the website; Dela AI shows it published, and held again if hidden
+  const heldPost = posts.find((x) => x.post_id === String(OLD_POST + 1))!;
+  const mine = async () => (await call("GET", "/articles/mine", fl.token)).body.articles.find((x: Record<string, string>) => x.id === held.id);
+  // The website does not answer: a held article stays held and the list still loads
+  heldPost.post_status = "1"; siteDown = true;
+  assertEquals((await mine()).status, "held", "the website is down: still held");
+  siteDown = false;
+  // The Team also changed the words before publishing: Dela AI takes in the website's version
+  heldPost.post_title = "Approved by the Team"; heldPost.post_content = "<p>The Team edited this before putting it up.</p>";
+  const up = await mine();
+  assertEquals([up.status, up.title, up.body], ["published", "Approved by the Team", "The Team edited this before putting it up."], "a held article the Team put up on the website is published, with the website's words");
+  const same = await mine();
+  assertEquals([same.status, same.version], ["published", up.version], "read again: nothing changes");
+  heldPost.post_status = "0";
+  assertEquals((await mine()).status, "held", "hidden again by the Team: held again");
+  heldPost.post_status = "1";
+  assertEquals((await mine()).status, "published", "put up a second time: published again");
+  heldPost.post_status = "0";
+  assertEquals((await mine()).status, "held", "left hidden for the tests below");
   // Editing the copied article: its own website picture stays, a website address typed in is dropped
   const e = (await call("POST", "/articles/save", fl.token, { id: a.id, version: a.version, title: a.title, body: a.body + "\n![x](web:/images/other.jpg)\n![y](web:/account/logout)", request_id: "o1" })).body;
   assert(e.ok && e.article.body.includes("web:/images/old.jpg") && !e.article.body.includes("other.jpg") && !e.article.body.includes("logout"), JSON.stringify(e).slice(0, 300));

@@ -8182,6 +8182,13 @@ async function articlePosts(ctx: Ctx, s: Session): Promise<{ ok: boolean; rows: 
 // What the website now holds for an article DELA published: hidden or gone (the Team took it down), changed by the
 // Team (DELA takes in their version), or as DELA left it
 async function articleFollow(ctx: Ctx, s: Session, a: Record<string, any>, post: Record<string, unknown> | undefined, site: string): Promise<{ article: Record<string, any>; why?: string }> {
+  // Held by the Team, and the Team has since put it up on the website (Stacey 2026-12-23: she published a held
+  // post and Dela AI still said "Held by the Lawfecta Team"): it is published, with the website's words
+  if (a.status === "held" && a.bd_post_id && post && String(post.post_status) === "1") {
+    const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { status: "published", website_error: "" } });
+    const fol = await articleFollow(ctx, s, m?.article ?? { ...a, status: "published" }, post, site);
+    return { article: fol.article, why: fol.why ?? "approved" };
+  }
   if ((a.status !== "published" && a.status !== "waiting") || !a.bd_post_id) return { article: a };
   // Step 117: an article waiting for review. Still a draft on the website: still waiting. Live: the Team approved it.
   // Gone: the Team declined or removed it (held).
@@ -8239,7 +8246,7 @@ async function articlesMine(ctx: Ctx) {
         }
       }
       for (const a of (list?.articles ?? []) as Array<Record<string, any>>) {
-        if ((a.status !== "published" && a.status !== "waiting") || !a.bd_post_id) continue;
+        if ((a.status !== "published" && a.status !== "waiting" && a.status !== "held") || !a.bd_post_id) continue;
         const fol = await articleFollow(ctx, s, a, byId.get(String(a.bd_post_id)), site);
         if (fol.why) changed = true;
       }

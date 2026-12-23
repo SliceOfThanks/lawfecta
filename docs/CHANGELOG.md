@@ -23,6 +23,26 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-23 · Version article fix · Fix: an article the Lawfecta Team puts back up now shows "Published" in "Your articles"
+For: freelancers (on Freelancer Plus, Pro or Business, the plans that can write community articles)
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: When the Lawfecta Team published an article that Dela AI showed as "Held by the Lawfecta Team", the label stayed on "Held by the Lawfecta Team" even though the article was live on the website. Dela AI now checks the website each time you open "Your articles" and shows "Published" as soon as the Team has put the article up.
+
+What is new:
+- A held article turns to "Published" on its own. Open "Profile" in the left menu, then click "Articles" under "MORE" in the "Profile sections" card (https://www.lawfecta.co/dela?tab=profile). In the "Your articles" card, under "My articles", an article the Team has published on the website now reads "Published". You do not need to click anything. Why it helps: the label matches what attorneys see, so you know your article is live.
+- The article shows the wording that is on the website. If the Lawfecta Team edited the title or the text before publishing it, "Your articles" shows their version, so what you see in Dela AI is what is live.
+- You can change the article again. A held article has only a "Delete" button. Once it reads "Published", the "Edit" button is back, like on any other published article.
+- If the Team takes the article down again, it reads "Held by the Lawfecta Team" again, and only the Team can put it back up.
+
+Things to know:
+- This covers articles that were held: an article the Team took down or did not approve, and an article written on the Lawfecta website that was not published yet when it was first copied into Dela AI.
+- An article you sent for review from Dela AI was not affected. It reads "Waiting for review" and turns to "Published" when the Team approves it, as before.
+- The label updates when you open "Your articles". If it still reads "Held by the Lawfecta Team", reload the page.
+- Nothing changed about which plans can write articles, or about what you can do while an article is held.
+
+Help Center: "Write a community article in Dela AI" (https://www.lawfecta.co/dela?tab=help&article=write-a-community-article). The article text did not change.
+
 ## 2026-12-23 · Version step 143 · Settings in three tabs, with a new AI options page for your own API key and the Dela AI MCP connector
 For: both (attorneys and freelancers)
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.

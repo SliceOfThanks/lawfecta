@@ -2,6 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-23): article fix RELEASED to everyone (record 74, 4302cd34, api 269). STATUS.md, top
+- Done: a held article the Team publishes on the website shows "Published" in "Your articles".
+- Waiting on Stacey: open "Your articles" as the test freelancer and see post 80 as "Published" (pilot check ART-1).
+- Next, if she wants it: a Team alert and a "Waiting for review" list for articles sent for review; the same check for promotions.
+
 ## Newest (2026-12-23): step 142 fix 1, after Stacey's agent report (STATUS.md, "Step 142 fix 1")
 - Done: own key with no daily number, whole words on the draft card, decision sentences, "messages in the chat", the line for a score that did not go up, heading sizes, the "Ready to approve" sentence, help wave 94, the corrected check file.
 - Waiting on Stacey: her word to open chat_to_draft to everyone. The change log entry and the hand-off document come then.
