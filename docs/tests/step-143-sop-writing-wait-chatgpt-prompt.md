@@ -1,5 +1,7 @@
 You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 143, release 1: when a member clicks "Generate SOP now" in a chat with Dela AI, the page now shows what Dela AI is doing and about how long is left, and says when the SOP is ready. Before, the page only showed a faded button for a minute or more. You use one account and one chat, and you write three test SOPs. Use only the made-up details in the steps.
 
+Prepared before this test: nothing. Two things to know. First, the owner's Attorney workspace is on the Free plan, which holds 3 saved documents. If a pop-up "Limit reached" shows at any click on "Generate SOP now", stop, tell me, and wait: I make room in the Library myself. Do not archive or delete anything. Second, the first click on "Generate SOP now" in a chat does not write yet: the button reads "Checking what is left..." for up to 30 seconds, and then a card "Quick answers before I write it" opens under Dela AI's answer. That is expected. The steps say what to click then.
+
 Login (I log in for you once; ask me when step 1 says so):
 - owner: stacey@lawfecta.com (has an Attorney workspace and a Freelancer workspace; the whole test uses this one account, in the Attorney workspace)
 
@@ -34,8 +36,8 @@ Group 1. Log in as the owner. This is the only login in this test.
    Do: type this as one message: Test 143. Our receptionist opens the mail every morning at 9, scans each letter into the matter folder in Google Drive, and emails the attorney a list of what came in by 10. Nothing else is needed. Then click the dark red button "Send".
    Expect: within 60 seconds Dela AI answers in the chat. Under its answer is a row of buttons, and one of them reads "Generate SOP now".
 
-3. The status card. Do: click "Generate SOP now" under Dela AI's newest answer. Take a screenshot within 5 seconds of the click, then keep watching without clicking anything.
-   Expect, right after the click:
+3. The status card. Do: click "Generate SOP now" under Dela AI's newest answer. Wait up to 30 seconds, without clicking, until the card "Quick answers before I write it" shows under the answer and the button reads "Generate SOP now" again. Type nothing in that card. Then click "Generate SOP now" a second time (the same button, in the row of buttons under Dela AI's answer). If no card "Quick answers before I write it" shows within 30 seconds and the box "Dela AI is writing your SOP" shows instead, that is also fine: do not click again. Take a screenshot within 5 seconds of the writing starting, then keep watching without clicking anything.
+   Expect, right after the writing starts:
    - the button now reads "Writing your SOP..." and is faded;
    - directly under that row of buttons is a new box with a thin border. Its first line is bold: "Dela AI is writing your SOP". Its second line is one of these three: "Reading your conversation", "Writing the steps", "Checking the draft against the document standard". Under that is a thin bar that fills from the left. Under the bar is a line that starts with "About" and ends with "left" (for example "About 45 seconds left"), or reads "A few seconds left". The last line is grey and starts "Keep this browser tab open."
    - in the menu down the left side, near its bottom, just above the box "Dela AI actions", is a new small box that reads "Writing your SOP" with a time under it that ends in "so far" (for example "0:07 so far").
@@ -48,7 +50,7 @@ Group 1. Log in as the owner. This is the only login in this test.
 5. Back to the same chat. Do: click "Ask Dela AI" in the menu on the left. Do not type a link and do not reload the page.
    Expect: the chat from step 2 is showing, with your message and Dela AI's answer, and the button under the answer reads "Generate SOP now" again.
 
-6. Leave while Dela AI writes. Do: click "Generate SOP now" again. As soon as the box "Dela AI is writing your SOP" shows, click "Projects" in the menu on the left. Do not wait for the SOP.
+6. Leave while Dela AI writes. Do: start the writing the same way as in step 3: click "Generate SOP now", wait for the card "Quick answers before I write it", type nothing, and click "Generate SOP now" a second time. As soon as the box "Dela AI is writing your SOP" shows, click "Projects" in the menu on the left. Do not wait for the SOP.
    Expect: the Projects page opens and stays open. In the left menu, the small box "Writing your SOP" is still there and its time keeps going up.
 
 7. The pop-up in the corner. Do: stay on the Projects page without clicking, for up to 3 minutes.
@@ -67,8 +69,8 @@ Group 1. Log in as the owner. This is the only login in this test.
    Expect: the Home page opens. After 5 seconds there is no box "Your SOP is ready" in the bottom left corner.
 
 12. Mistake check: close the pop-up without opening the SOP. Go to: https://www.lawfecta.co/dela?tab=delegate
-   Find: the chat from step 2 is still open, with the button "Generate SOP now" under Dela AI's newest answer, in the middle of the page.
-   Do: click "Generate SOP now". As soon as the box "Dela AI is writing your SOP" shows, click "Projects" in the menu on the left. Wait on the Projects page, without clicking, for up to 3 minutes, until the box "Your SOP is ready" shows in the bottom left corner. Then click the small "×" at the top right of that box.
+   Find: the page shows the empty start screen of Ask Dela AI. Click the outlined button "Chats & pages" at the top right of the page, on the same row as the large heading "Ask Dela AI". In the list that opens, under "Earlier chats", click the chat whose name starts "Test 143." The chat from step 2 opens, with the button "Generate SOP now" under Dela AI's newest answer, in the middle of the page.
+   Do: start the writing the same way as in step 3: click "Generate SOP now", wait for the card "Quick answers before I write it", type nothing, and click "Generate SOP now" a second time. As soon as the box "Dela AI is writing your SOP" shows, click "Projects" in the menu on the left. Wait on the Projects page, without clicking, for up to 3 minutes, until the box "Your SOP is ready" shows in the bottom left corner. Then click the small "×" at the top right of that box.
    Expect: the box disappears and the Projects page stays open. No document opens.
 
 13. The closed pop-up stays closed. Go to: https://www.lawfecta.co/dela?tab=home
