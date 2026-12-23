@@ -46,6 +46,15 @@ My Programs lists the spaces whose rule is "buyers of a digital product" and tha
 
 To check before the build: whether the website's API tells Dela AI who bought which digital product. If it does, Dela AI checks the purchase itself. If it does not, the program's pages stay Brilliant Directories web pages protected by the product, shown inside Community, and the website does the locking.
 
+### Programs, digital products and Heights Platform (Stacey 2026-12-23: the courses are on Heights Platform; a purchase must connect to it automatically)
+- Three places, each with one job: the website sells (the digital product), Heights Platform holds the course, Dela AI connects the two and shows the program in Community.
+- Admin: a "Programs" page in the admin area. "Add program" asks for the name, the website digital product, the Heights course or bundle, the audience, and what it unlocks in Community (a private space, resources). Set up once for each program.
+- On a purchase Dela AI enrolls the member in the Heights course with their Lawfecta email and unlocks the program in "My Programs". "Open program space" shows the program's page with a button to the course on Heights.
+- Dela AI talks to Heights directly (Heights has an enroll and an unenroll call and sends events such as "course completed"). The Heights key is a secret Stacey enters in Supabase herself.
+- A refund or a cancelled purchase: the rule (unenroll and lock, or keep) is a setting for Stacey to decide.
+- TO CHECK IN THE AUDIT, not proven: (1) how Dela AI learns of a digital product purchase on the website (a webhook, or reading orders through the website's API); (2) whether Heights can sign a member in from Lawfecta without a second password.
+- If (1) is not possible: the Lawfecta Team adds the buyer on the "Programs" page with one click, or the program is sold through Heights' own checkout, whose "new order" event Dela AI can receive.
+
 ### One vault page, two possible sources
 The "Member Vault" page is a Lawfecta frame (heading, one line, loading, "Try again") around a source. The source is a setting for each audience (attorneys; freelancers and agencies), changed in the admin area with no release:
 - "Baseline embed" (now): the address taken from the embed code, allowed only for Baseline's own host.
