@@ -43,7 +43,7 @@ Group 1. Log in as the owner. This is the only login in this test.
    Expect:
    - the button reads "Writing your SOP..." and is faded;
    - directly under that row of buttons is a box with a thin border. Its first line is bold: "Dela AI is writing your SOP". Under it are a line that says what Dela AI is doing, a thin bar that fills from the left, and a line that starts with "About" and ends with "left";
-   - within 10 seconds the last, grey line of the box reads: "You can leave this page or close Lawfecta. Dela AI tells you when your SOP is ready: in the bottom left corner of the page, in Notifications, and by email if you have left." For the first few seconds it may read "Keep this browser tab open..." instead; that is fine as long as it changes;
+   - within 10 seconds the last, grey line of the box reads: "You can leave this page or close Lawfecta. Dela AI tells you when your SOP is ready: in the bottom left corner of the page, in Notifications, and by email if you have left." For the first few seconds the box has no grey last line at all; that is expected. It must never read "Keep this browser tab open";
    - in the menu down the left side, near its bottom, just above the box "Dela AI actions", is a small box that reads "Writing your SOP" with a time under it that ends in "so far".
    Write down the line that starts with "About", word for word.
 

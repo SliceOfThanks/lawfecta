@@ -318,6 +318,7 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
   // Fix (Stacey's check of 2026-12-14): the page reads its switches from this answer, so the swimlane rule goes here too
   await swimFlag(ctx, r.me, r.me?.person?.id, r.me?.side);
   await sopFlag(ctx, r.me, r.me?.person?.id, r.me?.side);
+  await genFlag(ctx, r.me);
   return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, r.me?.person?.id, r.me?.side), ...await nudgeAt(ctx, r.me?.person?.id, r.me?.side),
     hire_gate: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_hire_gate_me", { p_person: r.me.person.id }).then((g) => g?.on ? g : null).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, r.me), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS }, commit, version: VERSION });
 }
@@ -407,6 +408,7 @@ async function me(ctx: Ctx) {
   const claimTrial = s.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: s.person_id, p_side: s.side }).catch(() => null) : null;
   await swimFlag(ctx, m, s.person_id, s.side);
   await sopFlag(ctx, m, s.person_id, s.side);
+  await genFlag(ctx, m);
   return json(ctx, { me: { ...m, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
@@ -3939,7 +3941,13 @@ async function docDraftStart(ctx: Ctx) {
   const s = await client(ctx);
   const org = uuid(ctx.body.org_id), requestId = str(ctx.body.request_id, 80);
   if (!org || !requestId) throw new HttpError(400, "bad_request");
-  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "gen_background", p_person: s.person_id })) return json(ctx, { ok: false, reason: "background_off" });
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "gen_background", p_person: s.person_id })) {
+    // Step 143 fix 1 (AI review 144, tests 2): the switch was turned off, or the member left the Access list, while
+    // Dela AI wrote this very request. That writing goes on, so the page waits for it and nothing is written twice.
+    const running = await rpc<Record<string, unknown> | null>(ctx, "dela_draft_job_of", { p_person: s.person_id, p_request: requestId });
+    if (running && running.status === "working") { delete running.result; return json(ctx, { ok: true, pending: true, job: running }); }
+    return json(ctx, { ok: false, reason: "background_off" });
+  }
   const st = await rpc<Record<string, any>>(ctx, "dela_draft_job_start", { p_person: s.person_id, p_side: s.side, p_org: org, p_request: requestId, p_chat: uuid(ctx.body.from_chat),
     p_type: str(ctx.body.type, 40), p_title: str((ctx.body.answers as Record<string, unknown> | null)?.name, 200).trim() });
   if (!st?.ok) return json(ctx, st ?? { ok: false, reason: "bad_request" });
@@ -3988,13 +3996,14 @@ async function docDraftStart(ctx: Ctx) {
 }
 
 // GET /documents/draft/jobs: this member's writings on this side that they have not seen yet. Never an error for a
-// signed-in member: with the switch off, or with no side, the list is empty.
+// signed-in member: with no side the list is empty.
+// Step 143 fix 1 (AI review 144, tests 2): the list no longer depends on the switch. It is the member's own jobs
+// only, and with the switch off no new job is made, so the list is empty by itself. A writing that was started
+// before the switch was turned off still shows here, so the page can say how it ended.
 async function docDraftJobs(ctx: Ctx) {
   const s = await member(ctx);
   const sided = s.side === "attorney" || s.side === "freelancer";
-  if (!sided || !await rpc<boolean>(ctx, "dela_switch_on", { p_key: "gen_background", p_person: s.person_id })) {
-    return json(ctx, { ok: true, jobs: [], estimate_seconds: await rpc<number>(ctx, "dela_draft_job_estimate", {}) });
-  }
+  if (!sided) return json(ctx, { ok: true, jobs: [], estimate_seconds: await rpc<number>(ctx, "dela_draft_job_estimate", {}) });
   // "side": the workspace this list is for. A member with two workspaces may switch while the page asks, so the
   // browser is told which workspace it got and never shows one workspace's writings in the other.
   const list = await rpc<Record<string, unknown>>(ctx, "dela_draft_jobs_list", { p_person: s.person_id, p_side: s.side });
@@ -4292,6 +4301,15 @@ async function c2dOn(ctx: Ctx, person: string | null): Promise<boolean> {
   return seen[k];
 }
 // deno-lint-ignore no-explicit-any
+// Step 143 fix 1 (AI review 144, payments 2): the page reads the first wait it shows, and how many failed reads in a
+// row it accepts, from settings (documents.draft_job.estimate_seconds and poll_fails), only for a member the status
+// card reaches. A read that fails leaves them out, and the page uses its own fallback.
+// deno-lint-ignore no-explicit-any
+async function genFlag(ctx: Ctx, m: any) {
+  if (!m || !(m.switches as Record<string, boolean> | undefined)?.gen_progress) return;
+  const n = await rpc<Record<string, unknown>>(ctx, "dela_draft_job_numbers", {}).catch(() => null);
+  if (n && Number(n.first_seconds) > 0) m.gen = { first_seconds: Number(n.first_seconds), poll_fails: Number(n.poll_fails) > 0 ? Number(n.poll_fails) : undefined };
+}
 async function sopFlag(ctx: Ctx, m: any, person: string | null | undefined, side: string | null | undefined) {
   const sw = m?.switches as Record<string, boolean> | undefined;
   if (person && side && sw && !sw.sop_two_types && await sopTwo(ctx, person)) sw.sop_two_types = true;

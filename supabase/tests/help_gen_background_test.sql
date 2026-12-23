@@ -15,23 +15,21 @@ select t_ok((select snapshot->>'body' from help_article_versions where slug = 'w
   and (select snapshot->>'body' from help_article_versions where slug = 'while-dela-ai-writes-your-document' and action = 'created' order by version limit 1) like '%It starts at about a minute, then follows%',
   'the text 0760 starts from is the released one (wave 92): keep the tab open, about a minute');
 
-select t_ok(a.version = 2 and a.switch_key = 'gen_progress' and a.screen = 'delegate' and a.audience = 'attorney'
-  and a.body like '%Dela AI writes in the background, so you do not have to keep the page open.%'
-  and a.body like '%6. If you closed the tab, open Dela AI again when you are ready.%'
-  and a.body like '%The email is sent only when you have left Lawfecta.%'
-  and a.body like '%It starts at about a minute and a half, then follows%'
-  and a.body not like '%- Keep the browser tab open while Dela AI writes.%'
-  and a.body not like '%the browser asks first. Choose to stay.%',
-  '0760 writes the text for writing in the background as version 2, still behind the switch gen_progress')
-from help_articles a where a.slug = 'while-dela-ai-writes-your-document';
+-- Since step 143 fix 1 the guide is at version 3 (wave 98, migration 0767; supabase/tests/help_gen_fix1_test.sql checks
+-- that text). What 0760 wrote is read from the history, version 2.
+select t_ok(v.snapshot->>'switch_key' = 'gen_progress' and v.action = 'saved'
+  and v.snapshot->>'body' like '%Dela AI writes in the background, so you do not have to keep the page open.%'
+  and v.snapshot->>'body' like '%6. If you closed the tab, open Dela AI again when you are ready.%'
+  and v.snapshot->>'body' like '%The email is sent only when you have left Lawfecta.%'
+  and v.snapshot->>'body' like '%It starts at about a minute and a half, then follows%'
+  and v.snapshot->>'body' not like '%- Keep the browser tab open while Dela AI writes.%'
+  and v.snapshot->>'body' not like '%the browser asks first. Choose to stay.%'
+  and v.snapshot->>'summary' like '%You can leave the page or close Lawfecta.%in Notifications, and by email if you have left.',
+  '0760 wrote the text for writing in the background as version 2, behind the switch gen_progress, with the new summary')
+from help_article_versions v where v.slug = 'while-dela-ai-writes-your-document' and v.version = 2;
 
-select t_ok((select summary from help_articles where slug = 'while-dela-ai-writes-your-document') like '%You can leave the page or close Lawfecta.%in Notifications, and by email if you have left.',
-  'and the new summary');
-
-select t_ok((select count(*) from help_article_versions where slug = 'while-dela-ai-writes-your-document') = 2
-  and exists (select 1 from help_article_versions where slug = 'while-dela-ai-writes-your-document' and version = 2 and action = 'saved'
-    and snapshot->>'body' like '%Dela AI writes in the background%'),
-  'the released text stays in the history and the new one is saved as version 2');
+select t_ok((select count(*) from help_article_versions where slug = 'while-dela-ai-writes-your-document' and version <= 2) = 2,
+  'the released text stays in the history and the text of 0760 is saved as version 2');
 
 -- A guide the Lawfecta Team changed is left alone. The history is append-only, so the guide takes a version number
 -- with no history yet (7).

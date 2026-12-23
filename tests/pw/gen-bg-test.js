@@ -12,6 +12,9 @@
 // kept for each chat; a member with two workspaces sees nothing of one in the other, and nothing of it is marked
 // seen there; "Sign out" clears what is kept and the page stops asking the server. A writing answered at once while
 // the member had already left the chat keeps its pop-up, which only this browser has.
+// Step 143 fix 1 (AI reviews 144 and 135), sections 14 to 17: reads that keep failing ("We lost touch with Dela AI")
+// and a sign in that ended; gen_background turned off while Dela AI writes; a plan at its limit for saved documents;
+// a writing that did not finish in time and is clicked again.
 // The stand-in AI answers at once, so POST /test/draftwait (tests/pw/server.ts) makes the draft slow or makes it fail.
 // Real widgets, api and database. Needs tools/dbtest.sh, then tests/pw/server.ts.
 //   node tests/pw/gen-bg-test.js      (BASE=http://127.0.0.1:<port> for a server on another port)
@@ -29,7 +32,7 @@ async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POS
 // How long Dela AI takes to write the draft: milliseconds, "down" (it fails), "down:<milliseconds>", or "" (at once)
 async function draftWait(mode) { await fetch(BASE + "/test/draftwait", { method: "POST", body: String(mode) }); }
 // ATT: an attorney. BOTH: a member with an Attorney and a Freelancer workspace.
-const ATT = 5847, BOTH = 5848;
+const ATT = 5847, BOTH = 5848, LIM = 5849; // LIM: a member whose plan is at its limit for saved documents (step 143 fix 1)
 const FIRM = '{"size":"2-5","practice_areas":["Family law"],"jurisdictions":"Texas","roles":[{"name":"Attorney","kind":"attorney"},{"name":"Paralegal","kind":"staff"}],"systems":{"practice_management":["Clio"]}}';
 const OTHER_LINE = "Dela AI is writing a document from another chat. You can generate this one when it is done.";
 const TITLE = "Closing a matter"; // the title the stand-in AI gives the chat's playbook
@@ -148,6 +151,8 @@ function countdowns(est) {
   const was = await sql("select key, state from feature_switches where key in " + keys);
   const TIMEOUT = "documents.draft_job.timeout_seconds";
   const wasTimeout = await sql(`select value from settings where key = '${TIMEOUT}'`);
+  const FAILS = "documents.draft_job.poll_fails";
+  const wasFails = await sql(`select value from settings where key = '${FAILS}'`);
   let s;
   try {
     ok(was.some((w) => w.key === "gen_background") && was.some((w) => w.key === "gen_progress"), "the switches gen_progress and gen_background exist (gen_background is " + (was.filter((w) => w.key === "gen_background")[0] || {}).state + " before this test)");
@@ -164,20 +169,23 @@ function countdowns(est) {
     const job = async (id) => (await sql(`select status, reason, attempt, playbook_id, seen_at is not null as seen, notified_at is not null as told, doc_type, side from doc_draft_jobs where id = '${id}'`))[0];
     const fromChat = async (chatId) => Number((await sql(`select count(*)::int n from playbooks where from_chat = '${chatId}'`))[0].n);
 
+    // FROM=13b (or 14 to 17) starts at that section of step 143 fix 1, for a quick run while working on it
+    let p, st, g, j, pop;
+    if (!process.env.FROM) {
     // ---------- 1. The member stays on the chat: pending, the page asks again and again, the SOP opens by itself ----------
     s = await open(browser);
-    let p = s.page;
+    p = s.page;
     await newChat(p);
     // This browser's own usual time (200 seconds) is not what the card shows: the server's measured time is
     await keep(p, "secs", [200]); await keep(p, "req", null); await keep(p, "pops", null);
-    let st = await seen(p);
+    st = await seen(p);
     ok(!st.card && !st.side && st.aw === "Generate SOP now", "before the click: no card, no menu line, the button reads \"Generate SOP now\"");
     ok(count(p, "GET /documents/draft/jobs") === 1, "when Dela AI opens, the page asks once for writings that ended while the member was away (" + count(p, "GET /documents/draft/jobs") + ")");
     const had = await docs(), hadJobs = await jobs();
     // Fix (Stacey's agent report of 2026-12-22): until three writings are measured, the wait shown is the setting, 90 seconds (it was 60)
     const measured = Number((await sql("select count(*)::int n from doc_draft_jobs where status = 'ready' and finished_at is not null"))[0].n);
     await draftWait(13000);
-    let g = await generate(p);
+    g = await generate(p);
     ok(measured >= 3 || Number(g.got.job.estimate_seconds) === 90, "with fewer than three writings measured (" + measured + "), the wait shown is the setting, 90 seconds: " + g.got.job.estimate_seconds);
     ok(g.got.ok === true && g.got.pending === true && g.got.job && g.got.job.status === "working" && !g.got.id, "POST /documents/draft/start answers at once with a job that is being written: " + JSON.stringify({ pending: g.got.pending, status: (g.got.job || {}).status }));
     ok(typeof g.sent.request_id === "string" && g.sent.request_id.length > 10 && g.got.job.request_id === g.sent.request_id, "the job belongs to this click's request");
@@ -204,7 +212,7 @@ function countdowns(est) {
     st = await seen(p);
     ok(!st.pops.length, "and no pop-up: the member is already reading the SOP (" + JSON.stringify(st.pops.map((x) => x.head)) + ")");
     ok(await until(async () => (await job(job1)).seen, 5000), "the job is marked seen on the server");
-    let j = await job(job1);
+    j = await job(job1);
     ok(j.status === "ready" && j.attempt === 1 && typeof j.playbook_id === "string", "the job ended ready, with its document");
     ok((await docs()) === had + 1 && (await jobs()) === hadJobs + 1, "one document and one job were written");
     ok(count(p, "POST /documents/draft/start") === 1 && count(p, "POST /documents/draft") === 0, "the long request of release 1 (POST /documents/draft) was never sent");
@@ -230,7 +238,7 @@ function countdowns(est) {
     ok(!(await asksBeforeLeaving(p)), "and the browser asks nothing when the tab is closed");
     ok(await until(async () => (await seen(p)).pops.length === 1, 20000), "when the SOP is ready a pop-up appears in the bottom left corner");
     st = await seen(p);
-    let pop = st.pops[0];
+    pop = st.pops[0];
     ok(pop.id === "gen-pop" && !pop.bad && pop.head === "Your SOP is ready" && pop.line === TITLE && pop.go === "Open SOP" && pop.x === "Close: your SOP is ready", "it reads \"Your SOP is ready\", the title and \"Open SOP\": " + JSON.stringify([pop.head, pop.line, pop.go]));
     ok(!st.doc && !st.msg && !st.side, "nothing was opened over the member, and the menu line is gone");
     j = await job(job2);
@@ -385,7 +393,7 @@ function countdowns(est) {
     await menu(p, "Projects").click();
     ok(await until(async () => (await seen(p)).pops.length === 1, 20000), "the writing runs past the set time (6 seconds in this test): a pop-up appears");
     pop = (await seen(p)).pops[0];
-    ok(pop.bad && pop.head === "Your SOP could not be written" && pop.line === "Dela AI did not finish in time. Nothing was saved. Open the chat and click the button again." && pop.go === "Open the chat", "it says Dela AI did not finish in time: " + pop.line);
+    ok(pop.bad && pop.head === "Your SOP could not be written" && pop.line === "Dela AI did not finish in time. Open the chat and click the button again. If your document was written after all, it opens." && pop.go === "Open the chat", "it says Dela AI did not finish in time: " + pop.line);
     j = await job(job6);
     ok(j.status === "failed" && j.reason === "timed_out" && !j.seen, "on the server the job is \"timed_out\"");
     ok(!(await seen(p)).side, "the menu line is gone");
@@ -628,13 +636,21 @@ function countdowns(est) {
     await newChat(p);
     await keep(p, "req", null); await keep(p, "pops", null);
     const before11 = await docs();
-    await draftWait(1500);
+    // Step 143 fix 1 (AI review 144, tests 8): no part of this depends on how fast the machine is. Dela AI answers at
+    // once, and the server's answer is held back on its way to the page until the member is on "Projects".
+    await draftWait("");
+    let letGo11 = () => {};
+    const held11 = new Promise((r) => { letGo11 = r; });
+    await p.route("**/api/documents/draft/start", async (route) => { const res = await route.fetch(); await held11; await route.fulfill({ response: res }); });
     const answer11 = p.waitForResponse((r) => new URL(r.url()).pathname === "/api/documents/draft/start" && r.request().method() === "POST", { timeout: 30000 });
     const asked11 = p.waitForRequest((q) => new URL(q.url()).pathname === "/api/documents/draft/start", { timeout: 30000 });
     await dela(p).locator("#aw-gen").click();
     await asked11;
     await menu(p, "Projects").click();
+    ok(await until(async () => (await seen(p)).at === "Projects", 10000), "the member is on \"Projects\" before the server's answer reaches the page");
+    letGo11();
     const got11 = await (await answer11).json();
+    await p.unroute("**/api/documents/draft/start");
     ok(got11.ok === true && !got11.pending && typeof got11.id === "string" && got11.job && got11.job.status === "ready", "the server answers the click at once with the SOP, after the member went to \"Projects\"");
     ok(await until(async () => (await seen(p)).pops.length === 1, 10000), "a pop-up appears: \"Your SOP is ready\"");
     ok((await job(got11.job.id)).seen, "on the server that job is already seen, so the server will not list it");
@@ -681,7 +697,7 @@ function countdowns(est) {
     ok((await docs()) === before7 + 1 && (await jobs()) === jobs7, "one document was written and no job was made");
     await s.ctx.close(); s = null;
 
-    // ---------- 13. gen_background off when the page loads: release 1, and the server is never asked about jobs ----------
+    // ---------- 13. gen_background off when the page loads: release 1; the server is asked about writings once, at the start ----------
     s = await open(browser); p = s.page;
     await newChat(p);
     await keep(p, "secs", [30]); await keep(p, "req", null); await keep(p, "pops", null);
@@ -696,15 +712,232 @@ function countdowns(est) {
     pop = (await seen(p)).pops[0];
     ok(pop.head === "Your SOP is ready" && pop.go === "Open SOP", "switch off: it reads \"Your SOP is ready\" and \"Open SOP\"");
     ok(((await kept(p, "pops")) || []).length === 1, "switch off: the pop-up is kept in this browser, as in release 1");
-    ok(count(p, "POST /documents/draft") === 1 && count(p, "POST /documents/draft/start") === 0 && count(p, "GET /documents/draft/jobs") === 0 && count(p, "POST /documents/draft/seen") === 0, "switch off: only the long request of release 1 was sent, and the server was never asked about jobs");
+    ok(count(p, "POST /documents/draft") === 1 && count(p, "POST /documents/draft/start") === 0 && count(p, "GET /documents/draft/jobs") === 1 && count(p, "POST /documents/draft/seen") === 0,
+      "switch off: only the long request of release 1 was sent, and the server was asked about writings once, when Dela AI opened (step 143 fix 1), and never while the page waited: " + count(p, "GET /documents/draft/jobs"));
     await dela(p).locator(".gen-pop-go").click();
     ok(await until(async () => (await seen(p)).doc, 15000), "switch off: \"Open SOP\" opens the SOP");
     ok((await docs()) === before8 + 1 && (await jobs()) === jobs7, "switch off: one document, no job");
     await s.ctx.close(); s = null;
+
+    }
+    // ---------- 13b. Step 143 fix 1 (agent report of 2026-12-23): the card never says "Keep this browser tab open" first ----------
+    await sql("update feature_switches set state = 'everyone' where key = 'gen_background'; select 1");
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await keep(p, "req", null); await keep(p, "pops", null);
+    // The server's answer to the start is held back, so the time before it is as long as the test needs
+    let letGo13 = () => {};
+    const held13 = new Promise((r) => { letGo13 = r; });
+    await p.route("**/api/documents/draft/start", async (route) => { const res = await route.fetch(); await held13; await route.fulfill({ response: res }); });
+    await draftWait("hold");
+    const asked13 = p.waitForRequest((q) => new URL(q.url()).pathname === "/api/documents/draft/start", { timeout: 30000 });
+    await dela(p).locator("#aw-gen").click();
+    await asked13;
+    ok(await until(async () => (await seen(p)).card, 5000), "the card shows while the page still waits for the server's first answer");
+    const lines13 = [];
+    for (let i = 0; i < 12; i++) { const x = await seen(p); lines13.push(x.keep); await p.waitForTimeout(250); }
+    st = await seen(p);
+    ok(lines13.every((t) => t === "") && !(await inShadow(p, (r) => { const e = r.querySelector("[data-gen=keep]"); return !!e && e.getClientRects().length > 0; })),
+      "for those three seconds the card has no last line: it never reads \"Keep this browser tab open\" (" + JSON.stringify(lines13.filter(Boolean).slice(0, 1)) + ")");
+    ok(st.head === "Dela AI is writing your SOP" && /left$/.test(st.left) && st.awOff, "the heading, the countdown and the faded button are there");
+    ok(!/Keep this browser tab open/.test(st.said) && /^Dela AI is writing your SOP\. .* left\.$/.test(st.said), "a screen reader is not told to keep the tab open either: " + st.said);
+    ok(await asksBeforeLeaving(p), "until the server has answered, closing the tab still raises the browser's question");
+    letGo13();
+    ok(await until(async () => (await seen(p)).keep === LEAVE("SOP"), 5000), "when the server answers that it writes in the background, the last line appears: \"You can leave this page or close Lawfecta...\"");
+    ok(!(await asksBeforeLeaving(p)), "and the browser asks nothing any more");
+    await p.unroute("**/api/documents/draft/start");
+    await draftWait("");
+    ok(await until(async () => (await seen(p)).doc, 30000), "the SOP opens by itself when it is ready");
+    await s.ctx.close(); s = null;
+    // The server says the background is off: then, and only then, the line to keep the tab open
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await keep(p, "req", null); await keep(p, "pops", null);
+    await sql("update feature_switches set state = 'off' where key = 'gen_background'; select 1");
+    await draftWait(6000);
+    g = await generate(p);
+    ok(g.got.reason === "background_off" && await until(async () => (await seen(p)).keep === KEEP, 5000), "after \"background_off\" the last line reads \"Keep this browser tab open...\"");
+    ok(await until(async () => /^Keep this browser tab open/.test((await seen(p)).said), 3000), "and a screen reader hears it");
+    ok(await until(async () => (await seen(p)).doc, 30000), "the SOP opens by itself when it is ready");
+    await s.ctx.close(); s = null;
+
+    // ================= Step 143 fix 1 (AI reviews 144 and 135) =================
+    await sql("update feature_switches set state = 'everyone' where key = 'gen_background'; select 1");
+
+    // ---------- 14. The reads keep failing: after the set number the page stops asking and says where to look ----------
+    await sql(`update settings set value = '2'::jsonb where key = '${FAILS}'; select 1`);
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await keep(p, "req", null); await keep(p, "pops", null);
+    const before14 = await docs();
+    await draftWait("hold");
+    g = await generate(p);
+    const job14 = g.got.job.id, req14 = g.sent.request_id;
+    ok(g.got.pending === true && await until(async () => (await seen(p)).keep === LEAVE("SOP"), 5000), "a writing runs in the background and the card says the member may leave");
+    const reads14 = count(p, "GET /documents/draft/jobs");
+    await p.route("**/api/documents/draft/jobs", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "server_error" }) }));
+    ok(await until(async () => (await seen(p)).pops.length === 1, 25000), "the server stops answering the page's reads: after the set number of failed reads (2 in this test) a pop-up appears");
+    st = await seen(p); pop = st.pops[0];
+    ok(pop.bad && pop.head === "We lost touch with Dela AI" && pop.go === "Open Library" && pop.x === "Close: We lost touch with Dela AI", "it reads \"We lost touch with Dela AI\", with \"Open Library\": " + JSON.stringify(pop));
+    ok(pop.line === "Your SOP may still be written. Look in your Library or in Notifications in a minute, or reload this page.", "and says where to look: " + pop.line);
+    ok(!st.card && !st.side && st.aw === "Generate SOP now" && !st.awOff, "the card and the menu line are gone, and the button can be clicked again");
+    ok(await until(async () => (await seen(p)).said === "We lost touch with Dela AI. Look in your Library or Notifications.", 3000), "a screen reader hears it: " + (await seen(p)).said);
+    const failed14 = count(p, "GET /documents/draft/jobs") - reads14;
+    ok(failed14 >= 2 && failed14 <= 3, "the page gave up after the number of failed reads in Settings (2): " + failed14);
+    const stopped14 = count(p, "GET /documents/draft/jobs");
+    await p.waitForTimeout(9500);
+    ok(count(p, "GET /documents/draft/jobs") === stopped14, "and it no longer asks every few seconds");
+    j = await job(job14);
+    ok(j.status === "working" && !j.seen && count(p, "POST /documents/draft/seen") === 0, "Dela AI writes on, and nothing was marked seen");
+    ok(((await kept(p, "req")) || {})[g.sent.from_chat] && (await kept(p, "req"))[g.sent.from_chat].req === req14, "the request stays kept, so a click asks for the same document");
+    await p.waitForTimeout(300);
+    await axe(p, "the chat with the \"We lost touch with Dela AI\" pop-up", ".dela");
+    await p.screenshot({ path: path.join(SHOTS, "gen-bg-lost-touch.png") });
+    // The server answers again and the member comes back to the tab: the truth is shown again
+    await p.unroute("**/api/documents/draft/jobs");
+    await comesBack(p);
+    ok(await until(async () => { const x = await seen(p); return x.card && x.side && !x.pops.length && x.awOff; }, 10000), "the server answers again: the card and the menu line are back and the pop-up is gone");
+    await draftWait("");
+    ok(await until(async () => (await seen(p)).doc, 30000), "and the SOP opens by itself when it is ready");
+    ok((await docs()) === before14 + 1 && (await job(job14)).attempt === 1, "one document, from the one writing");
+    await s.ctx.close(); s = null;
+    // The sign in ended while Dela AI writes: the page says so and stops asking at once
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await draftWait("hold");
+    g = await generate(p);
+    const job14b = g.got.job.id;
+    ok(await until(async () => (await seen(p)).keep === LEAVE("SOP"), 5000), "another writing runs in the background");
+    await p.route("**/api/documents/draft/jobs", (route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "unauthorized" }) }));
+    ok(await until(async () => inShadow(p, (r) => /Your sign in ended/.test(r.textContent || "")), 12000), "the server answers \"not signed in\": the page reads \"Your sign in ended\"");
+    await p.waitForTimeout(500);
+    const ended14 = count(p, "GET /documents/draft/jobs");
+    await p.waitForTimeout(9500);
+    ok(count(p, "GET /documents/draft/jobs") === ended14, "and the page stopped asking the server (" + ended14 + " reads)");
+    await draftWait("");
+    ok(await until(async () => (await job(job14b)).status === "ready", 30000), "Dela AI still finished that SOP on the server");
+    await sql(`update doc_draft_jobs set seen_at = now() where id = '${job14b}'; select 1`);
+    await s.ctx.close(); s = null;
+    await sql(`update settings set value = '${JSON.stringify(wasFails[0].value)}'::jsonb where key = '${FAILS}'; select 1`);
+
+    // ---------- 15. gen_background is turned off while Dela AI writes: the writing still ends on the page, once ----------
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await keep(p, "req", null); await keep(p, "pops", null);
+    const before15 = await docs(), jobs15 = await jobs();
+    await draftWait("hold");
+    g = await generate(p);
+    const job15 = g.got.job.id;
+    ok(g.got.pending === true && await until(async () => (await seen(p)).keep === LEAVE("SOP"), 5000), "a writing runs in the background");
+    await sql("update feature_switches set state = 'off' where key = 'gen_background'; select 1");
+    const reads15 = count(p, "GET /documents/draft/jobs");
+    ok(await until(async () => count(p, "GET /documents/draft/jobs") >= reads15 + 2, 12000), "with the switch off the page still asks how its writing stands");
+    st = await seen(p);
+    ok(st.card && st.side && st.awOff && !st.pops.length, "and the card stays: the switch being off takes nothing away from a writing that is running");
+    await draftWait("");
+    ok(await until(async () => (await seen(p)).doc, 30000), "the SOP opens by itself when it is ready");
+    ok((await job(job15)).status === "ready" && (await docs()) === before15 + 1 && (await jobs()) === jobs15 + 1, "one job, ready, and one document");
+    ok(count(p, "POST /documents/draft") === 0 && count(p, "POST /documents/draft/start") === 1, "nothing was written a second time in the older way");
+    await s.ctx.close(); s = null;
+    // The page is loaded again after the switch was turned off: the writing is still shown, and the button waits
+    await sql("update feature_switches set state = 'everyone' where key = 'gen_background'; select 1");
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await keep(p, "req", null); await keep(p, "pops", null);
+    const before15b = await docs(), jobs15b = await jobs();
+    await draftWait("hold");
+    g = await generate(p);
+    const job15b = g.got.job.id;
+    ok(g.got.pending === true, "another writing runs in the background");
+    await sql("update feature_switches set state = 'off' where key = 'gen_background'; select 1");
+    await loadAgain(p, "projects");
+    ok(await until(async () => (await seen(p)).side, 8000), "the page is loaded again with the switch off: the left menu still shows \"Writing your SOP\"");
+    ok(count(p, "GET /documents/draft/jobs") >= 1, "because the page asked the server once when Dela AI opened");
+    await dela(p).locator(".nl-gen").first().click();
+    ok(await until(async () => { const x = await seen(p); return x.msg && x.card && x.awOff && x.aw === "Writing your SOP..."; }, 15000), "the menu line opens the chat, where the card is back and the button cannot be clicked: no second SOP can be asked for");
+    await draftWait("");
+    ok(await until(async () => (await seen(p)).doc, 30000), "the SOP opens by itself when it is ready");
+    ok((await job(job15b)).status === "ready" && (await docs()) === before15b + 1 && (await jobs()) === jobs15b + 1, "one job, ready, and one document");
+    ok(count(p, "POST /documents/draft") === 0, "the older way of writing was never used for it");
+    await s.ctx.close(); s = null;
+    await sql("update feature_switches set state = 'everyone' where key = 'gen_background'; select 1");
+
+    // ---------- 16. A plan at its limit for saved documents, with background writing on ----------
+    const wasEnforced = (await sql("select state from feature_switches where key = 'usage_limits_enforced'"))[0].state;
+    await sql("update feature_switches set state = 'everyone' where key = 'usage_limits_enforced'; select 1");
+    try {
+      await member(LIM, "Lia Limit", "attorney", "att_plus");
+      const lim = (await sql(`select (select id from people where bd_member_id = ${LIM}) att, dela_side_org((select id from people where bd_member_id = ${LIM}), 'attorney') org`))[0];
+      await sql(`select dela_doc_firm_save('${lim.att}', '${FIRM}'::jsonb)`);
+      const max = Number((await sql(`select dela_pb_limit('${lim.org}') n`))[0].n);
+      ok(max > 0 && max < 60, "the plan of this member has a limit for saved documents: " + max);
+      await sql(`insert into playbooks (org_id, title, request_id, created_by) select '${lim.org}', 'Kept ' || g, 'lim143-' || g, '${lim.att}' from generate_series(1, ${max}) g
+        where not exists (select 1 from playbooks where org_id = '${lim.org}' and request_id = 'lim143-' || g); select 1`);
+      await sql(`update doc_draft_jobs set seen_at = coalesce(seen_at, now()) where person_id = '${lim.att}'; select 1`);
+      const limDocs = async () => Number((await sql(`select count(*)::int n from playbooks where org_id = '${lim.org}'`))[0].n);
+      const limJobs = async () => (await sql(`select status, reason, seen_at is not null as seen from doc_draft_jobs where person_id = '${lim.att}' order by started_at desc`));
+      const modalText = (page) => inShadow(page, (r) => { const m = r.querySelector(".dela-modal[aria-label='Limit reached']"); return m ? (m.textContent || "") : ""; });
+      s = await open(browser, LIM); p = s.page;
+      await newChat(p);
+      const had16 = await limDocs(), jobs16 = (await limJobs()).length;
+      await draftWait("");
+      await dela(p).locator("#aw-gen").click();
+      ok(await until(async () => /Limit reached/.test(await modalText(p)), 10000), "at " + max + " of " + max + " saved documents the click opens the \"Limit reached\" pop-up at once");
+      st = await seen(p);
+      ok(new RegExp("You've saved " + max + " of " + max + " documents").test(await modalText(p)), "it names the limit: " + (await modalText(p)).slice(0, 90));
+      ok(await until(async () => (await seen(p)).said === "Your plan's limit for saved documents is reached. Nothing was written.", 3000) && !st.card && !st.side && !st.pops.length, "the page says nothing was written, with no card and no pop-up in the corner");
+      ok(count(p, "POST /documents/draft/start") === 0 && count(p, "POST /documents/draft") === 0 && (await limDocs()) === had16 && (await limJobs()).length === jobs16, "Dela AI was not asked: no request, no job, no document");
+      await dela(p).locator(".dela-modal").getByRole("button", { name: "Not now" }).click();
+      // The page's own count is out of date (another tab saved the last document): the server refuses at once
+      await p.route("**/api/usage", async (route) => { const res = await route.fetch(); const u = await res.json(); if (u && u.playbooks) u.playbooks.used = 0; await route.fulfill({ response: res, json: u }); });
+      g = await generate(p);
+      ok(g.got.ok === false && g.got.reason === "playbook_limit" && !g.got.pending && g.got.job && g.got.job.status === "failed", "with an out-of-date count on the page, the server itself refuses at once: " + JSON.stringify({ reason: g.got.reason, pending: !!g.got.pending }));
+      ok(await until(async () => /Limit reached/.test(await modalText(p)), 10000), "and the \"Limit reached\" pop-up opens");
+      st = await seen(p);
+      ok(await until(async () => (await seen(p)).said === "Your plan's limit for saved documents is reached. Nothing was written.", 3000) && !st.card && !st.side && !st.pops.length && st.aw === "Generate SOP now", "nothing was written, and no card, menu line or corner pop-up is left");
+      const lj = await limJobs();
+      ok(lj.length === jobs16 + 1 && lj[0].status === "failed" && lj[0].reason === "playbook_limit" && await until(async () => (await limJobs())[0].seen, 5000) && (await limDocs()) === had16, "the job is closed and seen, and no document was saved");
+      await p.unroute("**/api/usage");
+      await s.ctx.close(); s = null;
+    } finally {
+      await sql(`update feature_switches set state = '${wasEnforced}' where key = 'usage_limits_enforced'; select 1`);
+    }
+
+    // ---------- 17. Did not finish in time, and the member clicks again: the first writing is waited for, not written twice ----------
+    await sql(`update settings set value = '6'::jsonb where key = '${TIMEOUT}'; select 1`);
+    s = await open(browser); p = s.page;
+    await newChat(p);
+    await keep(p, "req", null); await keep(p, "pops", null);
+    const before17 = await docs(), jobs17 = await jobs();
+    await draftWait("hold");
+    g = await generate(p);
+    const job17 = g.got.job.id, req17 = g.sent.request_id;
+    ok(await until(async () => (await seen(p)).toasts.some((t) => /did not finish in time/.test(t)), 25000), "the writing runs past the set time (6 seconds in this test) while the member is on the chat: the page says so");
+    st = await seen(p);
+    ok(st.toasts[0] === "Dela AI did not finish in time. Open the chat and click the button again. If your document was written after all, it opens.", "in words that no longer say nothing was saved: " + st.toasts[0]);
+    ok(await until(async () => { const x = await seen(p); return !x.card && x.aw === "Generate SOP now" && !x.awOff; }, 5000), "the button can be clicked again");
+    j = await job(job17);
+    ok(j.status === "failed" && j.reason === "timed_out" && j.attempt === 1, "on the server the job is \"timed_out\"");
+    // Dela AI is still writing that first try (the stand-in is held). The member clicks again.
+    g = await generate(p);
+    ok(g.sent.request_id === req17 && g.got.ok === true && g.got.pending === true && g.got.job.id === job17 && g.got.job.status === "working", "the click asks for the same document, and the server answers that it is being written");
+    j = await job(job17);
+    ok(j.attempt === 1 && j.status === "working", "it is still the first writing (attempt " + j.attempt + "): Dela AI was not asked a second time");
+    ok(await until(async () => { const x = await seen(p); return x.card && x.awOff && x.keep === LEAVE("SOP"); }, 6000), "the card is back");
+    await p.waitForTimeout(9000);
+    st = await seen(p);
+    ok(st.card && !st.pops.length && (await job(job17)).status === "working", "and it is not reported as late a second time while that first writing may still end");
+    await draftWait("");
+    ok(await until(async () => (await seen(p)).doc, 30000), "the first writing ends, and the SOP opens by itself");
+    j = await job(job17);
+    ok(j.status === "ready" && j.attempt === 1 && (await docs()) === before17 + 1 && (await jobs()) === jobs17 + 1, "one job, one attempt, one document");
+    await s.ctx.close(); s = null;
+    await sql(`update settings set value = '${JSON.stringify(wasTimeout[0].value)}'::jsonb where key = '${TIMEOUT}'; select 1`);
   } finally {
     await draftWait("").catch(() => null);
     if (s) await s.ctx.close().catch(() => null);
     if (wasTimeout.length) await sql(`update settings set value = '${JSON.stringify(wasTimeout[0].value)}'::jsonb where key = '${TIMEOUT}'; select 1`);
+    if (wasFails.length) await sql(`update settings set value = '${JSON.stringify(wasFails[0].value)}'::jsonb where key = '${FAILS}'; select 1`);
     for (const w of was) await sql(`update feature_switches set state = '${w.state}' where key = '${w.key}'; select 1`);
     await browser.close();
   }

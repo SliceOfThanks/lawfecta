@@ -223,7 +223,19 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
         ok(await waitUntil(async () => (await writing()).status.includes("Dela AI is writing your first document"), 8000), "switch " + sw + ": the status line says Dela AI is writing the first document");
         let w = await writing();
         if (sw === "off") ok(w.status === "Dela AI is writing your first document, with your tools in the steps. This takes up to a minute." && w.left === null && w.off, "switch off: the wording from before, \"This takes up to a minute.\", and no countdown: " + w.status);
-        else ok(w.status.includes("Keep this page open until it is ready.") && /^About (\d+ seconds|\d+ minutes?) left$/.test(w.left || "") && w.off, "switch on: the countdown shows under the status line: " + w.left);
+        else ok(w.status.includes("Keep this page open until it is ready.") && /^(About (\d+ seconds|\d+ minutes?) left|A few seconds left)$/.test(w.left || "") && w.off, "switch on: the countdown shows under the status line: " + w.left);
+        if (sw === "everyone") {
+          // Step 143 fix 1 (AI review 144, payments 2 and tests 7): the sentence and the first countdown are built from
+          // the server's first wait (the setting documents.draft_job.estimate_seconds, 90 seconds, until three
+          // background writings are measured), not from a number in the page's code.
+          const n = Number((await sql("select dela_draft_job_estimate() n"))[0].n), measured = Number((await sql("select count(*)::int n from doc_draft_jobs where status = 'ready' and finished_at is not null"))[0].n);
+          const halves = Math.max(1, Math.round(n / 30));
+          const about = halves === 1 ? "about half a minute" : halves === 2 ? "about a minute" : halves === 3 ? "about a minute and a half" : "about " + Math.floor(halves / 2) + (halves % 2 ? " and a half" : "") + " minutes";
+          const left = n > 90 ? "About " + Math.ceil(n / 60) + " minutes left" : n > 5 ? "About " + (Math.ceil(n / 5) * 5) + " seconds left" : "A few seconds left";
+          ok(measured >= 3 || (n === 90 && about === "about a minute and a half" && left === "About 90 seconds left"), "the server's first wait is 90 seconds until three writings are measured (" + n + " seconds, " + measured + " measured)");
+          ok(w.status === "Dela AI is writing your first document, with your tools in the steps. This usually takes " + about + ". Keep this page open until it is ready.", "the sentence says \"This usually takes " + about + ".\": " + w.status);
+          ok(w.left === left, "and the first countdown reads \"" + left + "\": " + w.left);
+        }
         await draftWait("down");
         ok(await waitUntil(async () => { const x = await writing(); return !x.status.includes("Dela AI is writing your first document") && !x.off; }, 30000), "switch " + sw + ": Dela AI fails, the status line says so and the button works again");
         w = await writing();

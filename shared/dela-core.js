@@ -504,6 +504,9 @@
       bad_scope: "Choose \"Freelancer does this\" or \"Stays with the firm\".",
       bad_milestone: "Choose one of the gig's milestones.",
       bad_state: "That change is not possible. Reload the page and try again.",
+      // Step 143 fix 1: the two switches of the wait while Dela AI writes (admin area, Switches)
+      gen_progress_first: "Nothing was changed. Background writing (gen_background) can never reach more people than the status card (gen_progress). Open gen_progress to this group first, then gen_background.",
+      gen_background_first: "Nothing was changed. The status card (gen_progress) can never reach fewer people than background writing (gen_background). Narrow gen_background first, then gen_progress.",
       bad_kind: "That change is not possible. Reload the page and try again.",
       busy: "Dela AI is already suggesting milestones for this checklist, from another tab or window. Wait a moment, then reload the page. No Dela AI action was used for this click.",
       checklist_items_needed: "Add at least one item.",
