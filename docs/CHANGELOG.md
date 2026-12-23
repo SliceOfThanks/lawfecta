@@ -23,6 +23,32 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-23 · Version step 142 · From a chat to an SOP that feels finished: quick answers, a clearer review card and "Finish this with Dela AI"
+For: attorneys
+Where: Live, on Lawfecta (www.lawfecta.co), for every attorney.
+
+Summary: When you write an SOP or a policy from a chat in Ask Dela AI, Dela AI can now ask a few short questions before it writes, so the first draft has fewer gaps. When the draft opens, the review card first tells you what was written and what is left, above the score. One button, "Finish this with Dela AI", then walks you through what is left and writes all your answers into the document in one change.
+
+What is new:
+- Quick answers before the draft. After you click "Generate SOP now" or "Generate policy now" in Ask Dela AI (https://www.lawfecta.co/dela?tab=ask), a card named "Quick answers before I write it" can show up to 5 short questions about points your chat left open. Each has Dela AI's suggestion with a "Use this" button, answers to click, a box to type in and "Does not apply". Every question is optional. Click "Write it with these answers" to use them, or "Write it now" to skip the card. Why it helps: a point answered here is written into the draft, so it does not come back later as something to fix.
+- Who the document is written for. The same card can ask who will follow the document, for example a legal assistant or an outside service. The draft is then written for that reader and says so.
+- A review card that starts with progress. On a draft made from a chat, the card "Can someone new follow this?" at the top of Ask Dela AI, beside the open document, now starts with what was written, for example "Your draft is written: 6 steps and 4 decision rules, from your 4 messages in the chat." Under it, "What is left:" sorts the open points into up to four groups: answers left from your chat, needed before anyone can start, worth answering, and optional. The score out of 100 and "See what to fix" are still there, below these lines. Why it helps: you see how far the document already is before you see a number.
+- "Finish this with Dela AI". The button is in the same card. It opens a short pass in the "Chat" tab: one open point at a time, each with Dela AI's suggested answer, answers to click, a box, "Does not apply" and "Later". At the end, "Write these into the document" has Dela AI write all your answers in as one draft. You read it and click "Add to playbook" to save it as a new version. Nothing is approved for you. Why it helps: one pass replaces fixing each finding one by one.
+- Before and after. After the next review, a line above the score compares it with the earlier one, for example "Was 50 at version 1. Now 86." If the score did not go up, the line says that your answers are in the document and gives both numbers.
+- Findings that come from your chat are marked. On the "AI review" tab (or "Review" tab), a finding about a point your chat left open has the tag "From your chat".
+- Open the document from your Library at any time: https://www.lawfecta.co/dela?tab=library
+
+Things to know:
+- For attorneys, on documents written from a chat in Ask Dela AI. A document typed by hand keeps the review card it had, without the "Your draft is written" line.
+- Preparing the questions, on the quick answers card and at the start of the finishing pass, does not use a Dela AI action. On Lawfecta's AI this is available up to 30 times a day for each member. Past that, the draft is written at once without the card, and the finishing pass asks its questions without suggestions.
+- Writing the draft counts as it always has. Writing your answers into the document counts as one change in the chat beside a document.
+- With your own AI key (Settings, "AI options"), the questions and the writing run on your key. No Dela AI action is counted and the daily number does not apply.
+- Dela AI never suggests a legal deadline, a court rule, a statute or an ethics rule. Those stay marked for the attorney to check.
+- Never enter sensitive data in an answer. The notice is on both cards.
+- The score can stay the same or go down after a pass, because the review reads the new wording too. The document stays a draft until you approve it.
+
+Help Center: "Finish a draft with Dela AI", https://www.lawfecta.co/dela?tab=help&article=finish-a-draft-with-dela-ai
+
 ## 2026-12-23 · Version step 143 · Settings in three tabs, with a new AI options page for your own API key and the Dela AI MCP connector
 For: both (attorneys and freelancers)
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.

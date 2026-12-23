@@ -51,6 +51,11 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - jsDelivr, SOLVED 2026-12-22 for every commit that contains 2feefc8e (see the tooling entry at the top of this file). This release (4c639799) was over jsDelivr's 50 MB limit, so its api imports app.ts and lib/files/storage.ts from https://raw.githubusercontent.com/SliceOfThanks/lawfecta/<commit>/supabase/functions/api/..., the same commit and the same files. A release from a commit without 2feefc8e must still deploy the api that way.
 - Change log entry at the top of docs/CHANGELOG.md; hand-off document docs/handoff/release-step130g-profile-everyone.md (replaces the hand-offs of steps 130 and 130c).
 - The notes below were written before the release and say how it was prepared.
+## Step 142 OPEN TO EVERYONE, 2026-12-23 (Stacey: "Open to everyone")
+- dela_admin_set_switch(owner, 'chat_to_draft', 'everyone') answered ok, state "everyone". The site runs 971c0d6c (release record 71).
+- Change log entry added at the top of docs/CHANGELOG.md. Hand-off document: docs/handoff/release-step142-chat-to-sop.md (one new help article, four revised, no screenshots yet).
+- No second agent check was run after fix 1: Stacey chose to open. docs/PILOT_CHECKS.md 142-5 and 142-6 say what real use still has to show.
+
 ## Step 142 fix 1 (2026-12-23): Stacey's agent report and her four decisions. RELEASED 2026-12-23 about 06:25 UTC (branch claude/bold-brown-ve6xjx)
 - Released on Stacey's word ("release when the fixes pass all tests"): code_version 971c0d6c9724345d0ce12ec90fec523138e6e75d, release record 71, api function 266 (imports pinned to 971c0d6c on jsDelivr), migrations 0753 and 0754 applied with their hashes checked, GitHub Tests run 51255502586 passed on that commit, health 200. The site ran f2ce9f51 before, which 971c0d6c contains. Read back: the two guides hold the new text (finish-a-draft-with-dela-ai version 2, independent-review-score version 7), the three settings have status C, chat_to_draft is still "list".
 - ANY CHAT THAT RELEASES NEXT merges 971c0d6c first.

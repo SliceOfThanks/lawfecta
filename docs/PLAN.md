@@ -4,7 +4,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-23): step 142 fix 1, after Stacey's agent report (STATUS.md, "Step 142 fix 1")
 - Done: own key with no daily number, whole words on the draft card, decision sentences, "messages in the chat", the line for a score that did not go up, heading sizes, the "Ready to approve" sentence, help wave 94, the corrected check file.
-- Waiting on Stacey: her word to open chat_to_draft to everyone. The change log entry and the hand-off document come then.
+- Open to everyone since 2026-12-23 on Stacey's word. Change log entry and hand-off document written (docs/handoff/release-step142-chat-to-sop.md).
 - Next, if she wants it: one set of words for the open points on the card and the Review tab; the other rem font sizes on the site.
 
 ## Newest (2026-12-21): step 141, Import from LinkedIn (freelancers and attorneys)
