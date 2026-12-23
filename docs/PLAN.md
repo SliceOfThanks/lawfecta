@@ -2,6 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-23): step 142 fix 1, after Stacey's agent report (STATUS.md, "Step 142 fix 1")
+- Done: own key with no daily number, whole words on the draft card, decision sentences, "messages in the chat", the line for a score that did not go up, heading sizes, the "Ready to approve" sentence, help wave 94, the corrected check file.
+- Waiting on Stacey: her word to open chat_to_draft to everyone. The change log entry and the hand-off document come then.
+- Next, if she wants it: one set of words for the open points on the card and the Review tab; the other rem font sizes on the site.
+
 ## Newest (2026-12-21): step 141, Import from LinkedIn (freelancers and attorneys)
 Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release state.
 - Done: the import on the Profile page for both sides and on the freelancer's "Get started", in place of "Fill from listing", behind the switch linkedin_import; two help articles; the answers to AI review 129 and the small ones from 134.

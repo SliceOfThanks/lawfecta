@@ -175,12 +175,31 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     };
     await again();
     st = await card(p);
-    ok(st.done === "Your draft is written: 9 steps and 6 decision rules, from your 9 answers.", "the card first says what was written: " + st.done);
+    ok(st.done === "Your draft is written: 9 steps and 6 decision rules, from your 9 messages in the chat.", "the card first says what was written: " + st.done);
     ok(st.left === "What is left: | 3 answers left from your chat | 2 needed before anyone can start | 5 worth answering | 1 optional", "then what is left, one line per group in order: " + st.left);
     ok(st.groups.join("; ") === "c2d-g-chat: 3 answers left from your chat; c2d-g-needed: 2 needed before anyone can start; c2d-g-worth: 5 worth answering; c2d-g-optional: 1 optional", "each group line has its id, and the finding about a placeholder is counted once: " + st.groups.join("; "));
     ok(st.finish === "Finish this with Dela AI" && st.delta === "Was 50 at version 1. Now 86." && st.num === "86/100", "the button \"Finish this with Dela AI\" and the score before and after: " + st.delta);
     ok(st.above && st.link === "See what to fix (9)" && st.help === "How the score works" && st.wide, "these lines stand above the number; the number, \"How the score works\" and \"See what to fix (9)\" stay, and nothing runs off the card");
     await shot(p, "#ew-score", "card-left");
+    // Step 142 fix 1: the green answer of the checks says that the review card still lists open points
+    { const keep = shape; shape = (j) => { keep(j); if (j.check) { j.check.blocking = 0; j.check.items = (j.check.items || []).map((it) => (it.status === "blocking" ? { ...it, status: "pass" } : it)); } }; await again(); shape = keep; }
+    await dela(p).locator((await dela(p).locator("#ew-tab-checklist").count()) ? "#ew-tab-checklist" : "#ew-tab-review").click();
+    await dela(p).locator("#qc-answer").waitFor();
+    const qc = await inShadow(p, (r) => r.querySelector("#qc-answer").textContent);
+    ok(/^Ready to approve\. .* The review card above still lists 11 open points\. You can approve with them open\.$/.test(qc), "\"Ready to approve.\" names the card's open points: " + qc);
+    await dela(p).locator("#ew-tab-chat").click();
+    await again();
+    // Step 142 fix 1: a score that fell or stayed after the member's answers is not said as "Was 70 ... Now 68."
+    for (const [was, now] of [[70, 68], [86, 86]]) {
+      const keep = shape;
+      shape = (j) => { keep(j); j.review.c2d.before = { score: was, version: 1 }; j.review.latest.score = now; };
+      await again();
+      st = await card(p);
+      ok(st.delta === "Your answers are in the document. The score was " + was + " at version 1 and is " + now + " now: the review reads the new wording too and can find new points in it." && st.num === now + "/100",
+        "a score that did not go up (" + was + " to " + now + ") is said in words that do not read as a failure: " + st.delta);
+      shape = keep;
+    }
+    await again();
     // The folded one-line form of the card is unchanged
     await dela(p).locator("#ew-score-fold").click();
     st = await inShadow(p, (r) => ({ line: r.querySelector("#ew-score-words").textContent, c2d: r.querySelectorAll("#ew-score #c2d-box").length }));
@@ -190,7 +209,7 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     shape = (j) => { j.review.c2d = { on: true, from_chat: true, facts: { steps: 1, decisions: 1, answers: 1 }, leftovers: [{ id: "l1", text: "Point", section: "purpose", label: "Purpose" }], before: null }; j.review.latest.findings = [FND("f1", "blocking"), FND("f2", "verify"), FND("f3", "improvement")]; };
     await again();
     st = await card(p);
-    ok(st.done === "Your draft is written: 1 step and 1 decision rule, from your 1 answer." && st.left === "What is left: | 1 answer left from your chat | 1 needed before anyone can start | 1 worth answering | 1 optional" && !st.delta, "one of each is said in the singular, and without an earlier score there is no before and after: " + st.done + " " + st.left);
+    ok(st.done === "Your draft is written: 1 step and 1 decision rule, from your 1 message in the chat." && st.left === "What is left: | 1 answer left from your chat | 1 needed before anyone can start | 1 worth answering | 1 optional" && !st.delta, "one of each is said in the singular, and without an earlier score there is no before and after: " + st.done + " " + st.left);
     shape = (j) => { j.review.c2d = { on: true, from_chat: true, facts: { steps: 2, decisions: 0, answers: null }, leftovers: [], before: null }; j.review.latest.findings = []; };
     await again();
     st = await card(p);
@@ -209,7 +228,7 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     await dela(p).locator("#ew-score #rv-num").waitFor({ timeout: 40000 });
     await dela(p).locator("#c2d-box").waitFor({ timeout: 20000 });
     st = await card(p);
-    ok(st.done === "Your draft is written: 4 steps and 1 decision rule, from your 3 answers.", "the first draft of a document made from a chat says what was written: " + st.done);
+    ok(st.done === "Your draft is written: 4 steps and 1 decision rule, from your 3 messages in the chat.", "the first draft of a document made from a chat says what was written: " + st.done);
     // The reviewer's blocking finding quotes the placeholder, so it is the chat's point; "Template not reachable" is the review's own
     ok(st.groups.join("; ") === "c2d-g-chat: 1 answer left from your chat; c2d-g-worth: 1 worth answering", "what is left: the chat's open point once, and the review's own finding: " + st.groups.join("; "));
     ok(st.finish === "Finish this with Dela AI" && !st.delta && st.above && st.num === score1 + "/100" && st.link === "See what to fix (2)", "the button is there, a first review has no before and after, and the number and \"See what to fix (2)\" are unchanged: " + JSON.stringify({ num: st.num, link: st.link }));
@@ -442,6 +461,55 @@ const FND = (id, severity, extra = {}) => ({ id, criterion: "roles", section: "d
     ok(await until(async () => { const x = await pass(p); return !x.on && x.chat && x.say === "The document changed, so the finishing pass closed. Your answers were not written. Start it again from the card \"Can someone new follow this?\"."; }, 15000),
       "when the document has a newer version the pass closes and says so: " + (await pass(p)).say);
     ok(writes.length === writes7 && (await chatRows()) === rows7 && (await saved()).version === v6 + 1 && (await saved()).body.purpose === "Close every matter the same way, as a colleague now words it.", "nothing of the pass was sent or written: the document is the colleague's version");
+    await s.ctx.close(); s = null;
+
+    // ---------- 8. Step 142 fix 1: a decision in a draft card reads as a sentence, and a long label is cut between words ----------
+    // (the agent's report of 2026-12-22: "If Nobody picks up the one callback. then Leave one voicemail ...",
+    // "the same day.. Escalate to: Attorney" and "Step 6: ... [To confirm: how de")
+    const LONG = "Leave one voicemail that names the firm and asks the person to call back during office hours. [To confirm: how detailed the voicemail may be]";
+    const FIXDOC = { ...DOC, title: "Calling a lead back " + run, steps: [STEP("s1", LONG, { system: "Clio" }), STEP("s2", "Write the note.")],
+      decisions: [{ if: "Nobody picks up the one callback.", then: "Leave one voicemail and do not call again.", attorney_decides: true, escalate_to: "Attorney" },
+        { if: "The caller is upset", then: "Pass it to the Attorney the same day.", attorney_decides: false, escalate_to: "Attorney" },
+        { if: "Clio shows a conflict", then: "Attorney reviews it before Friday", attorney_decides: false, escalate_to: "" }] };
+    const fix = (await sql(`insert into playbooks (org_id, title, status, current_version, completeness, request_id, created_by, doc_type, lifecycle, doc_id)
+      values ('${ids.org}', '${FIXDOC.title}', 'draft', 1, 100, 'c2dfix${run}', '${ids.att}', 'sop', 'INT', 'INT-${run % 9000 + 602}') returning id`))[0].id;
+    await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${fix}', 1, '${JSON.stringify(FIXDOC).replace(/'/g, "''")}', '${ids.att}'); select 1`);
+    s = await open(browser, ATT, `&tab=library&pb=${fix}`); p = s.page;
+    await waitFor(p, "Write the note.", 20000);
+    await dela(p).locator("#ew-tab-chat").click();
+    const talk = () => inShadow(p, (r) => ({ busy: !!r.querySelector(".gc-wait"), n: r.querySelectorAll("#gc-chat > .msg").length, chip: (r.querySelector("#gc-chip .gc-chip-t") || {}).textContent || "",
+      reply: (([...r.querySelectorAll("#gc-chat > .msg .gc-reply")].pop()) || {}).textContent || "", lines: [...r.querySelectorAll("#gc-chat .gc-card .gc-new li")].map((x) => x.textContent) }));
+    const said = async (n) => { if (!(await until(async () => { const c = await talk(); return !c.busy && c.n >= n; }, 30000))) throw new Error("FAILED: Dela AI did not answer: " + JSON.stringify(await talk())); return talk(); };
+    await inShadow(p, (r) => r.querySelector('.dp-step[data-i="0"]').scrollIntoView({ block: "center" }));
+    await dela(p).locator('.dp-step[data-i="0"]').hover();
+    // The page names the step itself before the server answers: the request is held until that name is read
+    let letGo = null;
+    const held = new Promise((res) => { letGo = res; });
+    const hold = async (route) => { if (route.request().method() === "POST") await held; await route.continue(); };
+    await p.route("**/playbooks/chat", hold);
+    await dela(p).locator('.dp-step[data-i="0"] .gc-step-b').click();
+    const CUT = "Step 1: Leave one voicemail that names the firm and asks the person to call back...";
+    await until(async () => !!(await talk()).chip, 10000);
+    const mine = (await talk()).chip;
+    letGo();
+    st = await said(1);
+    await p.unroute("**/playbooks/chat", hold);
+    ok(mine === CUT && mine.length <= 88, "the page names a long step up to a whole word and ends with three dots, with no opened placeholder left hanging: " + mine);
+    ok(st.chip === CUT, "and the name is the same once the server has answered: " + st.chip);
+    // (the stand-in AI drops the dots at the end of the name it was given)
+    ok(st.reply === CUT.slice(0, -3) + " does not say where this is done.", "the server names the step with the same words as the page: " + st.reply);
+    await inShadow(p, (r) => r.querySelector('.dp-sec[data-gc="decisions"]').scrollIntoView({ block: "center" }));
+    await dela(p).locator('.dp-sec[data-gc="decisions"]').hover();
+    await dela(p).locator('.dp-sec[data-gc="decisions"] .gc-sec-b').click();
+    st = await said(2);
+    await dela(p).locator("#gc-chat .gc-choice", { hasText: "The Billing tab" }).last().click();
+    await dela(p).locator("#gc-chat .gc-card .gc-new li").first().waitFor({ timeout: 30000 });
+    st = await said(4);
+    ok(st.lines[0] === "If nobody picks up the one callback, then leave one voicemail and do not call again. Escalate to: Attorney. The attorney decides this.", "a decision reads as one sentence, each part with one period: " + st.lines[0]);
+    ok(st.lines[1] === "If the caller is upset, then pass it to the Attorney the same day. Escalate to: Attorney.", "no doubled period before \"Escalate to:\": " + st.lines[1]);
+    ok(st.lines[2] === "If Clio shows a conflict, then Attorney reviews it before Friday.", "a tool and a role keep their capital: " + st.lines[2]);
+    ok(st.lines[3] === "If the client is under 18, then ask the attorney before going on. Escalate to: Attorney." && st.lines.length === 4, "and so does the decision Dela AI added: " + JSON.stringify(st.lines));
+    ok(!st.lines.some((x) => /\.\.( |$)|\. then |If [A-Z][a-z]+ (?!shows)/.test(x)), "no line has two periods in a row, \". then\" or a capital after \"If\" that is not a name");
     await s.ctx.close(); s = null;
 
     console.log("\nAll " + passed + " checks passed.");

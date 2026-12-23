@@ -36,7 +36,19 @@ export type Focus = { kind: FocusKind; section?: string; step?: string; ref?: st
 export type Target = { kind: "section"; section: string } | { kind: "step"; step: string };
 export const WHOLE: Focus = { kind: "document", label: "The whole document" };
 
-const words = (t: string, n = 80) => stripMarks(String(t ?? "")).replace(/\s+/g, " ").trim().slice(0, n);
+// Step 142 fix 1: a text that is too long is cut between words and ends with "...", never longer than n in all and
+// never in the middle of a word. A placeholder that was opened and not closed ("[To confirm: how de") is left out
+// whole. app/dela-app.js cuts its labels the same way (gcCut), so a label reads the same on both sides.
+export function cutWords(t: string, n: number): string {
+  if (t.length <= n) return t;
+  const room = Math.max(n - 3, 1);
+  let s = t.slice(0, room);
+  if (t.charAt(room) !== " ") { const i = s.lastIndexOf(" "); if (i > 0) s = s.slice(0, i); }
+  const o = s.lastIndexOf("[");
+  if (o > 0 && s.indexOf("]", o) < 0) s = s.slice(0, o);
+  return s.replace(/[\s.,;:!?(\-]+$/, "") + "...";
+}
+const words = (t: string, n = 80) => cutWords(stripMarks(String(t ?? "")).replace(/\s+/g, " ").trim(), n);
 const stepWord = (b: DocBody) => (b.type === "workflow" ? "Stage" : "Step");
 export function stepLabel(b: DocBody, id: string): string {
   const i = b.steps.findIndex((st) => st.id === id);

@@ -42,8 +42,8 @@ GROUP 1: THE TEST ATTORNEY
 2. Open Ask Dela AI. Go to: https://www.lawfecta.co/dela?tab=ask
    Expect: the page "Ask Dela AI". The left menu starts "Home", "Projects", "Ask Dela AI".
 
-3. An older document that was not made in this check. Go to: https://www.lawfecta.co/dela?tab=library&pb=98862775-a29b-4640-b21a-93a2a62bd23a
-   Expect: a document with the big title "TEST 124 By hand". To the right of the title is a row of buttons that starts "Outline", "Ask Dela AI".
+3. An older document that was not made in this check. Go to: https://www.lawfecta.co/dela?tab=library&pb=017b0e4a-e231-422b-b71c-f49092e6a83e
+   Expect: a document with the big title "File and serve a Request for Order (FL-300)". To the right of the title is a row of buttons that starts "Outline", "Ask Dela AI".
    Find: the panel headed "Ask Dela AI" down the right side of the document. If the panel is missing, click the button "Ask Dela AI" in the row to the right of the title once. At the top of the panel is the card "Can someone new follow this?".
    Do: if that card is only one thin line (it starts with "Score" or reads "No review yet"), click the small arrow at the right end of the line once to open it. Click nothing else in this document.
    Expect: the card has the heading "Can someone new follow this?".
@@ -53,7 +53,7 @@ GROUP 1: THE TEST ATTORNEY
 4. Start a new chat. Go to: https://www.lawfecta.co/dela?tab=ask
    Find: at the top right of the page, in the line with the heading "Ask Dela AI", the button "New chat" (it may read "+ New chat").
    Do: click "New chat" once.
-   Find: the message box, a large box with the grey words "Ask a follow-up or describe the result you need...". The button "Send" is at its lower right.
+   Find: the message box, a large box with the grey words "Tell Dela AI what you need help with..." (after your first message the grey words change). The button "Send" is at its lower right.
    Do: click in the message box and type this, as one paragraph:
    Please write an SOP called "Step 142 test: returning missed calls" for a small law firm. This is how we do it today. A receptionist checks the voicemail box at 9am and 1pm, calls each person back once, logs the call in the firm's practice system, and passes anything about a deadline to the attorney the same day. This is a made-up example for a test.
    Do: click "Send". Wait up to 60 seconds.

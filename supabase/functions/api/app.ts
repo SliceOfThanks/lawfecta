@@ -1136,6 +1136,7 @@ async function prepCost(ctx: Ctx, key: string): Promise<PrepCost | null> {
   return cost === null || perDay === null ? null : { cost, perDay };
 }
 // Whether Dela AI is asked for this preparation now.
+// On the member's own key (or the firm's key): always, with nothing counted (see the first lines of prepMay).
 // At 0 actions: only while the member is under the day's number of free preparations, counted in the database in one
 // step (a script that asks again and again stops costing Lawfecta anything after that number).
 // Above 0 on Lawfecta's key: only when the member has enough left for this call AND the write that follows it
@@ -1148,6 +1149,11 @@ async function prepCost(ctx: Ctx, key: string): Promise<PrepCost | null> {
 type PrepMay = { ask: boolean; back: (ai: AiRun) => Promise<void> };
 async function prepMay(ctx: Ctx, s: Session, p: PrepCost, kind: "quick_answers" | "finish_plan", request: string): Promise<PrepMay> {
   const kept = async () => {};
+  // Stacey 2026-12-23 (step 142 fix 1): on the member's own AI key or the firm's key the call runs on that key, costs
+  // Lawfecta nothing and uses no Dela AI action, so there is no number per day and no free preparation is taken.
+  // "Use Lawfecta's key this once" (lawfecta_once) is Lawfecta's key again, with its number per day.
+  const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: ctx.body.lawfecta_once === true }).catch(() => null);
+  if (route?.ok && route.source !== "lawfecta") return { ask: true, back: kept };
   if (p.cost <= 0) {
     const ask = await rpc<boolean>(ctx, "dela_ai_free_check_claim", { p_person: s.person_id, p_kind: kind, p_max: p.perDay, p_request: request }).catch(() => false) === true;
     return { ask, back: !ask ? kept : async (ai) => {
