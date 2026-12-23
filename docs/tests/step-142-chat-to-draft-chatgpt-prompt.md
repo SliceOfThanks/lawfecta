@@ -42,8 +42,8 @@ GROUP 1: THE TEST ATTORNEY
 2. Open Ask Dela AI. Go to: https://www.lawfecta.co/dela?tab=ask
    Expect: the page "Ask Dela AI". The left menu starts "Home", "Projects", "Ask Dela AI".
 
-3. An older document that was not made in this check. Go to: https://www.lawfecta.co/dela?tab=library&pb=98862775-a29b-4640-b21a-93a2a62bd23a
-   Expect: a document with the big title "TEST 124 By hand". To the right of the title is a row of buttons that starts "Outline", "Ask Dela AI".
+3. An older document that was not made in this check. Go to: https://www.lawfecta.co/dela?tab=library&pb=017b0e4a-e231-422b-b71c-f49092e6a83e
+   Expect: a document with the big title "File and serve a Request for Order (FL-300)". To the right of the title is a row of buttons that starts "Outline", "Ask Dela AI".
    Find: the panel headed "Ask Dela AI" down the right side of the document. If the panel is missing, click the button "Ask Dela AI" in the row to the right of the title once. At the top of the panel is the card "Can someone new follow this?".
    Do: if that card is only one thin line (it starts with "Score" or reads "No review yet"), click the small arrow at the right end of the line once to open it. Click nothing else in this document.
    Expect: the card has the heading "Can someone new follow this?".
@@ -53,7 +53,7 @@ GROUP 1: THE TEST ATTORNEY
 4. Start a new chat. Go to: https://www.lawfecta.co/dela?tab=ask
    Find: at the top right of the page, in the line with the heading "Ask Dela AI", the button "New chat" (it may read "+ New chat").
    Do: click "New chat" once.
-   Find: the message box, a large box with the grey words "Ask a follow-up or describe the result you need...". The button "Send" is at its lower right.
+   Find: the message box, a large box with the grey words "Tell Dela AI what you need help with..." (after your first message the grey words change). The button "Send" is at its lower right.
    Do: click in the message box and type this, as one paragraph:
    Please write an SOP called "Step 142 test: returning missed calls" for a small law firm. This is how we do it today. A receptionist checks the voicemail box at 9am and 1pm, calls each person back once, logs the call in the firm's practice system, and passes anything about a deadline to the attorney the same day. This is a made-up example for a test.
    Do: click "Send". Wait up to 60 seconds.
@@ -78,7 +78,7 @@ GROUP 1: THE TEST ATTORNEY
    Expect: for a moment the button reads "Checking what is left...". It can be too quick to see. Write in your report whether you saw it.
    Expect: within 60 seconds, ONE of these two:
    (a) a card with the heading "Quick answers before I write it" shows under Dela AI's newest answer. Go on at step 9.
-   (b) no card, the button reads "Writing your SOP...", and a new document opens. Write "NO CARD" for steps 9, 10 and 11, wait until the document is open (up to 120 seconds), and go on at step 12.
+   (b) no card, the button reads "Writing your SOP...", and a new document opens. While Dela AI writes, a box that reads "Dela AI is writing your SOP" with a time under it can show under the buttons and near the bottom of the menu on the left. That is expected: do not click it. Write "NO CARD" for steps 9, 10 and 11, wait until the document is open (up to 120 seconds), and go on at step 12.
    If a message says "Your plan's limit for saved documents is reached. Nothing was written.", or a page headed "One thing first: your firm profile" opens: write FAIL with those words, change nothing, and go straight to step 28 (Sign out).
 
 9. The quick answers card. Find: the card "Quick answers before I write it", in the chat, under Dela AI's newest answer.
@@ -102,7 +102,7 @@ GROUP 1: THE TEST ATTORNEY
 
 11. Write the draft. Find: the bottom of the card "Quick answers before I write it".
    Do: click "Write it with these answers" once. Wait up to 120 seconds without clicking.
-   Expect: the button reads "Writing your SOP...", then the chat is replaced by a new document, open in the Library.
+   Expect: the button reads "Writing your SOP...", then the chat is replaced by a new document, open in the Library. While Dela AI writes, a box that reads "Dela AI is writing your SOP" with a time under it can show under the buttons and near the bottom of the menu on the left. That is expected: do not click it.
 
 12. The draft and its card. Find: the open document. Its big title is at the top of the page. Write the title in your report, word for word.
    Find: the panel headed "Ask Dela AI" down the right side of the document. If the panel is missing, click the button "Ask Dela AI" in the row to the right of the title once. At the top of the panel is the card "Can someone new follow this?". If the card is only one thin line, click the small arrow at its right end once to open it.

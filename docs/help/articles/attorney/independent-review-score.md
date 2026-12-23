@@ -3,7 +3,7 @@ slug: independent-review-score
 title: How the independent review score is worked out
 audience: attorney
 wave: 27
-revised: 28, 30, 42, 76, 84
+revised: 28, 30, 42, 76, 84, 94
 kind: article
 switch: independent_review_score
 screen: library
@@ -60,7 +60,7 @@ When the line "What is left:" shows on the card, it stands above the number and 
 5. Rest the pointer on the small "i" next to the number to read the rule in short. **How the score works** opens this article.
 6. Click **See what to fix** in the card. The number beside it counts the findings that are still open. It reads "See the review" when nothing is left to fix. The tab **Review** opens, at "Dela AI suggests". Open **How each area did** at the bottom of **What to fix** there to see which of the eight areas are covered fully, in part or not at all.
 7. Fix the areas with the largest weight first and save. With "Automatic review" on, the number updates by itself after the save. With it off, click **Run review again** in the card.
-8. When **Finish this with Dela AI** shows in the card, you can click it in place of fixing each area yourself. Dela AI asks about what is left, one point at a time, and writes all your answers into the document as one change that you add once. After the next review, a line above the number shows the score before and after, for example "Was 50 at version 1. Now 86."
+8. When **Finish this with Dela AI** shows in the card, you can click it in place of fixing each area yourself. Dela AI asks about what is left, one point at a time, and writes all your answers into the document as one change that you add once. After the next review, a line above the number shows the score before and after, for example "Was 50 at version 1. Now 86." When the score did not go up, the line says that your answers are in the document and gives both numbers.
 
 ## The goal
 A number you can explain: every point comes from an area the reviewer checked against the document's own words.

@@ -10,7 +10,7 @@ import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 import { normalizeDoc, sameDoc, sectionNames, type DocBody } from "./lib/documents/model.ts";
-import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, CONFIRM_TIME, FIXED_CHOICES, focusTarget, isVague, partAfter, partNow, readFocus, readGuide, stepIntent, undoPatch, wantsSkip, workSections, type Patch } from "./lib/documents/guide.ts";
+import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, cutWords, CONFIRM_TIME, FIXED_CHOICES, focusTarget, isVague, partAfter, partNow, readFocus, readGuide, stepIntent, undoPatch, wantsSkip, workSections, type Patch } from "./lib/documents/guide.ts";
 
 const DOC = (): any => ({ schema: 2, type: "sop", title: "Close a matter", lifecycle: "CLS", owner_role: "Paralegal", roles: ["Attorney", "Paralegal"], role_kinds: { Attorney: "attorney", Paralegal: "staff" },
   purpose: "Close the file.", scope: "All matters.", trigger: "The final invoice is paid.", before_you_start: ["Access to Clio"],
@@ -36,6 +36,34 @@ Deno.test("the reader: a question, a draft or an answer; one question; an answer
   const old = readGuide(JSON.stringify({ reply: "I suggest a clearer purpose.", change: { ...DOC(), purpose: "Close every file the same way." }, note: "Purpose" }));
   assertEquals([old.kind, old.draft?.note], ["draft", "Purpose"]);
   assertEquals(readGuide(JSON.stringify({ kind: "draft", reply: "x", draft: { values: {} } })).kind, "draft");
+});
+
+// Step 142 fix 1 (the agent's report of 2026-12-22: the draft card showed "...from the page alo" and
+// "Step 6: ... [To confirm: how de")
+Deno.test("Fix (step 142 fix 1): a long text is cut between words and ends with three dots, never in a word and never with an opened placeholder", () => {
+  assertEquals(cutWords("Call the lead back.", 80), "Call the lead back.", "a text that fits is not touched");
+  const long = "Dela AI cannot check the firm's phone system or its calendar, so the receptionist cannot do these from the page alone and must ask the attorney first.";
+  for (const n of [20, 40, 80, 100, 120]) {
+    const c = cutWords(long, n);
+    assert(c.length <= n && c.endsWith("..."), n + ": " + c);
+    const kept = c.slice(0, -3);
+    assert(long.startsWith(kept) && long.charAt(kept.length) === " " && !/[\s.,;:!?(\-]$/.test(kept), n + ": cut between words, nothing loose at the end: " + c);
+  }
+  assertEquals(cutWords(long, 100), "Dela AI cannot check the firm's phone system or its calendar, so the receptionist cannot do these...");
+  // A cut that would fall exactly after a whole word keeps that word
+  assertEquals(cutWords("one two three four five", 16), "one two three...");
+  // An opened placeholder is left out whole; a closed one stays
+  assertEquals(cutWords("Call the person back once. [To confirm: how detailed the voicemail may be and who may leave it]", 50), "Call the person back once...");
+  assertEquals(cutWords("Call back [Add where this lives] and then write the note in the firm's practice management system today.", 60), "Call back [Add where this lives] and then write the note...");
+  // Nothing to fall back on: one very long word, or a text that starts with the placeholder
+  assertEquals(cutWords("x".repeat(200), 20), "x".repeat(17) + "...");
+  assert(cutWords("[To confirm: what happens after the second unanswered call and who decides it in the end]", 40).startsWith("[To confirm: what happens"));
+  // Through the labels: a step and a decision
+  const d = normalizeDoc({ schema: 2, type: "sop", title: "T", roles: ["Attorney"], steps: [{ id: "s1", text: "Leave one voicemail that names the firm and asks for a call back. [To confirm: how detailed the voicemail may be]" }],
+    decisions: [{ if: "nobody picks up the one callback and the person left no other way to reach them on the website form", then: "Stop." }] });
+  const st = readFocus({ kind: "step", step: "s1" }, d)!.label, dec = readFocus({ kind: "decision", ref: "1" }, d)!.label;
+  assertEquals(st, "Step 1: Leave one voicemail that names the firm and asks for a call back...");
+  assertEquals(dec, "Decision 1: nobody picks up the one callback and the person left no other way to reach...");
 });
 
 Deno.test("the member's words: skipping the questions, adding a step, a vague ask", () => {

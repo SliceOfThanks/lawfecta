@@ -359,6 +359,18 @@ Deno.test("an upload that does not say how big it is: read in pieces and stopped
   assertEquals([aiCalls.length - n, await imports(fl) - c0], [0, 0], "nothing reached the AI and nothing is held or counted");
 });
 
+Deno.test("Fix: a profile with no name yet is compared with the name on the account, so an empty profile still asks for the tick", async () => {
+  // Stacey's check of 2026-12-22: her Attorney profile had no first and last name, and another person's PDF went straight to the review
+  const bare = await member(31, "att_free", "", "");
+  await pool.query("update people set display_name = 'Morgan Reyes' where id = $1", [bare.id]);
+  const n = aiCalls.length;
+  const r = await upload(bare.token, JORDAN);
+  assertEquals([r.ok, r.reason, r.file_person, r.profile_person], [false, "name_differs", "Jordan Avery", "Morgan Reyes"], JSON.stringify(r));
+  assertEquals(aiCalls.length - n, 0, "nothing was read by the AI before the member answered");
+  const own = await upload(bare.token, MORGAN);
+  assert(own.reason !== "name_differs", "the member's own file is not asked about: " + JSON.stringify(own).slice(0, 200));
+});
+
 Deno.test("the name rule: another person's profile asks for the tick, and never refuses by itself", async () => {
   const n = aiCalls.length;
   const r = await upload(fl.token, TAYLOR);

@@ -132,8 +132,12 @@ const drafts: Sent[] = [], chats: Sent[] = [], quicks: Sent[] = [];
 let draftAnswer = "", chatAnswer = "", quickAnswer = "";
 // true: the AI provider is down for the quick answers card (it answers with an error, as on a day of trouble)
 let quickDown = false;
+// Step 142 fix 1: the key every chat call to the AI provider was made with, in order
+const OWN = "sk-member-c2d-" + "o".repeat(40); // rules-ok: a made-up test key
+const keysUsed: string[] = [];
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url.endsWith("/chat/completions")) keysUsed.push((new Headers(init.headers ?? {}).get("authorization") ?? "").replace("Bearer ", ""));
   if (url.startsWith("https://api.openai.com/v1/models")) return Response.json({ data: [{ id: "gpt-5.4-mini" }] });
   if (!url.endsWith("/chat/completions")) return new Response("{}", { status: 404 });
   const body = JSON.parse(String(init.body));
@@ -562,6 +566,50 @@ Deno.test("api: the same quick answers request sent again counts one free prepar
   const bad = await ask("qa-unusable");
   assertEquals([bad.ok, bad.reason, bad.code, quicks.length, await freeChecks(att) - fc], [false, "ai_failed", "bad_request", 1, 1], JSON.stringify(bad).slice(0, 300));
   assertEquals([await ask("qa-unusable"), quicks.length, await freeChecks(att) - fc], [{ ok: true, points: [], source: "" }, 1, 1]);
+});
+
+// Step 142 fix 1 (Stacey 2026-12-23): "If they've brought their own key, the AI should run through that and they
+// should be able to use it unlimited."
+Deno.test("Fix (step 142 fix 1): on the member's own key the card is prepared past the day's number, on that key, with no free preparation and no Dela AI action; on Lawfecta's key the number still holds", async () => {
+  const own = await member(3, "att_business", "Kay Keyholder");
+  const chat = await mkChat(own, TALK);
+  quickAnswer = JSON.stringify({ points: [{ question: "What should the Filevine note say?", choices: [], suggest: "", kind: "open" }] });
+  const ask = async (id: string, more: Record<string, unknown> = {}) => (await call("POST", "/ai/chat/quick-answers", own.token, { chat_id: chat, request_id: id, ...more })).body;
+  const usage = async () => Number((await one("select coalesce(sum(credits), 0)::int n from ai_usage where person_id = $1", [own.id])).n);
+  const perDay = await valueOf("documents.chat.free_checks_per_day");
+  await pool.query("update feature_switches set state = 'everyone' where key = 'byok'");
+  // The day's number is already reached for everyone: 0 free preparations a day
+  await setValue("documents.chat.free_checks_per_day", 0);
+  try {
+    // Without a key: capped, Dela AI is not asked
+    quicks.length = 0; keysUsed.length = 0;
+    assertEquals([await ask("own-nokey"), quicks.length, await freeChecks(own)], [{ ok: true, points: [], source: "" }, 0, 0]);
+    const k = (await call("POST", "/ai/key", own.token, { provider: "openai", key: OWN, request_id: crypto.randomUUID() })).body;
+    assertEquals(k.ok, true, JSON.stringify(k));
+    assertEquals((await call("GET", "/ai", own.token)).body.mode, "own_key");
+    // With the key: asked every time, on the member's key, nothing counted
+    quicks.length = 0; keysUsed.length = 0;
+    const before = await credits(own), u = await usage();
+    for (const id of ["own-1", "own-2", "own-3"]) {
+      const r = await ask(id);
+      assertEquals([r.ok, r.points.length, r.source], [true, 1, "own_key"], id + ": " + JSON.stringify(r).slice(0, 300));
+    }
+    assertEquals(quicks.length, 3, "Dela AI was asked each time");
+    assert(keysUsed.length === 3 && keysUsed.every((x) => x === OWN), "every call ran on the member's key, never on Lawfecta's: " + keysUsed.map((x) => x.slice(0, 12)).join(","));
+    assertEquals([await freeChecks(own), await credits(own) - before, await usage() - u], [0, 0, 0], "no free preparation is taken and no Dela AI action is counted");
+    // "Use Lawfecta's key this once" is Lawfecta's key, so the day's number holds again
+    quicks.length = 0; keysUsed.length = 0;
+    assertEquals([await ask("own-once", { lawfecta_once: true }), quicks.length, keysUsed.length, await freeChecks(own)], [{ ok: true, points: [], source: "" }, 0, 0, 0]);
+    // With own keys switched off for everyone the member is on Lawfecta's key again
+    await pool.query("update feature_switches set state = 'off' where key = 'byok'");
+    quicks.length = 0;
+    assertEquals([await ask("own-byok-off"), quicks.length], [{ ok: true, points: [], source: "" }, 0], "with own keys switched off the member is on Lawfecta's key and capped");
+  } finally {
+    await setValue("documents.chat.free_checks_per_day", perDay);
+    await pool.query("update feature_switches set state = 'off' where key = 'byok'");
+    await pool.query("update ai_keys set status = 'removed' where person_id = $1", [own.id]);
+    await pool.query("update ai_prefs set mode = 'lawfecta' where person_id = $1", [own.id]);
+  }
 });
 
 // AI review of the step (Tests 6): one person with both sides. The two sides never mix.

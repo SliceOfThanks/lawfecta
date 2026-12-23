@@ -7,6 +7,7 @@ kind: article
 screen: usage
 sort: 4
 summary: Dela AI actions are your monthly allowance for the AI helpers. Each helper shows its cost before you use it, and a request that fails gives the action back.
+revised: 93
 ---
 ## What this guide covers
 What a Dela AI action is, what each helper costs, and how to see what you have left.
@@ -39,10 +40,10 @@ You always know how many actions you have, and you never lose actions to an erro
 - Buying extra actions is not offered yet.
 
 ## If something goes wrong
-- **"You have used this month's Dela AI actions":** add your own key in Settings, wait for the reset, or upgrade.
+- **"You have used this month's Dela AI actions":** add your own API key in Settings, AI options, wait for the reset, or upgrade.
 - **Your own key fails:** Dela AI never switches to Lawfecta's AI on its own. It asks you first with "Use Lawfecta credits this time".
 
 ## Related
-- [Use your own AI key](help:own-ai-key)
+- [Use your own API key (OpenAI or Claude)](help:own-api-key)
 - [Plans and limits](help:plans-and-limits)
 - [Ask Dela AI, start to finish](help:ask-dela)

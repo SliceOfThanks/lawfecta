@@ -20,8 +20,9 @@ begin
   perform t_ok(dela_setting_text('documents.chat.quick_answers_max', '') = '5', 'the api reads the number as text');
   -- AI review of the step: preparing uses no Dela AI action until Stacey decides, and a daily number caps the free preparations
   perform t_ok((select value from settings where key = 'ai.credits.quick_answers') = '0'::jsonb and (select value from settings where key = 'ai.credits.finish_plan') = '0'::jsonb, 'preparing the card and the questions: 0 Dela AI actions');
-  perform t_ok((select count(*) from settings where key in ('ai.credits.quick_answers', 'ai.credits.finish_plan') and status = 'O' and section = 'Library') = 2, 'both are open decisions: Stacey decides');
-  perform t_ok((select value from settings where key = 'documents.chat.free_checks_per_day') = '30'::jsonb and (select status from settings where key = 'documents.chat.free_checks_per_day') = 'R', 'free preparations a day: 30, suggested');
+  perform t_ok((select count(*) from settings where key in ('ai.credits.quick_answers', 'ai.credits.finish_plan') and status = 'C' and section = 'Library') = 2, 'both are decided: Stacey 2026-12-23, keep 0');
+  perform t_ok((select status = 'C' and value = '30'::jsonb and source like 'Stacey 2026-12-23%' from settings where key = 'documents.chat.free_checks_per_day'), 'the daily number is decided too: keep 30');
+  perform t_ok((select value from settings where key = 'documents.chat.free_checks_per_day') = '30'::jsonb and (select status from settings where key = 'documents.chat.free_checks_per_day') = 'C', 'free preparations a day: 30, decided by Stacey 2026-12-23');
   perform t_ok(dela_setting_text('ai.credits.quick_answers', null) = '0' and dela_setting_text('ai.credits.no_such_key', null) is null, 'the api can tell 0 from a missing setting');
 
   insert into people (bd_member_id, display_name, email) values (99421, 'Pat Plain', 'pat142@login.invalid') returning id into plain;

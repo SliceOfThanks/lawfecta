@@ -173,12 +173,19 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     ok(t.includes("People who use Dela AI a lot.") && t.includes("An API key. A ChatGPT or Claude subscription does not include one.") && t.includes("Billed by OpenAI or Anthropic, by use."), "own account: Good for, You need and Cost");
     ok(await dela(p).locator("#aio-key-setup").innerText() === "Set up my API key" && !(await has(p, "#aio-key-manage")), "own account: the button is Set up my API key, and nothing to manage yet");
     await shot(p, "143-ai-options-ready.png");
+    const band = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; const tab = r.querySelector("#nl-sub .nl-sub-b:not([aria-current])"); return { heads: [...r.querySelectorAll("#aio .card>h2:first-child, #aio .card>.hhead:first-child")].map((e) => getComputedStyle(e).backgroundColor), radius: getComputedStyle(r.querySelector("#aio-app")).borderTopLeftRadius, tab: getComputedStyle(tab).color, cur: getComputedStyle(r.querySelector("#nl-sub .nl-sub-b[aria-current]")).color }; });
+    ok(band.heads.length === 3 && band.heads.every((c) => c === "rgba(0, 0, 0, 0)") && band.radius === "18px", "the three boxes are rounded white cards with the heading inside, without the grey heading band: " + JSON.stringify(band));
+    ok(band.tab === band.cur && band.tab === "rgb(139, 33, 70)", "the tab names are dark red, the one you are on and the others");
     await dela(p).locator("#aio-status").screenshot({ path: path.join(SHOTS, "143-status-ready.png") });
 
     // ---------- 6. The setups open in place of the page, and leave back to it ----------
     await dela(p).locator("#aio-key-setup").click();
     t = await waitFor(p, "Which company is your API key with?");
     ok(!(await has(p, "#aio-status")) && !(await has(p, "#nl-sub")) && new URL(p.url()).searchParams.get("open") === "key", "the key setup shows alone, without the three boxes or the tab row, at open=key");
+    await shot(p, "143-setup-key-1.png");
+    // Step 143 fix 2: the look follows Stacey's mock-up: the cards have no grey heading band, and the setup sits in one white card
+    const look = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, w = r.querySelector(".aiow"), cs = getComputedStyle(w); return { bg: cs.backgroundColor, radius: cs.borderTopLeftRadius }; });
+    ok(look.bg === "rgb(255, 255, 255)" && look.radius === "18px", "the setup screens sit in one white rounded card: " + JSON.stringify(look));
     await dela(p).locator("#kw-back").click();
     await boxes(p);
     ok((await has(p, "#nl-sub")) && !new URL(p.url()).searchParams.get("open"), "Back to AI options shows the three boxes and the tab row again");
@@ -194,6 +201,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     await go(s, "tab=aioptions&open=app");
     await waitFor(p, "Which app do you use?");
     ok(true, "a link with open=app opens the app setup directly");
+    await shot(p, "143-setup-app-1.png");
     await dela(p).locator("#aw-back").click();
     await boxes(p);
     await dela(p).locator("#aio-plans").click();
@@ -432,6 +440,29 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
     await dela(p).getByRole("button", { name: "Open Settings, AI options", exact: true }).click();
     await boxes(p);
     ok(new URL(p.url()).searchParams.get("tab") === "aioptions", "and its button opens AI options");
+
+    // ---------- 12b. Outages (AI review 138): the page says what could not be shown, and offers nothing it cannot do ----------
+    // The list of connected apps cannot be read: the other two boxes still work, and box 2 offers no setup
+    const connPath = (u) => new URL(u).pathname.endsWith("/api/connections"), aiPath = (u) => new URL(u).pathname.endsWith("/api/ai");
+    await p.route(connPath, (r) => r.abort());
+    await go(s, "tab=aioptions");
+    await boxes(p);
+    t = await boxText(p, "aio-app");
+    ok(t.includes("Your connected apps could not be shown right now. Reload the page.") && await dela(p).locator("#aio-app .notice.bad").getAttribute("role") === "alert", "connected apps cannot be read: box 2 says so, as an alert");
+    ok(!(await has(p, "#aio-app-connect")) && !(await has(p, "#aio-app-another")) && !(await has(p, "#aio-app-try")) && await dela(p).locator("#aio-app .aio-app-disconnect").count() === 0 && !t.includes("Good for") && !t.includes("Opens soon"), "connected apps cannot be read: box 2 offers no connect button, no facts and no \"Opens soon\"");
+    ok((await has(p, "#aio-status")) && (await has(p, "#aio-key")) && (await boxText(p, "aio-key")).includes("Run Dela AI on your own OpenAI or Claude account"), "connected apps cannot be read: the status box and the own key box are still shown");
+    await p.unroute(connPath);
+    // The AI settings cannot be read: the page keeps its heading and says so, with none of the three boxes
+    await p.route(aiPath, (r) => r.abort());
+    await go(s, "tab=aioptions");
+    await dela(p).locator(".notice.bad[role='alert']").first().waitFor({ timeout: 10000 });
+    t = await text(p);
+    ok(t.includes("AI options") && (await dela(p).locator(".notice.bad[role='alert']").first().innerText()).trim().length > 10 && !(await has(p, "#aio-status")) && !(await has(p, "#aio-app")) && !(await has(p, "#aio-key")), "AI settings cannot be read: the heading and one alert, and none of the three boxes: " + (await dela(p).locator(".notice.bad[role='alert']").first().innerText()));
+    ok((await subTabs(p)).join("|") === "General|Subscription|AI options", "AI settings cannot be read: the three tabs are still there to leave by");
+    await p.unroute(aiPath);
+    await go(s, "tab=aioptions");
+    await boxes(p);
+    ok((await has(p, "#aio-status")) && (await has(p, "#aio-app-connect")), "after the outage, a reload shows the page again");
 
     // ---------- 13. Ask Dela AI with no actions left: "Add my own key" opens the key setup ----------
     await sql(`insert into quota_usage (person_id, side, feature_key, period_start, used) values (${person(ATT)}, 'attorney', 'ai.runs', dela_period_start('month'), ${limit})
