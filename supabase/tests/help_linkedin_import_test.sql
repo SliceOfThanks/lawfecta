@@ -123,4 +123,8 @@ select t_ok((select count(*) from help_articles a join t_141_before b on b.slug 
 select t_ok((select body from help_articles where slug = 'import-from-linkedin-attorney') like '%A line the Lawfecta Team added.',
   'a guide the Lawfecta Team changed keeps the Team''s text');
 
+-- Wave 91 (0745): the freelancer's Profile guide names the new button and no longer names the old one
+select t_ok((select body like '%**Import from LinkedIn**, at the top right.%' and body not like '%Fill from listing%' from help_articles where slug = 'profile-menu'),
+  'the Profile guide names "Import from LinkedIn" and not "Fill from listing"');
+
 rollback;
