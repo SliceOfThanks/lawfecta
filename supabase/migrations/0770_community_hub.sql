@@ -36,7 +36,7 @@ create table if not exists community_edits (
 );
 alter table community_edits enable row level security;
 create index if not exists community_edits_editor on community_edits (editor, created_at desc);
-create or replace function dela_community_edits_append_only() returns trigger language plpgsql as $$
+create or replace function dela_community_edits_append_only() returns trigger language plpgsql set search_path = public, extensions, pg_temp as $$
 begin raise exception 'community_edits is append-only'; end $$;
 revoke all on function dela_community_edits_append_only() from public, anon, authenticated;
 drop trigger if exists community_edits_append_only on community_edits;
