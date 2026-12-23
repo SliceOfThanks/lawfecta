@@ -160,6 +160,11 @@ const TAG = "Hub" + Date.now(); // this run's own word, so an earlier run or ano
     s = await open(browser, ATT, `&tab=community&topic=${T1}`); p = s.page;
     await dela(p).locator("#hb-thread #hb-t-title").waitFor({ timeout: 20000 });
     ok(true, "the link of a notice opens the discussion on the new page");
+    // The page drawn again just after it opened (it happens while the page starts): the discussion is open again
+    await sr(p, `[...r.querySelectorAll(".nl-side .nl-item")].find((b) => b.innerText.trim() === "Community").click()`);
+    await p.waitForTimeout(400);
+    await dela(p).locator("#hb-thread #hb-t-title").waitFor({ timeout: 20000 });
+    ok((await sr(p, `return r.querySelectorAll("#hb-thread").length`)) === 1, "a second drawing of the page does not take the opened discussion away");
     await dela(p).locator("#hb-thread .hb-post[data-reply] .hb-acts button", { hasText: "Mark as the answer" }).click();
     await dela(p).locator("#hb-thread #hb-t-solved").waitFor();
     st = await sr(p, `var m = r.querySelector("#hb-thread"); return { tag: m.querySelector(".hb-post.answer .hb-tag.green").textContent, acts: [...m.querySelectorAll(".hb-post[data-reply] .hb-acts button")].map((b) => b.textContent).join(",") }`);
