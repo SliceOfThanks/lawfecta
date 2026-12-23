@@ -13,8 +13,10 @@ Brief docs/briefs/step-143-sop-writing-wait.md. STATUS.md has the release state.
 - Testing: Stacey's check file docs/tests/step-143-sop-writing-wait-chatgpt-prompt.md (owner login only).
 - Stacey's agent check 2026-12-22: 12 of 14, both fails in the check file (corrected). Stacey 2026-12-23: it opens to everyone only after release 2.
 - Needs work before Everyone: the three open items of AI review 135 in STATUS.md. On that day: the change log entry (held in the brief), the hand-off document, help pictures.
-- Next: release 2 (writing in the background, the email, the tab can be closed; switch gen_background). Built on a local branch only: merge with the released code, push, GitHub Tests, one AI review, release with migration 0707 and an api deploy, on Stacey's word.
-- Needs real use: PILOT_CHECKS 143W-1 and 143W-2.
+- Release 2 (writing in the background, the email, the tab can be closed; switch gen_background): built, on this branch, prepared for release 2026-12-23. Done: the code and its tests, the first countdown at 90 seconds, the help revision (wave 96, migration 0760), the check file docs/tests/step-143-release-2-background-writing-chatgpt-prompt.md, the hand-off section 9.
+- Next, on Stacey's word: GitHub Tests, one AI review, release with migrations 0707 and 0760 and an api deploy, gen_background to "Access list" (always the same state as gen_progress), then the check file to Stacey with the email check in the chat message. After her check: both switches to Everyone, the change log entry (held in the brief) and the hand-off document.
+- Needs testing on the site only: the server keeps writing after its answer (143W-3), the email only when the member has left (143W-4).
+- Needs real use: PILOT_CHECKS 143W-1 to 143W-5.
 
 ## Newest (2026-12-21): step 141, Import from LinkedIn (freelancers and attorneys)
 Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release state.

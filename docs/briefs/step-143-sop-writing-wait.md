@@ -1,7 +1,7 @@
 # Feature brief: the wait while Dela AI writes a document
 
 Step: 143   Spec references: step 118a (the build conversation and "Generate ... now"), step 134 release 2 (SOP and Policy), step 96b (the first document of Get set up), step 109 (the left menu meter, the pattern for a box in the menu)
-Status: approved to build (Stacey 2026-12-21: plan confirmed in the chat, then "go"). Release 1 released 2026-12-22 for the Lawfecta Team and the Access list (release record 67, commit fe33abb9, switch gen_progress on "Access list"). Release 2 built, not released.
+Status: approved to build (Stacey 2026-12-21: plan confirmed in the chat, then "go"). Release 1 released 2026-12-22 for the Lawfecta Team and the Access list (release record 67, commit fe33abb9, switch gen_progress on "Access list"). Release 2 built and prepared for release 2026-12-23 (help wave 96, check file, tests), not released: it waits for Stacey's word. Stacey 2026-12-23: "No only after release 2 do I want it to everyone", so both switches open to everyone together, after release 2 is checked.
 
 ## What Stacey reported (2026-12-21)
 She clicked "Generate SOP now" on Ask Dela AI and sat on a faded "Writing your SOP..." button for over 60 seconds. Nothing said how long it would take, whether she could leave the page, or what to do next. "These are busy people and they need to be aware of the next steps."
@@ -45,12 +45,22 @@ A wait with no information reads as a broken page, and members leave or click ag
 - The same countdown under the status line of the first document in Get set up.
 - Browser code only, one switch. No server change.
 
-### Release 2 (switch gen_background): leave freely
-- Dela AI writes in the background on the server. The member may close the tab or Lawfecta.
-- The card says so: "You can leave this page."
-- When ready: the corner pop-up on whatever Dela AI page they are on, also the next time they open Dela AI if they were away; a notification; and one email "Your SOP is ready" when they have left the site. A member still on the site gets no email.
-- The estimate becomes the real middle time of the last writings of all members.
-- A writing that never ends is reported as failed after a set time, with "Try again".
+### Release 2 (switch gen_background): leave freely. As built
+- Dela AI writes in the background on the server (a job for each click, table doc_draft_jobs, migration 0707_draft_jobs). The member may reload, close the tab or leave Lawfecta.
+- The page waits a few seconds for a quick answer (setting documents.draft_job.wait_seconds, 3), so what is refused at once (no firm profile, a full Library) is still answered at once. Then the last line of the card changes from "Keep this browser tab open..." to: "You can leave this page or close Lawfecta. Dela AI tells you when your SOP is ready: in the bottom left corner of the page, in Notifications, and by email if you have left." From then on the browser asks nothing when the tab is closed.
+- After a reload the menu line "Writing your SOP" comes back by itself, with the time since the click, and the card comes back in its chat. Nothing is started again.
+- When ready: on the chat the SOP opens by itself. Elsewhere the corner pop-up shows on whatever Dela AI page the member is on, in every tab, and at the next visit if they were away. It ends for every tab and browser when the member opens the SOP or closes it.
+- One notification, "Your SOP is ready", with the title: '"<title>" is written and saved in your Library. Open it to read it and make your changes.' The email goes with it only when the member's browser gave no sign for 20 seconds (setting documents.draft_job.away_seconds), so a member still on the site gets no email.
+- A failure: the notification and the pop-up read "Your SOP could not be written". A writing that has not finished after 360 seconds (setting documents.draft_job.timeout_seconds) is reported as failed: "Dela AI did not finish in time. Nothing was saved. Open the chat and click the button again."
+- The countdown: the middle time of the newest 20 finished writings of all members, rounded to 5 seconds, once 3 are measured. Until then the setting documents.draft_job.estimate_seconds, 90 seconds.
+- The same click again (two tabs, a reload, a second click) is the same job: one document. Step 142's quick answers travel with the job.
+- With gen_background off, or when the server says "background_off", the page works as in release 1.
+- One guide has one text, so gen_background must always be in the same state as gen_progress once help wave 96 (migration 0760) is on the site.
+- Routes: POST /documents/draft/start, GET /documents/draft/jobs, POST /documents/draft/seen. A worker job (draft_job_check) reports a writing whose server process died.
+- Not yet proven on the site: that the server keeps writing for a minute or more after it has answered the page (EdgeRuntime.waitUntil). PILOT_CHECKS 143W-3.
+
+### The first countdown, 2026-12-23
+Stacey's agent report of 2026-12-22: the first card said 60 seconds and the real waits were 75 to 85, so "Taking a little longer than usual" showed for about 20 seconds. The first guess is 90 seconds: in the browser (GEN_FIRST, release 1) and in the setting documents.draft_job.estimate_seconds (release 2). Tests: gen-wait-test.js section 14, gen-bg-test.js, draft_jobs_test.sql.
 
 ## How it could go wrong
 - Two clicks, or a click after a reload: the same request ID, one document (release 1: kept in the browser per chat; release 2: one job per request on the server).
@@ -66,13 +76,13 @@ A wait with no information reads as a broken page, and members leave or click ag
 - Dela AI actions: counted exactly as before. Nothing new is charged.
 
 ## Help article
-"While Dela AI writes your SOP" (docs/help/articles/attorney/while-dela-ai-writes-your-document.md), attorneys, all plans, switch gen_progress, screen ask. Revised with release 2.
+"While Dela AI writes your SOP" (docs/help/articles/attorney/while-dela-ai-writes-your-document.md), attorneys, all plans, switch gen_progress, screen delegate. Released as help wave 92 (migration 0708). Revised for release 2 as help wave 96 (migration 0760_help_gen_background, test supabase/tests/help_gen_background_test.sql): the writing runs in the background, a new step 6 for a member who closed the tab, the notification and the email, and "about a minute and a half" for the first countdown.
 
 ## Settings and switches it uses
 - Switch gen_progress (release 1), off, then "Access list", then "Everyone".
 - Switch gen_background (release 2), off, then "Access list", then "Everyone".
-- Release 1 has no setting: the estimate is the middle one of this browser's last five writing times, and "about a minute" until one is measured.
-- Release 2: ai.draft_job.* settings for the short wait before "pending", the time after which a writing counts as failed, how long without a sign of the member counts as "left", and the estimate used until three writings are measured.
+- Release 1 has no setting: the estimate is the middle one of this browser's last five writing times, and 90 seconds until one is measured (60 until 2026-12-23).
+- Release 2: four settings, documents.draft_job.wait_seconds (3), timeout_seconds (360), away_seconds (20) and estimate_seconds (90), all proposed by Claude in acceleration mode and open for Stacey to change in the admin area (Settings, Library).
 
 ## Questions to make it better (acceleration mode: Claude's answers, for Stacey to revise)
 1. A countdown or a count-up? A countdown from the usual time, which turns into "Taking a little longer than usual" when it runs over. A count-up tells the member nothing about the end.
@@ -92,28 +102,31 @@ Release 1, owner account (Attorney workspace), switch on:
 - With the switch off: the page is as before.
 Browser test tests/pw/gen-wait-test.js covers these, the phone width, the failure pop-up, the reload and the keyboard.
 
-## Change log entry, held until the switch gen_progress is open to everyone
-Give this to Stacey in a code block and put it at the top of docs/CHANGELOG.md on the day she opens the switch to everyone (CLAUDE.md, Stacey 2026-12-17).
+## Change log entry, held until both switches are open to everyone
+Give this to Stacey in a code block and put it at the top of docs/CHANGELOG.md on the day she opens gen_progress and gen_background to everyone (CLAUDE.md, Stacey 2026-12-17; Stacey 2026-12-23: to everyone only after release 2). Set the date to that day.
 
-### 2026-12-21 · Version step 143 release 1 · See what Dela AI is doing, and how long is left, while it writes your SOP
+### (date) · Version step 143 · Dela AI writes your SOP in the background and tells you when it is ready
 For: attorneys (and agencies that hire). Freelancers: nothing changes.
-Where: Live (www.lawfecta.co), for the accounts on the access list until the Lawfecta Team opens it to everyone
+Where: Live (www.lawfecta.co)
 
-Summary: After you click "Generate SOP now" in a chat with Dela AI, the page used to show only a faded "Writing your SOP..." button for a minute or more. Now a card under the button says what Dela AI is doing and about how long is left, and tells you that you can keep working. When the SOP is ready and you are on another page, a small box in the bottom left corner says so, with a link that opens it.
+Summary: After you click "Generate SOP now" in a chat with Dela AI, the page used to show only a faded "Writing your SOP..." button for a minute or more, and you had to stay on it. Now a card under the button says what Dela AI is doing and about how long is left. Dela AI writes in the background, so you can open other pages, close the tab or leave Lawfecta. When the SOP is ready you are told with a small box in the bottom left corner of the page, a notification, and an email if you have left.
 
 What is new:
-- A status card under the button. On Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate), click "Generate SOP now" (or "Generate policy now") under Dela AI's newest answer. A card appears right under the button: "Dela AI is writing your SOP", what it is doing now ("Reading your conversation", "Writing the steps", "Checking the draft against the document standard"), a bar that fills, and a countdown such as "About 45 seconds left". You no longer have to guess whether the page is working.
-- An honest countdown. The time is an estimate taken from how long your last SOPs took in this browser, and about a minute the first time. If Dela AI needs longer, the line changes to "Taking a little longer than usual. Dela AI is still working." It never sits at zero.
-- You can keep working. The card says: "Keep this browser tab open. You can open other pages in Dela AI or work in other tabs: Dela AI tells you here when your SOP is ready." Open Projects, Talent or any other Dela AI page while it writes. The left menu shows a small box "Writing your SOP" with the time so far; click it to go back to the chat.
-- A "ready" box in the bottom left corner. If you are on another Dela AI page when the SOP is ready, nothing opens over your work. A small box appears in the bottom left corner: "Your SOP is ready", the SOP's title, and "Open SOP". Click "Open SOP" to go straight to the draft in your Library, or the × to close the box. It stays until you do one of the two, also after you reload the page. If you stayed on the chat, the SOP opens by itself, as before.
-- A warning before you close the tab. If you close or reload the browser tab while Dela AI is still writing, the browser asks first.
-- If something fails while you are on another page, the corner box says "Your SOP could not be written", why, and "Open the chat" so you can try again. Clicking the button again asks for the same SOP, so a second one is never written.
-- Get set up (https://www.lawfecta.co/dela?tab=start): the screen that writes your first document shows the same countdown under its status line.
+- A status card under the button. On Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate), click "Generate SOP now" (or "Generate policy now") under Dela AI's newest answer. A card appears right under the button: "Dela AI is writing your SOP", what it is doing now ("Reading your conversation", "Writing the steps", "Checking the draft against the document standard"), a bar that fills, and a countdown such as "About 45 seconds left". Why it helps: you see that Dela AI is working and when to expect the draft.
+- An honest countdown. The time is an estimate taken from how long Dela AI's latest writings really took, and about a minute and a half until enough are measured. If Dela AI needs longer, the line changes to "Taking a little longer than usual. Dela AI is still working." It never sits at zero.
+- You can leave. After a few seconds the card says: "You can leave this page or close Lawfecta. Dela AI tells you when your SOP is ready: in the bottom left corner of the page, in Notifications, and by email if you have left." Open Projects, Talent or any other Dela AI page, reload the page, or close the browser tab. The writing goes on.
+- A line in the left menu. While Dela AI writes, the left menu shows a small box "Writing your SOP" with the time so far, on every Dela AI page. Click it to go back to the chat.
+- A "ready" box in the bottom left corner. If you are on another Dela AI page when the SOP is ready, nothing opens over your work. A small box appears in the bottom left corner: "Your SOP is ready", the SOP's title, and "Open SOP". Click "Open SOP" to go straight to the draft in your Library, or the × to close the box. It stays until you do one of the two, also after you reload the page and on your next visit. If you stayed on the chat, the SOP opens by itself as before.
+- A notification. The bell at the top right of the page, and the Notifications page (https://www.lawfecta.co/dela?tab=notices), show "Your SOP is ready" with the SOP's title and a link to it.
+- An email when you have left. If no Dela AI page of yours is open when the SOP is finished, Dela AI also sends you an email "Your SOP is ready" with a link. If you are still on the site you get the box and the notification, and no email.
+- If something fails, the box and the notification say "Your SOP could not be written" and why, with "Open the chat" so you can try again. Clicking the button again asks for the same SOP, so a second one is never written.
+- Get set up (https://www.lawfecta.co/dela?tab=start): the screen that writes your first document shows a countdown under its status line. That screen still has to stay open until the document is ready.
 
 Things to know:
-- The browser tab has to stay open until the SOP is ready. Being able to close the tab and still be told (with a notification and an email) is the next release of this step.
+- For the first few seconds after the click the card says "Keep this browser tab open." Wait until it says "You can leave this page or close Lawfecta." before you close the tab.
 - The countdown is an estimate, not a promise.
-- Writing an SOP uses Dela AI actions exactly as before. Nothing new is counted.
-- The corner box remembers a finished SOP only in the browser you used.
+- Dela AI writes one document at a time for you. A second "Generate SOP now" in another chat waits until the first is done.
+- Writing an SOP uses Dela AI actions exactly as before. The card, the box, the notification and the email use none.
+- If you use two workspaces, the menu line and the box show only in the workspace where you started the SOP.
 
 Help Center: "While Dela AI writes your SOP" (https://www.lawfecta.co/dela?tab=help&article=while-dela-ai-writes-your-document)

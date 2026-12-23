@@ -105,6 +105,51 @@ None. The new article has no screenshots yet. They are taken from the site after
 ## 8. Consistency check
 - [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (commit bff037f9): one new article, one line added to one article, no image changed.
 - [x] Every button and box name matches the screen (checked against app/dela-app.js and the browser test tests/pw/gen-wait-test.js).
-- [x] Every number comes from settings and matches config/decisions.json. The article names no price, fee or limit. "About a minute" is the starting estimate in the browser code.
+- [x] Every number comes from settings and matches config/decisions.json. The article names no price, fee or limit. "About a minute" is the starting estimate in the browser code. (Since 2026-12-23 the starting estimate is 90 seconds, "about a minute and a half"; section 9 has the new wording.)
 - [x] Every category and section name matches this project.
 - [ ] Every screenshot shows the released version: no screenshots yet.
+
+## 9. Release 2 (writing in the background): the revision to make with it
+
+Written 2026-12-23. Release 2 (switch gen_background, "Dela AI writes a document in the background and tells the member when it is ready") is built and not released yet. When it is released, the article from section 3 changes as listed here (help wave 96, migration 0760_help_gen_background). If the outside knowledge base does not hold the article yet, skip the table and create the article from the file below, which already has the new text.
+
+### While Dela AI writes your SOP
+- Category: For attorneys
+- Section: Dela AI: Ask Dela AI
+- File in this project: docs/help/articles/attorney/while-dela-ai-writes-your-document.md (https://github.com/SliceOfThanks/lawfecta/blob/claude/sleepy-brown-6vyvqw/docs/help/articles/attorney/while-dela-ai-writes-your-document.md)
+- Why: Dela AI now writes in the background. The member may close the tab, and is told by a pop-up, a notification and, when they have left, an email. The first countdown is about a minute and a half.
+
+| Where in the article | Old wording | New wording |
+| --- | --- | --- |
+| Summary line | After you click "Generate SOP now", a card shows what Dela AI is doing and about how long is left. You can open other pages in Dela AI, and a pop-up in the bottom left corner tells you when your SOP is ready. | After you click "Generate SOP now", a card shows what Dela AI is doing and about how long is left. You can leave the page or close Lawfecta. Dela AI tells you when your SOP is ready: in the bottom left corner of the page, in Notifications, and by email if you have left. |
+| "What this guide covers" | ...what you can do while you wait, and how you find out it is ready. | ...what you can do while you wait, and the three ways Dela AI tells you it is ready. |
+| "What it is", first sentence | A status card, a line in the left menu and a pop-up. | A status card, a line in the left menu, a pop-up, a notification and an email. |
+| "What it is", after "...a progress bar and a countdown." | (no sentence) | Dela AI writes in the background, so you do not have to keep the page open. |
+| "What it is", last sentence | If you are on another page when the SOP is ready, a pop-up in the bottom left corner says "Your SOP is ready". | When the SOP is ready, a pop-up in the bottom left corner says "Your SOP is ready", and the same news is in Notifications. If you have left Lawfecta by then, Dela AI also sends you an email. |
+| "Why you would use it", second line | You can do other work in Dela AI while you wait. | You can do other work in Dela AI while you wait, or close the browser tab and come back later. |
+| "Why you would use it", third line | You are told when your SOP is ready, with a link that opens it. | You are told when your SOP is ready, with a link that opens it, wherever you are. |
+| "How to use it", step 3, added at the end | (no sentence) | After a few seconds the last line of the card starts "You can leave this page or close Lawfecta." |
+| "How to use it", step 4 | Stay on the chat, or open any other page in Dela AI. Near the bottom of the left menu, above "Dela AI actions", the line "Writing your SOP" shows the time so far. | Stay on the chat, open any other page in Dela AI, or close the browser tab. While a Dela AI page is open, the line "Writing your SOP" near the bottom of the left menu, above "Dela AI actions", shows the time so far. |
+| "The goal" | ...and you did not have to watch the page while Dela AI wrote it. | ...and you did not have to watch the page or keep it open while Dela AI wrote it. |
+| "Use it to full capacity", the countdown line | It starts at about a minute, then follows how long the last writings took in this browser. | It starts at about a minute and a half, then follows how long Dela AI's latest writings really took. |
+| "Use it to full capacity", the same line, its end | Keep the tab open and wait. | You can wait or leave: you are told either way. |
+| "Use it to full capacity", a new line before the last | (no line) | The email is sent only when you have left Lawfecta. While a Dela AI page is open you get the pop-up and the notification, and no email. |
+| "Use it to full capacity", last line | The card, the menu line and the pop-up use none. | The card, the menu line, the pop-up, the notification and the email use none. |
+| "Rules and common mistakes", first line | Keep the browser tab open while Dela AI writes. You can open other pages in Dela AI or work in other browser tabs. | For the first few seconds after the click the card says "Keep this browser tab open." Wait until its last line starts "You can leave this page or close Lawfecta." before you close the tab. |
+| "Rules and common mistakes", second line | If you close or reload the tab while Dela AI writes, the browser asks first. Choose to stay. | Reloading the page does not stop the writing. The menu line comes back, and the card comes back when you open the chat again. |
+| "Rules and common mistakes", the pop-up line | The "ready" pop-up is kept in the browser you used. It is still there after you reload the page, until you open the SOP, close the pop-up or sign out. | The "ready" pop-up waits for you until you open the SOP or close the pop-up. It is still there after you reload the page, and on your next visit. |
+| "If something goes wrong", first line, its start | You closed the tab while Dela AI was writing: | You closed the tab in the first few seconds, while the card still said "Keep this browser tab open.": |
+| "If something goes wrong", two new lines after the first | (no lines) | No email came: Dela AI sends one only when you had left Lawfecta. Open Dela AI and look at the pop-up in the bottom left corner, or click the bell at the top right. / The pop-up or the notification says "Your SOP could not be written" and that Dela AI did not finish in time: nothing was saved. Open the chat and click "Generate SOP now" again. |
+
+Steps added or removed:
+- Step 6 added, after step 5: If you closed the tab, open Dela AI again when you are ready. The same pop-up is waiting in the bottom left corner, and the bell at the top right of the page has a notification with the same heading. If you had left Lawfecta when the SOP was finished, you also have an email from Dela AI with a link to it.
+- No step removed.
+
+Articles to create, remove, move or rename with release 2: None
+Annotated screenshots with release 2: None. The article has no screenshots yet.
+
+Checked for release 2:
+- [x] The table matches the difference in docs/help/articles between the released text (commit fe33abb9) and this one: one article revised, no other article and no image changed.
+- [x] Every button, heading and message matches the screen (app/dela-app.js, the browser test tests/pw/gen-bg-test.js) and the notification texts in supabase/migrations/0707_draft_jobs.sql.
+- [x] Numbers: "about a minute and a half" is the setting documents.draft_job.estimate_seconds (90) in config/decisions.json and the browser's first guess. The article names no price, fee or limit.
+- [ ] Release 2 is on the site: not yet. Make these changes only after it is released.

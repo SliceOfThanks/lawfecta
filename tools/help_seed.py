@@ -111,7 +111,13 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "93": ROOT / "supabase" / "migrations" / "0750_help_ai_options_everyone.sql",
          # Wave 94 adds no article: two guides follow the card's new wording after step 142 fix 1 (messages in the chat,
          # the line for a score that did not go up, and a member's own AI key)
-         "94": ROOT / "supabase" / "migrations" / "0753_help_chat_to_draft_fix1.sql"}
+         "94": ROOT / "supabase" / "migrations" / "0753_help_chat_to_draft_fix1.sql",
+         # Wave 96 adds no article (step 143 release 2, switch gen_background): the guide to the wait while Dela AI writes
+         # says the writing runs in the background, the tab may be closed, and the news comes as a pop-up, a notification
+         # and, to a member who has left, an email. The guide shows with the switch gen_progress, and one guide has one
+         # text, so gen_background must always be in the same state as gen_progress from this wave on. Wave 95 is left
+         # free for another chat; 0760 is the first migration number no branch uses
+         "96": ROOT / "supabase" / "migrations" / "0760_help_gen_background.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
