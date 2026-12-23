@@ -121,6 +121,16 @@ const asks = (sent) => sent.filter((x) => x.what === "qa");
     ok(c.note === "Never enter sensitive data. What counts", "the card has the sensitive data notice with \"What counts\": " + c.note);
     ok(c.inChat && c.afterAnswer && !c.ask, "the card stands under the newest answer, in place of Dela AI's question card");
     ok(c.focus === "qa-h", "the focus is on the card's heading: " + c.focus);
+    // Step 142 fix 1: the heading is the largest text of the card. The website sets its own root font size (10px on
+    // www.lawfecta.co, from its style sheet), so the heading's size must not hang on it.
+    const sizes = () => inShadow(p, (r) => { const px = (e) => parseFloat(getComputedStyle(e).fontSize), q = r.querySelector("#qa-card");
+      return { h: px(q.querySelector(".qa-h")), w: getComputedStyle(q.querySelector(".qa-h")).fontWeight, q: px(q.querySelector(".qa-q")), most: Math.max(...[...q.querySelectorAll("p, button, input, summary, label, span")].map(px)) }; });
+    const z1 = await sizes();
+    await p.evaluate(() => { document.documentElement.style.fontSize = "10px"; });
+    const z2 = await sizes();
+    await p.evaluate(() => { document.documentElement.style.fontSize = ""; });
+    ok(z1.h >= 18 && Number(z1.w) >= 700 && z1.h > z1.q && z1.h > z1.most, "the heading is bold and larger than the questions and every other text of the card: " + JSON.stringify(z1));
+    ok(z2.h === z1.h && z2.h > z2.q && z2.h > z2.most, "and it stays so on a page whose root font size is 10px, as on the website: " + JSON.stringify(z2));
     ok(c.odd === "" && c.points.every((x) => x.box && x.hint === "Type your answer" && x.na === "Does not apply"), "every point has the box \"Type your answer\" and the button \"Does not apply\", and every control is a button or a box");
     ok(c.go === "Write it with these answers" && c.skip === "Write it now" && !c.goOff && !c.skipOff && c.gen.under === "Generate SOP now", "the card has \"Write it with these answers\" and \"Write it now\", and the buttons are ready");
     const withChoices = c.points.filter((x) => x.choices.length)[0], withSug = c.points.filter((x) => x.use && x !== withChoices)[0], plain = c.points.filter((x) => x !== withChoices && x !== withSug)[0];

@@ -7,6 +7,7 @@ kind: article
 screen: notices
 sort: 17
 summary: The bell shows what needs you. Filter, search, mark as read or dismiss notices, and choose which emails you get in Settings.
+revised: 93
 ---
 ## What this guide covers
 Where notices appear, how to manage them, and how to choose your emails.
@@ -22,7 +23,7 @@ You act on time, and deadlines (signing, reviewing, answering a dispute) never s
 ![The notifications panel](shot:notifications-and-emails/1.png)
 2. Click a notice to open the item it is about.
 3. Click **View all notifications** to filter, search, mark as read, dismiss or restore.
-4. To choose your emails, open **Settings** and find **Emails**.
+4. To choose your emails, open **Settings**, stay on the **General** tab and find **Emails**.
 
 ## The goal
 Nothing important waits on you without you knowing.
@@ -38,5 +39,5 @@ Nothing important waits on you without you knowing.
 - **Emails do not arrive:** check your spam folder and your email choices in Settings.
 
 ## Related
-- [Your settings and account](help:settings-and-account)
+- [Your settings: General, Subscription and AI options](help:settings-three-tabs)
 - [Messages and the Inbox](help:inbox-and-messages)

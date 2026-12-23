@@ -81,10 +81,10 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     ok(["What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"].every((x) => t.includes(x)), "the article has the six parts");
     ok(/pays [0-9.]+%, charged with each milestone/.test(t) && /\$[0-9]+/.test(t) && !t.includes("{pct:") && !t.includes("{money:"), "fees and minimums are filled in from settings");
     ok(p.url().includes("article=fees-minimums-refunds"), "the address names the article, so it can be shared");
-    // A link to a guide whose feature is off shows as plain words (own AI key, switch byok, is off here)
+    // A link to a guide whose feature is off shows as plain words (own API key, switch settings_tabs, is off here)
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=help&article=dela-actions-and-usage`);
     t = await waitFor(p, "What this guide covers");
-    ok(t.includes("Use your own AI key") && await dela(p).locator(".hc-link[data-slug=own-ai-key]").count() === 0 && await dela(p).locator(".hc-link[data-slug=plans-and-limits]").count() > 0,
+    ok(t.includes("Use your own API key (OpenAI or Claude)") && await dela(p).locator(".hc-link[data-slug=own-api-key]").count() === 0 && await dela(p).locator(".hc-link[data-slug=plans-and-limits]").count() > 0,
       "a link to a guide for a feature that is off is plain words; a link to an open guide is a button");
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=help&article=fees-minimums-refunds`);
     await waitFor(p, "What this guide covers");

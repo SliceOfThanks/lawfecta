@@ -7,6 +7,7 @@ kind: article
 screen: subscription
 sort: 3
 summary: Each side has four plans: Free, Plus, Pro and Business. Your plan sets your monthly Dela AI actions, storage, documents, gigs or proposals, and seats. The fee on work is the same on every plan.
+revised: 93
 ---
 ## What this guide covers
 What each plan changes, where to see your limits, and what happens when you get close to one.
@@ -37,7 +38,7 @@ You know your plan, how close you are to each limit, and what the next plan adds
 
 ## Use it to full capacity
 - A yellow banner appears when you reach 80% of a limit, so you can act before you run out.
-- Add your own AI key and your AI helpers use none of your Dela AI actions (see [Use your own AI key](help:own-ai-key)).
+- Add your own AI key and your AI helpers use none of your Dela AI actions (see [Use your own API key (OpenAI or Claude)](help:own-api-key)).
 - Freelancers can start on Free. You need Plus or higher only to sign your first agreement.
 
 ## Rules and common mistakes

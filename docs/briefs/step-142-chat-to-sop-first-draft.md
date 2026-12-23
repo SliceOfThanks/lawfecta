@@ -138,3 +138,8 @@ Undo of a finishing pass left "written for" in place. Fixed before release (lib/
 - Every text of a finish request that is told to Dela AI goes through the sensitive data check, each answer's title included, and an answer that points at no placeholder or finding of the document is dropped.
 - A kept plan of a finishing pass is cleared out after a day and is not handed back once the document has a newer version.
 - Not done: giving an action back when the page went on without the quick answers. At 0 nothing is lost. At a cost above 0 it would let a request read the card and then report it as unused, so it is left for the decision on the charge.
+
+## Stacey's decisions (2026-12-23) and fix 1
+- Daily number of free preparations: keep 30. Cost of preparing the questions: keep 0. The finishing write: counts as today. Finer score scale: left out for now, decided after real use.
+- Her rule for all three: "If they've brought their own key, the AI should run through that and they should be able to use it unlimited." Built in fix 1: on an own key or the firm's key no daily number applies and no action is counted.
+- Questions Claude answered for fix 1 (acceleration mode): a score that did not go up is said in words, with both numbers kept (not hidden); the card counts "messages in the chat" (it never counted answers); "Ready to approve." stays true and names the card's open points.

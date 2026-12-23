@@ -461,7 +461,7 @@
     if (masterOn()) { have.services = 1; have.promotions = 1; }
     var items = group.filter(function (g) { return have[g[0]]; });
     if (items.length < 2) return null;
-    return h("nav", { class: "nl-sub", id: "nl-sub", "aria-label": ({ Documents: "Library", "Find talent": "Talent" }[SUBNAV[SUBPARENT[tab] || tab][0][1]] || SUBNAV[SUBPARENT[tab] || tab][0][1]) + " pages" }, items.map(function (g) {
+    return h("nav", { class: "nl-sub" + (group === AIO_TABS ? " aio-tabs" : ""), id: "nl-sub", "aria-label": ({ Documents: "Library", "Find talent": "Talent" }[SUBNAV[SUBPARENT[tab] || tab][0][1]] || SUBNAV[SUBPARENT[tab] || tab][0][1]) + " pages" }, items.map(function (g) {
       return h("button", { class: "nl-sub-b", type: "button", "aria-current": g[0] === tab ? "page" : null, onclick: function () { if (g[0] !== tab) { goTab(g[0]); window.scrollTo(0, 0); } } }, g[1]);
     }));
   }
@@ -12603,7 +12603,20 @@
     if (!lib.gc || lib.gc.id !== id) lib.gc = { id: id, loaded: false, loading: false, msgs: [], focus: null, left: null, canEdit: true, busy: false, acting: false, change: "", typed: "", todo: null, noticed: false, say: "", askNew: false, old: {}, req: null, reqFor: "", attempt: 0, paint: null, box: null, pics: [], picsOn: false, picsMax: 0, picBusy: false };
     return lib.gc;
   }
-  function gcShort(t) { t = fmtPlain(t).split("\n").join(" ").trim(); return t.length > 80 ? t.slice(0, 80) : t; }
+  // Step 142 fix 1: a label that is too long is cut between words and ends with "...", never longer than n in all.
+  // A placeholder that was opened and not closed is left out whole. The same rule as cutWords in lib/documents/guide.ts.
+  function gcCut(t, n) {
+    t = String(t || "");
+    if (t.length <= n) return t;
+    var room = Math.max(n - 3, 1), s = t.slice(0, room), i;
+    if (t.charAt(room) !== " ") { i = s.lastIndexOf(" "); if (i > 0) s = s.slice(0, i); }
+    i = s.lastIndexOf("[");
+    if (i > 0 && s.indexOf("]", i) < 0) s = s.slice(0, i);
+    i = s.length;
+    while (i > 0 && " .,;:!?(-".indexOf(s.charAt(i - 1)) >= 0) i--;
+    return s.slice(0, i) + "...";
+  }
+  function gcShort(t) { return gcCut(fmtPlain(t).split("\n").join(" ").trim(), 80); }
   function gcStepAt(id) { var at = -1; (docWork().steps || []).forEach(function (x, i) { if (id && x.id === id && at < 0) at = i; }); return at; }
   function gcStepFocus(i) { var d = docWork(), st = d.steps[i] || {}; return { kind: "step", step: st.id || "", at: i, label: (d.type === "workflow" ? "Stage " : "Step ") + (i + 1) + ": " + gcShort(st.text) }; }
   function gcSecFocus(key, title) { return { kind: "section", section: key, label: "Section: " + title }; }
@@ -12694,6 +12707,33 @@
   }
   var GC_FIELD = { saved_in: "Saved in", quality_reviewer_role: "Reviewed by", exceptions_role: "Approved by", rules_must: "What must happen", rules_must_not: "What must not happen", start_point: "Starts when", end_point: "Finished when", process_owner_role: "Process owner" };
   // A draft's wording (or what it replaces), in a form a person reads: a section's fields, or steps
+  // Step 142 fix 1: one decision as a sentence a person would write: "If nobody picks up the one callback, then leave
+  // one voicemail and do not call again. Escalate to: Attorney. The attorney decides this."
+  // A part's first letter is made small only when its first word is a plain word in sentence case ("Nobody", "Leave").
+  // It keeps its capital when it is the first word of one of the document's roles, a tool a step names, a day or a
+  // month, or a word the document or the draft also writes with a capital in the middle of a sentence (a name).
+  var GC_KEEP = " i dela lawfecta monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december ";
+  function gcDecPart(t, lower, keep) {
+    t = fmtPlain(String(t === null || t === undefined ? "" : t)).split("\n").join(" ").trim();
+    var i = t.length;
+    while (i > 0 && " .,;:".indexOf(t.charAt(i - 1)) >= 0) i--;
+    t = t.slice(0, i);
+    var m = /^([A-Z][a-z]+)(?:'s)?(?= |$)/.exec(t);
+    if (!lower || !m || keep(m[1])) return t;
+    return t.charAt(0).toLowerCase() + t.slice(1);
+  }
+  function gcDecisionLine(x, d, v) {
+    var hay = null, firsts = function (list) { return (list || []).map(function (r) { return String(r || "").trim().split(" ")[0].toLowerCase(); }); };
+    var names = firsts((d && d.roles) || []).concat(firsts(((d && d.steps) || []).map(function (st) { return st && st.system; })));
+    var keep = function (w) {
+      if (GC_KEEP.indexOf(" " + w.toLowerCase() + " ") >= 0 || names.indexOf(w.toLowerCase()) >= 0) return true;
+      if (hay === null) hay = JSON.stringify([d || {}, v || {}]);
+      return new RegExp("[a-z,;:] " + w + "(?![a-z])").test(hay);
+    };
+    var dot = function (t) { return t ? t + ("!?".indexOf(t.charAt(t.length - 1)) >= 0 ? "" : ".") : ""; };
+    var fi = gcDecPart(String(x.if || "").replace(/^if\s+/i, ""), true, keep), th = gcDecPart(x.then, !!fi, keep), es = gcDecPart(x.escalate_to, false, keep);
+    return [dot(fi && th ? "If " + fi + ", then " + th : fi ? "If " + fi : th), es ? "Escalate to: " + es + "." : "", x.attorney_decides ? "The attorney decides this." : ""].filter(Boolean).join(" ");
+  }
   function gcWording(v, cls) {
     var box = h("div", { class: "gc-words " + cls }), d = docWork();
     v = v || {};
@@ -12702,7 +12742,7 @@
       if (!x || typeof x !== "object") return String(x === null || x === undefined ? "" : x);
       if (x.after && x.do !== undefined) return trSentence(x, d);
       if (x.kind === "event" || x.kind === "document") return tgSentence(x);
-      if (x.if !== undefined || x.then !== undefined) return [x.if ? "If " + String(x.if).replace(/^if\s+/i, "") : "", x.then ? "then " + x.then : "", x.escalate_to ? "Escalate to: " + x.escalate_to : "", x.attorney_decides ? "The attorney decides this" : ""].filter(Boolean).join(". ");
+      if (x.if !== undefined || x.then !== undefined) return gcDecisionLine(x, d, v);
       if (x.label !== undefined || x.url !== undefined) return [x.label, x.url].filter(Boolean).join(": ");
       return Object.keys(x).filter(function (k) { return k !== "id" && typeof x[k] === "string" && x[k]; }).map(function (k) { return x[k]; }).join(", ");
     };
@@ -26351,13 +26391,19 @@
     var st = lib.pb.review, g = lib.gc && lib.gc.id === P.id ? lib.gc : null;
     return !!(gcCan() && st.can_run && left.total > 0 && !(st.latest && st.latest.stale) && !lib.rvBusy && !dpDirty() && !(g && (g.busy || g.acting)) && P.status !== "trash" && P.status !== "archived" && !docLocked(P.id));
   }
+  // Step 142 fix 1: the score before and after a finishing pass. A score that did not go up is said in words that do
+  // not read as a failure: the member's answers are in the document, and the review read the new wording too.
+  function c2dDelta(before, now) {
+    if (Number(now) > Number(before.score)) return "Was " + before.score + " at version " + before.version + ". Now " + now + ".";
+    return "Your answers are in the document. The score was " + before.score + " at version " + before.version + " and is " + now + " now: the review reads the new wording too and can find new points in it.";
+  }
   function c2dLines(P) {
     var c = c2dState(); if (!c) return null;
     var st = lib.pb.review, L = st.latest || null, left = c2dLeft(), box = h("div", { class: "c2d-box", id: "c2d-box" }), f = c.facts || {};
     if (c.from_chat && Number(P.version) === 1) {
       var steps = Number(f.steps) || 0, decs = Number(f.decisions) || 0, ans = f.answers === null || f.answers === undefined ? 0 : Number(f.answers) || 0;
       var wrote = [steps ? c2dN(steps, "step", "steps") : "", decs ? c2dN(decs, "decision rule", "decision rules") : ""].filter(Boolean).join(" and ");
-      box.appendChild(h("p", { class: "c2d-done", id: "c2d-done", text: "Your draft is written" + (wrote ? ": " + wrote : "") + (ans ? (wrote ? ", " : " ") + "from your " + c2dN(ans, "answer", "answers") : "") + "." }));
+      box.appendChild(h("p", { class: "c2d-done", id: "c2d-done", text: "Your draft is written" + (wrote ? ": " + wrote : "") + (ans ? (wrote ? ", " : " ") + "from your " + c2dN(ans, "message", "messages") + " in the chat" : "") + "." }));
     }
     if (left.total) {
       var rows = [["chat", c2dN(left.chat, "answer", "answers") + " left from your chat"], ["needed", left.needed + " needed before anyone can start"], ["worth", left.worth + " worth answering"], ["optional", left.optional + " optional"]];
@@ -26365,7 +26411,7 @@
         h("ul", { class: "c2d-groups" }, rows.filter(function (x) { return left[x[0]] > 0; }).map(function (x) { return h("li", { id: "c2d-g-" + x[0], text: x[1] }); }))));
     } else if (left.known) box.appendChild(h("p", { class: "c2d-none", id: "c2d-left", text: FIN_NONE }));
     if (c2dCanFinish(P, left)) box.appendChild(h("p", { class: "c2d-go" }, h("button", { class: "blue small ai-btn c2d-finish", type: "button", id: "c2d-finish", onclick: function () { finStart(); } }, FIN_TITLE)));
-    if (c.before && L && !L.stale && st.score_on && L.score !== null && L.score !== undefined) box.appendChild(h("p", { class: "small c2d-delta", id: "c2d-delta", text: "Was " + c.before.score + " at version " + c.before.version + ". Now " + L.score + "." }));
+    if (c.before && L && !L.stale && st.score_on && L.score !== null && L.score !== undefined) box.appendChild(h("p", { class: "small c2d-delta", id: "c2d-delta", text: c2dDelta(c.before, L.score) }));
     return box.firstChild ? box : null;
   }
   function ewScore(P, toReview) {
@@ -27703,6 +27749,10 @@
     var mayApprove = mv.open;
     var things = nf + (nf === 1 ? " thing" : " things") + " to fix before approval", optional = ns ? " " + ns + " optional suggestion" + (ns === 1 ? "." : "s.") : "";
     var answer = blocked ? things + "." : (imgDue && mayApprove ? "Check the images before approval." : mayApprove ? "Ready to approve." : "Nothing to fix.") + (optional || (imgDue && mayApprove ? "" : " Every check passes."));
+    // Step 142 fix 1: these checks and the review card are two different looks at the document. When the card still
+    // lists open points, the green answer says so, so "Ready to approve" does not read as "nothing is left".
+    var c2dOpen = !blocked && mayApprove && c2dState() ? c2dLeft().total : 0;
+    if (c2dOpen) answer += " The review card above still lists " + c2dOpen + (c2dOpen === 1 ? " open point" : " open points") + ". You can approve with " + (c2dOpen === 1 ? "it" : "them") + " open.";
     var qp = h("div", { class: "qc", id: "quality-check" }, h("p", { class: "qc-answer " + (blocked ? "bad" : "ok"), id: "qc-answer", text: answer }));
     var FX = soOn() ? "Must fix before approval" : "Fix before approval";
     qp.appendChild(h("details", { class: "small qc-about", "data-k": "about" }, h("summary", { text: soOn() ? "About these checks" : "About this checklist" }),

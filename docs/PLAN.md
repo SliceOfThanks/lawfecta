@@ -2,6 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-23): step 142 fix 1, after Stacey's agent report (STATUS.md, "Step 142 fix 1")
+- Done: own key with no daily number, whole words on the draft card, decision sentences, "messages in the chat", the line for a score that did not go up, heading sizes, the "Ready to approve" sentence, help wave 94, the corrected check file.
+- Waiting on Stacey: her word to open chat_to_draft to everyone. The change log entry and the hand-off document come then.
+- Next, if she wants it: one set of words for the open points on the card and the Review tab; the other rem font sizes on the site.
+
 ## Newest (2026-12-22): step 143W, the wait while Dela AI writes a document. Release 1 RELEASED for the Lawfecta Team and the Access list (record 67, fe33abb9)
 Brief docs/briefs/step-143-sop-writing-wait.md. STATUS.md has the release state.
 - Done: the status card with a countdown, the line in the left menu, the "ready" pop-up in the bottom left corner, the help article, behind the switch gen_progress (on "Access list").
@@ -33,7 +38,8 @@ Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release st
 - Needs work: tools/helpcrunch_export.py stops on nine guides with no place in SECTIONS (from earlier releases); no HelpCrunch copy can be built until they are placed.
 - Open with Stacey: nothing. Pilot checks 128-5, 130g-1 and 130g-3 wait for real use.
 - The lines below are from before the release.
-## Newest (2026-12-21): step 142, from the Dela AI chat to an SOP that feels finished (releases 1 to 3 built behind chat_to_draft)
+## Newest (2026-12-22): step 142, from the Dela AI chat to an SOP that feels finished (releases 1 to 3 RELEASED with chat_to_draft off; the site runs be837507, release record 66, api 264)
+- Next: on Stacey's word set chat_to_draft to "Access list", then her agent's check (docs/tests/step-142-chat-to-draft-chatgpt-prompt.md, as the test attorney), then her decision to open it to everyone. The change log entry and the hand-off document are written when it opens to everyone.
 - Needs testing: Stacey's ChatGPT check with the switch on "Access list" (the check uses the test attorney, who is on the list) (docs/tests/step-142-chat-to-draft-chatgpt-prompt.md). Only real use shows how the real AI words the quick answers and the finishing pass (docs/PILOT_CHECKS.md, 142-1 to 142-4).
 - Needs work: nothing known.
 - Needs Stacey: her decision on the finer score scale (brief question 4), on how the finishing pass counts against Dela AI actions (question 5), on the daily cap of free preparations (documents.chat.free_checks_per_day, 30 suggested) and on the two preparation costs (ai.credits.quick_answers and ai.credits.finish_plan, 0 today).
@@ -320,7 +326,7 @@ Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies ge
 - When the switch goes to everyone: revise the help articles that name the tabs "AI review" and "Checklist" (quality-check, review-approve-versions, document-stages, editor-workspace, independent-review, independent-review-score and the checklist articles), take sop_one_document out of HELD_SWITCHES, change log entry and hand-off document.
 - Decided by Stacey 2026-12-17, not built, needs its own step and brief: every use of Dela AI costs an action, and a chat costs 1 action for the whole conversation (today 1 for each answer), with no limit on one conversation. Open points are listed under question 6 of the step 134 brief.
 
-## Step 143, AI options in plain words (own API key and the MCP connector): RELEASED 2026-12-22 (f2b1ecf4, record 63) with settings_tabs OFF
+## Step 143, AI options in plain words (own API key and the MCP connector): RELEASED 2026-12-22 (record 63), fix 1 released the same day (ba33fbdf, record 65); settings_tabs is "Lawfecta Team only"; Stacey's agent check passed 40 of 40
 - Next: Stacey sets settings_tabs to "Lawfecta Team only" and sends docs/tests/step-143-ai-options-check.md to the agent. Then the AI review follow-ups (STATUS.md, step 143), each with a test. Then, on her word, the switch opens to everyone, with the change log entry and the hand-off document.
 Built, reviewed and tested locally 2026-12-21 (see STATUS.md). Next: push (GitHub refused it: the account email needs verifying), GitHub Tests, AI review, release with the switch off, Stacey turns it on for the Lawfecta Team and runs docs/tests/step-143-ai-options-check.md. After it is on for everyone: draft the three older help articles and revise the eight that link to them. Earlier note:
 Stacey 2026-12-21: the own-key and connector settings are jumbled and confusing; she sent a redesign and a prototype. Brief and plan docs/briefs/step-143-ai-options.md (14 gaps found in the attached design, 12 questions answered by Claude). Mock-up docs/mockups/step-143-ai-options-mockup.html (mock-up 2, after Stacey found the first hard to follow: one tab "AI options" with three boxes, each setup as three one-question screens, plain words). Revision 3: "MCP" added wherever the connector is named (Stacey: members know the acronym). Waiting on Stacey: look at mock-up 2 and say what to change, then the build starts (six parts, behind the new switch settings_tabs). Open with Stacey: whether the rest of the app is renamed from "DELA" to "Dela AI" as its own step.

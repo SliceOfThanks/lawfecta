@@ -3,6 +3,7 @@ slug: finish-a-draft-with-dela-ai
 title: Finish a draft with Dela AI
 audience: attorney
 wave: 84
+revised: 94
 kind: article
 switch: chat_to_draft
 screen: library
@@ -17,7 +18,7 @@ Three things that work together when you write a document from a chat in Ask Del
 
 **Quick answers before I write it** is a card in Ask Dela AI. It shows when you click "Generate SOP now" (or "Generate policy now" or "Generate playbook now") while points are still open. It lists a few short questions in one place, so you answer them on one screen in place of one chat turn each. Every answer is optional.
 
-The card **Can someone new follow this?**, at the top of **Ask Dela AI** beside the open draft, starts with what was written, for example "Your draft is written: 9 steps and 6 decision rules, from your 9 answers." Under it, "What is left:" lists what is still open, in up to four groups:
+The card **Can someone new follow this?**, at the top of **Ask Dela AI** beside the open draft, starts with what was written, for example "Your draft is written: 9 steps and 6 decision rules, from your 9 messages in the chat." Under it, "What is left:" lists what is still open, in up to four groups:
 
 - "3 answers left from your chat": points the chat left open. Each one stands in the document as a marked gap, such as "[To confirm: ...]", "[Attorney to verify: ...]" or "[Add where this lives]".
 - "2 needed before anyone can start": gaps the independent review found that would stop a new person from doing the work.
@@ -40,14 +41,14 @@ A group with nothing in it is not shown. A review finding about a gap from your 
 3. If points are still open, the card **Quick answers before I write it** shows under Dela AI's newest answer. Its first line says how many there are, for example "3 short answers will make the first draft more complete. Each one is optional." If nothing is open, Dela AI writes the draft at once and you go on at step 6.
 4. Answer the questions you want to answer. Each question has its own block in the card, and you can answer it in one of four ways: click one of the choices under the question; click **Use this** beside the line that starts "Dela AI suggests:"; type in the box that reads "Type your answer"; or click **Does not apply**. An answered question reads "Your answer:" with your words, or "Marked: does not apply". Click **Change** beside it to answer again.
 5. Click **Write it with these answers** at the bottom of the card. To skip the questions, click **Write it now** beside it. Dela AI writes the draft and opens it in your Library. This takes about a minute.
-6. In the open draft, find the card **Can someone new follow this?**. It is at the top of **Ask Dela AI**, at the right of the document. You can also get there from your **Library** (https://www.lawfecta.co/dela?tab=library): open the document. On a first draft from a chat the first line says what was written, for example "Your draft is written: 9 steps and 6 decision rules, from your 9 answers."
+6. In the open draft, find the card **Can someone new follow this?**. It is at the top of **Ask Dela AI**, at the right of the document. You can also get there from your **Library** (https://www.lawfecta.co/dela?tab=library): open the document. On a first draft from a chat the first line says what was written, for example "Your draft is written: 9 steps and 6 decision rules, from your 9 messages in the chat."
 7. Read "What is left:" under that line. Each group has its own line with a count, for example "3 answers left from your chat" and "2 needed before anyone can start". The number out of 100 is under these lines.
 8. Click **Finish this with Dela AI** in the card. The tab **Chat** under the card shows the finishing pass in place of the chat. While it loads it reads "Dela AI is preparing your questions...".
 9. Answer the point on the screen. The line at the top counts them, for example "Point 2 of 9". Under it are the group the point belongs to, the question, and "In:" with the section of the document it is about. Answer in one of these ways: click **Use this** beside "Dela AI suggests:"; click one of the choices; type in the box that reads "Type your answer" and click **Save answer**; click **Does not apply**; or click **Later** to leave the point open for another time. The next point then shows. **Back** returns to the point before.
 10. If the document does not say who it is written for, the first point asks "Who will follow this document?". Click the choice that fits, for example "Paralegal" or "Outside service". Dela AI makes no suggestion for this point.
 11. After the last point, read the line that sums up your answers, for example "9 of 11 answered. 2 left for later." Click **Write these into the document** under it. **Cancel** closes the pass and changes nothing.
 12. Dela AI answers in the chat with one draft that holds all the changes. Read it, then click **Add to playbook** on the draft card. All parts are added together as one new draft version. **Undo** takes all of them back.
-13. Wait for the review of the new version. With "Review after every save" on, it runs by itself. With it off, click **Run review again** in the card. The card then shows the score before and after, for example "Was 50 at version 1. Now 86."
+13. Wait for the review of the new version. With "Review after every save" on, it runs by itself. With it off, click **Run review again** in the card. The card then shows the score before and after, for example "Was 50 at version 1. Now 86." When the score did not go up, the line says that your answers are in the document and gives both numbers: the review reads the new wording too and can find new points in it.
 
 ## The goal
 A draft that states every answer you gave, with nothing left under "needed before anyone can start", and a card that shows how far the document came, such as "Was 50 at version 1. Now 86." The document is still a draft. You read it and approve it in the usual way.
@@ -67,7 +68,8 @@ A draft that states every answer you gave, with nothing left under "needed befor
 - "Does not apply" is written into the document as a plain sentence at the place it belongs. Whoever approves the document reads that sentence and can disagree with it.
 - The review still reads only the document. Nothing from your chat or from the finishing pass is given to the reviewer. An answer counts in the review because it is now written on the page.
 - Nothing is added to the document until you click **Add to playbook**. Adding saves a new draft version. It approves nothing.
-- Writing your answers into the document counts against your Dela AI actions as one change in the chat beside a document does. Today, preparing the questions, on the quick answers card and at the start of the pass, does not use a Dela AI action.
+- Writing your answers into the document counts against your Dela AI actions as one change in the chat beside a document does. Today, preparing the questions, on the quick answers card and at the start of the pass, does not use a Dela AI action. On Lawfecta's AI, the questions are prepared a set number of times a day.
+- With your own AI key, the questions and the writing run on your key. No Dela AI action is counted, and the daily number does not apply.
 - The before and after line shows only when an earlier version of the document was reviewed with a score, and the newest review is of the document as it stands now.
 - **Finish this with Dela AI** shows only when you may edit the document, something is left, and the review on the card is of the document as it stands now.
 

@@ -2466,27 +2466,27 @@
           "label": "Dela AI actions to prepare the quick answers card before a draft from a chat (Lawfecta's key only)",
           "value": 0,
           "unit": "credits",
-          "status": "O",
-          "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
-          "note": "Dela AI actions used to prepare the quick answers card (0 = none). Stacey decides. Writing the draft counts as it always has. With the setting missing the card is not shown and the draft is written at once. If this goes above 0, change the help articles finish-a-draft-with-dela-ai and build-a-playbook-with-dela."
+          "status": "C",
+          "source": "Stacey 2026-12-23 (keep 0; with a member's own AI key the call runs on that key, counts no action and has no daily number)",
+          "note": "Dela AI actions used to prepare the quick answers card (0 = none). Stacey decides. Writing the draft counts as it always has. With the setting missing the card is not shown and the draft is written at once. If this goes above 0, change the help articles finish-a-draft-with-dela-ai and build-a-playbook-with-dela. On a member's own key or the firm's key this number does not apply (step 142 fix 1)."
         },
         {
           "key": "ai.credits.finish_plan",
           "label": "Dela AI actions to prepare the questions of one \"Finish this with Dela AI\" pass (Lawfecta's key only)",
           "value": 0,
           "unit": "credits",
-          "status": "O",
-          "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
-          "note": "Dela AI actions used to prepare the questions of the finishing pass (0 = none). Stacey decides. Writing the answers into the document counts as one draft in the chat beside a document, as it always has. With the setting missing the pass is not offered. If this goes above 0, change the help articles finish-a-draft-with-dela-ai and build-a-playbook-with-dela."
+          "status": "C",
+          "source": "Stacey 2026-12-23 (keep 0; with a member's own AI key the call runs on that key, counts no action and has no daily number)",
+          "note": "Dela AI actions used to prepare the questions of the finishing pass (0 = none). Stacey decides. Writing the answers into the document counts as one draft in the chat beside a document, as it always has. With the setting missing the pass is not offered. If this goes above 0, change the help articles finish-a-draft-with-dela-ai and build-a-playbook-with-dela. On a member's own key or the firm's key this number does not apply (step 142 fix 1)."
         },
         {
           "key": "documents.chat.free_checks_per_day",
           "label": "Times a day one member can have Dela AI prepare quick answers or finishing questions without using an action",
           "value": 30,
           "unit": "times",
-          "status": "R",
-          "source": "Claude 2026-12-21 (step 142, AI review of the step; no new charge without Stacey's decision)",
-          "note": "How many times a day one member can have Dela AI prepare quick answers or finishing questions without using an action. Past that number the draft is written at once with no card, and the finishing pass asks its questions without Dela AI's suggestions. With the setting missing neither is offered."
+          "status": "C",
+          "source": "Stacey 2026-12-23 (keep 30; with a member's own AI key the call runs on that key, counts no action and has no daily number)",
+          "note": "How many times a day one member can have Dela AI prepare quick answers or finishing questions without using an action. Past that number the draft is written at once with no card, and the finishing pass asks its questions without Dela AI's suggestions. With the setting missing neither is offered. On a member's own key or the firm's key this number does not apply (step 142 fix 1)."
         }
       ]
     },

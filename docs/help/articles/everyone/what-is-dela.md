@@ -3,7 +3,7 @@ slug: what-is-dela
 title: What Dela AI is and how it works
 audience: everyone
 wave: 2
-revised: 78
+revised: 78, 93
 kind: article
 screen: ""
 sort: 1
@@ -40,7 +40,7 @@ You know which side you are on, where things live, and the path work takes: docu
 ## Use it to full capacity
 - Keep your profile complete. Matching and trust both depend on it.
 - Let Dela AI draft for you: profiles, documents, gig scopes, proposals, replies and reviews all have a "✦" helper.
-- Connect Dela AI to ChatGPT or Claude so you can read and draft from there (see [Use Dela AI from ChatGPT or Claude](help:dela-in-chatgpt-claude)).
+- Connect Dela AI to ChatGPT or Claude so you can read and draft from there (see [Use Dela AI from ChatGPT or Claude (MCP connector)](help:dela-ai-mcp-connector)).
 - Read the quick start for your side and do its five steps in your first week: [Attorney quick start](help:quick-start-attorney) or [Freelancer quick start](help:quick-start-freelancer).
 
 ## Rules and common mistakes

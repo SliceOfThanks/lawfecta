@@ -129,9 +129,14 @@ let planMode: "ok" | "down" | "bad" = "ok";
 // What the reviewer stand-in finds: the test sets the list; every criterion is "partial" unless reviewAll says otherwise
 let reviewFindings: Array<Record<string, unknown>> = [], reviewAll = "partial";
 const reviewerSent: string[] = [];
+// Step 142 fix 1: the key every chat call to the AI provider was made with, in order
+const OWN = "sk-member-c2dfin-" + "o".repeat(40); // rules-ok: a made-up test key
+const keysUsed: string[] = [];
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url.startsWith("https://api.openai.com/v1/models")) return Response.json({ data: [{ id: "gpt-5.4-mini" }] });
   if (url.endsWith("/chat/completions")) {
+    keysUsed.push((new Headers(init.headers ?? {}).get("authorization") ?? "").replace("Bearer ", ""));
     const body = JSON.parse(String(init.body));
     const system = String(body.messages[0].content), user = String(body.messages.at(-1).content);
     let out: unknown = {};
@@ -157,7 +162,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
 }) as typeof fetch;
 const storage: Storage = { signUpload: (p) => Promise.resolve("https://storage.test/up/" + p), signDownload: (p, s) => Promise.resolve(`https://storage.test/get/${p}?exp=${s}`),
   size: () => Promise.resolve(1), read: () => Promise.reject(new Error("missing")), remove: () => Promise.resolve(), put: () => Promise.resolve() };
-const deps: Deps = { rpc, env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
+const deps: Deps = { rpc, env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com", AI_KEY_ENCRYPTION_SECRET: "chat-to-draft-finish-test-secret-0123456789" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
 async function call(method: string, path: string, session: string, body?: unknown) {
   const res = await handle(new Request("http://localhost/functions/v1/api" + path, {
     method, headers: { origin: "https://lawfecta.com", "x-dela-session": session, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }), deps);
@@ -609,6 +614,59 @@ Deno.test("the draft of a finishing pass is added as ONE version and taken back 
   assert(!("audience" in noAudience));
   const sv = (await call("POST", "/playbooks/save", att.token, { id: D, base_version: cur.playbook.version, body: { ...noAudience, purpose: cur.body.purpose + " Every day." }, note: "" })).body;
   assertEquals([sv.ok, docAudience((await stored(D)).body), (await stored(D)).v, (await get(att, D)).body.audience ?? ""], [true, "", before.v + 3, ""], JSON.stringify(sv).slice(0, 300));
+});
+
+// Step 142 fix 1 (Stacey 2026-12-23): "If they've brought their own key, the AI should run through that and they
+// should be able to use it unlimited."
+Deno.test("Fix (step 142 fix 1): on the member's own key the finishing questions come past the day's number and the finishing write runs on that key; no free preparation, no Dela AI action, and never Lawfecta's key", async () => {
+  const K = await make(att, org, "c2dfin-k-" + BD);
+  const byokWas = (await one("select state from feature_switches where key = 'byok'")).state as string;
+  const perDay = (await one("select value from settings where key = 'documents.chat.free_checks_per_day'")).value;
+  const usage = async () => Number((await one("select coalesce(sum(credits), 0)::int n from ai_usage where person_id = $1", [mate.id])).n);
+  const fc0 = await freeChecks(mate);
+  await switchTo("byok", "everyone");
+  // The day's number is already reached: 0 free preparations a day
+  await setting("documents.chat.free_checks_per_day", 0);
+  try {
+    // On Lawfecta's key: capped. The points come with the reviewer's own questions and Dela AI is not asked.
+    let n = planSent.length;
+    const capped = await plan(mate, K);
+    assertEquals([capped.ok, capped.suggestions, capped.source, planSent.length - n, await freeChecks(mate) - fc0], [true, false, "none", 0, 0], JSON.stringify(capped).slice(0, 300));
+    const k = (await call("POST", "/ai/key", mate.token, { provider: "openai", key: OWN, request_id: crypto.randomUUID() })).body;
+    assertEquals(k.ok, true, JSON.stringify(k));
+    assertEquals((await call("GET", "/ai", mate.token)).body.mode, "own_key");
+    // With the key: asked, on the member's key, nothing counted
+    n = planSent.length; keysUsed.length = 0;
+    const u = await used(mate), a = await usage();
+    const r = await plan(mate, K);
+    assertEquals([r.ok, r.suggestions, r.source, planSent.length - n, r.points.some((x: any) => x.suggest !== "")], [true, true, "own_key", 1, true], JSON.stringify(r).slice(0, 300));
+    assert(keysUsed.length === 1 && keysUsed[0] === OWN, "the questions were worded on the member's key");
+    assertEquals([await freeChecks(mate) - fc0, await used(mate) - u, await usage() - a], [0, 0, 0], "no free preparation and no Dela AI action");
+    // A second plan of the same document on the same day: still asked
+    n = planSent.length;
+    assertEquals([(await plan(mate, K)).suggestions, planSent.length - n, await freeChecks(mate) - fc0], [true, 1, 0]);
+    // "Use Lawfecta's key this once": Lawfecta's key, so the day's number holds
+    n = planSent.length; keysUsed.length = 0;
+    const once = (await call("POST", "/documents/finish/plan", mate.token, { id: K, request_id: "plan-once-" + BD, lawfecta_once: true })).body;
+    assertEquals([once.ok, once.suggestions, once.source, planSent.length - n, keysUsed.length, await freeChecks(mate) - fc0], [true, false, "none", 0, 0, 0], JSON.stringify(once).slice(0, 300));
+    // The finishing write: on the member's key, and no Dela AI action
+    const left = r.points.find((x: any) => x.source === "leftover");
+    assert(left, "the plan names a placeholder: " + JSON.stringify(r.points).slice(0, 300));
+    const step = (await stored(K)).body.steps.map((x) => x.id);
+    script.length = 0;
+    script.push({ kind: "draft", reply: "I suggest writing your answer into step 2.", draft: { parts: [{ step_id: step[1], action: "replace", step: { text: "Call the lead. After the second unanswered call, send the closing email.", basis: "said" } }], note: "Your answer" } });
+    const g = guideSent.length; keysUsed.length = 0;
+    const w = await chat(mate, K, { focus: { kind: "document" }, finish: { answers: [{ id: left.id, source: left.source, ref: left.ref, title: left.title, question: left.question, answer: "Send the closing email.", how: "said" }] } });
+    assertEquals([w.ok, w.kind, w.source, guideSent.length - g], [true, "draft", "own_key", 1], JSON.stringify(w).slice(0, 400));
+    assert(keysUsed.length >= 1 && keysUsed.every((x) => x === OWN), "the write and every check of it ran on the member's key, never on Lawfecta's: " + keysUsed.map((x) => x.slice(0, 14)).join(","));
+    assertEquals([await used(mate) - u, await usage() - a, await freeChecks(mate) - fc0], [0, 0, 0], "the finishing write counts no Dela AI action on the member's own key");
+  } finally {
+    await setting("documents.chat.free_checks_per_day", perDay);
+    await switchTo("byok", byokWas);
+    await pool.query("update ai_keys set status = 'removed' where person_id = $1", [mate.id]);
+    await pool.query("update ai_prefs set mode = 'lawfecta' where person_id = $1", [mate.id]);
+    script.length = 0;
+  }
 });
 
 Deno.test("nothing left: a document with no placeholder, no open finding and its audience named", async () => {
