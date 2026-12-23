@@ -85,38 +85,38 @@ const LI_OLD = "https://www.linkedin.com/in/lena-linkedin-verified", LI_NEW = "h
     ok(t.includes("You are signed in as Member " + FL), "it names the freelancer, the member the website says is logged in");
     await load(p, "DELA-App", FL, "&tab=profile");
     t = await linkedin(p);
-    ok(t.includes(LI_OLD) && !t.includes("Member " + OWN), "the member area is the freelancer's own DELA");
+    ok(t.includes(LI_OLD) && !t.includes("Member " + OWN), "the member area is the freelancer's own Dela AI");
     const calls = [];
     p.on("request", (r) => { if (r.url().includes("/api/") && !r.url().includes("/api/bootstrap")) calls.push(r.headers()["x-dela-session"] || ""); });
     await load(p, "DELA-App", FL, "&tab=profile");
     await linkedin(p);
     const tokens = (await sql(`select count(*)::int n from sessions s join people pe on pe.id = s.person_id where pe.bd_member_id = ${OWN} and s.revoked_at is null`))[0].n;
-    ok(calls.length > 0 && tokens >= 1, "each page signs in afresh: the browser keeps no DELA sign in to reuse");
+    ok(calls.length > 0 && tokens >= 1, "each page signs in afresh: the browser keeps no Dela AI sign in to reuse");
 
     // ---------- 2. The freelancer used DELA here; the website now names the owner on the admin page ----------
     t = await load(p, "DELA-Admin", OWN, "");
-    ok(t.includes("Lawfecta Team only") && t.includes("This browser last used DELA as Member (website member " + FL + ")"), "the admin area stops and says this browser was just used by another member");
+    ok(t.includes("Lawfecta Team only") && t.includes("This browser last used Dela AI as Member (website member " + FL + ")"), "the admin area stops and says this browser was just used by another member");
     ok(!t.includes("Waiting on the Team (") && !t.includes("Release Control") && !t.includes("Member " + OWN), "no To do list, no menu, no names");
     ok(await dela(p).locator("#who-signout").count() === 1 && await dela(p).locator("#who-mine").count() === 1, "it offers Sign out, and a way on for the Team account");
     await p.screenshot({ path: path.join(SHOTS, "step98-who-check.png") });
     await dela(p).getByRole("button", { name: "This is my Lawfecta Team account" }).click();
     t = await waitFor(p, "Waiting on the Team (");
-    ok(!t.includes("This browser last used DELA as"), "the owner says it is their account: the page signs in again and opens To do");
+    ok(!t.includes("This browser last used Dela AI as"), "the owner says it is their account: the page signs in again and opens To do");
     // A DELA sign out in the member area clears it: the next account opens straight away
     await load(p, "DELA-App", FL, "&tab=home");
     await dela(p).getByRole("button", { name: "Account menu" }).click();
     await Promise.all([p.waitForURL(/\/logout/, { timeout: 10000 }), dela(p).getByRole("menuitem", { name: "Sign out" }).click()]);
     t = await load(p, "DELA-Admin", OWN, "");
     t = await waitFor(p, "Waiting on the Team (");
-    ok(!t.includes("This browser last used DELA as"), "after the freelancer signs out of DELA, the owner's admin area opens straight away");
+    ok(!t.includes("This browser last used Dela AI as"), "after the freelancer signs out of Dela AI, the owner's admin area opens straight away");
     // QA review S6: the freelancer leaves by the website's own Logout; the next DELA page loads signed out and forgets them
     await load(p, "DELA-App", FL, "&tab=home");
-    ok(await p.evaluate(() => !!localStorage.getItem("dela.who")), "the member area remembers who used DELA here");
+    ok(await p.evaluate(() => !!localStorage.getItem("dela.who")), "the member area remembers who used Dela AI here");
     await load(p, "DELA-App", 0, "");
-    ok(await p.evaluate(() => !localStorage.getItem("dela.who")), "a DELA page that loads signed out from the website forgets them");
+    ok(await p.evaluate(() => !localStorage.getItem("dela.who")), "a Dela AI page that loads signed out from the website forgets them");
     t = await load(p, "DELA-Admin", OWN, "");
     t = await waitFor(p, "Waiting on the Team (");
-    ok(!t.includes("This browser last used DELA as"), "after the website's Logout and a signed-out DELA page, the owner's admin area opens straight away");
+    ok(!t.includes("This browser last used Dela AI as"), "after the website's Logout and a signed-out Dela AI page, the owner's admin area opens straight away");
     await ctx.close();
 
     // ---------- 3. The LinkedIn card keeps its answer on the page ----------

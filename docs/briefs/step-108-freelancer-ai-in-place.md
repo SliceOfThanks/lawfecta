@@ -87,3 +87,29 @@ Attorney login:
 - "Ask DELA" is in the menu and works as before. The Help Center has the question box.
 Agency that hires: "Ask DELA" is in the menu.
 Owner: Switches shows the two new switches; turning "Ask DELA page for freelancers" on brings the page back for a freelancer.
+
+## Step 108b, 2026-12-09: fixes after the check on the site
+Stacey's ChatGPT check passed ten items and was blocked on two. Both came from the login used: the whole check ran on the owner account's Freelancer workspace, whose profile is not finished or verified. Stacey 2026-12-09: no more tests from her; Claude debugs, tests and releases end to end.
+- Claude ran the blocked steps on the site itself with the two test accounts (a short test session made in the database, ended afterwards): the proposal draft with the real AI filled all five parts with no price, no days and no contact details; a Social Security number in the notes was refused; the Help question box answered and counted one free answer; the article draft was refused for a plan that may not write and for an attorney.
+- Fixed: a proposal draft no longer tells the attorney what the freelancer lacks (seen in the real draft); gaps go to DELA's questions for the freelancer.
+- Fixed: a freelancer whose profile is not ready, opening a gig link, reads "You cannot open gigs yet ..." with "Finish my profile", in place of "This gig is not available to you."
+- Fixed: a member with two workspaces sees the Attorney / Freelancer switch in the top bar from 600px wide (it showed only from 900px; on a phone it stays under More).
+- Fixed: when the guide's answer in the Help Center says "use the button below", the button is there.
+- Still not seen with the real AI: the article draft, because no test account has a website plan that may write articles (PILOT_CHECKS 108-2).
+
+
+## Step 108c, 2026-12-09: one Help Center guide to every freelancer helper
+
+Stacey 2026-12-09: "We do need to create a section for the help center on these freelancer helpers so they know: what they are, what they do, when to use them, how to use them."
+
+- Who: freelancers, and agency leads working on the freelancer side.
+- What: one guide, "DELA's AI helpers for freelancers" (docs/help/articles/freelancer/dela-helpers-for-freelancers.md), listing every helper a freelancer has: "✦ Write with DELA" on the profile, the three proposal helpers, "✦ AI tools" in a conversation, "✦ Check this for me" on an agreement, "✦ Help me write a review", "✦ Draft an article with DELA" and the question box on the Help page. For each: what it is, what it does, when to use it, how to use it, the rules and what the messages mean.
+- Where: Help, under "For freelancers", before the two detailed guides (proposal draft, article draft), which it links to.
+- When: shown while the switch fl_writing_help is on for the member, as the two detailed guides are.
+- Why: the helpers sit on seven different screens, and a freelancer who lost the Ask DELA page needs one place that says where everything is.
+- How it could go wrong: a button is renamed and the guide goes stale (the seed check refuses a bold name in the steps that the app does not have); a helper is off for a member while the guide still lists it (the guide says a button may be missing and why).
+- Questions, answered by Claude in acceleration mode:
+  1. One guide or one per helper? **One guide**, with the two detailed guides kept and linked. A list in one place is what was asked for.
+  2. A new group heading in the Help Center? **No.** The guide sits in "For freelancers"; a new heading is a screen change that is not needed for this.
+  3. Change the two existing guides to link back? **Not now.** They already sit next to it in the list.
+- No code change, no new number, no new switch. Migration 0242_help_freelancer_helpers (help wave 10) adds the one article.

@@ -90,6 +90,34 @@ class RulesTest(unittest.TestCase):
     def test_plain_writing(self):
         self.assertEqual(self.rules({"docs/x.md": "This " + chr(0x2014) + " that"}), ["plain-writing"])
 
+    def test_test_numbers_do_not_come_from_the_clock(self):
+        # Fix (GitHub Tests run 49977950772): nudges_test.ts and library_areas_test.ts built the same member numbers
+        # from the clock, 36.000 seconds apart, and the run failed with a duplicate key. Every form the tests used is caught.
+        t = "supabase/functions/api/x_test.ts"
+        for bad in ["const bd = 8_600_000 + RUN * 10 + n;", "const BASE = 9_700_000 + RUN * 10;", "const old = 7_000_000 + RUN;",
+                    "const bd = 7_000_000 + (Date.now() % 1000000);", "let nextPost = 900_000_000 + (Date.now() % 1000000) * 100;",
+                    "const NEW0 = 9_600_000 + (Date.now() % 100000) * 10;", "const p = { post_id: String(RUN * 100 + Number(id)) };",
+                    "const R = Date.now() % 1000000, N = 810000 + R;", "await q('insert ...', [8_950_000 + (Date.now() % 40000), 'x']);"]:
+            self.assertEqual(self.rules({t: bad + "\n"}), ["test-number-from-clock"], bad)
+        self.assertEqual(self.rules({"tests/php/x_test.ts": "const bd = 8_600_000 + RUN * 10 + n;\n"}), ["test-number-from-clock"])
+        # Other ways to write the same mistake (AI review, GitHub issue 127): another clock, a random number, the
+        # number after the clock value, and a start number kept under a name
+        for bad in ["const bd = 7_000_000 + (new Date().getTime() % 1000000);", "const bd = 7_000_000 + Math.floor(performance.now());",
+                    "const bd = 7_000_000 + Math.floor(Math.random() * 1000000);", "const bd = Math.floor(Math.random() * 1e6) + 7_000_000;",
+                    "const bd = (Date.now() % 1000000) + 7_000_000;", "const bd = RUN + 7_000_000;",
+                    "const START = 8_600_000;\nconst bd = START + RUN + n;", "const base = 8_600_000, k = 2;\nconst bd = base + (Date.now() % 1000);"]:
+            self.assertEqual(self.rules({t: bad + "\n"}), ["test-number-from-clock"], bad)
+        # The right form, and the clock where no number is made from it: a name, an email, a port, an address
+        ok = ('import { numberBlock } from "../../../tests/lib/test_numbers.ts";\nconst RUN = Date.now() % 1000000;\n'
+              'const BD = await numberBlock();\nconst bd = BD + n;\nconst NAME = "Partner " + RUN;\nconst mail = `cp${RUN}n9@test.invalid`;\n'
+              'const PORT = 18000 + (Date.now() % 1000);\nconst ip = "198.51.100." + (RUN % 250);\nconst late = Date.now() + 86400000 * 3;\n'
+              'const DAY = 86400000;\nconst soon = Date.now() + DAY;\nconst label = prefix + RUN;\nconst pick = Math.floor(Math.random() * 3);\n'
+              '// was: 8_600_000 + RUN * 10 + n\n')
+        self.assertEqual(self.rules({t: ok}), [])
+        # Only test files are read for this rule
+        self.assertEqual(self.rules({"supabase/functions/api/x.ts": "const n = 1_000_000 + RUN * 10;\n"}), [])
+        self.assertEqual(self.rules({t: "const n = 1_000_000 + RUN * 10; // rules-ok: a made-up invoice number, used by this file alone\n"}), [])
+
     def test_rules_ok_marker(self):
         self.assertEqual(self.rules({"app/x.js": "x = '$5'; // rules-ok: example in a help text"}), [])
 
@@ -117,6 +145,19 @@ class RulesTest(unittest.TestCase):
                 rules_check.ROOT = old
         self.assertEqual(len(out), 1)
         self.assertIn("Fix the total", out[0])
+
+
+    def test_name_dela_ai(self):
+        old = "DE" + "LA"
+        # People read strings in the page code, help articles and widgets: the old name alone is caught
+        self.assertEqual(self.rules({"app/x.js": 'var t = "Ask ' + old + ' a question";\n'}), ["name-dela-ai"])
+        self.assertEqual(self.rules({"docs/help/articles/everyone/a.md": "Open " + old + " and click Home.\n"}), ["name-dela-ai"])
+        self.assertEqual(self.rules({"tests/pw/a-test.js": "ok(/Ask " + old + "/.test(x));\n"}), ["name-dela-ai"])
+        # The new name, comments, and names in code pass
+        self.assertEqual(self.rules({"app/x.js": '// ' + old + ' loads here\nvar t = "Ask Dela AI"; var w = "' + old + '-App"; var u = "/dela?tab=ask"; f("dela_x", "' + old + '_KEY");\n'}), [])
+        self.assertEqual(self.rules({"app/x.js": 'var t = "' + old + ' Staging";\n'}), [])
+        # A line may keep the old word when it says why
+        self.assertEqual(self.rules({"app/x.js": 'var t = "' + old + '"; // name-ok: the old name, shown once so people find it\n'}), [])
 
 
 if __name__ == "__main__":

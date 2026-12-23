@@ -76,16 +76,16 @@ async function waitFor(page, words, ms) {
     // Switch off: the card says it opens soon; the approval page says it is not open and Approve is off
     let s = await open(browser, 2400, "tab=ai");
     let p = s.page;
-    let t = await waitFor(p, "Use DELA in ChatGPT and Claude");
+    let t = await waitFor(p, "Use Dela AI in ChatGPT and Claude");
     ok(t.includes("Opens soon"), "with the switch off, AI settings says the connector opens soon");
     let si = await startSignIn("Claude");
-    ok(si.tab === "connect" && si.req, "authorize sends the member to the DELA page with tab=connect");
+    ok(si.tab === "connect" && si.req, "authorize sends the member to the Dela AI page with tab=connect");
     await s.ctx.close();
     s = await open(browser, 2400, "tab=connect&req=" + encodeURIComponent(si.req));
     p = s.page;
-    t = await waitFor(p, "Claude wants to connect to DELA");
+    t = await waitFor(p, "Claude wants to connect to Dela AI");
     ok(t.includes("not open for your account yet"), "with the switch off, the approval page says the connector is not open");
-    ok(t.includes("What leaves DELA") && t.includes("processed by Anthropic") && t.includes("cannot recall what was already read"), "the Connect page says what leaves DELA (step 8b Part C, R12)");
+    ok(t.includes("What leaves Dela AI") && t.includes("processed by Anthropic") && t.includes("cannot recall what was already read"), "the Connect page says what leaves Dela AI (step 8b Part C, R12)");
     ok(await dela(p).getByRole("button", { name: "Approve" }).isDisabled(), "Approve is off while the connector is not open");
     await s.ctx.close();
 
@@ -94,9 +94,9 @@ async function waitFor(page, words, ms) {
     // AI settings: address, Copy and the steps
     s = await open(browser, 2400, "tab=ai");
     p = s.page;
-    t = await waitFor(p, "DELA connector address");
+    t = await waitFor(p, "Dela AI connector address");
     ok(t.includes("In Claude") && t.includes("In ChatGPT") && t.includes("Add custom connector") && t.includes("Nothing connected yet"), "AI settings shows the steps for Claude and ChatGPT");
-    const addr = await dela(p).getByLabel("DELA connector address").inputValue();
+    const addr = await dela(p).getByLabel("Dela AI connector address").inputValue();
     ok(addr === API + "/mcp", "the connector address is shown: " + addr);
     await click(p, "Copy");
     await waitFor(p, "Address copied");
@@ -108,10 +108,10 @@ async function waitFor(page, words, ms) {
     si = await startSignIn("Claude");
     s = await open(browser, 2400, "tab=connect&req=" + encodeURIComponent(si.req));
     p = s.page;
-    t = await waitFor(p, "Claude wants to connect to DELA");
+    t = await waitFor(p, "Claude wants to connect to Dela AI");
     ok(t.includes("It will use your Attorney workspace") && t.includes("you go back to claude.ai"), "the page names the workspace and where the member goes back to");
     ok(t.includes("List and read the documents") && t.includes("It cannot pay, hire, sign"), "the page lists what the app can and cannot do");
-    ok(t.includes("Never enter sensitive data in DELA, and that includes what you type in ChatGPT or Claude") && t.includes("logins and passwords"), "the sensitive data notice is on the approval page");
+    ok(t.includes("Never enter sensitive data in Dela AI, and that includes what you type in ChatGPT or Claude") && t.includes("logins and passwords"), "the sensitive data notice is on the approval page");
     await p.screenshot({ path: path.join(SHOTS, "connector-approve.png"), fullPage: true });
     await Promise.all([p.waitForURL(/claude\.ai/), click(p, "Approve")]);
     const back = new URL(p.url());
@@ -144,7 +144,7 @@ async function waitFor(page, words, ms) {
     // Deny
     si = await startSignIn("ChatGPT");
     await p.goto(`${BASE}/page/DELA-App?uid=2400&plan=&tab=connect&req=` + encodeURIComponent(si.req));
-    await waitFor(p, "ChatGPT wants to connect to DELA");
+    await waitFor(p, "ChatGPT wants to connect to Dela AI");
     // ChatGPT's address is not routed in this test; Deny goes back to the redirect we registered (claude.ai)
     await Promise.all([p.waitForURL(/claude\.ai/), click(p, "Deny")]);
     ok(new URL(p.url()).searchParams.get("error") === "access_denied", "Deny goes back with access_denied");
@@ -154,7 +154,7 @@ async function waitFor(page, words, ms) {
     si = await startSignIn("Claude");
     s = await open(browser, 2401, "tab=connect&req=" + encodeURIComponent(si.req));
     p = s.page;
-    t = await waitFor(p, "Claude wants to connect to DELA");
+    t = await waitFor(p, "Claude wants to connect to Dela AI");
     ok(t.includes("Freelancer workspace") && t.includes("See your name, workspace, plan") && !t.includes("documents"), "the freelancer page lists only what the freelancer side can do");
     await Promise.all([p.waitForURL(/claude\.ai/), click(p, "Approve")]);
     const ft = await (await fetch(API + "/oauth/token", { method: "POST", headers: { "content-type": "application/json" },
@@ -170,7 +170,7 @@ async function waitFor(page, words, ms) {
     await pp.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ path: path.join(ROOT, u.pathname.split("@")[1].split("/").slice(1).join("/")), contentType: "application/javascript" }); });
     await pp.route("https://fonts.googleapis.com/**", (r) => r.abort());
     await pp.goto(`${BASE}/page/DELA-App?uid=2400&plan=&tab=connect&req=` + encodeURIComponent(si.req));
-    await waitFor(pp, "Claude wants to connect to DELA");
+    await waitFor(pp, "Claude wants to connect to Dela AI");
     const wide = await pp.evaluate(() => document.documentElement.scrollWidth);
     ok(wide <= 390, "the approval page fits a phone screen (" + wide + "px)");
     await pp.screenshot({ path: path.join(SHOTS, "connector-phone.png"), fullPage: true });

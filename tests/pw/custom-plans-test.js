@@ -97,7 +97,7 @@ const cardText = (p) => card(p).first().innerText();
     ok((await sql(`select count(*)::int n from side_profiles where custom_plan is not null and person_id = ${person(ATT)}`))[0].n === 0, "\"Give to this member\" with no number does nothing");
     await card(p).getByLabel("Member number to give " + NAME + " to").fill("999999991");
     await card(p).getByRole("button", { name: "Give to this member" }).click();
-    await waitFor(p, "No DELA member has this member number.");
+    await waitFor(p, "No Dela AI member has this member number.");
     await card(p).getByLabel("Member number to give " + NAME + " to").fill(String(ATT));
     await card(p).getByRole("button", { name: "Give to this member" }).click();
     await card(p).locator("td", { hasText: "Ava Partner (member " + ATT + ")" }).waitFor({ timeout: 8000 });

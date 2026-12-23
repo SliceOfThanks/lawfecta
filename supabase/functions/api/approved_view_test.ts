@@ -8,6 +8,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const fakeFetch = (async () => new Response("{}", { status: 404 })) as typeof fetch;
 const storage: Storage = {
@@ -23,9 +24,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 8_950_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `av${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -99,6 +101,33 @@ Deno.test("a new draft keeps the approved version in use; exports use it unless 
   assert(d.ok && d.text.includes("Send the new intake questionnaire by email.") && d.text.includes("Draft, not approved"), "the draft export carries the banner");
   // A second save from the old version is refused, so two people never make two drafts
   assertEquals((await call("POST", "/playbooks/save", att.token, { id: pb, base_version: 1, body: changed })).body.reason, "changed");
+});
+
+// Fix (Stacey 2026-12-10): "Ready to use" opened a playbook on its draft. Its approved version was saved in the older format
+// and the draft was the copy moved to the current format, so no approved version was sent at all.
+Deno.test("an approved version in the older format, with a newer draft in the current format, is still sent as approved", async () => {
+  const OLDER = { title: "Client welcome", purpose: "Welcome each client the same way.", steps: [{ text: "Send the welcome email as approved." }] };
+  const id = (await one(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, request_id, created_by, doc_type, lifecycle)
+    values ($1, 'Client welcome', 'draft', 2, 1, 100, $2, $3, 'sop', 'INT') returning id`, [org, "avo" + RUN, att.id])).id;
+  await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [id, OLDER, att.id]);
+  await pool.query("insert into playbook_versions (playbook_id, version, body, note, created_by) values ($1, 2, $2, 'Converted to the document standard', $3)", [id, { ...PARENT, title: "Client welcome" }, att.id]);
+  const r = (await call("GET", "/playbooks/get?id=" + id, att.token)).body;
+  assertEquals([r.ok, r.playbook.status, r.playbook.version, r.playbook.approved_version], [true, "draft", 2, 1], JSON.stringify(r).slice(0, 200));
+  const a = r.approved;
+  assert(a, "the approved version is sent");
+  assertEquals([a.version, a.current, a.older, "blocks" in a], [1, false, true, false]);
+  assertEquals(a.body.steps[0].text, "Send the welcome email as approved.", "word for word as approved, not the draft");
+  // AI review (issue 42): an export while the approved version is in the older format is the draft, and says so on the page
+  const e = (await call("POST", "/playbooks/export", att.token, { id, format: "md", which: "", request_id: crypto.randomUUID() })).body;
+  assert(e.ok && e.text.includes("Draft, not approved") && !e.text.includes("Send the welcome email as approved."), "the export is the draft and carries the draft banner: " + JSON.stringify(e).slice(0, 300));
+  // The approved view only comes with its switch on
+  await pool.query("update feature_switches set state = 'off' where key = 'approved_view'");
+  assert(!("approved" in (await call("GET", "/playbooks/get?id=" + id, att.token)).body), "switch off: no approved version is sent");
+  await pool.query("update feature_switches set state = 'everyone' where key = 'approved_view'");
+  for (const [who, why] of [[other, "another firm"], [fl, "a freelancer"]] as Array<[M, string]>) {
+    const x = (await call("GET", "/playbooks/get?id=" + id, who.token)).body;
+    assert(x.ok !== true && !x.approved, why + " never sees it: " + JSON.stringify(x).slice(0, 120));
+  }
 });
 
 Deno.test("teardown", async () => {

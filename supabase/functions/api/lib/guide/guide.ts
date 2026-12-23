@@ -71,8 +71,8 @@ export function guideMessage(s: GuideState): { text: string; choices: Choice[] }
     const practice = areas.length ? "Based on your " + listWords(areas.slice(0, 2).map((a) => a.toLowerCase())) + " practice, these" : "These";
     switch (s.step) {
       case "firm":
-        return { text: "Welcome to DELA. First, tell DELA about your firm in a sentence or two: your practice areas, the states you work in and the systems you use. DELA uses it in every document and to pick the tasks worth handing off.",
-          choices: [{ id: "firm", label: "Tell DELA about my firm" }] };
+        return { text: "Welcome to Dela AI. First, tell Dela AI about your firm in a sentence or two: your practice areas, the states you work in and the systems you use. Dela AI uses it in every document and to pick the tasks worth handing off.",
+          choices: [{ id: "firm", label: "Tell Dela AI about my firm" }] };
       case "review_proposals":
         // With one proposal there is nothing to compare (review 2026-11-17, item 4)
         return n(og.proposals) === 1
@@ -90,24 +90,24 @@ export function guideMessage(s: GuideState): { text: string; choices: Choice[] }
         // Fix (final test dry run, 2026-12-01): the days come from verify.target_business_days (f.check_days), and a
         // license already sent is with the Team: the card says so and does not ask for it again
         const days = n(f.check_days) > 0 ? plural(n(f.check_days), "business day", "business days") : "a few business days";
-        if (f.license_sent) return { text: "Your gig " + q(dg.title) + " is ready, and your license is with the Lawfecta Team. They usually answer within " + days + ". Once it is verified the gig can go live; if you already clicked \"Post the gig\", DELA posts it by itself.",
+        if (f.license_sent) return { text: "Your gig " + q(dg.title) + " is ready, and your license is with the Lawfecta Team. They usually answer within " + days + ". Once it is verified the gig can go live; if you already clicked \"Post the gig\", Dela AI posts it by itself.",
           choices: [{ id: "open_gig", label: "Look at the gig", link: `/dela?tab=projects&gig=${dg.id}` }] };
         return { text: "Your gig " + q(dg.title) + " is ready. Posting needs your bar license checked first. The Lawfecta Team usually answers within " + days + ".",
           choices: [{ id: "open_tab", label: "Add my license", link: "/dela?tab=home&next=license&side=attorney" }, { id: "open_gig", label: "Look at the gig", link: `/dela?tab=projects&gig=${dg.id}` }] };
       }
       case "continue_delegation":
-        return { text: "You are part way through handing off " + q(dl.title) + " (step " + n(dl.stage) + " of 5). Pick up where you left off and DELA writes the gig with you.",
+        return { text: "You are part way through handing off " + q(dl.title) + " (step " + n(dl.stage) + " of 5). Pick up where you left off and Dela AI writes the gig with you.",
           choices: [{ id: "open_playbook", label: "Continue handing it off", link: `/dela?tab=library&pb=${dl.playbook_id}` }] };
       case "delegate":
-        return { text: q(ap.title) + " is approved. DELA can find the steps a freelancer can take over, then write the gig for you.",
+        return { text: q(ap.title) + " is approved. Dela AI can find the steps a freelancer can take over, then write the gig for you.",
           choices: [{ id: "open_playbook", label: "Find steps to hand off", link: `/dela?tab=library&pb=${ap.id}` }] };
       case "approve_playbook":
-        return { text: "Your playbook " + q(dp.title) + " is drafted. Read it, fix anything that is off, and approve it. Then DELA marks the steps a freelancer can do.",
+        return { text: "Your playbook " + q(dp.title) + " is drafted. Read it, fix anything that is off, and approve it. Then Dela AI marks the steps a freelancer can do.",
           choices: [{ id: "open_playbook", label: "Open " + q(dp.title), link: `/dela?tab=library&pb=${dp.id}` }] };
       case "next_task":
         return { text: "Nice work. Want to hand off another task? These are good next ones.", choices: [...tasks(2), { id: "describe_task", label: "Something else" }] };
       default:
-        return { text: "Let's take one task off your desk. " + practice + " are good to hand off first. Pick one and DELA drafts the playbook in a few minutes. You approve it, then DELA writes a gig so a freelancer can do the work.",
+        return { text: "Let's take one task off your desk. " + practice + " are good to hand off first. Pick one and Dela AI drafts the playbook in a few minutes. You approve it, then Dela AI writes a gig so a freelancer can do the work.",
           choices: [...tasks(3), { id: "describe_task", label: "Something else" }] };
     }
   }
@@ -116,11 +116,11 @@ export function guideMessage(s: GuideState): { text: string; choices: Choice[] }
     case "restricted":
       return { text: "Your freelancer account is on hold, so attorneys cannot see you right now. The Lawfecta Team will email you; you can also ask them from the Inbox.", choices: [] };
     case "profile":
-      return { text: "Attorneys only see complete profiles. You still need " + (missing.length ? listWords(missing) : "a few details") + ". DELA can draft what is missing from what you tell it.",
+      return { text: "Attorneys only see complete profiles. You still need " + (missing.length ? listWords(missing) : "a few details") + ". Dela AI can draft what is missing from what you tell it.",
         choices: [{ id: "open_tab", label: "Finish my profile", link: "/dela?tab=profile" }] };
     case "agency_profile": {
       const am = ((f.agency ?? {}).missing ?? []).map(String).slice(0, 3).map(fieldWords);
-      return { text: "Attorneys who hire an agency read the agency profile first. Yours still needs " + (am.length ? listWords(am) : "a few details") + ". DELA can draft it from a few lines about your agency.",
+      return { text: "Attorneys who hire an agency read the agency profile first. Yours still needs " + (am.length ? listWords(am) : "a few details") + ". Dela AI can draft it from a few lines about your agency.",
         choices: [{ id: "open_tab", label: "Build my agency profile", link: "/dela?tab=agency" }] };
     }
     case "verify_linkedin":
@@ -138,19 +138,19 @@ export function guideMessage(s: GuideState): { text: string; choices: Choice[] }
         choices: gigs.flatMap((g) => [{ id: "open_gig", label: "See " + q(g.title), link: `/dela?tab=work&gig=${g.id}`, gig: String(g.id) }, { id: "not_for_me", label: "Not for me", gig: String(g.id) }]) };
     }
     case "first_proposal":
-      return { text: plural(n(f.matches), "gig fits", "gigs fit") + " you. Send your first proposal; DELA can draft it with you from your profile.",
+      return { text: plural(n(f.matches), "gig fits", "gigs fit") + " you. Send your first proposal; Dela AI can draft it with you from your profile.",
         choices: [{ id: "open_tab", label: "See the gigs", link: "/dela?tab=work" }] };
     case "verify_waiting":
       return { text: "Your LinkedIn check is with the Lawfecta Team. Meanwhile, make your profile stronger so you rank higher when it clears.",
         choices: [{ id: "open_tab", label: "Improve my profile", link: "/dela?tab=profile" }] };
     default:
-      return { text: "You are set. Teach DELA about your work so your proposals sound like you. New gigs that fit you will show up right here.",
-        choices: [{ id: "open_tab", label: "Teach DELA about my work", link: "/dela?tab=ai" }, { id: "open_tab", label: "See open gigs", link: "/dela?tab=work" }] };
+      return { text: "You are set. Teach Dela AI about your work so your proposals sound like you. New gigs that fit you will show up right here.",
+        choices: [{ id: "open_tab", label: "Teach Dela AI about my work", link: "/dela?tab=ai" }, { id: "open_tab", label: "See open gigs", link: "/dela?tab=work" }] };
   }
 }
 
 // ---------- A typed question ----------
-export const GUIDE_SYSTEM = "You are the DELA guide inside Lawfecta, a marketplace where attorneys hand the back-office work of a law firm to vetted freelancers " +
+export const GUIDE_SYSTEM = "You are the Dela AI guide inside Lawfecta, a marketplace where attorneys hand the back-office work of a law firm to vetted freelancers " +
   "(paralegals, legal assistants, bookkeepers, marketers, IT, HR and operations specialists). Answer the member's question in two to four short, plain sentences. Help them take the next step on Lawfecta. " +
   "Never give legal advice, never invent features, prices or rules, and never ask for client details or sensitive data. If a question needs a person, say the " +
   "Lawfecta Team can help from the Inbox. You may suggest one of the buttons listed as available, by its number, or none. " +

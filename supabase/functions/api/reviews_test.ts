@@ -9,6 +9,7 @@ import { checkUrl, isPrivateIp, signatureHeader, verifySignature } from "./lib/w
 import { readRatings, readSafety } from "./lib/reviews/model.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "R".repeat(40); // rules-ok: a made-up test key
 const ENC = "reviews-test-encryption-secret-0123456789abcdef"; // rules-ok: a made-up test secret
@@ -54,9 +55,10 @@ async function worker(times = 6) {
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string): Promise<M> {
-  const bd = 7_700_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Rev " + k, `rev${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -272,7 +274,7 @@ Deno.test("the bench: invite, accept, a conversation without files that outlives
   await pool.query("update settings set value = 'true' where key = 'bench.require_completed'");
 });
 
-Deno.test("webhooks: safe addresses only, the plan's limit, signed notices, retries, pausing, and events from DELA", async () => {
+Deno.test("webhooks: safe addresses only, the plan's limit, signed notices, retries, pausing, and events from Dela AI", async () => {
   assertEquals((await call("POST", "/webhooks/add", fl.token, { url: "http://hooks.example.com/dela", events: ["bench.invited"] })).body.reason, "https_only");
   assertEquals((await call("POST", "/webhooks/add", fl.token, { url: "https://sneaky.example.com/dela", events: ["bench.invited"] })).body.reason, "private_address", "test T15");
   assertEquals((await call("POST", "/webhooks/add", fl.token, { url: "https://hooks.example.com/dela", events: ["gig.posted"] })).body.reason, "choose_events", "attorney events are not on the freelancer side");

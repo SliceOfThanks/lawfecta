@@ -16,6 +16,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import name_on_screen  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # The only full web addresses a BD widget may hold: the DELA api on Supabase and the jsDelivr code address
@@ -35,6 +38,21 @@ SECRETS = [
 ]
 KEY_WORDS = re.compile(r"plainKey|ciphertext|AI_KEY_ENCRYPTION_SECRET|OPENAI_API_KEY|ANTHROPIC_API_KEY")
 EM_DASH = "—"
+# The API test files share one database. A made-up website number (member, post, category) built from the clock can be
+# the number another test file built: GitHub Tests run 49977950772 failed that way (tests/lib/test_numbers.ts).
+# Caught: a number of six digits or more plus a value of chance, in either order, and such a value times a number. A
+# value of chance is the clock (RUN, R, Date.now(), new Date().getTime(), performance.now()) or Math.random(). A start
+# number kept under a name (const B = 8_600_000; then B + RUN) is caught as well (AI review, GitHub issue 127).
+BIG = r"[0-9][0-9_]{5,}"
+CHANCE = r"(?:RUN\b|R\b|Date\.now\(\)|new Date\(\)\.getTime\(\)|performance\.now\(\)|Math\.random\(\))"
+WRAP = r"(?:[A-Za-z_.]*\(\s*)*"  # brackets and calls around the value: ( or Math.floor( or Number((
+CLOCK_NUMBER = re.compile(
+    r"\b" + BIG + r"\s*\+\s*" + WRAP + CHANCE                                   # 8_600_000 + RUN, 7_000_000 + Math.floor(Math.random() * 1000)
+    + r"|\b(?:RUN|R)\s*\*\s*[0-9]"                                             # RUN * 10
+    + r"|(?:Date\.now\(\)|getTime\(\)|performance\.now\(\))\s*%\s*[0-9_e]+\s*\)*\s*[*+]\s*[0-9]"  # (Date.now() % 1000000) * 10, or + 7_000_000
+    + r"|Math\.random\(\)\s*\*\s*[0-9_e.]+\s*\)*\s*\+\s*" + BIG             # Math.floor(Math.random() * 1e6) + 7_000_000
+    + r"|\b(?:RUN|R)\s*\+\s*" + BIG)                                          # RUN + 7_000_000
+NAMED_START = re.compile(r"\b(?:const|let|var)\s+([A-Za-z_]\w*)\s*=\s*" + BIG + r"\s*[;,]")
 SKIP_DIRS = {".git", "node_modules", "shots", "docs/specs"}
 TEXT_EXT = {".php", ".js", ".mjs", ".ts", ".sql", ".md", ".json", ".yml", ".yaml", ".py", ".sh", ".html", ".css", ".toml", ".txt"}
 
@@ -203,11 +221,25 @@ def check(files):
                 if m and "@" not in m.group(1) and not m.group(1).startswith("./"):
                     add(f, n, "pin-versions", f"{m.group(1)} must name a version.")
 
+        # Test numbers come from the test database, never from the clock (fixed stays fixed: run 49977950772)
+        if f.endswith("_test.ts"):
+            starts = [m.group(1) for line in lines if not line.strip().startswith("//") for m in NAMED_START.finditer(line)]
+            named = re.compile(r"\b(?:" + "|".join(map(re.escape, starts)) + r")\s*\+\s*" + WRAP + CHANCE) if starts else None
+            for n, line in enumerate(lines, 1):
+                if "rules-ok:" in line or line.strip().startswith("//"):
+                    continue
+                if CLOCK_NUMBER.search(line) or (named and named.search(line)):
+                    add(f, n, "test-number-from-clock", "A made-up website number (member, post, category) is not built from the clock: another test file can pick the same one. Take a block from tests/lib/test_numbers.ts: const BD = await numberBlock(); then BD + n.")
+
         # Plain writing for Stacey: no em dashes in what she reads
         if (f.startswith("docs/") or f in ("STATUS.md", "CLAUDE.md") or (f.startswith(("app/", "admin/", "shared/")) and f.endswith(".js"))):
             for n, line in enumerate(lines, 1):
                 if EM_DASH in line:
                     add(f, n, "plain-writing", "No em dashes in anything Stacey or members read.")
+
+        # The name people read is "Dela AI" (step 120, Stacey 2026-12-11); the old word stays only in names in code
+        for n, line in name_on_screen.old_name_lines(f, text)[:5]:
+            add(f, n, "name-dela-ai", "People read this text. Write \"Dela AI\", not the old name alone (python3 tools/name_on_screen.py fixes it; \"name-ok:\" and the reason keeps a line).")
     return problems
 
 

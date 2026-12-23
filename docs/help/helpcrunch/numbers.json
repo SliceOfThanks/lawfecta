@@ -23,5 +23,13 @@
   "{num:verify.target_business_days}": "2",
   "{pct:agency.split_min_agency_bps}": "5%",
   "{pct:fee.client_bps}": "5%",
-  "{pct:fee.freelancer_bps}": "5%"
+  "{pct:fee.freelancer_bps}": "5%",
+  "{num:library.heading_max_steps}": "50",
+  "{num:ai.credits.swimlane_change}": "1",
+  "{num:ai.credits.swimlane_create}": "2",
+  "{num:swimlane.box_chars}": "120",
+  "{num:swimlane.max_arrows}": "120",
+  "{num:swimlane.max_boxes}": "80",
+  "{num:swimlane.max_lanes}": "12",
+  "{num:swimlane.max_stages}": "20"
 }

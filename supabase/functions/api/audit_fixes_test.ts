@@ -10,8 +10,10 @@ import { keyMode } from "./lib/payments/stripe.ts";
 import { scrubSensitive } from "./lib/documents/model.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const WORKER = "test-worker-secret-audit-0123456789abcdef";
 const STRIPE_KEY = "sk_test_" + "x".repeat(24); // rules-ok: a made-up key for the stand-in Stripe
 let siteUp = true, stripeUp = true;
@@ -40,7 +42,7 @@ const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).row
 const denied = (status: number) => status === 401 || status === 403;
 type M = { token: string; id: string; bd: number };
 async function person(k: number, plan: string, name: string, signedIn = true): Promise<M> {
-  const bd = 8_900_000 + RUN * 10 + k, side = plan.startsWith("att") ? "attorney" : "freelancer";
+  const bd = BD + k, side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `au${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
@@ -98,8 +100,8 @@ Deno.test("a comment on a document refuses sensitive data, as a message does", a
   assert(String(r.body.message).length > 10);
 });
 
-Deno.test("a member the move made gets no email from DELA until they have signed in once; the notice waits for them", async () => {
-  const old = 7_000_000 + RUN;
+Deno.test("a member the move made gets no email from Dela AI until they have signed in once; the notice waits for them", async () => {
+  const old = await numberBlock();
   await pool.query("insert into move_links (old_id, new_id, email_key, how, status) values ($1, $2, $3, 'created', 'done')", [old, moved.bd, "moved@test.invalid"]);
   assertEquals((await one("select dela_move_quiet($1) q", [moved.id])).q, true);
   assertEquals((await one("select dela_move_made($1) m", [moved.bd])).m, true, "and they never start a Pro trial");
@@ -173,7 +175,7 @@ Deno.test("the six-hour check: the owner only; a website that does not answer is
   const mails = async (word: string) => Number((await one("select count(*) n from notifications where person_id = $1 and channel = 'email' and kind = 'health' and title like $2", [owner.id, "%" + word + "%"])).n);
   assertEquals([await mails("website refused"), await mails("Stripe refused")], [1, 1], "the owner gets one email for each problem, and it says the key was refused");
   const siteBox = (second.issues as Array<Record<string, any>>).find((i) => i.code === "site_down")!;
-  assert(siteBox.body.includes("BD_API_KEY") && siteBox.body.includes("Edge Functions, Secrets") && siteBox.body.includes("Claude Code (the Claude session that builds DELA for you)") && !/tell claude/i.test(siteBox.body), "a refused key names where the key lives and who to ask, in plain words: " + siteBox.body);
+  assert(siteBox.body.includes("BD_API_KEY") && siteBox.body.includes("Edge Functions, Secrets") && siteBox.body.includes("Claude Code (the Claude session that builds Dela AI for you)") && !/tell claude/i.test(siteBox.body), "a refused key names where the key lives and who to ask, in plain words: " + siteBox.body);
   // Six hours later it is still down: the same day brings no second email
   await runCheck();
   assertEquals(await mails("website refused"), 1, "one email a day for a problem that stays");

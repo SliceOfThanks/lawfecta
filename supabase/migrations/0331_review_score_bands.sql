@@ -1,0 +1,4 @@
+-- step 119f (docs/briefs/step-119f-simple-document-page.md), Stacey 2026-12-12: the words shown beside the score of
+-- the independent review. Each number is the lowest score that gets the word; anything lower reads "Not ready".
+-- Additive: one setting. The same row, word for word, as config/decisions.json writes it into 0003.
+insert into settings (key, value, label, section, unit, status, source, note) values ('review.independent.bands', '{"ready":90,"nearly_ready":75,"needs_work":50}'::jsonb, 'Words shown beside the score of the independent review: the lowest score for each', 'UX Phase 4: approved version, AI helpers, appearance', 'points', 'C', 'Stacey 2026-12-12 (step 119f, four bands)', '90 to 100 reads Ready, 75 to 89 Nearly ready, 50 to 74 Needs work, and anything lower Not ready. A blocking gap caps the words at Needs work whatever the score.') on conflict (key) do nothing;

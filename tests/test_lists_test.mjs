@@ -38,3 +38,13 @@ test("other test files only need to be named on a command", () => {
   assert.deepEqual(check("  npx deno test -A tests/php/auth_test.ts\n", ["tests/php/auth_test.ts"]), []);
   assert.equal(check("  npx deno test -A\n", ["tests/php/auth_test.ts"]).length, 1);
 });
+
+test("the check of the test numbers stays last on its line (AI review, GitHub issue 127)", () => {
+  const files = ["supabase/functions/api/a_test.ts", "supabase/functions/api/b_test.ts", "tests/lib/test_numbers_test.ts"];
+  const last = "  npx deno test -A supabase/functions/api/a_test.ts supabase/functions/api/b_test.ts tests/lib/test_numbers_test.ts\n";
+  assert.deepEqual(check(last, files), []);
+  const after = "  npx deno test -A supabase/functions/api/a_test.ts tests/lib/test_numbers_test.ts supabase/functions/api/b_test.ts\n";
+  const problems = check(after, files);
+  assert.equal(problems.length, 1);
+  assert.ok(problems[0].startsWith("Keep tests/lib/test_numbers_test.ts last") && problems[0].includes("supabase/functions/api/b_test.ts"));
+});

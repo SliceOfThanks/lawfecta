@@ -6,7 +6,7 @@
 const { chromium } = require("playwright");
 const path = require("path");
 
-const BASE = "http://127.0.0.1:8787";
+const BASE = process.env.DELA_TEST_BASE || "http://127.0.0.1:8787";
 const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = process.env.SHOTS || "";
 let passed = 0;
@@ -62,7 +62,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     ok(!t.includes("Freelancer quick start") && !t.includes("For freelancers"), "no freelancer guide shows in the attorney workspace");
     ok(t.includes("For attorneys") && t.includes("Post a gig") && t.includes("The Library and the four document types") && t.includes("Record a process"), "wave 3: the attorney guides are listed under For attorneys");
     ok(!t.includes("Webhooks (advanced)"), "a guide for a feature that is off (webhooks) does not show");
-    ok(t.includes("Contact the Lawfecta Team") && t.includes("Sensitive data: what never goes in DELA"), "the old Help links and the sensitive data rule stay under the guides");
+    ok(t.includes("Contact the Lawfecta Team") && t.includes("Sensitive data: what never goes in Dela AI"), "the old Help links and the sensitive data rule stay under the guides");
     await shot(p, "help-center-attorney");
     // Search
     await dela(p).locator("#hc-q").fill("refund");
@@ -81,10 +81,10 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     ok(["What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"].every((x) => t.includes(x)), "the article has the six parts");
     ok(/pays [0-9.]+%, charged with each milestone/.test(t) && /\$[0-9]+/.test(t) && !t.includes("{pct:") && !t.includes("{money:"), "fees and minimums are filled in from settings");
     ok(p.url().includes("article=fees-minimums-refunds"), "the address names the article, so it can be shared");
-    // A link to a guide whose feature is off shows as plain words (own AI key, switch byok, is off here)
+    // A link to a guide whose feature is off shows as plain words (own API key, switch settings_tabs, is off here)
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=help&article=dela-actions-and-usage`);
     t = await waitFor(p, "What this guide covers");
-    ok(t.includes("Use your own AI key") && await dela(p).locator(".hc-link[data-slug=own-ai-key]").count() === 0 && await dela(p).locator(".hc-link[data-slug=plans-and-limits]").count() > 0,
+    ok(t.includes("Use your own API key (OpenAI or Claude)") && await dela(p).locator(".hc-link[data-slug=own-api-key]").count() === 0 && await dela(p).locator(".hc-link[data-slug=plans-and-limits]").count() > 0,
       "a link to a guide for a feature that is off is plain words; a link to an open guide is a button");
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=help&article=fees-minimums-refunds`);
     await waitFor(p, "What this guide covers");

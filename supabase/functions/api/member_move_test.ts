@@ -8,15 +8,16 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, moveForm, movePick, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const WORKER = "test-worker-secret-move-0123456789abcdef";
 const OLD_KEY = "old-site-test-key", NEW_KEY = "new-site-test-key";
 let oldKeySet = true, oldSite: "ok" | "forbidden" | "busy" = "ok", newSite: "ok" | "forbidden" | "busy" = "ok";
 // What the new stand-in site was asked to create, and the members it has
 const made: Array<Record<string, string>> = [];
 // Member numbers the new stand-in site hands out, clear of anything the test database already holds
-const NEW0 = 9_600_000 + (Date.now() % 100000) * 10;
+const NEW0 = await numberBlock();
 const newMembers: Array<Record<string, string>> = [{ user_id: "686", email: "already@new.example", subscription_id: "12" }, { user_id: "687", email: "other@new.example", subscription_id: "5" }];
 const calls: Array<{ host: string; method: string; path: string; key: string }> = [];
 
@@ -100,7 +101,7 @@ async function work(times = 6) {
 }
 type M = { token: string; id: string };
 async function member(k: number, plan: string): Promise<M> {
-  const bd = 8_700_000 + RUN * 10 + k, side = plan.startsWith("att") ? "attorney" : "freelancer";
+  const bd = BD + k, side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Move " + k, `mv${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
   const token = "ds_test_" + crypto.randomUUID();
@@ -275,7 +276,7 @@ Deno.test("step 90b: try with three members: made, linked, an example for each a
   assertEquals([pe.plan_code, pe.plan_source], ["att_free", "bd"]);
   const doc = await one("select p.id, p.title, p.status, p.source_ref, p.approved_version, (select v.body from playbook_versions v where v.playbook_id = p.id and v.version = p.current_version) body from playbooks p where p.org_id = $1", [pe.org_id]);
   assertEquals([doc.title, doc.status, doc.source_ref, doc.approved_version], ["New client intake", "draft", "lawfecta_example", null], "one example, a draft, never approved for them");
-  assert(doc.body.steps.length === 7 && doc.body.steps.every((x: any) => x.basis === "proposed"), "every step is DELA's suggestion until the attorney confirms it");
+  assert(doc.body.steps.length === 7 && doc.body.steps.every((x: any) => x.basis === "proposed"), "every step is Dela AI's suggestion until the attorney confirms it");
   assertEquals((await one("select count(*)::int n from people where bd_member_id = $1", [NEW0 + 2])).n, 0, "a freelancer gets no workspace made ahead and no example");
   // The attorney's own page says what the document is
   const token = "ds_test_" + crypto.randomUUID();

@@ -22,7 +22,7 @@ Hire people you already trust, without posting and comparing again.
 1. When a job is completed, click **Invite to my bench** on the job page.
 2. The freelancer accepts the invitation.
 3. Open **Talent**, then **My bench**, to see everyone on it.
-4. When you post a gig, **DELA suggests from your bench**. Click **Invite to this gig**.
+4. When you post a gig, **Dela AI suggests from your bench**. Click **Invite to this gig**.
 
 ## The goal
 A bench of people you trust, ready for your next gig.

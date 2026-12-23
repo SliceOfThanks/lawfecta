@@ -7,6 +7,7 @@ import { sessionHash } from "./lib/crypto.ts";
 import { AREA_KEYS, areaKey, changeTime, DEFAULT_AREAS, LIFECYCLE_AREA } from "./lib/library/areas.ts";
 import { PLAIN_GROUPS } from "./lib/documents/cards.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const ENV: Record<string, string> = { BD_SHARED_SECRET: "x".repeat(40), DELA_ORIGINS: "https://lawfecta.com" };
 const deps: Deps = { rpc, env: (k) => ENV[k] ?? "", fetch: (() => { throw new Error("no outside calls"); }) as typeof fetch };
@@ -17,9 +18,9 @@ async function call(method: string, path: string, session: string, body?: unknow
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 async function member(n: number): Promise<{ token: string; id: string }> {
-  const bd = 8_600_000 + RUN * 10 + n;
+  const bd = BD + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Areas " + n, `la${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
@@ -33,6 +34,9 @@ async function playbook(org: string, by: string, title: string, lifecycle = "") 
   await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [id, JSON.stringify({ title }), by]);
   return id as string;
 }
+// Step 113: every area starts on. The older cases below were written for a firm with four areas on, so the firm
+// turns the other eight off itself (its own choice wins over the starting list).
+const fourOnly = (o: string) => pool.query("insert into library_org_areas (org_id, area_key, enabled, retired_at) select $1, key, false, now() from library_area_catalog where key not in ('client_intake', 'matter_management', 'billing', 'firm_operations') on conflict (org_id, area_key) do update set enabled = false, retired_at = now()", [o]);
 const setSwitch = (state: string) => pool.query("update feature_switches set state = $1 where key = 'library_areas'", [state]);
 const pbOf = (L: Record<string, any>, id: string) => (L.playbooks as Array<Record<string, any>>).find((p) => p.id === id)!;
 
@@ -49,8 +53,9 @@ Deno.test("setup", async () => {
 });
 
 Deno.test("pure helpers: keys, the old-category map and change times", () => {
-  assertEquals(AREA_KEYS.length, 8);
-  assertEquals(DEFAULT_AREAS, ["client_intake", "matter_management", "billing", "firm_operations"]);
+  assertEquals(AREA_KEYS.length, 12);
+  assertEquals(DEFAULT_AREAS, [...AREA_KEYS], "step 113: all twelve start on");
+  for (const k of ["client_intake", "matter_management", "billing", "firm_operations", "people_training", "technology_security", "marketing", "risk_compliance"]) assert((AREA_KEYS as readonly string[]).includes(k), "the older key is kept: " + k);
   assertEquals(Object.keys(LIFECYCLE_AREA).sort(), Object.keys(PLAIN_GROUPS).sort());
   assertEquals([areaKey(" Billing "), areaKey(""), areaKey(null), areaKey("bad key!"), areaKey(5)], ["billing", "", "", null, null]);
   assertEquals([changeTime("2026-12-08T10:00:00.123456+00:00"), changeTime("soon"), changeTime(3)], ["2026-12-08T10:00:00.123456+00:00", null, null]);
@@ -84,12 +89,17 @@ Deno.test("switch on: GET /library carries the areas and each playbook's area", 
   await setSwitch("everyone");
   const pb = await playbook(org, own.id, "Intake call", "INT");
   await pool.query("select dela_lib_area_backfill()");
+  const L12 = (await call("GET", "/library", own.token)).body.list;
+  assertEquals(L12.areas.map((a: { key: string }) => a.key), [...AREA_KEYS], "a firm with nothing saved gets the twelve areas in order");
+  assertEquals(L12.areas.map((a: { label: string }) => a.label), ["Client intake & engagement", "Matter management", "Legal research & drafting", "Billing & finance", "Firm operations", "HR & training", "Marketing & business development", "IT & systems", "Discovery & litigation", "Filings & deadlines", "Transactions & closings", "Risk & compliance"]);
+  assert(L12.areas.every((a: { enabled: boolean }) => a.enabled === true), "all on");
+  await fourOnly(org);
   const L = (await call("GET", "/library", own.token)).body.list;
   assertEquals(L.areas_on, true);
   assertEquals(L.areas.map((a: { key: string }) => a.key), ["client_intake", "matter_management", "billing", "firm_operations"]);
   const a0 = L.areas[0];
   assertEquals(Object.keys(a0).sort(), ["description", "enabled", "examples", "files", "key", "label", "playbooks", "retired", "sort"]);
-  assertEquals([a0.label, a0.enabled, a0.retired], ["Client intake", true, false]);
+  assertEquals([a0.label, a0.enabled, a0.retired], ["Client intake & engagement", true, false]);
   assertEquals([pbOf(L, pb).area_key, pbOf(L, pb).area_method, pbOf(L, pb).area_from], ["client_intake", "migrated", "Client intake"]);
   assert("doc_type" in pbOf(L, pb), "the document type is in the list");
   // A reader gets the same areas and rows, without counts
@@ -195,7 +205,7 @@ Deno.test("an agency owner uses the areas from the freelancer side; the attorney
   const hiring = (await pool.query("select state from feature_switches where key = 'agency_hiring'")).rows[0].state;
   await pool.query("update feature_switches set state = 'everyone' where key = 'agency_hiring'");
   try {
-    const bd = 8_600_000 + RUN * 10 + 7;
+    const bd = BD + 7;
     const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, 'Areas agency', 'la7@test.invalid') returning id", [bd])).rows[0].id;
     await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [id]);
     await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
@@ -205,7 +215,8 @@ Deno.test("an agency owner uses the areas from the freelancer side; the attorney
     await pool.query("insert into sessions (token_hash, person_id, side, auth_version, expires_at) values ($1, $3, 'freelancer', 1, now() + interval '1 hour'), ($2, $3, 'attorney', 1, now() + interval '1 hour')",
       [await sessionHash(fl), await sessionHash(att), id]);
     const L = (await call("GET", "/library?org=" + agency, fl)).body;
-    assertEquals([L.org_id, L.list.areas_on, L.list.areas.length, L.list.area_catalog.length], [agency, true, 4, 8]);
+    assertEquals([L.org_id, L.list.areas_on, L.list.areas.length, L.list.area_catalog.length], [agency, true, 12, 12]);
+    await fourOnly(agency);
     assertEquals((await call("POST", "/library/areas", fl, { org_id: agency, key: "marketing", enabled: true })).body.changed, true);
     const pb = await playbook(agency, id, "Agency playbook");
     const t = (await pool.query("select to_json(updated_at) #>> '{}' t from playbooks where id = $1", [pb])).rows[0].t;

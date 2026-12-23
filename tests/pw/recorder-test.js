@@ -88,7 +88,7 @@ async function waitFor(page, words, ms) {
     await dela(p).getByLabel("Process name").fill("File a motion");
     await dela(p).locator("#dela-rec-consent").check();
     await click(p, "Start recording");
-    await waitFor(p, "DELA needs your entire screen");
+    await waitFor(p, "Dela AI needs your entire screen");
     ok(true, "choosing a window instead of the whole screen is refused with the plain message");
 
     await p.evaluate(() => { window.__surface = "monitor"; });
@@ -148,7 +148,7 @@ async function waitFor(page, words, ms) {
     const [dl] = await Promise.all([p.waitForEvent("download"), click(p, "Download video")]);
     const file = path.join(SHOTS, "recording.webm");
     await dl.saveAs(file);
-    ok(dl.suggestedFilename().startsWith("DELA - File a motion") && fs.statSync(file).size > 1000, "the video downloads as one file");
+    ok(dl.suggestedFilename().startsWith("Dela AI - File a motion") && fs.statSync(file).size > 1000, "the video downloads as one file");
     await click(p, "Delete video");
     t = await waitFor(p, "Video deleted on");
     ok(t.includes("Open document"), "deleting the video keeps the playbook");

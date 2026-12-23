@@ -114,13 +114,14 @@ Roadmap: Public, Coming soon (P5): each needs Stacey's decision to open it or ho
 |---|---|---|
 | From the chat to a finished draft (step 142) | chat_to_draft | Nobody (off) |
 | The wait card while Dela AI writes (step 143) | gen_progress | Access list |
-| Settings in three tabs, AI options in plain words (step 143) | settings_tabs | Lawfecta Team |
 | Freelancer Profile page in tabs (step 129) | profile_tabs | Lawfecta Team |
 | Team work: assign a document to your own team (step 73) | team_assignments | Access list |
 | Handoff kit (steps 55 to 59) | handoff_kit | Access list |
 | Connect a Scribe account (step 76) | scribe_connect | Access list |
 | Services and Promotions pages, and the Blog (step 83) | master_pages | Access list |
 | Dela AI uses Lawfecta's training material and state rules (step 122b) | dela_training | Lawfecta Team |
+
+Opened since this table was first written: "Settings in three tabs, AI options in plain words" (step 143, switch settings_tabs) is on "everyone" since 2026-12-23.
 
 Off, from the later phases: calendar_sync, meeting_recording, multiple_hires, confidential_materials. These are not ready to open.
 
