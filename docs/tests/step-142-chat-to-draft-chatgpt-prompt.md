@@ -106,7 +106,7 @@ GROUP 1: THE TEST ATTORNEY
 
 12. The draft and its card. Find: the open document. Its big title is at the top of the page. Write the title in your report, word for word.
    Find: the panel headed "Ask Dela AI" down the right side of the document. If the panel is missing, click the button "Ask Dela AI" in the row to the right of the title once. At the top of the panel is the card "Can someone new follow this?". If the card is only one thin line, click the small arrow at its right end once to open it.
-   Expect: the first line of the card starts "Your draft is written". It may go on, for example "Your draft is written: 5 steps and 2 decision rules, from your 4 answers." Write the whole line in your report.
+   Expect: the first line of the card starts "Your draft is written". It may go on, for example "Your draft is written: 5 steps and 2 decision rules, from your 4 messages in the chat." Write the whole line in your report.
    Do: wait up to 120 seconds, until the card shows a number out of 100 (for example "57/100"). If the card shows a button "Run review" in place of a number, click it once and wait up to 120 seconds.
    Expect: between the "Your draft is written" line and the number, EITHER the words "What is left:" with one to four lines under it, OR the line "Nothing is left to answer.". Each line under "What is left:" is one of these, with a number of 1 or more in front: "N answers left from your chat" (or "1 answer left from your chat"), "N needed before anyone can start", "N worth answering", "N optional". Write the lines in your report.
    Expect: a number out of 100 under these lines. Write it in your report as the BEFORE score.
@@ -184,7 +184,7 @@ GROUP 1: THE TEST ATTORNEY
 
 25. Before and after. Find: the card "Can someone new follow this?" at the top of the panel "Ask Dela AI".
    Do: wait up to 120 seconds for the new review. If the card shows a button "Run review again", click it once and wait up to 120 seconds.
-   Expect: above the number out of 100, a line that reads "Was X at version 1. Now Y.". X is the BEFORE score of step 12. Y is the number the card shows now (the number before "/100"). Write Y in your report as the AFTER score.
+   Expect: above the number out of 100, ONE of these two lines. When the score went up: "Was X at version 1. Now Y.". When the score stayed or went down: a line that starts "Your answers are in the document. The score was X at version 1 and is Y now". Both are a pass. X is the BEFORE score of step 12. Y is the number the card shows now (the number before "/100"). Write the whole line in your report, and Y as the AFTER score.
    Expect: the line that starts "Your draft is written" no longer shows.
 
 26. Undo. Find: the tab "Chat" in the panel "Ask Dela AI" (click "Chat" if another tab shows), and in it the draft card with the label "Added".
