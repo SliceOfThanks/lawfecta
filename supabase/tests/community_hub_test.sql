@@ -61,9 +61,9 @@ begin
 
   -- Discussions for the lists
   t1 := (dela_community_post(att, 'attorney', '{"board":"everyone","title":"How do you brief a new freelancer?","body":"What goes in your first message?","request_id":"h1"}')->>'id')::uuid;
-  t2 := (dela_community_post(att, 'attorney', '{"board":"attorneys","title":"Trust accounting checklist","body":"Who has one? 100% needed.","request_id":"h2"}')->>'id')::uuid;
+  t2 := (dela_community_post(att, 'attorney', '{"board":"attorneys","title":"Trust accounting checklist","body":"Who has one? zq144pct 100% needed.","request_id":"h2"}')->>'id')::uuid;
   t3 := (dela_community_post(own, 'freelancer', '{"board":"agency_owners","title":"Quality checks zq144 as the agency grows","body":"How do you document them?","request_id":"h3"}')->>'id')::uuid;
-  t4 := (dela_community_post(fl, 'freelancer', '{"board":"freelancers","title":"Rates for rush work","body":"Do you charge more for a_b rush?","request_id":"h4"}')->>'id')::uuid;
+  t4 := (dela_community_post(fl, 'freelancer', '{"board":"freelancers","title":"Rates zq144 for rush work","body":"Do you charge more for zq144a_b rush?","request_id":"h4"}')->>'id')::uuid;
   perform t_ok(t3 is not null, 'the agency owner posts in the lounge');
   perform t_ok(dela_community_post(mem, 'freelancer', '{"board":"agency_owners","title":"Let me in please","body":"x","request_id":"h5"}')->>'reason' = 'not_found', 'a team member cannot post in it');
   perform t_ok(dela_hub_topic(mem, 'freelancer', t3)->>'reason' = 'not_found' and dela_community_reply(mem, 'freelancer', t3, 'hello', 'h6')->>'reason' = 'not_found', 'nor open or answer a discussion of it by its id');
@@ -116,11 +116,17 @@ begin
   perform t_ok((dela_hub_topics(fl, 'freelancer', '{"q":"Trust accounting"}')->>'total')::int = 0, 'a freelancer''s search never returns the Attorney Room');
   perform t_ok((dela_hub_topics(mem, 'freelancer', '{"q":"Quality checks zq144"}')->>'total')::int = 0, 'a team member''s search never returns the owners'' lounge');
   perform t_ok((dela_hub_topics(own, 'freelancer', '{"q":"Quality checks zq144"}')->>'total')::int = 1, 'the owner''s search does');
-  perform t_ok((dela_hub_topics(att, 'attorney', '{"q":"100%"}')->>'total')::int = 1, 'a percent sign is a percent sign');
-  perform t_ok((dela_hub_topics(att, 'attorney', '{"q":"%"}')->>'total')::int = 1, 'and matches only text that has one');
-  perform t_ok((dela_hub_topics(fl, 'freelancer', '{"q":"a_b"}')->>'total')::int = 1 and (dela_hub_topics(fl, 'freelancer', '{"q":"axb"}')->>'total')::int = 0, 'an underscore is an underscore');
-  perform t_ok((dela_hub_topics(fl, 'freelancer', '{"q":"Rates", "board":"everyone"}')->>'total')::int = 0 and (dela_hub_topics(fl, 'freelancer', '{"q":"Rates", "board":"freelancers"}')->>'total')::int = 1, '"Search this space" keeps to the space');
+  perform t_ok((dela_hub_topics(att, 'attorney', '{"q":"zq144pct 100%"}')->>'total')::int = 1, 'a percent sign is a percent sign');
+  perform t_ok((dela_hub_topics(att, 'attorney', '{"q":"zq144pct%needed"}')->>'total')::int = 0, 'and never stands for other letters');
+  perform t_ok((dela_hub_topics(fl, 'freelancer', '{"q":"zq144a_b"}')->>'total')::int = 1 and (dela_hub_topics(fl, 'freelancer', '{"q":"zq144axb"}')->>'total')::int = 0, 'an underscore is an underscore');
+  perform t_ok((dela_hub_topics(fl, 'freelancer', '{"q":"Rates zq144", "board":"everyone"}')->>'total')::int = 0 and (dela_hub_topics(fl, 'freelancer', '{"q":"Rates zq144", "board":"freelancers"}')->>'total')::int = 1, '"Search this space" keeps to the space');
   perform t_ok((dela_hub_topics(fl, 'freelancer', '{"limit":1}')->>'limit')::int = 1 and jsonb_array_length(dela_hub_topics(fl, 'freelancer', '{"limit":1}')->'topics') = 1 and (dela_hub_topics(fl, 'freelancer', '{"limit":9999}')->>'limit')::int = 50, 'the page size is asked for, up to 50');
+
+  perform t_ok((dela_hub_topics(fl, 'freelancer', '{"limit":1,"offset":1}')->'topics'->0->>'id') <> (dela_hub_topics(fl, 'freelancer', '{"limit":1}')->'topics'->0->>'id') and (dela_hub_topics(fl, 'freelancer', '{"limit":1,"offset":1}')->>'offset')::int = 1, '"Next" shows the discussion after the first');
+  update settings set value = '1'::jsonb where key = 'master.page_size';
+  perform t_ok((dela_hub_topics(fl, 'freelancer', '{}')->>'limit')::int = 1, 'the size of a page is the setting master.page_size');
+  update settings set value = '12'::jsonb where key = 'master.page_size';
+  perform t_ok(dela_hub_topics(fl, 'freelancer', jsonb_build_object('q', 'zq144a_b\'))->>'total' = '0', 'a backslash is a backslash');
 
   -- Editing your own post
   perform t_ok(dela_community_edit(fl, 'freelancer', jsonb_build_object('topic_id', t1, 'title', 'Taken over', 'body', 'Mine now'))->>'reason' = 'not_found', 'a member cannot edit someone else''s discussion');
@@ -150,12 +156,50 @@ begin
   perform t_ok(dela_community_edit(fl, 'freelancer', jsonb_build_object('topic_id', t4, 'title', 'Rates for rush work, again', 'body', 'x'))->>'reason' = 'not_found', 'a discussion the Team removed cannot be edited');
   perform t_ok(dela_hub_topic(fl, 'freelancer', t4)->>'reason' = 'not_found' and (dela_hub_topic(team, 'attorney', t4)->'topic'->>'status') = 'removed', 'its author no longer opens it; the Team does');
 
+  perform t_ok(dela_community_solve(fl, 'freelancer', t4, null)->>'reason' = 'not_found', 'nor can an answer be marked in it');
+  -- The setting keeps to its range: 0 counts as 1
+  update settings set value = '0'::jsonb where key = 'community.edits_per_day';
+  r := dela_community_edit(fl, 'freelancer', jsonb_build_object('reply_id', r1, 'body', 'One more edit.'));
+  perform t_ok(r->>'reason' = 'too_many_edits' and (r->>'limit')::int = 1, 'a setting of 0 counts as 1');
+  update settings set value = '30'::jsonb where key = 'community.edits_per_day';
+  -- The earlier words can be neither changed nor deleted
+  begin
+    update community_edits set old_body = 'x';
+    perform t_ok(false, 'community_edits refuses a change');
+  exception when others then perform t_ok(sqlerrm like '%append-only%', 'community_edits refuses a change'); end;
+  begin
+    delete from community_edits;
+    perform t_ok(false, 'community_edits refuses a delete');
+  exception when others then perform t_ok(sqlerrm like '%append-only%', 'community_edits refuses a delete'); end;
+  -- A member on hold can neither edit nor mark an answer; the Lawfecta Team still can
+  insert into holds (scope_type, scope_id, rule, reason) values ('person', att::text, 'test_hold', 'For the test');
+  perform t_ok(dela_community_edit(att, 'attorney', jsonb_build_object('topic_id', t1, 'title', 'How do you brief a new freelancer?', 'body', 'Edited while on hold.'))->>'reason' = 'on_hold', 'a member on hold cannot edit');
+  perform t_ok(dela_community_solve(att, 'attorney', t1, r2)->>'reason' = 'on_hold' and dela_community_solve(att, 'attorney', t1, null)->>'reason' = 'on_hold', 'nor mark an answer or take the mark back');
+  perform t_ok((dela_community_solve(team, 'attorney', t1, r2)->>'solved')::boolean, 'the Lawfecta Team still can');
+  update holds set state = 'released' where scope_id = att::text and rule = 'test_hold';
+  -- An agency owner in an attorney workspace does not have the lounge
+  perform dela_ensure_side(own, 'attorney', 'att_free', 'staff_grant');
+  perform t_ok(not dela_community_may(own, 'attorney', 'agency_owners') and dela_hub_topic(own, 'attorney', t3)->>'reason' = 'not_found', 'the lounge belongs to the Freelancer workspace of its owner');
+
+  -- Articles for the Overview and the search: the Blog's own rule, plus words
+  update feature_switches set state = 'everyone' where key = 'master_pages';
+  insert into member_profiles (person_id, side) values (fl, 'freelancer') on conflict do nothing;
+  insert into bd_posts (post_id, kind, bd_member_id, title, body, posted_on) values (9914401, 'article', 99453, 'Chronology zq144art 50% faster', 'How I build a chronology.', current_date);
+  r := dela_hub_articles(fl, 'freelancer', '{"q":"zq144art"}');
+  perform t_ok((r->>'total')::int = 1 and (r->'articles'->0->>'mine')::boolean and (r->>'limit')::int = 12, 'the author finds their own article, a page at a time');
+  perform t_ok((dela_hub_articles(fl, 'freelancer', '{"q":"zq144art 50%"}')->>'total')::int = 1 and (dela_hub_articles(fl, 'freelancer', '{"q":"zq144art%faster"}')->>'total')::int = 0, 'a percent sign is a percent sign there too');
+  perform t_ok((dela_hub_articles(att, 'attorney', '{"q":"zq144art"}')->>'total')::int = 0, 'an author who does not show in Talent is not shown to others, as in the Blog');
+  perform t_ok((dela_hub_articles(att, 'attorney', '{"q":"zq144art"}')->>'total')::int = (select count(*) from jsonb_array_elements(dela_blog_list(att, 'attorney', '{"limit":50}')->'articles') x where x->>'title' like '%zq144art%'), 'the same answer as the Blog list');
+  update feature_switches set state = 'off' where key = 'community_hub';
+  perform t_ok(dela_hub_articles(fl, 'freelancer', '{}')->>'reason' = 'not_open', 'with the switch off the articles answer not open');
+  update feature_switches set state = 'everyone' where key = 'community_hub';
+
   -- The agency owner drops below Business: the lounge closes, the posts stay
   update side_profiles set plan_code = 'fl_pro' where person_id = own and side = 'freelancer';
-  if dela_side_tier(own, 'freelancer') <> 'business' then
-    perform t_ok(not dela_community_may(own, 'freelancer', 'agency_owners') and (dela_hub_home(own, 'freelancer')->>'agency_owner')::boolean = false, 'an owner who leaves Freelancer Business loses the lounge');
-    perform t_ok((select status from community_topics where id = t3) = 'open' and (dela_hub_topic(team, 'attorney', t3)->>'ok')::boolean, 'and their discussion stays for the others');
-  end if;
+  perform t_ok(dela_side_tier(own, 'freelancer') <> 'business', 'the owner is no longer on Freelancer Business');
+  perform t_ok(not dela_community_may(own, 'freelancer', 'agency_owners') and (dela_hub_home(own, 'freelancer')->>'agency_owner')::boolean = false, 'an owner who leaves Freelancer Business loses the lounge');
+  perform t_ok(dela_community_edit(own, 'freelancer', jsonb_build_object('topic_id', t3, 'title', 'Quality checks, edited', 'body', 'x'))->>'reason' = 'not_found', 'and can no longer edit what they wrote there');
+  perform t_ok((select status from community_topics where id = t3) = 'open' and (dela_hub_topic(team, 'attorney', t3)->>'ok')::boolean, 'and their discussion stays for the others');
 end $$;
 
 rollback;

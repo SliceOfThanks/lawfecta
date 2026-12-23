@@ -21,7 +21,7 @@ How to find a discussion, ask a question in the right space, reply, fix your own
 - "Agency Owners Lounge": agency owners only.
 - "Help with Lawfecta": product questions and peer support.
 
-You see only the spaces that are open to you. Names are shown as a first name and last initial.
+You see only the spaces that are open to you. An attorney's name shows as a first name and last initial. A freelancer's name shows as it does on their profile.
 
 ## Why you would use it
 You get answers from people who do the same work, you can tell open questions from answered ones, and your own answers show other members what you know.
@@ -54,6 +54,7 @@ Your question sits in the right space, gets a reply, and shows "Solved" once you
 - You can edit your own posts only. The Lawfecta Team keeps the earlier wording of an edited post.
 - The Agency Owners Lounge is for the owner of an active agency. Managers and team members use the Freelancer Lounge.
 - There is a daily number of new discussions, replies and edits for each member.
+- A member the Lawfecta Team has put on hold cannot post, reply, edit or mark an answer.
 
 ## If something goes wrong
 - **"That is not there any more, or this space is not open to you."** The discussion was removed, or it is in a space for another kind of member.

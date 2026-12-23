@@ -12951,7 +12951,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /community/feed": return await communityFeed(ctx);
       // Step 144: the new Community (switch community_hub)
       case "GET /community/hub": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_hub_home", { p_person: s.person_id, p_side: s.side })); }
-      case "GET /community/hub/topics": { const s = await memberSide(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_hub_topics", { p_person: s.person_id, p_side: s.side, p: { board: str(q.get("board"), 20), filter: str(q.get("filter"), 20), q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? 20 } })); }
+      case "GET /community/hub/topics": { const s = await memberSide(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_hub_topics", { p_person: s.person_id, p_side: s.side, p: { board: str(q.get("board"), 20), filter: str(q.get("filter"), 20), q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } })); }
       case "GET /community/hub/topic": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_hub_topic", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.url.searchParams.get("id"))) })); }
       case "GET /community/hub/articles": {
         const s = await memberSide(ctx);

@@ -17053,7 +17053,7 @@
     agency: { sub: "Connect with peers and build a stronger agency.", welcome: "Build an agency that can grow with you.", desc: "Exchange ideas with other agency owners, support the freelancer community and develop your team." } };
   var HUB_FILTERS = [["latest", "Latest"], ["unanswered", "Needs an answer"], ["solved", "Solved"]];
   var HUB_ERR = Object.assign({}, COM_ERR, { not_found: "That is not there any more, or this space is not open to you.", not_open: "The new Community is not open for your account yet.", not_yours: "Only the member who started the discussion can mark the answer.",
-    too_many_edits: "You reached today's number of edits. Come back tomorrow." });
+    too_many_edits: "You reached the number of edits for one day. You can edit again 24 hours after your earlier edits." });
   function hubFail(e) { var r = e && (e.reason || e.message); D.toast(app, (e && e.note) || HUB_ERR[r] || "That did not work. Try again.", true); }
   function hubAgo(at) {
     var ms = Date.now() - new Date(at).getTime();
@@ -17215,7 +17215,7 @@
           h("button", { class: "ghost small", type: "button", id: "hb-clear", onclick: function () { hub.find = ""; find.value = ""; go("overview"); } }, "Clear search")));
         var dl = h("div", { id: "hb-found-topics" }), dp = hubPanel("Discussions", null, "hb-found-d"), dh = dp.querySelector("h2");
         dp.appendChild(dl); main.appendChild(dp);
-        listInto(dl, { q: hub.find, limit: "20", offset: hub.offset }, { none: "No discussion has these words.", withSpace: true, pager: true, count: function (n) { dh.textContent = "Discussions (" + n + ")"; } });
+        listInto(dl, { q: hub.find, offset: hub.offset }, { none: "No discussion has these words.", withSpace: true, pager: true, count: function (n) { dh.textContent = "Discussions (" + n + ")"; } });
         if (pagesOn) { var al = h("div", { id: "hb-found-articles" }), ap = hubPanel("Articles", null, "hb-found-a"); ap.appendChild(al); main.appendChild(ap); articlesInto(al, hub.find, 20, "No article has these words."); }
       }
 
@@ -17297,6 +17297,7 @@
               save.disabled = true;
               api.post("/community/edit", Object.assign({ title: et ? et.value : "", body: eb.value }, key)).then(comOk).then(again(isTopic ? "Discussion saved." : "Reply saved.")).catch(function (e) { save.disabled = false; hubFail(e); });
             });
+            words.appendChild(h("div", { class: "hb-callout hb-callout-s", role: "note" }, icon("lock"), h("span", { text: "Do not include confidential client information or case identifiers." })));
             if (et) words.appendChild(et);
             words.appendChild(eb);
             words.appendChild(h("div", { class: "row", style: "gap:8px;margin-top:8px" }, save, h("button", { class: "ghost small", type: "button", onclick: function () { acts.hidden = false; show(); } }, "Cancel")));
@@ -17344,7 +17345,7 @@
           send.disabled = true;
           api.post("/community/reply", { topic_id: t.id, body: text.value, request_id: rid }).then(comOk).then(again("Reply posted.")).catch(function (e) { send.disabled = false; hubFail(e); });
         });
-        m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-reply", text: "Your reply" }), text));
+        m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-reply", text: "Your reply" }), h("div", { class: "hb-callout hb-callout-s", id: "hb-reply-note", role: "note" }, icon("lock"), h("span", { text: "Do not include confidential client information or case identifiers." })), text));
         m.body.appendChild(h("div", { class: "row" }, send));
       }).catch(function (e) { D.clear(m.body); m.body.appendChild(h("p", { class: "notice", role: "alert", id: "hb-t-gone", text: HUB_ERR[e.reason] || "This discussion could not load just now." })); });
     }

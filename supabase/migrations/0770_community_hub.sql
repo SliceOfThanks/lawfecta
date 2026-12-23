@@ -14,12 +14,8 @@ insert into settings (key, value, label, section, unit, status, source, note) va
 on conflict (key) do nothing;
 
 -- The new space. The check on the board is widened; every old value stays allowed.
-do $$ declare c text; begin
-  for c in select conname from pg_constraint where conrelid = 'community_topics'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%board%' loop
-    execute 'alter table community_topics drop constraint ' || quote_ident(c);
-  end loop;
-  alter table community_topics add constraint community_topics_board_check check (board in ('freelancers', 'attorneys', 'everyone', 'help', 'agency_owners'));
-end $$;
+alter table community_topics drop constraint if exists community_topics_board_check;
+alter table community_topics add constraint community_topics_board_check check (board in ('freelancers', 'attorneys', 'everyone', 'help', 'agency_owners'));
 
 alter table community_topics add column if not exists solved_reply uuid references community_replies(id);
 alter table community_topics add column if not exists solved_by uuid references people(id);
@@ -40,6 +36,10 @@ create table if not exists community_edits (
 );
 alter table community_edits enable row level security;
 create index if not exists community_edits_editor on community_edits (editor, created_at desc);
+create or replace function dela_community_edits_append_only() returns trigger language plpgsql as $$
+begin raise exception 'community_edits is append-only'; end $$;
+drop trigger if exists community_edits_append_only on community_edits;
+create trigger community_edits_append_only before update or delete on community_edits for each row execute function dela_community_edits_append_only();
 create index if not exists community_edits_topic on community_edits (topic_id) where topic_id is not null;
 create index if not exists community_edits_reply on community_edits (reply_id) where reply_id is not null;
 
@@ -93,7 +93,7 @@ end $$;
 create or replace function dela_hub_topics(p_person uuid, p_side text, p jsonb) returns jsonb language plpgsql stable set search_path = public, extensions, pg_temp as $$
 declare v_board text := coalesce(p->>'board', ''); v_filter text := coalesce(nullif(p->>'filter', ''), 'latest');
   v_q text := left(btrim(coalesce(p->>'q', '')), 80); v_pat text;
-  v_off int := greatest(coalesce((p->>'offset')::int, 0), 0); v_limit int := least(greatest(coalesce((p->>'limit')::int, 20), 1), 50);
+  v_off int := greatest(coalesce((p->>'offset')::int, 0), 0); v_limit int := least(greatest(coalesce(nullif(p->>'limit', '')::int, dela_int_setting('master.page_size', 12)), 1), 50);
   v_team boolean := dela_is_staff(p_person); r jsonb;
 begin
   if not dela_hub_on(p_person) then return jsonb_build_object('ok', false, 'reason', 'not_open'); end if;
@@ -151,7 +151,7 @@ end $$;
 create or replace function dela_community_edit(p_person uuid, p_side text, p jsonb) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
 declare v_topic uuid := nullif(p->>'topic_id', '')::uuid; v_reply uuid := nullif(p->>'reply_id', '')::uuid;
   v_title text := btrim(coalesce(p->>'title', '')); v_body text := btrim(coalesce(p->>'body', ''));
-  t community_topics; rp community_replies; n int; v_max int := dela_int_setting('community.edits_per_day', 30);
+  t community_topics; rp community_replies; n int; v_max int := least(greatest(dela_int_setting('community.edits_per_day', 30), 1), 500);
 begin
   if not dela_hub_on(p_person) then return jsonb_build_object('ok', false, 'reason', 'not_open'); end if;
   if (v_topic is null) = (v_reply is null) then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
@@ -169,6 +169,8 @@ begin
   if length(v_body) < 1 or length(v_body) > 6000 then return jsonb_build_object('ok', false, 'reason', 'text_needed'); end if;
   if v_reply is not null and rp.body = v_body then return jsonb_build_object('ok', true, 'unchanged', true); end if;
   if v_reply is null and t.title = v_title and t.body = v_body then return jsonb_build_object('ok', true, 'unchanged', true); end if;
+  -- One member's edits wait for each other, so several at the same moment cannot pass the daily number
+  perform pg_advisory_xact_lock(hashtext('community_edit:' || p_person::text));
   select count(*) into n from community_edits where editor = p_person and created_at > now() - interval '1 day';
   if not dela_is_staff(p_person) and n >= v_max then return jsonb_build_object('ok', false, 'reason', 'too_many_edits', 'limit', v_max); end if;
   if v_reply is not null then
@@ -190,6 +192,7 @@ begin
   select * into t from community_topics where id = p_topic for update;
   if t.id is null or t.status <> 'open' or not dela_community_may(p_person, p_side, t.board) then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
   if t.author <> p_person and not v_team then return jsonb_build_object('ok', false, 'reason', 'not_yours'); end if;
+  if not v_team and dela_has_hold(p_person) then return jsonb_build_object('ok', false, 'reason', 'on_hold'); end if;
   if p_reply is null then
     update community_topics set solved_reply = null, solved_by = null, solved_at = null where id = t.id;
     return jsonb_build_object('ok', true, 'solved', false);
@@ -209,7 +212,7 @@ end $$;
 -- (dela_blog_list), with words to look for in the title or the text. Plain text, never a pattern.
 create or replace function dela_hub_articles(p_person uuid, p_side text, p jsonb) returns jsonb language plpgsql stable set search_path = public, extensions, pg_temp as $$
 declare v_q text := left(btrim(coalesce(p->>'q', '')), 80); v_pat text;
-  v_limit int := least(greatest(coalesce(nullif(p->>'limit', '')::int, 3), 1), 50);
+  v_limit int := least(greatest(coalesce(nullif(p->>'limit', '')::int, dela_int_setting('master.page_size', 12)), 1), 50);
   v_topics jsonb;
 begin
   if not dela_hub_on(p_person) or not dela_master_may(p_person, p_side, 'blog') then return jsonb_build_object('ok', false, 'reason', 'not_open'); end if;

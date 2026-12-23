@@ -141,6 +141,7 @@ const TAG = "Hub" + Date.now(); // this run's own word, so an earlier run or ano
     await dela(p).locator("#hb-recent-list .hb-title", { hasText: TAG }).first().click();
     await dela(p).locator("#hb-thread #hb-t-title").waitFor();
     ok((await sr(p, `return [...r.querySelectorAll("#hb-thread .hb-post.first .hb-acts button")].map((b) => b.textContent).join(",")`)) === "Report", "another member can report the post and cannot edit it or mark an answer");
+    ok((await sr(p, `var n = r.querySelector("#hb-thread #hb-reply-note"); return n && n.getBoundingClientRect().height > 0 ? n.textContent : ""`)) === "Do not include confidential client information or case identifiers.", "the confidential-data notice shows above the reply box");
     await dela(p).locator("#hb-reply").fill("A short goal, the deadline and one example.");
     await dela(p).locator("#hb-reply-send").click();
     await dela(p).locator("#hb-thread .hb-post[data-reply]").waitFor();
@@ -148,6 +149,7 @@ const TAG = "Hub" + Date.now(); // this run's own word, so an earlier run or ano
     ok(st.n === "1 reply" && st.acts === "Edit" && !st.needs, "the reply shows, its author can edit it, and the discussion no longer needs an answer");
     await dela(p).locator("#hb-thread .hb-post[data-reply] .hb-acts button", { hasText: "Edit" }).click();
     await dela(p).locator("#hb-thread .hb-e-text").fill("A short goal, the deadline, and one good example " + TAG + ".");
+    ok((await sr(p, `var n = r.querySelector("#hb-thread .hb-post[data-reply] .hb-callout"); return n && n.getBoundingClientRect().height > 0 ? n.textContent : ""`)) === "Do not include confidential client information or case identifiers.", "and above the edit box");
     await dela(p).locator("#hb-thread button", { hasText: "Save changes" }).click();
     await dela(p).locator("#hb-thread .hb-post[data-reply] .hb-body", { hasText: "one good example" }).waitFor();
     ok(/Edited/.test(await dela(p).locator("#hb-thread .hb-post[data-reply] .hb-meta").textContent()), "the edited reply is marked Edited");
