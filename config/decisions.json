@@ -2473,11 +2473,11 @@
         {
           "key": "documents.draft_job.estimate_seconds",
           "label": "Background writing: the wait shown to the member until Dela AI has measured real writings",
-          "value": 60,
+          "value": 90,
           "unit": "seconds",
           "status": "O",
-          "source": "Claude 2026-12-21 (step 143 release 2, acceleration mode)",
-          "note": "With at least 3 finished writings, the wait shown is the middle value of the newest 20, rounded to 5 seconds."
+          "source": "Claude 2026-12-21 (step 143 release 2, acceleration mode); 90 since 2026-12-23",
+          "note": "With at least 3 finished writings, the wait shown is the middle value of the newest 20, rounded to 5 seconds. It was 60 until Stacey's agent report of 2026-12-22, where the real waits were 75 to 85 seconds."
         },
         {
           "key": "documents.chat.quick_answers_max",

@@ -84,7 +84,7 @@ Deno.test("setup", async () => {
   switchesWas = (await pool.query("select key, state from feature_switches where key = any ($1)", [SWITCHES])).rows;
   settingsWas = (await pool.query("select key, value from settings where key = any ($1)", [KEYS])).rows;
   assertEquals(Object.fromEntries(settingsWas.map((r) => [r.key, r.value])), { "documents.draft_job.wait_seconds": 3, "documents.draft_job.timeout_seconds": 360, "documents.draft_job.away_seconds": 20,
-    "documents.draft_job.estimate_seconds": 60 }, "the four numbers are settings");
+    "documents.draft_job.estimate_seconds": 90 }, "the four numbers are settings");
   await pool.query("update feature_switches set state = 'everyone' where key = any ($1) and key <> 'gen_background'", [SWITCHES]);
   att = await member(1, "att_business", "Ada Owner"); other = await member(2, "att_pro", "Otto Other"); bare = await member(3, "att_pro", "Nora New");
   for (const m of [att, other, bare]) {

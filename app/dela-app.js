@@ -3168,7 +3168,7 @@
   // gen_progress: a card under the button with what Dela AI is doing and a countdown, a line in the left menu, a
   // question before the tab is closed, and a pop-up in the bottom left corner when the document is ready and the member
   // has gone to another page. The usual time is this browser's own last writings (the middle one of the last five).
-  var GEN_FIRST = 60; // rules-ok: the first guess of a wait, in seconds, replaced by this browser's measured times ("about a minute", as the page has said since step 118a)
+  var GEN_FIRST = 90; // rules-ok: the first guess of a wait, in seconds, replaced by this browser's measured times (it was 60 until Stacey's agent report of 2026-12-22: the real waits were 75 to 85 seconds, so the card read "Taking a little longer than usual" for 20 seconds)
   var GEN_REQ_MS = 3600000; // rules-ok: a technical window in this browser, not a business number: for one hour a kept request ID is sent again, so a click after a reload asks for the same document. The server alone decides what is written and counted.
   var GEN_POPS = 12, GEN_SHOWN = 3; // rules-ok: how many pop-ups this browser keeps and how many fit in the corner at once (screen room, not a plan limit)
   var gen = { job: null, timer: null, pops: [], side: [], host: null };
@@ -30408,7 +30408,7 @@
     };
     var stop = function (t) { leftOff(); start.busy = false; if (go) go.disabled = false; say(t); };
     var write = function (again) {
-      say(gpOn() ? "Dela AI is writing your first document, with your tools in the steps. This usually takes about a minute. Keep this page open until it is ready." : "Dela AI is writing your first document, with your tools in the steps. This takes up to a minute.");
+      say(gpOn() ? "Dela AI is writing your first document, with your tools in the steps. This usually takes about a minute and a half. Keep this page open until it is ready." : "Dela AI is writing your first document, with your tools in the steps. This takes up to a minute.");
       leftOn();
       api.post("/start/document", { request_id: start.req, starter_id: start.pick ? start.pick.id : "", task: start.pick ? "" : start.task }).then(function (r) {
         // The tools screen was skipped, so the firm profile the document needs was never made: make it now, once

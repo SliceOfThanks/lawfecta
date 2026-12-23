@@ -19,7 +19,7 @@ declare
 begin
   perform t_ok((select state from feature_switches where key = 'gen_background') = 'off', 'the migration creates the switch off');
   perform t_ok(dela_int_setting('documents.draft_job.wait_seconds', 0) = 3 and dela_int_setting('documents.draft_job.timeout_seconds', 0) = 360
-    and dela_int_setting('documents.draft_job.away_seconds', 0) = 20 and dela_int_setting('documents.draft_job.estimate_seconds', 0) = 60, 'the four numbers are settings');
+    and dela_int_setting('documents.draft_job.away_seconds', 0) = 20 and dela_int_setting('documents.draft_job.estimate_seconds', 0) = 90, 'the four numbers are settings');
   perform t_ok((select relrowsecurity from pg_class where relname = 'doc_draft_jobs') and not exists (select 1 from pg_policies where tablename = 'doc_draft_jobs'),
     'the table has row level security and no policy: only the api reaches it');
   insert into people (bd_member_id, display_name, email) values (9143001, 'Bea Background', 'bea143@login.invalid') returning id into att;
@@ -33,10 +33,10 @@ begin
   -- ---------- 1. Starting ----------
   perform t_ok(dela_draft_job_start(att, 'attorney', org, '', null, 'sop', 'x')->>'reason' = 'bad_request' and dela_draft_job_start(att, 'staff', org, 'r', null, 'sop', 'x')->>'reason' = 'bad_request',
     'a request and a side are needed');
-  perform t_ok(dela_draft_job_estimate() = 60, 'with no finished writing the wait shown is the setting');
+  perform t_ok(dela_draft_job_estimate() = 90, 'with no finished writing the wait shown is the setting');
   r := dela_draft_job_start(att, 'attorney', org, 'r1', null, 'sop', 'Close a matter');
   j := (r->'job'->>'id')::uuid;
-  perform t_ok((r->>'ok')::boolean and (r->>'created')::boolean and (r->>'attempt')::int = 1 and r->'job'->>'status' = 'working' and (r->'job'->>'estimate_seconds')::int = 60, 'a new job is working: ' || r::text);
+  perform t_ok((r->>'ok')::boolean and (r->>'created')::boolean and (r->>'attempt')::int = 1 and r->'job'->>'status' = 'working' and (r->'job'->>'estimate_seconds')::int = 90, 'a new job is working: ' || r::text);
   perform t_ok((select count(*) from jobs where kind = 'draft_job_check' and payload->>'job_id' = j::text and run_at > now() + interval '360 seconds') = 1, 'a check is queued for after the timeout');
   r := dela_draft_job_start(att, 'attorney', org, 'r1', null, 'sop', 'Close a matter');
   perform t_ok(not (r->>'created')::boolean and (r->'job'->>'id')::uuid = j and (select count(*) from doc_draft_jobs where person_id = att) = 1, 'the same request again is the same job, and nothing is started');
@@ -44,7 +44,7 @@ begin
 
   -- ---------- 2. The list ----------
   r := dela_draft_jobs_list(att, 'attorney');
-  perform t_ok(jsonb_array_length(r->'jobs') = 1 and r->'jobs'->0->>'status' = 'working' and r->'jobs'->0->'result' = 'null'::jsonb and (r->>'estimate_seconds')::int = 60, 'the member sees the working job: ' || r::text);
+  perform t_ok(jsonb_array_length(r->'jobs') = 1 and r->'jobs'->0->>'status' = 'working' and r->'jobs'->0->'result' = 'null'::jsonb and (r->>'estimate_seconds')::int = 90, 'the member sees the working job: ' || r::text);
   perform t_ok(jsonb_array_length(dela_draft_jobs_list(att, 'freelancer')->'jobs') = 0, 'not on the other side');
   perform t_ok(not exists (select 1 from jsonb_array_elements(dela_draft_jobs_list(att2, 'attorney')->'jobs') x where (x->>'id')::uuid = j), 'and another member never sees it');
 
@@ -127,7 +127,7 @@ begin
   -- ---------- 10. The estimate ----------
   delete from doc_draft_jobs where status = 'ready';
   update doc_draft_jobs set status = 'ready', finished_at = started_at + interval '40 seconds' where person_id = att2 and request_id in ('many1', 'many2');
-  perform t_ok(dela_draft_job_estimate() = 60, 'two finished writings are not enough: still the setting');
+  perform t_ok(dela_draft_job_estimate() = 90, 'two finished writings are not enough: still the setting');
   update doc_draft_jobs set status = 'ready', finished_at = started_at + interval '52 seconds' where person_id = att2 and request_id = 'many3';
   perform t_ok(dela_draft_job_estimate() = 40, 'with three, the middle value (40, 40, 52)');
   update doc_draft_jobs set status = 'ready', finished_at = started_at + interval '93 seconds' where person_id = att2 and request_id in ('many4', 'many5');

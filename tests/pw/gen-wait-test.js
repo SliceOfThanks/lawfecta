@@ -787,6 +787,30 @@ const member = async (uid, name, side, plan) => sql(`insert into people (bd_memb
       await s.ctx.close(); s = null;
     });
 
+    // ---------- 14. A browser that has measured no writing yet: the first countdown ----------
+    // Fix (Stacey's agent report of 2026-12-22): the first guess was 60 seconds and the real waits were 75 to 85, so
+    // the card read "Taking a little longer than usual" for about 20 seconds. The first guess is 90 seconds.
+    await section(14, async () => {
+      s = await open(browser, WIDE, { clock: true });
+      const p = s.page;
+      await newChat(p);
+      await keep(p, "secs", null); await keep(p, "req", null); await keep(p, "pops", null);
+      await draftWait("hold");
+      await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 200);
+      await dela(p).locator("#aw-gen").click();
+      ok(await until(async () => (await seen(p)).card, 8000), "with no writing measured in this browser, the card shows after the click");
+      let st = await seen(p);
+      ok(st.left === "About 90 seconds left", "the first countdown reads \"About 90 seconds left\": " + st.left);
+      await p.clock.runFor(80000);
+      st = await seen(p);
+      ok(st.left === "About 10 seconds left", "80 seconds in, where the real waits ended, the card still counts down: " + st.left);
+      await p.clock.runFor(12000);
+      ok((await seen(p)).left === "Taking a little longer than usual. Dela AI is still working.", "92 seconds in, past the first guess: \"Taking a little longer than usual. Dela AI is still working.\"");
+      await draftWait("");
+      ok(await until(async () => (await seen(p)).doc, 20000), "the SOP opens when Dela AI answers");
+      await s.ctx.close(); s = null;
+    });
+
     // ---------- 13. Switch off: the page from before ----------
     await section(13, async () => {
       await sql("update feature_switches set state = 'off' where key = 'gen_progress'; select 1");

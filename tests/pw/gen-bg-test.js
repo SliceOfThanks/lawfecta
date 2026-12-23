@@ -174,8 +174,11 @@ function countdowns(est) {
     ok(!st.card && !st.side && st.aw === "Generate SOP now", "before the click: no card, no menu line, the button reads \"Generate SOP now\"");
     ok(count(p, "GET /documents/draft/jobs") === 1, "when Dela AI opens, the page asks once for writings that ended while the member was away (" + count(p, "GET /documents/draft/jobs") + ")");
     const had = await docs(), hadJobs = await jobs();
+    // Fix (Stacey's agent report of 2026-12-22): until three writings are measured, the wait shown is the setting, 90 seconds (it was 60)
+    const measured = Number((await sql("select count(*)::int n from doc_draft_jobs where status = 'ready' and finished_at is not null"))[0].n);
     await draftWait(13000);
     let g = await generate(p);
+    ok(measured >= 3 || Number(g.got.job.estimate_seconds) === 90, "with fewer than three writings measured (" + measured + "), the wait shown is the setting, 90 seconds: " + g.got.job.estimate_seconds);
     ok(g.got.ok === true && g.got.pending === true && g.got.job && g.got.job.status === "working" && !g.got.id, "POST /documents/draft/start answers at once with a job that is being written: " + JSON.stringify({ pending: g.got.pending, status: (g.got.job || {}).status }));
     ok(typeof g.sent.request_id === "string" && g.sent.request_id.length > 10 && g.got.job.request_id === g.sent.request_id, "the job belongs to this click's request");
     const job1 = g.got.job.id, est = Number(g.got.job.estimate_seconds);

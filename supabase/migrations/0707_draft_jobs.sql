@@ -15,8 +15,8 @@ insert into settings (key, value, label, section, unit, status, source, note) va
    'The member is told nothing was saved and can click the Generate button again.'),
   ('documents.draft_job.away_seconds', '20'::jsonb, 'Background writing: seconds without a sign from the member''s browser before Dela AI also sends the email', 'Library', 'seconds', 'O', 'Claude 2026-12-21 (step 143 release 2, acceleration mode)',
    'While a Dela AI page is open the browser checks every few seconds, and the member gets the pop-up and the notification. The email goes only when the member has left.'),
-  ('documents.draft_job.estimate_seconds', '60'::jsonb, 'Background writing: the wait shown to the member until Dela AI has measured real writings', 'Library', 'seconds', 'O', 'Claude 2026-12-21 (step 143 release 2, acceleration mode)',
-   'With at least 3 finished writings, the wait shown is the middle value of the newest 20, rounded to 5 seconds.')
+  ('documents.draft_job.estimate_seconds', '90'::jsonb, 'Background writing: the wait shown to the member until Dela AI has measured real writings', 'Library', 'seconds', 'O', 'Claude 2026-12-21 (step 143 release 2, acceleration mode); 90 since 2026-12-23',
+   'With at least 3 finished writings, the wait shown is the middle value of the newest 20, rounded to 5 seconds. It was 60 until Stacey''s agent report of 2026-12-22, where the real waits were 75 to 85 seconds.')
 on conflict (key) do nothing;
 
 -- One row per press of the Generate button (one request_id of one member). attempt: a writing that failed may be
@@ -55,7 +55,7 @@ create or replace function dela_draft_job_estimate() returns int language sql st
     where status = 'ready' and finished_at is not null order by finished_at desc limit 20)
   select case when (select count(*) from newest) >= 3
     then greatest(5, (round((select percentile_cont(0.5) within group (order by secs) from newest)::numeric / 5) * 5)::int)
-    else dela_int_setting('documents.draft_job.estimate_seconds', 60) end
+    else dela_int_setting('documents.draft_job.estimate_seconds', 90) end
 $$;
 
 -- What the browser is told about one job. The answer of the writing goes along only when asked for.
