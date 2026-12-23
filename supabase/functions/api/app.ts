@@ -7833,6 +7833,20 @@ async function communityWrite(ctx: Ctx, kind: "post" | "reply") {
   if (r?.ok && kinds.length) r.removed = { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") };
   return json(ctx, r);
 }
+// Step 144: a member changes their own discussion or reply. The new words pass the same cleaning of contact details and
+// the same sensitive-data check as a new post, so an edit can never carry what a post could not.
+async function communityEdit(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const reply = uuid(ctx.body.reply_id), topic = uuid(ctx.body.topic_id);
+  const title = reply ? { text: "", kinds: [] as ContactKind[] } : stripContact(str(ctx.body.title, 200).trim());
+  const body = stripContact(str(ctx.body.body, 6500).trim());
+  const warn = await sensitive(ctx, s, title.text + "\n" + body.text, "public");
+  if (warn) return json(ctx, warn);
+  const r = await rpc<Record<string, any>>(ctx, "dela_community_edit", { p_person: s.person_id, p_side: s.side, p: { topic_id: topic ?? "", reply_id: reply ?? "", title: title.text, body: body.text } });
+  const kinds = [...new Set([...title.kinds, ...body.kinds])];
+  if (r?.ok && kinds.length) r.removed = { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") };
+  return json(ctx, r);
+}
 // Recent activity: the newest promotions and community articles from freelancers, read from the website at most every
 // community.refresh_minutes and kept. Attorneys see both; freelancers see articles. If the website does not answer,
 // the last good copy is shown with its time.
@@ -12935,6 +12949,12 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /community/report": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_community_report", { p_person: s.person_id, p_side: s.side, p_topic: uuid(ctx.body.topic_id), p_reply: uuid(ctx.body.reply_id), p_reason: str(ctx.body.reason, 500) })); }
       case "POST /community/moderate": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_community_moderate", { p_actor: s.person_id, p_topic: uuid(ctx.body.topic_id), p_reply: uuid(ctx.body.reply_id), p_remove: ctx.body.remove !== false, p_reason: str(ctx.body.reason, 500) })); }
       case "GET /community/feed": return await communityFeed(ctx);
+      // Step 144: the new Community (switch community_hub)
+      case "GET /community/hub": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_hub_home", { p_person: s.person_id, p_side: s.side })); }
+      case "GET /community/hub/topics": { const s = await memberSide(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_hub_topics", { p_person: s.person_id, p_side: s.side, p: { board: str(q.get("board"), 20), filter: str(q.get("filter"), 20), q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? 20 } })); }
+      case "GET /community/hub/topic": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_hub_topic", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "POST /community/edit": return await communityEdit(ctx);
+      case "POST /community/solve": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_community_solve", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.body.topic_id)), p_reply: uuid(ctx.body.reply_id) })); }
       case "GET /master/services": return await masterList(ctx, "services");
       case "GET /master/promotions": return await masterList(ctx, "promotions");
       case "GET /master/blog": return await masterList(ctx, "blog");
