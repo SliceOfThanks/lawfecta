@@ -23,6 +23,27 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-23 · Version master pages (open to everyone) · Events and the Blog in Community, and Services and Promotions for attorneys, are open to every member
+For: both. Events and the Blog are for attorneys, freelancers and agencies. Services and Promotions are for attorneys.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: Four pages that only a small group of members could see are now open to everyone. Community gains "Events" and "Blog" next to the discussion boards. Attorneys gain "Services" and "Promotions" under "Talent", so they can browse what freelancers and agencies offer without opening profiles one by one.
+
+What is new:
+- Events in Community (attorneys, freelancers and agencies). Click "Community" in the left menu (https://www.lawfecta.co/dela?tab=community). "Events" is the first tab in the row at the top of the page. It lists events for Lawfecta members, the soonest first. Under the tabs, the "Category" list narrows the events, the "When" list switches between "Coming up" and "Past events", and "Cards" or "List" on the right changes the view. Click "View event" on a card for the details, the event's link and "Add to my calendar", which gives you a calendar file.
+- Blog in Community (attorneys, freelancers and agencies). On the same page, click the "Blog" tab, second in the row. It shows the community articles members have published on Lawfecta, newest first, with each article's picture. The "All topics" list narrows them by topic. Click an article to read it inside Dela AI. A freelancer sees their own articles marked "Yours".
+- Services for attorneys. Click "Talent" in the left menu, then "Services" in the row at the top of the page, between "Find talent" and "Promotions" (https://www.lawfecta.co/dela?tab=services). The page shows one card for each service offered by the freelancers and agencies who show in Talent search, with who it is for and its price. In the "Find a service" card at the top you can type "Words in the service", pick a "Category", "Practice area / Specialty", "Services / Tasks" and "Price type", set "Starts at or under (dollars)" and choose the "Order". Click "Search", or "Clear filters" to start over. "View profile" on a card opens that freelancer's profile.
+- Promotions for attorneys. Click "Talent" in the left menu, then "Promotions" at the right end of the same row (https://www.lawfecta.co/dela?tab=promotions). It lists the current offers from freelancers and agencies. Use the "Filter and sort" card at the top to narrow them. An offer leaves the page by itself the day after it ends.
+
+Things to know:
+- The discussion boards did not change. "Everyone", "Freelancer lounge", "Attorney room" and "Help with Lawfecta" are in the same row, after "Events" and "Blog".
+- Freelancers and agencies do not get the Services and Promotions pages. They add their own services and promotions on their Profile, as before, and those now reach every attorney.
+- Names show as a first name and last initial.
+- Events and articles are read from the Lawfecta website about once an hour, so something new can take up to an hour to show. Each page says when it was last read.
+- A new look for Community is planned. These pages keep working as they are until then.
+
+Help Center: "Community" (Help in the left menu, https://www.lawfecta.co/dela?tab=help). For freelancers and agencies: "Write a community article in Dela AI" and "Add a promotion to your profile".
+
 ## 2026-12-23 · Version article fix · Fix: an article the Lawfecta Team puts back up now shows "Published" in "Your articles"
 For: freelancers (on Freelancer Plus, Pro or Business, the plans that can write community articles)
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.

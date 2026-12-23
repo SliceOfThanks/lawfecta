@@ -4,6 +4,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-23): new Community, plan approved step by step, Step 0 (audit) done. Nothing built (docs/briefs/community-hub-plan.md)
 - Done: the plan with Stacey's decisions, her mockups and the programs mockup (docs/mockups/community), the audit and preservation register (docs/audits/community-2026-12/AUDIT.md), the public roadmap hand-off (docs/handoff/roadmap-community-all-releases.md).
+- Done 2026-12-23: Events, Blog, Services and Promotions opened to everyone as they are (switch master_pages), at Stacey's word.
 - Waiting on Stacey: her word to start Release 1 (new Community layout and discussions). Before Release 3: the two Baseline.is embed codes.
 - Next: the brief for Release 1, then tests that lock today's discussion boards, then the build behind a switch that starts off.
 

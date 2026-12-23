@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## 2026-12-23: Events, Blog, Services and Promotions OPEN TO EVERYONE (switch master_pages), branch claude/youthful-shannon-azursm
+- Stacey 2026-12-23: "Events, Blog, Services or Promotions in communityh need to be open to everyone today as is- and then the redesign after we finialize and release". Switch master_pages set from "list" to "everyone" with dela_admin_set_switch (answer ok, state everyone). No code release: the site still runs 4302cd34 (record 74).
+- What members get: "Events" and "Blog" as the first two tabs of Community (all sides); "Services" and "Promotions" in the row at the top of Talent (attorneys). Steps 83 and 84, unchanged.
+- In the website copy at that moment: 3 events (2 coming, 1 past), 3 articles (1 by a test account) and 3 promotions (1 ended in 2023). Which of them a member sees follows the pages' own rules (Talent search, test accounts hidden, ended offers off); not looked at as a member. The past event "DELA test event: Legal operations office hours" (website post 69) shows under "When", "Past events": Stacey decides whether to delete it on the website.
+- Change log entry given to Stacey and at the top of docs/CHANGELOG.md. Hand-off: docs/handoff/release-master-pages-open-to-everyone.md (no help article changed). No help article covers the attorney Services and Promotions pages yet.
+- Community redesign: plan, mockups and audit done, nothing built (docs/briefs/community-hub-plan.md, docs/audits/community-2026-12/AUDIT.md). Waiting on Stacey's word to start Release 1.
+
 ## Fix, 2026-12-23: a held article the Team publishes on the website now shows "Published" in Dela AI, RELEASED 2026-12-23 about 20:50 UTC to everyone (release record 74), branch claude/optimistic-keller-pyrrc0
 - THE SITE NOW RUNS 4302cd34956017756fe956c8dee7d68e85c44a72: api function 269 (imports from jsDelivr at that commit), no migration, no switch changed, health "ok" (worker_ok true), GitHub Tests run 51420439129. It is 906ffb8f (step 143 fix 1, the code the site ran before) plus this fix. A LATER RELEASE FROM ANY CHAT MUST CONTAIN 4302cd34. Stacey 2026-12-23: "Merge commit 906ffb8f ... then release the fix", "release when tests pass".
 - Stacey 2026-12-23: she published website post 80 (test freelancer 2397, written in the website back office) and "Your articles" still said "Held by the Lawfecta Team".

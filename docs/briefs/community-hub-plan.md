@@ -114,3 +114,6 @@ Stacey 2026-12-23: "KEEP" (Attorney room), "START AUDIT". The audit and the pres
 - Checks: the website has a "One-Time Purchase" webhook that covers digital products (found in search; one test purchase settles the fields); Heights enrolls by email and sends the login email, no sign-in from another site found; the website sends no header that forbids showing its pages in a frame. Three short real-world checks open Release 3.
 - Base for the build: commit 4302cd34 (the site, record 74). Take the newest released commit again on the day Release 1 starts.
 Release 1 waits for Stacey's word. Its brief (docs/briefs/TEMPLATE.md) is written first.
+
+## 2026-12-23: Events, Blog, Services and Promotions opened to everyone as they are
+Stacey: "Events, Blog, Services or Promotions in communityh need to be open to everyone today as is- and then the redesign after we finialize and release". Switch master_pages set to "everyone" on the site. No code changed. Change log entry in docs/CHANGELOG.md; hand-off docs/handoff/release-master-pages-open-to-everyone.md. So Releases 1 and 2 redesign pages every member already has, and open nothing new by themselves.

@@ -48,7 +48,7 @@ Everything below works today and must still work after each release. "Proof toda
 
 Finding 2. The discussion boards have almost no tests of their own. They are touched by one other test file only by accident. Before Release 1 changes anything, it first adds tests that lock D1 to D7 as they work today, and those tests must pass on the old code and on the new code.
 
-Finding 3. No Help Center article covers the discussion boards. Release 1 writes one for each side.
+Finding 3 (corrected the same day). One Help Center article, "Community", covers Events, the Blog and the boards in a few lines. No article covers the Services and Promotions pages attorneys browse. Release 1 rewrites "Community" for the new pages, and Release 2 adds the attorney article.
 
 ### Events and Articles (steps 83, 84, 114, 117)
 | # | What works today | Proof today |
@@ -112,3 +112,6 @@ Cannot be checked until Stacey sends the two embed codes (before Release 3).
 - Brilliant Directories, Developer Hub, Webhooks: https://support.brilliantdirectories.com/support/solutions/articles/12000083005-developer-hub-webhooks
 - Brilliant Directories, List of Variables Per Webhook: https://support.brilliantdirectories.com/support/solutions/articles/12000104764-list-of-variables-per-webhook
 - Heights Platform, API and Zapier Integration: https://support.heightsplatform.com/article/30-api-zapier-integration/
+
+## Update, 2026-12-23, after the audit
+Stacey: "Events, Blog, Services or Promotions in communityh need to be open to everyone today as is- and then the redesign after we finialize and release". Done the same day: switch master_pages set from "list" to "everyone" on the site (no code release). Finding 1 is closed. The table in section 1 shows the state before this.
