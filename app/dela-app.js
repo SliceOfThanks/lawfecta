@@ -3186,6 +3186,8 @@
   // in the browser leaves it when the member signs out
   function genForget() {
     gen.gone = true; gen.pops = [];
+    // Release 2: this tab also stops asking the server about writings, and waits for none
+    genPollOff(); gen.waits = {};
     // Signing out while Dela AI writes: the browser must not ask "Leave site?" on the way to the logout page
     // (AI review of step 143 after fixes, tests 1). A member who chose "Stay" was left on "Signing you out...".
     window.removeEventListener("beforeunload", genLeaveAsk); clearInterval(gen.timer); gen.timer = null;
@@ -3222,7 +3224,12 @@
     a.push(Math.max(5, Math.round(secs)));
     genStore("secs", a.slice(-5));
   }
-  function genWordA(word) { return word === "SOP" ? "an SOP" : "a " + word; }
+  // Release 2 (switch gen_background): Dela AI writes on the server, so the member may leave or close the tab
+  function bgOn() { return gpOn() && !!(me.switches || {}).gen_background; }
+  function genKeepText(job) {
+    return job.bg ? "You can leave this page or close Lawfecta. Dela AI tells you when your " + job.word + " is ready: in the bottom left corner of the page, in Notifications, and by email if you have left."
+      : "Keep this browser tab open. You can open other pages in Dela AI or work in other tabs: Dela AI tells you here when your " + job.word + " is ready.";
+  }
   function genSecs(job) { return Math.max(0, (Date.now() - job.at) / 1000); }
   function genStage(job) {
     var f = genSecs(job) / job.est;
@@ -3247,7 +3254,7 @@
       h("p", { class: "gen-stage", "data-gen": "stage", role: "status", text: genStage(job) }),
       h("div", { class: "bar gen-bar", "aria-hidden": "true" }, h("span", { "data-gen": "bar", style: "width:" + genPct(job) + "%" })),
       h("p", { class: "gen-left", "data-gen": "left", text: genLeft(job) }),
-      h("p", { class: "small muted gen-keep", text: "Keep this browser tab open. You can open other pages in Dela AI or work in other tabs: Dela AI tells you here when your " + job.word + " is ready." }));
+      h("p", { class: "small muted gen-keep", "data-gen": "keep", text: genKeepText(job) }));
   }
   // AI review of step 143 (tests 1): the card and the faded "Writing your SOP..." belong to the chat whose document is
   // being written. Another chat opened meanwhile shows neither: its button waits, with one line that says why (one
@@ -3308,7 +3315,7 @@
   function genEnd(ok) {
     var job = gen.job;
     if (!job) return null;
-    if (ok) genLearn(genSecs(job));
+    if (ok && !job.bg) genLearn(genSecs(job));
     gen.job = null;
     clearInterval(gen.timer); gen.timer = null;
     window.removeEventListener("beforeunload", genLeaveAsk);
@@ -3332,10 +3339,19 @@
     genKeep();
     genPaint(true);
   }
-  function genPopClose(key) { gen.pops = gen.pops.filter(function (x) { return x.key !== key; }); genUnkeep(key); genPaint(); }
+  // A pop-up of a background writing (p.job) is also ended on the server, so it goes away in every tab
+  function genPopClose(key) {
+    gen.pops.forEach(function (x) { if (x.key === key && x.job) { gen.dealt[x.job] = x.ok ? "ready" : "failed"; genSeen(x.job); } });
+    gen.pops = gen.pops.filter(function (x) { return x.key !== key; }); genUnkeep(key); genPaint();
+  }
   // A "ready" pop-up is also kept in this browser for this member, so a reload does not lose it. Only what opens the
   // document is kept: its ID, title and Library.
   function genOpenDoc(org, id) { return function () { lib.org = org; lib2Forget(); tab = "library"; draw(); openPlaybook(id, "read"); window.scrollTo(0, 0); }; }
+  // What is kept in the browser: a "ready" pop-up of a writing this tab waited for (release 1). The pop-up of a
+  // background writing (p.job, release 2) is not: the server knows that job and gives it to every tab. The one
+  // exception is p.local: the server answered that click at once and marked the job seen, so only this browser has
+  // the pop-up.
+  function genKeeps(p) { return !!p.ok && !!p.id && (!p.job || !!p.local); }
   function genKept() {
     var a = genStore("pops");
     return (Array.isArray(a) ? a : []).filter(function (p) { return p && typeof p.key === "string" && typeof p.who === "string" && typeof p.side === "string" && typeof p.id === "string" && typeof p.org === "string"; }).slice(0, GEN_POPS);
@@ -3343,7 +3359,7 @@
   // AI review of step 143 (tests 7): what is kept is shared by every tab of this browser, so this tab adds its own
   // pop-ups to what is there and never writes over another tab's. Closing a pop-up removes that one only.
   function genKeep() {
-    var mine = gen.pops.filter(function (p) { return p.ok && p.id; }), has = {};
+    var mine = gen.pops.filter(genKeeps), has = {};
     mine.forEach(function (p) { has[p.key] = true; });
     var all = mine.map(function (p) { return { who: p.who, side: p.side, key: p.key, word: p.word, title: p.title, id: p.id, org: p.org }; }).concat(genKept().filter(function (p) { return !has[p.key]; })).slice(0, GEN_POPS);
     genStore("pops", all.length ? all : null);
@@ -3354,7 +3370,7 @@
   function genTake(sync) {
     var kept = genKept(), has = {};
     kept.forEach(function (p) { has[p.key] = p.id; });
-    if (sync) gen.pops = gen.pops.filter(function (p) { return !p.ok || !p.id || has[p.key] === p.id; });
+    if (sync) gen.pops = gen.pops.filter(function (p) { return !genKeeps(p) || has[p.key] === p.id; });
     kept.forEach(function (p) {
       if (gen.pops.some(function (x) { return x.key === p.key; })) return;
       gen.pops.push({ key: p.key, ok: true, who: p.who, side: p.side, word: p.word === "policy" ? "policy" : p.word === "SOP" ? "SOP" : "playbook", title: String(p.title || "").slice(0, 200), id: p.id, org: p.org, open: genOpenDoc(p.org, p.id) });
@@ -3366,12 +3382,21 @@
     genTake();
     window.addEventListener("storage", function (e) { if (gen.gone || !gpOn() || (e.key !== null && e.key !== "dela.gen.pops")) return; genTake(true); genPaint(); });
   }
+  // Release 2: when Dela AI opens, one read of the writings that ended while the member was away. The server's list
+  // is for one person and one workspace, so the read is made again when the member switches workspace.
+  function genBoot() {
+    if (gen.gone || !bgOn()) return;
+    var k = genWho() + "|" + me.side;
+    if (gen.booted === k) return;
+    gen.booted = k; genPoll();
+  }
   // AI review of step 143 (privacy 1): on every paint, only the pop-ups of this person and this workspace show. The
   // others stay kept for their own workspace.
   function genPaint(fresh) {
     if (gen.host && gen.host.parentNode) gen.host.parentNode.removeChild(gen.host);
     gen.host = null;
     genRestore();
+    genBoot();
     var shown = gen.pops.filter(genMine).slice(0, GEN_SHOWN);
     if (!shown.length || !app) return;
     gen.host = h("div", { class: "gen-pops", id: "gen-pops", role: "region", "aria-label": "Documents Dela AI wrote for you" }, shown.map(function (p, i) {
@@ -3384,6 +3409,149 @@
     }));
     app.appendChild(gen.host);
   }
+  // ---------- Step 143 release 2: Dela AI writes in the background (switch gen_background) ----------
+  // POST /documents/draft/start answers at once with a job. GET /documents/draft/jobs lists this member's jobs that
+  // they have not seen end: the page reads it every few seconds while one is being written (the read also tells the
+  // server the member is still here, so no email is sent), and once when Dela AI opens, for a writing that ended
+  // while they were away. POST /documents/draft/seen ends a job's pop-up for every tab.
+  var GEN_POLL_MS = 4000; // rules-ok: how often the page asks whether the writing ended; well under documents.draft_job.away_seconds
+  // gen.dealt: how each job ended when this tab showed it (opened the document, a message on the chat, or its pop-up
+  // closed). The same ending is not shown a second time by a read that crossed the "seen" on its way to the server.
+  // gen.waits: the jobs this tab waits for, each with the person and the workspace it was started in (who, side) and
+  // what to do when it ends (done).
+  gen.waits = {}; gen.poll = null; gen.booted = ""; gen.dealt = {};
+  function genSeen(id) { api.post("/documents/draft/seen", { id: id }).catch(function () { /* the next read shows it again */ }); }
+  function genJobWord(j) { return j.doc_type === "policy" ? "policy" : j.doc_type === "sop" ? "SOP" : dwGenWord({ type: j.doc_type }); }
+  function genWhy(reason) {
+    return reason === "timed_out" ? "Dela AI did not finish in time. Nothing was saved. Open the chat and click the button again."
+      : reason === "playbook_limit" ? "Your plan's limit for saved documents is reached. Nothing was written."
+      : reason === "firm_profile_needed" ? "Dela AI needs your firm profile first. Open the chat and click the button again."
+      : (DOC_ERR[reason] || failText({ reason: reason })) + " Nothing was saved.";
+  }
+  function genOpenJob(j) {
+    return function () {
+      api.get("/library").then(function (L) {
+        if (!L || !L.org_id) throw new Error("library_off");
+        var r = j.result || {};
+        lib.org = L.org_id; lib.questions = r.questions || []; lib.docNotices = r.notices || []; lib.suggested = r.suggested_type || null;
+        lib2Forget(); tab = "library"; draw(); openPlaybook(j.playbook_id, "read"); window.scrollTo(0, 0);
+      }).catch(function (e) { D.toast(app, D.errorText(e.message), true); });
+    };
+  }
+  // The job of a kept request ID ended in a document: the next click in that chat asks for a new one. Only that
+  // chat's request is removed (genReqKeep): another chat's kept request stays.
+  function genReqDone(chatId) {
+    if (!chatId) return;
+    genReqKeep(chatId, null);
+    if (dw.genFor === chatId) dw.genReq = null;
+  }
+  // The chat page opens the chat that chat.id names once it has loaded
+  function genChatOpen(chatId) { return function () { if (chatId) chat.id = chatId; goTab(genChatTab()); window.scrollTo(0, 0); }; }
+  // This tab waits for one job: the promise ends with what POST /documents/draft would have answered
+  function genWait(job) {
+    var mine = gen.job || {};
+    if (gen.job) {
+      gen.job.bg = true; gen.job.id = job.id;
+      if (Number(job.estimate_seconds) > 0) gen.job.est = Number(job.estimate_seconds);
+      window.removeEventListener("beforeunload", genLeaveAsk);
+      Array.prototype.forEach.call(app.querySelectorAll("[data-gen=keep]"), function (el) { el.textContent = genKeepText(gen.job); });
+      // The countdown follows the server's usual time at once, and a screen reader hears that the tab may be closed
+      // (the line said at the click was "Keep this browser tab open")
+      genTick();
+      dwSay(genKeepText(gen.job));
+    }
+    return new Promise(function (done) {
+      gen.waits[job.id] = { who: typeof mine.who === "string" ? mine.who : genWho(), side: mine.side || me.side, done: done };
+      genPollOn();
+    });
+  }
+  function genPollOn() { if (!gen.poll && !gen.gone) gen.poll = setInterval(genPoll, GEN_POLL_MS); }
+  function genPollOff() { clearInterval(gen.poll); gen.poll = null; }
+  function genPoll() {
+    if (gen.gone || !bgOn()) { genPollOff(); return; }
+    var who = genWho(), asked = me.side;
+    api.get("/documents/draft/jobs").then(function (r) {
+      // After "Sign out" an answer that was on its way changes nothing
+      if (gen.gone || !r || !r.ok || !me) return;
+      // The list is this member's, for one workspace, and the answer says which one. A read that crossed a workspace
+      // switch is not used: the next read is the new workspace's own.
+      var side = r.side || asked;
+      if (genWho() !== who || me.side !== side) return;
+      genJobs(r.jobs || [], Number(r.estimate_seconds) || 0, who, side);
+    }).catch(function () { /* the next read tries again */ });
+  }
+  // jobs: what the server lists for this person (who) in this workspace (side). Everything this tab holds for
+  // another workspace is left alone here: its pop-ups stay for that workspace, and nothing of it is marked seen.
+  function genJobs(jobs, est, who, side) {
+    var byId = {}, working = 0, mine = {};
+    var here = function (x) { return x.who === who && x.side === side; };
+    jobs.forEach(function (j) { byId[j.id] = j; });
+    // The member switched to their other workspace while this tab waited for a writing. The server's list no longer
+    // names that job, so this tab lets it go: Dela AI writes on, the job stays unseen and its request stays kept,
+    // and the workspace it belongs to shows it again (the card while it is written, the pop-up once it ended).
+    Object.keys(gen.waits).forEach(function (id) {
+      var w = gen.waits[id];
+      if (here(w)) return;
+      delete gen.waits[id];
+      w.done({ ok: false, reason: "other_workspace" });
+    });
+    // What this tab is waiting for
+    Object.keys(gen.waits).forEach(function (id) {
+      var j = byId[id], w = gen.waits[id];
+      if (j && j.status === "working") return;
+      delete gen.waits[id];
+      // This tab waited for it, so this tab shows how it ended (the document, a message or the pop-up): the list
+      // below must not add a second pop-up for it
+      mine[id] = true;
+      if (j) gen.dealt[id] = j.status;
+      // Not on the list any more: another tab of this member already showed how it ended
+      w.done(!j ? { ok: false, reason: "seen_elsewhere" } : j.status === "ready" ? Object.assign({ ok: true, id: j.playbook_id }, j.result || {}, { job_id: j.id, job_title: j.title }) : { ok: false, reason: j.reason || "ai_failed", job_id: j.id, job_title: j.title });
+    });
+    jobs.forEach(function (j) {
+      var key = "job:" + j.id;
+      if (j.status === "working") {
+        working++;
+        // A writing this tab did not start (the page was reloaded, or it runs in another tab): the card and the menu
+        // line show it. The card is in the job's own chat only (genHere); another chat gets the waiting line.
+        if (!gen.job && !gen.waits[j.id]) {
+          gen.job = { chat: j.chat_id, word: genJobWord(j), title: j.title, at: Date.parse(j.started_at) || Date.now(), est: Number(j.estimate_seconds) || est || GEN_FIRST, bg: true, id: j.id, who: who, side: side };
+          dw.genBusy = true;
+          clearInterval(gen.timer); gen.timer = setInterval(genTick, 1000);
+          gen.waits[j.id] = { who: who, side: side, done: function (r) {
+            dw.genBusy = false; genEnd(false);
+            // The job's own chat is drawn again. Another chat gets its buttons back in place, so what the member is
+            // typing there stays.
+            var again = function () { if (!dwOnAsk()) return; if (chat.id === j.chat_id) drawChat(); else genFree(); };
+            if (r.reason === "seen_elsewhere" || r.reason === "other_workspace") { again(); return; }
+            if (r.ok) genReqDone(j.chat_id);
+            if (r.ok && genAtChat(j.chat_id)) { genSeen(j.id); genOpenJob(Object.assign({}, j, { playbook_id: r.id, result: r }))(); return; }
+            // The title is the one the document was saved with
+            genPop(r.ok ? { key: key, job: j.id, ok: true, who: who, side: side, word: genJobWord(j), title: r.job_title || j.title, open: genOpenJob(Object.assign({}, j, { playbook_id: r.id, result: r })) }
+              : { key: key, job: j.id, ok: false, who: who, side: side, word: genJobWord(j), title: r.job_title || j.title, why: genWhy(r.reason), open: genChatOpen(j.chat_id) });
+            again();
+          } };
+          if (dwOnAsk()) drawChat(); else gen.side.forEach(genSideOne);
+        }
+        return;
+      }
+      // Ended while the member was away, or in another tab: the pop-up, once. A job this tab waited for, or already
+      // showed with this ending, gets none here. A pop-up that says "could not be written" is replaced when the
+      // writing ended well after all (Dela AI finished after the set time).
+      if (mine[j.id] || gen.dealt[j.id] === j.status) return;
+      if (gen.pops.some(function (p) { return p.job === j.id && p.ok === (j.status === "ready"); })) return;
+      if (j.status === "ready") genReqDone(j.chat_id);
+      genPop(j.status === "ready" ? { key: key, job: j.id, ok: true, who: who, side: side, word: genJobWord(j), title: j.title, open: genOpenJob(j) }
+        : { key: key, job: j.id, ok: false, who: who, side: side, word: genJobWord(j), title: j.title, why: genWhy(j.reason), open: genChatOpen(j.chat_id) });
+    });
+    // A pop-up whose job another tab opened or closed goes here too. Only this workspace's: the list says nothing
+    // about the other one. A pop-up only this browser has (p.local) stays.
+    var gone = gen.pops.filter(function (p) { return p.job && !p.local && here(p) && !byId[p.job]; });
+    if (gone.length) { gen.pops = gen.pops.filter(function (p) { return gone.indexOf(p) < 0; }); genPaint(); }
+    if (working || Object.keys(gen.waits).length) genPollOn(); else genPollOff();
+  }
+  // The member comes back to this tab: one read at once. It shows a writing that was started or ended in another tab,
+  // and takes away a pop-up that was opened or closed there.
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && me && !gen.gone && bgOn()) genPoll(); });
   // Check of 2026-12-12 (third): at the plan's limit for saved documents the page said "Writing your playbook..."
   // and then "Limit reached". The room is looked at first, so the pop-up comes at once and nothing is written.
   function dwGenerate() {
@@ -3426,11 +3594,31 @@
     // it ends (AI review of step 143, privacy 1).
     var away = function () { return !!job && (!genAtChat(forChat) || !genMine(job)); };
     var backToChat = function () { chat.id = forChat; goTab(genChatTab()); window.scrollTo(0, 0); };
-    var failPop = function (why) { genPop({ key: forChat, ok: false, who: job.who, side: job.side, word: word, title: title, why: why, open: backToChat }); };
+    // jobId: the pop-up of a background writing, which the server ends for every tab
+    var failPop = function (why, jobId, local) { genPop({ key: jobId ? "job:" + jobId : forChat, job: jobId || null, local: !!local, ok: false, who: job.who, side: job.side, word: word, title: title, why: why, open: backToChat }); };
     api.get("/library").then(function (L) {
       if (!L || !L.org_id) throw new Error("library_off");
-      return api.post("/documents/draft", { org_id: L.org_id, type: dwGenType(b), type_agreed: typeof stOn === "function" && stOn() ? true : undefined, request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, quick_answers: dwQaList(forChat), answers: { name: title } }).then(function (r) {
+      var body = { org_id: L.org_id, type: dwGenType(b), type_agreed: typeof stOn === "function" && stOn() ? true : undefined, request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, quick_answers: dwQaList(forChat), answers: { name: title } };
+      // Step 143 release 2: with gen_background on, Dela AI writes on the server and this tab only waits for the job
+      var send = bgOn() ? api.post("/documents/draft/start", body).then(function (r0) {
+        if (r0 && r0.ok === false && r0.reason === "background_off") return api.post("/documents/draft", body);
+        if (r0 && r0.ok && r0.pending && r0.job) return genWait(r0.job);
+        // It ended at once, or this request's job had ended earlier: marking it seen again changes nothing.
+        // job_now: the server marked that job seen with this answer, so its pop-up (the member has left the chat
+        // meanwhile) is this browser's alone.
+        if (r0 && r0.job && r0.job.id) { r0.job_id = r0.job.id; r0.job_now = true; }
+        return r0;
+      }) : api.post("/documents/draft", body);
+      return send.then(function (r) {
+        var jobId = r && r.job_id ? r.job_id : null, local = !!(r && r.job_now);
         end(!!(r && r.ok));
+        // Another tab showed how it ended, and cleared the kept request if a document was written. This tab forgets its
+        // copy too, so the next click here does not ask for that same document again.
+        if (r && r.reason === "seen_elsewhere") { if (dw.genFor === forChat) dw.genReq = null; if (chat.id === forChat && dwOnAsk()) drawChat(); return; }
+        // The member is in their other workspace: this tab let the writing go (genJobs). Dela AI writes on, the request
+        // stays kept, and the workspace the writing belongs to shows how it ends. Nothing is marked seen here.
+        if (r && r.reason === "other_workspace") { if (chat.id === forChat && dwOnAsk()) drawChat(); return; }
+        if (jobId && !away()) genSeen(jobId);
         if (r && r.ok) {
           dw.genReq = null; genReqKeep(forChat, null); delete dwQa[forChat];
           var openIt = function () {
@@ -3438,13 +3626,13 @@
             lib.questions = r.questions || []; lib.docNotices = r.notices || []; lib.suggested = r.suggested_type || null;
             lib2Forget(); tab = "library"; draw(); openPlaybook(r.id, "read"); window.scrollTo(0, 0);
           };
-          if (away()) { genPop({ key: forChat, ok: true, who: job.who, side: job.side, word: word, title: title, id: String(r.id), org: L.org_id, open: openIt }); if (chat.id === forChat) drawChat(); return; }
+          if (away()) { genPop({ key: jobId ? "job:" + jobId : forChat, job: jobId, local: local, ok: true, who: job.who, side: job.side, word: word, title: title, id: String(r.id), org: L.org_id, open: openIt }); if (chat.id === forChat) drawChat(); return; }
           openIt();
           return;
         }
         if (away()) {
           var rs = (r || {}).reason;
-          failPop(rs === "firm_profile_needed" ? "Dela AI needs your firm profile first. Open the chat and click the button again." : rs === "playbook_limit" ? "Your plan's limit for saved documents is reached. Nothing was written." : (DOC_ERR[rs] || failText(r || {})) + " Nothing was saved.");
+          failPop(rs === "timed_out" ? genWhy(rs) : rs === "firm_profile_needed" ? "Dela AI needs your firm profile first. Open the chat and click the button again." : rs === "playbook_limit" ? "Your plan's limit for saved documents is reached. Nothing was written." : (DOC_ERR[rs] || failText(r || {})) + " Nothing was saved.", jobId, local);
           if (chat.id === forChat && dwOnAsk()) drawChat();
           return;
         }
@@ -3455,7 +3643,7 @@
         if (r && r.reason === "documents_off") { dw.genReq = null; if (gpOn()) genReqKeep(forChat, null); delete dwQa[forChat]; old(); return; }
         if (chat.id === forChat && tab !== "library") drawChat();
         if (r && r.reason === "playbook_limit") { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
-        D.toast(app, DOC_ERR[(r || {}).reason] || failText(r || {}), true);
+        D.toast(app, (r || {}).reason === "timed_out" ? genWhy("timed_out") : DOC_ERR[(r || {}).reason] || failText(r || {}), true);
       });
     }).catch(function (e) {
       end(false);

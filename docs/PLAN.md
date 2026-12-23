@@ -11,7 +11,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 Brief docs/briefs/step-143-sop-writing-wait.md. STATUS.md has the release state.
 - Done: the status card with a countdown, the line in the left menu, the "ready" pop-up in the bottom left corner, the help article, behind the switch gen_progress (on "Access list").
 - Testing: Stacey's check file docs/tests/step-143-sop-writing-wait-chatgpt-prompt.md (owner login only).
-- Waiting on Stacey: her check; her word to open gen_progress to Everyone.
+- Stacey's agent check 2026-12-22: 12 of 14, both fails in the check file (corrected). Stacey 2026-12-23: it opens to everyone only after release 2.
 - Needs work before Everyone: the three open items of AI review 135 in STATUS.md. On that day: the change log entry (held in the brief), the hand-off document, help pictures.
 - Next: release 2 (writing in the background, the email, the tab can be closed; switch gen_background). Built on a local branch only: merge with the released code, push, GitHub Tests, one AI review, release with migration 0707 and an api deploy, on Stacey's word.
 - Needs real use: PILOT_CHECKS 143W-1 and 143W-2.

@@ -2444,6 +2444,42 @@
           "note": "An SOP with more steps than this gets a suggestion in the Review tab to split it into SOPs in one Playbook. Advice only: it never blocks approval. With the setting missing the suggestion is not made."
         },
         {
+          "key": "documents.draft_job.wait_seconds",
+          "label": "Background writing: seconds the page waits for a quick answer before the writing goes to the background",
+          "value": 3,
+          "unit": "seconds",
+          "status": "O",
+          "source": "Claude 2026-12-21 (step 143 release 2, acceleration mode)",
+          "note": "A request that is refused at once (no firm profile, no name, the Library is full) still answers at once. Anything slower goes to the background."
+        },
+        {
+          "key": "documents.draft_job.timeout_seconds",
+          "label": "Background writing: seconds before a writing that has not finished is reported as failed",
+          "value": 360,
+          "unit": "seconds",
+          "status": "O",
+          "source": "Claude 2026-12-21 (step 143 release 2, acceleration mode)",
+          "note": "The member is told nothing was saved and can click the Generate button again."
+        },
+        {
+          "key": "documents.draft_job.away_seconds",
+          "label": "Background writing: seconds without a sign from the member's browser before Dela AI also sends the email",
+          "value": 20,
+          "unit": "seconds",
+          "status": "O",
+          "source": "Claude 2026-12-21 (step 143 release 2, acceleration mode)",
+          "note": "While a Dela AI page is open the browser checks every few seconds, and the member gets the pop-up and the notification. The email goes only when the member has left."
+        },
+        {
+          "key": "documents.draft_job.estimate_seconds",
+          "label": "Background writing: the wait shown to the member until Dela AI has measured real writings",
+          "value": 60,
+          "unit": "seconds",
+          "status": "O",
+          "source": "Claude 2026-12-21 (step 143 release 2, acceleration mode)",
+          "note": "With at least 3 finished writings, the wait shown is the middle value of the newest 20, rounded to 5 seconds."
+        },
+        {
           "key": "documents.chat.quick_answers_max",
           "label": "Quick answers Dela AI asks for before it writes a draft from a chat",
           "value": 5,
