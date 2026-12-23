@@ -18,7 +18,7 @@ Status: PLAN ONLY. Nothing built, nothing released. Stacey 2026-12-23: "PLAN AND
 - Nothing exists for: Agency Owners Lounge, the Overview page, Resources, Member Vault, My Programs, partners, Saved, preferences, the digest.
 
 ## Stacey's decisions (2026-12-23)
-1. Follow the UX and UI of the mockups.
+1. Follow the UX and UI of the mockups for the Community pages only. The left menu of Dela AI stays exactly as it is today: its items, their order, names and look are not changed to match the mockup's menu (Stacey 2026-12-23: "only follow ux/ui for the community pages do not redesign the left hand menu bar we already have"). The same goes for the top bar of the app.
 2. Member Vault: Baseline.is embeds now, one for attorneys and one for freelancers and agencies. Later Lawfecta's own Brilliant Directories plugin takes Baseline's place and is added by shortcode. Plan for both.
 3. Partners: later, partners and affiliates post promotions, blogs, lead magnets and the like for attorneys, and separately the same for freelancers. The name: Colab Partners. Build so this is easy to launch.
 4. Preferences, Saved and the weekly digest: 2027 roadmap (docs/ROADMAP.md), with a hand-off for the public roadmap (docs/handoff/roadmap-2027-community-preferences-saved-digest.md).
