@@ -92,6 +92,7 @@ At launch only "Lawfecta" (resources) and "member" (articles, promotions) are us
 **Later, each on Stacey's word:** Colab Partners; the vault moved to the Lawfecta plugin; 2027: preferences, Saved, the weekly digest.
 
 ### Partners (Stacey 2026-12-23, second message)
+- ON THE 2027 ROADMAP (Stacey 2026-12-23, third message on partners): the partner sections are not part of this build. This build keeps the groundwork below ready. docs/ROADMAP.md, "2027: Partners and Collab Partners in Community"; public hand-off docs/handoff/roadmap-2027-community-partners.md.
 - Partner promotions, services, blogs, lead magnets and the like sit in their own tabs in Community. They are never mixed into "Member Services", "Member Promotions" or "Articles", which stay for freelancers' and agencies' own posts.
 - Two partner areas that never mix: one that attorneys see, one that freelancers and agencies see.
 - The name of the area is a setting for each audience, changed in the admin area with no release. For attorneys: "Partners". For freelancers and agencies: "Collab Partners" or "Partners", Stacey decides at launch.

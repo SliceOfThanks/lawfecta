@@ -117,3 +117,13 @@ Part of the Community plan (docs/briefs/community-hub-plan.md, mockups in docs/m
 4. To decide in the brief: whether the digest starts on or off for existing members, the sender, the day and time, and the length. All email goes through the mail adapter; test emails go to Stacey only until she approves live sending.
 5. When it is built: a switch that starts off, a Help Center article, one check for each side.
 Hand-off for the public roadmap: docs/handoff/roadmap-2027-community-preferences-saved-digest.md.
+
+## 2027: Partners and Collab Partners in Community (Stacey 2026-12-23: "Partners / Colab Partners sections should be on 2027 roadmap (but we should have architecture in this build ready and available to easily launch it when we do)")
+Part of the Community plan (docs/briefs/community-hub-plan.md, "Partners"). The partner sections wait for 2027. The Community build before it keeps the groundwork in place, so the launch is a switch, one admin page and a posting form.
+1. What it is. Partners and affiliates post promotions, services, articles, lead magnets and the like in their own tabs in Community. Two areas that never mix: one attorneys see, called "Partners"; one freelancers and agencies see, called "Collab Partners" or "Partners" (Stacey decides at launch; the name is a setting for each side).
+2. Separate from members' own posts. Partner posts never show in "Member Services", "Member Promotions" or "Articles".
+3. Plans. One admin page lists the partner membership plans; each is ticked for attorneys, for freelancers and agencies, or for both. Which tabs show is a setting for each side.
+4. Kept ready by the Community build: every resource, article and promotion records who published it (Lawfecta, member, partner) and who it is for; "Lead magnet" is in the format list; the partner tabs sit behind a switch that starts off.
+5. To decide in the brief: whether a partner is its own kind of website member with its own plans (Claude's assumption) or an existing member with an added plan; whether partner posts are reviewed by the Lawfecta Team before they show; what a partner pays.
+6. When it is built: a switch that starts off, a Help Center article for each side and for partners, one check for each side.
+Hand-off for the public roadmap: docs/handoff/roadmap-2027-community-partners.md.
