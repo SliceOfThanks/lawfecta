@@ -1,7 +1,7 @@
 # Feature brief: the wait while Dela AI writes a document
 
 Step: 143   Spec references: step 118a (the build conversation and "Generate ... now"), step 134 release 2 (SOP and Policy), step 96b (the first document of Get set up), step 109 (the left menu meter, the pattern for a box in the menu)
-Status: approved to build (Stacey 2026-12-21: plan confirmed in the chat, then "go"). Release 1 released 2026-12-22 for the Lawfecta Team and the Access list (release record 67, commit fe33abb9, switch gen_progress on "Access list"). Release 2 built and prepared for release 2026-12-23 (help wave 96, check file, tests), not released: it waits for Stacey's word. Stacey 2026-12-23: "No only after release 2 do I want it to everyone", so both switches open to everyone together, after release 2 is checked.
+Status: approved to build (Stacey 2026-12-21: plan confirmed in the chat, then "go"). Release 1 released 2026-12-22 for the Lawfecta Team and the Access list (release record 67, commit fe33abb9, switch gen_progress on "Access list"). Release 2 built and prepared for release 2026-12-23 (help wave 96, check file, tests), not released: it waits for Stacey's word. Stacey 2026-12-23: "No only after release 2 do I want it to everyone", so both switches open to everyone together, after release 2 is checked. Release 2 released 2026-12-23 for the Lawfecta Team and the Access list (release record 72, commit 0861ec70, api 267, switch gen_background on "Access list").
 
 ## What Stacey reported (2026-12-21)
 She clicked "Generate SOP now" on Ask Dela AI and sat on a faded "Writing your SOP..." button for over 60 seconds. Nothing said how long it would take, whether she could leave the page, or what to do next. "These are busy people and they need to be aware of the next steps."
@@ -78,11 +78,23 @@ Stacey's agent report of 2026-12-22: the first card said 60 seconds and the real
 ## Help article
 "While Dela AI writes your SOP" (docs/help/articles/attorney/while-dela-ai-writes-your-document.md), attorneys, all plans, switch gen_progress, screen delegate. Released as help wave 92 (migration 0708). Revised for release 2 as help wave 96 (migration 0760_help_gen_background, test supabase/tests/help_gen_background_test.sql): the writing runs in the background, a new step 6 for a member who closed the tab, the notification and the email, and "about a minute and a half" for the first countdown.
 
+### Fix 1, 2026-12-23 (built, not released; it waits for Stacey's word)
+What it corrects, each with a test that fails without the fix:
+- Stacey 2026-12-23: "Yes, leave the title out of the email". The email "Your SOP is ready" says only that the SOP is written and saved, with its link. The notification inside Dela AI keeps the title.
+- Stacey's agent report on release 2 (13 pass, 0 fail, 3 skipped): the card said "Keep this browser tab open..." for 6 to 10 seconds and then "You can leave this page...". With background writing on, the card now has no last line until the server has answered, then the right one.
+- AI review 144: a writing reported as late is no longer written a second time while the first may still end (a wait of documents.draft_job.late_seconds, and a document already written is found first); the two switches cannot be set so that background writing reaches more people than the status card (dela_admin_set_switch answers with a plain reason); the page stops asking after documents.draft_job.poll_fails failed reads and says "We lost touch with Dela AI", and stops at once when the sign in ended; a writing that was running when gen_background was turned off still ends on the page; the plan limit notice says what to do; finished jobs are deleted after documents.draft_job.keep_days days, and a member's or firm's jobs go with them; the first countdown and the Get set up sentence come from the server's number.
+- AI review 135: the reload test no longer waits a fixed 6 seconds; a second SOP from the same chat keeps the first pop-up (one pop-up for each document); the release 1 check file writes a policy.
+Migrations 0765_draft_jobs_fix1, 0766_draft_jobs_cleanup_cron (Supabase only) and 0767_help_gen_fix1 (help wave 98). No migration that is on the site was changed.
+Not done, and why: the Get set up countdown is not in a check file. It shows only to a member who has not finished "Get started", and the owner has. tests/pw/start-attorney-test.js checks the sentence and the first countdown against the server's number.
+Follow-up check file for Stacey, to send after fix 1 is on the site: docs/tests/step-143-fix-1-leave-and-email-chatgpt-prompt.md (owner only, one login, one long test SOP, leaves Lawfecta for 3 minutes).
+
 ## Settings and switches it uses
 - Switch gen_progress (release 1), off, then "Access list", then "Everyone".
 - Switch gen_background (release 2), off, then "Access list", then "Everyone".
 - Release 1 has no setting: the estimate is the middle one of this browser's last five writing times, and 90 seconds until one is measured (60 until 2026-12-23).
 - Release 2: four settings, documents.draft_job.wait_seconds (3), timeout_seconds (360), away_seconds (20) and estimate_seconds (90), all proposed by Claude in acceleration mode and open for Stacey to change in the admin area (Settings, Library).
+- Fix 1: three more settings, also proposed by Claude and open for Stacey to change: documents.draft_job.late_seconds (240: how long a writing reported as late may still end before a new click starts a new one), keep_days (30: how long a finished job is kept after it ended and was seen) and poll_fails (5: failed reads in a row before the page says "We lost touch with Dela AI").
+- Fix 1: gen_background can never be set wider than gen_progress, and gen_progress never narrower than gen_background. Open gen_progress first; close gen_background first. gen_background may stay narrower.
 
 ## Questions to make it better (acceleration mode: Claude's answers, for Stacey to revise)
 1. A countdown or a count-up? A countdown from the usual time, which turns into "Taking a little longer than usual" when it runs over. A count-up tells the member nothing about the end.
@@ -101,6 +113,10 @@ Release 1, owner account (Attorney workspace), switch on:
 - Staying on the chat: the draft opens by itself, no pop-up.
 - With the switch off: the page is as before.
 Browser test tests/pw/gen-wait-test.js covers these, the phone width, the failure pop-up, the reload and the keyboard.
+9. Fix 1: a guard on the two switches, or a second held text for the guide? The guard. One guide has one text and one switch, so a held text cannot be shown for a second switch. The guard lives in the database, so going back to older code keeps it, and the guide already tells the member to wait for the card's last line.
+10. Fix 1: when a writing ran past its time and the member clicks again, start a new writing or wait for the first? Wait for the first, for documents.draft_job.late_seconds (240 seconds), and open the document if it was written after all. A second writing would use Dela AI actions twice and could save two documents.
+11. Fix 1: what does the card say before the server has answered? Nothing in its last line. Saying "Keep this browser tab open" and then "You can leave" confused Stacey's agent.
+12. Fix 1: a second SOP from the same chat, replace the first pop-up or keep both? Keep both, newest on top: each is a different document.
 
 ## Change log entry, held until both switches are open to everyone
 Give this to Stacey in a code block and put it at the top of docs/CHANGELOG.md on the day she opens gen_progress and gen_background to everyone (CLAUDE.md, Stacey 2026-12-17; Stacey 2026-12-23: to everyone only after release 2). Set the date to that day.
@@ -119,11 +135,14 @@ What is new:
 - A "ready" box in the bottom left corner. If you are on another Dela AI page when the SOP is ready, nothing opens over your work. A small box appears in the bottom left corner: "Your SOP is ready", the SOP's title, and "Open SOP". Click "Open SOP" to go straight to the draft in your Library, or the × to close the box. It stays until you do one of the two, also after you reload the page and on your next visit. If you stayed on the chat, the SOP opens by itself as before.
 - A notification. The bell at the top right of the page, and the Notifications page (https://www.lawfecta.co/dela?tab=notices), show "Your SOP is ready" with the SOP's title and a link to it.
 - An email when you have left. If no Dela AI page of yours is open when the SOP is finished, Dela AI also sends you an email "Your SOP is ready" with a link. If you are still on the site you get the box and the notification, and no email.
-- If something fails, the box and the notification say "Your SOP could not be written" and why, with "Open the chat" so you can try again. Clicking the button again asks for the same SOP, so a second one is never written.
+- If something fails, the box and the notification say "Your SOP could not be written" and why, with "Open the chat" so you can try again. Clicking the button again asks for the same SOP, so a second one is never written. If Dela AI was only late, the card comes back and waits for it, or the SOP opens.
+- If the page cannot reach Dela AI for a short time, a box says "We lost touch with Dela AI" and where to look: your Library or Notifications. Your SOP may still be written.
 - Get set up (https://www.lawfecta.co/dela?tab=start): the screen that writes your first document shows a countdown under its status line. That screen still has to stay open until the document is ready.
 
 Things to know:
-- For the first few seconds after the click the card says "Keep this browser tab open." Wait until it says "You can leave this page or close Lawfecta." before you close the tab.
+- For the first few seconds after the click the card has no last line yet. Wait until it says "You can leave this page or close Lawfecta." before you close the tab.
+- The email says your SOP is ready and has a link that opens it. It does not show the SOP's title.
+- Each SOP has its own "ready" box. Two unopened SOPs show two boxes, the newest on top.
 - The countdown is an estimate, not a promise.
 - Dela AI writes one document at a time for you. A second "Generate SOP now" in another chat waits until the first is done.
 - Writing an SOP uses Dela AI actions exactly as before. The card, the box, the notification and the email use none.

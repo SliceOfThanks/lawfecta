@@ -396,7 +396,9 @@ const member = async (uid, name, side, plan) => sql(`insert into people (bd_memb
       await newChat(p);
       await keep(p, "secs", [20]); await keep(p, "req", null);
       const before5 = await docs();
-      await draftWait(5000);
+      // Step 143 fix 1 (AI review 135): no fixed pause. Dela AI is held until the test lets it go, so the request cut
+      // off by the reload and the click after it end at the same moment, whatever the speed of the machine.
+      await draftWait("hold");
       const firstReq = p.waitForRequest((q) => q.url().includes("/documents/draft") && q.method() === "POST", { timeout: 20000 });
       await dela(p).locator("#aw-gen").click();
       const sent1 = JSON.parse((await firstReq).postData() || "{}"), id1 = sent1.request_id;
@@ -418,10 +420,14 @@ const member = async (uid, name, side, plan) => sql(`insert into people (bd_memb
       await dela(p).locator("#aw-gen").click();
       const id2 = JSON.parse((await secondReq).postData() || "{}").request_id;
       ok(id2 === id1, "the click after the reload asks for the same document (the same request)");
+      ok((await docs()) === before5, "nothing is saved while Dela AI is still writing");
+      await draftWait("");
       ok(await until(async () => (await seen(p)).doc, 25000), "the document opens in the Library");
-      await p.waitForTimeout(6000); // the first request, cut off by the reload, has ended on the server by now
-      const wrote = (await docs()) - before5;
-      ok(wrote === 1, "exactly one document exists for it: no second one was written (" + wrote + ")");
+      // Both requests were let go together. The count is read four times over two seconds and must stay at one.
+      const counts5 = [];
+      for (let i = 0; i < 4; i++) { counts5.push((await docs()) - before5); await p.waitForTimeout(500); }
+      const wrote = counts5[counts5.length - 1];
+      ok(counts5.every((n) => n === 1), "exactly one document exists for it: no second one was written (" + counts5.join(", ") + ")");
       ok((await kept(p, "req")) === null, "and the kept request is cleared");
       await s.ctx.close(); s = null;
     });
@@ -800,7 +806,13 @@ const member = async (uid, name, side, plan) => sql(`insert into people (bd_memb
       await dela(p).locator("#aw-gen").click();
       ok(await until(async () => (await seen(p)).card, 8000), "with no writing measured in this browser, the card shows after the click");
       let st = await seen(p);
-      ok(st.left === "About 90 seconds left", "the first countdown reads \"About 90 seconds left\": " + st.left);
+      // Step 143 fix 1 (AI review 144, payments 2): the first wait is the server's number, sent with the member's own
+      // data: the setting (90 seconds) until three background writings are measured, then their middle value.
+      const first14 = Number((await sql("select dela_draft_job_estimate() n"))[0].n), measured14 = Number((await sql("select count(*)::int n from doc_draft_jobs where status = 'ready' and finished_at is not null"))[0].n);
+      ok(first14 >= 5 && (measured14 >= 3 || first14 === 90), "the server's first wait is the setting, 90 seconds, until three writings are measured (" + measured14 + " measured, " + first14 + " seconds)");
+      const reads14 = (left) => left > 90 ? "About " + Math.ceil(left / 60) + " minutes left" : left > 5 ? "About " + (Math.ceil(left / 5) * 5) + " seconds left" : "A few seconds left";
+      ok(st.left === reads14(first14), "the first countdown reads \"" + reads14(first14) + "\": " + st.left);
+      if (first14 !== 90) { await draftWait(""); ok(await until(async () => (await seen(p)).doc, 20000), "the SOP opens when Dela AI answers"); await s.ctx.close(); s = null; return; }
       await p.clock.runFor(80000);
       st = await seen(p);
       ok(st.left === "About 10 seconds left", "80 seconds in, where the real waits ended, the card still counts down: " + st.left);
@@ -809,6 +821,59 @@ const member = async (uid, name, side, plan) => sql(`insert into people (bd_memb
       await draftWait("");
       ok(await until(async () => (await seen(p)).doc, 20000), "the SOP opens when Dela AI answers");
       await s.ctx.close(); s = null;
+    });
+
+    // ---------- 15. Step 143 fix 1: the first wait follows the setting, and a second SOP from one chat keeps both pop-ups ----------
+    await section(15, async () => {
+      const EST = "documents.draft_job.estimate_seconds";
+      const wasEst = (await sql(`select value from settings where key = '${EST}'`))[0].value;
+      const measured = Number((await sql("select count(*)::int n from doc_draft_jobs where status = 'ready' and finished_at is not null"))[0].n);
+      await sql(`update settings set value = '150'::jsonb where key = '${EST}'; select 1`);
+      try {
+        s = await open(browser); const p = s.page;
+        await newChat(p);
+        await keep(p, "secs", null); await keep(p, "req", null); await keep(p, "pops", null);
+        const had = await docs();
+        await draftWait("hold");
+        await dela(p).locator("#aw-gen").click();
+        ok(await until(async () => (await seen(p)).card, 8000), "the card shows after the click");
+        let st = await seen(p);
+        // With three or more writings measured in this database the server's number is their middle value, not the setting
+        ok(measured >= 3 || st.left === "About 3 minutes left", "the setting was changed to 150 seconds, and the first countdown follows it with no change to the code: " + st.left);
+        await menu(p, "Projects").click();
+        await until(async () => !(await seen(p)).msg, 8000);
+        await draftWait("");
+        ok(await until(async () => (await seen(p)).pops.length === 1, 20000), "the first SOP is ready while the member is on \"Projects\": one pop-up");
+        const first = ((await kept(p, "pops")) || [])[0];
+        // The same chat again, and a second SOP from it, while the first pop-up is still unopened
+        await toChat(p);
+        await openChatAgain(p);
+        st = await seen(p);
+        ok(st.pops.length === 1 && st.aw === "Generate SOP now" && !st.awOff, "back on the chat the first pop-up is still there, and the button can be clicked again");
+        await draftWait("hold");
+        await dela(p).locator("#aw-gen").click();
+        ok(await until(async () => (await seen(p)).card, 8000), "the second writing starts");
+        await menu(p, "Projects").click();
+        await until(async () => !(await seen(p)).msg, 8000);
+        await draftWait("");
+        ok(await until(async () => (await seen(p)).pops.length === 2, 20000), "the second SOP is ready: now two pop-ups, the first one was not replaced (" + (await seen(p)).pops.length + ")");
+        st = await seen(p);
+        ok(st.pops.every((x) => !x.bad && x.head === "Your SOP is ready" && x.go === "Open SOP"), "both read \"Your SOP is ready\" with \"Open SOP\"");
+        const both = (await kept(p, "pops")) || [];
+        ok(both.length === 2 && first && both[1].id === first.id && both[0].id !== first.id && both[0].key !== both[1].key, "both are kept in this browser, the newest first, each for its own document");
+        ok((await docs()) === had + 2, "two documents were written, one for each click");
+        await p.reload();
+        await dela(p).locator(".nl-side").waitFor({ state: "attached", timeout: 20000 });
+        ok(await until(async () => (await seen(p)).pops.length === 2, 8000), "after the page is loaded again both pop-ups are back");
+        await dela(p).locator(".gen-pop-go").first().click();
+        ok(await until(async () => (await seen(p)).doc, 15000), "\"Open SOP\" on the upper one opens the newest SOP");
+        ok(await until(async () => (await seen(p)).pops.length === 1, 5000) && ((await kept(p, "pops")) || []).length === 1 && (await kept(p, "pops"))[0].id === first.id, "and the first SOP's pop-up is still waiting");
+        await dela(p).locator(".gen-pop-x").first().click();
+        ok(await until(async () => !(await seen(p)).pops.length, 5000) && !((await kept(p, "pops")) || []).length, "closing it leaves none");
+        await s.ctx.close(); s = null;
+      } finally {
+        await sql(`update settings set value = '${JSON.stringify(wasEst)}'::jsonb where key = '${EST}'; select 1`);
+      }
     });
 
     // ---------- 13. Switch off: the page from before ----------

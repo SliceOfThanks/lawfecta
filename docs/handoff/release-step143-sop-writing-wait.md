@@ -153,3 +153,34 @@ Checked for release 2:
 - [x] Every button, heading and message matches the screen (app/dela-app.js, the browser test tests/pw/gen-bg-test.js) and the notification texts in supabase/migrations/0707_draft_jobs.sql.
 - [x] Numbers: "about a minute and a half" is the setting documents.draft_job.estimate_seconds (90) in config/decisions.json and the browser's first guess. The article names no price, fee or limit.
 - [ ] Release 2 is on the site: not yet. Make these changes only after it is released.
+
+## 10. Fix 1 (built 2026-12-23, not released yet): the revision to make with it
+
+Written 2026-12-23. Step 143 fix 1 corrects the wait after Stacey's agent report on release 2 and the open items of the AI reviews. It is built and tested and waits for Stacey's word. When it is released, the article from section 3, as revised in section 9, changes as listed here (help wave 98, migration 0767_help_gen_fix1). Make these changes only after fix 1 is on the site.
+
+### While Dela AI writes your SOP
+- Category: For attorneys
+- Section: Dela AI: Ask Dela AI
+- File in this project: docs/help/articles/attorney/while-dela-ai-writes-your-document.md (https://github.com/SliceOfThanks/lawfecta/blob/claude/sleepy-brown-6vyvqw/docs/help/articles/attorney/while-dela-ai-writes-your-document.md)
+- Why: the card no longer says "Keep this browser tab open." before it says "You can leave this page"; the email has no document title; a writing that did not finish in time is not written twice; a new pop-up "We lost touch with Dela AI"; each SOP has its own "ready" pop-up.
+
+| Where in the article | Old wording | New wording |
+| --- | --- | --- |
+| "How to use it", step 3, its last sentence | After a few seconds the last line of the card starts "You can leave this page or close Lawfecta." | After a few seconds a last line appears in the card. It starts "You can leave this page or close Lawfecta." |
+| "Use it to full capacity", a new line after the line "The email is sent only when you have left Lawfecta. ..." | (no line) | The email says that your SOP is ready and has a link that opens it. It does not show the SOP's title. The notification inside Dela AI does. |
+| "Rules and common mistakes", first line | For the first few seconds after the click the card says "Keep this browser tab open." Wait until its last line starts "You can leave this page or close Lawfecta." before you close the tab. | For the first few seconds after the click the card has no last line yet. Wait until the last line appears and starts "You can leave this page or close Lawfecta." before you close the tab. If it reads "Keep this browser tab open." instead, keep the tab open until your SOP is ready. |
+| "Rules and common mistakes", a new line after the line that starts "The "ready" pop-up waits for you" | (no line) | Each SOP has its own pop-up. If you write a second SOP before you open the first, both pop-ups wait in the bottom left corner, the newest on top. |
+| "If something goes wrong", first line, its start | You closed the tab in the first few seconds, while the card still said "Keep this browser tab open.": | You closed the tab in the first few seconds, before the card's last line appeared: |
+| "If something goes wrong", the line about "did not finish in time" | The pop-up or the notification says "Your SOP could not be written" and that Dela AI did not finish in time: nothing was saved. Open the chat and click "Generate SOP now" again. | The pop-up or the notification says "Your SOP could not be written" and that Dela AI did not finish in time: open the chat and click "Generate SOP now" again. Dela AI does not write it twice. If the first try is still running, the card comes back and waits for it. If your SOP was written after all, it opens. |
+| "If something goes wrong", a new line after it | (no line) | A pop-up says "We lost touch with Dela AI": the page could not reach Dela AI for a short time. Your SOP may still be written. Look in your Library or in Notifications in a minute, or reload the page. "Open Library" in the pop-up takes you there. |
+| "If something goes wrong", the line about the plan's limit | The pop-up says your plan's limit for saved documents is reached: nothing was written. Open Settings, then Subscription, to see what your plan includes. | The pop-up or the notification says your plan's limit for saved documents is reached: nothing was written. Archive or delete a document you no longer need, or open Settings, then Subscription, to see what your plan includes. |
+
+Steps added or removed: None.
+Articles to create, remove, move or rename with fix 1: None
+Annotated screenshots with fix 1: None. The article has no screenshots yet.
+
+Checked for fix 1:
+- [x] The table matches the difference in docs/help/articles between the text of release 2 (commit 0861ec70) and this one: one article revised, no other article and no image changed.
+- [x] Every button, heading and message matches the screen (app/dela-app.js, the browser tests tests/pw/gen-bg-test.js sections 13b to 17 and tests/pw/gen-wait-test.js section 15) and the notification texts in supabase/migrations/0765_draft_jobs_fix1.sql.
+- [x] The article names no price, fee or limit.
+- [ ] Fix 1 is on the site: not yet. Make these changes only after it is released.

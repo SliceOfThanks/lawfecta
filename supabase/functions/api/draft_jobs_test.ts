@@ -3,6 +3,9 @@
 // database, with a stand-in AI that answers only when the test lets it. Switch off; a refusal that comes back at once;
 // a slow writing (pending, working, ready, one document); the same request twice; seen; another member; the timeout;
 // the notification with and without the email; a writing that fails in the background; the wait shown to the member.
+// Step 143 fix 1 (migration 0765): the server is told to keep writing after it answers (a stand-in EdgeRuntime); the
+// "ready" email has no title; the plan's limit and another firm's Library on the background path; a writing that
+// timed out is not written twice; the switch turned off while Dela AI writes; the numbers for the page on /me.
 // Every setting and switch this file changes is put back in "teardown".
 // Run after tools/dbtest.sh:
 //   deno test -A supabase/functions/api/draft_jobs_test.ts
@@ -73,8 +76,9 @@ const jobRow = (id: string) => one("select * from doc_draft_jobs where id = $1",
 const notes = async (who: M, channel: string) => (await pool.query("select title, body, link, status, dedupe_key from notifications where person_id = $1 and channel = $2 order by created_at", [who.id, channel])).rows;
 const docsOf = async (o: string, rid: string) => Number((await one("select count(*) n from playbooks where org_id = $1 and request_id = $2", [o, rid])).n);
 
-const SWITCHES = ["document_standard", "playbook_library", "ai_generation", "profiles", "gen_background"];
-const KEYS = ["documents.draft_job.wait_seconds", "documents.draft_job.timeout_seconds", "documents.draft_job.away_seconds", "documents.draft_job.estimate_seconds"];
+const SWITCHES = ["document_standard", "playbook_library", "ai_generation", "profiles", "gen_background", "gen_progress", "usage_limits_enforced"];
+const KEYS = ["documents.draft_job.wait_seconds", "documents.draft_job.timeout_seconds", "documents.draft_job.away_seconds", "documents.draft_job.estimate_seconds",
+  "documents.draft_job.late_seconds", "documents.draft_job.keep_days", "documents.draft_job.poll_fails"];
 let att: M, other: M, bare: M;
 let org = "", org2 = "", org3 = "";
 // deno-lint-ignore no-explicit-any
@@ -84,8 +88,8 @@ Deno.test("setup", async () => {
   switchesWas = (await pool.query("select key, state from feature_switches where key = any ($1)", [SWITCHES])).rows;
   settingsWas = (await pool.query("select key, value from settings where key = any ($1)", [KEYS])).rows;
   assertEquals(Object.fromEntries(settingsWas.map((r) => [r.key, r.value])), { "documents.draft_job.wait_seconds": 3, "documents.draft_job.timeout_seconds": 360, "documents.draft_job.away_seconds": 20,
-    "documents.draft_job.estimate_seconds": 90 }, "the four numbers are settings");
-  await pool.query("update feature_switches set state = 'everyone' where key = any ($1) and key <> 'gen_background'", [SWITCHES]);
+    "documents.draft_job.estimate_seconds": 90, "documents.draft_job.late_seconds": 240, "documents.draft_job.keep_days": 30, "documents.draft_job.poll_fails": 5 }, "the seven numbers are settings");
+  await pool.query("update feature_switches set state = 'everyone' where key = any ($1) and key not in ('gen_background', 'usage_limits_enforced')", [SWITCHES]);
   att = await member(1, "att_business", "Ada Owner"); other = await member(2, "att_pro", "Otto Other"); bare = await member(3, "att_pro", "Nora New");
   for (const m of [att, other, bare]) {
     await pool.query("insert into member_profiles (person_id, side, body, missing, score) values ($1, 'attorney', '{\"firm_name\":\"Background Legal\",\"practice_areas\":[\"Family law\"]}', '{}', 100)", [m.id]);
@@ -100,13 +104,13 @@ Deno.test("setup", async () => {
   assertEquals((await call("POST", "/documents/firm", other.token, firmBody(other))).body.ok, true);
 });
 
-Deno.test("switch off: the start says background_off, the list is empty and never an error, and nothing is written", async () => {
+Deno.test("switch off: the start says background_off, the list is the member's own (empty) and never an error, and nothing is written", async () => {
   assertEquals((await pool.query("select state from feature_switches where key = 'gen_background'")).rows[0].state !== "everyone", true);
   await pool.query("update feature_switches set state = 'off' where key = 'gen_background'");
   draftAnswer = sopDraft("Close a matter");
   const before = writes;
   assertEquals(await start(att, org, "Close a matter", "off1"), { ok: false, reason: "background_off" });
-  assertEquals(await jobs(att), { ok: true, jobs: [], estimate_seconds: await rpc("dela_draft_job_estimate", {}) });
+  assertEquals(await jobs(att), { ok: true, jobs: [], estimate_seconds: await rpc("dela_draft_job_estimate", {}), side: "attorney" });
   assertEquals([writes, await docsOf(org, "off1"), Number((await one("select count(*) n from doc_draft_jobs where person_id = $1", [att.id])).n)], [before, 0, 0], "no AI call, no document, no job");
   // The old route is untouched
   const old = (await call("POST", "/documents/draft", att.token, ask(org, "Close a matter", "off1"))).body;
@@ -187,6 +191,19 @@ Deno.test("two starts of one request at the same moment write one document", asy
   release();
   await until(async () => (await jobRow(a.job.id)).notified_at, "the job to finish");
   assertEquals([writes - before, await docsOf(org2, "twice1"), (await jobs(other)).jobs.length, (await notes(other, "in_app")).length], [1, 1, 1, 1], "one AI request, one document, one job, one notification");
+});
+
+// Step 143 fix 1b: a reload in the middle of a writing, then the click again, sends the same request a second time on
+// the old route. When both end at the same moment the second must get the document, not a server error.
+Deno.test("fix 1b: one request sent twice on the old route, both ending at the same moment: both answers are the one document", async () => {
+  draftAnswer = sopDraft("Close the month");
+  const release = holdAi();
+  const both = Promise.all([call("POST", "/documents/draft", other.token, ask(org2, "Close the month", "same1")), call("POST", "/documents/draft", other.token, ask(org2, "Close the month", "same1"))]);
+  await new Promise((r) => setTimeout(r, 300));
+  release();
+  const [a, b] = await both;
+  assertEquals([a.status, b.status, a.body.ok, b.body.ok], [200, 200, true, true], JSON.stringify([a.body, b.body]));
+  assertEquals([a.body.id === b.body.id, await docsOf(org2, "same1")], [true, 1], "the same document for both, and one saved");
 });
 
 Deno.test("the member has left: the notification and one email, through the mail adapter; never a second of either", async () => {
@@ -274,6 +291,171 @@ Deno.test("a job still working past the timeout reads, and is stored, as failed 
   await call("POST", "/documents/draft/seen", att.token, { id: q.job.id });
 });
 
+// ---------- Step 143 fix 1 ----------
+
+Deno.test("fix 1: the server is told to keep working after it answers: EdgeRuntime.waitUntil receives the writing", async () => {
+  for (const j of (await jobs(att)).jobs) await call("POST", "/documents/draft/seen", att.token, { id: j.id });
+  const got: Promise<unknown>[] = [];
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime = { waitUntil: (p: Promise<unknown>) => { got.push(p); } };
+  try {
+    draftAnswer = sopDraft("Keep writing");
+    const release = holdAi();
+    const r = await start(att, org, "Keep writing", "wu1");
+    assertEquals([r.pending, r.job.status], [true, "working"], JSON.stringify(r));
+    assertEquals(got.length, 1, "the answer went out and the rest of the writing was handed to EdgeRuntime.waitUntil, once");
+    assertEquals((await jobRow(r.job.id)).status, "working", "and it has not ended yet");
+    release();
+    await got[0];
+    assertEquals([(await jobRow(r.job.id)).status, await docsOf(org, "wu1")], ["ready", 1], "what waitUntil was given is the writing itself: when it ends, the job is ready and the document is saved");
+    // An answer that comes back at once needs no waitUntil
+    await setTo("documents.draft_job.wait_seconds", 3);
+    const quick = (await call("POST", "/documents/draft/start", att.token, { org_id: org, type: "sop", request_id: "wu2", answers: { name: "" } })).body;
+    assertEquals([quick.reason, got.length], ["name_needed", 1], JSON.stringify(quick));
+    await call("POST", "/documents/draft/seen", att.token, { id: r.job.id });
+  } finally {
+    // deno-lint-ignore no-explicit-any
+    delete (globalThis as any).EdgeRuntime;
+    await setTo("documents.draft_job.wait_seconds", 0.2);
+  }
+});
+
+Deno.test("fix 1: the 'ready' email has no document title; the notification inside Dela AI keeps it", async () => {
+  draftAnswer = sopDraft("Closing the Smith divorce");
+  const release = holdAi();
+  const r = await start(att, org, "Closing the Smith divorce", "mail1");
+  assertEquals(r.pending, true, JSON.stringify(r));
+  await pool.query("update doc_draft_jobs set last_poll_at = now() - interval '21 seconds' where id = $1", [r.job.id]);
+  release();
+  const key = "draftjob:" + r.job.id + ":1";
+  await until(async () => (await one("select status from notifications where dedupe_key = $1", [key + ":email"]))?.status === "sent", "the email to be sent");
+  const row = await jobRow(r.job.id);
+  const mail = await one("select title, body, link from notifications where dedupe_key = $1", [key + ":email"]);
+  assertEquals(mail, { title: "Your SOP is ready", body: "Your SOP is written and saved in your Library. Open Dela AI to read it and make your changes.", link: "/dela?tab=library&pb=" + row.playbook_id });
+  assertEquals(/smith|divorce/i.test(JSON.stringify(mail)), false, "nothing of the title is in the email");
+  const inApp = await one("select title, body from notifications where dedupe_key = $1", [key + ":in_app"]);
+  assertEquals(inApp, { title: "Your SOP is ready", body: "\"Closing the Smith divorce\" is written and saved in your Library. Open it to read it and make your changes." });
+  await call("POST", "/documents/draft/seen", att.token, { id: r.job.id });
+});
+
+Deno.test("fix 1: at the plan's limit for saved documents the refusal comes back at once on the background path, and nothing is written", async () => {
+  await setTo("documents.draft_job.wait_seconds", 3);
+  const was = (await one("select state from feature_switches where key = 'usage_limits_enforced'")).state;
+  await pool.query("update feature_switches set state = 'everyone' where key = 'usage_limits_enforced'");
+  try {
+    // A plan with a limit for saved documents in every test database (Plus)
+    const free = await member(4, "att_plus", "Fay Full");
+    await pool.query("insert into member_profiles (person_id, side, body, missing, score) values ($1, 'attorney', '{\"firm_name\":\"Free Legal\",\"practice_areas\":[\"Family law\"]}', '{}', 100)", [free.id]);
+    await pool.query(`insert into licenses (person_id, request_id, region, bar_number, bar_key, name_on_record, method, status) values ($1, 'l', 'TX', $2, $2, 'A', 'video', 'verified')`, [free.id, "B" + free.bd]);
+    await pool.query("select dela_profile_refresh($1, 'attorney')", [free.id]);
+    const o = (await one("select dela_side_org($1, 'attorney') o", [free.id])).o;
+    assertEquals((await call("POST", "/documents/firm", free.token, firmBody(free))).body.ok, true);
+    const limit = Number((await one("select dela_pb_limit($1) n", [o])).n);
+    assert(limit > 0 && limit < 60, "the plan has a limit for saved documents: " + limit);
+    for (let i = 0; i < limit; i++) await pool.query("insert into playbooks (org_id, title, request_id, created_by) values ($1, $2, $3, $4)", [o, "Kept " + i, "kept" + i, free.id]);
+    draftAnswer = sopDraft("One too many");
+    const before = writes;
+    const r = await start(free, o, "One too many", "lim1");
+    assertEquals([r.ok, r.reason, r.pending, r.count, r.limit, r.job.status, r.job.reason], [false, "playbook_limit", undefined, limit, limit, "failed", "playbook_limit"], JSON.stringify(r));
+    assertEquals([(await jobs(free)).jobs, await docsOf(o, "lim1"), writes - before, (await notes(free, "in_app")).length, (await notes(free, "email")).length], [[], 0, 0, 0, 0],
+      "no job waits, no document, Dela AI was not asked, and the page shows the refusal itself: no notification");
+    await pool.query("delete from jobs where person_id = $1 and kind in ('draft_job_check', 'send_email')", [free.id]);
+  } finally {
+    await pool.query("update feature_switches set state = $1 where key = 'usage_limits_enforced'", [was]);
+    await setTo("documents.draft_job.wait_seconds", 0.2);
+  }
+});
+
+Deno.test("fix 1: a start with another firm's Library is refused; no document is saved there and no job stays pending", async () => {
+  await setTo("documents.draft_job.wait_seconds", 3);
+  try {
+    draftAnswer = sopDraft("Not my Library");
+    const mine = (await jobs(other)).jobs.length;
+    const r = await start(other, org, "Not my Library", "xorg1");
+    assertEquals([r.ok, r.pending, typeof r.reason], [false, undefined, "string"], JSON.stringify(r));
+    assertEquals([await docsOf(org, "xorg1"), Number((await one("select count(*) n from playbooks where org_id = $1 and title = 'Not my Library'", [org])).n)], [0, 0], "nothing is saved in the other firm's Library");
+    const row = await one("select status, seen_at from doc_draft_jobs where person_id = $1 and request_id = 'xorg1'", [other.id]);
+    assertEquals([row.status, row.seen_at !== null, (await jobs(other)).jobs.length, (await jobs(att)).jobs.length], ["failed", true, mine, 0], "the job is closed and seen, and the other firm's owner never sees it");
+  } finally {
+    await setTo("documents.draft_job.wait_seconds", 0.2);
+  }
+});
+
+Deno.test("fix 1: a writing that timed out is not written a second time while the first may still end", async () => {
+  draftAnswer = sopDraft("Intake call");
+  const before = writes, release = holdAi();
+  const r = await start(att, org, "Intake call", "twice2");
+  assertEquals(r.pending, true, JSON.stringify(r));
+  await pool.query("update doc_draft_jobs set started_at = now() - interval '361 seconds' where id = $1", [r.job.id]);
+  let l = await jobs(att);
+  assertEquals([l.jobs[0].status, l.jobs[0].reason], ["failed", "timed_out"], JSON.stringify(l));
+  assertEquals((await notes(att, "in_app")).at(-1).body, "Dela AI did not finish in time. Open the chat and click the Generate button again. If your SOP was written after all, it opens.");
+  // The member clicks "Generate SOP now" again: the same request
+  const again = await start(att, org, "Intake call", "twice2");
+  assertEquals([again.ok, again.pending, again.job.id, again.job.status], [true, true, r.job.id, "working"], JSON.stringify(again));
+  assertEquals([writes - before, (await jobRow(r.job.id)).attempt], [1, 1], "Dela AI was not asked a second time: the page waits for the first writing");
+  l = await jobs(att);
+  assertEquals(l.jobs[0].status, "working", "and the list does not time it out again at once");
+  release();
+  await until(async () => (await jobRow(r.job.id)).status === "ready", "the first writing to end");
+  assertEquals([writes - before, await docsOf(org, "twice2"), (await jobs(att)).jobs[0].status], [1, 1, "ready"], "one writing, one document, shown as ready");
+  await call("POST", "/documents/draft/seen", att.token, { id: r.job.id });
+  // After the set time with no end, and with the document saved after all, the click finds the document
+  draftAnswer = sopDraft("Engagement letter");
+  const release2 = holdAi();
+  const q = await start(att, org, "Engagement letter", "twice3");
+  await pool.query("update doc_draft_jobs set started_at = now() - interval '361 seconds' where id = $1", [q.job.id]);
+  await jobs(att);
+  release2();
+  // The writing saved its document but its report was lost
+  await until(async () => (await jobRow(q.job.id)).status === "ready", "the late writing to end");
+  const pbId = (await jobRow(q.job.id)).playbook_id;
+  await pool.query("update doc_draft_jobs set status = 'failed', reason = 'timed_out', playbook_id = null, result = null, late_until = now() - interval '1 second' where id = $1", [q.job.id]);
+  const w = writes;
+  const found = await start(att, org, "Engagement letter", "twice3");
+  assertEquals([found.ok, found.pending, found.id, found.job.status, found.job.playbook_id, writes - w, await docsOf(org, "twice3")], [true, undefined, pbId, "ready", pbId, 0, 1], JSON.stringify(found));
+});
+
+Deno.test("fix 1: the switch turned off while Dela AI writes: the member still sees the job, the same request is not written again, and it ends", async () => {
+  for (const j of (await jobs(att)).jobs) await call("POST", "/documents/draft/seen", att.token, { id: j.id });
+  draftAnswer = sopDraft("Switch off");
+  const before = writes, release = holdAi();
+  const r = await start(att, org, "Switch off", "sw1");
+  assertEquals(r.pending, true, JSON.stringify(r));
+  await pool.query("update feature_switches set state = 'off' where key = 'gen_background'");
+  try {
+    const l = await jobs(att);
+    assertEquals([l.ok, l.jobs.length, l.jobs[0].id, l.jobs[0].status, l.side], [true, 1, r.job.id, "working", "attorney"], JSON.stringify(l));
+    const again = await start(att, org, "Switch off", "sw1");
+    assertEquals([again.ok, again.pending, again.job.id, again.job.status, again.job.result, again.job.estimate_seconds > 0], [true, true, r.job.id, "working", undefined, true], JSON.stringify(again));
+    assertEquals(writes - before, 1, "the running request is not written a second time in the older way");
+    // A new request, with the switch off, still goes the older way
+    assertEquals(await start(att, org, "Something else", "sw2"), { ok: false, reason: "background_off" });
+    release();
+    await until(async () => (await jobRow(r.job.id)).status === "ready", "the writing to end with the switch off");
+    const done = (await jobs(att)).jobs[0];
+    assertEquals([done.id, done.status, await docsOf(org, "sw1"), writes - before], [r.job.id, "ready", 1, 1], "it ends as ready, with one document");
+    // The same request once more, switch still off: the older route answers with that same document
+    const old = (await call("POST", "/documents/draft", att.token, ask(org, "Switch off", "sw1"))).body;
+    assertEquals([old.ok, old.id, old.duplicate, await docsOf(org, "sw1")], [true, done.playbook_id, true, 1], JSON.stringify(old));
+    await call("POST", "/documents/draft/seen", att.token, { id: r.job.id });
+  } finally {
+    await pool.query("update feature_switches set state = 'everyone' where key = 'gen_background'");
+  }
+});
+
+Deno.test("fix 1: the page gets the first wait and the failed reads it accepts with the member's own data, only with the status card on", async () => {
+  await pool.query("update doc_draft_jobs set status = 'failed', reason = 'test_estimate' where status = 'ready'");
+  await setTo("documents.draft_job.estimate_seconds", 120);
+  let me = (await call("GET", "/me", att.token)).body.me;
+  assertEquals([me.switches.gen_progress, me.gen], [true, { first_seconds: 120, poll_fails: 5 }], JSON.stringify(me.gen));
+  await pool.query("update feature_switches set state = 'off' where key = 'gen_progress'");
+  me = (await call("GET", "/me", att.token)).body.me;
+  assertEquals([!!me.switches.gen_progress, me.gen], [false, undefined], "without the status card the page is sent no numbers");
+  await pool.query("update feature_switches set state = 'everyone' where key = 'gen_progress'");
+  await setTo("documents.draft_job.estimate_seconds", 90);
+});
+
 Deno.test("the wait shown: the setting until three writings finished, then the middle of the newest 20, rounded to 5 seconds", async () => {
   // Only this file writes this table. The finished jobs of the tests above are set aside for the count.
   await pool.query("update doc_draft_jobs set status = 'failed', reason = 'test_estimate' where status = 'ready'");
@@ -302,5 +484,6 @@ Deno.test("teardown", async () => {
   assert((await pool.query("select 1 from feature_switches where key = 'gen_background' and state = 'off'")).rowCount === 1, "the switch is off again");
   // The jobs this file queued for the worker (the timeout checks and the emails already sent here)
   await pool.query("delete from jobs where person_id = any ($1) and kind in ('draft_job_check', 'send_email')", [[att.id, other.id, bare.id]]);
+  await pool.query("delete from jobs where kind in ('draft_job_check', 'send_email') and person_id in (select id from people where bd_member_id = $1)", [BD + 4]);
   await pool.end();
 });

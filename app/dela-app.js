@@ -3216,7 +3216,19 @@
   function genEstimate() {
     var a = genStore("secs");
     a = (Array.isArray(a) ? a : []).filter(function (n) { return typeof n === "number" && n > 0; }).sort(function (x, y) { return x - y; });
-    return a.length ? a[Math.floor(a.length / 2)] : GEN_FIRST;
+    return a.length ? a[Math.floor(a.length / 2)] : genFirst();
+  }
+  // Step 143 fix 1 (AI review 144, payments 2): the first wait is the server's number (the setting
+  // documents.draft_job.estimate_seconds, or the middle of Dela AI's latest writings), sent with the member's own data.
+  // GEN_FIRST is only the fallback for an answer without it.
+  function genFirst() { var n = me && me.gen ? Number(me.gen.first_seconds) : 0; return n > 0 ? n : GEN_FIRST; }
+  // The same number in words, for a sentence: "about a minute and a half"
+  function genAbout(secs) {
+    var halves = Math.max(1, Math.round(secs / 30));
+    if (halves === 1) return "about half a minute";
+    if (halves === 2) return "about a minute";
+    if (halves === 3) return "about a minute and a half";
+    return "about " + Math.floor(halves / 2) + (halves % 2 ? " and a half" : "") + " minutes";
   }
   function genLearn(secs) {
     var a = genStore("secs");
@@ -3226,9 +3238,18 @@
   }
   // Release 2 (switch gen_background): Dela AI writes on the server, so the member may leave or close the tab
   function bgOn() { return gpOn() && !!(me.switches || {}).gen_background; }
+  // Step 143 fix 1 (Stacey's agent report of 2026-12-23): with background writing on, the card first said "Keep this
+  // browser tab open" and a few seconds later "You can leave this page". While the start request is still out
+  // (job.asking) the card has no last line; it gets the right one when the server has answered.
   function genKeepText(job) {
+    if (job.asking) return "";
     return job.bg ? "You can leave this page or close Lawfecta. Dela AI tells you when your " + job.word + " is ready: in the bottom left corner of the page, in Notifications, and by email if you have left."
       : "Keep this browser tab open. You can open other pages in Dela AI or work in other tabs: Dela AI tells you here when your " + job.word + " is ready.";
+  }
+  function genKeepPaint() {
+    if (!gen.job) return;
+    var t = genKeepText(gen.job);
+    Array.prototype.forEach.call(app.querySelectorAll("[data-gen=keep]"), function (el) { el.textContent = t; if (t) el.removeAttribute("hidden"); else el.setAttribute("hidden", ""); });
   }
   function genSecs(job) { return Math.max(0, (Date.now() - job.at) / 1000); }
   function genStage(job) {
@@ -3254,7 +3275,7 @@
       h("p", { class: "gen-stage", "data-gen": "stage", role: "status", text: genStage(job) }),
       h("div", { class: "bar gen-bar", "aria-hidden": "true" }, h("span", { "data-gen": "bar", style: "width:" + genPct(job) + "%" })),
       h("p", { class: "gen-left", "data-gen": "left", text: genLeft(job) }),
-      h("p", { class: "small muted gen-keep", "data-gen": "keep", text: genKeepText(job) }));
+      h("p", { class: "small muted gen-keep", "data-gen": "keep", hidden: genKeepText(job) ? null : "", text: genKeepText(job) }));
   }
   // AI review of step 143 (tests 1): the card and the faded "Writing your SOP..." belong to the chat whose document is
   // being written. Another chat opened meanwhile shows neither: its button waits, with one line that says why (one
@@ -3384,8 +3405,11 @@
   }
   // Release 2: when Dela AI opens, one read of the writings that ended while the member was away. The server's list
   // is for one person and one workspace, so the read is made again when the member switches workspace.
+  // Step 143 fix 1 (AI review 144, tests 2): the read is made for every member the status card reaches, not only with
+  // gen_background on. A writing started before that switch was turned off (or before the member left the Access
+  // list) is still shown and still ends on the page, so the member never clicks for a second document.
   function genBoot() {
-    if (gen.gone || !bgOn()) return;
+    if (gen.gone || !gpOn()) return;
     var k = genWho() + "|" + me.side;
     if (gen.booted === k) return;
     gen.booted = k; genPoll();
@@ -3402,10 +3426,10 @@
     gen.host = h("div", { class: "gen-pops", id: "gen-pops", role: "region", "aria-label": "Documents Dela AI wrote for you" }, shown.map(function (p, i) {
       return h("div", { class: "gen-pop" + (p.ok ? "" : " bad"), id: i ? null : "gen-pop", role: fresh && !i && p === gen.pops[0] ? (p.ok ? "status" : "alert") : null },
         h("span", { class: "gen-pop-i", "aria-hidden": "true" }, icon(p.ok ? "book" : "doc")),
-        h("div", { class: "gen-pop-t" }, h("b", { text: p.ok ? "Your " + p.word + " is ready" : "Your " + p.word + " could not be written" }),
+        h("div", { class: "gen-pop-t" }, h("b", { text: p.head || (p.ok ? "Your " + p.word + " is ready" : "Your " + p.word + " could not be written") }),
           h("span", { class: "small", text: p.ok ? p.title : p.why }),
-          h("button", { class: "linkish gen-pop-go", type: "button", onclick: function () { genPopClose(p.key); p.open(); } }, p.ok ? "Open " + p.word : "Open the chat")),
-        h("button", { class: "gen-pop-x", type: "button", "aria-label": "Close: " + (p.ok ? "your " + p.word + " is ready" : "your " + p.word + " could not be written"), onclick: function () { genPopClose(p.key); } }, "\u00D7"));
+          h("button", { class: "linkish gen-pop-go", type: "button", onclick: function () { genPopClose(p.key); p.open(); } }, p.go || (p.ok ? "Open " + p.word : "Open the chat"))),
+        h("button", { class: "gen-pop-x", type: "button", "aria-label": "Close: " + (p.head || (p.ok ? "your " + p.word + " is ready" : "your " + p.word + " could not be written")), onclick: function () { genPopClose(p.key); } }, "\u00D7"));
     }));
     app.appendChild(gen.host);
   }
@@ -3423,7 +3447,9 @@
   function genSeen(id) { api.post("/documents/draft/seen", { id: id }).catch(function () { /* the next read shows it again */ }); }
   function genJobWord(j) { return j.doc_type === "policy" ? "policy" : j.doc_type === "sop" ? "SOP" : dwGenWord({ type: j.doc_type }); }
   function genWhy(reason) {
-    return reason === "timed_out" ? "Dela AI did not finish in time. Nothing was saved. Open the chat and click the button again."
+    // Step 143 fix 1 (AI review 144, payments 1): a writing reported as late may still end, so the words no longer say
+    // "Nothing was saved". The next click waits for that first writing, or opens the document it saved.
+    return reason === "timed_out" ? "Dela AI did not finish in time. Open the chat and click the button again. If your document was written after all, it opens."
       : reason === "playbook_limit" ? "Your plan's limit for saved documents is reached. Nothing was written."
       : reason === "firm_profile_needed" ? "Dela AI needs your firm profile first. Open the chat and click the button again."
       : (DOC_ERR[reason] || failText({ reason: reason })) + " Nothing was saved.";
@@ -3451,10 +3477,10 @@
   function genWait(job) {
     var mine = gen.job || {};
     if (gen.job) {
-      gen.job.bg = true; gen.job.id = job.id;
+      gen.job.bg = true; gen.job.asking = false; gen.job.id = job.id;
       if (Number(job.estimate_seconds) > 0) gen.job.est = Number(job.estimate_seconds);
       window.removeEventListener("beforeunload", genLeaveAsk);
-      Array.prototype.forEach.call(app.querySelectorAll("[data-gen=keep]"), function (el) { el.textContent = genKeepText(gen.job); });
+      genKeepPaint();
       // The countdown follows the server's usual time at once, and a screen reader hears that the tab may be closed
       // (the line said at the click was "Keep this browser tab open")
       genTick();
@@ -3467,18 +3493,44 @@
   }
   function genPollOn() { if (!gen.poll && !gen.gone) gen.poll = setInterval(genPoll, GEN_POLL_MS); }
   function genPollOff() { clearInterval(gen.poll); gen.poll = null; }
+  // Step 143 fix 1 (AI review 144, tests 3): reads that keep failing no longer leave the card on the page for ever.
+  // After GEN_FAILS failed reads in a row (the setting documents.draft_job.poll_fails, sent with the member's own
+  // data) the page stops asking, takes the card away and says where to look. Dela AI writes on. A sign in that
+  // ended stops the reads at once: the page already says "Your sign in ended". Nothing is marked seen and the
+  // request stays kept, so the next read (a reload, or coming back to the tab) shows how the writing ended.
+  var GEN_FAILS = 5; // rules-ok: the fallback for documents.draft_job.poll_fails when the server's answer does not carry it
+  function genFailsMax() { var n = me && me.gen ? Number(me.gen.poll_fails) : 0; return n > 0 ? n : GEN_FAILS; }
+  function genLost() {
+    genPollOff(); gen.fails = 0; gen.lost = true;
+    var ws = gen.waits; gen.waits = {};
+    Object.keys(ws).forEach(function (id) { ws[id].done({ ok: false, reason: "lost_touch" }); });
+  }
+  function genLostPop(word, who, side) {
+    genPop({ key: "lost", ok: false, who: who, side: side, word: word, head: "We lost touch with Dela AI", go: "Open Library",
+      why: "Your " + word + " may still be written. Look in your Library or in Notifications in a minute, or reload this page.",
+      open: function () { goTab("library"); window.scrollTo(0, 0); } });
+    dwSay("We lost touch with Dela AI. Look in your Library or Notifications.");
+  }
   function genPoll() {
-    if (gen.gone || !bgOn()) { genPollOff(); return; }
+    if (gen.gone || !gpOn()) { genPollOff(); return; }
     var who = genWho(), asked = me.side;
     api.get("/documents/draft/jobs").then(function (r) {
       // After "Sign out" an answer that was on its way changes nothing
       if (gen.gone || !r || !r.ok || !me) return;
+      gen.fails = 0;
+      if (gen.lost) { gen.lost = false; if (gen.pops.some(function (p) { return p.key === "lost"; })) { gen.pops = gen.pops.filter(function (p) { return p.key !== "lost"; }); genPaint(); } }
       // The list is this member's, for one workspace, and the answer says which one. A read that crossed a workspace
       // switch is not used: the next read is the new workspace's own.
       var side = r.side || asked;
       if (genWho() !== who || me.side !== side) return;
       genJobs(r.jobs || [], Number(r.estimate_seconds) || 0, who, side);
-    }).catch(function () { /* the next read tries again */ });
+    }).catch(function (e) {
+      if (gen.gone) return;
+      if (e && e.status === 401) { genPollOff(); return; }
+      gen.fails = (gen.fails || 0) + 1;
+      // Only a page that is waiting for a writing gives up; a single read (Dela AI opened) just ends
+      if (gen.fails >= genFailsMax() && (gen.poll || Object.keys(gen.waits).length)) genLost();
+    });
   }
   // jobs: what the server lists for this person (who) in this workspace (side). Everything this tab holds for
   // another workspace is left alone here: its pop-ups stay for that workspace, and nothing of it is marked seen.
@@ -3514,7 +3566,7 @@
         // A writing this tab did not start (the page was reloaded, or it runs in another tab): the card and the menu
         // line show it. The card is in the job's own chat only (genHere); another chat gets the waiting line.
         if (!gen.job && !gen.waits[j.id]) {
-          gen.job = { chat: j.chat_id, word: genJobWord(j), title: j.title, at: Date.parse(j.started_at) || Date.now(), est: Number(j.estimate_seconds) || est || GEN_FIRST, bg: true, id: j.id, who: who, side: side };
+          gen.job = { chat: j.chat_id, word: genJobWord(j), title: j.title, at: Date.parse(j.started_at) || Date.now(), est: Number(j.estimate_seconds) || est || genFirst(), bg: true, id: j.id, who: who, side: side };
           dw.genBusy = true;
           clearInterval(gen.timer); gen.timer = setInterval(genTick, 1000);
           gen.waits[j.id] = { who: who, side: side, done: function (r) {
@@ -3523,6 +3575,7 @@
             // typing there stays.
             var again = function () { if (!dwOnAsk()) return; if (chat.id === j.chat_id) drawChat(); else genFree(); };
             if (r.reason === "seen_elsewhere" || r.reason === "other_workspace") { again(); return; }
+            if (r.reason === "lost_touch") { again(); genLostPop(genJobWord(j), who, side); return; }
             if (r.ok) genReqDone(j.chat_id);
             if (r.ok && genAtChat(j.chat_id)) { genSeen(j.id); genOpenJob(Object.assign({}, j, { playbook_id: r.id, result: r }))(); return; }
             // The title is the one the document was saved with
@@ -3551,7 +3604,7 @@
   }
   // The member comes back to this tab: one read at once. It shows a writing that was started or ended in another tab,
   // and takes away a pop-up that was opened or closed there.
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && me && !gen.gone && bgOn()) genPoll(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && me && !gen.gone && gpOn() && (bgOn() || gen.poll || gen.lost)) genPoll(); });
   // Check of 2026-12-12 (third): at the plan's limit for saved documents the page said "Writing your playbook..."
   // and then "Limit reached". The room is looked at first, so the pop-up comes at once and nothing is written.
   function dwGenerate() {
@@ -3584,8 +3637,11 @@
     if (!dw.genReq || dw.genFor !== forChat) { dw.genReq = newId(); dw.genFor = forChat; }
     if (gpOn()) genReqKeep(forChat, dw.genReq);
     var word = dwGenWord(b);
-    dw.genBusy = true; genBegin(forChat, word, title); drawChat();
-    dwSay(gpOn() ? "Dela AI is writing your " + word + ". " + genLeft(gen.job) + ". Keep this browser tab open." : "Dela AI is writing your playbook from this conversation. This takes about a minute.");
+    dw.genBusy = true; genBegin(forChat, word, title);
+    // Step 143 fix 1: with background writing on, nothing about the tab is said until the server has answered
+    if (gen.job && bgOn()) gen.job.asking = true;
+    drawChat();
+    dwSay(gpOn() ? "Dela AI is writing your " + word + ". " + genLeft(gen.job) + "." + (bgOn() ? "" : " Keep this browser tab open.") : "Dela AI is writing your playbook from this conversation. This takes about a minute.");
     // Another chat was opened meanwhile: its buttons work again now
     var job = null, end = function (ok) { dw.genBusy = false; job = genEnd(ok); if (job && dwOnAsk() && chat.id !== forChat) genFree(); };
     // Step 143: the member went to another page while Dela AI wrote. Nothing is opened over what they are doing: the
@@ -3601,7 +3657,11 @@
       var body = { org_id: L.org_id, type: dwGenType(b), type_agreed: typeof stOn === "function" && stOn() ? true : undefined, request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, quick_answers: dwQaList(forChat), answers: { name: title } };
       // Step 143 release 2: with gen_background on, Dela AI writes on the server and this tab only waits for the job
       var send = bgOn() ? api.post("/documents/draft/start", body).then(function (r0) {
-        if (r0 && r0.ok === false && r0.reason === "background_off") return api.post("/documents/draft", body);
+        // The older way after all: now the tab must stay open, and the card and a screen reader say so
+        if (r0 && r0.ok === false && r0.reason === "background_off") {
+          if (gen.job && gen.job.asking) { gen.job.asking = false; genKeepPaint(); dwSay(genKeepText(gen.job)); }
+          return api.post("/documents/draft", body);
+        }
         if (r0 && r0.ok && r0.pending && r0.job) return genWait(r0.job);
         // It ended at once, or this request's job had ended earlier: marking it seen again changes nothing.
         // job_now: the server marked that job seen with this answer, so its pop-up (the member has left the chat
@@ -3618,6 +3678,8 @@
         // The member is in their other workspace: this tab let the writing go (genJobs). Dela AI writes on, the request
         // stays kept, and the workspace the writing belongs to shows how it ends. Nothing is marked seen here.
         if (r && r.reason === "other_workspace") { if (chat.id === forChat && dwOnAsk()) drawChat(); return; }
+        // Step 143 fix 1: the reads kept failing. The card goes, the request stays kept, and the page says where to look.
+        if (r && r.reason === "lost_touch") { if (chat.id === forChat && dwOnAsk()) drawChat(); genLostPop(word, job ? job.who : genWho(), job ? job.side : me.side); return; }
         if (jobId && !away()) genSeen(jobId);
         if (r && r.ok) {
           dw.genReq = null; genReqKeep(forChat, null); delete dwQa[forChat];
@@ -3626,7 +3688,10 @@
             lib.questions = r.questions || []; lib.docNotices = r.notices || []; lib.suggested = r.suggested_type || null;
             lib2Forget(); tab = "library"; draw(); openPlaybook(r.id, "read"); window.scrollTo(0, 0);
           };
-          if (away()) { genPop({ key: jobId ? "job:" + jobId : forChat, job: jobId, local: local, ok: true, who: job.who, side: job.side, word: word, title: title, id: String(r.id), org: L.org_id, open: openIt }); if (chat.id === forChat) drawChat(); return; }
+          // Step 143 fix 1 (AI review 135): each document has its own pop-up, so a second SOP from the same chat no
+          // longer replaces the unopened pop-up of the first. The newest is on top, up to GEN_POPS. A "could not be
+          // written" pop-up of this chat is replaced by the document that was written after all.
+          if (away()) { gen.pops = gen.pops.filter(function (x) { return !(x.key === forChat && !x.ok); }); genPop({ key: jobId ? "job:" + jobId : forChat + ":" + r.id, job: jobId, local: local, ok: true, who: job.who, side: job.side, word: word, title: title, id: String(r.id), org: L.org_id, open: openIt }); if (chat.id === forChat) drawChat(); return; }
           openIt();
           return;
         }
@@ -30408,7 +30473,7 @@
     };
     var stop = function (t) { leftOff(); start.busy = false; if (go) go.disabled = false; say(t); };
     var write = function (again) {
-      say(gpOn() ? "Dela AI is writing your first document, with your tools in the steps. This usually takes about a minute and a half. Keep this page open until it is ready." : "Dela AI is writing your first document, with your tools in the steps. This takes up to a minute.");
+      say(gpOn() ? "Dela AI is writing your first document, with your tools in the steps. This usually takes " + genAbout(genEstimate()) + ". Keep this page open until it is ready." : "Dela AI is writing your first document, with your tools in the steps. This takes up to a minute.");
       leftOn();
       api.post("/start/document", { request_id: start.req, starter_id: start.pick ? start.pick.id : "", task: start.pick ? "" : start.task }).then(function (r) {
         // The tools screen was skipped, so the firm profile the document needs was never made: make it now, once

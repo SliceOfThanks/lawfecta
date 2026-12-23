@@ -2480,6 +2480,33 @@
           "note": "With at least 3 finished writings, the wait shown is the middle value of the newest 20, rounded to 5 seconds. It was 60 until Stacey's agent report of 2026-12-22, where the real waits were 75 to 85 seconds."
         },
         {
+          "key": "documents.draft_job.late_seconds",
+          "label": "Background writing: seconds after the timeout in which a first writing may still end, so a new click waits for it and nothing is written twice",
+          "value": 240,
+          "unit": "seconds",
+          "status": "R",
+          "source": "Claude 2026-12-23 (step 143 fix 1, AI review 144)",
+          "note": "After this time a new click starts the writing again, unless the document was saved after all: then that document opens."
+        },
+        {
+          "key": "documents.draft_job.keep_days",
+          "label": "Background writing: days a finished writing's record is kept before it is removed",
+          "value": 30,
+          "unit": "days",
+          "status": "R",
+          "source": "Claude 2026-12-23 (step 143 fix 1, AI review 144)",
+          "note": "The record holds the document's title and Dela AI's answer. The document itself stays in the Library; only the record of the writing is removed."
+        },
+        {
+          "key": "documents.draft_job.poll_fails",
+          "label": "Background writing: failed reads in a row before the page stops asking and tells the member to look in the Library or Notifications",
+          "value": 5,
+          "unit": "reads",
+          "status": "R",
+          "source": "Claude 2026-12-23 (step 143 fix 1, AI review 144)",
+          "note": "The page asks every 4 seconds while Dela AI writes, so 5 is about 20 seconds without an answer. Dela AI writes on; only the page stops waiting."
+        },
+        {
           "key": "documents.chat.quick_answers_max",
           "label": "Quick answers Dela AI asks for before it writes a draft from a chat",
           "value": 5,
