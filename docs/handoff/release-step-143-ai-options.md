@@ -9,7 +9,7 @@ Categories and sections are named exactly as the help articles in this project n
 ## 1. What was released
 - Feature: AI options. Settings has three tabs (General, Subscription, AI options). The AI options tab says what Dela AI runs on and holds two optional extras, each set up in three short screens: the member's own API key from OpenAI or Anthropic, and the Dela AI MCP connector for ChatGPT or Claude.
 - Version: step 143, with fix 1 and fix 2.
-- RELEASE COMMIT AND RECORD: filled by the releasing agent
+- Release: commit c0786825, release record 69, on 2026-12-23 (step 143 itself was commit f2b1ecf4, release record 63; fix 1 was commit ba33fbdf, release record 65)
 - Where: Lawfecta (www.lawfecta.co). Released to everyone on 2026-12-23. (The code first went out on 2026-12-22 with the switch off, then the Lawfecta Team checked it.)
 - For: attorneys and freelancers
 - Switch: settings_tabs. State: "Everyone" since 2026-12-23.
