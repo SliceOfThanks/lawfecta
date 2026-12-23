@@ -62,13 +62,14 @@ begin
   -- Discussions for the lists
   t1 := (dela_community_post(att, 'attorney', '{"board":"everyone","title":"How do you brief a new freelancer?","body":"What goes in your first message?","request_id":"h1"}')->>'id')::uuid;
   t2 := (dela_community_post(att, 'attorney', '{"board":"attorneys","title":"Trust accounting checklist","body":"Who has one? 100% needed.","request_id":"h2"}')->>'id')::uuid;
-  t3 := (dela_community_post(own, 'freelancer', '{"board":"agency_owners","title":"Quality checks as the agency grows","body":"How do you document them?","request_id":"h3"}')->>'id')::uuid;
+  t3 := (dela_community_post(own, 'freelancer', '{"board":"agency_owners","title":"Quality checks zq144 as the agency grows","body":"How do you document them?","request_id":"h3"}')->>'id')::uuid;
   t4 := (dela_community_post(fl, 'freelancer', '{"board":"freelancers","title":"Rates for rush work","body":"Do you charge more for a_b rush?","request_id":"h4"}')->>'id')::uuid;
   perform t_ok(t3 is not null, 'the agency owner posts in the lounge');
   perform t_ok(dela_community_post(mem, 'freelancer', '{"board":"agency_owners","title":"Let me in please","body":"x","request_id":"h5"}')->>'reason' = 'not_found', 'a team member cannot post in it');
   perform t_ok(dela_hub_topic(mem, 'freelancer', t3)->>'reason' = 'not_found' and dela_community_reply(mem, 'freelancer', t3, 'hello', 'h6')->>'reason' = 'not_found', 'nor open or answer a discussion of it by its id');
   r1 := (dela_community_reply(fl, 'freelancer', t1, 'A short goal, the deadline and one example.', 'h7')->>'id')::uuid;
   r2 := (dela_community_reply(own, 'freelancer', t1, 'Add who decides and when to check in.', 'h8')->>'id')::uuid;
+  -- Both replies are written in one transaction here, so they share a time: the checks below find each by its id
 
   -- The lists: every space of the member, one space, and never another's
   r := dela_hub_topics(fl, 'freelancer', '{}');
@@ -93,8 +94,8 @@ begin
   perform t_ok(exists (select 1 from notifications where person_id = fl and title = 'Your reply was marked as the answer' and link = '/dela?tab=community&topic=' || t1), 'the member who wrote it is told');
   perform t_ok((dela_community_solve(att, 'attorney', t1, r1)->>'unchanged')::boolean and (select count(*) from notifications where person_id = fl and title = 'Your reply was marked as the answer') = 1, 'a second click changes nothing and sends no second notice');
   r := dela_hub_topic(fl, 'freelancer', t1);
-  perform t_ok((r->'topic'->>'solved')::boolean and (r->'topic'->>'answer')::uuid = r1 and (r->'replies'->0->>'is_answer')::boolean and (r->'replies'->1->>'is_answer')::boolean = false, 'the discussion shows which reply is the answer');
-  perform t_ok((r->'topic'->>'can_solve')::boolean = false and (r->'topic'->>'can_edit')::boolean = false and (r->'replies'->0->>'can_edit')::boolean and (r->'replies'->1->>'can_edit')::boolean = false, 'a member may edit their own reply only, and not mark the answer');
+  perform t_ok((r->'topic'->>'solved')::boolean and (r->'topic'->>'answer')::uuid = r1 and (select (x->>'is_answer')::boolean from jsonb_array_elements(r->'replies') x where (x->>'id')::uuid = r1) and (select (x->>'is_answer')::boolean from jsonb_array_elements(r->'replies') x where (x->>'id')::uuid = r2) = false, 'the discussion shows which reply is the answer');
+  perform t_ok((r->'topic'->>'can_solve')::boolean = false and (r->'topic'->>'can_edit')::boolean = false and (select (x->>'can_edit')::boolean from jsonb_array_elements(r->'replies') x where (x->>'id')::uuid = r1) and (select (x->>'can_edit')::boolean from jsonb_array_elements(r->'replies') x where (x->>'id')::uuid = r2) = false, 'a member may edit their own reply only, and not mark the answer');
   perform t_ok((dela_hub_topic(att, 'attorney', t1)->'topic'->>'can_solve')::boolean and (dela_hub_topic(team, 'attorney', t1)->'topic'->>'can_solve')::boolean, 'the author and the Team may mark the answer');
   perform t_ok(exists (select 1 from jsonb_array_elements(dela_hub_topics(fl, 'freelancer', '{"filter":"solved"}')->'topics') x where (x->>'id')::uuid = t1 and (x->>'solved')::boolean), '"Solved" now holds it');
   perform t_ok((dela_community_solve(att, 'attorney', t1, r2)->>'solved')::boolean, 'the author moves the mark to another reply');
@@ -113,8 +114,8 @@ begin
   perform t_ok(exists (select 1 from jsonb_array_elements(dela_hub_topics(fl, 'freelancer', '{"q":"BRIEF a new"}')->'topics') x where (x->>'id')::uuid = t1), 'search finds words of a title, whatever the capitals');
   perform t_ok(exists (select 1 from jsonb_array_elements(dela_hub_topics(fl, 'freelancer', '{"q":"deadline and one example"}')->'topics') x where (x->>'id')::uuid = t1), 'and words of a reply');
   perform t_ok((dela_hub_topics(fl, 'freelancer', '{"q":"Trust accounting"}')->>'total')::int = 0, 'a freelancer''s search never returns the Attorney Room');
-  perform t_ok((dela_hub_topics(mem, 'freelancer', '{"q":"Quality checks"}')->>'total')::int = 0, 'a team member''s search never returns the owners'' lounge');
-  perform t_ok((dela_hub_topics(own, 'freelancer', '{"q":"Quality checks"}')->>'total')::int = 1, 'the owner''s search does');
+  perform t_ok((dela_hub_topics(mem, 'freelancer', '{"q":"Quality checks zq144"}')->>'total')::int = 0, 'a team member''s search never returns the owners'' lounge');
+  perform t_ok((dela_hub_topics(own, 'freelancer', '{"q":"Quality checks zq144"}')->>'total')::int = 1, 'the owner''s search does');
   perform t_ok((dela_hub_topics(att, 'attorney', '{"q":"100%"}')->>'total')::int = 1, 'a percent sign is a percent sign');
   perform t_ok((dela_hub_topics(att, 'attorney', '{"q":"%"}')->>'total')::int = 1, 'and matches only text that has one');
   perform t_ok((dela_hub_topics(fl, 'freelancer', '{"q":"a_b"}')->>'total')::int = 1 and (dela_hub_topics(fl, 'freelancer', '{"q":"axb"}')->>'total')::int = 0, 'an underscore is an underscore');
