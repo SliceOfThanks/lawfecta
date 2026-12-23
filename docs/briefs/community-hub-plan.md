@@ -63,6 +63,7 @@ Her words, in short: Heights is the course. Beside it she builds custom web page
 - Two locks. Dela AI lists a tool only for a member who bought the product. The website page keeps its own "Protect Page", "Only Allow Digital Product Buyers" setting, so the address refuses anyone else even when it is copied.
 - Quick access while working: a button "My tools" on the freelancer's work screens (the project page and the work page) opens a side panel with the tools of every program the member bought; a click opens the tool beside the work. The left menu is not changed. Claude's reading of "if an attorney hires a freelancer, they're able to quickly access these tools": "they" is the hired freelancer. To confirm with Stacey.
 - The same list serves attorneys when a program is for attorneys.
+- MOCKUP APPROVED by Stacey 2026-12-23 ("Mockup approved"): docs/mockups/community/programs-and-tools-mockup.html, four screens (My Programs, the program space, a tool open, "My tools" on a work screen). Screen 4 says only the freelancer sees their own tools, so that reading stands. The plan as a whole still waits for her word.
 - TO CHECK IN THE AUDIT: that a website page can show without the website's header and footer inside the Dela AI page; that material embedded in such a page still works one frame deeper; that the page's own protection knows the member is signed in when shown this way.
 
 ### One vault page, two possible sources
