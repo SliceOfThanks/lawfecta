@@ -8,6 +8,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 
 ## Step 143W, 2026-12-21: the wait while Dela AI writes a document, RELEASE 1 RELEASED 2026-12-22 about 17:45 UTC FOR THE LAWFECTA TEAM AND THE ACCESS LIST (release record 67), switch gen_progress, branch claude/sleepy-brown-6vyvqw
+- FIX 1b, 2026-12-23 (in the fix 1 release): GitHub Tests failed on 5a02ab9e in gen-wait section 5. A real fault the stricter test found: one request sent twice on the old route (a reload in the middle of a writing, then the click again), both ending at the same moment, gave the second a server error (unique key playbooks_org_id_request_id_key). docCreate in app.ts now asks again and returns the document as a duplicate. Test: draft_jobs_test.ts "fix 1b". Code only, no migration.
 - THE SITE NOW RUNS fe33abb9896759352bd6e5ceabeda5da27dac675: api function 264 (unchanged, this release has no server change), migrations 0706_gen_progress and 0708_help_gen_wait, health "ok", GitHub Tests run 51106201097. It holds everything live before it (step 142's be837507 included). A LATER RELEASE FROM ANY CHAT MUST CONTAIN fe33abb9.
 - FIX 1, 2026-12-23, BUILT AND TESTED, NOT RELEASED (it waits for Stacey's word; nothing was changed on the site, which still runs 0861ec70). What it holds:
   - Stacey 2026-12-23, "Yes, leave the title out of the email": the email "Your SOP is ready" has no document title; the notification keeps it.

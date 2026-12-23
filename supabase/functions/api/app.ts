@@ -3744,7 +3744,15 @@ async function docSave(ctx: Ctx, s: Session, id: string, baseVersion: number, ra
 
 async function docCreate(ctx: Ctx, s: Session, org: string, requestId: string, raw: unknown, source: string, note: string, firm: DocFirm, sourceRef = ""): Promise<Record<string, any>> {
   const prep = await docPrepare(ctx, firm, raw, null, org, { person: s.person_id });
-  const r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p: { person_id: s.person_id, org_id: org, request_id: requestId, body: prep.body, ...prep.meta, source, source_ref: sourceRef, note } });
+  const p = { person_id: s.person_id, org_id: org, request_id: requestId, body: prep.body, ...prep.meta, source, source_ref: sourceRef, note };
+  // Step 143 fix 1b: the same request can end twice at the same moment (a reload in the middle of a writing, then the
+  // click again). The database lets one save it; the other asks again and gets that document as a duplicate.
+  let r: Record<string, any>;
+  try { r = await ctx.deps.rpc("dela_pb_create", { p }) as Record<string, any>; }
+  catch (e) {
+    if (!String((e as Error)?.message ?? e).includes("playbooks_org_id_request_id_key")) { console.error("rpc", "dela_pb_create", String((e as Error)?.message ?? e).slice(0, 300)); throw new HttpError(500, "server_error"); }
+    r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p });
+  }
   if (r?.ok && !r.duplicate) await rpc(ctx, "dela_doc_apply", { p_id: r.id, p: { ...prep.doc, person_id: s.person_id, what_changed: note || "First version" } });
   return { ...r, check: prep.check, notices: prep.notices, body: prep.body };
 }

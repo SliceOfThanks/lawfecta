@@ -193,6 +193,19 @@ Deno.test("two starts of one request at the same moment write one document", asy
   assertEquals([writes - before, await docsOf(org2, "twice1"), (await jobs(other)).jobs.length, (await notes(other, "in_app")).length], [1, 1, 1, 1], "one AI request, one document, one job, one notification");
 });
 
+// Step 143 fix 1b: a reload in the middle of a writing, then the click again, sends the same request a second time on
+// the old route. When both end at the same moment the second must get the document, not a server error.
+Deno.test("fix 1b: one request sent twice on the old route, both ending at the same moment: both answers are the one document", async () => {
+  draftAnswer = sopDraft("Close the month");
+  const release = holdAi();
+  const both = Promise.all([call("POST", "/documents/draft", other.token, ask(org2, "Close the month", "same1")), call("POST", "/documents/draft", other.token, ask(org2, "Close the month", "same1"))]);
+  await new Promise((r) => setTimeout(r, 300));
+  release();
+  const [a, b] = await both;
+  assertEquals([a.status, b.status, a.body.ok, b.body.ok], [200, 200, true, true], JSON.stringify([a.body, b.body]));
+  assertEquals([a.body.id === b.body.id, await docsOf(org2, "same1")], [true, 1], "the same document for both, and one saved");
+});
+
 Deno.test("the member has left: the notification and one email, through the mail adapter; never a second of either", async () => {
   draftAnswer = sopDraft("Remote work");
   const release = holdAi();
