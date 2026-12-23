@@ -104,7 +104,11 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "90": ROOT / "supabase" / "migrations" / "0714_help_linkedin_import.sql",
          # Wave 91 adds no article: the freelancer's Profile guide names "Import from LinkedIn" where it named "Fill from
          # listing" (step 141 opened to everyone)
-         "91": ROOT / "supabase" / "migrations" / "0745_help_profile_import_button.sql"}
+         "91": ROOT / "supabase" / "migrations" / "0745_help_profile_import_button.sql",
+         # Wave 93 adds no article: step 143 opened to everyone. Eight older guides point to the AI options guides and
+         # say where things are on the General tab, and two step 143 guides lose their "earlier layout" line. The three
+         # guides to the earlier Settings page are taken down by 0751, outside the seeds
+         "93": ROOT / "supabase" / "migrations" / "0750_help_ai_options_everyone.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

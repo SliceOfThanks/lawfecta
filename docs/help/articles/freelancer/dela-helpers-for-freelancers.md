@@ -3,7 +3,7 @@ slug: dela-helpers-for-freelancers
 title: Dela AI helpers for freelancers
 audience: freelancer
 wave: 10
-revised: 70, 88
+revised: 70, 88, 93
 kind: article
 switch: fl_writing_help
 screen: ""
@@ -88,7 +88,7 @@ You know which helper fits each task, your profile and proposals are complete an
 - **"This looks like it contains a full Social Security number or ITIN":** remove the sensitive data and try again. Sensitive data never goes in Dela AI.
 - **"This may include client information":** take the client details out, or confirm that there are none.
 - **Dela AI could not write a box:** a fact was missing. Add it to your notes or write the box yourself.
-- **You have used this month's Dela AI actions:** write it yourself, add your own AI key in Settings, or wait for the 1st of the month. See [Use your own AI key](help:own-ai-key).
+- **You have used this month's Dela AI actions:** write it yourself, add your own API key in Settings, AI options, or wait for the 1st of the month. See [Use your own API key (OpenAI or Claude)](help:own-api-key).
 - **The question box says you have no answers left today:** search the guides on the Help page, or come back tomorrow.
 
 ## Related

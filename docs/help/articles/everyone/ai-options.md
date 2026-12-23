@@ -3,6 +3,7 @@ slug: ai-options
 title: AI options: what Dela AI runs on
 audience: everyone
 wave: 86
+revised: 93
 kind: article
 switch: settings_tabs
 screen: aioptions
@@ -60,7 +61,6 @@ Need more actions? The first box has the link "Need more actions? See plans."
 ## If something goes wrong
 - **The first box is red and says "Dela AI needs your attention":** your own key stopped working. The box says what happened and has the buttons **Use my included actions** and **Replace key**. When the cause is billing, it also has a button that opens the billing page (**Open OpenAI billing** or **Open Claude billing help**). AI requests will not run until you fix the key or click **Use my included actions**. The **General** tab shows a red note with the link "Open AI options to fix it" for as long as this lasts.
 - **An extra says "Opens soon.":** it is not available for your account yet. Dela AI still works with your plan.
-- **You do not see the AI options tab:** your Settings page still has the earlier layout. Follow [Your settings and account](help:settings-and-account) instead.
 
 ## Related
 - [Use your own API key (OpenAI or Claude)](help:own-api-key)

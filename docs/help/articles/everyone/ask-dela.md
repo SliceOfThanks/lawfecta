@@ -3,7 +3,7 @@ slug: ask-dela
 title: Ask Dela AI, start to finish
 audience: everyone
 wave: 2
-revised: 70, 88
+revised: 70, 88, 93
 kind: article
 switch: ai_generation
 screen: ask
@@ -47,5 +47,5 @@ You leave the chat with a usable result: a plan, a checklist, a reply, or a save
 
 ## Related
 - [Teach Dela AI how you work](help:teach-dela)
-- [Use your own AI key](help:own-ai-key)
+- [Use your own API key (OpenAI or Claude)](help:own-api-key)
 - [Dela AI actions and your usage](help:dela-actions-and-usage)

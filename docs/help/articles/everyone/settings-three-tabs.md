@@ -3,6 +3,7 @@ slug: settings-three-tabs
 title: Your settings: General, Subscription and AI options
 audience: everyone
 wave: 86
+revised: 93
 kind: article
 switch: settings_tabs
 screen: ai
@@ -51,7 +52,6 @@ Dela AI looks and works the way you want, only you can get into your account, an
 - **You cannot sign in:** use "Forgot Password? Click to Reset Password" on the login page.
 - **A red note at the top of General says your key stopped working:** click "Open AI options to fix it" in that note.
 - **You cannot find the AI key or the ChatGPT and Claude connection:** click the **AI options** tab.
-- **You do not see three tabs:** your Settings page still has the earlier layout. Follow [Your settings and account](help:settings-and-account) instead.
 
 ## Related
 - [AI options: what Dela AI runs on](help:ai-options)

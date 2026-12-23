@@ -1,33 +1,36 @@
 # Release hand-off: AI options (Settings in three tabs, own API key, MCP connector), version step 143
 
-Written 2026-12-21, before the release, from the plan (docs/briefs/step-143-ai-options.md) and mock-up 2
-(docs/mockups/step-143-ai-options-mockup.html). This document lists every change to make in the outside knowledge base
+Written 2026-12-21 and brought up to date on 2026-12-23, the day the feature was released to everyone.
+This document lists every change to make in the outside knowledge base
 (the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in Dela AI.
-It stands on its own. Categories and sections are named exactly as the help articles in this project name them.
-Lines that start with "TO FILL AT RELEASE:" hold facts known only when the version is released.
-TO FILL AT RELEASE: check every button and heading named in sections 3 and 7 against the released screens (the list of quoted names is in section 9), then change the second sentence above to "Every name, number and step below was checked against the released feature."
+It stands on its own. Every name, number and step below was checked against the released feature.
+Categories and sections are named exactly as the help articles in this project name them.
 
 ## 1. What was released
 - Feature: AI options. Settings has three tabs (General, Subscription, AI options). The AI options tab says what Dela AI runs on and holds two optional extras, each set up in three short screens: the member's own API key from OpenAI or Anthropic, and the Dela AI MCP connector for ChatGPT or Claude.
-- Version: step 143. Release commit f2b1ecf44f745e7389034ca9cba60479b941fac4, release record 63.
-- Where: Lawfecta (www.lawfecta.co). Released 2026-12-22.
+- Version: step 143, with fix 1 and fix 2.
+- RELEASE COMMIT AND RECORD: filled by the releasing agent
+- Where: Lawfecta (www.lawfecta.co). Released to everyone on 2026-12-23. (The code first went out on 2026-12-22 with the switch off, then the Lawfecta Team checked it.)
 - For: attorneys and freelancers
-- Switch: settings_tabs. Off at release, then on for the Lawfecta Team, then on for everyone. State on 2026-12-22: "Off".
-- In short: with the switch on, a member opens Settings and sees three tabs. "AI options" first says "Dela AI is ready to use" and how many Dela AI actions are left, so a member who wants nothing more can stop there. Below it are two optional boxes: "Use Dela AI inside ChatGPT or Claude (MCP)" and "Run Dela AI on your own OpenAI or Claude account". Each opens a setup of three screens with one question per screen. With the switch off, Settings is exactly as before.
+- Switch: settings_tabs. State: "Everyone" since 2026-12-23.
+- Fix 1, part of this version: the box "Use Dela AI inside ChatGPT or Claude (MCP)" lists only the connected apps of the workspace the member is in. An app connected in the member's other workspace gets one line, for example "Your Freelancer workspace has 1 connected app. Switch workspaces to see or disconnect it." The last screen of the app setup takes only an approval for this workspace. The status box sentence is "They reset on the 1st of each month (Pacific time)."
+- Fix 2, part of this version: the look. The three boxes on AI options are white rounded cards, the tab names "General", "Subscription" and "AI options" are dark red, and each setup sits in one white card. No wording, button or step changed.
+- In short: a member opens Settings and sees three tabs. "AI options" first says "Dela AI is ready to use" and how many Dela AI actions are left, so a member who wants nothing more can stop there. Below it are two optional boxes: "Use Dela AI inside ChatGPT or Claude (MCP)" and "Run Dela AI on your own OpenAI or Claude account". Each opens a setup of three screens with one question per screen.
 - Page: https://www.lawfecta.co/dela?tab=aioptions (Settings, the tab "AI options"). The General tab is https://www.lawfecta.co/dela?tab=ai and the Subscription tab is https://www.lawfecta.co/dela?tab=subscription
 
 How the help articles follow the switch:
 - Dela AI's Help Center can show an article only when a switch is on. It cannot hide an article when a switch is on.
-- So this release adds four new articles tied to settings_tabs and leaves the three earlier articles as they are. A member with the earlier Settings page sees only the earlier articles. A member with the new Settings page sees the new articles, and the earlier three as well until they are taken down.
-- The outside knowledge base has no switches. Do sections 3 and 7 there only once settings_tabs is on for everyone, and do section 5 at the same time. Until then, change nothing in the outside knowledge base.
-- Hold this whole document until settings_tabs is on for everyone.
+- So the four new articles are tied to settings_tabs. The switch is on for everyone since 2026-12-23, so every member sees them.
+- Every member now has the new Settings page, so the three earlier articles are taken down in this release (section 5) and the eight articles that pointed to them are revised (section 4). Both are done by help wave 93.
+- Two of the new articles, "AI options: what Dela AI runs on" and "Your settings: General, Subscription and AI options", each had one line under "If something goes wrong" for a member who still had the earlier Settings page. No member has that page now, so help wave 93 took both lines out. The texts in section 3 are the articles without those lines.
+- The outside knowledge base has no switches. Sections 3, 4, 5 and 7 all apply from 2026-12-23.
 
 ## 2. Summary of changes
 - Articles to create: 4
-- Articles to revise: 0 at this release. 8 articles get small changes once settings_tabs is on for everyone (section 4)
-- Articles to remove: 0 at this release. 3 once settings_tabs is on for everyone (section 5)
+- Articles to revise: 8, with 12 small changes in all (section 4)
+- Articles to remove: 3 (section 5)
 - Articles to move or rename: 0
-- Screenshots to add, replace or remove: 8 to add at this release. 3 to remove once settings_tabs is on for everyone (section 7)
+- Screenshots to add, replace or remove: 8 to add and 3 to remove (section 7)
 
 ## 3. Articles to create
 
@@ -93,7 +96,6 @@ Need more actions? The first box has the link "Need more actions? See plans."
 ## If something goes wrong
 - **The first box is red and says "Dela AI needs your attention":** your own key stopped working. The box says what happened and has the buttons **Use my included actions** and **Replace key**. When the cause is billing, it also has a button that opens the billing page (**Open OpenAI billing** or **Open Claude billing help**). AI requests will not run until you fix the key or click **Use my included actions**. The **General** tab shows a red note with the link "Open AI options to fix it" for as long as this lasts.
 - **An extra says "Opens soon.":** it is not available for your account yet. Dela AI still works with your plan.
-- **You do not see the AI options tab:** your Settings page still has the earlier layout. Follow [Your settings and account](help:settings-and-account) instead.
 
 ## Related
 - [Use your own API key (OpenAI or Claude)](help:own-api-key)
@@ -327,7 +329,6 @@ Dela AI looks and works the way you want, only you can get into your account, an
 - **You cannot sign in:** use "Forgot Password? Click to Reset Password" on the login page.
 - **A red note at the top of General says your key stopped working:** click "Open AI options to fix it" in that note.
 - **You cannot find the AI key or the ChatGPT and Claude connection:** click the **AI options** tab.
-- **You do not see three tabs:** your Settings page still has the earlier layout. Follow [Your settings and account](help:settings-and-account) instead.
 
 ## Related
 - [AI options: what Dela AI runs on](help:ai-options)
@@ -335,9 +336,7 @@ Dela AI looks and works the way you want, only you can get into your account, an
 - [Change your plan](help:change-plan)
 
 ## 4. Articles to revise
-None at this release. No article that exists today was changed in docs/help/articles.
-
-Once settings_tabs is on for everyone and the three articles in section 5 are taken down, these articles need the small changes below, in Dela AI (a later help wave) and in the outside knowledge base. They are listed now so nothing is missed. Until then their links still work, because the earlier articles stay.
+Eight articles were revised at this release, on 2026-12-23, with the 12 small changes below. In Dela AI they were made by help wave 93. Why: settings_tabs is on for everyone, so Settings has three tabs for every member, and the three articles in section 5 are taken down. Each change points a link to the article that replaces one of those three, or names the tab a card is on. Make the same changes in the outside knowledge base.
 
 | Article (category, section) | File | Where in the article | Old wording | New wording |
 | --- | --- | --- | --- | --- |
@@ -354,14 +353,12 @@ Once settings_tabs is on for everyone and the three articles in section 5 are ta
 | What Dela AI is and how it works (Platform Overview, Getting started with Dela AI) | docs/help/articles/everyone/what-is-dela.md | Use it to full capacity | (see [Use Dela AI from ChatGPT or Claude](help:dela-in-chatgpt-claude)) | (see [Use Dela AI from ChatGPT or Claude (MCP connector)](help:dela-ai-mcp-connector)) |
 | Dela AI helpers for freelancers | docs/help/articles/freelancer/dela-helpers-for-freelancers.md | If something goes wrong | add your own AI key in Settings, or wait for the 1st of the month. See [Use your own AI key](help:own-ai-key). | add your own API key in Settings, AI options, or wait for the 1st of the month. See [Use your own API key (OpenAI or Claude)](help:own-api-key). |
 
-TO FILL AT RELEASE: check every row's old wording against docs/help/articles on the day the table is used, in case an article changed in between.
+Checked on 2026-12-23: every row's old wording stood exactly once in its article as it was before this release (git show HEAD), every row's new wording stands in the article file now, and the 12 rows are the whole difference in the wording of these eight files.
 
 Steps added or removed: None
 
 ## 5. Articles to remove
-None at this release.
-
-Once settings_tabs is on for everyone, remove these three. In Dela AI they are taken down in the admin area (Help tab, set each to draft) or by a later help wave. Do not remove them while any member still has the earlier Settings page.
+Three articles are removed at this release, on 2026-12-23. In Dela AI, help wave 93 sets each of them to draft, so members no longer see them. Their slugs in this project are own-ai-key, dela-in-chatgpt-claude and settings-and-account. Each has a new article that replaces it, named in the last column.
 
 | Article title | Category | Section | Why | Replaced by |
 | --- | --- | --- | --- | --- |
@@ -373,7 +370,7 @@ Once settings_tabs is on for everyone, remove these three. In Dela AI they are t
 None
 
 ## 7. Annotated screenshots
-The eight pictures to add were taken on 2026-12-21 with tools/help_shots.mjs, the way every earlier help picture was taken: on the local test server, as a test member with made-up data, from the code of this version. They are saved under docs/images/help. TO FILL AT RELEASE: take them again with `node tools/help_shots.mjs ai-options own-api-key dela-ai-mcp-connector settings-three-tabs` if a screen changed after 2026-12-21.
+All eight pictures to add were retaken on 2026-12-22 with the new look (fix 2: white rounded cards, dark red tab names), with tools/help_shots.mjs, the way every earlier help picture was taken: on the local test server, as a test member with made-up data, from the code of this version. They are saved under docs/images/help. The three pictures to remove belong to the three articles in section 5.
 
 | Add, replace or remove | File and GitHub link | Article and step | What the annotation points at | Alt text |
 | --- | --- | --- | --- | --- |
@@ -385,24 +382,24 @@ The eight pictures to add were taken on 2026-12-21 with tools/help_shots.mjs, th
 | Add | docs/images/help/dela-ai-mcp-connector/2.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/dela-ai-mcp-connector/2.png) | Use Dela AI from ChatGPT or Claude (MCP connector), step 4 | App setup, screen 2, the address blurred. 1: the heading "Copy your Dela AI MCP address". 2: the button "Copy MCP address". 3: "Next" | Screen 2: the MCP address and "Copy MCP address" |
 | Add | docs/images/help/dela-ai-mcp-connector/3.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/dela-ai-mcp-connector/3.png) | Use Dela AI from ChatGPT or Claude (MCP connector), step 5 | App setup, screen 3, ChatGPT chosen. 1: the heading "Add the Dela AI MCP connector in ChatGPT". 2: the four steps. 3: the box "Can't find the menu in step 2?". 4: the button "I approved it" | Screen 3: the four steps for the app you chose |
 | Add | docs/images/help/settings-three-tabs/1.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/settings-three-tabs/1.png) | Your settings: General, Subscription and AI options, step 1 | Settings on the "General" tab. 1: the tab "General". 2: the tab "Subscription". 3: the tab "AI options". 4: the card "Account and security" | Settings with its three tabs, on General |
-| Remove, once settings_tabs is on for everyone | docs/images/help/own-ai-key/1.png | Use your own AI key (OpenAI or Claude), step 2 | Goes with the article in section 5 | The "Which AI model Dela AI uses" card in Settings |
-| Remove, once settings_tabs is on for everyone | docs/images/help/dela-in-chatgpt-claude/1.png | Use Dela AI from ChatGPT or Claude, step 1 | Goes with the article in section 5 | The connector card |
-| Remove, once settings_tabs is on for everyone | docs/images/help/settings-and-account/1.png | Your settings and account, step 1 | Goes with the article in section 5 | Settings |
+| Remove | docs/images/help/own-ai-key/1.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/own-ai-key/1.png) | Use your own AI key (OpenAI or Claude), step 2 | Goes with the article in section 5 | The "Which AI model Dela AI uses" card in Settings |
+| Remove | docs/images/help/dela-in-chatgpt-claude/1.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/dela-in-chatgpt-claude/1.png) | Use Dela AI from ChatGPT or Claude, step 1 | Goes with the article in section 5 | The connector card |
+| Remove | docs/images/help/settings-and-account/1.png (https://github.com/SliceOfThanks/lawfecta/blob/claude/great-johnson-9yoyik/docs/images/help/settings-and-account/1.png) | Your settings and account, step 1 | Goes with the article in section 5 | Settings |
 
 (The HelpCrunch copy under exports/helpcrunch is rebuilt only when Stacey asks for it, CLAUDE.md "HelpCrunch only when Stacey asks".)
 
 ## 8. Consistency check
-- [ ] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version.
-- [ ] Every button and box name matches the screen.
-- [ ] Every number comes from settings and matches config/decisions.json. (These four articles hold no number from settings.)
-- [ ] Every category and section name matches this project.
-- [ ] Every screenshot shows the released version.
+- [x] 2026-12-23: section 3 holds the same text as the four article files, word for word, and the rows in section 4 are the whole difference in the wording of the eight revised files.
+- [x] 2026-12-23: every button and box name in sections 3, 7 and 9 was found in the code of this version (app/dela-app.js and shared/dela-core.js). None differed.
+- [x] Every number comes from settings and matches config/decisions.json. (These four articles hold no number from settings.)
+- [x] 2026-12-23: the category and section of every article in sections 3, 4 and 5 match the project's list of categories and sections, except the row "Dela AI helpers for freelancers" in section 4, which is not on that list and so names none. It is a guide for freelancers.
+- [x] 2026-12-23: all eight pictures to add were retaken on 2026-12-22 with the new look (fix 2).
 - [x] 2026-12-22: python3 tools/help_seed.py --check passes with wave 86 in SEEDS and the eight pictures listed in tools/help_shots.mjs.
 
-## 9. Names quoted from the screens, to check at release
-Checked on 2026-12-21 against the screens as built (app/dela-app.js, drawn on the local test server), and the articles in section 3 were corrected to match. TO FILL AT RELEASE: tick each against the released screens again only if a screen changed after that date.
+## 9. Names quoted from the screens
+Checked on 2026-12-21 against the screens as built (app/dela-app.js, drawn on the local test server), and the articles in section 3 were corrected to match. Checked again on 2026-12-23 against the code of the released version, fix 1 and fix 2 included: every name below is in the code, and none differed. A name that changes with the company or the app, such as "Get your key from OpenAI", "Paste your Anthropic key", "Switch to OpenAI", "Disconnect Claude" or "ChatGPT is connected", is put together on the screen from a fixed part and the name.
 
-Settings and the AI options tab: "Settings", "General", "Subscription", "AI options", "Dela AI is ready to use", "You don't need to set anything up", "Need more actions? See plans.", "Two optional extras", "Good for", "You need", "Cost", "On", "Off", "Use Dela AI inside ChatGPT or Claude (MCP)", "Connect ChatGPT or Claude", "Disconnect ChatGPT", "Disconnect Claude" (the button is "Disconnect" and the app's name), "Connect another app", "Run Dela AI on your own OpenAI or Claude account", "Set up my API key", "Turn off", "Turn back on", "Turn on" (a firm member, for the firm's key), "Off, key saved", "Needs attention", "Opens soon.", "Manage key", "Test key", "Replace key", "Remove key", "Dela AI is running on your OpenAI account", "Dela AI is running on your firm's OpenAI account" (heading) and "Your firm owner set this up.", "Dela AI needs your attention", "Use my included actions", "Open OpenAI billing", "Open Claude billing help". The page heading is "AI options", under the tab row "General", "Subscription", "AI options".
+Settings and the AI options tab: "Settings", "General", "Subscription", "AI options", "Dela AI is ready to use", "They reset on the 1st of each month (Pacific time).", "You don't need to set anything up", "Need more actions? See plans.", "Two optional extras", "Good for", "You need", "Cost", "On", "Off", "Use Dela AI inside ChatGPT or Claude (MCP)", "Connect ChatGPT or Claude", "Disconnect ChatGPT", "Disconnect Claude" (the button is "Disconnect" and the app's name), "Connect another app", "Your Freelancer workspace has 1 connected app. Switch workspaces to see or disconnect it." (in an Attorney workspace; it names the other workspace and counts its apps), "Run Dela AI on your own OpenAI or Claude account", "Set up my API key", "Turn off", "Turn back on", "Turn on" (a firm member, for the firm's key), "Off, key saved", "Needs attention", "Opens soon.", "Manage key", "Test key", "Replace key", "Remove key", "Dela AI is running on your OpenAI account", "Dela AI is running on your firm's OpenAI account" (heading) and "Your firm owner set this up.", "Dela AI needs your attention", "Use my included actions", "Open OpenAI billing", "Open Claude billing help". The page heading is "AI options", under the tab row "General", "Subscription", "AI options".
 
 Key setup: "Which company is your API key with?", "OpenAI", "Anthropic", "What is an API key?", "Don't have one and not sure you want one?", "Go back", "Get your key from OpenAI", "Get your key from Anthropic", "Add a way to pay.", "Create a key and copy it.", "Open OpenAI billing", "Open OpenAI API keys", "Open Claude billing help", "Open Claude API keys" (each ends with "(new tab)" on the screen), "I have my key", "Back", "Paste your OpenAI key", "Paste your Anthropic key", "Your API key", "More options", "Use this key for", "All AI tasks (recommended)", "Chat and documents only", "Who can use this key", "Only me", "Everyone in my firm", "Test and turn on", "Your key works", "Done", "Paste your key first.", "OpenAI did not accept this key.", "Nothing was changed", "That looks like a Claude key.", "That looks like an OpenAI key.", "Switch to Anthropic", "Switch to OpenAI".
 
