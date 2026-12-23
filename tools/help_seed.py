@@ -122,7 +122,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # line until the server has answered, the email has no title, a writing that did not finish in time is not
          # written twice, "We lost touch with Dela AI", and one pop-up for each SOP. Wave 97 and the migration numbers
          # 0761 to 0764 are left free for other chats
-         "98": ROOT / "supabase" / "migrations" / "0767_help_gen_fix1.sql"}
+         "98": ROOT / "supabase" / "migrations" / "0767_help_gen_fix1.sql",
+         # Wave 99: the new Community (step 144, switch community_hub)
+         "99": ROOT / "supabase" / "migrations" / "0771_help_community_hub.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

@@ -45,6 +45,11 @@ export const SHOTS = [
   { id: "change-plan/1", as: ATT, tab: "subscription", click: ["Compare Plans"], boxes: ["Compare Plans"] },
   { id: "community/1", as: ATT, tab: "community", boxes: ["Community"] },
   { id: "dela-in-chatgpt-claude/1", as: ATT, tab: "connect", boxes: ["ChatGPT"] },
+  // Step 144: the new Community (switch community_hub), with two made-up discussions
+  { id: "community-hub/1", as: ATT, tab: "community", prep: "hub", tight: true, tall: 1180, height: 1040, boxes: ["#hb-search", "#hb-nav", "Ask the Community", "#hb-recent", "#hb-spaces"] },
+  { id: "community-hub/2", as: ATT, tab: "community", prep: "hub", tight: true, click: ["#hb-ask"], boxes: ["Choose a space", "#hb-c-audience", "Question or discussion title", "Details", "Post discussion"] },
+  { id: "community-hub/3", as: ATT, tab: "community", prep: "hub", tight: true, click: ['#hb-nav [data-view="discussions"]'], boxes: ["#hb-spacetabs", "#hb-local", "#hb-chips", "New discussion"] },
+  { id: "community-hub/4", as: ATT, tab: "community", prep: "hub", tight: true, tall: 1000, height: 900, click: ['#hb-nav [data-view="discussions"]', "#hb-results .hb-title"], boxes: ["Mark as the answer", "#hb-reply", "Post reply"] },
   { id: "webhooks/1", as: ATT, tab: "ai", boxes: ["Advanced: webhooks"], scroll: "text=Advanced: webhooks" },
   { id: "quick-start-attorney/1", as: ATT, tab: "setup", boxes: ["Get set up"] },
   { id: "quick-start-freelancer/1", as: FL, tab: "profile", click: ["Hide checklist"], scroll: "label:has-text(\"Summary\")", boxes: ["Headline", "Summary"] },
@@ -91,6 +96,18 @@ export const SHOTS = [
 const DOCS = {};
 // Set-ups for one picture: [make, take back]. The key is a made-up row that no company ever sees.
 const PREP = {
+  // Step 144: the new Community with its Articles and Events links, and two made-up discussions, one with a reply
+  hub: [
+    () => sql(`update feature_switches set state = 'everyone' where key in ('community_hub', 'master_pages');
+      select dela_community_post(${person(ATT)}, 'attorney', '{"board":"everyone","title":"How do you brief a new freelancer on a first project?","body":"What do you put in the first message so the work starts well?","request_id":"help-hub-1"}');
+      select dela_community_post(${person(FL)}, 'freelancer', '{"board":"everyone","title":"What makes a gig description easy to say yes to?","body":"Attorneys, what do you wish freelancers asked before they send a proposal?","request_id":"help-hub-2"}');
+      select dela_community_reply(${person(FL)}, 'freelancer', (select id from community_topics where request_id = 'help-hub-1'), 'A short goal, the deadline, who decides, and one example of finished work.', 'help-hub-3');
+      update community_topics set last_at = now() + interval '1 second' where request_id = 'help-hub-1'; select 1`),
+    () => sql(`update feature_switches set state = 'off' where key in ('community_hub', 'master_pages');
+      delete from notifications where link in (select '/dela?tab=community&topic=' || id from community_topics where request_id like 'help-hub-%');
+      delete from community_replies where topic_id in (select id from community_topics where request_id like 'help-hub-%');
+      delete from community_topics where request_id like 'help-hub-%'; select 1`),
+  ],
   keyOn: [
     () => sql(`delete from ai_keys where scope = 'person' and person_id = ${person(ATT)} and side = 'attorney';
       insert into ai_keys (id, scope, person_id, side, provider, ciphertext, last4, added_by) values (gen_random_uuid(), 'person', ${person(ATT)}, 'attorney', 'openai', 'not-a-real-key', '4f2a', ${person(ATT)});
@@ -157,7 +174,7 @@ async function mark(page, words, menu, within, tight) {
       const box = document.createElement("div");
       box.className = "hc-mark";
       const pad = menu ? 0 : tight ? 2 : 5;
-      box.style.cssText = `position:fixed;left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + 2 * pad}px;height:${r.height + 2 * pad}px;border:3px solid #d23b62;border-radius:8px;z-index:9999;pointer-events:none;box-shadow:0 0 0 3px rgba(210,59,98,.18)`;
+      box.style.cssText = `position:fixed;left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + 2 * pad}px;height:${r.height + 2 * pad}px;border:3px solid #d23b62;border-radius:8px;z-index:2147483600;pointer-events:none;box-shadow:0 0 0 3px rgba(210,59,98,.18)`;
       const n = document.createElement("span");
       n.textContent = String(i + 1);
       n.style.cssText = "position:absolute;left:-14px;top:-14px;width:24px;height:24px;border-radius:50%;background:#d23b62;color:#fff;font:700 14px/24px Inter,system-ui,sans-serif;text-align:center";

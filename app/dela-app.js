@@ -16890,7 +16890,7 @@
     var Q = mq.blog, att = me.side === "attorney";
     if (blogOpen) {
       var x = blogOpen;
-      body.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", type: "button", id: "blog-back", onclick: function () { blogOpen = null; draw(); } }, "← Blog")));
+      body.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", type: "button", id: "blog-back", onclick: function () { blogOpen = null; draw(); } }, hubOn() ? "← Articles" : "← Blog")));
       var art = h("article", { class: "card mp-article", id: "blog-article" }, evImg(x, "ev-hero"), h("h2", { text: x.title }),
         h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-bottom:8px" }, x.topic ? h("span", { class: "badge", text: x.topic }) : null, x.posted ? h("span", { class: "small muted", text: "Posted " + mpDay(x.posted) }) : null), mpWho(x));
       lineList(x.text).forEach(function (line) { art.appendChild(h("p", { text: line })); });
@@ -16901,7 +16901,7 @@
     body.appendChild(h("p", { class: "small muted", id: "blog-about", text: "Articles written by Lawfecta freelancers, newest first. Contact details are taken out, and names are a first name and last initial." }));
     var topic = h("select", { id: "blog-topic" }, h("option", { value: "", text: "All topics" }));
     var fresh = h("div");
-    var pager = mpPager({ id: "blog", key: "articles", title: "Blog", one: "article", many: "articles", none: "No articles yet.", noneFiltered: "No article has this topic yet.",
+    var pager = mpPager({ id: "blog", key: "articles", title: hubOn() ? "Articles" : "Blog", one: "article", many: "articles", none: "No articles yet.", noneFiltered: "No article has this topic yet.",
       filtered: function () { return !!Q.topic; },
       url: function (off) { return mpQuery("/master/blog", { topic: Q.topic }, off); },
       after: function (r) {
@@ -17040,7 +17040,319 @@
     redraw();
   }
 
+  // ---------- Step 144: the new Community (Stacey 2026-12-23, her mockups in docs/mockups/community) ----------
+  // Behind the switch community_hub. Everything inside the Community page follows the mockups: a heading, search, a row
+  // of links, an Overview, Discussions by space with "Latest", "Needs an answer" and "Solved", and a discussion and
+  // the composer as pop-ups. The left menu and the top bar are not touched. The Articles and Events links show the
+  // pages of steps 83 and 84 as they are.
+  function hubOn() { var sw = me.switches || {}; return !!sw.community && !!sw.community_hub; }
+  var hub = { view: "overview", space: "", filter: "latest", local: "", find: "", offset: 0 };
+  var HUB_WHO = {
+    attorney: { sub: "Connect, learn and grow your law firm.", welcome: "Build a stronger law firm, together.", desc: "Find practical advice, trusted legal support and resources to make delegation easier." },
+    freelancer: { sub: "Connect with peers, share expertise and grow your business.", welcome: "Grow your freelance legal business.", desc: "Get support from your peers, share what you know and build your professional visibility." },
+    agency: { sub: "Connect with peers and build a stronger agency.", welcome: "Build an agency that can grow with you.", desc: "Exchange ideas with other agency owners, support the freelancer community and develop your team." } };
+  var HUB_FILTERS = [["latest", "Latest"], ["unanswered", "Needs an answer"], ["solved", "Solved"]];
+  var HUB_ERR = Object.assign({}, COM_ERR, { not_found: "That is not there any more, or this space is not open to you.", not_open: "The new Community is not open for your account yet.", not_yours: "Only the member who started the discussion can mark the answer.",
+    too_many_edits: "You reached today's number of edits. Come back tomorrow." });
+  function hubFail(e) { var r = e && (e.reason || e.message); D.toast(app, (e && e.note) || HUB_ERR[r] || "That did not work. Try again.", true); }
+  function hubAgo(at) {
+    var ms = Date.now() - new Date(at).getTime();
+    if (!(ms >= 0)) return D.date(at);
+    var m = Math.floor(ms / 60000), hrs = Math.floor(m / 60), days = Math.floor(hrs / 24);
+    if (m < 1) return "Just now";
+    if (m < 60) return m + (m === 1 ? " minute ago" : " minutes ago");
+    if (hrs < 24) return hrs + (hrs === 1 ? " hour ago" : " hours ago");
+    if (days < 7) return days + (days === 1 ? " day ago" : " days ago");
+    return D.date(at);
+  }
+  function hubAvatar(a) { return h("span", { class: "hb-av", "aria-hidden": "true", text: a.team ? "LT" : initials(a.name) }); }
+  function hubMeta(parts) { return h("div", { class: "hb-meta", text: parts.filter(Boolean).join(" · ") }); }
+  function hubChips(id, cur, pick) {
+    return h("div", { class: "hb-chips", id: id, role: "group", "aria-label": "Which discussions to show" }, HUB_FILTERS.map(function (f) {
+      return h("button", { type: "button", class: "hb-chip", "aria-pressed": String(cur === f[0]), onclick: function () { pick(f[0]); } }, f[1]);
+    }));
+  }
+  // One discussion in a list, as the mockups draw it: initials, the title, who and where, its mark, the replies
+  function hubRow(t, open, withSpace) {
+    return h("div", { class: "hb-row" }, hubAvatar(t.author),
+      h("div", { class: "hb-row-main" }, h("button", { class: "hb-title", type: "button", onclick: function () { open(t.id); } }, t.title),
+        h("div", { class: "hb-meta" }, h("span", { text: [(t.author.name || "A member") + (t.mine ? " (you)" : ""), t.author.role, withSpace ? t.board_name : "", hubAgo(t.last_at)].filter(Boolean).join(" · ") }),
+          t.solved ? h("span", { class: "hb-tag green", text: "Solved" }) : t.needs_answer ? h("span", { class: "hb-tag", text: "Needs an answer" }) : null,
+          t.edited ? h("span", { class: "hb-tag neutral", text: "Edited" }) : null, t.reported ? h("span", { class: "hb-tag bad", text: "Reported" }) : null)),
+      h("span", { class: "hb-count", "aria-label": t.replies + (t.replies === 1 ? " reply" : " replies") }, icon("chat"), " " + t.replies));
+  }
+  function hubPanel(title, link, id) {
+    var p = h("section", { class: "hb-panel", id: id || null }, h("div", { class: "hb-panel-h" }, h("h2", { text: title }), link || null));
+    return p;
+  }
+  function hubLink(text, onclick, id) { return h("button", { class: "hb-link", type: "button", id: id || null, onclick: onclick }, text); }
+
+  function hubView() {
+    var el = h("div", { id: "community-page", class: "hb" }, h("h1", { text: "Community" }), h("p", { class: "muted", text: "Loading..." }));
+    api.get("/community/hub").then(function (v) {
+      D.clear(el);
+      if (!v || !v.on) { el.appendChild(h("h1", { text: "Community" })); el.appendChild(h("p", { class: "notice", text: "Community is not open for your account yet." })); return; }
+      var spaces = v.spaces || [], who = HUB_WHO[v.agency_owner ? "agency" : me.side === "attorney" ? "attorney" : "freelancer"];
+      var pagesOn = !!(me.switches || {}).master_pages;
+      var views = [["overview", "Overview"], ["discussions", "Discussions"]].concat(pagesOn ? [["articles", "Articles"], ["events", "Events"]] : []);
+      if (hub.view !== "search" && !views.some(function (x) { return x[0] === hub.view; })) hub.view = "overview";
+      if (!spaces.some(function (s) { return s.key === hub.space; })) hub.space = spaces.length ? spaces[0].key : "";
+      var spaceOf = function (k) { return spaces.filter(function (s) { return s.key === k; })[0] || null; };
+      function go(view) { hub.view = view; hub.offset = 0; blogOpen = null; evOpen = null; paint(); }
+
+      // The heading, the search box and the row of links
+      var find = h("input", { id: "hb-find", type: "search", "aria-label": "Search Community", maxlength: "80", placeholder: "Search discussions and articles", value: hub.find });
+      var head = h("div", { class: "hb-head" }, h("h1", { text: "Community" }), h("p", { class: "hb-sub", id: "hb-sub", text: who.sub }),
+        h("form", { class: "hb-search", id: "hb-search", role: "search", onsubmit: function (e) { e.preventDefault(); hub.find = find.value.trim(); if (!hub.find) { find.focus(); return; } hub.view = "search"; paint(); } },
+          icon("talent"), find, h("button", { class: "hb-link", type: "submit", id: "hb-find-go" }, "Search")));
+      var nav = h("div", { class: "hb-nav", id: "hb-nav", role: "tablist", "aria-label": "Community pages" });
+      head.appendChild(nav);
+      var main = h("div", { class: "hb-main", id: "hb-main" });
+      el.appendChild(head); el.appendChild(main);
+
+      function openTopic(id) { hubTopic(id, function () { paint(); }); }
+      function compose(space) { hubCompose(spaces, space || hub.space, function (r, key) { hub.view = "discussions"; hub.space = key; hub.filter = "latest"; hub.local = ""; hub.offset = 0; paint(); openTopic(r.id); }); }
+
+      function listInto(box, query, o) {
+        D.clear(box); box.appendChild(h("p", { class: "muted", text: "Loading..." }));
+        api.get(mpQuery("/community/hub/topics", query, query.offset || 0)).then(comOk).then(function (r) {
+          if (!box.isConnected) return;
+          D.clear(box);
+          if (!r.topics.length) { box.appendChild(h("p", { class: "muted hb-none", text: o.none })); return; }
+          r.topics.forEach(function (t) { box.appendChild(hubRow(t, openTopic, o.withSpace)); });
+          if (o.pager) {
+            var to = r.offset + r.topics.length;
+            box.appendChild(h("div", { class: "row hb-pager" }, h("span", { class: "grow small muted", text: "Showing " + (r.offset + 1) + " to " + to + " of " + r.total + ", newest activity first." }),
+              r.offset > 0 ? h("button", { class: "ghost small", type: "button", onclick: function () { hub.offset = Math.max(0, r.offset - r.limit); paint(); } }, "Previous") : null,
+              to < r.total ? h("button", { class: "ghost small", type: "button", onclick: function () { hub.offset = r.offset + r.limit; paint(); } }, "Next") : null));
+          }
+          if (o.count) o.count(r.total);
+        }).catch(function (e) { if (!box.isConnected) return; D.clear(box); box.appendChild(h("p", { class: "notice", role: "alert", text: HUB_ERR[e.reason] || "The discussions could not load just now." })); });
+      }
+      function articleRow(a) {
+        var open = function () { blogOpen = a; hub.view = "articles"; paint(); window.scrollTo(0, 0); };
+        return h("div", { class: "hb-row" }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("doc")),
+          h("div", { class: "hb-row-main" }, h("button", { class: "hb-title", type: "button", onclick: open }, a.title), hubMeta([a.name || "A Lawfecta freelancer", a.topic, a.posted ? mpDay(a.posted) : ""])));
+      }
+      function articlesInto(box, q, limit, none) {
+        D.clear(box); box.appendChild(h("p", { class: "muted", text: "Loading..." }));
+        api.get(mpQuery("/community/hub/articles", { q: q, limit: String(limit) })).then(function (r) {
+          if (!box.isConnected) return;
+          D.clear(box);
+          if (!r || !r.ok || !r.articles.length) { box.appendChild(h("p", { class: "muted hb-none", text: none })); return; }
+          r.articles.forEach(function (a) { box.appendChild(articleRow(a)); });
+        }).catch(function () { if (!box.isConnected) return; D.clear(box); box.appendChild(h("p", { class: "muted hb-none", text: "The articles could not load just now." })); });
+      }
+
+      function overview() {
+        var left = h("div", { class: "hb-stack" }), right = h("div", { class: "hb-stack" });
+        left.appendChild(h("section", { class: "hb-panel hb-welcome", id: "hb-welcome" }, h("h2", { text: who.welcome }), h("p", { text: who.desc }),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "small", type: "button", id: "hb-ask", onclick: function () { compose(""); } }, "Ask the Community"),
+            artEditorOn() ? h("button", { class: "ghost small", type: "button", id: "hb-write", onclick: function () { openArticleEditor(""); } }, "Write an article") : null)));
+        var recent = h("div", { id: "hb-recent-list" });
+        var rp = hubPanel("Recent discussions", hubLink("View all", function () { go("discussions"); }, "hb-view-all"), "hb-recent");
+        var load = function () { listInto(recent, { filter: hub.filter === "latest" ? "" : hub.filter, limit: "5" }, { none: hub.filter === "latest" ? "No discussions yet. Ask the first question." : "No matching discussions.", withSpace: true }); };
+        var chips = hubChips("hb-recent-chips", hub.filter, function (f) { hub.filter = f; Array.prototype.forEach.call(chips.children, function (b, i) { b.setAttribute("aria-pressed", String(HUB_FILTERS[i][0] === f)); }); load(); });
+        rp.appendChild(chips); rp.appendChild(recent); left.appendChild(rp); load();
+        if (me.side === "attorney" && masterOn()) {
+          var tile = function (id, title, text, to) { return h("button", { class: "hb-tile", type: "button", id: id, onclick: function () { goTab(to); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon(to === "services" ? "work" : "target")), h("span", null, h("strong", { text: title }), h("small", { text: text }))); };
+          var op = hubPanel("Discover member offerings", null, "hb-offer");
+          op.appendChild(h("div", { class: "hb-tiles" }, tile("hb-services", "Member Services", "Browse published services", "services"), tile("hb-promotions", "Member Promotions", "Explore active member offers", "promotions")));
+          left.appendChild(op);
+        } else if (me.side === "freelancer" && pagesOn) {
+          var bp = hubPanel("Build your professional business", null, "hb-offer");
+          bp.appendChild(h("div", { class: "hb-tiles" }, h("button", { class: "hb-tile", type: "button", id: "hb-articles-tile", onclick: function () { go("articles"); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("doc")), h("span", null, h("strong", { text: "Professional Articles" }), h("small", { text: "Share your expertise" })))));
+          left.appendChild(bp);
+        }
+        if (pagesOn) {
+          var ap = hubPanel("Professional articles", hubLink("Browse all", function () { go("articles"); }, "hb-browse-all"), "hb-articles"), al = h("div", { id: "hb-articles-list" });
+          ap.appendChild(al); left.appendChild(ap); articlesInto(al, "", 3, "No articles yet.");
+        }
+        var sp = hubPanel("Your spaces", null, "hb-spaces");
+        spaces.forEach(function (s) {
+          sp.appendChild(h("button", { class: "hb-space", type: "button", "data-space": s.key, onclick: function () { hub.space = s.key; hub.local = ""; hub.filter = "latest"; go("discussions"); } },
+            h("span", { class: "hb-ico", "aria-hidden": "true" }, icon(s.kind === "private" ? "lock" : s.key === "help" ? "help" : "agency")), h("span", { class: "grow" }, h("strong", { text: s.name }), h("small", { text: s.about })), icon("chev")));
+        });
+        right.appendChild(sp);
+        if (pagesOn) {
+          var ep = hubPanel("Upcoming event", hubLink("All events", function () { go("events"); }, "hb-all-events"), "hb-event"), eb = h("div", { id: "hb-event-body" }, h("p", { class: "muted", text: "Loading..." }));
+          ep.appendChild(eb); right.appendChild(ep);
+          api.get("/master/events?limit=1").then(function (r) {
+            if (!eb.isConnected) return;
+            D.clear(eb);
+            var e = r && r.ok && (r.events || [])[0];
+            if (!e) { eb.appendChild(h("p", { class: "muted hb-none", text: "No events are coming up yet." })); return; }
+            var open = function () { evOpen = e; hub.view = "events"; paint(); window.scrollTo(0, 0); };
+            eb.appendChild(h("div", { class: "hb-eventline" }, evDateBlock(e), h("div", { style: "min-width:0" }, h("h3", { text: e.title }), h("p", { class: "hb-meta", text: [evWhen(e), evWhere(e)].filter(Boolean).join(" · ") }), hubLink("View event", open, "hb-view-event"))));
+          }).catch(function () { if (eb.isConnected) { D.clear(eb); eb.appendChild(h("p", { class: "muted hb-none", text: "The events could not load just now." })); } });
+        }
+        main.appendChild(h("div", { class: "hb-overview" }, left, right));
+      }
+
+      function discussions() {
+        var cur = spaceOf(hub.space);
+        main.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { text: "Discussions" }), h("p", { text: "Ask questions, learn from your peers and share knowledge." })),
+          h("button", { class: "small", type: "button", id: "hb-new", onclick: function () { compose(hub.space); } }, "New discussion")));
+        if (v.team && v.open_reports) main.appendChild(h("p", { class: "notice", id: "com-reports", role: "note", text: v.open_reports + (v.open_reports === 1 ? " reported post is" : " reported posts are") + " waiting for the Lawfecta Team. Discussions with a report carry a \"Reported\" tag." }));
+        if (!cur) { main.appendChild(h("p", { class: "muted", text: "No space is open to you yet." })); return; }
+        main.appendChild(h("div", { class: "hb-spacetabs", id: "hb-spacetabs", role: "tablist", "aria-label": "Spaces" }, spaces.map(function (s) {
+          return h("button", { type: "button", role: "tab", "aria-selected": String(s.key === hub.space), "data-space": s.key, onclick: function () { hub.space = s.key; hub.local = ""; hub.offset = 0; paint(); } }, s.name);
+        })));
+        var local = h("input", { id: "hb-local", type: "search", "aria-label": "Search this space", maxlength: "80", placeholder: "Search this space", value: hub.local });
+        var results = h("div", { id: "hb-results" });
+        var load = function () { listInto(results, { board: cur.key, filter: hub.filter === "latest" ? "" : hub.filter, q: hub.local, offset: hub.offset }, { none: hub.local || hub.filter !== "latest" ? "No discussions match this view." : "No discussions yet. Start the first one with \"New discussion\".", pager: true }); };
+        var timer = null;
+        local.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(function () { hub.local = local.value.trim(); hub.offset = 0; load(); }, 350); });
+        local.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); hub.local = local.value.trim(); hub.offset = 0; load(); } });
+        var chips = hubChips("hb-chips", hub.filter, function (f) { hub.filter = f; hub.offset = 0; Array.prototype.forEach.call(chips.children, function (b, i) { b.setAttribute("aria-pressed", String(HUB_FILTERS[i][0] === f)); }); load(); });
+        main.appendChild(h("section", { class: "hb-panel", id: "hb-space" }, h("div", { class: "hb-panel-h" }, h("div", null, h("h2", { id: "hb-space-name", text: cur.name }), h("small", { id: "hb-space-about", text: cur.about })),
+          h("span", { class: "hb-tag neutral", id: "hb-space-kind", text: cur.kind === "private" ? "Private space" : "Member space" })), h("div", { class: "hb-toolbar" }, local), chips, results));
+        load();
+      }
+
+      function search() {
+        main.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: "hb-found-h", text: "Results for \"" + hub.find + "\"" }), h("p", { text: "Discussions in your spaces" + (pagesOn ? ", and articles." : ".") })),
+          h("button", { class: "ghost small", type: "button", id: "hb-clear", onclick: function () { hub.find = ""; find.value = ""; go("overview"); } }, "Clear search")));
+        var dl = h("div", { id: "hb-found-topics" }), dp = hubPanel("Discussions", null, "hb-found-d"), dh = dp.querySelector("h2");
+        dp.appendChild(dl); main.appendChild(dp);
+        listInto(dl, { q: hub.find, limit: "20", offset: hub.offset }, { none: "No discussion has these words.", withSpace: true, pager: true, count: function (n) { dh.textContent = "Discussions (" + n + ")"; } });
+        if (pagesOn) { var al = h("div", { id: "hb-found-articles" }), ap = hubPanel("Articles", null, "hb-found-a"); ap.appendChild(al); main.appendChild(ap); articlesInto(al, hub.find, 20, "No article has these words."); }
+      }
+
+      function paint() {
+        D.clear(nav);
+        views.forEach(function (x) { nav.appendChild(h("button", { type: "button", role: "tab", "aria-selected": String(hub.view === x[0]), "data-view": x[0], onclick: function () { go(x[0]); } }, x[1])); });
+        D.clear(main);
+        if (hub.view === "search" && hub.find) search();
+        else if (hub.view === "discussions") discussions();
+        else if (hub.view === "articles" && pagesOn) { var ab = h("div", { id: "com-body" }); main.appendChild(ab); blogView(ab); }
+        else if (hub.view === "events" && pagesOn) { var eb2 = h("div", { id: "com-body" }); main.appendChild(eb2); eventsView(eb2); }
+        else { hub.view = "overview"; overview(); }
+      }
+      paint();
+      // A notice's link (/dela?tab=community&topic=ID) opens that discussion
+      if (com.topic) { var want = com.topic; com.topic = null; openTopic(want); }
+    }).catch(function () { D.clear(el); el.appendChild(h("h1", { text: "Community" })); el.appendChild(h("p", { class: "notice bad", text: "Community could not load just now. Reload the page." })); });
+    return el;
+  }
+
+  // The composer, a pop-up: the notice, the space with who reads it, the title, the details
+  function hubCompose(spaces, start, done) {
+    var m = modal("Ask the Community");
+    m.box.id = "hb-compose"; m.box.classList.add("hb-modal");
+    var pick = h("select", { id: "hb-c-space" }, spaces.map(function (s) { return h("option", { value: s.key, text: s.name, selected: s.key === start }); }));
+    var aud = h("small", { id: "hb-c-audience", class: "hb-aud" });
+    var setAud = function () { var s = spaces.filter(function (x) { return x.key === pick.value; })[0]; aud.textContent = s ? "Who reads it: " + s.about : ""; };
+    pick.addEventListener("change", setAud); setAud();
+    var title = h("input", { id: "hb-c-title", maxlength: "160", placeholder: "What would you like to discuss?" });
+    var text = h("textarea", { id: "hb-c-text", rows: "6", maxlength: "6000", placeholder: "Give the community a little more context." });
+    var msg = h("div", { id: "hb-c-msg", role: "alert", class: "small hb-msg" });
+    var id = newId(), send = h("button", { class: "small", type: "button", id: "hb-c-post" }, "Post discussion");
+    send.addEventListener("click", function () {
+      send.disabled = true; msg.textContent = "";
+      api.post("/community/post", { board: pick.value, title: title.value, body: text.value, request_id: id }).then(comOk).then(function (r) { m.close(); D.toast(app, "Posted." + comRemovedNote(r)); done(r, pick.value); })
+        .catch(function (e) { send.disabled = false; msg.textContent = (e && e.note) || HUB_ERR[e && e.reason] || "That did not work. Try again."; });
+    });
+    m.body.appendChild(h("div", { class: "hb-callout", role: "note" }, icon("lock"), h("span", { text: "Do not include confidential client information or case identifiers." })));
+    m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-space", text: "Choose a space" }), pick, aud));
+    m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-title", text: "Question or discussion title" }), title));
+    m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-text", text: "Details" }), text));
+    m.body.appendChild(h("p", { class: "small muted", style: "margin:0", text: "No email addresses, phone numbers or links. Dela AI takes contact details out before posting." }));
+    m.body.appendChild(msg);
+    m.foot.appendChild(send); m.foot.appendChild(h("button", { class: "ghost small", type: "button", id: "hb-c-cancel", onclick: m.close }, "Cancel"));
+    title.focus();
+  }
+
+  // One discussion, a pop-up: the post, the replies, "Your reply". The author edits their own words and marks the
+  // answer; members report; the Lawfecta Team removes with a reason and puts back.
+  function hubTopic(id, changed) {
+    var m = modal("Discussion");
+    m.box.id = "hb-thread"; m.box.classList.add("hb-modal");
+    var dirty = false, shut = m.close;
+    m.close = function () { shut(); if (dirty) changed(); };
+    m.box.firstChild.appendChild(h("button", { class: "ghost small", type: "button", id: "hb-t-close", onclick: function () { m.close(); } }, "Close"));
+    function load() {
+      D.clear(m.body); D.clear(m.foot); m.body.appendChild(h("p", { class: "muted", text: "Loading..." }));
+      api.get("/community/hub/topic?id=" + id).then(comOk).then(function (r) {
+        var t = r.topic;
+        D.clear(m.body);
+        m.box.setAttribute("aria-label", t.title);
+        function again(text) { return function (x) { dirty = true; load(); D.toast(app, text + comRemovedNote(x)); }; }
+        function post(p, isTopic) {
+          var key = isTopic ? { topic_id: t.id } : { reply_id: p.id }, gone = p.status === "removed";
+          var card = h("div", { class: "hb-post" + (isTopic ? " first" : "") + (p.is_answer ? " answer" : "") + (gone ? " gone" : ""), "data-reply": isTopic ? null : p.id });
+          var words = h("div", { class: "hb-words" });
+          var acts = h("div", { class: "hb-acts" }), tools = h("div", { class: "row hb-tools", hidden: true });
+          function show() {
+            D.clear(words);
+            if (gone) words.appendChild(h("p", { class: "notice", text: "Removed by the Lawfecta Team. Reason: " + (p.removed_reason || "not written") }));
+            else words.appendChild(h("p", { class: "hb-body", text: p.body }));
+          }
+          function edit() {
+            D.clear(words); acts.hidden = true;
+            var et = isTopic ? h("input", { "aria-label": "Title", maxlength: "160", value: t.title, class: "hb-e-title" }) : null;
+            var eb = h("textarea", { "aria-label": isTopic ? "Details" : "Your reply", rows: "5", maxlength: "6000", class: "hb-e-text" }); eb.value = p.body;
+            var save = h("button", { class: "small", type: "button" }, "Save changes");
+            save.addEventListener("click", function () {
+              save.disabled = true;
+              api.post("/community/edit", Object.assign({ title: et ? et.value : "", body: eb.value }, key)).then(comOk).then(again(isTopic ? "Discussion saved." : "Reply saved.")).catch(function (e) { save.disabled = false; hubFail(e); });
+            });
+            if (et) words.appendChild(et);
+            words.appendChild(eb);
+            words.appendChild(h("div", { class: "row", style: "gap:8px;margin-top:8px" }, save, h("button", { class: "ghost small", type: "button", onclick: function () { acts.hidden = false; show(); } }, "Cancel")));
+            eb.focus();
+          }
+          show();
+          var why = h("input", { "aria-label": isTopic ? "Reason, for the discussion" : "Reason, for this reply", maxlength: "500", placeholder: "Reason", style: "flex:1;min-width:160px" });
+          tools.appendChild(why);
+          var toggle = function () { tools.hidden = !tools.hidden; if (!tools.hidden) why.focus(); };
+          if (!gone && !isTopic && t.can_solve) {
+            if (p.is_answer) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/solve", { topic_id: t.id }).then(comOk).then(again("The mark was taken back.")).catch(hubFail); } }, "Not the answer"));
+            else acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/solve", { topic_id: t.id, reply_id: p.id }).then(comOk).then(again("Marked as the answer.")).catch(hubFail); } }, "Mark as the answer"));
+          }
+          if (p.can_edit) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: edit }, "Edit"));
+          if (r.team) {
+            if (gone) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/moderate", Object.assign({ remove: false }, key)).then(comOk).then(again("Put back")).catch(hubFail); } }, "Put back"));
+            else {
+              tools.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/community/moderate", Object.assign({ remove: true, reason: why.value }, key)).then(comOk).then(again("Removed. The author was told why.")).catch(hubFail); } }, "Remove this post"));
+              acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: toggle }, "Remove"));
+            }
+          } else if (!p.mine && !gone) {
+            tools.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/community/report", Object.assign({ reason: why.value }, key)).then(comOk).then(function () { tools.hidden = true; D.toast(app, "Reported to the Lawfecta Team. Thank you."); }).catch(hubFail); } }, "Send report"));
+            acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: toggle }, "Report"));
+          }
+          card.appendChild(h("div", { class: "hb-post-h" }, hubAvatar(p.author), h("div", { class: "grow", style: "min-width:0" }, h("strong", { text: (p.author.name || "A member") + (p.mine ? " (you)" : "") }),
+            hubMeta([p.author.role, hubAgo(p.created_at), p.edited_at ? "Edited" : "", p.reported ? "reported " + p.reported + (p.reported === 1 ? " time" : " times") : ""])),
+            p.is_answer ? h("span", { class: "hb-tag green", text: "Answer" }) : null));
+          card.appendChild(words);
+          if (acts.children.length) card.appendChild(acts);
+          card.appendChild(tools);
+          return card;
+        }
+        m.body.appendChild(h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-bottom:6px" }, h("span", { class: "hb-tag neutral", id: "hb-t-space", text: t.board_name }),
+          t.solved ? h("span", { class: "hb-tag green", id: "hb-t-solved", text: "Solved" }) : !r.replies.some(function (x) { return x.status === "open"; }) && t.status === "open" ? h("span", { class: "hb-tag", id: "hb-t-needs", text: "Needs an answer" }) : null));
+        m.body.appendChild(h("h2", { class: "hb-t-title", id: "hb-t-title", text: t.title }));
+        m.body.appendChild(post(t, true));
+        var n = r.replies.filter(function (x) { return x.status === "open"; }).length;
+        m.body.appendChild(h("h3", { class: "hb-replies-h", id: "hb-replies-h", text: n + (n === 1 ? " reply" : " replies") }));
+        if (!r.replies.length) m.body.appendChild(h("p", { class: "muted", id: "hb-first", text: "Be the first to answer." }));
+        r.replies.forEach(function (p) { m.body.appendChild(post(p, false)); });
+        if (t.status !== "open") return;
+        var text = h("textarea", { id: "hb-reply", rows: "3", maxlength: "6000", placeholder: "Share helpful, non-confidential advice" });
+        var rid = newId(), send = h("button", { class: "small", type: "button", id: "hb-reply-send" }, "Post reply");
+        send.addEventListener("click", function () {
+          send.disabled = true;
+          api.post("/community/reply", { topic_id: t.id, body: text.value, request_id: rid }).then(comOk).then(again("Reply posted.")).catch(function (e) { send.disabled = false; hubFail(e); });
+        });
+        m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-reply", text: "Your reply" }), text));
+        m.body.appendChild(h("div", { class: "row" }, send));
+      }).catch(function (e) { D.clear(m.body); m.body.appendChild(h("p", { class: "notice", role: "alert", id: "hb-t-gone", text: HUB_ERR[e.reason] || "This discussion could not load just now." })); });
+    }
+    load();
+  }
+
   function communityView() {
+    if (hubOn()) return hubView();
     var el = h("div", { id: "community-page" }, h("h1", { text: "Community" }), h("p", { class: "muted", text: "Loading..." }));
     api.get("/community").then(function (v) {
       D.clear(el);

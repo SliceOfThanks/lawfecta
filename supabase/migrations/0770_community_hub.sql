@@ -205,9 +205,31 @@ begin
   return jsonb_build_object('ok', true, 'solved', true);
 end $$;
 
+-- Articles for the new page's search and its Overview: the same articles, by the same rule, as the Blog list of step 83
+-- (dela_blog_list), with words to look for in the title or the text. Plain text, never a pattern.
+create or replace function dela_hub_articles(p_person uuid, p_side text, p jsonb) returns jsonb language plpgsql stable set search_path = public, extensions, pg_temp as $$
+declare v_q text := left(btrim(coalesce(p->>'q', '')), 80); v_pat text;
+  v_limit int := least(greatest(coalesce(nullif(p->>'limit', '')::int, 3), 1), 50);
+  v_topics jsonb;
+begin
+  if not dela_hub_on(p_person) or not dela_master_may(p_person, p_side, 'blog') then return jsonb_build_object('ok', false, 'reason', 'not_open'); end if;
+  v_topics := dela_blog_topics();
+  v_pat := '%' || replace(replace(replace(v_q, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+  return (with f as (
+    select b.*, pe.id person_id, case when exists (select 1 from jsonb_array_elements_text(v_topics) t where lower(t) = lower(b.category)) then b.category else '' end topic
+    from bd_posts b join people pe on pe.bd_member_id = b.bd_member_id
+    where b.kind = 'article' and exists (select 1 from member_profiles mp where mp.person_id = pe.id and mp.side = 'freelancer') and (dela_talent_shown(pe.id) or pe.id = p_person)
+      and (v_q = '' or b.title ilike v_pat or b.body ilike v_pat)
+  ) select jsonb_build_object('ok', true, 'total', (select count(*) from f), 'limit', v_limit, 'q', v_q,
+      'articles', (select coalesce(jsonb_agg(t.x order by t.n), '[]') from (
+        select dela_master_person(f.person_id) || jsonb_build_object('post_id', f.post_id, 'title', f.title, 'text', f.body, 'topic', f.topic, 'image', f.image, 'posted', f.posted_on, 'mine', f.person_id = p_person) x,
+          row_number() over (order by f.posted_on desc nulls last, f.post_id desc) n
+        from f order by n limit v_limit) t)));
+end $$;
+
 do $$ declare f text; begin
   foreach f in array array['dela_hub_agency_owner(uuid)', 'dela_community_may(uuid, text, text)', 'dela_hub_space_defs()', 'dela_hub_on(uuid)', 'dela_hub_author(uuid, text)',
-    'dela_hub_home(uuid, text)', 'dela_hub_topics(uuid, text, jsonb)', 'dela_hub_topic(uuid, text, uuid)', 'dela_community_edit(uuid, text, jsonb)', 'dela_community_solve(uuid, text, uuid, uuid)'] loop
+    'dela_hub_home(uuid, text)', 'dela_hub_topics(uuid, text, jsonb)', 'dela_hub_topic(uuid, text, uuid)', 'dela_community_edit(uuid, text, jsonb)', 'dela_community_solve(uuid, text, uuid, uuid)', 'dela_hub_articles(uuid, text, jsonb)'] loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated';
     execute 'grant execute on function ' || f || ' to service_role';
   end loop;

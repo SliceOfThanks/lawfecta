@@ -12953,6 +12953,16 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /community/hub": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_hub_home", { p_person: s.person_id, p_side: s.side })); }
       case "GET /community/hub/topics": { const s = await memberSide(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_hub_topics", { p_person: s.person_id, p_side: s.side, p: { board: str(q.get("board"), 20), filter: str(q.get("filter"), 20), q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? 20 } })); }
       case "GET /community/hub/topic": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_hub_topic", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "GET /community/hub/articles": {
+        const s = await memberSide(ctx);
+        const r = await rpc<Record<string, any>>(ctx, "dela_hub_articles", { p_person: s.person_id, p_side: s.side, p: { q: str(ctx.url.searchParams.get("q"), 80), limit: int(ctx.url.searchParams.get("limit")) ?? "" } });
+        if (r?.ok && Array.isArray(r.articles)) {
+          await withPhotos(ctx, r.articles);
+          const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, "");
+          for (const x of r.articles) { x.image_url = x.image && site.startsWith("https://") ? site + x.image : ""; delete x.image; }
+        }
+        return json(ctx, r);
+      }
       case "POST /community/edit": return await communityEdit(ctx);
       case "POST /community/solve": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_community_solve", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.body.topic_id)), p_reply: uuid(ctx.body.reply_id) })); }
       case "GET /master/services": return await masterList(ctx, "services");

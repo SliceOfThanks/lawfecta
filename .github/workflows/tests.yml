@@ -131,6 +131,7 @@ jobs:
           SHOTS=shots node tests/pw/phone-lists-test.js
           SHOTS=shots node tests/pw/newgig-test.js
           SHOTS=shots node tests/pw/master-test.js
+          SHOTS=shots node tests/pw/community-hub-test.js
           SHOTS=shots node tests/pw/pipeline-test.js
           SHOTS=shots node tests/pw/move-test.js
           SHOTS=shots node tests/pw/start-test.js
