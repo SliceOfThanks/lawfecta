@@ -38,6 +38,7 @@ alter table community_edits enable row level security;
 create index if not exists community_edits_editor on community_edits (editor, created_at desc);
 create or replace function dela_community_edits_append_only() returns trigger language plpgsql as $$
 begin raise exception 'community_edits is append-only'; end $$;
+revoke all on function dela_community_edits_append_only() from public, anon, authenticated;
 drop trigger if exists community_edits_append_only on community_edits;
 create trigger community_edits_append_only before update or delete on community_edits for each row execute function dela_community_edits_append_only();
 create index if not exists community_edits_topic on community_edits (topic_id) where topic_id is not null;
