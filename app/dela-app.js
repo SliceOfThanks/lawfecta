@@ -461,7 +461,7 @@
     if (masterOn()) { have.services = 1; have.promotions = 1; }
     var items = group.filter(function (g) { return have[g[0]]; });
     if (items.length < 2) return null;
-    return h("nav", { class: "nl-sub", id: "nl-sub", "aria-label": ({ Documents: "Library", "Find talent": "Talent" }[SUBNAV[SUBPARENT[tab] || tab][0][1]] || SUBNAV[SUBPARENT[tab] || tab][0][1]) + " pages" }, items.map(function (g) {
+    return h("nav", { class: "nl-sub" + (group === AIO_TABS ? " aio-tabs" : ""), id: "nl-sub", "aria-label": ({ Documents: "Library", "Find talent": "Talent" }[SUBNAV[SUBPARENT[tab] || tab][0][1]] || SUBNAV[SUBPARENT[tab] || tab][0][1]) + " pages" }, items.map(function (g) {
       return h("button", { class: "nl-sub-b", type: "button", "aria-current": g[0] === tab ? "page" : null, onclick: function () { if (g[0] !== tab) { goTab(g[0]); window.scrollTo(0, 0); } } }, g[1]);
     }));
   }

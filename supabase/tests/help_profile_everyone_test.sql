@@ -37,9 +37,13 @@ insert into w88 values
   ('your-live-profile', '9f3fc65df3b9b211e818b33ad0636bea', '715c012fdd96124ca73f52f0d09016d2');
 
 select t_ok((select count(*) from w88) = 19, 'wave 88 revises 19 guides');
-select t_ok(not exists (select 1 from w88 w join help_articles a on a.slug = w.slug where md5(a.body) <> w.new_md5),
-  'after every migration, each of the 19 guides has the new text: ' || coalesce((select string_agg(w.slug, ', ') from w88 w join help_articles a on a.slug = w.slug where md5(a.body) <> w.new_md5), 'all'));
-select t_ok(not exists (select 1 from w88 w where not exists (select 1 from help_article_versions v join help_articles a on a.slug = v.slug where v.slug = w.slug and v.version = a.version and v.action = 'saved' and md5(v.snapshot->>'body') = w.new_md5)),
+-- A later wave may revise a guide again (wave 91 does, for profile-menu: "Import from LinkedIn"). Such a guide passed through
+-- the wave 88 text, which is then in its history.
+create temp view w88_miss as select w.slug from w88 w join help_articles a on a.slug = w.slug where md5(a.body) <> w.new_md5
+  and not exists (select 1 from help_article_versions v where v.slug = w.slug and v.action = 'saved' and md5(v.snapshot->>'body') = w.new_md5);
+select t_ok(not exists (select 1 from w88_miss),
+  'after every migration, each of the 19 guides has the new text, or had it before a later wave: ' || coalesce((select string_agg(slug, ', ') from w88_miss), 'all'));
+select t_ok(not exists (select 1 from w88 w where not exists (select 1 from help_article_versions v join help_articles a on a.slug = v.slug where v.slug = w.slug and v.version <= a.version and v.action = 'saved' and md5(v.snapshot->>'body') = w.new_md5)),
   'and each new text is saved in the history');
 select t_ok((select count(*) from w88 where site_md5 is not null) = 9
   and not exists (select 1 from w88 w where w.site_md5 is not null and not exists (select 1 from help_article_versions v where v.slug = w.slug and md5(v.snapshot->>'body') = w.site_md5)),

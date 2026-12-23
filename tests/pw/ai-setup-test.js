@@ -401,6 +401,27 @@ async function approve(ctx, uid, name) {
     await at(p, "kw", "done");
     t = await inner(p, "#kw");
     ok((await inner(p, "#kw-result")) === "Your firm key works and is saved. Turn it on in Settings, AI options." && !t.includes("now runs") && !t.includes("You can turn this off") && (await aiState(OWNER, "attorney")).mode === "lawfecta", "a firm key that could not be turned on: \"Your firm key works and is saved. Turn it on in Settings, AI options.\"");
+    // The owner already has a key of their own (AI review 138, the third result): the firm key is saved, the owner's own key
+    // stays the one in use, and the result does not say Dela AI now runs on the firm key for them
+    await mountKey(p, 3, "person");
+    await at(p, "kw", 3);
+    await dela(p).locator("#kw-more").evaluate((d) => { d.open = true; });
+    await dela(p).locator("#kw-who").selectOption("person");
+    await dela(p).locator("#kw-key").fill(KEY_GOOD);
+    await dela(p).locator("#kw-test").click();
+    await at(p, "kw", "done");
+    a = await aiState(OWNER, "attorney");
+    ok(a.own_key && a.own_key.last4 === KEY_GOOD.slice(-4) && a.mode === "own_key", "the owner saves a key of their own beside the firm key");
+    await mountKey(p, 3, "org");
+    await at(p, "kw", 3);
+    await dela(p).locator("#kw-key").fill(KEY_FIRM);
+    await dela(p).locator("#kw-test").click();
+    await at(p, "kw", "done");
+    t = await inner(p, "#kw");
+    a = await aiState(OWNER, "attorney");
+    ok((await inner(p, "#kw-result")) === "Your firm key works and is saved. Each person in your firm turns it on for themselves in Settings, AI options. A person's own key is used first." && !t.includes("now runs on it for you") && !t.includes("Turn it on in Settings"), "a firm key saved by an owner who has their own key: the result says each person turns it on, and that a person's own key is used first");
+    ok(a.own_key && a.own_key.last4 === KEY_GOOD.slice(-4) && a.firm_key && a.firm_key.last4 === KEY_FIRM.slice(-4) && a.mode === "own_key", "and the owner's own key is still saved beside the firm key");
+    await noKeyShown(p, "after a firm key saved beside the owner's own key");
     await sql(`delete from org_members where person_id = ${person(PAGE)} and member_role = 'member' and org_id = dela_side_org(${person(OWNER)}, 'attorney'); select 1`);
     await s.ctx.close();
 

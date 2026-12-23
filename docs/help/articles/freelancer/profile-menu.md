@@ -3,7 +3,7 @@ slug: profile-menu
 title: Find your way around your Profile
 audience: freelancer
 wave: 66
-revised: 80, 81, 88
+revised: 80, 81, 88, 91
 kind: article
 switch: profile_menu
 screen: profile
@@ -33,7 +33,7 @@ Marks next to an item show how it stands:
 - Optional items, and items with nothing left to do, have no mark.
 
 **Basics** holds, from the top:
-- **Fill from listing**, at the top right. It fills only empty boxes from your Lawfecta listing, and nothing is saved until you save.
+- **Import from LinkedIn**, at the top right. It opens a panel where you upload the PDF that LinkedIn makes of your own profile, or paste its text. Dela AI sorts it into your profile sections and rewrites it, you tick the sections to add, and nothing is saved until you click **Save changes**. The guide "Fill your profile from LinkedIn" has the steps.
 - Your photo, with your name and "Freelancer" beside it. Under your name, **Edit name** opens the **First name** and **Last name** boxes. They are already open when a name is missing.
 - **Change photo**, at the right of your name. It opens **Upload another photo**, **Use the default picture** and "Or choose a ready-made picture", a set of pictures to choose from. With no photo yet it says **Add a photo**, it is already open, and the button in it is **Upload a photo**.
 - **Headline** and **Summary** together, each with **✦ Write with Dela AI** at the right of its name.
@@ -64,7 +64,7 @@ Where things are now:
 ![The Profile sections menu](shot:profile-menu/1.png)
 2. Click an item in the menu, for example **Basics**. It opens on the right, and the item is highlighted in the menu.
 3. Start with the items that have an orange dot. Open each one and fill in what is empty.
-4. In **Basics**, click **Change photo** (or **Add a photo**) at the right of your name, then click **Upload another photo** (or **Upload a photo**), **Use the default picture** or one of the ready-made pictures. To change your name, click **Edit name** under your name and type your **First name** and **Last name**. Then type your **Headline** and **Summary**. Click **✦ Write with Dela AI** at the right of a box's name to have Dela AI write that box from a few facts. To draft your headline, summary and services at once, open the **Draft with Dela AI** box, type a few sentences about your work and click **Draft with Dela AI**. To copy what your Lawfecta listing already has, click **Fill from listing** at the top right of **Basics**.
+4. In **Basics**, click **Change photo** (or **Add a photo**) at the right of your name, then click **Upload another photo** (or **Upload a photo**), **Use the default picture** or one of the ready-made pictures. To change your name, click **Edit name** under your name and type your **First name** and **Last name**. Then type your **Headline** and **Summary**. Click **✦ Write with Dela AI** at the right of a box's name to have Dela AI write that box from a few facts. To draft your headline, summary and services at once, open the **Draft with Dela AI** box, type a few sentences about your work and click **Draft with Dela AI**. To fill your profile from your LinkedIn profile, click **Import from LinkedIn** at the top right of **Basics**.
 5. Still in **Basics**, click **Work hours & agreement** near the bottom to open it. Choose your **Time zone**, type your hours a week and tick the profile agreement. Click **Contact details** below it to open your contact details.
 6. Move to the next item in the menu. What you typed stays while you move between items.
 7. Click **Save changes** at the bottom right of the form. When your saves update your directory listing, the line just above the button says "Every save updates your directory listing." While it saves, the line next to the button says "Saving...", then "Profile saved" shows.
