@@ -11,7 +11,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Stacey 2026-12-23: she published website post 80 (test freelancer 2397, written in the website back office) and "Your articles" still said "Held by the Lawfecta Team".
 - Cause: articleFollow (supabase/functions/api/app.ts) read the website again only for "published" and "waiting" articles. "Held" was a dead end, although the screen says "Only the Team can put it back up".
 - Fix: a held article whose website post is live is marked published, with the website's words, the next time the member opens "Your articles". Hidden again by the Team: held again. Test in supabase/functions/api/articles_test.ts (fails without the fix).
-- Server change only (the api function). No migration, no switch, no help text change. Built on 0861ec70, the code the site ran when this was written. Before releasing: read code_version again and merge it if it moved.
+- Server change only (the api function). No migration, no switch, no help text change. Built on 0861ec70; 906ffb8f (step 143 fix 1, the code the site ran on 2026-12-23 about 19:40 UTC) merged on Stacey's word. Before releasing: read code_version again and merge it if it moved.
 - Not changed: promotions (not checked for the same gap), and a member on a plan without articles still sees no list.
 - Found on the way, for Stacey: Lauren Ewing-Bounds (2413) has two articles "waiting" since 2026-12-20 (website posts 78 and 79). Nothing tells the Team that an article waits for review.
 
