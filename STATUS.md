@@ -7,6 +7,14 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Fix, 2026-12-23: a held article the Team publishes on the website now shows "Published" in Dela AI, NOT RELEASED YET (waiting on Stacey's "Release"), branch claude/optimistic-keller-pyrrc0
+- Stacey 2026-12-23: she published website post 80 (test freelancer 2397, written in the website back office) and "Your articles" still said "Held by the Lawfecta Team".
+- Cause: articleFollow (supabase/functions/api/app.ts) read the website again only for "published" and "waiting" articles. "Held" was a dead end, although the screen says "Only the Team can put it back up".
+- Fix: a held article whose website post is live is marked published, with the website's words, the next time the member opens "Your articles". Hidden again by the Team: held again. Test in supabase/functions/api/articles_test.ts (fails without the fix).
+- Server change only (the api function). No migration, no switch, no help text change. Built on 0861ec70, the code the site ran when this was written. Before releasing: read code_version again and merge it if it moved.
+- Not changed: promotions (not checked for the same gap), and a member on a plan without articles still sees no list.
+- Found on the way, for Stacey: Lauren Ewing-Bounds (2413) has two articles "waiting" since 2026-12-20 (website posts 78 and 79). Nothing tells the Team that an article waits for review.
+
 ## Step 143W, 2026-12-21: the wait while Dela AI writes a document, RELEASE 1 RELEASED 2026-12-22 about 17:45 UTC FOR THE LAWFECTA TEAM AND THE ACCESS LIST (release record 67), switch gen_progress, branch claude/sleepy-brown-6vyvqw
 - THE SITE NOW RUNS fe33abb9896759352bd6e5ceabeda5da27dac675: api function 264 (unchanged, this release has no server change), migrations 0706_gen_progress and 0708_help_gen_wait, health "ok", GitHub Tests run 51106201097. It holds everything live before it (step 142's be837507 included). A LATER RELEASE FROM ANY CHAT MUST CONTAIN fe33abb9.
 - The number: another chat also calls its work "Step 143" (AI options, below). This one is written "143W" in the pilot checks. Its files say "step-143-sop-writing-wait".

@@ -153,6 +153,13 @@ Deno.test("an article written on the website before is copied in once, with its 
   assertEquals((await call("POST", "/articles/state", fl.token, { id: held.id, action: "publish" })).body.reason, "held_by_team", "only the Team can put it up");
   assertEquals((await call("POST", "/articles/save", fl.token, { id: held.id, version: held.version, title: "Mine now", body: BODY, request_id: "h1", publish: true })).body.reason, "held_by_team");
   assertEquals((await call("GET", "/articles/mine", fl.token)).body.articles.length, 2, "read again: not copied twice");
+  // Fix 2026-12-23: the Team publishes the held post on the website; Dela AI shows it published, and held again if hidden
+  const heldPost = posts.find((x) => x.post_id === String(OLD_POST + 1))!;
+  heldPost.post_status = "1";
+  const up = (await call("GET", "/articles/mine", fl.token)).body.articles.find((x: Record<string, string>) => x.id === held.id);
+  assertEquals(up.status, "published", "a held article the Team put up on the website is published");
+  heldPost.post_status = "0";
+  assertEquals((await call("GET", "/articles/mine", fl.token)).body.articles.find((x: Record<string, string>) => x.id === held.id).status, "held", "hidden again by the Team: held again");
   // Editing the copied article: its own website picture stays, a website address typed in is dropped
   const e = (await call("POST", "/articles/save", fl.token, { id: a.id, version: a.version, title: a.title, body: a.body + "\n![x](web:/images/other.jpg)\n![y](web:/account/logout)", request_id: "o1" })).body;
   assert(e.ok && e.article.body.includes("web:/images/old.jpg") && !e.article.body.includes("other.jpg") && !e.article.body.includes("logout"), JSON.stringify(e).slice(0, 300));
