@@ -78,7 +78,7 @@ GROUP 1: THE TEST ATTORNEY
    Expect: for a moment the button reads "Checking what is left...". It can be too quick to see. Write in your report whether you saw it.
    Expect: within 60 seconds, ONE of these two:
    (a) a card with the heading "Quick answers before I write it" shows under Dela AI's newest answer. Go on at step 9.
-   (b) no card, the button reads "Writing your SOP...", and a new document opens. Write "NO CARD" for steps 9, 10 and 11, wait until the document is open (up to 120 seconds), and go on at step 12.
+   (b) no card, the button reads "Writing your SOP...", and a new document opens. While Dela AI writes, a box that reads "Dela AI is writing your SOP" with a time under it can show under the buttons and near the bottom of the menu on the left. That is expected: do not click it. Write "NO CARD" for steps 9, 10 and 11, wait until the document is open (up to 120 seconds), and go on at step 12.
    If a message says "Your plan's limit for saved documents is reached. Nothing was written.", or a page headed "One thing first: your firm profile" opens: write FAIL with those words, change nothing, and go straight to step 28 (Sign out).
 
 9. The quick answers card. Find: the card "Quick answers before I write it", in the chat, under Dela AI's newest answer.
@@ -102,7 +102,7 @@ GROUP 1: THE TEST ATTORNEY
 
 11. Write the draft. Find: the bottom of the card "Quick answers before I write it".
    Do: click "Write it with these answers" once. Wait up to 120 seconds without clicking.
-   Expect: the button reads "Writing your SOP...", then the chat is replaced by a new document, open in the Library.
+   Expect: the button reads "Writing your SOP...", then the chat is replaced by a new document, open in the Library. While Dela AI writes, a box that reads "Dela AI is writing your SOP" with a time under it can show under the buttons and near the bottom of the menu on the left. That is expected: do not click it.
 
 12. The draft and its card. Find: the open document. Its big title is at the top of the page. Write the title in your report, word for word.
    Find: the panel headed "Ask Dela AI" down the right side of the document. If the panel is missing, click the button "Ask Dela AI" in the row to the right of the title once. At the top of the panel is the card "Can someone new follow this?". If the card is only one thin line, click the small arrow at its right end once to open it.
