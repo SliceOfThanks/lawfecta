@@ -17231,7 +17231,10 @@
       }
       paint();
       // A notice's link (/dela?tab=community&topic=ID) opens that discussion
-      if (com.topic) { var want = com.topic; com.topic = null; openTopic(want); }
+      // The page can draw itself a second time while it starts, and that takes a pop-up away: for a few seconds the
+      // wanted discussion is opened again by the next drawing
+      if (com.topic) { hub.want = { id: com.topic, until: Date.now() + 5000 }; com.topic = null; }
+      if (hub.want && Date.now() < hub.want.until && !app.querySelector("#hb-thread")) openTopic(hub.want.id);
     }).catch(function () { D.clear(el); el.appendChild(h("h1", { text: "Community" })); el.appendChild(h("p", { class: "notice bad", text: "Community could not load just now. Reload the page." })); });
     return el;
   }
