@@ -105,3 +105,12 @@ At launch only "Lawfecta" (resources) and "member" (articles, promotions) are us
 - Its brief, its Help Center article, its tests, one check file.
 - The change log entry on the day the switch goes to Everyone, not before (decision 6).
 - No HelpCrunch work and no hand-off document for it (decision 5).
+
+## Step 0 done: the audit (2026-12-23)
+Stacey 2026-12-23: "KEEP" (Attorney room), "START AUDIT". The audit and the preservation register are in docs/audits/community-2026-12/AUDIT.md, with 14 pictures of today's screens in docs/audits/community-2026-12/before. Nothing was built.
+- Finding 1: Events, Blog, Services and Promotions are open to the access list only (switch master_pages is "list"). Releases 1 and 2 open them to everyone for the first time.
+- Finding 2: the discussion boards have almost no tests of their own. Release 1 first adds tests that lock today's behaviour.
+- Finding 3: no Help Center article covers the discussion boards.
+- Checks: the website has a "One-Time Purchase" webhook that covers digital products (found in search; one test purchase settles the fields); Heights enrolls by email and sends the login email, no sign-in from another site found; the website sends no header that forbids showing its pages in a frame. Three short real-world checks open Release 3.
+- Base for the build: commit 4302cd34 (the site, record 74). Take the newest released commit again on the day Release 1 starts.
+Release 1 waits for Stacey's word. Its brief (docs/briefs/TEMPLATE.md) is written first.

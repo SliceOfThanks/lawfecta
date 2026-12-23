@@ -2,6 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-23): new Community, plan approved step by step, Step 0 (audit) done. Nothing built (docs/briefs/community-hub-plan.md)
+- Done: the plan with Stacey's decisions, her mockups and the programs mockup (docs/mockups/community), the audit and preservation register (docs/audits/community-2026-12/AUDIT.md), the public roadmap hand-off (docs/handoff/roadmap-community-all-releases.md).
+- Waiting on Stacey: her word to start Release 1 (new Community layout and discussions). Before Release 3: the two Baseline.is embed codes.
+- Next: the brief for Release 1, then tests that lock today's discussion boards, then the build behind a switch that starts off.
+
 ## Newest (2026-12-23): article fix RELEASED to everyone (record 74, 4302cd34, api 269). STATUS.md, top
 - Done: a held article the Team publishes on the website shows "Published" in "Your articles".
 - Waiting on Stacey: open "Your articles" as the test freelancer and see post 80 as "Published" (pilot check ART-1).
