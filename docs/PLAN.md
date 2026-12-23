@@ -7,7 +7,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Waiting on Stacey: her word to open chat_to_draft to everyone. The change log entry and the hand-off document come then.
 - Next, if she wants it: one set of words for the open points on the card and the Review tab; the other rem font sizes on the site.
 
-## Newest (2026-12-23): step 143W fix 1, RELEASED for the Lawfecta Team and the Access list (record 73, 906ffb8f, api 268). Waiting on Stacey: the follow-up check (leave the site, come back, the email), then her word to open both switches to Everyone
+## Done (2026-12-23): step 143W, the wait while Dela AI writes a document, OPEN TO EVERYONE (both switches). Nothing waiting. Ideas for Stacey are in STATUS.md
 - Done: the email without the title; the card with no "Keep this browser tab open" line before the server answers; every open item of AI review 144 and the items of review 135 except the Get set up countdown in a check file; the help guide revised (wave 98).
 - Needs testing: GitHub Tests on the commit. After the release, Stacey's follow-up check docs/tests/step-143-fix-1-leave-and-email-chatgpt-prompt.md and her inbox check (PILOT_CHECKS 143W-3, 143W-4, 143W-6).
 - Needs work: nothing known.

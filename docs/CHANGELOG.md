@@ -23,6 +23,35 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-23 · Version step 143 · Dela AI writes your SOP in the background and tells you when it is ready
+For: attorneys (and agencies that hire). Freelancers: nothing changes.
+Where: Live (www.lawfecta.co)
+
+Summary: After you click "Generate SOP now" in a chat with Dela AI, the page used to show only a faded "Writing your SOP..." button for a minute or more, and you had to stay on it. Now a card under the button says what Dela AI is doing and about how long is left. Dela AI writes in the background, so you can open other pages, close the tab or leave Lawfecta. When the SOP is ready you are told with a small box in the bottom left corner of the page, a notification, and an email if you have left.
+
+What is new:
+- A status card under the button. On Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate), click "Generate SOP now" (or "Generate policy now") under Dela AI's newest answer. A card appears right under the button: "Dela AI is writing your SOP", what it is doing now ("Reading your conversation", "Writing the steps", "Checking the draft against the document standard"), a bar that fills, and a countdown such as "About 45 seconds left". Why it helps: you see that Dela AI is working and when to expect the draft.
+- An honest countdown. The time is an estimate taken from how long Dela AI's latest writings really took, and about a minute and a half until enough are measured. If Dela AI needs longer, the line changes to "Taking a little longer than usual. Dela AI is still working." It never sits at zero.
+- You can leave. After a few seconds the card says: "You can leave this page or close Lawfecta. Dela AI tells you when your SOP is ready: in the bottom left corner of the page, in Notifications, and by email if you have left." Open Projects, Talent or any other Dela AI page, reload the page, or close the browser tab. The writing goes on.
+- A line in the left menu. While Dela AI writes, the left menu shows a small box "Writing your SOP" with the time so far, on every Dela AI page. Click it to go back to the chat.
+- A "ready" box in the bottom left corner. If you are on another Dela AI page when the SOP is ready, nothing opens over your work. A small box appears in the bottom left corner: "Your SOP is ready", the SOP's title, and "Open SOP". Click "Open SOP" to go straight to the draft in your Library, or the × to close the box. It stays until you do one of the two, also after you reload the page and on your next visit. If you stayed on the chat, the SOP opens by itself as before.
+- A notification. The bell at the top right of the page, and the Notifications page (https://www.lawfecta.co/dela?tab=notices), show "Your SOP is ready" with the SOP's title and a link to it.
+- An email when you have left. If no Dela AI page of yours is open when the SOP is finished, Dela AI also sends you an email "Your SOP is ready" with a link. If you are still on the site you get the box and the notification, and no email.
+- If something fails, the box and the notification say "Your SOP could not be written" and why, with "Open the chat" so you can try again. Clicking the button again asks for the same SOP, so a second one is never written. If Dela AI was only late, the card comes back and waits for it, or the SOP opens.
+- If the page cannot reach Dela AI for a short time, a box says "We lost touch with Dela AI" and where to look: your Library or Notifications. Your SOP may still be written.
+- Get set up (https://www.lawfecta.co/dela?tab=start): the screen that writes your first document shows a countdown under its status line. That screen still has to stay open until the document is ready.
+
+Things to know:
+- For the first few seconds after the click the card has no last line yet. Wait until it says "You can leave this page or close Lawfecta." before you close the tab.
+- The email says your SOP is ready and has a link that opens it. It does not show the SOP's title.
+- Each SOP has its own "ready" box. Two unopened SOPs show two boxes, the newest on top.
+- The countdown is an estimate, not a promise.
+- Dela AI writes one document at a time for you. A second "Generate SOP now" in another chat waits until the first is done.
+- Writing an SOP uses Dela AI actions exactly as before. The card, the box, the notification and the email use none.
+- If you use two workspaces, the menu line and the box show only in the workspace where you started the SOP.
+
+Help Center: "While Dela AI writes your SOP" (https://www.lawfecta.co/dela?tab=help&article=while-dela-ai-writes-your-document)
+
 ## 2026-12-23 · Version step 143 · Settings in three tabs, with a new AI options page for your own API key and the Dela AI MCP connector
 For: both (attorneys and freelancers)
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.

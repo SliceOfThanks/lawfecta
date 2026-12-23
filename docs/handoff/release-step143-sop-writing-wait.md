@@ -6,6 +6,7 @@ It stands on its own. Every name, number and step below was checked against the 
 Categories and sections are named exactly as the help articles in this project name them.
 
 ## 1. What was released
+- OPEN TO EVERYONE since 2026-12-23 (Stacey: "release this now"): release 1, release 2 (section 9) and fix 1 (section 10) are all on Lawfecta (www.lawfecta.co), and the switches gen_progress and gen_background are on for all members. The article to place in the outside knowledge base is the text of docs/help/articles/attorney/while-dela-ai-writes-your-document.md as it stands after sections 9 and 10.
 - Feature: a status card, a countdown and a "ready" pop-up while Dela AI writes an SOP or a policy
 - Version: step 143 release 1
 - Where: Lawfecta (www.lawfecta.co)
@@ -154,7 +155,7 @@ Checked for release 2:
 - [x] Numbers: "about a minute and a half" is the setting documents.draft_job.estimate_seconds (90) in config/decisions.json and the browser's first guess. The article names no price, fee or limit.
 - [ ] Release 2 is on the site: not yet. Make these changes only after it is released.
 
-## 10. Fix 1 (built 2026-12-23, not released yet): the revision to make with it
+## 10. Fix 1 (released 2026-12-23, release record 73): the revision to make with it
 
 Written 2026-12-23. Step 143 fix 1 corrects the wait after Stacey's agent report on release 2 and the open items of the AI reviews. It is built and tested and waits for Stacey's word. When it is released, the article from section 3, as revised in section 9, changes as listed here (help wave 98, migration 0767_help_gen_fix1). Make these changes only after fix 1 is on the site.
 
