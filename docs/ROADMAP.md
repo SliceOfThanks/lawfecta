@@ -108,3 +108,12 @@ Seen by Stacey as the test attorney on 2026-12-21: Dela AI drafted the SOP "Webs
    - Whether the Administrator of a Library can set it for the whole Library.
    - Any new price, or a free automatic drawing, is Stacey's decision and goes in config/decisions.json.
 4. When it is built: a switch that starts off, the Help Center article "Draw and change a swimlane chart" revised with the new setting, and one check for the attorney side.
+
+## 2027: Community preferences, Saved and the weekly digest (Stacey 2026-12-23: "preferences, Saved and the weekly digest - add this to 2027 roadmap")
+Part of the Community plan (docs/briefs/community-hub-plan.md, mockups in docs/mockups/community). The rest of that plan is built first; these three wait for 2027. Until then the new Community pages leave out the "Preferences" button, the "Saved" menu item, the "Save" button on cards and the "Your weekly digest" card that the mockups show.
+1. Community preferences. A page where a member picks the topics they care about and the spaces they follow. Optional: with nothing picked, the member's type (attorney, freelancer, agency) decides what is shown first.
+2. Saved. A "Save" button on discussions, articles, resources and events, and a "Saved" page that lists them. A saved item the member may no longer open is not shown.
+3. The weekly digest. One email a week by member type and interests: useful recent discussions, questions with no answer yet, articles, resources and coming events; for attorneys also member services and promotions; a program only for a member who bought it. An agency owner gets one email, not two. Nothing from a private space is quoted, only a link. An empty week sends nothing. Its own "unsubscribe", separate from account emails.
+4. To decide in the brief: whether the digest starts on or off for existing members, the sender, the day and time, and the length. All email goes through the mail adapter; test emails go to Stacey only until she approves live sending.
+5. When it is built: a switch that starts off, a Help Center article, one check for each side.
+Hand-off for the public roadmap: docs/handoff/roadmap-2027-community-preferences-saved-digest.md.

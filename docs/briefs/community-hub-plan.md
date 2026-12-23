@@ -1,0 +1,78 @@
+# Plan: the Community rebuild
+
+Status: PLAN ONLY. Nothing built, nothing released. Stacey 2026-12-23: "PLAN AND CONFIRM DO NOT BUILD YET". No build starts before her word. Each release below gets its own feature brief (docs/briefs/TEMPLATE.md) and its own step number, taken from the newest branch on the day it starts.
+
+## The source files (saved in this project)
+- docs/mockups/community/community-interactive-mockups.html: the interactive mockups. THE UX AND UI TO FOLLOW (Stacey 2026-12-23).
+- docs/mockups/community/community-developer-handoff.pdf: wireframes, the access table, the contracts.
+- docs/mockups/community/community-refined-product-requirements.md
+- docs/mockups/community/community-developer-implementation-prompt.md
+
+## What the site has today (read from the code the site ran on 2026-12-23, commit 906ffb8f)
+- Community page (/dela?tab=community, switch community, step 69): tabs "Events", "Blog", then four boards: "Everyone", "Freelancer lounge", "Attorney room", "Help with Lawfecta". "Start a topic" (an open form on each board), "Reply", "Report", the Lawfecta Team's "Remove" and "Put back". Tables community_topics, community_replies, community_reports. Access in dela_community_may.
+- Not there: search, edit your own post, solved or needs an answer, tags, notices.
+- Blog (step 83) reads the website's Community Article posts. Article editor in Dela AI (step 114, switch article_editor) with Lawfecta Team review (step 117, setting articles.review).
+- Events (step 84) reads the website's Event posts: cards or list, a calendar file, the event's link. No RSVP kept in Dela AI.
+- Services and Promotions master pages for attorneys under Talent (step 83, switch master_pages): GET /master/services, /master/promotions.
+- An agency owner is already told apart from an agency team member (dela_is_agency, "agency_owner_only").
+- Nothing exists for: Agency Owners Lounge, the Overview page, Resources, Member Vault, My Programs, partners, Saved, preferences, the digest.
+
+## Stacey's decisions (2026-12-23)
+1. Follow the UX and UI of the mockups.
+2. Member Vault: Baseline.is embeds now, one for attorneys and one for freelancers and agencies. Later Lawfecta's own Brilliant Directories plugin takes Baseline's place and is added by shortcode. Plan for both.
+3. Partners: later, partners and affiliates post promotions, blogs, lead magnets and the like for attorneys, and separately the same for freelancers. The name: Colab Partners. Build so this is easy to launch.
+4. Preferences, Saved and the weekly digest: 2027 roadmap (docs/ROADMAP.md), with a hand-off for the public roadmap (docs/handoff/roadmap-2027-community-preferences-saved-digest.md).
+5. No hand-off document for HelpCrunch.
+6. A change log entry only when a release is set to Everyone.
+7. Every agency team member, the owner included, sees the Freelancer Lounge. The Agency Owners Lounge is for owners only.
+8. Programs and paid resources follow the website's digital products: a member who bought a certain digital product sees certain resources. Brilliant Directories already protects a web page this way ("Protect Page", "Only Allow Digital Product Buyers", "Restrict by Digital Product").
+
+## Claude's decisions, for Stacey to change
+- "Attorney room" stays (it exists today; the documents do not list it). It shows under "Your spaces" for attorneys.
+- Services and Promotions show under Community, "Marketplace", and stay reachable from Talent. One page, two ways in.
+- Article review by the Lawfecta Team stays as it works today. Which plans may write stays as the website has it.
+- Nothing is premium at launch. Every resource has an access rule that starts at "Everyone".
+- Until 2027 the pages leave out what the mockups show for item 4: the "Preferences" button, "Saved" in the menu, "Save" on cards, the "Your weekly digest" card.
+
+## How it is built so the later plans are easy
+
+### One access rule for every item
+Each space, resource and vault has one rule, checked on the server every time:
+- Everyone in the Community
+- A member type: attorneys; freelancers and agencies; agency owners
+- A plan (for premium items, later)
+- Buyers of a named website digital product (decision 8)
+My Programs lists the spaces whose rule is "buyers of a digital product" and that the member bought. A member who bought nothing sees a plain page that points to the programs on offer, never the names of private spaces.
+
+To check before the build: whether the website's API tells Dela AI who bought which digital product. If it does, Dela AI checks the purchase itself. If it does not, the program's pages stay Brilliant Directories web pages protected by the product, shown inside Community, and the website does the locking.
+
+### One vault page, two possible sources
+The "Member Vault" page is a Lawfecta frame (heading, one line, loading, "Try again") around a source. The source is a setting for each audience (attorneys; freelancers and agencies), changed in the admin area with no release:
+- "Baseline embed" (now): the address taken from the embed code, allowed only for Baseline's own host.
+- "Lawfecta page" (later): a page on the Lawfecta website that holds the plugin's shortcode.
+The server sends a member only their own audience's source.
+The later source is safer: the page is on the Lawfecta website, so the website's own login and page protection lock it, which a Baseline address may not. To check when the plugin is planned: how the plugin's page shows inside the Community page without the website's header and footer.
+
+### Every post knows who published it and who it is for
+Resources, articles and promotions each carry:
+- the publisher type: Lawfecta, member, partner
+- the audience: attorneys, freelancers and agencies, or both
+At launch only "Lawfecta" (resources) and "member" (articles, promotions) are used. Colab Partners is then a switch that starts off, a partner account type, and a posting form that reuses the same cards, pages, filters and review queue. Two separate partner areas come from the audience field: partners for attorneys, partners for freelancers. A resource's "format" list includes "Lead magnet" from the start.
+
+## The order
+
+**Step 0, the audit (reads only).** Every Community screen as attorney, freelancer, agency owner, agency team member and the Lawfecta Team, with screenshots, and the preservation register the developer prompt asks for: each existing feature, where it goes, the test that proves it still works. Also the two checks named above (digital product purchases through the website's API; Baseline's embed and whether it can be limited to one website). Stacey approves it before any build.
+
+**Release 1, the new layout and discussions.** The mockup's page: search, the menu row (Overview, Discussions, Articles, Learning, Member Vault, Marketplace for attorneys), the headline by member type, "Your spaces", "Upcoming event". "Ask the Community" and "New discussion" open the composer. Agency Owners Lounge. "Latest", "Needs an answer", "Solved", an accepted answer, editing your own post, search. "Blog" becomes "Articles", with "Write an article" for freelancers and agencies. The access rule above.
+
+**Release 2, Marketplace and Resources.** Member Services and Member Promotions under Community for attorneys. "Resources & templates": published by the Lawfecta Team in the admin area, protected downloads, the publisher and audience fields.
+
+**Release 3, Member Vault and My Programs.** The vault page with the Baseline source. My Programs on digital products.
+
+**Later, each on Stacey's word:** Colab Partners; the vault moved to the Lawfecta plugin; 2027: preferences, Saved, the weekly digest.
+
+## For every release
+- A switch that starts off, then the access list, then Everyone.
+- Its brief, its Help Center article, its tests, one check file.
+- The change log entry on the day the switch goes to Everyone, not before (decision 6).
+- No HelpCrunch work and no hand-off document for it (decision 5).
