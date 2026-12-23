@@ -634,3 +634,10 @@ Stacey 2026-12-22: the agent check on the site (docs/tests/reports/step-143-ai-o
 | 143-4 | The Claude menu names on screen 3 of the MCP setup match Claude today: "Customize", "Connectors", "Add", "Custom", "Web" | A member with a Claude plan that allows custom connectors follows the same setup with "Claude" chosen and finds each menu under the name the screen gives | Not yet | The names came from Stacey's notes of 2026-12-21; Claude could not be opened from the build machine |
 | 143-5 | The six outside links open the right pages: "Open OpenAI billing", "Open OpenAI API keys", "Open Claude billing help", "Open Claude API keys" (key setup, screen 2), "See ChatGPT's own guide" and "See Claude's own guide" (MCP setup, screen 3). "Open ChatGPT" and "Open Claude" open the two apps | Stacey or a member clicks each one once: the billing links show where to add a way to pay, the key links show where to create a key, and each guide is about custom MCP connectors in that app | Not yet | The links are Stacey's (2026-12-21); none could be opened from the build machine |
 | 143-6 | A real ChatGPT connection shows as connected after "I approved it": the page says "ChatGPT is connected" and the second box on AI options reads "On" with the line "ChatGPT is connected through the Dela AI MCP connector." and the button "Disconnect ChatGPT" | A member adds the Dela AI MCP connector in ChatGPT, clicks "Approve" on the Lawfecta page, comes back to the setup and clicks "I approved it" (or just returns to the tab) | Not yet | Tested with a stand-in for ChatGPT's sign-in; the name ChatGPT registers under decides the words on the line and the button, and was not seen for real |
+
+
+## Articles held by the Team (fix of 2026-12-23)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| ART-1 | An article that showed "Held by the Lawfecta Team" shows "Published" after the Team publishes it on the website | The test freelancer opens Profile, "Articles": "Sample Article: How I Build a Case Chronology Attorneys Can Use at Trial" (website post 80) reads "Published" | Not yet | Released 2026-12-23, record 74. |
