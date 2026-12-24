@@ -1,5 +1,7 @@
 # Release hand-off: hired on the Free plan at the Free plan's fee, version step 153
 
+DRAFT, NOT RELEASED YET (Stacey 2026-12-24: "do not release until i confirm ok"). Nothing below is on the site until the release is made; the date and "Where" are confirmed then.
+
 Written 2026-12-24. This document lists every change to make in the outside knowledge base
 (the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in Dela AI.
 It stands on its own. Every name, number and step below was checked against the released feature.

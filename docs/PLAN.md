@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-24): step 153, hired on the Free plan at 7.5% (paid plans 5%). BUILT AND TESTED, NOT RELEASED (docs/briefs/step-153-free-freelancer-fee.md)
+- Done: the fee by plan, the old rule off, the note and "Update my fee to 5%" on the agreement page, the Subscription page, the proposal form, the admin Plans page, the pricing widgets, eight help guides, the tests.
+- Waiting on Stacey: her OK to release ("do not release until i confirm ok").
+- Needs work at the release: merge the branch the site runs, GitHub Tests, the one AI review, migrations 0860 and 0861, the api, the record; then prepare two test jobs and send the agent check file; Stacey installs the three pricing widgets on the website.
+- Next: pilot checks 153-1 to 153-3.
+
 ## Newest (2026-12-24): step 150, "Courses & Products" in Community's Learning menu. BUILT, NOT RELEASED (docs/briefs/step-150-community-products.md)
 - Done: the page for attorneys and for freelancers and agencies (two lists that never mix), the admin page "Products", the help article, the tests and the check file. Switch community_products, off.
 - Needs work before the release: merge onto the code the site runs, GitHub Tests, the one AI review, the release record. Then, with the switch still off, the Team opens the admin page "Products" and chooses "Read from the website now" to see the real field names (pilot check 150-1), and the setting community.products_fields is corrected if the price or the link was not read.
