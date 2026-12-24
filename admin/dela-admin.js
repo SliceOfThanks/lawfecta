@@ -2026,9 +2026,9 @@
           look.length ? h("div", { class: "scroll" }, h("table", { id: "pga-look-table" }, th(["Reported", "Purchase id", "Digital product id", "Website member number", "Why", ""]), h("tbody", null, look))) : h("p", { class: "muted", id: "pga-look-none", text: "Nothing to look at." }),
           r.look_total > look.length ? h("p", { class: "muted small", text: "Showing the newest " + look.length + " of " + r.look_total + "." }) : null),
         h("div", { class: "card", id: "pga-links" }, h("h2", { style: "margin-top:0", text: "Connections" }),
-          h("p", { id: "pga-hook" }, h("strong", { text: "Purchases from the website: " }), badge(r.purchase_webhook ? "On" : "Off", r.purchase_webhook ? "ready" : "held"), badge(r.webhook_secret_set ? "Secret is set" : "Secret is not set", r.webhook_secret_set ? "ready" : "held")),
+          h("p", { id: "pga-hook" }, h("strong", { text: "Purchases from the website: " }), badge(r.purchase_webhook ? "On" : "Off", r.purchase_webhook ? "ready" : "held"), " ", badge(r.webhook_secret_set ? "Secret is set" : "Secret is not set", r.webhook_secret_set ? "ready" : "held")),
           h("p", { class: "muted small", text: "The setting \"Enroll a member in a program when the website reports that they bought its digital product\" (Settings, Community). While it is off, a purchase report is refused and nothing is stored. Enrolling by hand always works." + (r.webhook_address ? " Webhook address: " + r.webhook_address : "") }),
-          h("p", { id: "pga-heights" }, h("strong", { text: "Heights Platform: " }), badge(r.heights_sync ? "On" : "Off", r.heights_sync ? "ready" : "held"), badge(r.heights_connected ? "Connected" : "Not connected yet", r.heights_connected ? "ready" : "held")),
+          h("p", { id: "pga-heights" }, h("strong", { text: "Heights Platform: " }), badge(r.heights_sync ? "On" : "Off", r.heights_sync ? "ready" : "held"), " ", badge(r.heights_connected ? "Connected" : "Not connected yet", r.heights_connected ? "ready" : "held")),
           h("p", { class: "muted small", text: "The setting \"Send program enrollments and removals to Heights Platform\" (Settings, Community). While it is off, each enrollment shows \"Heights: not sent\" and you enroll the student in Heights yourself." }))));
     }).catch(fail);
 

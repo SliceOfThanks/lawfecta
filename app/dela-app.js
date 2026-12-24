@@ -17225,7 +17225,7 @@
       }
 
       function search() {
-        main.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: "hb-found-h", text: "Results for \"" + hub.find + "\"" }), h("p", { text: "Discussions in your spaces" + (pagesOn ? ", and articles." : ".") })),
+        main.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: "hb-found-h", text: "Results for \"" + hub.find + "\"" }), h("p", { id: "hb-found-sub", text: "Discussions in your spaces" + (pagesOn && hubMarketOn() ? ", articles and resources." : pagesOn ? ", and articles." : hubMarketOn() ? ", and resources." : ".") })),
           h("button", { class: "ghost small", type: "button", id: "hb-clear", onclick: function () { hub.find = ""; find.value = ""; go("overview"); } }, "Clear search")));
         var dl = h("div", { id: "hb-found-topics" }), dp = hubPanel("Discussions", null, "hb-found-d"), dh = dp.querySelector("h2");
         dp.appendChild(dl); main.appendChild(dp);

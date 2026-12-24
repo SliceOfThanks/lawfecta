@@ -248,6 +248,8 @@ const wide = (p) => p.evaluate(() => { const r = document.querySelector(".dela-h
     await dela(p).locator("#hb-find").press("Enter");
     await dela(p).locator("#hb-found-resources .hb-row").first().waitFor();
     ok((await sr(p, `return r.querySelector("#hb-found-r h2").textContent`)) === "Resources (2)", "the search box of Community finds resources too");
+    // Fix (check of release 76, track B): the line under the heading names resources too
+    ok(/resources\.$/.test(await sr(p, `return r.querySelector("#hb-found-sub").textContent`)), "the line under \"Results for\" says resources are searched too");
     await s.ctx.close();
     s = await open(browser, ATT, "&tab=community&view=member-promotions"); p = s.page;
     await dela(p).locator("#hb-promotions-h").waitFor();
