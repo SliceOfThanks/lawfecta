@@ -54,6 +54,19 @@ Scoring, PROPOSED, being worked out with Stacey:
 - Before any member sees a number: Claude runs the rubric three times on each of a set of varied sample profiles and on the test accounts, and reports the spread to Stacey. The number has its own switch (profile_audit_score, off), so the audit can open first.
 - Settings, all proposed and Stacey's to set: the 14 weights, and the bands (below 40 "Getting started", 40 to 64 "Taking shape", 65 to 84 "Clear", 85 and above "Strong").
 
+## Section by section, 2026-12-24 (this section wins over the roll-up into eight questions above)
+Stacey, on the third mock-up: "It doesn't go over section by section now looks like all experience? Experience should be the most extensive but can't omit others".
+- The audit card has one row for each part of the profile, in the page's order: Headline, Summary, Experience, Services & skills, Education, Whole profile. Each row shows its points ("12 of 15") and opens to list its criteria, each with its level and a one-line reason from the member's own text, then the rewrite or the questions for that part.
+- The eight attorney questions stay as what the criteria judge; they are no longer the rows.
+- Experience stays the largest part, and no part is left out. The rubric had no criteria for Services & skills or Education, so two parts are added. PROPOSED weights, Stacey's to set (they add up to 100):
+  - Headline 15: role 7, service or specialty 8.
+  - Summary 20: who you help 5, the problem you solve 8, what you offer 7.
+  - Experience 40: specific work and deliverables 12, when to engage 7, how the work is done 7, how you work with the attorney 8, proof behind the services 6.
+  - Services & skills 10: categories match the profile 6, tools with what the member does in them 4 (the rubric's P3, moved here; "not applicable" when tools do not matter to the services).
+  - Education 5: training and credentials 5. A certificate or course counts as much as a degree; an empty part is "Missing" and says "Nothing here yet".
+  - Whole profile 10: everything agrees 5, easy to read 3, role and review 2.
+- With these weights the rubric's example profile, with tools listed without use and no education, scores 68.
+
 ## Who
 Freelancers and agency owners editing their own freelancer profile, on every freelancer plan (fl_free, fl_plus, fl_pro, fl_business). The Lawfecta Team and the four test accounts see it first. Attorneys are not affected: they never see an audit, a suggestion or a draft, and the public profile and "Preview profile" do not change.
 
