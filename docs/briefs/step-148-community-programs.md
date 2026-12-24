@@ -63,7 +63,7 @@ that is not a path, and the address is checked again when it is built.
 ### The purchase webhook (off)
 
 - The sender proves itself with a shared secret, PROGRAMS_WEBHOOK_SECRET, which Stacey enters in Supabase (Lawfecta AI
-  project, Edge Functions, Secrets). It arrives as the header x-dela-webhook-secret or as ?k= in the address. No
+  project, Edge Functions, Secrets). It arrives as the header x-dela-webhook-secret only, never in the address, because addresses are written to request logs (AI review, issue 147). No
   secret set, or a wrong one: refused, and nothing is read.
 - While programs.purchase_webhook is off, a report with the right secret is answered "off" and nothing is stored.
 - The same purchase twice changes nothing (one row for each purchase id and kind of event).
@@ -74,7 +74,7 @@ that is not a path, and the address is checked again when it is built.
 - A refund follows the program's rule: "Keep access" records the refund and changes nothing; "Remove access" takes
   the member out with a new record in the history.
 - What is kept of a report: short plain fields only. Any field whose name looks like a card, a password, a secret, a
-  token, an SSN or an account number is dropped before storing. No purchase amount is stored or used.
+  token, an SSN or an account number is dropped before storing. No purchase amount is stored or used: of a report, the field names are kept, and a value only where the field identifies the purchase (an id, a product, a member, an event, a status). Every other value is stored as "(not kept)".
 - Which fields hold the purchase id, the product id, the member number and the kind of event is the setting
   programs.webhook_fields, because the website's field names are not proven until one test purchase.
 
@@ -190,7 +190,7 @@ Acceleration mode: Claude answered each with its recommended choice. Stacey can 
 Before programs.purchase_webhook is turned on:
 - The website's "One-Time Purchase" webhook fires for a digital product, and what it sends: the names of the fields
   for the purchase id, the digital product id and the buyer's website member number (then set programs.webhook_fields).
-- Whether it can send a header or needs the secret in the address (?k=).
+- Whether it can send the header x-dela-webhook-secret. If it cannot, Stacey decides another way (for example a signature on the body); the secret never goes in the address.
 - Whether it sends JSON or a form (both are read).
 - Whether a refund sends anything, and how it is marked (the field and its value).
 - Whether it retries after a failure, and whether a second purchase of the same product has a new purchase id.

@@ -1705,7 +1705,7 @@
   var dq = { board: "", state: "", label: "", q: "", offset: 0, open: "" };
   var DQ_STATES = [["", "Every state"], ["needs_answer", "Needs an answer"], ["solved", "Solved"], ["reported", "Reported"], ["pinned", "Pinned"], ["closed", "Closed"], ["removed", "Removed"], ["images", "Has images"]];
   var DQ_ERR = { reason_needed: "Write the reason first (at least 5 letters). The member is told.", too_many_pins: "This space already has its full number of pinned discussions. Unpin one first.",
-    author_cannot_read: "The member who started this discussion cannot read that space, so it cannot be moved there.", not_found: "That is not there any more. Reload the list.",
+    author_cannot_read: "The member who started this discussion cannot read that space, so it cannot be moved there.", has_replies: "Other members replied in this private space, for its readers only. It cannot be moved to another space.", not_open: "That is turned off.", not_found: "That is not there any more. Reload the list.",
     name_needed: "Write a label name of 2 to 40 letters.", name_taken: "A label with that name is already on the list.", label_not_found: "That label is not on the list any more.", forbidden: "Only the Lawfecta Team can do that." };
   function discussions() {
     var say = function (e) { var r = e && (e.reason || e.message); D.toast(app, DQ_ERR[r] || "That did not work. Try again.", true); };
@@ -1737,7 +1737,7 @@
               edits.appendChild(h("div", { class: "tile", style: "margin:6px 0" }, h("div", { class: "muted small", text: (d.what === "reply" ? "A reply" : "The discussion") + ", edited by " + (d.editor || "a member") + " on " + D.dateTime(d.created_at) + ". Before the edit it said:" }),
                 d.cleared_at ? h("p", { class: "muted", text: "Cleared by the Lawfecta Team on " + D.dateTime(d.cleared_at) + "." }) : h("div", null, d.old_title ? h("p", { style: "margin:6px 0 0;font-weight:700", text: d.old_title }) : null, h("p", { style: "margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere", text: d.old_body }))));
             });
-            if (e.edits.some(function (d) { return !d.cleared_at; })) edits.appendChild(h("button", { class: "ghost small", type: "button", id: "dq-clear", onclick: function () {
+            if (e.can_clear && e.edits.some(function (d) { return !d.cleared_at; })) edits.appendChild(h("button", { class: "ghost small", type: "button", id: "dq-clear", onclick: function () {
               var ids = {}, calls = [];
               e.edits.forEach(function (d) { if (!d.cleared_at) ids[d.reply_id ? "r:" + d.reply_id : "t:" + d.topic_id] = 1; });
               Object.keys(ids).forEach(function (k) { calls.push(api.post("/community/manage", k.charAt(0) === "r" ? { action: "clear_edits", reply_id: k.slice(2) } : { action: "clear_edits", topic_id: k.slice(2) }).then(good)); });
@@ -1808,7 +1808,7 @@
     kind_needed: "Choose a link or a file.", link_needed: "Write the full link. It starts with https:// and has no spaces.", audience_needed: "Choose who the resource is for.", access_not_available: "That access rule cannot be chosen yet. Choose \"Everyone\" or \"Lawfecta Team only\".",
     order_needed: "The order is a number from 0 to 100000.", not_found: "That resource is not there any more. Reload the list.", not_a_file: "This resource is a link. Change its type to \"A file\" and save first.", no_file: "This resource has no file yet.",
     wrong_type: "That file is not a type Dela AI takes here, or its contents are not what its name says. Use PDF, DOCX, XLSX, CSV, TXT, PNG or JPG.", active_content: "That file holds scripts, macros or files hidden inside it. Save a clean copy and try again.",
-    damaged: "That file could not be read. It may be damaged.", file_too_big: "That file is too big.", sensitive_data: "That looks like sensitive data. Take it out and try again.", looks_like_client_info: "This looks like it holds client information. Take it out: a resource is never about a client.",
+    damaged: "That file could not be read. It may be damaged.", not_checked: "That file could not be checked for sensitive data, so it was not taken. Save it again as a PDF or DOCX and try once more.", file_too_big: "That file is too big.", sensitive_data: "That looks like sensitive data. Take it out and try again.", looks_like_client_info: "This looks like it holds client information. Take it out: a resource is never about a client.",
     tick_needed: "Tick the box first: the file must hold no client or sensitive data.", forbidden: "Only the Lawfecta Team can do that." };
   function resourcesTab() {
     var good = function (r) { if (!r || r.ok === false) { var e = new Error((r && r.reason) || "no"); e.reason = r && r.reason; e.note = r && r.message; e.max_kb = r && r.max_kb; throw e; } return r; };
@@ -2036,7 +2036,8 @@
       api.get("/admin/programs/one?id=" + pgq.open).then(good).then(function (r) {
         var p = r.program, groups = r.groups || [], tools = r.tools || [], host = r.site_host || "the Lawfecta website";
         var fresh = pgq.fresh; pgq.fresh = false;
-        var post = function (path, b, text) { api.post(path, b).then(good).then(function () { ok(text); programs(); }).catch(say); };
+        var busy = false; // one save at a time: a double click must not add the same heading or tool twice
+        var post = function (path, b, text) { if (busy) return; busy = true; api.post(path, b).then(good).then(function () { ok(text); programs(); }).catch(function (e) { busy = false; say(e); }); };
         var text = function (id, label, value, max, ph) { return h("input", { id: id, "aria-label": label, maxlength: String(max), value: value || "", placeholder: ph || "", style: "width:100%" }); };
         var fName = text("pga-name", "Name", p.name, 80), fSum = h("textarea", { id: "pga-summary", "aria-label": "Summary", maxlength: "300", rows: "2", style: "width:100%" }, p.summary || "");
         var fAud = pick("pga-aud", "Who it is for", PGA_AUD, p.audience), fProd = text("pga-product", "Website digital product id", p.bd_product_id, 40, "The id of the digital product in the website's admin");

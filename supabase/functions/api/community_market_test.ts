@@ -7,6 +7,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
+import { zipSync } from "npm:fflate@0.8.2";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
@@ -113,6 +114,18 @@ Deno.test("the Team builds the catalog: a link, a file, and what is refused", as
   assertEquals((await upload(team.token, file, "guide.pdf", text("this is not a PDF"))).body.reason, "wrong_type", "contents that are not what the name says");
   assertEquals((await upload(team.token, file, "guide.png", text("not a picture"))).body.reason, "wrong_type", "a picture that is no picture");
   assertEquals((await upload(team.token, file, "guide.txt", text("Client SSN 123-45-6789"))).body.reason, "sensitive_data", "a file that holds sensitive data");
+  // Fix (AI review, issue 147): a file that passes for a DOCX but whose words cannot be read cannot be checked for
+  // sensitive data. It used to be kept unchecked; it is refused.
+  {
+    const z = zipSync({ "[Content_Types].xml": text("<Types/>"), "word/document.xml": text("<w:document><w:body><w:p><w:r><w:t>" + "Client SSN 123-45-6789 ".repeat(300) + "</w:t></w:r></w:p></w:body></w:document>") }, { level: 9 });
+    const name = text("word/document.xml");
+    let at = -1;
+    for (let i = 0; at < 0 && i < z.length - name.length; i++) if (name.every((c, j) => z[i + j] === c)) at = i;
+    for (let i = at + name.length + 2; i < at + name.length + 30; i++) z[i] = 0xff;
+    const kept = [...(storage as unknown as { files?: Map<string, unknown> }).files?.keys() ?? []].length;
+    assertEquals((await upload(team.token, file, "guide.docx", z)).body.reason, "not_checked", "a file whose words cannot be read is refused, not kept unchecked");
+    assertEquals([...(storage as unknown as { files?: Map<string, unknown> }).files?.keys() ?? []].length, kept, "and nothing of it is stored");
+  }
   assertEquals((await upload(team.token, file, "guide.txt", new Uint8Array(0))).body.reason, "bad_request", "an empty file");
   await pool.query("update settings set value = '100'::jsonb where key = 'community.resource_max_kb'");
   const big = await upload(team.token, file, "guide.txt", text("A".repeat(100 * 1024 + 1)));

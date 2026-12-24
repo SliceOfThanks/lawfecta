@@ -223,8 +223,14 @@ const shut = async (pg) => { await dela(pg).locator("#hb-t-close").click(); awai
     await dela(p).locator("#dq-edits-show").click();
     await dela(p).locator("#dq-edits", { hasText: "See the example." }).waitFor();
     ok(/Before the edit it said:/.test(await sr(p, `return r.querySelector("#dq-edits").textContent`)), "\"Earlier wording\" shows what the post said before the edit");
+    // Fix (AI review, issue 147): erasing kept words is off until Stacey decides, so the button is not offered
+    ok(!(await sr(p, `return !!r.querySelector("#dq-clear")`)), "with the setting community.edits_clear off there is no \"Clear earlier wording\" button");
+    await sql(`update settings set value = 'true'::jsonb where key = 'community.edits_clear'`);
+    await dela(p).locator("#dq-edits-show").click();
+    await dela(p).locator("#dq-clear").waitFor();
     await dela(p).locator("#dq-clear").click();
     await dela(p).locator("#dq-edits", { hasText: "Cleared by the Lawfecta Team" }).waitFor();
+    await sql(`update settings set value = 'false'::jsonb where key = 'community.edits_clear'`);
     ok((await sql(`select old_body from community_edits where topic_id = '${T1}'`))[0].old_body === "", "\"Clear earlier wording\" empties it");
     await dela(p).locator("#dq-reopen").click();
     await toast(p, "Reopened.");

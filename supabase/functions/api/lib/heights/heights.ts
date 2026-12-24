@@ -19,9 +19,15 @@ export interface HeightsApi {
 const NO: HeightsRes = { ok: false, error: "heights_not_connected", retry: false };
 export const heightsNotConnected: HeightsApi = { enroll: () => Promise.resolve(NO), unenroll: () => Promise.resolve(NO) };
 
-// The fields of the website's purchase report that Dela AI keeps for the Lawfecta Team's "to look at" list: short
-// plain values only, and never a field whose name suggests a card, a password, a key or an account number.
-const NEVER = ["card", "cvv", "cvc", "password", "passwd", "secret", "token", "ssn", "account_number", "routing", "iban", "api_key", "apikey"];
+// The fields of the website's purchase report that Dela AI keeps for the Lawfecta Team's "to look at" list. The name
+// of every field is kept, so the Team can learn how the website names things. A value is kept only for a field that
+// identifies the purchase (an id, a product, a member, an event, a type, a status). Every other value is replaced by
+// "(not kept)": no amount, no email, phone or address, nothing of a card. A field whose name suggests a card, a
+// password, a key or an account number is left out whole.
+const NEVER = ["card", "cvv", "cvc", "cc_", "ccnum", "pan", "exp_", "expir", "password", "passwd", "secret", "token", "ssn", "account_number", "routing", "iban", "api_key", "apikey"];
+const KEEP = new Set(["id", "ids", "product", "sku", "member", "user", "event", "type", "status", "action", "order", "purchase", "transaction", "refund", "refunded"]);
+const PERSONAL = new Set(["email", "mail", "phone", "tel", "mobile", "address", "street", "city", "zip", "postal", "name", "first", "last", "ip", "amount", "price", "total", "subtotal", "tax", "paid", "fee", "discount", "currency"]);
+export const NOT_KEPT = "(not kept)";
 export function purchasePayload(raw: Record<string, unknown>, maxKeys = 40): Record<string, string> {
   const out: Record<string, string> = {};
   let n = 0;
@@ -31,7 +37,9 @@ export function purchasePayload(raw: Record<string, unknown>, maxKeys = 40): Rec
     if (NEVER.some((w) => low.includes(w))) continue;
     const v = raw[k];
     if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") continue;
-    out[name] = String(v).slice(0, 200);
+    const words = name.replace(/([a-z0-9])([A-Z])/g, (_m, a: string, b: string) => a + " " + b).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    const keep = words.some((w) => KEEP.has(w)) && !words.some((w) => PERSONAL.has(w));
+    out[name] = keep ? String(v).slice(0, 200) : NOT_KEPT;
     n++;
   }
   return out;

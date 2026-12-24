@@ -9,7 +9,10 @@ insert into settings (key, value, label, section, unit, status, source, note) va
   ('community.pins_per_space', '3'::jsonb, 'Discussions the Lawfecta Team may pin to the top of one Community space', 'Community', 'discussions', 'C', 'Claude 2026-12-24 (step 145)', 'Between 1 and 20.'),
   ('community.images_per_post', '3'::jsonb, 'Images on one Community discussion or reply', 'Community', 'images', 'C', 'Claude 2026-12-24 (step 145)', 'Between 0 and 10. 0 turns images off.'),
   ('community.image_max_kb', '5120'::jsonb, 'Largest image a member may add to a Community post', 'Community', 'KB', 'C', 'Claude 2026-12-24 (step 145)', 'Between 100 and 10240.'),
-  ('community.images_per_day', '20'::jsonb, 'Images one member may add to Community posts in a day', 'Community', 'images', 'C', 'Claude 2026-12-24 (step 145)', 'Between 1 and 500. The Lawfecta Team is not held to it.')
+  ('community.images_per_day', '20'::jsonb, 'Images one member may add to Community posts in a day', 'Community', 'images', 'C', 'Claude 2026-12-24 (step 145)', 'Between 1 and 500. The Lawfecta Team is not held to it.'),
+  ('community.image_link_minutes', '10'::jsonb, 'Minutes a link to an image in a Community post works', 'Community', 'minutes', 'C', 'Claude 2026-12-24 (step 145)', 'Between 1 and 60. A new link is made each time a member opens the discussion.'),
+  ('community.image_pending_hours', '24'::jsonb, 'Hours an image is kept when the member added it and never posted it', 'Community', 'hours', 'C', 'Claude 2026-12-24 (step 145)', 'Between 1 and 168. After that the image is deleted.'),
+  ('community.edits_clear', 'false'::jsonb, 'The Lawfecta Team may erase the kept earlier wording of an edited Community post', 'Community', 'on or off', 'O', 'Open, for Stacey to decide (step 145)', 'Off: earlier wording can never be changed or deleted. On: the Team can blank it for good; the audit log keeps who and when.')
 on conflict (key) do nothing;
 
 -- The labels: one list for all spaces, kept by the Lawfecta Team
@@ -61,13 +64,18 @@ alter table community_images enable row level security;
 create index if not exists community_images_topic on community_images (topic_id) where status = 'open';
 create index if not exists community_images_owner on community_images (owner, created_at desc);
 
--- Earlier words can be cleared by the Lawfecta Team (a member edited out something that must not be kept). That one
--- change passes; every other update and every delete is still refused.
+-- Earlier words can be cleared by the Lawfecta Team (a member edited out something that must not be kept), but only
+-- while the setting community.edits_clear is on. It starts off: erasing kept words is Stacey's decision. With it on,
+-- that one change passes; every other update and every delete is still refused.
+create or replace function dela_community_edits_clear_on() returns boolean language sql stable set search_path = public, extensions, pg_temp as $$
+  select coalesce((select value = 'true'::jsonb from settings where key = 'community.edits_clear'), false)
+$$;
+revoke all on function dela_community_edits_clear_on() from public, anon, authenticated;
 alter table community_edits add column if not exists cleared_at timestamptz;
 alter table community_edits add column if not exists cleared_by uuid references people(id);
 create or replace function dela_community_edits_append_only() returns trigger language plpgsql set search_path = public, extensions, pg_temp as $$
 begin
-  if tg_op = 'UPDATE' and old.cleared_at is null and new.cleared_at is not null and new.cleared_by is not null and new.old_title = '' and new.old_body = ''
+  if tg_op = 'UPDATE' and dela_community_edits_clear_on() and old.cleared_at is null and new.cleared_at is not null and new.cleared_by is not null and new.old_title = '' and new.old_body = ''
     and new.id = old.id and new.topic_id is not distinct from old.topic_id and new.reply_id is not distinct from old.reply_id and new.editor = old.editor and new.created_at = old.created_at then
     return new;
   end if;
@@ -77,7 +85,7 @@ revoke all on function dela_community_edits_append_only() from public, anon, aut
 
 -- The numbers the api and the page need
 create or replace function dela_hub_limits() returns jsonb language sql stable set search_path = public, extensions, pg_temp as $$
-  select jsonb_build_object('images_per_post', least(greatest(dela_int_setting('community.images_per_post', 3), 0), 10),
+  select jsonb_build_object('image_link_minutes', least(greatest(dela_int_setting('community.image_link_minutes', 10), 1), 60), 'images_per_post', least(greatest(dela_int_setting('community.images_per_post', 3), 0), 10),
     'image_max_kb', least(greatest(dela_int_setting('community.image_max_kb', 5120), 100), 10240))
 $$;
 
@@ -114,6 +122,8 @@ create or replace function dela_hub_images_attach(p_person uuid, p_topic uuid, p
 declare v_max int := (dela_hub_limits()->>'images_per_post')::int; v_have int; n int := 0; r record;
 begin
   if p_ids is null or jsonb_typeof(p_ids) <> 'array' or jsonb_array_length(p_ids) = 0 then return 0; end if;
+  -- One post at a time: two saves for the same post that arrive together cannot both count before either attaches
+  perform pg_advisory_xact_lock(hashtext('community_post_images:' || coalesce(p_reply, p_topic)::text));
   select count(*) into v_have from community_images where status = 'open' and topic_id = p_topic and reply_id is not distinct from p_reply;
   for r in select i.id from community_images i where i.owner = p_person and i.status = 'pending'
       and i.id::text in (select value from jsonb_array_elements_text(p_ids)) order by i.created_at, i.id for update loop
@@ -134,7 +144,7 @@ begin
   if (dela_hub_limits()->>'images_per_post')::int = 0 then return jsonb_build_object('ok', false, 'reason', 'images_off'); end if;
   perform pg_advisory_xact_lock(hashtext('community_image:' || p_person::text));
   with gone as (update community_images set status = 'removed', removed_at = now(), removed_reason = 'never posted'
-    where owner = p_person and status = 'pending' and created_at < now() - interval '1 day' returning file)
+    where owner = p_person and status = 'pending' and created_at < now() - make_interval(hours => least(greatest(dela_int_setting('community.image_pending_hours', 24), 1), 168)) returning file)
   select coalesce(jsonb_agg('community/' || p_person || '/' || file), '[]') into v_stale from gone;
   select count(*) into n from community_images where owner = p_person and created_at > now() - interval '1 day';
   if not dela_is_staff(p_person) and n >= v_max then return jsonb_build_object('ok', false, 'reason', 'too_many_images', 'limit', v_max, 'stale', v_stale); end if;
@@ -252,7 +262,7 @@ begin
     'topics', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'board', o.board, 'board_name', o.board_name, 'title', o.title, 'created_at', o.created_at, 'last_at', o.last_at,
         'mine', o.author = p_person, 'author', dela_hub_author(o.author, o.author_side), 'replies', o.replies, 'solved', o.solved,
         'needs_answer', o.replies = 0, 'edited', o.edited_at is not null, 'label', o.label, 'label_id', o.label_id, 'pinned', o.pinned_at is not null, 'closed', o.closed_at is not null,
-        'reported', case when v_team then exists (select 1 from community_reports c where c.status = 'open' and (c.topic_id = o.id or c.reply_id in (select id from community_replies where topic_id = o.id))) end) order by o.n), '[]')
+        'reported', case when v_team then dela_hub_reports_waiting(o.id) > 0 end) order by o.n), '[]')
       from o where o.n > v_off and o.n <= v_off + v_limit)) into r;
   return jsonb_build_object('ok', true, 'board', v_board, 'filter', v_filter, 'q', v_q, 'label', v_label, 'offset', v_off, 'limit', v_limit) || r;
 end $$;
@@ -275,7 +285,7 @@ begin
       'solved', v_answer is not null, 'answer', v_answer,
       'label_id', t.label_id, 'label', (select l.name from community_labels l where l.id = t.label_id),
       'pinned', t.pinned_at is not null, 'closed', t.closed_at is not null, 'closed_reason', t.closed_reason, 'closed_at', t.closed_at, 'can_reply', v_live,
-      'images', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'path', 'community/' || i.owner || '/' || i.file, 'mine', i.owner = p_person) order by i.created_at, i.id), '[]')
+      'images', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'mine', i.owner = p_person) order by i.created_at, i.id), '[]')
         from community_images i where i.topic_id = t.id and i.reply_id is null and i.status = 'open' and t.status = 'open'),
       'can_edit', t.author = p_person and v_live, 'can_solve', t.status = 'open' and (t.author = p_person or v_team),
       'reported', case when v_team then (select count(*) from community_reports c where c.topic_id = t.id and c.status = 'open') end),
@@ -283,12 +293,30 @@ begin
         'edited_at', r.edited_at, 'is_answer', r.id = v_answer, 'can_edit', r.author = p_person and r.status = 'open' and v_live,
         'parent_id', r.parent_id,
         'to', case when r.reply_to is not null and r.reply_to is distinct from r.parent_id then r.reply_to end,
-        'images', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'path', 'community/' || i.owner || '/' || i.file, 'mine', i.owner = p_person) order by i.created_at, i.id), '[]')
+        'images', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'mine', i.owner = p_person) order by i.created_at, i.id), '[]')
           from community_images i where i.reply_id = r.id and i.status = 'open' and r.status = 'open'),
         'removed_reason', case when v_team then r.removed_reason end, 'author', dela_hub_author(r.author, r.author_side),
         'reported', case when v_team then (select count(*) from community_reports c where c.reply_id = r.id and c.status = 'open') end) order by r.created_at, r.id), '[]')
       from community_replies r where r.topic_id = t.id and (r.status = 'open' or v_team)));
 end $$;
+
+-- Where the images of one discussion are kept, for the api alone: it turns each place into a short link after
+-- dela_hub_topic agreed that the member may read the discussion. dela_hub_topic itself returns ids only, so that an
+-- older api, which sends that answer on as it is, never sends a place.
+create or replace function dela_hub_topic_image_paths(p_topic uuid) returns jsonb language sql stable set search_path = public, extensions, pg_temp as $$
+  select coalesce(jsonb_object_agg(i.id::text, 'community/' || i.owner || '/' || i.file), '{}'::jsonb) from community_images i where i.topic_id = p_topic and i.status = 'open'
+$$;
+revoke all on function dela_hub_topic_image_paths(uuid) from public, anon, authenticated;
+
+-- A closed discussion takes no reply, whichever function writes it (the older reply function of step 69 included)
+create or replace function dela_community_reply_closed_guard() returns trigger language plpgsql set search_path = public, extensions, pg_temp as $$
+begin
+  if exists (select 1 from community_topics t where t.id = new.topic_id and t.closed_at is not null) then raise exception 'this discussion is closed'; end if;
+  return new;
+end $$;
+revoke all on function dela_community_reply_closed_guard() from public, anon, authenticated;
+drop trigger if exists community_replies_closed_guard on community_replies;
+create trigger community_replies_closed_guard before insert on community_replies for each row execute function dela_community_reply_closed_guard();
 
 -- The Lawfecta Team manages a discussion. p: action (pin, unpin, close, reopen, label, move, clear_edits,
 -- image_remove), topic_id, reply_id (clear_edits of one reply), reason, label_id, board, image_id.
@@ -311,6 +339,7 @@ begin
     return jsonb_build_object('ok', true, 'path', 'community/' || im.owner || '/' || im.file);
   end if;
   if v_action = 'clear_edits' then
+    if not dela_community_edits_clear_on() then return jsonb_build_object('ok', false, 'reason', 'not_open'); end if;
     if v_topic is null and v_reply is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
     update community_edits set old_title = '', old_body = '', cleared_at = now(), cleared_by = p_actor
       where cleared_at is null and ((v_reply is not null and reply_id = v_reply) or (v_reply is null and topic_id = v_topic));
@@ -351,6 +380,11 @@ begin
     if v_name is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
     if v_board = t.board then return jsonb_build_object('ok', true, 'unchanged', true); end if;
     if not dela_community_may(t.author, t.author_side, v_board) then return jsonb_build_object('ok', false, 'reason', 'author_cannot_read'); end if;
+    -- Replies written for a private space stay there: other members wrote them for that audience only
+    if (select d.kind from dela_hub_space_defs() d where d.key = t.board) = 'private'
+      and exists (select 1 from community_replies r where r.topic_id = t.id and r.status = 'open' and r.author <> t.author) then
+      return jsonb_build_object('ok', false, 'reason', 'has_replies');
+    end if;
     update community_topics set board = v_board, pinned_at = null, pinned_by = null where id = t.id;
     if t.author <> p_actor then
       perform dela_notify(jsonb_build_object('person_id', t.author, 'side', t.author_side, 'kind', 'message', 'title', 'Your discussion was moved',
@@ -409,7 +443,7 @@ end $$;
 create or replace function dela_admin_discussion_edits(p_actor uuid, p_topic uuid) returns jsonb language plpgsql stable set search_path = public, extensions, pg_temp as $$
 begin
   perform dela_require_staff(p_actor, array['support', 'reviewer']);
-  return jsonb_build_object('ok', true, 'edits', (select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'topic_id', e.topic_id, 'reply_id', e.reply_id, 'what', case when e.reply_id is null then 'discussion' else 'reply' end,
+  return jsonb_build_object('ok', true, 'can_clear', dela_community_edits_clear_on(), 'edits', (select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'topic_id', e.topic_id, 'reply_id', e.reply_id, 'what', case when e.reply_id is null then 'discussion' else 'reply' end,
       'editor', (select dela_community_author(e.editor, coalesce((select author_side from community_replies where id = e.reply_id), (select author_side from community_topics where id = e.topic_id)))->>'name'),
       'old_title', e.old_title, 'old_body', e.old_body, 'created_at', e.created_at, 'cleared_at', e.cleared_at) order by e.created_at desc, e.id), '[]')
     from community_edits e where e.topic_id = p_topic or e.reply_id in (select id from community_replies where topic_id = p_topic)));
@@ -439,7 +473,7 @@ end $$;
 do $$ declare f text; begin
   foreach f in array array['dela_hub_limits()', 'dela_hub_labels(boolean)', 'dela_hub_home(uuid, text)', 'dela_hub_images_attach(uuid, uuid, uuid, jsonb)', 'dela_community_image_add(uuid, text, text, int)',
     'dela_community_image_drop(uuid, text, uuid)', 'dela_hub_post(uuid, text, jsonb)', 'dela_hub_reply(uuid, text, jsonb)', 'dela_hub_edit(uuid, text, jsonb)', 'dela_hub_topics(uuid, text, jsonb)',
-    'dela_hub_topic(uuid, text, uuid)', 'dela_community_manage(uuid, jsonb)', 'dela_admin_discussions(uuid, jsonb)', 'dela_admin_discussion_edits(uuid, uuid)', 'dela_admin_label_save(uuid, jsonb)', 'dela_hub_reports_waiting(uuid)'] loop
+    'dela_hub_topic(uuid, text, uuid)', 'dela_community_manage(uuid, jsonb)', 'dela_admin_discussions(uuid, jsonb)', 'dela_admin_discussion_edits(uuid, uuid)', 'dela_admin_label_save(uuid, jsonb)', 'dela_hub_reports_waiting(uuid)', 'dela_hub_topic_image_paths(uuid)'] loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated';
     execute 'grant execute on function ' || f || ' to service_role';
   end loop;

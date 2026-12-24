@@ -11,7 +11,7 @@ begin;
 
 do $$
 declare att uuid; fl uuid; fl2 uuid; team uuid; r jsonb; t1 uuid; t2 uuid; t3 uuid; t4 uuid; t5 uuid; r1 uuid; r2 uuid; r3 uuid; r4 uuid; n0 bigint; t6 uuid;
-  l1 uuid; l2 uuid; i1 uuid; i2 uuid; i3 uuid; i4 uuid; i5 uuid; n int; v_err text;
+  t7 uuid; r5 uuid; l1 uuid; l2 uuid; i1 uuid; i2 uuid; i3 uuid; i4 uuid; i5 uuid; n int; v_err text;
 begin
   insert into people (bd_member_id, display_name, email) values (99461, 'Ann Able', 'ann1451@login.invalid') returning id into att;
   insert into people (bd_member_id, display_name, email) values (99462, 'Fay Field', 'fay1451@login.invalid') returning id into fl;
@@ -126,6 +126,10 @@ begin
   perform t_ok((r->>'images')::int = 3, 'a post takes three images, and never another member''s');
   perform t_ok((select status from community_images where id = i4) = 'pending' and (select status from community_images where id = i5) = 'pending', 'the fourth and the other member''s image stay unposted');
   r := dela_hub_topic(fl2, 'freelancer', t3);
+  -- Fix (AI review, issue 147): the answer holds image ids only, never a place in storage, so an older api that
+  -- sends the answer on as it is sends no place. The api asks for the places with a second question.
+  perform t_ok(r::text not like '%community/%' and r::text not like '%.jpg%' and r::text not like '%.png%', 'a discussion''s answer names no place in storage');
+  perform t_ok((select count(*) from jsonb_each_text(dela_hub_topic_image_paths(t3)) e where e.value like 'community/' || fl || '/%') = 3, 'the api reads the three places with its own question');
   perform t_ok(jsonb_array_length(r->'topic'->'images') = 3 and (r->'topic'->'images'->0->>'mine')::boolean = false, 'a member of the space gets the three images');
   perform t_ok(dela_hub_topic(att, 'attorney', t3)->>'reason' = 'not_found', 'a member outside the space gets nothing of it');
   r := dela_hub_reply(fl2, 'freelancer', jsonb_build_object('topic_id', t3, 'body', 'no image of mine', 'images', jsonb_build_array(i4)));
@@ -172,6 +176,9 @@ begin
   perform t_ok(dela_hub_edit(fl, 'freelancer', jsonb_build_object('reply_id', r1, 'body', 'changed'))->>'reason' = 'closed', 'and an edit of a reply in it');
   perform t_ok((dela_hub_topics(fl, 'freelancer', jsonb_build_object('board', 'everyone'))->'topics'->0->>'closed')::boolean, 'the list marks it closed');
   perform t_ok((dela_community_report(fl, 'freelancer', t1, null, 'still reportable')->>'ok')::boolean, 'a closed discussion can still be reported');
+  -- Fix (AI review, issue 147): the older reply function of step 69, which an older api calls, is refused too
+  begin perform dela_community_reply(fl, 'freelancer', t1, 'late, the old way', 'rq-old-145'); perform t_ok(false, 'the older reply function wrote to a closed discussion');
+  exception when others then get stacked diagnostics v_err = message_text; perform t_ok(v_err = 'this discussion is closed', 'the older reply function cannot write to a closed discussion: ' || v_err); end;
   perform t_ok((dela_community_manage(team, jsonb_build_object('action', 'reopen', 'topic_id', t1))->>'ok')::boolean and (dela_hub_reply(fl, 'freelancer', jsonb_build_object('topic_id', t1, 'body', 'open again'))->>'ok')::boolean, 'reopened, it takes replies again');
 
   -- Moving: only to a space its author can read
@@ -181,6 +188,10 @@ begin
   perform t_ok((select board from community_topics where id = t1) = 'attorneys' and (select pinned_at from community_topics where id = t1) is null, 'it is there, and its pin did not travel');
   perform t_ok(dela_hub_topic(fl, 'freelancer', t1)->>'reason' = 'not_found' and (dela_hub_topic(att, 'attorney', t1)->>'ok')::boolean, 'now freelancers cannot read it and its author can');
   perform t_ok(exists (select 1 from notifications where person_id = att and title = 'Your discussion was moved'), 'the author is told');
+  -- Fix (AI review, issue 147): replies other members wrote in a private space do not travel to another audience
+  perform dela_ensure_side(team, 'attorney', 'att_pro', 'staff_grant');
+  perform t_ok((dela_hub_reply(team, 'attorney', jsonb_build_object('topic_id', t1, 'body', 'for attorneys only'))->>'ok')::boolean, 'another member replies in the Attorney Room');
+  perform t_ok(dela_community_manage(team, jsonb_build_object('action', 'move', 'topic_id', t1, 'board', 'everyone'))->>'reason' = 'has_replies' and (select board from community_topics where id = t1) = 'attorneys', 'a discussion with other members'' replies does not leave a private space');
   r := dela_community_manage(team, jsonb_build_object('action', 'label', 'topic_id', t1, 'label_id', l1));
   perform t_ok((r->>'ok')::boolean and (select label_id from community_topics where id = t1) = l1, 'the Team sets any label, a hidden one too');
   perform t_ok(dela_community_manage(team, jsonb_build_object('action', 'explode', 'topic_id', t1))->>'reason' = 'bad_request', 'an action that does not exist is refused');
@@ -189,6 +200,13 @@ begin
   perform dela_hub_edit(att, 'attorney', jsonb_build_object('topic_id', t1, 'title', 'Label zq145 alpha', 'body', 'cleaned words'));
   r := dela_admin_discussion_edits(team, t1);
   perform t_ok(jsonb_array_length(r->'edits') = 1 and r->'edits'->0->>'old_body' = 'first words' and r->'edits'->0->>'what' = 'discussion', 'the Team reads what the post said before');
+  -- Fix (AI review, issue 147): erasing kept words is off until Stacey decides (setting community.edits_clear)
+  perform t_ok(not (r->>'can_clear')::boolean and dela_community_manage(team, jsonb_build_object('action', 'clear_edits', 'topic_id', t1))->>'reason' = 'not_open'
+    and (select old_body from community_edits where topic_id = t1) = 'first words', 'with the setting off the Team cannot clear earlier wording');
+  begin update community_edits set old_title = '', old_body = '', cleared_at = now(), cleared_by = team where topic_id = t1; perform t_ok(false, 'earlier words were cleared with the setting off');
+  exception when others then get stacked diagnostics v_err = message_text; perform t_ok(v_err = 'community_edits is append-only', 'and the table itself refuses it'); end;
+  update settings set value = 'true'::jsonb where key = 'community.edits_clear';
+  perform t_ok((dela_admin_discussion_edits(team, t1)->>'can_clear')::boolean, 'with the setting on the admin page may offer it');
   r := dela_community_manage(team, jsonb_build_object('action', 'clear_edits', 'topic_id', t1));
   perform t_ok((r->>'cleared')::int = 1 and (select old_body from community_edits where topic_id = t1) = '' and (select cleared_by from community_edits where topic_id = t1) = team, 'the Team clears it');
   perform t_ok((dela_community_manage(team, jsonb_build_object('action', 'clear_edits', 'topic_id', t1))->>'cleared')::int = 0, 'clearing twice clears nothing more');
@@ -231,6 +249,13 @@ begin
   perform dela_community_moderate(team, t6, null, true, 'test removal of the discussion');
   perform t_ok(dela_hub_reports_waiting(null) = n0 and (dela_hub_home(team, 'attorney')->>'open_reports')::bigint = n0
     and (dela_admin_discussions(team, '{}'::jsonb)->'stats'->>'reported')::bigint = n0, 'and removing the discussion leaves none: the notice no longer points at a post nobody can find');
+  -- Fix (AI review, issue 147): the "Reported" tag in the list follows the same count
+  t7 := (dela_hub_post(team, 'attorney', jsonb_build_object('board', 'everyone', 'title', 'Tag zq145 reported', 'body', 'A discussion whose reply is reported'))->>'id')::uuid;
+  r5 := (dela_hub_reply(fl, 'freelancer', jsonb_build_object('topic_id', t7, 'body', 'A reply to report zq145 again'))->>'id')::uuid;
+  perform dela_community_report(att, 'attorney', null, r5, 'test report on the second reply');
+  perform t_ok((select (x->>'reported')::boolean from jsonb_array_elements(dela_hub_topics(team, 'attorney', jsonb_build_object('board', 'everyone'))->'topics') x where x->>'id' = t7::text), 'the list tags a discussion whose reply is reported');
+  perform dela_community_moderate(team, null, r5, true, 'test removal of the second reply');
+  perform t_ok(not (select (x->>'reported')::boolean from jsonb_array_elements(dela_hub_topics(team, 'attorney', jsonb_build_object('board', 'everyone'))->'topics') x where x->>'id' = t7::text), 'and the tag goes once the reported reply is removed');
 end $$;
 
 rollback;

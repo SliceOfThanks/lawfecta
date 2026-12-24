@@ -59,8 +59,9 @@ course, let members answer each other directly, and let them show an example.
 - A label is hidden while discussions carry it. They keep it; it is no longer offered for new posts or in the filter.
 - A member on hold uploads or replies. Refused, as for posts.
 - A copied image link is passed on. It stops working after a few minutes.
-- Earlier wording holds something that should not be kept. The Team clears it; the fact of the clearing is recorded
-  in the audit log, the words are not.
+- Earlier wording holds something that should not be kept. Clearing it is built and off (setting
+  community.edits_clear): erasing kept words for good is Stacey's decision (AI review, issue 147). With the setting
+  on, the Team clears it; the fact of the clearing is recorded in the audit log, the words are not.
 
 ## Questions to make it better (acceleration mode: Claude's answers)
 
@@ -76,6 +77,11 @@ course, let members answer each other directly, and let them show an example.
 10. Image limits? 3 per post, 5 MB each, 20 a day per member. All settings.
 11. Can a member remove their own image? Yes, while the discussion is open. It is deleted from storage.
 12. Who moves a discussion? The Team only, and only to a space its author can read. The author is told.
-13. Is anything deleted for good? No post is. "Remove" hides and keeps the record. Removed images and cleared earlier
-    wording are deleted, because keeping them is the risk.
+13. Is anything deleted for good? No post is. "Remove" hides and keeps the record. A removed image is deleted from
+    storage, as Stacey was told on 2026-12-23. Earlier wording is never deleted while the setting
+    community.edits_clear is off; it starts off and waits for her words.
+15. May a discussion with replies leave a private space? No, when another member replied: those replies were
+    written for that space's readers only (AI review, issue 147).
+16. How long does an image link work? 10 minutes, a setting (community.image_link_minutes). An image added and
+    never posted is deleted after 24 hours, a setting (community.image_pending_hours).
 14. Old replies? They stay first-level replies.

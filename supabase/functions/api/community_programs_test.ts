@@ -161,7 +161,8 @@ Deno.test("the purchase webhook: the secret, off, the same purchase twice, an un
   const buy = { order_id: `${tag}-A`, product_id: `${tag}-1`, user_id: String(fl2.bd), card_number: "4242424242424242", email: "buyer@example.com" };
   assertEquals((await hook(buy, { secret: null })).status, 401, "no secret: refused");
   assertEquals((await hook(buy, { secret: "wrong-value-wrong-value-wrong-12" })).status, 401, "a wrong secret: refused");
-  assertEquals((await hook(buy, { query: "?k=wrong-value-wrong-value-wrong-12" })).status, 401, "a wrong secret in the address: refused");
+  // Fix (AI review, issue 147): the secret counts in the header only. In the address it would be written to request logs.
+  assertEquals((await hook(buy, { secret: null, query: "?k=" + HOOK })).status, 401, "the right secret in the address, with no header: refused");
   const noSecret: Deps = { ...deps, env: (k) => k === "PROGRAMS_WEBHOOK_SECRET" ? "" : env(k) };
   assertEquals((await hook(buy, { secret: "", d: noSecret })).status, 401, "with no secret set in Supabase, nobody gets in, an empty value included");
   const off = await hook(buy);
@@ -171,12 +172,12 @@ Deno.test("the purchase webhook: the secret, off, the same purchase twice, an un
   const first = await hook(buy);
   assert(first.body.ok && first.body.state === "enrolled", "a purchase enrolls the buyer: " + JSON.stringify(first.body));
   const row = await one("select state, payload from program_purchases where purchase_id = $1 and event = 'purchase'", [`${tag}-A`]);
-  assert(row.state === "enrolled" && row.payload.order_id === `${tag}-A` && !("card_number" in row.payload), "the report is kept without anything that looks like a card: " + JSON.stringify(row.payload));
+  assert(row.state === "enrolled" && row.payload.order_id === `${tag}-A` && !("card_number" in row.payload) && row.payload.email === "(not kept)", "the report is kept without anything that looks like a card, and without the buyer's email: " + JSON.stringify(row.payload));
   assert((await call("GET", "/community/programs", fl2.token)).body.programs.some((x: { id: string }) => x.id === prog), "the buyer now has the program");
   const how = (await call("GET", "/admin/programs/one?id=" + prog, team.token)).body.enrollments.find((x: { person_id: string }) => x.person_id === fl2.id);
   assert(how.source === "purchase" && how.active && how.heights_state === "not_sent", "the Team sees it came from a purchase, Heights not sent: " + JSON.stringify(how));
-  const again = await hook(buy, { query: "?k=" + HOOK });
-  assert(again.body.ok && again.body.duplicate === true, "the same purchase a second time (secret in the address) changes nothing: " + JSON.stringify(again.body));
+  const again = await hook(buy);
+  assert(again.body.ok && again.body.duplicate === true, "the same purchase a second time changes nothing: " + JSON.stringify(again.body));
   assertEquals((await one("select count(*)::int n from program_enrollment_events where program_id = $1 and person_id = $2", [prog, fl2.id])).n, 1, "one history record only");
   // A form instead of JSON, an unknown product, an unknown member: each is kept for the Team
   const unknown = await hook({ order_id: `${tag}-B`, product_id: `${tag}-nope`, user_id: String(fl2.bd) }, { form: true });
@@ -250,9 +251,12 @@ Deno.test("Heights: off sends nothing; on, the job retries and each enrollment s
 });
 
 Deno.test("what is kept of a purchase report", () => {
-  const p = purchasePayload({ order_id: "1", card_last4: "4242", Password: "x", api_key: "y", nested: { a: 1 }, long: "z".repeat(500), n: 5 });
-  assertEquals(Object.keys(p).sort(), ["long", "n", "order_id"], "no card, password or key field, no nested value");
-  assertEquals(p.long.length, 200, "long values are cut");
+  const p = purchasePayload({ order_id: "1", card_last4: "4242", cc_number: "4111", exp_date: "12/30", Password: "x", api_key: "y", nested: { a: 1 }, product_id: "z".repeat(500), n: 5,
+    amount: "49.00", paid_amount: "49.00", total: 4900, buyer_email: "a@test.invalid", user_email: "a@test.invalid", phone: "555", memberId: 77, event: "purchase" });
+  assertEquals(Object.keys(p).sort(), ["amount", "buyer_email", "event", "memberId", "n", "order_id", "paid_amount", "phone", "product_id", "total", "user_email"], "no card, password or key field, no nested value");
+  assertEquals(p.product_id.length, 200, "long values are cut");
+  assertEquals([p.order_id, p.memberId, p.event], ["1", "77", "purchase"], "what identifies the purchase is kept");
+  for (const k of ["amount", "paid_amount", "total", "buyer_email", "user_email", "phone", "n"]) assertEquals(p[k], "(not kept)", "no amount and nothing personal is kept: " + k);
 });
 
 Deno.test("cleanup", async () => {

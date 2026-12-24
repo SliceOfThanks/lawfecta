@@ -7892,7 +7892,7 @@ async function communityImage(ctx: Ctx) {
   if (!r?.ok) return json(ctx, r);
   try { await storage.put(String(r.path), clean.bytes, clean.type === "png" ? "image/png" : "image/jpeg"); }
   catch (e) { await rpc(ctx, "dela_community_image_drop", { p_person: s.person_id, p_side: s.side, p_id: r.id }).catch(() => undefined); throw e; }
-  return json(ctx, { ok: true, id: r.id, url: await storage.signDownload(String(r.path), 600) });
+  return json(ctx, { ok: true, id: r.id, url: await storage.signDownload(String(r.path), (Number(lim?.image_link_minutes) || 10) * 60) });
 }
 async function communityImageRemove(ctx: Ctx) {
   const s = await memberSide(ctx);
@@ -7900,17 +7900,21 @@ async function communityImageRemove(ctx: Ctx) {
   if (r?.ok) { await comDrop(ctx, r.path); delete r.path; }
   return json(ctx, r);
 }
-// One discussion: each image's place in storage becomes a link that lasts ten minutes. The link is made only here,
+// One discussion: each image's place in storage becomes a link that lasts community.image_link_minutes. The link is made only here,
 // after the database agreed that this member may read the discussion, and the place itself is never sent.
 async function communityHubTopic(ctx: Ctx) {
   const s = await memberSide(ctx);
   const r = await rpc<Record<string, any>>(ctx, "dela_hub_topic", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.url.searchParams.get("id"))) });
   if (r?.ok) {
+    // The database's answer holds image ids only. The places come from a second question the api alone may ask.
+    const lim = await rpc<Record<string, any>>(ctx, "dela_hub_limits", {});
+    const secs = (Number(lim?.image_link_minutes) || 10) * 60;
+    const places = (await rpc<Record<string, string>>(ctx, "dela_hub_topic_image_paths", { p_topic: r.topic.id })) ?? {};
     const sign = async (list: unknown) => {
       const out: Array<Record<string, unknown>> = [];
       for (const im of (Array.isArray(list) ? list : []) as Array<Record<string, any>>) {
-        const at = String(im.path ?? "");
-        const url = COM_IMAGE_PATH.test(at) && ctx.deps.storage ? await ctx.deps.storage.signDownload(at, 600).catch(() => "") : "";
+        const at = String(places[String(im.id)] ?? "");
+        const url = COM_IMAGE_PATH.test(at) && ctx.deps.storage ? await ctx.deps.storage.signDownload(at, secs).catch(() => "") : "";
         if (url) out.push({ id: im.id, mine: im.mine === true, url });
       }
       return out;
@@ -8006,7 +8010,9 @@ async function adminResourceFile(ctx: Ctx) {
     if (!clean || clean.type !== ext) return json(ctx, { ok: false, reason: "wrong_type", types: RES_FILE_TYPES });
     bytes = clean.bytes as Uint8Array<ArrayBuffer>;
   } else {
-    const text = await readText(ext, bytes).catch(() => "");
+    // A file whose words cannot be read cannot be checked for sensitive data, so it is refused, never passed
+    let text = "";
+    try { text = await readText(ext, bytes); } catch { return json(ctx, { ok: false, reason: "not_checked" }); }
     const kinds = blockedKinds(text);
     if (kinds.length) return json(ctx, { ok: false, reason: "sensitive_data", kinds, message: sensitiveMessage(kinds) });
   }
@@ -8125,13 +8131,13 @@ async function adminProgramTool(ctx: Ctx) {
 }
 // The website's "One-Time Purchase" webhook. Off unless the setting programs.purchase_webhook is on. The sender proves
 // itself with the shared secret PROGRAMS_WEBHOOK_SECRET (Stacey enters it in Supabase), sent as the header
-// x-dela-webhook-secret or as ?k= in the address. The report may be JSON or a form. Which fields hold the purchase,
+// x-dela-webhook-secret, never in the address (an address is written to request logs). The report may be JSON or a form. Which fields hold the purchase,
 // the product, the buyer and a refund is the setting programs.webhook_fields, because the website's field names are
 // proven only by one test purchase. The same purchase twice changes nothing; a report that cannot be placed goes on
 // the Team's "to look at" list.
 async function programsWebhook(ctx: Ctx) {
   const secret = ctx.deps.env("PROGRAMS_WEBHOOK_SECRET");
-  const got = ctx.req.headers.get("x-dela-webhook-secret") ?? ctx.url.searchParams.get("k") ?? "";
+  const got = ctx.req.headers.get("x-dela-webhook-secret") ?? ""; // the header only: an address ends up in request logs
   if (secret.length < 24 || got.length > 200 || !safeEqual(await sha256Hex(got), await sha256Hex(secret))) return json(ctx, { ok: false, reason: "bad_secret" }, 401);
   const raw = await ctx.req.text();
   if (raw.length > MAX_BODY) throw new HttpError(413, "too_large");

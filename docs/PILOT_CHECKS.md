@@ -678,12 +678,13 @@ Stacey 2026-12-22: the agent check on the site (docs/tests/reports/step-143-ai-o
 | 147-3 | An attorney sees only the attorney vault and a freelancer only the freelancer vault, with real content | After both vaults are on, one look with each test account | Not yet | Local tests prove it with stand-in pages only. |
 | 147-4 | The vault on a real phone: the frame scrolls, "Open in a new tab" works | A member or Stacey opens it on a phone | Not yet | |
 | 147-5 | The move to the website plugin page ("Lawfecta website page" source) works with the real page | When Stacey's plugin page exists | Not yet | Tested with a stand-in page only. |
+| 147-6 | When a vault moves to a Lawfecta website page: the test freelancer is refused on the attorney vault page's address on www.lawfecta.co, and the test attorney on the freelancer page's | Open each address directly with the other account | Not yet | Dela AI only hides the address from the other side; the page's own plan protection on the website does the locking (AI review, issue 147). |
 
 ## My Programs and program tools (step 148, built 2026-12-24, switch community_programs)
 
 | # | What to confirm | How | State | Note |
 |---|---|---|---|---|
-| 148-1 | A real tool page on www.lawfecta.co shows inside Dela AI's frame for an enrolled, signed-in member with no second sign-in | Stacey builds one tool page protected by the digital product; the test freelancer opens it from "My Programs" | Not yet | Only the real site shows whether the frame keeps the sign-in. |
+| 148-1 | A real tool page on www.lawfecta.co shows inside Dela AI's frame for an enrolled, signed-in member with no second sign-in | Stacey builds one tool page protected by the digital product; the test freelancer opens it from "My Programs" | Not yet | Only the real site shows whether the frame keeps the sign-in. Tool pages hold only what the Lawfecta Team put there: no member-written content, no outside script that is not trusted (AI review, issue 147). |
 | 148-2 | The framed tool page looks right: the website's own header and footer do not crowd the tool | Same page, in the frame and in "My tools" | Not yet | May need a page layout without header on the website. |
 | 148-3 | A member who is removed, or never enrolled, cannot open the tool page by its address on the website | Open the tool's address as the second test freelancer | Not yet | The website's protection is outside Dela AI. |
 | 148-4 | One test purchase of the digital product reaches the purchase webhook, with the field names recorded | After Stacey enters PROGRAMS_WEBHOOK_SECRET and sets up the webhook; then programs.webhook_fields and programs.purchase_webhook | Not yet | Field names are unproven. |
