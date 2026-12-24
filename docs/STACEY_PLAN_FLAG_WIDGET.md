@@ -10,9 +10,9 @@ Do this first. The website connector prompt (docs/handoff/bd-admin-plan-account-
 2. Press Ctrl+A (Cmd+A on a Mac) to select all of it, then Ctrl+C (Cmd+C on a Mac) to copy it.
 3. In a new tab, go to www.lawfecta.co/admin and log in to the Brilliant Directories admin area.
 4. In the left menu, click "Toolbox", then "Widget Manager".
-5. Click the button "New Widget" at the top right.
+5. At the top right of the Widget Manager page, click "New Widget" (the website may call it "Create New Widget").
 6. In the box "Widget Name", type exactly: DELA-Plan-Flag
-7. Click inside the big code box on the left (the HTML / PHP box), and paste with Ctrl+V (Cmd+V on a Mac). Leave the CSS box and the JavaScript box empty.
-8. Click "Save Changes".
+7. Click into the big code box ("Widget Code"). Delete anything already in it, then paste with Ctrl+V (Cmd+V on a Mac). Leave the other boxes empty.
+8. Click the "Save" button (bottom or top right of the widget editor).
 
 To undo it: remove the widget DELA-Plan-Flag from the /dela page. Everything then works as before.
