@@ -88,6 +88,7 @@ export type Deps = {
   storage?: Storage;
   resolve?: Resolver;
   trialBd?: TrialBd; // tests pass a stand-in; until the BD check confirms the endpoints, the job uses notConnected
+  heights?: HeightsApi; // step 148: tests pass a stand-in; until one real Heights call confirms the fields, heightsNotConnected is used
 };
 
 type Session = { session_id: string; person_id: string; side: string | null; staff: string[]; bd_member_id: number };
@@ -7927,6 +7928,107 @@ async function communityManage(ctx: Ctx) {
   if (r?.ok && r.path) { await comDrop(ctx, r.path); delete r.path; }
   return json(ctx, r);
 }
+// ---------- Step 148: My Programs and program tools (docs/briefs/step-148-community-programs.md) ----------
+// Behind the switches community_hub and community_programs (checked in the database on every call). A member sees
+// only the programs they are in; a tool's address is given one tool at a time, only to a member in its program.
+// Two integrations are built and off, each a setting: the website's purchase webhook and Heights Platform.
+import { type HeightsApi, heightsNotConnected, pickField, purchasePayload } from "./lib/heights/heights.ts";
+const pgText = (b: Record<string, unknown>, keys: string[], max: number) => { const p: Record<string, unknown> = {}; for (const k of keys) if (typeof b[k] === "string") p[k] = str(b[k], max); return p; };
+async function programsMine(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  // A buyer who was not yet a member when they bought gets their program on this first visit (a no-op while the
+  // purchase setting is off)
+  await rpc(ctx, "dela_program_purchases_claim", { p_person: s.person_id }).catch(() => 0);
+  return json(ctx, await rpc(ctx, "dela_my_programs", { p_person: s.person_id, p_side: s.side }));
+}
+async function adminPrograms(ctx: Ctx) {
+  const s = await staff(ctx);
+  const r = await rpc<Record<string, any>>(ctx, "dela_admin_programs", { p_actor: s.person_id });
+  if (r?.ok) {
+    // Whether each secret is in place, never its value; and the address the website's webhook is pointed at
+    r.webhook_secret_set = ctx.deps.env("PROGRAMS_WEBHOOK_SECRET").length >= 24;
+    r.heights_key_set = ctx.deps.env("HEIGHTS_API_KEY").length > 0;
+    r.heights_connected = !!ctx.deps.heights;
+    const base = ctx.deps.env("SUPABASE_URL").replace(/\/+$/, "");
+    r.webhook_address = base.startsWith("https://") ? base + "/functions/v1/api/programs/webhook" : "";
+  }
+  return json(ctx, r);
+}
+async function adminProgramSave(ctx: Ctx) {
+  const s = await staff(ctx);
+  const b = ctx.body;
+  const p: Record<string, unknown> = { id: uuid(b.id) ?? "", ...pgText(b, ["name", "audience", "bd_product_id", "heights_course_id", "heights_kind", "refund_rule"], 120), ...pgText(b, ["summary", "course_url"], 400) };
+  if (typeof b.published === "boolean") p.published = b.published;
+  return json(ctx, await rpc(ctx, "dela_admin_program_save", { p_actor: s.person_id, p }));
+}
+async function adminProgramGroup(ctx: Ctx) {
+  const s = await staff(ctx);
+  const b = ctx.body;
+  const p: Record<string, unknown> = { id: uuid(b.id) ?? "", program_id: uuid(b.program_id) ?? "", ...pgText(b, ["name"], 100) };
+  if (b.sort !== undefined && b.sort !== "") p.sort = int(b.sort) ?? "";
+  if (b.remove === true) p.remove = true;
+  return json(ctx, await rpc(ctx, "dela_admin_program_group_save", { p_actor: s.person_id, p }));
+}
+async function adminProgramTool(ctx: Ctx) {
+  const s = await staff(ctx);
+  const b = ctx.body;
+  const p: Record<string, unknown> = { id: uuid(b.id) ?? "", program_id: uuid(b.program_id) ?? "", ...pgText(b, ["title"], 120), ...pgText(b, ["line"], 300), ...pgText(b, ["path"], 400) };
+  if (b.group_id !== undefined) p.group_id = uuid(b.group_id) ?? "";
+  if (b.sort !== undefined && b.sort !== "") p.sort = String(int(b.sort) ?? "");
+  if (typeof b.hidden === "boolean") p.hidden = b.hidden;
+  return json(ctx, await rpc(ctx, "dela_admin_program_tool_save", { p_actor: s.person_id, p }));
+}
+// The website's "One-Time Purchase" webhook. Off unless the setting programs.purchase_webhook is on. The sender proves
+// itself with the shared secret PROGRAMS_WEBHOOK_SECRET (Stacey enters it in Supabase), sent as the header
+// x-dela-webhook-secret or as ?k= in the address. The report may be JSON or a form. Which fields hold the purchase,
+// the product, the buyer and a refund is the setting programs.webhook_fields, because the website's field names are
+// proven only by one test purchase. The same purchase twice changes nothing; a report that cannot be placed goes on
+// the Team's "to look at" list.
+async function programsWebhook(ctx: Ctx) {
+  const secret = ctx.deps.env("PROGRAMS_WEBHOOK_SECRET");
+  const got = ctx.req.headers.get("x-dela-webhook-secret") ?? ctx.url.searchParams.get("k") ?? "";
+  if (secret.length < 24 || got.length > 200 || !safeEqual(await sha256Hex(got), await sha256Hex(secret))) return json(ctx, { ok: false, reason: "bad_secret" }, 401);
+  const raw = await ctx.req.text();
+  if (raw.length > MAX_BODY) throw new HttpError(413, "too_large");
+  if (await setting(ctx, "programs.purchase_webhook", "false") !== "true") return json(ctx, { ok: false, reason: "off" });
+  let data: Record<string, unknown> = {};
+  if (raw.trimStart().startsWith("{")) {
+    try { data = JSON.parse(raw); } catch { throw new HttpError(400, "bad_json"); }
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new HttpError(400, "bad_json");
+  } else data = Object.fromEntries(new URLSearchParams(raw));
+  let fields: Record<string, unknown> = {};
+  try { fields = JSON.parse(await setting(ctx, "programs.webhook_fields", "{}")) ?? {}; } catch { fields = {}; }
+  const kind = pickField(data, fields.event).toLowerCase();
+  const refund = Array.isArray(fields.refund_values) && fields.refund_values.some((v) => typeof v === "string" && v !== "" && kind === v.toLowerCase());
+  const payload = purchasePayload(data);
+  let purchase = pickField(data, fields.purchase_id).slice(0, 120);
+  // A report with no purchase id is still kept, once: its id is made from what it says
+  if (!purchase) purchase = "none:" + (await sha256Hex(JSON.stringify(Object.keys(payload).sort().map((k) => [k, payload[k]])))).slice(0, 40);
+  const r = await rpc<Record<string, any>>(ctx, "dela_program_purchase_in", { p: { purchase_id: purchase, product_id: pickField(data, fields.product_id).slice(0, 40), member_id: pickField(data, fields.member_id).slice(0, 20), refund, payload } });
+  return json(ctx, { ok: r?.ok === true, duplicate: r?.duplicate === true || undefined, state: r?.state, reason: r?.ok ? undefined : r?.reason });
+}
+// The job that tells Heights Platform about one enrollment or removal. It retries; the enrollment shows the state.
+async function heightsJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; error?: string; retry?: boolean }> {
+  const program = uuid(j.payload?.program_id), person = uuid(j.payload?.person_id);
+  if (!program || !person) return { ok: false, error: "bad_payload", retry: false };
+  const n = await rpc<Record<string, any>>(ctx, "dela_heights_next", { p_program: program, p_person: person });
+  if (!n?.ok) return { ok: true };
+  const api: HeightsApi = ctx.deps.heights ?? heightsNotConnected;
+  const email = String(n.email ?? "");
+  let res: { ok: true } | { ok: false; error: string; retry?: boolean };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.endsWith(".invalid")) res = { ok: false, error: "no_email", retry: false };
+  else {
+    const target = { id: String(n.course_id), kind: n.kind === "bundle" ? "bundle" as const : "course" as const };
+    try { res = n.action === "unenroll" ? await api.unenroll({ email, name: String(n.name ?? "") }, target) : await api.enroll({ email, name: String(n.name ?? "") }, target); }
+    catch (e) { res = { ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) }; }
+  }
+  const d = await rpc<Record<string, any>>(ctx, "dela_heights_done", { p_program: program, p_person: person, p_action: String(n.action), p_ok: res.ok, p_error: res.ok ? "" : res.error });
+  // What is wanted changed while the call was on its way (enrolled, then removed): the newer wish is sent next
+  if (d?.again) return { ok: false, error: "changed_meanwhile", retry: true };
+  if (res.ok) return { ok: true };
+  const last = Number(n.tries) + 1 >= Number(n.max_tries);
+  return { ok: false, error: res.error, retry: res.retry !== false && !last };
+}
 // Recent activity: the newest promotions and community articles from freelancers, read from the website at most every
 // community.refresh_minutes and kept. Attorneys see both; freelancers see articles. If the website does not answer,
 // the last good copy is shown with its time.
@@ -12561,6 +12663,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "send_email") return await sendEmail(ctx, String(j.payload?.notification_id ?? ""));
   if (j.kind === "send_code") return await sendCode(ctx, j);
   if (j.kind === "send_sms") return await sendText(ctx, String(j.payload?.to ?? ""), String(j.payload?.text ?? ""));
+  if (j.kind === "heights_sync") return await heightsJob(ctx, j); // step 148
   if (j.kind === "daily_summary") { await rpc(ctx, "dela_daily_summary", {}); return { ok: true }; }
   if (j.kind === "partnero_sale" || j.kind === "partnero_refund") return await partnero(ctx, j.kind, Number(j.payload?.referral_id));
   if (j.kind === "file_check") { await runFileCheck(ctx, String(j.payload?.file_id ?? "")); return { ok: true }; }
@@ -12928,6 +13031,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
   const path = apiPath(url);
   const ip = clientIp(req);
   try {
+    // Step 148: the website's purchase webhook reads its own body (JSON or a form) and carries no session
+    if (req.method === "POST" && path === "/programs/webhook") return await programsWebhook({ req, deps, body: {}, url, ip });
     let body: Record<string, unknown> = {};
     // Speech and profile photos arrive as the file itself, not JSON; their handlers read them with their own size limits
     if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/import" && path !== "/profile/image" && path !== "/articles/image" && path !== "/community/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
@@ -13057,6 +13162,19 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
         return json(ctx, r);
       }
       case "POST /community/edit": return await communityEdit(ctx);
+      // Step 148: My Programs and program tools (switches community_hub and community_programs)
+      case "GET /community/programs": return await programsMine(ctx);
+      case "GET /community/programs/one": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_program", { p_person: s.person_id, p_side: s.side, p_program: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "GET /community/programs/tool": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_program_tool", { p_person: s.person_id, p_side: s.side, p_tool: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "GET /community/programs/tools": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_tools", { p_person: s.person_id, p_side: s.side })); }
+      case "GET /admin/programs": return await adminPrograms(ctx);
+      case "GET /admin/programs/one": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_program", { p_actor: s.person_id, p_program: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "POST /admin/programs/save": return await adminProgramSave(ctx);
+      case "POST /admin/programs/group": return await adminProgramGroup(ctx);
+      case "POST /admin/programs/tool": return await adminProgramTool(ctx);
+      case "POST /admin/programs/enroll": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_program_enroll", { p_actor: s.person_id, p: { program_id: uuid(ctx.body.program_id) ?? "", action: str(ctx.body.action, 10), member: str(ctx.body.member, 200), person_id: uuid(ctx.body.person_id) ?? "", note: str(ctx.body.note, 500) } })); }
+      case "POST /admin/programs/purchase": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_program_purchase", { p_actor: s.person_id, p: { id: uuid(ctx.body.id) ?? "", action: str(ctx.body.action, 10), note: str(ctx.body.note, 500) } })); }
+      case "POST /admin/programs/heights": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_program_heights", { p_actor: s.person_id, p: { program_id: uuid(ctx.body.program_id) ?? "", person_id: uuid(ctx.body.person_id) ?? "" } })); }
       case "POST /community/solve": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_community_solve", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.body.topic_id)), p_reply: uuid(ctx.body.reply_id) })); }
       case "GET /master/services": return await masterList(ctx, "services");
       case "GET /master/promotions": return await masterList(ctx, "promotions");

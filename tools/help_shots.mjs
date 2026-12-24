@@ -92,6 +92,10 @@ export const SHOTS = [
   { id: "dela-ai-mcp-connector/2", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, click: ["#aw-chatgpt"], blur: ["#aw-addr"], boxes: ["Copy your Dela AI MCP address", "Copy MCP address", "Next"] },
   { id: "dela-ai-mcp-connector/3", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, click: ["#aw-chatgpt", "#aw-next"], boxes: ["Add the Dela AI MCP connector in ChatGPT", ".aiow-todo", ".aiow-explain|Can't find the menu in step 2?", "I approved it"] },
   { id: "settings-three-tabs/1", as: ATT, tab: "ai", sw: "settings_tabs", tight: true, boxes: [".nl-sub-b|General", ".nl-sub-b|Subscription", ".nl-sub-b|AI options", "Account and security"] },
+  // Step 148: My Programs and program tools, as the freelancer enrolled in one made-up program
+  { id: "community-programs/1", as: FL, tab: "community", prep: "programs", tight: true, click: ['#hb-nav [data-view="learning"]'], boxes: ["#hb-nav [data-view=learning]", "#pg-h", ".pg-card .hb-tag", "Open program space"] },
+  { id: "community-programs/2", as: FL, tab: "community", prep: "programs", tight: true, click: ['#hb-nav [data-view="learning"]', ".pg-card button"], boxes: ["#pg-back", "#pg-parts [data-part=course]", "#pg-parts [data-part=tools]", ".pg-grp", "Open tool"] },
+  { id: "community-programs/3", as: FL, tab: "work", prep: "programs", tight: true, click: ["#pg-mt"], boxes: [".pg-panel-t", ".pg-t .hb-link", "#pg-panel-all", "#pg-panel-close"] },
 ];
 const DOCS = {};
 // Set-ups for one picture: [make, take back]. The key is a made-up row that no company ever sees.
@@ -112,6 +116,24 @@ const PREP = {
       update community_replies set parent_id = null, reply_to = null where topic_id in (select id from community_topics where request_id like 'help-hub-%');
       delete from community_replies where topic_id in (select id from community_topics where request_id like 'help-hub-%');
       delete from community_topics where request_id like 'help-hub-%'; select 1`),
+  ],
+  // Step 148: one made-up program with two headings and three tools, and the freelancer enrolled in it by hand
+  programs: [
+    () => sql(`update feature_switches set state = 'everyone' where key in ('community_hub', 'master_pages', 'community_programs');
+      insert into programs (name, summary, audience, course_url, heights_course_id, published) select 'Paratechnologist Program', 'Course lessons and the tools that go with them, for freelancers who serve law firms.', 'freelancer', 'https://courses.example/paratechnologist', 'sample-course', true
+        where not exists (select 1 from programs where name = 'Paratechnologist Program');
+      insert into program_tool_groups (program_id, name, sort) select g.id, x.name, x.sort from programs g, (values ('Client onboarding', 10), ('Delivery', 20)) x(name, sort)
+        where g.name = 'Paratechnologist Program' and not exists (select 1 from program_tool_groups t where t.program_id = g.id);
+      insert into program_tools (program_id, group_id, title, line, path, sort) select g.id, gr.id, x.title, x.line, x.path, x.sort from programs g join program_tool_groups gr on gr.program_id = g.id
+        join (values ('Client onboarding', 'Intake workflow builder', 'Map a firm''s intake steps and hand them over.', '/tools/intake-workflow-builder', 10), ('Client onboarding', 'Welcome packet maker', 'A first-week packet for a new client.', '/tools/welcome-packet', 20),
+          ('Delivery', 'Handoff checklist', 'What to give the attorney at the end of a task.', '/tools/handoff-checklist', 10)) x(grp, title, line, path, sort) on x.grp = gr.name
+        where g.name = 'Paratechnologist Program' and not exists (select 1 from program_tools t where t.program_id = g.id);
+      insert into program_enrollments (program_id, person_id, active, source) select g.id, ${person(FL)}, true, 'hand' from programs g where g.name = 'Paratechnologist Program' on conflict (program_id, person_id) do update set active = true; select 1`),
+    () => sql(`update feature_switches set state = 'off' where key in ('community_hub', 'master_pages', 'community_programs');
+      delete from program_enrollments where program_id in (select id from programs where name = 'Paratechnologist Program');
+      delete from program_tools where program_id in (select id from programs where name = 'Paratechnologist Program');
+      delete from program_tool_groups where program_id in (select id from programs where name = 'Paratechnologist Program');
+      delete from programs where name = 'Paratechnologist Program'; select 1`),
   ],
   keyOn: [
     () => sql(`delete from ai_keys where scope = 'person' and person_id = ${person(ATT)} and side = 'attorney';

@@ -24,7 +24,7 @@
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
   var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["help", "Help Center"], ["training", "Dela AI training"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
-    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["discussions", "Discussions"], ["audit", "Audit log"], ["jobs", "Jobs"]];
+    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["discussions", "Discussions"], ["programs", "Programs"], ["audit", "Audit log"], ["jobs", "Jobs"]];
   // Someone whose only team role is "growth" starts on the one page they may open
   // Step 98: the Team opens on To do (what waits on them); finance staff, who do no checks, on Release Control
   var mayCheck = (me.staff || []).some(function (x) { return x === "owner" || x === "reviewer" || x === "support"; });
@@ -107,7 +107,7 @@
   // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
   var NLA = !!((me.switches || {}).new_layout);
   var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "referrals", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "training", "aifiles", "catalog", "trials", "usage", "code"]],
-    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "discussions", "audit", "jobs"]]];
+    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "discussions", "programs", "audit", "jobs"]]];
   var LABEL = { account: "My account" };
   TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
   function pref(key, val) {
@@ -307,7 +307,7 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, discussions: discussions, audit: audit, jobs: jobs })[tab]();
+    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, discussions: discussions, programs: programs, audit: audit, jobs: jobs })[tab]();
   }
 
   // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
@@ -1794,6 +1794,138 @@
           })))),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, newName, h("button", { class: "small", type: "button", id: "dq-l-add", onclick: function () { saveLabel({ name: newName.value }, "Label added."); } }, "Add label")))));
     }).catch(fail);
+  }
+
+  // Step 148: Programs (docs/briefs/step-148-community-programs.md). A program is sold on the website as a digital
+  // product; its course is on Heights Platform; Dela AI shows the member the program and its tools. Here the Team
+  // creates a program, sets its tools under headings, and enrolls or removes members by hand. Purchases that could not
+  // be placed wait in "Purchases to look at". The purchase webhook and Heights are settings that start off.
+  var pgq = { open: "", fresh: false };
+  var PGA_ERR = { name_needed: "Write a name of 2 to 80 letters.", name_taken: "That name is already used.", summary_too_long: "The summary is too long. Keep it to 300 letters.", line_too_long: "The line is too long. Keep it to 200 letters.",
+    product_taken: "Another program already has that digital product id.", product_bad: "The digital product id can hold letters, numbers, a dot, a dash and an underscore, with no spaces.",
+    course_link_bad: "The course link must start with https:// and hold no spaces.", title_needed: "Write a title of 2 to 80 letters.", group_not_found: "That heading is not in this program any more. Reload the page.",
+    group_in_use: "Move or hide this heading's tools first. Only an empty heading can be removed.", note_needed: "Write a note first (at least 5 letters). It is kept in the history.",
+    member_not_found: "No member has that email or website member number in Dela AI. They must sign in to Dela AI once first.", member_not_clear: "More than one member matches. Use the website member number.",
+    not_found: "That is not there any more. Reload the page.", heights_off: "Heights is off. Turn on the setting \"Send program enrollments and removals to Heights Platform\" first (Settings, Community).", no_course: "This program has no Heights course or bundle id.",
+    bad_request: "Something in the form is missing or not allowed. Check each box.", forbidden: "Only the Lawfecta Team can do that." };
+  var PGA_AUD = [["freelancer", "Freelancers and agencies"], ["attorney", "Attorneys"], ["both", "Both"]];
+  var PGA_REFUND = [["keep", "Keep access"], ["remove", "Remove access"]];
+  var PGA_LOOK = { unknown_product: "No program has this digital product id", unknown_member: "No Dela AI member has this website member number" };
+  var PGA_HOW = { hand: "By hand", purchase: "Purchase", refund: "Refund" };
+  function programs() {
+    var good = function (r) { if (!r || r.ok === false) { var e = new Error((r && r.reason) || "no"); e.reason = r && r.reason; e.host = r && r.site_host; throw e; } return r; };
+    var say = function (e) { var r = e && (e.reason || e.message); D.toast(app, r === "page_not_on_site" ? "The page must be on " + (e.host || "the Lawfecta website") + ". Paste its path, such as /tools/intake-builder, or its full https address on that site." : PGA_ERR[r] || "That did not work. Try again.", true); };
+    var pick = function (id, label, list, cur) { return h("select", { id: id, "aria-label": label }, list.map(function (x) { return h("option", { value: x[0], text: x[1], selected: x[0] === cur }); })); };
+    var fld = function (label, el, hint) { return h("label", { class: "col", style: "gap:4px;margin:10px 0;display:flex" }, h("strong", { text: label }), el, hint ? h("span", { class: "muted small", text: hint }) : null); };
+    var badge = function (text, cls) { return h("span", { class: "badge" + (cls ? " " + cls : ""), style: "margin:0 4px 4px 0", text: text }); };
+    var th = function (list) { return h("thead", null, h("tr", null, list.map(function (x) { return h("th", { text: x }); }))); };
+    if (pgq.open) { one(); return; }
+    api.get("/admin/programs").then(good).then(function (r) {
+      var rows = (r.programs || []).map(function (p) {
+        return h("tr", { "data-program": p.name }, h("td", null, h("strong", { text: p.name }), h("div", null, badge(p.published ? "Published" : "Not published", p.published ? "ready" : "held"))),
+          h("td", { text: (PGA_AUD.filter(function (x) { return x[0] === p.audience; })[0] || ["", ""])[1] }), h("td", { text: p.bd_product_id || "None" }), h("td", { text: String(p.tools) }), h("td", { text: String(p.enrolled) }),
+          h("td", null, h("button", { class: "ghost small", type: "button", onclick: function () { pgq.open = p.id; programs(); } }, "Open")));
+      });
+      var nName = h("input", { id: "pga-new-name", "aria-label": "Name of the new program", maxlength: "80", placeholder: "Name of the new program", style: "flex:1;min-width:220px" });
+      var nAud = pick("pga-new-aud", "Who the new program is for", PGA_AUD, "freelancer");
+      var add = function () { api.post("/admin/programs/save", { name: nName.value, audience: nAud.value }).then(good).then(function (x) { ok("Program created. Fill in the rest, then publish it."); pgq.open = x.id; pgq.fresh = true; programs(); }).catch(say); };
+      var look = (r.look || []).map(function (u) {
+        var note = h("input", { "aria-label": "Note for purchase " + u.purchase_id, maxlength: "500", placeholder: "Note, when marking it handled", style: "min-width:180px" });
+        var act = function (b, text) { return function () { api.post("/admin/programs/purchase", b()).then(good).then(function (x) { ok(x.state === "look" ? "Still not placed: " + (PGA_LOOK[x.reason] || "it could not be matched") + "." : text); programs(); }).catch(say); }; };
+        return h("tr", { "data-purchase": u.purchase_id }, h("td", null, D.dateTime(u.created_at), h("div", { class: "muted small", text: u.event === "refund" ? "Refund" : "Purchase" })), h("td", { text: u.purchase_id }),
+          h("td", { text: u.product_id || "None given" }), h("td", { text: u.bd_member_id || "None given" }), h("td", { text: PGA_LOOK[u.reason] || u.reason || "" }),
+          h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "ghost small", type: "button", onclick: act(function () { return { id: u.id, action: "retry" }; }, "Placed.") }, "Try again"), note,
+            h("button", { class: "ghost small", type: "button", onclick: act(function () { return { id: u.id, action: "handled", note: note.value }; }, "Marked as handled.") }, "Mark handled"))));
+      });
+      body(h("div", null, pageHead("Programs", "programs"),
+        h("p", { class: "muted", text: "A program is sold on the Lawfecta website as a digital product. Its course is on Heights Platform. Dela AI shows each enrolled member the program and its tools, under Community, Learning, \"My Programs\"." }),
+        rows.length ? h("div", { class: "card scroll" }, h("table", { id: "pga-table" }, th(["Program", "For", "Digital product id", "Tools", "Enrolled", ""]), h("tbody", null, rows))) : h("p", { class: "muted", id: "pga-none", text: "No program yet. Create the first one below." }),
+        h("div", { class: "card", id: "pga-new" }, h("h2", { style: "margin-top:0", text: "Create a program" }), h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, nName, nAud, h("button", { class: "small", type: "button", id: "pga-add", onclick: add }, "Create program"))),
+        h("div", { class: "card", id: "pga-look" }, h("h2", { style: "margin-top:0", text: "Purchases to look at" }),
+          h("p", { class: "muted small", text: "A purchase or refund the website reported that Dela AI could not place. Nothing is dropped. After you add the program or the member signs in to Dela AI, choose \"Try again\"." }),
+          look.length ? h("div", { class: "scroll" }, h("table", { id: "pga-look-table" }, th(["Reported", "Purchase id", "Digital product id", "Website member number", "Why", ""]), h("tbody", null, look))) : h("p", { class: "muted", id: "pga-look-none", text: "Nothing to look at." }),
+          r.look_total > look.length ? h("p", { class: "muted small", text: "Showing the newest " + look.length + " of " + r.look_total + "." }) : null),
+        h("div", { class: "card", id: "pga-links" }, h("h2", { style: "margin-top:0", text: "Connections" }),
+          h("p", { id: "pga-hook" }, h("strong", { text: "Purchases from the website: " }), badge(r.purchase_webhook ? "On" : "Off", r.purchase_webhook ? "ready" : "held"), badge(r.webhook_secret_set ? "Secret is set" : "Secret is not set", r.webhook_secret_set ? "ready" : "held")),
+          h("p", { class: "muted small", text: "The setting \"Enroll a member in a program when the website reports that they bought its digital product\" (Settings, Community). While it is off, a purchase report is refused and nothing is stored. Enrolling by hand always works." + (r.webhook_address ? " Webhook address: " + r.webhook_address : "") }),
+          h("p", { id: "pga-heights" }, h("strong", { text: "Heights Platform: " }), badge(r.heights_sync ? "On" : "Off", r.heights_sync ? "ready" : "held"), badge(r.heights_connected ? "Connected" : "Not connected yet", r.heights_connected ? "ready" : "held")),
+          h("p", { class: "muted small", text: "The setting \"Send program enrollments and removals to Heights Platform\" (Settings, Community). While it is off, each enrollment shows \"Heights: not sent\" and you enroll the student in Heights yourself." }))));
+    }).catch(fail);
+
+    function one() {
+      api.get("/admin/programs/one?id=" + pgq.open).then(good).then(function (r) {
+        var p = r.program, groups = r.groups || [], tools = r.tools || [], host = r.site_host || "the Lawfecta website";
+        var fresh = pgq.fresh; pgq.fresh = false;
+        var post = function (path, b, text) { api.post(path, b).then(good).then(function () { ok(text); programs(); }).catch(say); };
+        var text = function (id, label, value, max, ph) { return h("input", { id: id, "aria-label": label, maxlength: String(max), value: value || "", placeholder: ph || "", style: "width:100%" }); };
+        var fName = text("pga-name", "Name", p.name, 80), fSum = h("textarea", { id: "pga-summary", "aria-label": "Summary", maxlength: "300", rows: "2", style: "width:100%" }, p.summary || "");
+        var fAud = pick("pga-aud", "Who it is for", PGA_AUD, p.audience), fProd = text("pga-product", "Website digital product id", p.bd_product_id, 40, "The id of the digital product in the website's admin");
+        var fCourse = text("pga-course-id", "Heights course or bundle id", p.heights_course_id, 80), fKind = pick("pga-kind", "Course or bundle", [["course", "Course"], ["bundle", "Bundle"]], p.heights_kind);
+        var fUrl = text("pga-course-url", "Course link", p.course_url, 400, "https://"), fRule = pick("pga-refund", "After a refund", PGA_REFUND, p.refund_rule);
+        var fPub = h("input", { id: "pga-published", type: "checkbox", checked: p.published ? "checked" : null });
+        var save = function () { post("/admin/programs/save", { id: p.id, name: fName.value, summary: fSum.value, audience: fAud.value, bd_product_id: fProd.value, heights_course_id: fCourse.value, heights_kind: fKind.value, course_url: fUrl.value, refund_rule: fRule.value, published: fPub.checked }, "Program saved."); };
+        // Headings
+        var gNew = h("input", { id: "pga-g-new", "aria-label": "Name of a new heading", maxlength: "60", placeholder: "A new heading, such as Client onboarding", style: "flex:1;min-width:200px" });
+        var gRows = groups.map(function (g) {
+          var nm = h("input", { "aria-label": "Name of the heading " + g.name, maxlength: "60", value: g.name }), so = h("input", { "aria-label": "Order of the heading " + g.name, type: "number", value: String(g.sort), style: "width:90px" });
+          return h("tr", { "data-group": g.name }, h("td", null, nm), h("td", null, so), h("td", { text: String(g.tools) }), h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+            h("button", { class: "ghost small", type: "button", onclick: function () { post("/admin/programs/group", { id: g.id, program_id: p.id, name: nm.value, sort: so.value }, "Heading saved."); } }, "Save"),
+            g.tools ? null : h("button", { class: "ghost small", type: "button", onclick: function () { post("/admin/programs/group", { id: g.id, program_id: p.id, remove: true }, "Heading removed."); } }, "Remove"))));
+        });
+        // Tools
+        var gPick = function (id, label, cur) { return pick(id, label, [["", "No heading"]].concat(groups.map(function (g) { return [g.id, g.name]; })), cur || ""); };
+        var tRows = tools.map(function (t) {
+          var ti = h("input", { "aria-label": "Title of the tool " + t.title, maxlength: "80", value: t.title, style: "width:100%;min-width:150px" }), li = h("input", { "aria-label": "Line of the tool " + t.title, maxlength: "200", value: t.line || "", placeholder: "One line about it", style: "width:100%;min-width:150px;margin-top:4px" });
+          var pa = h("input", { "aria-label": "Page of the tool " + t.title, maxlength: "400", value: t.path, style: "width:100%;min-width:150px" }), gp = gPick(null, "Heading of the tool " + t.title, t.group_id), so = h("input", { "aria-label": "Order of the tool " + t.title, type: "number", value: String(t.sort), style: "width:80px" });
+          return h("tr", { "data-tool": t.title }, h("td", null, ti, li, t.hidden ? h("div", null, badge("Hidden", "held")) : null), h("td", null, gp), h("td", null, pa, t.url ? h("div", { class: "small" }, h("a", { href: t.url, target: "_blank", rel: "noopener", text: "Open the page" })) : null), h("td", null, so),
+            h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "ghost small", type: "button", onclick: function () { post("/admin/programs/tool", { id: t.id, program_id: p.id, title: ti.value, line: li.value, path: pa.value, group_id: gp.value, sort: so.value }, "Tool saved."); } }, "Save"),
+              h("button", { class: "ghost small", type: "button", onclick: function () { post("/admin/programs/tool", { id: t.id, program_id: p.id, hidden: !t.hidden }, t.hidden ? "The tool shows again." : "The tool is hidden."); } }, t.hidden ? "Show" : "Hide"))));
+        });
+        var tTitle = h("input", { id: "pga-t-title", "aria-label": "Title of a new tool", maxlength: "80", placeholder: "Title", style: "flex:1;min-width:180px" }), tLine = h("input", { id: "pga-t-line", "aria-label": "Line of a new tool", maxlength: "200", placeholder: "One line about it", style: "flex:2;min-width:200px" });
+        var tPath = h("input", { id: "pga-t-path", "aria-label": "Page of a new tool", maxlength: "400", placeholder: "Page on " + host + ", such as /tools/intake-builder", style: "flex:2;min-width:220px" }), tGroup = gPick("pga-t-group", "Heading of a new tool", "");
+        // Enrollments
+        var eWho = h("input", { id: "pga-e-who", "aria-label": "Member's email or website member number", maxlength: "200", placeholder: "Member's email or website member number", style: "flex:1;min-width:220px" });
+        var eNote = h("input", { id: "pga-e-note", "aria-label": "Note for the enrollment", maxlength: "500", placeholder: "Note, such as: paid by invoice", style: "flex:1;min-width:220px" });
+        var enroll = function () { api.post("/admin/programs/enroll", { program_id: p.id, action: "enroll", member: eWho.value, note: eNote.value }).then(good).then(function (x) {
+          ok(x.unchanged ? "That member is already enrolled." : x.right_side === false ? "Enrolled. Note: this member has no workspace this program is for, so they will not see it yet." : "Member enrolled."); programs(); }).catch(say); };
+        var HS = { not_sent: "Heights: not sent", sent: "Heights: sent", problem: "Heights: problem" };
+        var eRows = (r.enrollments || []).map(function (e) {
+          var note = h("input", { "aria-label": "Note for " + (e.name || e.email), maxlength: "500", placeholder: "Note", style: "min-width:160px" });
+          var set = function (action, text) { return function () { api.post("/admin/programs/enroll", { program_id: p.id, action: action, person_id: e.person_id, note: note.value }).then(good).then(function () { ok(text); programs(); }).catch(say); }; };
+          return h("tr", { "data-member": e.email }, h("td", null, h("strong", { text: e.name || "(no name)" }), h("div", { class: "muted small", text: e.email + " · website member " + e.bd_member_id }), e.right_side ? null : h("div", null, badge("No workspace for this program", "held"))),
+            h("td", null, badge(e.active ? "Enrolled" : "Removed", e.active ? "ready" : "held")), h("td", null, PGA_HOW[e.source] || e.source, h("div", { class: "muted small", text: D.dateTime(e.since) })),
+            h("td", null, p.heights_course_id ? [badge(HS[e.heights_state] || e.heights_state, e.heights_state === "sent" ? "ready" : e.heights_state === "problem" ? "bad" : ""), e.heights_want === "unenroll" ? h("div", { class: "muted small", text: "To send: removal" }) : null,
+              e.heights_state === "problem" && e.heights_reason ? h("div", { class: "muted small", text: e.heights_reason }) : null,
+              r.heights_sync && e.heights_state !== "sent" ? h("button", { class: "ghost small", type: "button", onclick: function () { post("/admin/programs/heights", { program_id: p.id, person_id: e.person_id }, "Queued for Heights."); } }, "Send to Heights again") : null] : h("span", { class: "muted small", text: "No Heights course" })),
+            h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, note, e.active ? h("button", { class: "ghost small", type: "button", onclick: set("remove", "Member removed. The history keeps both records.") }, "Remove")
+              : h("button", { class: "ghost small", type: "button", onclick: set("enroll", "Member enrolled again.") }, "Enroll again"))));
+        });
+        var hRows = (r.events || []).map(function (v) { return h("tr", null, h("td", { text: D.dateTime(v.created_at) }), h("td", { text: v.name }), h("td", { text: v.action === "enroll" ? "Enrolled" : "Removed" }), h("td", { text: PGA_HOW[v.source] || v.source }), h("td", { text: v.note || "" }), h("td", { text: v.by || "" })); });
+        body(h("div", null, pageHead("Programs", "programs"),
+          h("button", { class: "ghost small", type: "button", id: "pga-back", onclick: function () { pgq.open = ""; programs(); } }, "Back to all programs"),
+          fresh ? h("p", { class: "notice", text: "The program is created and not published yet. Members see it after you tick \"Published\" and save." }) : null,
+          h("div", { class: "card", id: "pga-form" }, h("h2", { style: "margin-top:0", text: p.name }),
+            fld("Name", fName), fld("Summary", fSum, "One or two sentences the member reads on the program's card. Up to 300 letters."), fld("Who it is for", fAud, "The program shows only in that workspace."),
+            fld("Website digital product id", fProd, "The id of the digital product on " + host + " that sells this program. A purchase of it enrolls the buyer once purchases are turned on."),
+            fld("Heights course or bundle id", h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, fCourse, fKind), "Used only when Heights is turned on."),
+            fld("Course link", fUrl, "Where \"Go to course\" takes the member, in a new tab. It must start with https://."),
+            fld("After a refund", fRule, "\"Keep access\" leaves the member enrolled. \"Remove access\" takes the member out when the website reports a refund."),
+            h("label", { class: "row", style: "gap:8px;margin:10px 0" }, fPub, h("span", null, h("strong", { text: "Published" }), h("span", { class: "muted small", text: " Enrolled members see the program only while this is ticked." }))),
+            h("button", { class: "small", type: "button", id: "pga-save", onclick: save }, "Save program")),
+          h("div", { class: "card", id: "pga-groups" }, h("h2", { style: "margin-top:0", text: "Headings" }), h("p", { class: "muted small", text: "The tools show under these headings on the member's program page, in this order." }),
+            gRows.length ? h("div", { class: "scroll" }, h("table", null, th(["Heading", "Order", "Tools", ""]), h("tbody", null, gRows))) : null,
+            h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, gNew, h("button", { class: "small", type: "button", id: "pga-g-add", onclick: function () { post("/admin/programs/group", { program_id: p.id, name: gNew.value }, "Heading added."); } }, "Add heading"))),
+          h("div", { class: "card", id: "pga-tools" }, h("h2", { style: "margin-top:0", text: "Tools" }),
+            h("p", { class: "muted small", text: "A tool is a page on " + host + " that you build on the website and protect there with the digital product. Dela AI lists it only for members enrolled in this program, and the page keeps its own protection." }),
+            tRows.length ? h("div", { class: "scroll" }, h("table", { id: "pga-tools-table" }, th(["Tool", "Heading", "Page", "Order", ""]), h("tbody", null, tRows))) : h("p", { class: "muted", text: "No tools yet." }),
+            h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, tTitle, tLine, tPath, tGroup, h("button", { class: "small", type: "button", id: "pga-t-add", onclick: function () { post("/admin/programs/tool", { program_id: p.id, title: tTitle.value, line: tLine.value, path: tPath.value, group_id: tGroup.value }, "Tool added."); } }, "Add tool"))),
+          h("div", { class: "card", id: "pga-enroll" }, h("h2", { style: "margin-top:0", text: "Enrollments" }), h("p", { class: "muted small", text: "Add a member by hand with a note. The member gets a notice in Dela AI. Removing a member ends their access at once and adds a record: nothing in the history is changed or deleted." }),
+            h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-bottom:10px" }, eWho, eNote, h("button", { class: "small", type: "button", id: "pga-e-add", onclick: enroll }, "Enroll member")),
+            eRows.length ? h("div", { class: "scroll" }, h("table", { id: "pga-e-table" }, th(["Member", "State", "How and when", "Heights", ""]), h("tbody", null, eRows))) : h("p", { class: "muted", id: "pga-e-none", text: "Nobody is enrolled yet." })),
+          h("div", { class: "card", id: "pga-history" }, h("h2", { style: "margin-top:0", text: "Enrollment history" }),
+            hRows.length ? h("div", { class: "scroll" }, h("table", { id: "pga-h-table" }, th(["When", "Member", "What", "How", "Note", "By"]), h("tbody", null, hRows))) : h("p", { class: "muted", text: "No records yet." }))));
+      }).catch(function (e) { if (e && e.reason === "not_found") { pgq.open = ""; programs(); } else fail(e); });
+    }
   }
 
   function audit(before, acc) {
@@ -4035,6 +4167,7 @@
     ai_recorder: "Recordings by month: started, finished uploading, ready for review, failed analysis, abandoned (never finished after a day), and built into a document. Use this to judge whether a desktop helper is worth building later.",
     ai_refused: "Files Dela AI did not keep, with the reason. These are deleted from storage straight away.",
     discussions: "Every Community discussion in one list, reported ones first. \"Manage\" on a row pins it to the top of its space, closes it (it stays readable and takes no more replies), changes its label, moves it to another space, removes it or puts it back, and shows what its posts said before each edit. The \"Labels\" card at the bottom is the list members pick from.",
+    programs: "The programs sold on the website as digital products, with the course on Heights Platform. \"Create program\" starts one; \"Open\" on a row shows its details, its headings and tools, and its enrollments. A tool is a page on the Lawfecta website: paste its path. \"Enroll member\" adds a member by hand with a note, and \"Remove\" ends their access and adds a record to the history. \"Purchases to look at\" holds a purchase or refund the website reported that could not be placed. Members see their programs in Community, under Learning, when the switches community_hub and community_programs are on.",
     jobs: "Background work Dela AI does on its own, such as sending emails, reminders and the daily summary. It runs every minute and retries problems with longer waits.",
     health: "Dela AI asks Stripe, the website and the email service whether they answer, asks Stripe how recent refunds ended, and looks in its own database for failed jobs, emails, payments, payouts and refunds. Change how often in Settings, \"Hours between two checks\".",
     jobs_problems: "About background jobs only, not about the six-hour check above. Jobs that are waiting to retry (delayed), failed for good (dead) or failed once. The last error says why. Dead jobs count in Problems, last 24 hours on Release Control.",
