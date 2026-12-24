@@ -2,7 +2,9 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-24): step 149, Profile audit by Dela AI. BUILT AND REVIEWED, NOT RELEASED (docs/briefs/step-149-profile-audit.md)
+## Newest (2026-12-24): step 149, Profile audit by Dela AI. RELEASED in record 77 (commit 90d8a80a), profile_audit on for the Lawfecta Team and the access list, profile_audit_score for the Team only (docs/briefs/step-149-profile-audit.md)
+- Next, in order: Stacey's word to prepare the two test freelancers (2397: Headline "Freelance paralegal"; 2398: a Headline, a one-sentence Summary, a short Experience, Education empty); send the check file; the score trial with a real AI (spread, rewrite lift, cost); her report; then her word for Everyone, with the change log entry and the hand-off at that point.
+- To fix later: the timing check in tests/pw/usage-test.js (admin Trials) that failed once on GitHub.
 - Later step, from Stacey 2026-12-24 (not numbered yet): after a freelancer completes gigs, Dela AI recommends experience or services to add and skills to keep learning. See "Stacey's answers" in docs/briefs/step-149-profile-audit.md.
 - The current freelancer Profile page keeps its layout; the audit is added to it. Built and reviewed (commit 5ebb62e4), both switches off.
 - Needs testing: the audit against a real AI (the trial: 3 runs each on sample profiles and the test accounts, every rewrite used and re-audited, the score spread and the real cost per audit and per rewrite), then Stacey's agent check with docs/tests/profile-audit-chatgpt-prompt.md.
