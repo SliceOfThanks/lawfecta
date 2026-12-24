@@ -271,6 +271,8 @@ async function save(page) {
     ok(await until(async () => (await val(p, "headline")) === HEADLINE) && !(await has(p, ".pa-applied")), "\"Undo\" puts the earlier text back and the note goes");
     ok(!(await rowText(p, "headline")).includes("In your draft") && await until(async () => (await itemState(FL, "headline")) === "new"), "after \"Undo\" the pill is gone and the item is new again");
     ok(await sr(p, `return (r.activeElement || {}).id === ${JSON.stringify("pa-use-c-" + hid)};`), "after \"Undo\" the cursor is on \"Use this headline\"");
+    ok(await until(async () => (await txt(p, "#pf-unsaved")) === "", 3000) && !(await shown(p, "#pa-card .pa-dirty")) && await shown(p, "#pa-unchanged"), "\"Undo\" with nothing else edited leaves the form clean: no \"Unsaved changes\" and no \"Save your changes first\" line: " + JSON.stringify(await txt(p, "#pf-unsaved")));
+    ok(await has(p, "#pa-under-h-headline") && (await itemState(FL, "headline")) === "new", "after \"Undo\" the row under the Headline box is back and the item is stored as new");
     await $(p, "[data-pf=headline]").fill("Paralegal, typed by hand");
     ok(await until(async () => (await txt(p, "#pa-now-c-" + hid)) === "Paralegal, typed by hand", 3000), "\"Your text now\" follows the box while the member types: " + JSON.stringify(await txt(p, "#pa-now-c-" + hid)));
     await $(p, "[data-pf=headline]").fill(HEADLINE);
@@ -288,7 +290,11 @@ async function save(page) {
     await $(p, "[data-pf=headline]").fill(NEW_HEADLINE + " and more");
     ok(await until(async () => !(await has(p, ".pa-applied")), 3000) && !(await has(p, "#pa-undo-u-headline")) && !(await rowText(p, "headline")).includes("In your draft") && (await val(p, "headline")) === NEW_HEADLINE + " and more" && (await focusBox(p)) === "headline",
       "typing in the box after \"Use this\" takes the note, \"Undo\" and the pill away and keeps the typed text and the cursor");
+    ok(await until(() => has(p, "#pa-under-h-headline"), 3000) && (await itemState(FL, "headline")) === "used", "a used suggestion the member typed over is offered again in the row under the box");
+    if ((await attr(p, "#pa-under-h-headline", "aria-expanded")) !== "true") await $(p, "#pa-under-h-headline").click();
+    ok((await txt(p, "#pa-new-u-" + hid)) === NEW_HEADLINE && (await txt(p, "#pa-use-u-" + hid)) === "Use this headline", "that row opens the proposal with \"Use this headline\", as the card does");
     await $(p, "[data-pf=headline]").fill(NEW_HEADLINE);
+    ok(await until(async () => !(await has(p, ".pa-under[data-under=headline]")), 3000), "once the box holds the suggestion's text again the row leaves");
 
     // The member's own save; the profile changed; rerun
     await save(p);
@@ -391,10 +397,8 @@ async function save(page) {
       "with \"Nothing to add\" on, Education shows one line and the button, no item, no \"Nothing here yet.\", no row under its box and no \"Your text changed since this audit.\": " + JSON.stringify(await txt(p, "#pa-part-education")));
     ok(await until(async () => (await attr(p, "#pa-edu-none", "aria-pressed")) === "true") && (await sql(`select education_none from profile_audit_prefs where person_id = ${PID(FL)}`))[0].education_none === true, "\"Nothing to add\" is stored");
     ok(await until(async () => !(await has(p, "#pa-unchanged"))), "the choice counts from the next audit: \"Nothing has changed since your last audit.\" is gone");
-    // The experience "Undo" left the page with unsaved changes, so the card asks for a save before the rerun
-    ok(await shown(p, "#pa-card .pa-dirty") && (await off(p, "#pa-rerun")) === true, "with unsaved changes left, the card asks to save before the rerun");
-    await save(p);
-    ok(await until(async () => (await off(p, "#pa-rerun")) === false), "after the save \"Rerun audit\" is on");
+    // The experience "Undo" (its text and its tools) gave the clean form back, so the rerun needs no save first
+    ok(!(await shown(p, "#pa-card .pa-dirty")) && (await txt(p, "#pf-unsaved")) === "" && await until(async () => (await off(p, "#pa-rerun")) === false, 5000), "after \"Undo\" of the experience suggestion and its tools the form is clean, and \"Rerun audit\" is on without a save");
     await openCard(p);
     await $(p, "#pa-rerun").click();
     ok(await until(async () => (await audits(FL)) === 3, 20000), "the rerun after \"Nothing to add\"");

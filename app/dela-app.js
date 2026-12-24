@@ -6758,7 +6758,7 @@
     s.ctx = ctx || {};
     // The member saved (the version moved): what was applied to the draft is saved now, and the audit is read again so
     // "Rerun audit" and the line about a changed profile are right
-    if (changed && s.ver !== null) { s.applied = {}; s.msg = ""; s.bad = false; }
+    if (changed && s.ver !== null) { s.applied = {}; s.clean = null; s.msg = ""; s.bad = false; }
     paMount();
     if (changed && !s.loading) paLoad();
   }
@@ -6834,6 +6834,9 @@
     if (!prof.pa || !profEl) return;
     var now = paBoxText(f);
     Array.prototype.forEach.call(profEl.querySelectorAll("[data-pa-now='" + f + "']"), function (n) { n.textContent = now.trim() ? now : "Nothing here yet."; });
+    // A used suggestion comes back under its box once the box holds other text, and leaves when the box holds it again
+    var s = prof.pa, p = s.data ? paItemFor(f) : null, it = p && p.item;
+    if (it && it.state === "used" && !s.applied[f] && !s.busy && paUnderShow(f, it) !== !!profEl.querySelector(".pa-under[data-under='" + f + "']")) paMount();
   }
   function paButton() {
     var s = paSt();
@@ -7039,13 +7042,21 @@
       paBtn("ghost small", "pa-undo-" + id, "Undo", function () { paUndo(f, id.charAt(0) === "u" ? "pa-under-h-" + f : "pa-use-" + id); }));
   }
   // Under a box of the form: the green note while a suggestion sits in the draft, else a closed row that opens the same item
+  // The row under a box is hidden only for a dismissed item, or a used one whose text the box holds. A suggestion that
+  // was used and then typed over, undone or never saved is offered again, as in the card.
+  // The draft as one text, an empty box and a box never filled counting as the same
+  function paDraftKey() { return JSON.stringify(prof.body, function (k, v) { return v === null || v === "" ? undefined : v; }); }
+  function paUnderShow(f, it) {
+    if (!it || it.state === "dismissed") return false;
+    return !(it.state === "used" && it.rewrite && paBoxText(f).trim() === paFit(f, it.rewrite).trim());
+  }
   function paUnder(f) {
     var s = paSt(), el = profEl.querySelector("[data-pf='" + f + "']");
     if (!el || !el.parentNode) return;
     var p = paItemFor(f), it = p && p.item, node = null;
     var left = f === "education" && !!(s.data.prefs && s.data.prefs.education_none);
     if (s.applied[f]) node = h("div", { class: "pa-under", "data-under": f }, paAppliedNote(f, "u-" + f));
-    else if (it && it.state === "new" && !left) {
+    else if (paUnderShow(f, it) && !left) {
       var open = !!s.under[f];
       node = h("div", { class: "pa-under", "data-under": f },
         h("button", { type: "button", class: "pa-under-h", id: "pa-under-h-" + f, "aria-expanded": String(open), "aria-controls": open ? "pa-under-b-" + f : null, onclick: function () { s.under[f] = !open; paMount("pa-under-h-" + f); } },
@@ -7149,6 +7160,8 @@
     var s = paSt(), was = s.applied[f], el = profEl.querySelector("[data-pf='" + f + "']");
     var fit = paFit(f, text), ap = { prev: was ? was.prev : paBoxText(f), itemId: itemId || "", cut: fit !== String(text), text: fit }, redraw = false;
     text = fit; s.msg = ""; s.bad = false; s.usedAt = Date.now();
+    // The form had nothing unsaved before this "Use this": its draft is kept, so "Undo" can give the clean form back
+    if (!prof.dirty && !prof.photoPending) s.clean = paDraftKey(); else if (!Object.keys(s.applied).length) s.clean = null;
     if (was && was.soft) { ap.soft = was.soft; ap.softNone = was.softNone; }
     if (f === "experience" && Array.isArray(software)) {
       if (!ap.soft) { ap.soft = (prof.body.software || []).slice(); ap.softNone = !!prof.body.software_none; }
@@ -7172,8 +7185,17 @@
     delete s.applied[f]; s.msg = ""; s.bad = false;
     var it = ap.itemId ? paFind(ap.itemId) : null;
     if (it) paMark(it, "new");
-    if (ap.soft) drawProfile();
-    else { if (el) { el.value = ap.prev; el.dispatchEvent(new Event("input", { bubbles: true })); } paMount(); }
+    // Nothing else was edited and no other suggestion sits in a box: the form is as it was saved, so its own mark
+    // (prof.dirty, which "Unsaved changes" and "Rerun audit" read) is cleared, as after a save
+    var clean = !!s.clean && !Object.keys(s.applied).length && !prof.photoPending && paDraftKey() === s.clean;
+    if (clean) s.clean = null;
+    if (ap.soft) { if (clean) prof.dirty = false; drawProfile(); }
+    else {
+      if (el) { el.value = ap.prev; el.dispatchEvent(new Event("input", { bubbles: true })); }
+      // The form's own listener writes "Unsaved changes" from prof.dirty on a change event
+      if (clean) { prof.dirty = false; if (el) el.dispatchEvent(new Event("change", { bubbles: true })); }
+      paMount();
+    }
     el = profEl.querySelector("[data-pf='" + f + "']");
     if (focusId && profEl.querySelector("#" + focusId)) paFocus(focusId); else if (el) el.focus({ preventScroll: true });
   }
