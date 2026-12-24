@@ -38,7 +38,7 @@ import { categoryList, fileName as nameInFile, importPrompt, importSystem, IMPOR
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { auditSystem, auditUser, boxHashes, boxTexts, buildItems, draftRules, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
+import { auditSystem, auditUser, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
 import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, toolCategory, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
@@ -614,7 +614,10 @@ async function chatOn(ctx: Ctx, route: { source: string }, k: { provider: Provid
   return { ...(await chat(fetchFn ?? f(ctx), k.provider, k.plainKey, model, system, msgs, json)), provider: k.provider, fallback: false };
 }
 
+// Step 149: the provider and the model of the last AI answer of this request that could be used (never a key)
+const LAST_AI = new WeakMap<Ctx, { provider: string; model: string }>();
 async function logUsage(ctx: Ctx, p: Record<string, unknown>) {
+  if (p.ok === true) LAST_AI.set(ctx, { provider: String(p.provider ?? ""), model: String(p.model ?? "") });
   try {
     await rpc(ctx, "dela_ai_usage_log", { p });
   } catch {
@@ -6661,8 +6664,12 @@ async function profileDraftField(ctx: Ctx, s: Session & { side: "attorney" | "fr
   const idem = "profilefield:" + (await sha256Hex(s.person_id + s.side + key + notes + now)).slice(0, 40);
   // Step 149: a freelancer who has the profile audit gets the audit's writing rules here too. Without it (the switch
   // profile_audit off for them, and every attorney) the instructions and the guide are exactly the ones above.
-  const rules = draftRules(key, s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_audit", p_person: s.person_id }).catch(() => false) === true);
-  const ai = await runAi(ctx, s, idem, rules.system, [{ role: "user", content: `Side: ${s.side}\nThe box: ${key} (${rules.guide})\nWhat the box says now:\n${now || "(empty)"}\n\nThe rest of the profile:\n${profileText(s.side, cur, { noTools: key === "experience" }) || "(empty)"}\n\nThe member's notes:\n${notes || "(none: improve what the box says now)"}` }],
+  const auditOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_audit", p_person: s.person_id }).catch(() => false) === true;
+  const rules = draftRules(key, auditOn);
+  const rest = profileText(s.side, cur, { noTools: key === "experience" });
+  // With the audit on, the member's text goes to the AI fenced as data (it can never be read as an instruction)
+  const ai = await runAi(ctx, s, idem, rules.system, [{ role: "user", content: auditOn ? draftUser({ side: s.side, key, guide: rules.guide, now, rest, notes })
+    : `Side: ${s.side}\nThe box: ${key} (${rules.guide})\nWhat the box says now:\n${now || "(empty)"}\n\nThe rest of the profile:\n${rest || "(empty)"}\n\nThe member's notes:\n${notes || "(none: improve what the box says now)"}` }],
     Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
   if (!ai.ok) return json(ctx, ai);
   const out = readJson(ai.text) as Record<string, any> | null;
@@ -6678,7 +6685,7 @@ async function profileDraftField(ctx: Ctx, s: Session & { side: "attorney" | "fr
     if (t.software.length > cur.software.length) software = t.software;
   }
   if (!text) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
-  return json(ctx, { ok: true, source: ai.source, field: key, text, ...(software ? { software } : {}), questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 3) });
+  return json(ctx, { ok: true, source: ai.source, field: key, text, ...(software ? { software } : {}), ...(auditOn ? { left_out: readLeftOut(out) } : {}), questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 3) });
 }
 
 // ---------- Step 149: the profile audit by Dela AI (docs/briefs/step-149-profile-audit.md) ----------
@@ -6690,6 +6697,15 @@ async function auditMember(ctx: Ctx) {
   const s = await memberSide(ctx);
   if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
   return s;
+}
+// runAi makes its own key for the Dela AI actions from ctx.body.attempt and lawfecta_once. Here the request (a run of
+// one state of the profile, a rewrite with its request_id) is already one piece of work, so "attempt" never makes a
+// second one. "Use Lawfecta credits this time" is kept only for a member whose own key would be used otherwise.
+async function auditOneTry(ctx: Ctx, s: Session) {
+  ctx.body.attempt = 0;
+  if (ctx.body.lawfecta_once !== true) { ctx.body.lawfecta_once = false; return; }
+  const route = await rpc<Record<string, any>>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: false }).catch(() => null);
+  if (!route?.ok || route.source === "lawfecta") ctx.body.lawfecta_once = false;
 }
 const auditCost = async (ctx: Ctx, key: string) => { const n = Number(await setting(ctx, key, "1")); return Number.isFinite(n) && n >= 0 ? Math.round(n) : 1; };
 // The saved profile, the member's choices, the latest audit and the numbers from settings; null when the audit is off
@@ -6736,20 +6752,24 @@ async function profileAuditRun(ctx: Ctx) {
   if (warn) return json(ctx, warn);
   const plan = planRun(L.profile, L.prefs, L.now, L.audit);
   const levels: AuditLevels = { ...plan.levels };
-  let integrity = readAudit({}, [], 0)!.integrity, help = readAudit({}, [], 0)!.help, source = "";
+  let answered: ReturnType<typeof readAudit> = null, source = "", made = { provider: "", model: "" };
   if (plan.ask.length) {
     const helpParts = AUDIT_PARTS.filter((p) => plan.partsChanged.has(p.key)).map((p) => p.key);
-    const idem = "profileaudit:" + (await sha256Hex(s.person_id + requestId)).slice(0, 40);
-    const ai = await runAi(ctx, s, idem, auditSystem(L.questionsMax), [{ role: "user", content: auditUser({ profile: L.profile, prefs: L.prefs, categories: L.categories, ask: plan.ask, levels, helpParts }) }],
+    // One audit of one state of the profile is one piece of work, whatever request asked for it: two runs sent at the
+    // same moment (two tabs, a double click with two ids) share one reservation, so one Dela AI action at most.
+    await auditOneTry(ctx, s);
+    const idem = "profileaudit:" + (await sha256Hex(s.person_id + "|" + profileHash(L.now) + "|" + (L.audit?.id ?? "first"))).slice(0, 40);
+    const ai = await runAi(ctx, s, idem, auditSystem(L.questionsMax), [{ role: "user", content: auditUser({ profile: L.profile, prefs: L.prefs, categories: L.categories, ask: plan.ask, levels, helpParts, earlier: L.audit?.integrity ?? null }) }],
       await auditCost(ctx, "ai.credits.profile_audit"), true, (t) => !!readAudit(readJson(t), plan.ask, L.questionsMax), true);
     if (!ai.ok) return json(ctx, ai);
-    const a = readAudit(readJson(ai.text), plan.ask, L.questionsMax)!;
-    for (const id of plan.ask) levels[id] = { ...a.levels[id], carried: false };
-    integrity = a.integrity; help = a.help; source = ai.source;
+    answered = readAudit(readJson(ai.text), plan.ask, L.questionsMax)!;
+    for (const id of plan.ask) levels[id] = { ...answered.levels[id], carried: false };
+    source = ai.source; made = LAST_AI.get(ctx) ?? made;
   }
-  const items = buildItems({ profile: L.profile, levels, integrity, help, partsChanged: plan.partsChanged, prev: L.audit, questionsMax: L.questionsMax });
+  const integrity = mergeIntegrity(L.audit?.integrity, answered?.integrity ?? null, plan.changed);
+  const items = buildItems({ profile: L.profile, levels, integrity, help: answered?.help ?? [], partsChanged: plan.partsChanged, prev: L.audit, questionsMax: L.questionsMax });
   const w = await rpc<Record<string, any>>(ctx, "dela_profile_audit_write", { p_person: s.person_id, p: { request_id: requestId, profile_hash: profileHash(L.now), box_hashes: L.now,
-    levels, integrity, score: scoreOf(levels, integrity, L.weights), source, items } });
+    levels, integrity, score: scoreOf(levels, integrity, L.weights), source, provider: made.provider, model: made.model, items } });
   if (!w?.ok) return json(ctx, w);
   const after = await auditLoad(ctx, s);
   return json(ctx, after ? await auditView(ctx, s, after) : { ok: false, reason: "not_open" });
@@ -6769,35 +6789,42 @@ async function profileAuditRewrite(ctx: Ctx) {
   const item = it.item as Record<string, any>;
   const field = item.target_field as TextField | null;
   if (!field) return json(ctx, { ok: false, reason: "no_rewrite" });
-  if (item.rewrite && item.rewrite_request_id === requestId) return json(ctx, { ok: true, item: shapeItem(item as any, it.box_hashes, L.now), ...(Array.isArray(item.software) && item.software.length ? { software: item.software } : {}) });
+  // A request this item has seen before (the last one or any older one) is answered with what is stored: no AI call
+  if (item.rewrite && (item.rewrite_request_id === requestId || (Array.isArray(item.rewrite_request_ids) && item.rewrite_request_ids.includes(requestId))))
+    return json(ctx, { ok: true, item: shapeItem(item as any, it.box_hashes, L.profile), ...(Array.isArray(item.software) && item.software.length ? { software: item.software } : {}) });
   const questions: string[] = Array.isArray(item.questions) ? item.questions : [];
   const answers = (Array.isArray(ctx.body.answers) ? ctx.body.answers : []).slice(0, questions.length).map((a: unknown) => str(a, 600).trim());
   const now = String(L.profile[field] ?? "").trim();
   if (item.kind === "questions" && !now && !answers.some(Boolean)) return json(ctx, { ok: false, reason: "tell_us_more" });
-  const warn = await sensitive(ctx, s, answers.filter(Boolean).join("\n") + "\n" + now, "public");
+  // The whole saved profile goes to the AI with the answers, so the whole of it is checked (the same list as a run)
+  const texts = boxTexts(L.profile, L.categories);
+  const warn = await sensitive(ctx, s, [...answers, texts.headline, texts.summary, texts.experience, texts.education, texts.services, texts.skills].filter(Boolean).join("\n"), "public");
   if (warn) return json(ctx, warn);
   const notes = AUDIT_CRITERIA.filter((c) => c.part === item.part).map((c) => { const l = (it.levels ?? {})[c.id]; return l && typeof l.level === "number" && l.level < 3 && l.reason ? c.label + ": " + l.reason : ""; }).filter(Boolean);
   // The proposal as the member will read it. For Experience, a line that only lists tools leaves the text and its
   // tools go to the Tools box, the same rule as "Write with Dela AI" (profileDraftField).
-  const finish = (raw: string): { text: string; software?: string[] } => {
-    let text = readRewrite(field, readJson(raw));
+  const finish = (raw: string): { text: string; left_out: string; software?: string[] } => {
+    const got = readRewrite(field, readJson(raw));
+    let text = got.text;
     let software: string[] | undefined;
     if (field === "experience" && text) {
       const t = toolsOutOfExperience(text, toolsDropped(now, text, toolsOutOfExperience(now, L.profile.software).software));
       text = t.experience;
       if (t.software.length > L.profile.software.length) software = t.software;
     }
-    return { text, software };
+    // The member's own pictures go back at the end, in their order, so "Use this" never deletes one
+    return { text: attachPictures(field, text, now), left_out: text ? got.left_out : "", software };
   };
+  await auditOneTry(ctx, s);
   const idem = "profileauditrw:" + (await sha256Hex(s.person_id + itemId + requestId)).slice(0, 40);
   const ai = await runAi(ctx, s, idem, rewriteSystem(field), [{ role: "user", content: rewriteUser({ field, profile: L.profile, prefs: L.prefs, categories: L.categories,
-    item: { kind: String(item.kind), title: String(item.title ?? ""), reason: String(item.reason ?? ""), questions }, answers, notes }) }],
+    item: { reason: String(item.reason ?? ""), questions }, answers, notes }) }],
     await auditCost(ctx, "ai.credits.profile_audit_rewrite"), true, (t) => !!finish(t).text, true);
   if (!ai.ok) return json(ctx, ai);
   const out = finish(ai.text);
-  const r = await rpc<Record<string, any>>(ctx, "dela_profile_audit_rewrite_set", { p_person: s.person_id, p_item: itemId, p_text: out.text, p_request_id: requestId, p_software: out.software ?? null });
+  const r = await rpc<Record<string, any>>(ctx, "dela_profile_audit_rewrite_set", { p_person: s.person_id, p_item: itemId, p_text: out.text, p_request_id: requestId, p_software: out.software ?? null, p_left_out: out.left_out });
   if (!r?.ok) return json(ctx, r);
-  return json(ctx, { ok: true, source: ai.source, item: shapeItem(r.item, it.box_hashes, L.now), ...(out.software ? { software: out.software } : {}) });
+  return json(ctx, { ok: true, source: ai.source, item: shapeItem(r.item, it.box_hashes, L.profile), ...(out.software ? { software: out.software } : {}) });
 }
 async function profileAuditState(ctx: Ctx) {
   const s = await auditMember(ctx);
@@ -6808,7 +6835,7 @@ async function profileAuditState(ctx: Ctx) {
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_audit_state_set", { p_person: s.person_id, p_item: itemId, p_state: str(ctx.body.state, 20) });
   if (!r?.ok) return json(ctx, r);
   const it = await rpc<Record<string, any>>(ctx, "dela_profile_audit_item", { p_person: s.person_id, p_item: itemId });
-  return json(ctx, { ok: true, item: shapeItem(r.item, it?.box_hashes ?? {}, L.now) });
+  return json(ctx, { ok: true, item: shapeItem(r.item, it?.box_hashes ?? {}, L.profile) });
 }
 // "Nothing to add" on Education: the criterion leaves the total at the next audit
 async function profileAuditPrefs(ctx: Ctx) {

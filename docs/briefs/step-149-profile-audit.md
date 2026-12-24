@@ -29,7 +29,7 @@ Six parts, in the page's order. Each criterion gets one level: 0 Missing, 1 Vagu
 | Part (label) | Criterion id | Label on the screen | Weight | Boxes it reads |
 |---|---|---|---|---|
 | Headline | h1 | Your role | 7 | headline |
-| Headline | h2 | Service or specialty | 8 | headline |
+| Headline | h2 | Service or specialty | 8 | headline, summary, experience, services, categories |
 | Summary | s1 | Who you help | 5 | summary |
 | Summary | s2 | The problem you solve | 8 | summary |
 | Summary | s3 | What you offer | 7 | summary, services |
@@ -37,7 +37,7 @@ Six parts, in the page's order. Each criterion gets one level: 0 Missing, 1 Vagu
 | Experience | e2 | When to engage you | 7 | experience, summary |
 | Experience | e3 | How you do the work | 7 | experience, summary |
 | Experience | e4 | How you work with the attorney | 8 | experience, summary |
-| Experience | e5 | Proof behind your services | 6 | experience |
+| Experience | e5 | Proof behind your services | 6 | experience, education |
 | Services & skills | k1 | Categories match your profile | 6 | categories, skills, services, headline, summary, experience |
 | Services & skills | k2 | Tools with what you do in them | 4 | software, summary, experience |
 | Education | d1 | Training and credentials | 5 | education |
@@ -50,6 +50,8 @@ The weights add up to 100 and live in the setting profile_audit.weights. Experie
 "Not applicable": k2 when the member ticked that they use no tech tools (software_none) and names none; d1 when the member marked Education "Nothing to add". A not applicable criterion leaves the total (score = 100 x earned / applicable weight), so such a member can still reach 100.
 
 Four integrity checks sit outside the points: g1 supported factual claims, g2 scope, role and categories, g3 confidentiality and privacy, g4 authorization and boundaries. Each is "clear" or "review" with a one-line note and the part it concerns. A check in "review" is shown first in its part as "High priority", and while one is open the number is not shown ("Clear up 1 item to see your score."). A freelancer may be a licensed attorney: saying so is never a reason to flag; only a contradiction inside the profile is.
+
+From the review of the rubric (2026-12-24): a law firm or company the member worked for or contracted with is an employer, may be named, and is never a reason for a check or left out of a rewrite; the names of people or companies a firm represented, parties, matters and case facts are what the confidentiality check looks for. Level 0 on "Everything agrees", "Categories match your profile" and "Role and review" reads "Needs fixing" on the screen. A rewrite may come with one line "Left out: ..." saying what Dela AI left out and why.
 
 Not judged, and the card says so: photo, rates and prices, availability, meeting hours, the LinkedIn check, documents, reviews. Never judged: years alone, school prestige, writing fluency alone, anything about the person rather than the text.
 

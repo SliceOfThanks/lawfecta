@@ -6682,8 +6682,9 @@
   // member's own Save writes it. Every number on the screen (the cost of a run, the score, the points) comes from the answer.
   var PA_FIELDS = ["headline", "summary", "experience", "education"];
   var PA_LEVELS = ["Missing", "Vague", "Useful", "Strong"];
-  // The width of the menu, the form and the card together from which the card is a third column
-  var PA_WIDE = 960;
+  // The card is a third column only when the form keeps at least PA_FORM beside the menu (PA_MENU) and a card of PA_CARD[0]
+  // to PA_CARD[1], with the grid's two gaps (PA_GAP each); the page's wrap may grow for it (class pa-room). Else it is folded.
+  var PA_MENU = 264, PA_FORM = 520, PA_CARD = [300, 340], PA_GAP = 16;
   function paSt() {
     if (!prof.pa) prof.pa = { data: null, ver: null, loading: false, open: false, part: "", busy: "", msg: "", bad: false, itemMsg: {}, itemBad: {}, answers: {}, attempt: {}, soft: {}, applied: {}, under: {}, dismissedOpen: false, ctx: null, ro: null };
     return prof.pa;
@@ -6699,7 +6700,32 @@
   function paFind(id) { var hit = null; paParts().forEach(function (p) { if (p.item && p.item.id === id) hit = p.item; }); return hit; }
   function paPartOf(id) { var hit = null; paParts().forEach(function (p) { if (p.item && p.item.id === id) hit = p; }); return hit; }
   function paItemFor(f) { var hit = null; paParts().forEach(function (p) { if (!hit && p.item && p.item.target_field === f) hit = p; }); return hit; }
-  function paBoxText(f) { var v = prof.body ? prof.body[f] : ""; return v === null || v === undefined ? "" : String(v); }
+  function paBox(f) { return profEl.querySelector("[data-pf='" + f + "']"); }
+  // The text the box holds now (the draft the member sees), or the draft's own value when the box is not on the page
+  function paBoxText(f) { var el = paBox(f); if (el) return String(el.value); var v = prof.body ? prof.body[f] : ""; return v === null || v === undefined ? "" : String(v); }
+  // The text as the box takes it: the headline is one line of at most 160 characters (the length every headline box of
+  // this file carries, and the length the save keeps), cut at a word
+  function paFit(f, text) {
+    var el = paBox(f), m = el && el.maxLength > 0 ? el.maxLength : f === "headline" ? 160 : 0;
+    text = String(text === null || text === undefined ? "" : text);
+    if (!m || text.length <= m) return text;
+    var cut = text.slice(0, m), sp = cut.lastIndexOf(" ");
+    if (sp > m / 2 && text.charAt(m) !== " ") cut = cut.slice(0, sp);
+    return cut.trim();
+  }
+  // Whether the cursor is free to be moved: it is in the audit's own parts, or nowhere. A member typing in a box of the
+  // form keeps the cursor when a run or a rewrite finishes.
+  function paFocusFree() {
+    var root = profEl.getRootNode ? profEl.getRootNode() : document, act = root.activeElement;
+    return !act || act === document.body || act.id === "dela-main" || !act.closest || !!act.closest("#pa-card, .pa-under, #pa-btn");
+  }
+  function paFid(id) { return paFocusFree() ? id : ""; }
+  // A double click on "Use this ..." must not land its second click on what is drawn in the button's place
+  function paGuard(node) {
+    var stop = function (e) { if (e.detail > 1 && Date.now() - (paSt().usedAt || 0) < 600) { e.preventDefault(); e.stopPropagation(); } };
+    node.addEventListener("mousedown", stop, true); node.addEventListener("click", stop, true);
+    return node;
+  }
   function paLevelName(v) { return typeof v === "number" ? PA_LEVELS[v] || "" : v === null || v === undefined ? "" : String(v); }
   function paLowest(p) {
     if (p.lowest_label) return String(p.lowest_label);
@@ -6726,11 +6752,13 @@
   // Called at the end of drawProfile. ctx: { grid } (the menu's grid, when the "Profile sections" menu is on)
   function paAfterDraw(ctx) {
     if (!me || me.side !== "freelancer" || !prof.data) return;
+    // The sign-in answer carries this member's switches: with the audit off for them, nothing is asked and nothing is drawn
+    if (me.switches && me.switches.profile_audit === false && !(prof.pa && prof.pa.data)) return;
     var s = paSt(), ver = String(prof.data.version), changed = s.ver !== ver;
     s.ctx = ctx || {};
     // The member saved (the version moved): what was applied to the draft is saved now, and the audit is read again so
     // "Rerun audit" and the line about a changed profile are right
-    if (changed && s.ver !== null) s.applied = {};
+    if (changed && s.ver !== null) { s.applied = {}; s.msg = ""; s.bad = false; }
     paMount();
     if (changed && !s.loading) paLoad();
   }
@@ -6747,9 +6775,15 @@
   function paWideSync() {
     var s = paSt(), g = s.ctx && s.ctx.grid;
     if (!g) return;
-    var wide = g.clientWidth >= PA_WIDE;
+    // Measured with the page's wrap at its wider limit, which it keeps only while the card is open as a column
+    var wrap = g.closest ? g.closest(".wrap") : null;
+    if (wrap) wrap.classList.add("pa-room");
+    var room = g.clientWidth - PA_MENU - PA_FORM - 2 * PA_GAP, wide = room >= PA_CARD[0];
+    if (wrap && !(wide && s.open)) wrap.classList.remove("pa-room");
+    g.style.setProperty("--pa-w", Math.max(PA_CARD[0], Math.min(PA_CARD[1], room)) + "px");
     g.classList.toggle("pa-wide", wide); g.classList.toggle("pa-shown", wide && !!s.open);
   }
+  function paResized() { if (prof.pa && prof.pa.ctx && prof.pa.ctx.grid && prof.pa.ctx.grid.isConnected && paOn()) paWideSync(); }
   // Draws everything of the audit again from what is known: the button, the card and the rows under the boxes
   function paMount(focusId) {
     // The app lives in a shadow root on the site, so the element with the cursor is read from the page's own root
@@ -6757,15 +6791,21 @@
     if (!focusId && act && act.id && act.closest && act.closest("#pa-card, .pa-under, #pa-btn")) focusId = act.id;
     Array.prototype.forEach.call(profEl.querySelectorAll("#pa-btn, #pa-card, .pa-under"), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
     if (s.ro) { s.ro.disconnect(); s.ro = null; }
-    if (ctx.grid) { ctx.grid.classList.remove("pa-grid"); ctx.grid.classList.remove("pa-wide"); ctx.grid.classList.remove("pa-shown"); }
+    if (ctx.grid) {
+      ctx.grid.classList.remove("pa-grid"); ctx.grid.classList.remove("pa-wide"); ctx.grid.classList.remove("pa-shown");
+      var wr = ctx.grid.closest ? ctx.grid.closest(".wrap") : null;
+      if (wr && !paOn()) wr.classList.remove("pa-room");
+    }
     if (!paOn()) return;
     var live = profEl.querySelector("#prof-live");
     if (live && live.parentNode) live.parentNode.insertBefore(paButton(), live);
-    var card = paCard();
+    var card = paGuard(paCard());
     if (ctx.grid) {
-      ctx.grid.appendChild(card); ctx.grid.classList.add("pa-grid");
+      // First in the grid, so the keyboard reaches the folded card before "Profile sections", as the eye does
+      ctx.grid.insertBefore(card, ctx.grid.firstChild); ctx.grid.classList.add("pa-grid");
       paWideSync();
       if (window.ResizeObserver) { s.ro = new ResizeObserver(function () { paWideSync(); }); s.ro.observe(ctx.grid); }
+      if (!paSt.win) { paSt.win = true; window.addEventListener("resize", paResized); }
     } else {
       var g = profEl.querySelector(".pf-grid");
       if (g && g.parentNode) g.parentNode.insertBefore(card, g); else profEl.appendChild(card);
@@ -6776,12 +6816,24 @@
     paFocus(focusId);
   }
   // "Save your changes first": the audit reads the saved profile, so a run waits for the member's own save
-  function paDirtySync() {
+  function paDirtySync(e) {
     var s = prof.pa;
     if (!s || !s.data) return;
+    var t = e && e.target, f = t && t.getAttribute ? t.getAttribute("data-pf") || "" : "";
+    // The member typed in a box that holds an applied suggestion: the mark and its "Undo" go, so "Undo" can never take
+    // their own typing away
+    if (f && s.applied[f] && String(t.value) !== s.applied[f].text) { delete s.applied[f]; paMount(); return; }
+    if (f && PA_FIELDS.indexOf(f) >= 0) { clearTimeout(s.nowT); s.nowT = setTimeout(function () { paNowSync(f); }, 200); }
     var dirty = !!prof.dirty;
     Array.prototype.forEach.call(profEl.querySelectorAll(".pa-dirty"), function (n) { n.hidden = !dirty; });
+    Array.prototype.forEach.call(profEl.querySelectorAll(".pa-clean"), function (n) { n.hidden = dirty; });
     Array.prototype.forEach.call(profEl.querySelectorAll("[data-pa-run]"), function (b) { b.disabled = dirty || !!s.busy || s.data.can_run === false; });
+  }
+  // "Your text now" follows the box while the member types
+  function paNowSync(f) {
+    if (!prof.pa || !profEl) return;
+    var now = paBoxText(f);
+    Array.prototype.forEach.call(profEl.querySelectorAll("[data-pa-now='" + f + "']"), function (n) { n.textContent = now.trim() ? now : "Nothing here yet."; });
   }
   function paButton() {
     var s = paSt();
@@ -6810,6 +6862,8 @@
       if (d.cannot_reason === "empty_profile") {
         body.appendChild(h("p", { id: "pa-empty", text: "There is nothing to review yet. Fill in your headline, your summary or your experience first" + (profEl.querySelector("#pf-import") ? ", or use \"Import from LinkedIn\" at the top of Basics" : "") + ". Then save and run the audit." }));
         body.appendChild(h("div", { class: "pa-acts" }, paBtn("ghost small", "pa-empty-go", "Go to section", function () { paGo("headline", "headline"); })));
+        body.appendChild(status);
+        return card;
       } else {
         body.appendChild(h("p", { id: "pa-intro", text: "Dela AI reads your saved profile section by section and says how clearly each part tells an attorney what they can hand to you." }));
         body.appendChild(h("p", { text: "Where a part is unclear, Dela AI offers a rewrite from your own facts, or asks a few questions and drafts it. Nothing on your profile changes until you use a suggestion and save." }));
@@ -6833,7 +6887,7 @@
         sc.appendChild(h("div", { class: "pa-bar", role: "img", "aria-label": n + " of 100" }, fill));
         var band = a.band && typeof a.band === "object" ? a.band.name || a.band.label || "" : a.band || "";
         if (band) sc.appendChild(h("p", { class: "pa-band", id: "pa-band", text: band }));
-        if (typeof a.prev_score === "number") sc.appendChild(h("p", { class: "small muted", id: "pa-prev", text: "Last audit: " + Math.round(a.prev_score) }));
+        if (typeof a.prev_score === "number") sc.appendChild(h("p", { class: "small muted", id: "pa-prev", text: "Previous score: " + Math.round(a.prev_score) }));
       }
       sc.appendChild(h("p", { class: "small", text: "This rates how clearly your profile reads, not your skills." }));
       sc.appendChild(h("p", { class: "small", text: "Only you see this. Attorneys never see it, and it does not change who can find you in Talent." }));
@@ -6846,59 +6900,69 @@
     var rows = h("div", { class: "pa-rows", id: "pa-rows" });
     parts.forEach(function (p) { rows.appendChild(paRow(p)); });
     body.appendChild(rows);
+    body.appendChild(h("p", { class: "small muted", id: "pa-not", text: "What this audit does not look at: your photo, prices, availability, meeting hours, LinkedIn check, documents and reviews." }));
+    // 6. Rerun
+    body.appendChild(h("div", { class: "pa-acts" }, runBtn("pa-rerun", "Rerun audit")));
+    if (d.can_run === false && d.cannot_reason === "unchanged") body.appendChild(h("p", { class: "small muted pa-clean", id: "pa-unchanged", text: "Nothing has changed since your last audit." }));
+    body.appendChild(dirtyLine());
+    body.appendChild(status);
+    body.appendChild(h("p", { class: "small muted", id: "pa-cost", text: paCostEach() }));
+    if (a.created_at) body.appendChild(h("p", { class: "small muted", id: "pa-date", text: "Last audit: " + D.date(a.created_at) }));
+    // The dismissed items, at the foot of the card
     var gone = parts.filter(function (p) { return p.item && p.item.state === "dismissed"; });
     var goneN = gone.length || (typeof a.dismissed === "number" ? a.dismissed : 0);
     if (goneN) {
-      var gBtn = h("button", { class: "linkish", type: "button", id: "pa-dismissed", "aria-expanded": String(!!s.dismissedOpen), "aria-controls": "pa-dismissed-list", onclick: function () { s.dismissedOpen = !s.dismissedOpen; paMount("pa-dismissed"); } }, "Dismissed (" + goneN + ")");
+      var gBtn = h("button", { class: "linkish", type: "button", id: "pa-dismissed", "aria-expanded": String(!!s.dismissedOpen), "aria-controls": s.dismissedOpen ? "pa-dismissed-list" : null, onclick: function () { s.dismissedOpen = !s.dismissedOpen; paMount("pa-dismissed"); } }, "Dismissed (" + goneN + ")");
       body.appendChild(h("p", { class: "pa-gone" }, gBtn));
       if (s.dismissedOpen) body.appendChild(h("ul", { class: "pa-gone-list", id: "pa-dismissed-list" }, gone.map(function (p) {
         var name = p.label + (p.item.title ? ": " + p.item.title : "");
         return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); } }, "Restore"));
       })));
     }
-    body.appendChild(h("p", { class: "small muted", id: "pa-not", text: "What this audit does not look at: your photo, prices, availability, meeting hours, LinkedIn check, documents and reviews." }));
-    // 6. Rerun
-    body.appendChild(h("div", { class: "pa-acts" }, runBtn("pa-rerun", "Rerun audit")));
-    if (d.can_run === false && d.cannot_reason === "unchanged") body.appendChild(h("p", { class: "small muted", id: "pa-unchanged", text: "Nothing has changed since your last audit." }));
-    body.appendChild(dirtyLine());
-    body.appendChild(status);
-    body.appendChild(h("p", { class: "small muted", id: "pa-cost", text: paCostEach() }));
-    if (a.created_at) body.appendChild(h("p", { class: "small muted", id: "pa-date", text: "Last audit: " + D.date(a.created_at) }));
     return card;
   }
   function paRow(p) {
-    var s = paSt(), d = s.data, open = s.part === p.key, it = p.item && p.item.state !== "dismissed" ? p.item : null;
+    var s = paSt(), d = s.data, open = s.part === p.key;
+    // Education with "Nothing to add" on: left out from the next run, so no item is offered for it
+    var none = p.key === "education" && !!(d.prefs && d.prefs.education_none);
+    var it = p.item && p.item.state !== "dismissed" && !none ? p.item : null;
     var f = PA_FIELDS.indexOf(p.key) >= 0 ? p.key : "";
-    var meta = d.score_on === true && typeof p.points === "number" && typeof p.max === "number" ? (p.max > 0 ? p.points + " of " + p.max : "Not applicable") : paLowest(p);
+    // Points only with the score switch on and no held score; a held score shows the lowest level, never points
+    var meta = d.score_on === true && !(d.audit && d.audit.held) && typeof p.points === "number" && typeof p.max === "number" ? (p.max > 0 ? p.points + " of " + p.max : "Not applicable") : paLowest(p);
     var inDraft = !!(it && it.target_field && s.applied[it.target_field] && s.applied[it.target_field].itemId === it.id);
     var row = h("div", { class: "pa-row", "data-part": p.key });
-    row.appendChild(h("button", { type: "button", class: "pa-row-h", id: "pa-row-" + p.key, "aria-expanded": String(open), "aria-controls": "pa-part-" + p.key, onclick: function () { s.part = open ? "" : p.key; paMount("pa-row-" + p.key); } },
+    row.appendChild(h("button", { type: "button", class: "pa-row-h", id: "pa-row-" + p.key, "aria-expanded": String(open), "aria-controls": open ? "pa-part-" + p.key : null, onclick: function () { s.part = open ? "" : p.key; paMount("pa-row-" + p.key); } },
       h("span", { class: "grow", text: p.label }), inDraft ? h("span", { class: "pa-pill pa-draft", text: "In your draft" }) : null, h("span", { class: "pa-meta", text: meta }), h("span", { class: "pa-show", text: open ? "Hide" : "Show" })));
     if (!open) return row;
     var part = h("div", { class: "pa-part", id: "pa-part-" + p.key, role: "region", "aria-labelledby": "pa-row-" + p.key });
     row.appendChild(part);
+    var eduBtn = function () {
+      var nb = h("button", { class: "ghost small", type: "button", id: "pa-edu-none", "aria-pressed": String(none), onclick: function () { paPrefs(!none); } }, none ? "Nothing to add: on" : "Nothing to add");
+      if (s.busy) nb.disabled = true;
+      return h("div", { class: "pa-acts" }, nb);
+    };
+    if (none) {
+      part.appendChild(h("p", { class: "pa-none", id: "pa-edu-out", text: "Education is left out of your audit from the next run." }));
+      part.appendChild(eduBtn());
+      return row;
+    }
     var flags = p.integrity || [], crits = p.criteria || [];
     // An integrity check in review comes first, as "High priority"
     flags.forEach(function (g) {
-      part.appendChild(h("div", { class: "pa-crit pa-int", "data-int": g.id }, h("div", { class: "grow" }, h("b", { text: g.label || "" }), g.note ? h("p", { class: "small", text: g.note }) : null), h("span", { class: "pa-pill pa-hi", text: "High priority" })));
+      part.appendChild(h("div", { class: "pa-crit pa-int", "data-int": g.id }, h("div", { class: "grow" }, h("p", { class: "pa-int-p" }, h("span", { class: "pa-pill pa-hi", text: "High priority" })), h("b", { text: g.label || "" }), g.note ? h("p", { class: "small", text: g.note }) : null)));
     });
     var empty = typeof p.empty === "boolean" ? p.empty : !!f && !String((prof.data.body || {})[f] || "").trim();
     if (empty) part.appendChild(h("p", { class: "pa-none", text: "Nothing here yet." }));
     if (crits.length) part.appendChild(h("ul", { class: "pa-crits" }, crits.map(function (c) {
       var na = c.na === true || c.level === null || c.level === undefined;
-      return h("li", { class: "pa-crit", "data-crit": c.id }, h("div", { class: "grow" }, h("b", { text: c.label || "" }), c.reason ? h("p", { class: "small", text: c.reason }) : null),
-        h("span", { class: "pa-pill" + (na ? "" : " pa-l" + c.level), text: na ? "Not applicable" : c.level_label || paLevelName(c.level) }));
+      return h("li", { class: "pa-crit", "data-crit": c.id }, h("div", { class: "grow" }, h("b", { text: c.label || "" }), c.reason && !empty ? h("p", { class: "small", text: c.reason }) : null),
+        h("span", { class: "pa-pill" + (na ? "" : " pa-l" + c.level), text: c.level_label ? String(c.level_label) : na ? "Not applicable" : paLevelName(c.level) }));
     })));
     var allStrong = crits.length > 0 && crits.every(function (c) { return c.na === true || c.level === null || c.level === undefined || c.level === 3; });
     if (!p.item && !flags.length && allStrong) part.appendChild(h("p", { class: "pa-good", text: "Looks good. Nothing to change." }));
     if (it) part.appendChild(paItem(p, it, "c"));
     // Education: "Nothing to add" takes it out of the total; the same button brings it back
-    var none = !!(d.prefs && d.prefs.education_none);
-    if (p.key === "education" && (empty || none)) {
-      var nb = h("button", { class: "ghost small", type: "button", id: "pa-edu-none", "aria-pressed": String(none), onclick: function () { paPrefs(!none); } }, "Nothing to add");
-      if (s.busy) nb.disabled = true;
-      part.appendChild(h("div", { class: "pa-acts" }, nb));
-    }
+    if (p.key === "education" && empty) part.appendChild(eduBtn());
     return row;
   }
   // One help item. The card ("c") and the row under a box ("u") draw the same record with the same buttons.
@@ -6919,15 +6983,36 @@
       box.appendChild(h("div", { class: "pa-acts" }, goBtn()));
       return box;
     }
+    // Used and saved (the box holds this very text): nothing left to offer
+    if (it.state === "used" && it.rewrite && f && paBoxText(f).trim() === paFit(f, it.rewrite).trim()) {
+      box.appendChild(h("p", { class: "pa-usedline", id: "pa-used-" + id, text: "You used this suggestion." }));
+      box.appendChild(h("div", { class: "pa-acts" }, goBtn()));
+      return box;
+    }
+    // The questions stay on the screen after the draft, so "Try again" sends the answers the member sees
+    var qs = function () {
+      var ans = s.answers[it.id] || (s.answers[it.id] = []);
+      box.appendChild(aiNotice());
+      (it.questions || []).forEach(function (q, i) {
+        var qt = typeof q === "string" ? q : (q && (q.text || q.question || q.label)) || "";
+        var ta = h("textarea", { rows: 2, id: "pa-q-" + id + "-" + i, value: ans[i] || "" });
+        ta.addEventListener("input", function () { ans[i] = ta.value; });
+        box.appendChild(h("div", { class: "pa-q" }, h("label", { "for": ta.id, text: qt }), ta));
+      });
+      box.appendChild(h("p", { class: "small muted", text: "Leave any answer empty to skip it." }));
+    };
     if (it.rewrite && f) {
       // 4. The proposal, always beside the text the box holds now
       var now = paBoxText(f), tryCost = paCostText(cost);
+      if (it.kind === "questions") qs();
       box.appendChild(h("p", { class: "pa-cap", text: "Dela AI rewrite" }));
       box.appendChild(h("div", { class: "pa-text", id: "pa-new-" + id, text: it.rewrite }));
+      if (it.left_out) box.appendChild(h("p", { class: "small pa-left", id: "pa-left-" + id, text: "Left out: " + it.left_out }));
       box.appendChild(h("p", { class: "pa-cap pa-plain", text: "Your text now" }));
-      box.appendChild(h("div", { class: "pa-text pa-now", id: "pa-now-" + id, text: now.trim() ? now : "Nothing here yet." }));
+      box.appendChild(h("div", { class: "pa-text pa-now", id: "pa-now-" + id, "data-pa-now": f, text: now.trim() ? now : "Nothing here yet." }));
+      box.appendChild(h("div", { class: "pa-acts pa-use-row" },
+        paBtn("blue small", "pa-use-" + id, "Use this " + f, function () { paApply(f, it.rewrite, it.id, s.soft[it.id] || it.software, false, w === "u" ? "pa-undo-u-" + f : "pa-undo-" + id); }, off)));
       box.appendChild(h("div", { class: "pa-acts" },
-        paBtn("blue small", "pa-use-" + id, "Use this " + f, function () { paApply(f, it.rewrite, it.id, s.soft[it.id] || it.software, false, "pa-undo-" + id); }, off),
         paBtn("ghost small", "pa-edit-" + id, "Edit first", function () { paApply(f, it.rewrite, it.id, s.soft[it.id] || it.software, true, ""); }, off),
         paBtn("ghost small", "pa-again-" + id, "Try again", function () { paRewrite(it, w, true, false); }, off),
         goBtn()));
@@ -6939,15 +7024,7 @@
     if (it.kind === "rewrite" && f) {
       box.appendChild(h("div", { class: "pa-acts" }, paBtn("blue small ai-btn", "pa-write-" + id, "✦ Rewrite my " + f, function () { paRewrite(it, w, false, false); }, off), costNote()));
     } else if (it.kind === "questions" && f) {
-      var ans = s.answers[it.id] || (s.answers[it.id] = []);
-      box.appendChild(aiNotice());
-      (it.questions || []).forEach(function (q, i) {
-        var qt = typeof q === "string" ? q : (q && (q.text || q.question || q.label)) || "";
-        var ta = h("textarea", { rows: 2, id: "pa-q-" + id + "-" + i, value: ans[i] || "" });
-        ta.addEventListener("input", function () { ans[i] = ta.value; });
-        box.appendChild(h("div", { class: "pa-q" }, h("label", { "for": ta.id, text: qt }), ta));
-      });
-      box.appendChild(h("p", { class: "small muted", text: "Leave any answer empty to skip it." }));
+      qs();
       box.appendChild(h("div", { class: "pa-acts" }, paBtn("blue small ai-btn", "pa-write-" + id, "Draft my " + f, function () { paRewrite(it, w, false, false); }, off), costNote()));
     } else {
       box.appendChild(h("div", { class: "pa-acts" }, goBtn()));
@@ -6957,7 +7034,8 @@
     return box;
   }
   function paAppliedNote(f, id) {
-    return h("div", { class: "pa-applied", role: "status" }, h("span", { class: "grow", text: "Suggestion applied to your draft. Not published yet. Save when ready." }),
+    var ap = paSt().applied[f];
+    return h("div", { class: "pa-applied", role: "status" }, h("span", { class: "grow" }, "Suggestion applied to your draft. Not published yet. Save when ready.", ap && ap.cut ? h("span", { class: "pa-cut", id: "pa-cut-" + id, text: " Shortened to fit the " + f + " box." }) : null),
       paBtn("ghost small", "pa-undo-" + id, "Undo", function () { paUndo(f, id.charAt(0) === "u" ? "pa-under-h-" + f : "pa-use-" + id); }));
   }
   // Under a box of the form: the green note while a suggestion sits in the draft, else a closed row that opens the same item
@@ -6965,15 +7043,16 @@
     var s = paSt(), el = profEl.querySelector("[data-pf='" + f + "']");
     if (!el || !el.parentNode) return;
     var p = paItemFor(f), it = p && p.item, node = null;
+    var left = f === "education" && !!(s.data.prefs && s.data.prefs.education_none);
     if (s.applied[f]) node = h("div", { class: "pa-under", "data-under": f }, paAppliedNote(f, "u-" + f));
-    else if (it && it.state === "new") {
+    else if (it && it.state === "new" && !left) {
       var open = !!s.under[f];
       node = h("div", { class: "pa-under", "data-under": f },
-        h("button", { type: "button", class: "pa-under-h", id: "pa-under-h-" + f, "aria-expanded": String(open), "aria-controls": "pa-under-b-" + f, onclick: function () { s.under[f] = !open; paMount("pa-under-h-" + f); } },
+        h("button", { type: "button", class: "pa-under-h", id: "pa-under-h-" + f, "aria-expanded": String(open), "aria-controls": open ? "pa-under-b-" + f : null, onclick: function () { s.under[f] = !open; paMount("pa-under-h-" + f); } },
           h("span", { class: "grow", text: "✦ Dela AI suggestion" }), h("span", { class: "pa-show", text: open ? "Hide" : "Show" })),
         open ? h("div", { id: "pa-under-b-" + f }, paItem(p, it, "u")) : null);
     }
-    if (node) el.insertAdjacentElement("afterend", node);
+    if (node) el.insertAdjacentElement("afterend", paGuard(node));
   }
   function paRun(confirmed) {
     var s = paSt();
@@ -6984,32 +7063,35 @@
     if (confirmed) body.confirm_no_client_info = true;
     api.post("/profile/audit/run", body).then(function (x) {
       s.busy = "";
-      if (x && x.reason === "looks_like_client_info") { paMount(); if (confirm(ciNote(x, "This may include client information. Click OK if it is not."))) paRun(true); return; }
+      if (x && x.reason === "looks_like_client_info") { paMount(""); if (confirm(ciNote(x, "This may include client information. Click OK if it is not."))) paRun(true); return; }
       if (x && x.ok !== false && x.audit) {
         s.data = Object.assign({}, s.data, x, { on: true });
         s.part = ""; s.itemMsg = {}; s.itemBad = {}; s.answers = {}; s.attempt = {}; s.soft = {}; s.under = {}; s.dismissedOpen = false;
         s.msg = "Your audit is ready.";
-        paMount("pa-h");
+        paMount(paFid("pa-h"));
         return;
       }
-      if (x && (x.reason === "empty_profile" || x.reason === "unchanged")) { s.data.can_run = false; s.data.cannot_reason = x.reason; paMount("pa-msg"); return; }
+      if (x && (x.reason === "empty_profile" || x.reason === "unchanged")) { s.data.can_run = false; s.data.cannot_reason = x.reason; paMount(paFid("pa-msg")); return; }
       // The switch went off meanwhile: everything of the audit leaves the page
       if (x && (x.on === false || x.reason === "not_open")) { s.data = null; paMount(); return; }
       s.msg = failText(x || {}); s.bad = true;
-      paMount("pa-msg");
-    }).catch(function (e) { s.busy = ""; s.msg = D.errorText(e.message); s.bad = true; paMount("pa-msg"); });
+      paMount(paFid("pa-msg"));
+    }).catch(function (e) { s.busy = ""; s.msg = D.errorText(e.message); s.bad = true; paMount(paFid("pa-msg")); });
   }
   // A rewrite, a draft from the answers, or "Try again" (attempt + 1). Each sends its own request id.
   function paRewrite(it, w, again, confirmed) {
     var s = paSt(), id = w + "-" + it.id;
     if (s.busy) return;
-    if (again && !confirmed) s.attempt[it.id] = (s.attempt[it.id] || 0) + 1;
     var ans = s.answers[it.id] || [], answers = (it.questions || []).map(function (q, i) { return String(ans[i] || "").trim(); });
+    var fail = function (text) { s.busy = ""; s.itemMsg[it.id] = text; s.itemBad[it.id] = true; paMount(paFid("pa-imsg-" + id)); };
+    // "Try again" on a draft from answers: with every box empty (the page was loaded again, say) nothing is sent and no
+    // action is used
+    if (again && it.kind === "questions" && !answers.some(Boolean)) { fail("Answer at least one question first, so Dela AI has your facts to write from."); return; }
+    if (again && !confirmed) s.attempt[it.id] = (s.attempt[it.id] || 0) + 1;
     s.busy = it.id; s.itemMsg[it.id] = ""; s.itemBad[it.id] = false;
     paMount("pa-imsg-" + id);
-    var fail = function (text) { s.busy = ""; s.itemMsg[it.id] = text; s.itemBad[it.id] = true; paMount("pa-imsg-" + id); };
     api.post("/profile/audit/rewrite", { item_id: it.id, answers: answers, attempt: s.attempt[it.id] || 0, request_id: newId(), confirm_no_client_info: confirmed === true }).then(function (x) {
-      if (x && x.reason === "looks_like_client_info") { s.busy = ""; paMount("pa-imsg-" + id); if (confirm(ciNote(x, "This may include client information. Click OK if it is not."))) paRewrite(it, w, again, true); return; }
+      if (x && x.reason === "looks_like_client_info") { s.busy = ""; paMount(paFid("pa-imsg-" + id)); if (confirm(ciNote(x, "This may include client information. Click OK if it is not."))) paRewrite(it, w, again, true); return; }
       if (x && x.reason === "not_open") { s.busy = ""; s.data = null; paMount(); return; }
       if (x && x.reason === "tell_us_more") { fail("Answer at least one question first, so Dela AI has your facts to write from."); return; }
       if (!x || !x.ok || !x.item || !x.item.rewrite) { fail(failText(x && !x.ok ? x : { reason: "ai_failed" })); return; }
@@ -7019,14 +7101,22 @@
       // The tools Dela AI moved out of the experience text come with the answer (or on the item) and are applied on "Use this"
       var sw = Array.isArray(x.software) ? x.software : Array.isArray(x.item.software) ? x.item.software : null;
       if (sw && sw.length) s.soft[neu.id] = sw; else delete s.soft[neu.id];
-      paMount("pa-use-" + w + "-" + neu.id);
+      paMount(paFid("pa-use-" + w + "-" + neu.id));
     }).catch(function (e) { fail(D.errorText(e.message)); });
   }
   function paPostState(it, state) { return api.post("/profile/audit/state", { item_id: it.id, state: state }); }
+  // The mark of "Use this" and "Undo" on the record. An item the server no longer takes it for (an older audit): the audit
+  // is read again, quietly.
+  function paMark(it, state) {
+    it.state = state;
+    paPostState(it, state).then(function (x) { if (x && x.ok === false && x.reason === "bad_state" && !paSt().loading) paLoad(); }).catch(function () { return null; });
+  }
   // "Dismiss" and "Restore"
   function paSetState(it, state, focusId) {
     var s = paSt();
     paPostState(it, state).then(function (x) {
+      // The switch went off meanwhile: everything of the audit leaves the page, without a message
+      if (x && (x.on === false || x.reason === "not_open")) { s.data = null; paMount(); return; }
       if (!x || x.ok === false) { D.toast(app, failText(x || {}), true); return; }
       var a = s.data && s.data.audit;
       if (!a) return;
@@ -7034,13 +7124,18 @@
       it.state = x.item && x.item.state ? x.item.state : state;
       if (typeof a.dismissed === "number") a.dismissed = Math.max(0, a.dismissed + (state === "dismissed" ? 1 : 0) - (was === "dismissed" ? 1 : 0));
       if (!paParts().some(function (p) { return p.item && p.item.state === "dismissed"; })) s.dismissedOpen = false;
-      paMount(focusId || (it.target_field ? "pa-under-h-" + it.target_field : ""));
+      var fid = focusId || (it.target_field ? "pa-under-h-" + it.target_field : "");
+      paMount(fid);
+      // The row that held the button is gone (an item dismissed under its box): the cursor goes to the box
+      var bx = it.target_field ? paBox(it.target_field) : null;
+      if (bx && !(fid && profEl.querySelector("#" + fid))) bx.focus({ preventScroll: true });
     }).catch(err);
   }
   function paPrefs(none) {
     var s = paSt();
     if (s.busy) return;
     api.post("/profile/audit/prefs", { education_none: none }).then(function (x) {
+      if (x && (x.on === false || x.reason === "not_open")) { s.data = null; paMount(); return; }
       if (!x || x.ok === false) { D.toast(app, failText(x || {}), true); return; }
       // The answer is the audit as GET gives it (the choice counts from the next audit, so "Rerun audit" is on now)
       if (x.on === true) { s.data = x; paMount("pa-edu-none"); return; }
@@ -7052,7 +7147,8 @@
   // Never a save. software: the tools Dela AI moved out of the experience text, applied as "Write with Dela AI" does.
   function paApply(f, text, itemId, software, edit, focusId) {
     var s = paSt(), was = s.applied[f], el = profEl.querySelector("[data-pf='" + f + "']");
-    var ap = { prev: was ? was.prev : paBoxText(f), itemId: itemId || "" }, redraw = false;
+    var fit = paFit(f, text), ap = { prev: was ? was.prev : paBoxText(f), itemId: itemId || "", cut: fit !== String(text), text: fit }, redraw = false;
+    text = fit; s.msg = ""; s.bad = false; s.usedAt = Date.now();
     if (was && was.soft) { ap.soft = was.soft; ap.softNone = was.softNone; }
     if (f === "experience" && Array.isArray(software)) {
       if (!ap.soft) { ap.soft = (prof.body.software || []).slice(); ap.softNone = !!prof.body.software_none; }
@@ -7060,11 +7156,12 @@
     }
     prof.body[f] = text; prof.dirty = true; s.applied[f] = ap;
     var old = was && was.itemId && was.itemId !== ap.itemId ? paFind(was.itemId) : null;
-    if (old) { old.state = "new"; paPostState(old, "new").catch(function () { return null; }); }
+    if (old) paMark(old, "new");
     var it = itemId ? paFind(itemId) : null;
-    if (it) { it.state = "used"; paPostState(it, "used").catch(function () { return null; }); }
-    if (redraw) { drawProfile(); D.toast(app, "Dela AI put the tools you named under \"Tools you use\". Check both, then click Save."); }
-    else { if (el) { el.value = text; el.dispatchEvent(new Event("input", { bubbles: true })); } paMount(); }
+    if (it) paMark(it, "used");
+    // ap.text is the text as the box holds it, so typing in the box afterwards is told apart from the applied text
+    if (redraw) { drawProfile(); var e2 = paBox(f); if (e2) ap.text = String(e2.value); D.toast(app, "Dela AI put the tools you named under \"Tools you use\". Check both, then click Save."); }
+    else { if (el) { el.value = text; ap.text = String(el.value); el.dispatchEvent(new Event("input", { bubbles: true })); } paMount(""); }
     if (edit) pfbJump("sec-profile", f); else paFocus(focusId);
   }
   function paUndo(f, focusId) {
@@ -7072,9 +7169,9 @@
     if (!ap) return;
     prof.body[f] = ap.prev;
     if (ap.soft) { prof.body.software = ap.soft; prof.body.software_none = ap.softNone; }
-    delete s.applied[f];
+    delete s.applied[f]; s.msg = ""; s.bad = false;
     var it = ap.itemId ? paFind(ap.itemId) : null;
-    if (it) { it.state = "new"; paPostState(it, "new").catch(function () { return null; }); }
+    if (it) paMark(it, "new");
     if (ap.soft) drawProfile();
     else { if (el) { el.value = ap.prev; el.dispatchEvent(new Event("input", { bubbles: true })); } paMount(); }
     el = profEl.querySelector("[data-pf='" + f + "']");
@@ -7104,7 +7201,8 @@
       paApply(key, x.text, "", key === "experience" ? x.software : null, false, "pa-undo-u-" + key);
     });
     box.appendChild(h("div", { class: "pa-prop", id: "pa-wwd-" + key }, h("p", { class: "pa-cap", text: "Dela AI rewrite" }), h("div", { class: "pa-text", id: "pa-wwd-new-" + key, text: x.text }),
-      h("p", { class: "pa-cap pa-plain", text: "Your text now" }), h("div", { class: "pa-text pa-now", id: "pa-wwd-now-" + key, text: String(now).trim() ? now : "Nothing here yet." }), h("div", { class: "pa-acts" }, use)));
+      x.left_out ? h("p", { class: "small pa-left", id: "pa-wwd-left-" + key, text: "Left out: " + x.left_out }) : null,
+      h("p", { class: "pa-cap pa-plain", text: "Your text now" }), h("div", { class: "pa-text pa-now", id: "pa-wwd-now-" + key, "data-pa-now": key, text: String(now).trim() ? now : "Nothing here yet." }), h("div", { class: "pa-acts" }, use)));
     use.focus({ preventScroll: true });
   }
 

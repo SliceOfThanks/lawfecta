@@ -95,10 +95,23 @@ async function open(browser, uid, opts) {
   page.on("request", (q) => { if (q.method() === "POST" && q.url().includes("/profile/audit/")) { try { sent.push({ path: new URL(q.url()).pathname.split("/profile/audit/")[1], body: JSON.parse(q.postData() || "{}") }); } catch (e) { /* not JSON */ } } });
   // slowRun: the run answers a little later (the real server's answer, only later), so the waiting words can be read
   if (opts.slowRun) await page.route((u) => u.pathname.endsWith("/profile/audit/run"), async (route) => { await new Promise((r) => setTimeout(r, opts.slowRun)); route.continue(); });
+  if (opts.slowRewrite) await page.route((u) => u.pathname.endsWith("/profile/audit/rewrite"), async (route) => { await new Promise((r) => setTimeout(r, opts.slowRewrite)); route.continue(); });
+  // How often the page read the audit
+  const gets = { n: 0 };
+  page.on("request", (q) => { if (q.method() === "GET" && new URL(q.url()).pathname.endsWith("/profile/audit")) gets.n++; });
   await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=&tab=profile`);
   await text(page);
-  return { ctx, page, sent };
+  return { ctx, page, sent, gets };
 }
+const focusId = (page) => sr(page, `const a = r.activeElement; return a ? a.id || a.getAttribute("data-pf") || a.tagName : "";`);
+const focusBox = (page) => sr(page, `const a = r.activeElement; return a ? a.getAttribute("data-pf") || "" : "";`);
+// The contrast of a pill's text on its background (WCAG)
+const contrast = (page, sel) => sr(page, `const e = r.querySelector(${JSON.stringify(sel)}); if (!e) return 0; const cs = getComputedStyle(e);
+  const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
+  const a = lum(cs.color), b = lum(cs.backgroundColor); return Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 10) / 10;`);
+// The columns of the Profile page: the menu, the form and the card
+const colsOf = (page) => sr(page, `const g = r.querySelector(".pf-mgrid"), m = r.querySelector("#pf-menu").getBoundingClientRect(), f = r.querySelector(".pf-mmain").getBoundingClientRect(), c = r.querySelector("#pa-card").getBoundingClientRect();
+  return { column: g.classList.contains("pa-shown"), menu: Math.round(m.left), menuR: Math.round(m.right), form: Math.round(f.left), formW: Math.round(f.width), formR: Math.round(f.right), card: Math.round(c.left), cardW: Math.round(c.width), cardTop: Math.round(c.top), cardBottom: Math.round(c.bottom), menuTop: Math.round(m.top) };`);
 // The page with the audit's button on it (the audit is read after the profile)
 async function openOn(browser, uid, opts) {
   const s = await open(browser, uid, opts);
@@ -155,6 +168,7 @@ async function save(page) {
     await $(p, "#pf-menu").waitFor({ timeout: 10000 });
     await p.waitForTimeout(600);
     ok(!(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, ".pa-under")), "switch off: no \"Profile audit\" button, no card and no row under a box");
+    ok(s.gets.n === 0, "switch off: the page does not ask for the audit at all (the sign-in answer says the switch is off): " + s.gets.n + " requests");
     ok(!(await text(p)).includes("Profile audit") && !(await text(p)).includes("Dela AI suggestion"), "switch off: the page never says \"Profile audit\" or \"Dela AI suggestion\"");
     ok(await sr(p, `const g = r.querySelector(".pf-mgrid"); return !!g && !g.classList.contains("pa-grid") && getComputedStyle(g).gridTemplateColumns.split(" ").length === 2;`), "switch off: the menu and the form are the two columns they were");
     await $(p, "#pf-sec-basics .pf-ai-link").first().click();
@@ -170,13 +184,18 @@ async function save(page) {
     ok((await txt(p, "#pa-btn")) === "✦ Profile audit" && (await attr(p, "#pa-btn", "aria-expanded")) === "false", "switch on: the button \"✦ Profile audit\" is there, closed: " + JSON.stringify(await txt(p, "#pa-btn")));
     ok(await sr(p, `const a = r.querySelector("#pa-btn"), b = r.querySelector("#prof-live"); if (!a || !b) return false; const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return a.parentNode === b.parentNode && Math.abs(x.top - y.top) < 12 && x.right <= y.left + 1;`), "the button sits beside \"Preview profile\", at the top right");
     ok(!(await shown(p, "#pa-card")) && !(await has(p, ".pa-under")), "before the card is opened it takes no room, and there is no row under a box before an audit");
-    const colsBefore = await sr(p, `const m = r.querySelector("#pf-menu").getBoundingClientRect(), f = r.querySelector("#sec-profile").getBoundingClientRect(); return { menu: Math.round(m.left), form: Math.round(f.left), formW: Math.round(f.width) };`);
+    const colsBefore = await colsOf(p);
     await $(p, "#pa-btn").click();
     ok(await until(() => shown(p, "#pa-body")) && (await attr(p, "#pa-btn", "aria-expanded")) === "true", "the button opens the card");
-    const cols = await sr(p, `const m = r.querySelector("#pf-menu").getBoundingClientRect(), f = r.querySelector("#sec-profile").getBoundingClientRect(), c = r.querySelector("#pa-card").getBoundingClientRect();
-      return { menu: Math.round(m.left), form: Math.round(f.left), formW: Math.round(f.width), formR: Math.round(f.right), card: Math.round(c.left), cardTop: Math.round(c.top), menuTop: Math.round(m.top) };`);
-    ok(cols.card >= cols.formR && Math.abs(cols.cardTop - cols.menuTop) < 4 && cols.menu === colsBefore.menu && cols.form === colsBefore.form && cols.formW < colsBefore.formW,
-      "wide page: the card is a third column right of the form; the menu and the form keep their places and the form narrows: " + JSON.stringify([colsBefore, cols]));
+    const cols = await colsOf(p);
+    ok(cols.column && cols.card >= cols.formR && Math.abs(cols.cardTop - cols.menuTop) < 4 && cols.menuR <= cols.form && cols.formW >= 520 && cols.cardW >= 300 && cols.cardW <= 340,
+      "wide page (1500): the card is a third column right of the form, the menu stays left of the form, the form keeps at least 520 and the card is 300 to 340 wide: " + JSON.stringify([colsBefore, cols]));
+    ok(await sr(p, `const w = r.querySelector("#dela-main"); return document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && w.getBoundingClientRect().width > 1040;`), "the page grows for the third column and nothing scrolls sideways");
+    await $(p, "#pa-btn").click();
+    const colsShut = await colsOf(p);
+    ok(colsShut.menu === colsBefore.menu && colsShut.formW === colsBefore.formW, "closing the card gives the page its own width back: " + JSON.stringify(colsShut));
+    await $(p, "#pa-btn").click();
+    await until(() => shown(p, "#pa-body"));
     const t0 = await text(p);
     ok(t0.includes("Run profile audit") && (await txt(p, "#pa-run-cost")) === uses(cost.audit), "before the first audit: \"Run profile audit\" and the cost from settings: " + JSON.stringify(await txt(p, "#pa-run-cost")));
     ok(!(await shown(p, "#pa-card .pa-dirty")) && (await off(p, "#pa-run")) === false, "with nothing unsaved, the line about saving first is not shown and the run is on");
@@ -185,7 +204,7 @@ async function save(page) {
     await s.ctx.close();
     ok((await audits(FL)) === 0, "(no audit yet)");
 
-    s = await openOn(browser, FL, { slowRun: 900 }); p = s.page;
+    s = await openOn(browser, FL, { slowRun: 900, slowRewrite: 700 }); p = s.page;
     await openCard(p);
     await $(p, "#pa-run").click();
     ok(await until(async () => (await txt(p, "#pa-msg")) === "Reviewing your profile...", 3000) && (await off(p, "#pa-run")) === true, "while it runs: \"Reviewing your profile...\" and the button is off");
@@ -199,10 +218,15 @@ async function save(page) {
     ok(t1.includes("What this audit does not look at: your photo, prices, availability, meeting hours, LinkedIn check, documents and reviews."), "the card says what the audit does not look at");
     ok((await txt(p, "#pa-cost")) === "Each audit uses " + cost.audit + " Dela AI action" + (cost.audit === 1 ? "" : "s") + ". Each rewrite or draft uses " + cost.rewrite + " more." && /^Last audit: /.test(await txt(p, "#pa-date")), "the foot of the card: the cost of an audit and of a rewrite, and \"Last audit: <date>\": " + JSON.stringify([await txt(p, "#pa-cost"), await txt(p, "#pa-date")]));
     ok((await off(p, "#pa-rerun")) === true && (await txt(p, "#pa-unchanged")) === "Nothing has changed since your last audit." && !(await has(p, "#pa-stale")), "right after an audit \"Rerun audit\" is off: \"Nothing has changed since your last audit.\"");
+    ok((await txt(p, "#pa-msg")) === "Your audit is ready.", "the card says \"Your audit is ready.\"");
+    ok(await sr(p, `return [...r.querySelectorAll("#pa-card .pa-row-h")].every((b) => !b.hasAttribute("aria-controls"));`), "a closed row names no region it controls");
 
     // One row open at a time
     await $(p, "#pa-row-headline").click();
     ok((await openRows(p)) === "headline" && (await txt(p, "#pa-row-headline .pa-show")) === "Hide", "a click opens the Headline row");
+    ok((await attr(p, "#pa-row-headline", "aria-controls")) === "pa-part-headline" && await has(p, "#pa-part-headline"), "the open row names its region");
+    const vague = await contrast(p, "#pa-part-headline .pa-pill.pa-l1");
+    ok(vague >= 5, "the \"Vague\" pill reads at a contrast of at least 5 to 1: " + vague);
     const crit = await sr(p, `return [...r.querySelectorAll("#pa-part-headline .pa-crit[data-crit]")].map((c) => ({ id: c.getAttribute("data-crit"), label: c.querySelector("b").textContent, reason: (c.querySelector("p") || {}).textContent, pill: c.querySelector(".pa-pill").textContent }));`);
     ok(crit.length === 2 && crit[0].label === "Your role" && crit[0].pill === "Useful" && crit[1].label === "Service or specialty" && crit[1].pill === "Vague" && crit.every((c) => !!c.reason), "the open row lists its criteria with a reason and a level pill: " + JSON.stringify(crit));
     await $(p, "#pa-row-summary").click();
@@ -221,6 +245,9 @@ async function save(page) {
     const prop = await txt(p, "#pa-item-c-" + hid);
     ok(/Dela AI rewrite/i.test(prop) && (await txt(p, "#pa-new-c-" + hid)) === NEW_HEADLINE && prop.includes("Your text now") && (await txt(p, "#pa-now-c-" + hid)) === HEADLINE, "the proposal: the heading \"Dela AI rewrite\" (set in capitals) with the new text, and \"Your text now\" with the box's text: " + JSON.stringify([await txt(p, "#pa-new-c-" + hid), await txt(p, "#pa-now-c-" + hid)]));
     ok((await txt(p, "#pa-use-c-" + hid)) === "Use this headline" && (await txt(p, "#pa-edit-c-" + hid)) === "Edit first" && (await txt(p, "#pa-again-c-" + hid)) === "Try again" && (await txt(p, "#pa-go-c-" + hid)) === "Go to section" && prop.includes("\"Try again\" uses " + cost.rewrite + " Dela AI action"), "its buttons: \"Use this headline\", \"Edit first\", \"Try again\" (with its cost) and \"Go to section\"");
+    ok((await txt(p, "#pa-left-c-" + hid)) === "Left out: The words \"best in Texas\", because a profile states facts only.", "under the proposal: what Dela AI left out: " + JSON.stringify(await txt(p, "#pa-left-c-" + hid)));
+    ok(await sr(p, `const u = r.querySelector("#pa-use-c-${hid}").getBoundingClientRect(), e = r.querySelector("#pa-edit-c-${hid}").getBoundingClientRect(), a = r.querySelector("#pa-again-c-${hid}").getBoundingClientRect(), box = r.querySelector("#pa-new-c-${hid}").getBoundingClientRect();
+      return Math.abs(u.width - box.width) < 3 && e.top >= u.bottom && Math.abs(a.top - e.top) < 3;`), "\"Use this headline\" takes a row of its own, full width, with the other buttons in a row beneath");
     ok((await val(p, "headline")) === HEADLINE && (await txt(p, "#pf-unsaved")) === "", "the rewrite alone changes nothing in the form");
     // "Try again" sends attempt + 1 and its own request id
     await $(p, "#pa-again-c-" + hid).click();
@@ -228,8 +255,11 @@ async function save(page) {
     const rw = s.sent.filter((x) => x.path === "rewrite").map((x) => x.body);
     ok(rw[0].attempt === 0 && rw[1].attempt === 1 && rw[0].item_id === hid && !!rw[0].request_id && !!rw[1].request_id && rw[0].request_id !== rw[1].request_id, "the first rewrite sends attempt 0, \"Try again\" attempt 1, each with its own request id: " + JSON.stringify(rw.map((x) => [x.attempt, x.request_id])));
     ok(s.sent.filter((x) => x.path === "run").length === 1 && !!s.sent.filter((x) => x.path === "run")[0].body.request_id, "the run sent a request id");
-    await $(p, "#pa-use-c-" + hid).click();
+    await $(p, "#pa-use-c-" + hid).dblclick();
     ok(await until(async () => (await val(p, "headline")) === NEW_HEADLINE), "\"Use this headline\" puts the text into the Headline box");
+    await p.waitForTimeout(400);
+    ok((await focusId(p)) === "pa-undo-c-" + hid && await has(p, ".pa-applied") && s.sent.filter((x) => x.path === "state").length === 1, "a double click on \"Use this headline\" uses it once and leaves the cursor on \"Undo\": " + JSON.stringify(await focusId(p)));
+    ok((await txt(p, "#pa-msg")) === "" && !(await shown(p, "#pa-unchanged")), "with the suggestion in the draft the card no longer says \"Your audit is ready.\" or \"Nothing has changed since your last audit.\"");
     ok((await txt(p, "#pf-unsaved")) === "Unsaved changes", "the page has unsaved changes: " + JSON.stringify(await txt(p, "#pf-unsaved")));
     ok((await txt(p, "#pa-item-c-" + hid + " .pa-applied")).includes("Suggestion applied to your draft. Not published yet. Save when ready.") && (await txt(p, "#pa-undo-c-" + hid)) === "Undo", "the green note: \"Suggestion applied to your draft. Not published yet. Save when ready.\" with \"Undo\"");
     ok((await rowText(p, "headline")).includes("In your draft"), "the row's pill reads \"In your draft\"");
@@ -241,6 +271,10 @@ async function save(page) {
     ok(await until(async () => (await val(p, "headline")) === HEADLINE) && !(await has(p, ".pa-applied")), "\"Undo\" puts the earlier text back and the note goes");
     ok(!(await rowText(p, "headline")).includes("In your draft") && await until(async () => (await itemState(FL, "headline")) === "new"), "after \"Undo\" the pill is gone and the item is new again");
     ok(await sr(p, `return (r.activeElement || {}).id === ${JSON.stringify("pa-use-c-" + hid)};`), "after \"Undo\" the cursor is on \"Use this headline\"");
+    await $(p, "[data-pf=headline]").fill("Paralegal, typed by hand");
+    ok(await until(async () => (await txt(p, "#pa-now-c-" + hid)) === "Paralegal, typed by hand", 3000), "\"Your text now\" follows the box while the member types: " + JSON.stringify(await txt(p, "#pa-now-c-" + hid)));
+    await $(p, "[data-pf=headline]").fill(HEADLINE);
+    await until(async () => (await txt(p, "#pa-now-c-" + hid)) === HEADLINE, 3000);
 
     // The row under the box opens the same item
     ok((await attr(p, "#pa-under-h-headline", "aria-expanded")) === "false" && (await txt(p, "#pa-under-h-headline")).startsWith("✦ Dela AI suggestion"), "under the Headline box: a closed row \"✦ Dela AI suggestion\"");
@@ -250,6 +284,11 @@ async function save(page) {
       "the row opens the same item as the card (the same record, its rewrite and the same buttons)");
     await $(p, "#pa-use-u-" + hid).click();
     ok(await until(async () => (await val(p, "headline")) === NEW_HEADLINE) && await has(p, "#pa-undo-u-headline"), "\"Use this headline\" under the box fills the box");
+    ok((await focusId(p)) === "pa-undo-u-headline", "after \"Use this headline\" under the box the cursor is on its \"Undo\": " + JSON.stringify(await focusId(p)));
+    await $(p, "[data-pf=headline]").fill(NEW_HEADLINE + " and more");
+    ok(await until(async () => !(await has(p, ".pa-applied")), 3000) && !(await has(p, "#pa-undo-u-headline")) && !(await rowText(p, "headline")).includes("In your draft") && (await val(p, "headline")) === NEW_HEADLINE + " and more" && (await focusBox(p)) === "headline",
+      "typing in the box after \"Use this\" takes the note, \"Undo\" and the pill away and keeps the typed text and the cursor");
+    await $(p, "[data-pf=headline]").fill(NEW_HEADLINE);
 
     // The member's own save; the profile changed; rerun
     await save(p);
@@ -257,7 +296,13 @@ async function save(page) {
     ok(await until(() => has(p, "#pa-stale"), 10000) && (await txt(p, "#pa-stale")) === "Your profile changed since this audit. Rerun the audit to update it.", "after the save the card says \"Your profile changed since this audit. Rerun the audit to update it.\"");
     ok((await off(p, "#pa-rerun")) === false && !(await has(p, "#pa-unchanged")) && !(await has(p, ".pa-applied")), "\"Rerun audit\" is on, and the note of the applied suggestion is gone");
     ok((await attr(p, "#pa-card", "class")).indexOf("pa-open") >= 0, "the card stays open across the save");
+    await openRow(p, "headline");
+    ok((await txt(p, "#pa-used-c-" + hid)) === "You used this suggestion." && !(await has(p, "#pa-use-c-" + hid)) && !(await has(p, "#pa-new-c-" + hid)) && await has(p, "#pa-go-c-" + hid) && !(await has(p, "#pa-under-h-headline")),
+      "after the save the used suggestion is not offered again: \"You used this suggestion.\" with \"Go to section\" only");
+    ok((await txt(p, "#pa-msg")) === "", "and \"Your audit is ready.\" is gone after the save");
     await $(p, "#pa-rerun").click();
+    await $(p, "[data-pf=headline]").focus();
+    ok(await until(async () => (await audits(FL)) === 2, 20000) && await until(async () => (await txt(p, "#pa-msg")) === "Your audit is ready.") && (await focusBox(p)) === "headline", "a run that finishes while the member is in a box of the form leaves the cursor there: " + JSON.stringify(await focusId(p)));
     ok(await until(async () => (await audits(FL)) === 2, 20000) && await until(async () => (await off(p, "#pa-rerun")) === true && (await has(p, "#pa-unchanged")), 10000), "the rerun stores a second audit, and then \"Rerun audit\" is off again with \"Nothing has changed since your last audit.\"");
     ok(!(await has(p, "#pa-stale")), "the line about a changed profile is gone after the rerun");
 
@@ -267,6 +312,7 @@ async function save(page) {
     ok((await txt(p, "#pa-part-services .pa-item")).includes("Go to section") && !(await has(p, "#pa-write-c-" + kid)), "Services & skills gets advice with \"Go to section\" and no one-click change");
     await $(p, "#pa-dismiss-c-" + kid).click();
     ok(await until(() => has(p, "#pa-dismissed")) && (await txt(p, "#pa-dismissed")) === "Dismissed (1)" && !(await has(p, "#pa-part-services .pa-item")), "\"Dismiss\" hides the help item, and the foot of the card says \"Dismissed (1)\"");
+    ok(await sr(p, `const d = r.querySelector("#pa-dismissed"), last = r.querySelector("#pa-date"), not = r.querySelector("#pa-not"); return !!(last.compareDocumentPosition(d) & 4) && !!(not.compareDocumentPosition(d) & 4) && !d.hasAttribute("aria-controls");`), "\"Dismissed (1)\" is the last thing in the card, after the rerun block and the date");
     ok((await itemState(FL, "services")) === "dismissed", "the item is stored as dismissed");
     await $(p, "#pa-dismissed").click();
     ok((await txt(p, "#pa-restore-" + kid)) === "Restore", "\"Dismissed (1)\" opens the list with \"Restore\"");
@@ -291,11 +337,30 @@ async function save(page) {
     ok(await until(async () => (await val(p, "summary")) === NEW_SUMMARY && await sr(p, `const a = r.activeElement; return !!a && a.getAttribute("data-pf") === "summary";`), 5000) && await has(p, "#pa-undo-u-summary"), "\"Edit first\" puts the draft in the Summary box, with the cursor in the box and \"Undo\" under it");
     await $(p, "#pa-undo-u-summary").click();
     ok(await until(async () => (await val(p, "summary")) === SUMMARY), "\"Undo\" brings the earlier summary back");
+    // After the page is loaded again the draft is still there, with its questions, and their boxes are empty
+    await p.reload();
+    await $(p, "#pa-btn").waitFor({ timeout: 10000 });
+    await openCard(p);
+    await openRow(p, "summary");
+    ok(await has(p, "#pa-new-c-" + sid) && (await sr(p, `return [...r.querySelectorAll("#pa-part-summary .pa-q textarea")].map((t) => t.value).join("|");`)) === "|", "after a reload the draft is shown with its two questions, their boxes empty");
+    ok(await sr(p, `const q = r.querySelector("#pa-part-summary .pa-q").getBoundingClientRect(), u = r.querySelector("#pa-use-c-${sid}").getBoundingClientRect(); return q.bottom <= u.top;`), "the questions sit above the buttons");
+    const sentBefore = s.sent.filter((x) => x.path === "rewrite").length;
+    await $(p, "#pa-again-c-" + sid).click();
+    ok(await until(async () => (await txt(p, "#pa-imsg-c-" + sid)) === "Answer at least one question first, so Dela AI has your facts to write from.", 3000) && s.sent.filter((x) => x.path === "rewrite").length === sentBefore,
+      "\"Try again\" with every answer empty asks for an answer and sends nothing: " + JSON.stringify(await txt(p, "#pa-imsg-c-" + sid)));
+    await $(p, "#pa-q-c-" + sid + "-1").fill("Discovery responses");
+    await $(p, "#pa-again-c-" + sid).click();
+    ok(await until(() => s.sent.filter((x) => x.path === "rewrite").length === sentBefore + 1) && JSON.stringify(s.sent.filter((x) => x.path === "rewrite").pop().body.answers) === JSON.stringify(["", "Discovery responses"]),
+      "\"Try again\" sends the answers the member sees: " + JSON.stringify(s.sent.filter((x) => x.path === "rewrite").pop().body.answers));
+    await until(async () => (await off(p, "#pa-again-c-" + sid)) === false, 20000);
 
     // Experience: "Go to section", and the tools Dela AI moved out of the text
     await openRow(p, "experience");
     const eid = await attr(p, "#pa-part-experience .pa-item", "data-item");
     await $(p, "#pa-write-c-" + eid).click();
+    await sr(p, `r.querySelector("#pf-go-basics").click();`);
+    await $(p, "[data-pf=headline]").focus();
+    ok(await until(() => has(p, "#pa-new-c-" + eid), 20000) && (await focusBox(p)) === "headline", "a rewrite that arrives while the member is in a box of the form leaves the cursor there: " + JSON.stringify(await focusId(p)));
     ok(await until(() => has(p, "#pa-new-c-" + eid), 20000), "the Experience rewrite arrives");
     const newExp = await txt(p, "#pa-new-c-" + eid);
     ok(newExp.includes("I draft discovery responses") && !/Tools:/.test(newExp), "a line that only lists tools is not in the Experience proposal: " + JSON.stringify(newExp));
@@ -318,7 +383,12 @@ async function save(page) {
     await openRow(p, "education");
     const et = await txt(p, "#pa-part-education");
     ok(et.includes("Nothing here yet.") && (await txt(p, "#pa-edu-none")) === "Nothing to add" && (await attr(p, "#pa-edu-none", "aria-pressed")) === "false" && await has(p, "#pa-part-education .pa-q"), "an empty Education says \"Nothing here yet.\", asks its questions and offers \"Nothing to add\"");
+    ok(et.split("Nothing here yet.").length === 2 && await sr(p, `return r.querySelectorAll("#pa-part-education .pa-crit[data-crit]").length > 0 && r.querySelectorAll("#pa-part-education .pa-crit[data-crit] p").length === 0;`), "an empty part says \"Nothing here yet.\" once: its criteria carry no reason of their own");
+    ok(await has(p, "#pa-under-h-education"), "(the Education box has its row before \"Nothing to add\")");
     await $(p, "#pa-edu-none").click();
+    ok(await until(async () => (await txt(p, "#pa-edu-none")) === "Nothing to add: on", 5000) && (await txt(p, "#pa-part-education")).replace(/\s+/g, " ") === "Education is left out of your audit from the next run. Nothing to add: on"
+      && !(await has(p, "#pa-part-education .pa-item")) && !(await has(p, "#pa-under-h-education")) && !(await text(p)).includes("Your text changed since this audit."),
+      "with \"Nothing to add\" on, Education shows one line and the button, no item, no \"Nothing here yet.\", no row under its box and no \"Your text changed since this audit.\": " + JSON.stringify(await txt(p, "#pa-part-education")));
     ok(await until(async () => (await attr(p, "#pa-edu-none", "aria-pressed")) === "true") && (await sql(`select education_none from profile_audit_prefs where person_id = ${PID(FL)}`))[0].education_none === true, "\"Nothing to add\" is stored");
     ok(await until(async () => !(await has(p, "#pa-unchanged"))), "the choice counts from the next audit: \"Nothing has changed since your last audit.\" is gone");
     // The experience "Undo" left the page with unsaved changes, so the card asks for a save before the rerun
@@ -330,7 +400,7 @@ async function save(page) {
     ok(await until(async () => (await audits(FL)) === 3, 20000), "the rerun after \"Nothing to add\"");
     await until(() => has(p, "#pa-unchanged"));
     await openRow(p, "education");
-    ok(await until(async () => ((await txt(p, "#pa-part-education .pa-crit[data-crit=d1] .pa-pill")) || "") === "Not applicable") && (await rowText(p, "education")).includes("Not applicable"), "after the rerun, Education's criterion reads \"Not applicable\"");
+    ok(await until(async () => (await rowText(p, "education")).includes("Not applicable")) && (await txt(p, "#pa-edu-none")) === "Nothing to add: on", "after the rerun the Education row reads \"Not applicable\", with \"Nothing to add: on\" still there to undo it: " + JSON.stringify(await rowText(p, "education")));
 
     // "Write with Dela AI" with the audit on: a proposal first
     const headNow = await val(p, "headline");
@@ -339,6 +409,7 @@ async function save(page) {
     await $(p, "#pf-sec-basics .helpbox textarea").fill("Family law paralegal, eight years.");
     await $(p, "#pf-sec-basics .helpbox button.blue").first().click();
     ok(await until(() => has(p, "#pa-wwd-headline"), 20000), "switch on: \"Write with Dela AI\" shows a proposal");
+    ok((await txt(p, "#pa-wwd-left-headline")) === "Left out: Your years of practice, because you did not give them.", "the \"Write with Dela AI\" proposal says what was left out: " + JSON.stringify(await txt(p, "#pa-wwd-left-headline")));
     const wNew = await txt(p, "#pa-wwd-new-headline");
     ok((await val(p, "headline")) === headNow && (await txt(p, "#pa-wwd-now-headline")) === headNow && !!wNew && (await txt(p, "#pa-wwd-use-headline")) === "Use this headline" && (await txt(p, "#pa-wwd-headline")).includes("Your text now"),
       "the result is not written into the box: it is shown with \"Your text now\" and \"Use this headline\": " + JSON.stringify([wNew, headNow]));
@@ -361,7 +432,7 @@ async function save(page) {
     ok((await txt(p, "#pa-btn")) === "✦ Profile audit: " + n, "with profile_audit_score on the button reads \"✦ Profile audit: " + n + "\": " + JSON.stringify(await txt(p, "#pa-btn")));
     await openCard(p);
     const sc = await txt(p, "#pa-score");
-    ok(/PROFILE QUALITY/.test(sc) && (await txt(p, "#pa-num")) === n + " of 100" && !!(await txt(p, "#pa-band")) && /^Last audit: \d+$/.test(await txt(p, "#pa-prev") || ""), "the score block: \"PROFILE QUALITY\", \"" + n + " of 100\", the band and the previous score: " + JSON.stringify([await txt(p, "#pa-num"), await txt(p, "#pa-band"), await txt(p, "#pa-prev")]));
+    ok(/PROFILE QUALITY/.test(sc) && (await txt(p, "#pa-num")) === n + " of 100" && !!(await txt(p, "#pa-band")) && /^Previous score: \d+$/.test(await txt(p, "#pa-prev") || ""), "the score block: \"PROFILE QUALITY\", \"" + n + " of 100\", the band and the previous score: " + JSON.stringify([await txt(p, "#pa-num"), await txt(p, "#pa-band"), await txt(p, "#pa-prev")]));
     ok(sc.includes("This rates how clearly your profile reads, not your skills.") && sc.includes("Only you see this. Attorneys never see it, and it does not change who can find you in Talent.") && sc.includes("Your checklist above shows what Talent needs. This shows how clearly your profile reads."), "the three lines under the number");
     ok(await sr(p, `const b = r.querySelector("#pa-score .pa-bar"), f = b && b.firstElementChild; return !!f && Math.abs(f.getBoundingClientRect().width / b.getBoundingClientRect().width * 100 - ${n}) < 2 && b.getAttribute("aria-label") === "${n} of 100";`), "the bar is as long as the score");
     ok(/^Headline\s*\d+ of \d+\s*Show$/.test((await rowText(p, "headline")).replace(/\n/g, " ")) && (await rowText(p, "education")).includes("Not applicable"), "each row shows its points; Education, out of the total, says \"Not applicable\": " + JSON.stringify([await rowText(p, "headline"), await rowText(p, "education")]));
@@ -375,12 +446,29 @@ async function save(page) {
     ok((await txt(p, "#pa-held")) === "Clear up 1 item to see your score." && !(await has(p, "#pa-num")) && (await txt(p, "#pa-btn")) === "✦ Profile audit", "an integrity check in review: \"Clear up 1 item to see your score.\", no number in the card or on the button");
     await openRow(p, "summary");
     ok(await sr(p, `const part = r.querySelector("#pa-part-summary"), first = part && part.firstElementChild; return !!first && first.classList.contains("pa-int") && first.querySelector(".pa-pill").textContent === "High priority" && /promises a result/.test(first.textContent);`), "the check in review is the first thing in its part, as \"High priority\", with its note");
+    ok(await sr(p, `const i = r.querySelector("#pa-part-summary .pa-int"), pill = i.querySelector(".pa-pill").getBoundingClientRect(), b = i.querySelector("b").getBoundingClientRect(); return pill.bottom <= b.top + 1;`), "its \"High priority\" pill is on a line of its own, above the words");
+    const heldRows = await txt(p, "#pa-rows");
+    ok(!/\d+ of \d+/.test(heldRows) && (await rowText(p, "whole")).includes("Needs fixing") && (await rowText(p, "headline")).includes("Vague"), "while the score is held the rows show their lowest level, never points, and a conflict reads \"Needs fixing\": " + JSON.stringify(heldRows.replace(/\n/g, " ")));
+    // A headline longer than the box takes is cut on "Use this"; and an item the server no longer marks is read again quietly
+    const LONG = "Bookkeeper for small and solo law firms who keeps trust accounts, operating accounts, monthly reconciliations, vendor bills, payroll entries and year end packages in order for the attorney";
+    await p.route((u) => u.pathname.endsWith("/profile/audit/rewrite"), async (route) => { const r0 = await route.fetch(); const j = await r0.json(); if (j.item) j.item.rewrite = LONG; await route.fulfill({ response: r0, json: j }); });
+    await p.route((u) => u.pathname.endsWith("/profile/audit/state"), (route) => route.fulfill({ json: { ok: false, reason: "bad_state" } }));
+    await openRow(p, "headline");
+    const hh = await attr(p, "#pa-part-headline .pa-item", "data-item");
+    await $(p, "#pa-write-c-" + hh).click();
+    await until(() => has(p, "#pa-new-c-" + hh), 20000);
+    const getsBefore = s.gets.n;
+    await $(p, "#pa-use-c-" + hh).click();
+    await until(() => has(p, ".pa-applied"));
+    const cut = await val(p, "headline");
+    ok(LONG.length > 160 && cut.length <= 160 && LONG.indexOf(cut) === 0 && (await txt(p, "#pa-cut-u-headline")) === "Shortened to fit the headline box.", "a headline longer than the box takes is cut at a word, and the note says \"Shortened to fit the headline box.\": " + JSON.stringify([cut.length, await txt(p, ".pa-under[data-under=headline]")]));
+    ok(await until(() => s.gets.n === getsBefore + 1, 5000) && !(await text(p)).includes("already decided") && !(await has(p, ".toast.bad")), "when the server does not take the mark (bad_state) the audit is read again, without a message");
     await s.ctx.close();
 
     // An empty profile: no audit
     s = await openOn(browser, EMPTY); p = s.page;
     await openCard(p);
-    ok(await has(p, "#pa-empty") && (await off(p, "#pa-run")) === true && (await txt(p, "#pa-empty")).includes("Fill in your headline, your summary or your experience first"), "an empty profile: the card says there is nothing to review yet and the run is off: " + JSON.stringify(await txt(p, "#pa-empty")));
+    ok(await has(p, "#pa-empty") && !(await has(p, "#pa-run")) && !(await has(p, "#pa-run-cost")) && !(await txt(p, "#pa-card")).includes("Dela AI action") && (await txt(p, "#pa-empty")).includes("Fill in your headline, your summary or your experience first"), "an empty profile: the card says there is nothing to review yet, with no run button and no cost line: " + JSON.stringify(await txt(p, "#pa-empty")));
     await $(p, "#pa-empty-go").click();
     ok(await until(() => sr(p, `const a = r.activeElement; return !!a && a.getAttribute("data-pf") === "headline";`), 5000), "its \"Go to section\" puts the cursor in the Headline box");
     ok((await audits(EMPTY)) === 0, "no audit was stored for the empty profile");
@@ -397,6 +485,7 @@ async function save(page) {
     s = await openOn(browser, FL, { width: 390, height: 844 }); p = s.page;
     const fold = await sr(p, `const c = r.querySelector("#pa-card"), m = r.querySelector("#pf-menu"), f = r.querySelector("#pa-fold"); return { above: c.getBoundingClientRect().bottom <= m.getBoundingClientRect().top + 1, folded: !r.querySelector("#pa-body").getClientRects().length, fold: f.getClientRects().length > 0 && f.getAttribute("aria-expanded") === "false", h: Math.round(f.getBoundingClientRect().height) };`);
     let side = await sideways(p);
+    ok(await sr(p, `const g = r.querySelector(".pf-mgrid"), c = r.querySelector("#pa-card"); return g.firstElementChild === c && getComputedStyle(c).order === "0" && !!(c.compareDocumentPosition(r.querySelector("#pf-menu")) & 4);`), "390 wide: the card comes before \"Profile sections\" in the page itself, so the keyboard meets it first");
     ok(fold.above && fold.folded && fold.fold && fits(side), "390 wide: the card sits above \"Profile sections\", folded, and nothing runs off the side: " + JSON.stringify([fold, side]));
     await $(p, "#pa-fold").click();
     await until(() => shown(p, "#pa-body"));
@@ -417,6 +506,37 @@ async function save(page) {
     await until(() => has(p, "#pa-new-u-" + hid2));
     side = await sideways(p);
     ok(await has(p, "#pa-new-u-" + hid2) && fits(side) && await sr(p, `return r.querySelector("#pa-under-h-headline").getBoundingClientRect().height >= 44;`), "390 wide: the row under the Headline box opens the same item inside the screen: " + JSON.stringify(side));
+    await s.ctx.close();
+
+    // ---------- The width of the page, with the new layout on and off ----------
+    for (const [nl, width] of [["off", 1440], ["everyone", 1440], ["everyone", 1280], ["off", 1100], ["off", 820]]) {
+      await sql(`update feature_switches set state = '${nl}' where key = 'new_layout'; select 1`);
+      s = await openOn(browser, FL, { width, height: 900 }); p = s.page;
+      await $(p, "#pa-btn").click();
+      await until(() => shown(p, "#pa-body"));
+      await openRow(p, "headline");
+      const c = await colsOf(p), sw2 = await sideways(p);
+      ok(fits(sw2) && (c.column ? c.formW >= 520 && c.cardW >= 300 && c.cardW <= 340 && c.card >= c.formR : c.cardBottom <= c.menuTop + 1 || c.cardBottom <= (await sr(p, `return r.querySelector(".pf-mmain").getBoundingClientRect().top;`)) + 1),
+        width + " wide, new layout " + (nl === "off" ? "off" : "on") + ": the card is a third column beside a form of at least 520, or the folded card above the menu: " + JSON.stringify(c));
+      await p.screenshot({ path: path.join(SHOTS, "profile-audit-" + width + (nl === "off" ? "" : "-nl") + ".png"), fullPage: false });
+      await s.ctx.close();
+    }
+    await sql("update feature_switches set state = 'off' where key = 'new_layout'; select 1");
+
+    // ---------- "Dismiss" in the row under a box; then the switch goes off while the page is open ----------
+    s = await openOn(browser, FL); p = s.page;
+    await openCard(p);
+    await $(p, "#pa-under-h-headline").click();
+    const hid3 = await attr(p, ".pa-under[data-under=headline] .pa-item", "data-item");
+    await $(p, "#pa-dismiss-u-" + hid3).click();
+    ok(await until(async () => !(await has(p, ".pa-under[data-under=headline]")), 5000) && (await focusBox(p)) === "headline" && (await txt(p, "#pa-dismissed")) === "Dismissed (1)", "\"Dismiss\" in the row under the Headline box takes the row away and leaves the cursor in the box: " + JSON.stringify(await focusId(p)));
+    await openRow(p, "services");
+    const kid3 = await attr(p, "#pa-part-services .pa-item", "data-item");
+    await sql("update feature_switches set state = 'off' where key = 'profile_audit'; select 1");
+    await $(p, "#pa-dismiss-c-" + kid3).click();
+    ok(await until(async () => !(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, ".pa-under")), 5000), "the switch went off while the page was open: on \"Dismiss\" the button, the card and the rows leave the page");
+    await p.waitForTimeout(400);
+    ok(!(await text(p)).includes("already decided") && !(await text(p)).includes("Dela AI suggestion") && await sr(p, `const g = r.querySelector(".pf-mgrid"); return !g.classList.contains("pa-grid") && !r.querySelector("#dela-main").classList.contains("pa-room");`), "and no message about something else appears; the page is as it is without the audit");
     await s.ctx.close();
 
     // ---------- The switch goes off again: everything of the audit disappears, the stored audits stay ----------

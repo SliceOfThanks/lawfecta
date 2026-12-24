@@ -15,7 +15,7 @@ begin;
 
 do $$
 declare
-  fl uuid; fl2 uuid; att uuid; team uuid; r jsonb; a1 uuid; a2 uuid; it uuid; it2 uuid; ok boolean; w jsonb; n numeric;
+  fl uuid; fl2 uuid; att uuid; team uuid; r jsonb; a1 uuid; a2 uuid; it uuid; it2 uuid; it3 uuid; ok boolean; w jsonb; n numeric;
 begin
   -- ---------- 1. What the migration creates ----------
   perform t_ok((select count(*) from feature_switches where key in ('profile_audit', 'profile_audit_score') and state = 'off') = 2, 'the migration creates both switches off');
@@ -33,8 +33,9 @@ begin
     where key in ('ai.credits.profile_audit', 'ai.credits.profile_audit_rewrite', 'profile_audit.weights', 'profile_audit.bands', 'profile_audit.questions_max')), 'each setting says where it comes from');
   perform t_ok((select bool_and(c.relrowsecurity) from pg_class c where c.relname in ('profile_audits', 'profile_audit_items', 'profile_audit_prefs'))
     and not exists (select 1 from pg_policies where tablename in ('profile_audits', 'profile_audit_items', 'profile_audit_prefs'))
-    and not has_table_privilege('anon', 'profile_audits', 'select') and not has_table_privilege('authenticated', 'profile_audit_items', 'select'),
-    'the three tables have row level security and no policy: only the api reaches them');
+    and not exists (select 1 from unnest(array['profile_audits', 'profile_audit_items', 'profile_audit_prefs']) t, unnest(array['anon', 'authenticated']) u, unnest(array['select', 'insert', 'update', 'delete']) x
+      where has_table_privilege(u, t, x)),
+    'the three tables have row level security, no policy and no right for a browser role: only the api reaches them');
   perform t_ok(not exists (select 1 from pg_proc p where p.proname like 'dela_profile_audit%' and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
     'no function of the audit can be called from a browser');
 
@@ -54,7 +55,7 @@ begin
     and dela_profile_audit_prefs_set(fl, true)->>'reason' = 'not_open' and dela_profile_audit_state_set(fl, gen_random_uuid(), 'used')->>'reason' = 'not_open'
     and dela_profile_audit_rewrite_set(fl, gen_random_uuid(), 'x', 'r')->>'reason' = 'not_open' and dela_profile_audit_item(fl, gen_random_uuid())->>'reason' = 'not_open',
     'and every write is refused');
-  perform t_ok((select count(*) from profile_audits) = 0 and (select count(*) from profile_audit_prefs) = 0, 'nothing was stored');
+  perform t_ok((select count(*) from profile_audits where person_id in (fl, att)) = 0 and (select count(*) from profile_audit_prefs where person_id in (fl, att)) = 0, 'nothing was stored');
 
   update feature_switches set state = 'everyone' where key = 'profile_audit';
 
@@ -76,7 +77,7 @@ begin
     'a request, a profile hash and levels are needed');
   r := dela_profile_audit_write(fl, jsonb_build_object('request_id', 'r1', 'profile_hash', 'hash-1', 'box_hashes', '{"headline": "a", "summary": "b"}'::jsonb,
     'levels', '{"h1": {"level": 3, "reason": "Names the role.", "carried": false}, "d1": {"level": null, "reason": "", "carried": false}}'::jsonb,
-    'integrity', '{"g1": {"status": "clear", "note": "", "part": "whole"}}'::jsonb, 'score', 61.25, 'source', 'lawfecta',
+    'integrity', '{"g1": {"status": "clear", "note": "", "part": "whole"}}'::jsonb, 'score', 61.25, 'source', 'lawfecta', 'provider', 'openai', 'model', 'gpt-test',
     'items', '[{"part": "summary", "target_field": "summary", "kind": "rewrite", "priority": "high", "title": "Say who you help", "reason": "An attorney wants to know.", "questions": []},
                {"part": "summary", "target_field": "summary", "kind": "questions", "title": "A second item for the same part"},
                {"part": "services", "target_field": "headline", "kind": "advice", "priority": "urgent", "title": "Check your categories", "reason": "One does not match."},
@@ -95,12 +96,21 @@ begin
     'the same request twice stores one audit and changes nothing');
   r := dela_profile_audit_read(fl, 'r1');
   perform t_ok((r->>'same')::uuid = a1 and (r->'audit'->>'id')::uuid = a1 and (r->'audit'->>'score')::numeric = 61.25 and jsonb_array_length(r->'audit'->'items') = 3
-    and r->'audit'->'levels'->'d1'->'level' = 'null'::jsonb and r->'audit'->>'source' = 'lawfecta', 'the read gives the latest audit with its items, and knows the request: ' || (r->'audit')::text);
+    and r->'audit'->'levels'->'d1'->'level' = 'null'::jsonb and r->'audit'->>'source' = 'lawfecta' and r->'audit'->>'provider' = 'openai' and r->'audit'->>'model' = 'gpt-test', 'the read gives the latest audit with its items, and knows the request: ' || (r->'audit')::text);
   perform t_ok(dela_profile_audit_read(fl, 'r-new')->'same' = 'null'::jsonb, 'a new request is not known');
-  r := dela_profile_audit_write(fl, '{"request_id": "r-held", "profile_hash": "hash-1", "levels": {}, "score": null}');
+  -- An older AI answer of this person is never taken for the one that judged a run (the run says which it was)
+  insert into ai_usage (person_id, side, task, source, provider, model, ok) values (fl, 'freelancer', 'chat', 'lawfecta', 'anthropic', 'some-other-model', true);
+  -- The same saved profile audited again under another request (two runs sent at once): the stored audit is the answer
+  r := dela_profile_audit_write(fl, '{"request_id": "r1-twin", "profile_hash": "hash-1", "levels": {"h1": {"level": 0}}, "score": 5}');
+  perform t_ok((r->>'ok')::boolean and (r->>'duplicate')::boolean and (r->>'id')::uuid = a1 and (select count(*) from profile_audits where person_id = fl) = 1,
+    'a second run of the same saved profile stores nothing and answers with the first: ' || r::text);
+  r := dela_profile_audit_write(fl, '{"request_id": "r-held", "profile_hash": "hash-h", "levels": {}, "score": null}');
   perform t_ok((r->>'ok')::boolean and (select count(*) from profile_audits where person_id = fl and request_id = 'r-held' and score is null) = 1, 'a held score is stored as no score');
-  r := dela_profile_audit_write(fl, '{"request_id": "r-big", "profile_hash": "hash-1", "levels": {}, "score": 250}');
+  perform t_ok((select provider = '' and model = '' from profile_audits where person_id = fl and request_id = 'r-held'), 'a run that says no provider stores none, whatever the usage log holds');
+  r := dela_profile_audit_write(fl, '{"request_id": "r-big", "profile_hash": "hash-b", "levels": {}, "score": 250}');
   perform t_ok((r->>'ok')::boolean and (select score from profile_audits where person_id = fl and request_id = 'r-big') = 100, 'a score is never above 100');
+  r := dela_profile_audit_write(fl, '{"request_id": "r1", "profile_hash": "hash-new", "levels": {}}');
+  perform t_ok((r->>'duplicate')::boolean and (r->>'id')::uuid = a1, 'an old request sent again after newer audits still answers with its own audit');
 
   -- ---------- 5. Append-only ----------
   ok := false;
@@ -118,27 +128,38 @@ begin
   perform t_ok(dela_profile_audit_item(fl2, it)->>'reason' = 'not_found' and dela_profile_audit_state_set(fl2, it, 'dismissed')->>'reason' = 'not_found'
     and dela_profile_audit_rewrite_set(fl2, it, 'Theirs now.', 'x')->>'reason' = 'not_found', 'another person cannot read, mark or rewrite it');
   perform t_ok((select state = 'new' and rewrite = '' from profile_audit_items where id = it), 'and it is unchanged');
-  r := dela_profile_audit_rewrite_set(fl, it, 'I help solo family law attorneys with discovery.', 'rw-1', '["Clio"]');
+  r := dela_profile_audit_rewrite_set(fl, it, 'I help solo family law attorneys with discovery.', 'rw-1', '["Clio"]', 'I left out the client name.');
   perform t_ok((r->>'ok')::boolean and r->'item'->>'rewrite' = 'I help solo family law attorneys with discovery.' and r->'item'->>'rewrite_request_id' = 'rw-1' and r->'item'->'software' = '["Clio"]'::jsonb
-    and (r->'item'->>'rewrite_at') is not null, 'the proposal is kept on the item');
+    and (r->'item'->>'rewrite_at') is not null and r->'item'->>'left_out' = 'I left out the client name.' and r->'item'->'rewrite_request_ids' = '["rw-1"]'::jsonb, 'the proposal is kept on the item, with what was left out');
+  r := dela_profile_audit_rewrite_set(fl, it, 'A second proposal.', 'rw-b');
+  r := dela_profile_audit_rewrite_set(fl, it, 'A third proposal.', 'rw-1');
+  perform t_ok(r->'item'->'rewrite_request_ids' = '["rw-1", "rw-b"]'::jsonb and r->'item'->>'left_out' = '' and (dela_profile_audit_item(fl, it)->'item'->'rewrite_request_ids') ? 'rw-b',
+    'every request id a rewrite was asked with is remembered, once each: ' || (r->'item')::text);
   perform t_ok(dela_profile_audit_rewrite_set(fl, it, '   ', 'rw-2')->>'reason' = 'bad_request' and dela_profile_audit_rewrite_set(fl, it2, 'Text for advice', 'rw-3')->>'reason' = 'not_found',
     'an empty proposal is refused, and an advice item has no box to write for');
   perform t_ok((select body->>'summary' from member_profiles where person_id = fl and side = 'freelancer') = 'I help small firms with discovery.', 'the profile itself is never written');
   perform t_ok(dela_profile_audit_state_set(fl, it, 'published')->>'reason' = 'bad_state' and dela_profile_audit_state_set(fl, it, null)->>'reason' = 'bad_state', 'only new, used and dismissed are states');
   r := dela_profile_audit_state_set(fl, it, 'dismissed');
   perform t_ok(r->'item'->>'state' = 'dismissed' and (r->'item'->>'state_at') is not null and r->'item'->>'rewrite' <> '', 'dismissed, and the proposal stays');
-  perform t_ok(dela_profile_audit_state_set(fl, it, 'new')->'item'->>'state' = 'new' and dela_profile_audit_state_set(fl, it, 'used')->'item'->>'state' = 'used', 'restored, then used');
+  perform t_ok(dela_profile_audit_state_set(fl, it, 'new')->'item'->>'state' = 'new', 'and restored');
+  perform t_ok(dela_profile_audit_state_set(fl, it, 'used')->>'reason' = 'bad_state' and (select state from profile_audit_items where id = it) = 'new', 'an item of an older audit cannot be marked used');
 
   -- A carried item keeps its rewrite and its state in the next audit
   r := dela_profile_audit_write(fl, jsonb_build_object('request_id', 'r2', 'profile_hash', 'hash-2', 'levels', '{"h1": {"level": 2}}'::jsonb, 'score', 70,
     'items', jsonb_build_array(jsonb_build_object('part', 'summary', 'target_field', 'summary', 'kind', 'rewrite', 'title', 'Say who you help', 'rewrite', 'Kept text.', 'rewrite_at', now()::text,
-      'rewrite_request_id', 'rw-1', 'state', 'used', 'state_at', now()::text, 'software', '["Clio"]'::jsonb))));
+      'rewrite_request_id', 'rw-1', 'rewrite_request_ids', '["rw-1", "rw-b"]'::jsonb, 'left_out', 'Left out a guess.', 'state', 'used', 'state_at', now()::text, 'software', '["Clio"]'::jsonb),
+      jsonb_build_object('part', 'headline', 'target_field', 'headline', 'kind', 'rewrite', 'title', 'Say your specialty'))));
   a2 := (r->>'id')::uuid;
-  perform t_ok((select state = 'used' and rewrite = 'Kept text.' and rewrite_at is not null and state_at is not null and software = '["Clio"]'::jsonb from profile_audit_items where audit_id = a2),
-    'an item carried into the next audit keeps its proposal and its state');
+  perform t_ok((select state = 'used' and rewrite = 'Kept text.' and rewrite_at is not null and state_at is not null and software = '["Clio"]'::jsonb
+    and rewrite_request_ids = array['rw-1', 'rw-b'] and rewrite_left_out = 'Left out a guess.' from profile_audit_items where audit_id = a2 and part = 'summary'),
+    'an item carried into the next audit keeps its proposal, its state, its request ids and what was left out');
+  select id into it3 from profile_audit_items where audit_id = a2 and part = 'headline';
+  perform t_ok(dela_profile_audit_state_set(fl, it3, 'used')->>'reason' = 'bad_state', 'an item with no proposal cannot be marked used');
+  r := dela_profile_audit_rewrite_set(fl, it3, 'Family law paralegal', 'rw-h');
+  perform t_ok(dela_profile_audit_state_set(fl, it3, 'used')->'item'->>'state' = 'used' and dela_profile_audit_state_set(fl, it3, 'used')->'item'->>'state' = 'used', 'with a proposal, on the newest audit, it can (and twice changes nothing)');
   r := dela_profile_audit_read(fl);
   perform t_ok((r->'audit'->>'id')::uuid = a2 and r->'prev'->>'score' is not null, 'the newest audit is the latest and the one before gives the previous score: ' || (r->'prev')::text);
-  perform t_ok((dela_profile_audit_item(fl, (select id from profile_audit_items where audit_id = a2))->>'latest')::boolean, 'and its item is of the latest audit');
+  perform t_ok((dela_profile_audit_item(fl, (select id from profile_audit_items where audit_id = a2 and part = 'summary'))->>'latest')::boolean, 'and its item is of the latest audit');
 
   -- ---------- 7. The member's choices ----------
   perform t_ok(dela_profile_audit_prefs_set(fl, null)->>'reason' = 'bad_request', 'a choice is yes or no');

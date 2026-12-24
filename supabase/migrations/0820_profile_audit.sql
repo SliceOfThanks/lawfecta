@@ -36,6 +36,7 @@ create table if not exists profile_audits (
   unique (person_id, request_id)
 );
 alter table profile_audits enable row level security;
+revoke all on profile_audits from public, anon, authenticated;
 create index if not exists profile_audits_person on profile_audits (person_id, created_at desc);
 create or replace function dela_profile_audits_append_only() returns trigger language plpgsql set search_path = public, extensions, pg_temp as $$
 begin raise exception 'profile_audits is append-only'; end $$;
@@ -60,6 +61,10 @@ create table if not exists profile_audit_items (
   rewrite text not null default '',
   rewrite_at timestamptz,
   rewrite_request_id text not null default '',
+  -- Every request id a rewrite of this item was asked with: a request that comes again is answered from here
+  rewrite_request_ids text[] not null default '{}',
+  -- What Dela AI said it left out of the proposal and why (one sentence, or empty)
+  rewrite_left_out text not null default '',
   software jsonb,
   state text not null default 'new' check (state in ('new', 'used', 'dismissed')),
   state_at timestamptz,
@@ -67,6 +72,7 @@ create table if not exists profile_audit_items (
   unique (audit_id, part, source)
 );
 alter table profile_audit_items enable row level security;
+revoke all on profile_audit_items from public, anon, authenticated;
 create index if not exists profile_audit_items_person on profile_audit_items (person_id, audit_id);
 
 -- What the member told the audit about their profile ("Nothing to add" on Education)
@@ -76,6 +82,7 @@ create table if not exists profile_audit_prefs (
   updated_at timestamptz not null default now()
 );
 alter table profile_audit_prefs enable row level security;
+revoke all on profile_audit_prefs from public, anon, authenticated;
 
 -- May this person use the audit: the switch is on for them and they have a Freelancer workspace that is not closed
 create or replace function dela_profile_audit_may(p_person uuid) returns boolean language sql stable set search_path = public, extensions, pg_temp as $$
@@ -86,7 +93,7 @@ $$;
 create or replace function dela_profile_audit_item_json(i profile_audit_items) returns jsonb language sql stable set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('id', i.id, 'audit_id', i.audit_id, 'part', i.part, 'target_field', i.target_field, 'source', i.source, 'kind', i.kind, 'priority', i.priority,
     'title', i.title, 'reason', i.reason, 'questions', i.questions, 'rewrite', i.rewrite, 'rewrite_at', i.rewrite_at, 'rewrite_request_id', i.rewrite_request_id,
-    'software', i.software, 'state', i.state, 'state_at', i.state_at)
+    'rewrite_request_ids', to_jsonb(i.rewrite_request_ids), 'left_out', i.rewrite_left_out, 'software', i.software, 'state', i.state, 'state_at', i.state_at)
 $$;
 
 create or replace function dela_profile_audit_json(a profile_audits) returns jsonb language sql stable set search_path = public, extensions, pg_temp as $$
@@ -120,13 +127,15 @@ begin
     'same', case when s.id is null then null else s.id end);
 end $$;
 
--- Stores one audit run with its help items. The same request_id twice stores one audit and returns it.
+-- Stores one audit run with its help items. The same request_id twice stores one audit and returns it. So do two runs
+-- of the same saved profile sent at the same moment: the second finds the audit the first stored (same profile_hash).
 -- p: request_id, profile_hash, box_hashes, levels, integrity, score (null while an integrity check is in review), source,
--- items: [{part, target_field, kind, priority, title, reason, questions, rewrite, rewrite_at, rewrite_request_id, software, state, state_at}]
+-- provider, model (of the very AI call that judged this run; empty when nothing was asked),
+-- items: [{part, target_field, kind, priority, title, reason, questions, rewrite, rewrite_at, rewrite_request_id, rewrite_request_ids, left_out, software, state, state_at}]
 -- (an item carried over from the audit before keeps its rewrite and its state).
 -- A rewrite goes to the box of its own part only: target_field is kept when it names the item's part.
 create or replace function dela_profile_audit_write(p_person uuid, p jsonb) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
-declare v_req text := left(btrim(coalesce(p->>'request_id', '')), 80); v_id uuid; u record; i jsonb; v_score numeric;
+declare v_req text := left(btrim(coalesce(p->>'request_id', '')), 80); v_id uuid; l profile_audits; i jsonb; v_score numeric;
 begin
   if not dela_profile_audit_may(p_person) then return jsonb_build_object('ok', false, 'reason', 'not_open'); end if;
   if v_req = '' or coalesce(p->>'profile_hash', '') = '' or coalesce(jsonb_typeof(p->'levels'), '') <> 'object' then return jsonb_build_object('ok', false, 'reason', 'bad_request'); end if;
@@ -134,21 +143,24 @@ begin
   perform pg_advisory_xact_lock(hashtext('profile_audit:' || p_person::text));
   select id into v_id from profile_audits where person_id = p_person and request_id = v_req;
   if v_id is not null then return jsonb_build_object('ok', true, 'id', v_id, 'duplicate', true); end if;
+  -- The profile was already audited as it is now (another run of it finished first): that audit is the answer
+  select * into l from profile_audits where person_id = p_person order by created_at desc, id desc limit 1;
+  if l.id is not null and l.profile_hash = left(p->>'profile_hash', 80) then return jsonb_build_object('ok', true, 'id', l.id, 'duplicate', true); end if;
   v_score := case when jsonb_typeof(p->'score') = 'number' then least(greatest((p->>'score')::numeric, 0), 100) else null end;
-  -- The provider and the model of the AI answer just used (the usage log has them; the api does not carry them)
-  select provider, model into u from ai_usage where person_id = p_person and side = 'freelancer' and ok and at > now() - interval '5 minutes' order by at desc, id desc limit 1;
   -- The time of the clock, not of the transaction: two runs stored in one transaction still have an order
   insert into profile_audits (person_id, created_at, request_id, profile_hash, box_hashes, levels, integrity, score, source, provider, model)
   values (p_person, clock_timestamp(), v_req, left(p->>'profile_hash', 80), coalesce(p->'box_hashes', '{}'), p->'levels', coalesce(p->'integrity', '{}'), v_score,
-    left(coalesce(p->>'source', ''), 20), coalesce(u.provider, ''), coalesce(u.model, ''))
+    left(coalesce(p->>'source', ''), 20), left(coalesce(p->>'provider', ''), 40), left(coalesce(p->>'model', ''), 80))
   returning id into v_id;
   for i in select * from jsonb_array_elements(case when jsonb_typeof(p->'items') = 'array' then p->'items' else '[]'::jsonb end) loop
     continue when i->>'part' not in ('headline', 'summary', 'experience', 'services', 'education', 'whole') or i->>'kind' not in ('rewrite', 'questions', 'advice');
-    insert into profile_audit_items (audit_id, person_id, part, target_field, kind, priority, title, reason, questions, rewrite, rewrite_at, rewrite_request_id, software, state, state_at)
+    insert into profile_audit_items (audit_id, person_id, part, target_field, kind, priority, title, reason, questions, rewrite, rewrite_at, rewrite_request_id, rewrite_request_ids, rewrite_left_out, software, state, state_at)
     values (v_id, p_person, i->>'part', case when i->>'target_field' in ('headline', 'summary', 'experience', 'education') and i->>'target_field' = i->>'part' then i->>'target_field' end, i->>'kind',
       case when i->>'priority' = 'high' then 'high' else 'recommended' end, left(coalesce(i->>'title', ''), 160), left(coalesce(i->>'reason', ''), 400),
       case when jsonb_typeof(i->'questions') = 'array' then i->'questions' else '[]'::jsonb end, left(coalesce(i->>'rewrite', ''), 3000),
-      nullif(i->>'rewrite_at', '')::timestamptz, left(coalesce(i->>'rewrite_request_id', ''), 80), case when jsonb_typeof(i->'software') = 'array' then i->'software' end,
+      nullif(i->>'rewrite_at', '')::timestamptz, left(coalesce(i->>'rewrite_request_id', ''), 80),
+      case when jsonb_typeof(i->'rewrite_request_ids') = 'array' then array(select left(x, 80) from jsonb_array_elements_text(i->'rewrite_request_ids') x limit 200) else '{}'::text[] end,
+      left(coalesce(i->>'left_out', ''), 400), case when jsonb_typeof(i->'software') = 'array' then i->'software' end,
       case when i->>'state' in ('used', 'dismissed') then i->>'state' else 'new' end, nullif(i->>'state_at', '')::timestamptz)
     on conflict (audit_id, part, source) do nothing;
   end loop;
@@ -169,13 +181,16 @@ begin
 end $$;
 
 -- Keeps the proposal Dela AI wrote for an item (the latest one replaces the one before). Never touches the profile.
-create or replace function dela_profile_audit_rewrite_set(p_person uuid, p_item uuid, p_text text, p_request_id text, p_software jsonb default null) returns jsonb
+-- Every request id is remembered on the item, so the same request sent again later is answered with what is stored.
+create or replace function dela_profile_audit_rewrite_set(p_person uuid, p_item uuid, p_text text, p_request_id text, p_software jsonb default null, p_left_out text default '') returns jsonb
 language plpgsql set search_path = public, extensions, pg_temp as $$
-declare i profile_audit_items;
+declare i profile_audit_items; v_req text := left(btrim(coalesce(p_request_id, '')), 80);
 begin
   if not dela_profile_audit_may(p_person) then return jsonb_build_object('ok', false, 'reason', 'not_open'); end if;
   if btrim(coalesce(p_text, '')) = '' then return jsonb_build_object('ok', false, 'reason', 'bad_request'); end if;
-  update profile_audit_items set rewrite = left(p_text, 3000), rewrite_at = now(), rewrite_request_id = left(coalesce(p_request_id, ''), 80),
+  update profile_audit_items set rewrite = left(p_text, 3000), rewrite_at = now(), rewrite_request_id = v_req,
+    rewrite_request_ids = case when v_req = '' or v_req = any(rewrite_request_ids) then rewrite_request_ids else (rewrite_request_ids || v_req)[greatest(cardinality(rewrite_request_ids) + 1 - 199, 1):] end,
+    rewrite_left_out = left(btrim(coalesce(p_left_out, '')), 400),
     software = case when jsonb_typeof(p_software) = 'array' then p_software end
   where id = p_item and person_id = p_person and target_field is not null returning * into i;
   if i.id is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
@@ -183,14 +198,20 @@ begin
 end $$;
 
 -- The member's own mark on an item: new, used ("Use this") or dismissed. Setting the same state again changes nothing.
+-- "used" is only for an item of the person's newest audit that has a proposal: anything else is bad_state.
 create or replace function dela_profile_audit_state_set(p_person uuid, p_item uuid, p_state text) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
 declare i profile_audit_items;
 begin
   if not dela_profile_audit_may(p_person) then return jsonb_build_object('ok', false, 'reason', 'not_open'); end if;
   if p_state is null or p_state not in ('new', 'used', 'dismissed') then return jsonb_build_object('ok', false, 'reason', 'bad_state'); end if;
+  select * into i from profile_audit_items where id = p_item and person_id = p_person;
+  if i.id is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+  if p_state = 'used' and i.state <> 'used' and (i.rewrite = ''
+      or i.audit_id is distinct from (select a.id from profile_audits a where a.person_id = p_person order by a.created_at desc, a.id desc limit 1)) then
+    return jsonb_build_object('ok', false, 'reason', 'bad_state');
+  end if;
   update profile_audit_items set state_at = case when state = p_state then state_at else now() end, state = p_state
   where id = p_item and person_id = p_person returning * into i;
-  if i.id is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
   return jsonb_build_object('ok', true, 'item', dela_profile_audit_item_json(i));
 end $$;
 
@@ -232,7 +253,7 @@ end $$;
 do $$ declare f text; begin
   foreach f in array array['dela_profile_audit_may(uuid)', 'dela_profile_audit_item_json(profile_audit_items)', 'dela_profile_audit_json(profile_audits)',
     'dela_profile_audit_read(uuid, text)', 'dela_profile_audit_write(uuid, jsonb)', 'dela_profile_audit_item(uuid, uuid)',
-    'dela_profile_audit_rewrite_set(uuid, uuid, text, text, jsonb)', 'dela_profile_audit_state_set(uuid, uuid, text)', 'dela_profile_audit_prefs_set(uuid, boolean)',
+    'dela_profile_audit_rewrite_set(uuid, uuid, text, text, jsonb, text)', 'dela_profile_audit_state_set(uuid, uuid, text)', 'dela_profile_audit_prefs_set(uuid, boolean)',
     'dela_profile_audit_admin(uuid, bigint)', 'dela_profile_audit_admin_list(uuid, bigint[])'] loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated';
     execute 'grant execute on function ' || f || ' to service_role';

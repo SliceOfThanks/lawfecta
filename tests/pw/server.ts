@@ -296,6 +296,8 @@ function playbookAnswer(system: string, user: string): unknown {
       { part: "experience", kind: "rewrite", priority: "recommended", title: "Show what you deliver", reason: "Your roles are listed, but not what you hand back.", questions: [] },
       { part: "services", kind: "advice", priority: "recommended", title: "Check your categories", reason: "Your categories name family law; your summary does not. Make them agree.", questions: [] }];
     const flag = user.includes("guaranteed results");
+    // The same profile gets level 0 on p1, one of the three criteria where 0 reads "Needs fixing"
+    if (flag) lv.p1 = 0;
     return { score: 99, levels: Object.fromEntries(ask149.map((id) => [id, { level: lv[id] ?? 2, reason: "Stand-in reason for " + id + "." }])),
       integrity: { g1: flag ? { status: "review", note: "The summary promises a result. Say what you do instead.", part: "summary" } : { status: "clear", note: "", part: "" } },
       help: helps.filter((x) => parts149.includes(x.part)) };
@@ -307,9 +309,9 @@ function playbookAnswer(system: string, user: string): unknown {
       summary: "I help solo family law attorneys keep discovery on schedule. I draft the responses and you review them." + (user.includes("Solo attorneys in Texas") ? " I work with solo attorneys in Texas." : ""),
       experience: "Senior paralegal, family law firm, 2019 to now. I draft discovery responses and prepare e-filings for attorney review.\nTools: Clio, MyCase",
       education: "Paralegal certificate, Austin Community College, 2018." };
-    return { text: t149[f149] ?? "A clearer text." };
+    return { text: t149[f149] ?? "A clearer text.", left_out: f149 === "headline" ? "The words \"best in Texas\", because a profile states facts only." : "" };
   }
-  if (system.includes("write one box")) return { text: "Senior paralegal, family law firm, 2019 to now.", questions: ["Which courts do you file in?"] };
+  if (system.includes("write one box")) return { text: "Senior paralegal, family law firm, 2019 to now.", left_out: "Your years of practice, because you did not give them.", questions: ["Which courts do you file in?"] };
   if (system.includes("write their profile")) return { headline: "Litigation paralegal for solo attorneys", summary: "I support solo attorneys with e-filing and discovery in Texas courts.", skills: ["E-filing", "Discovery"], software: ["Clio"], services: [{ title: "E-filing", for_whom: "Solo attorneys" }], questions: ["How many years have you done this?"] };
   // "What am I missing?": more than the server keeps (step 109e: the setting playbooks.suggest_missing_max, 5)
   if (system.includes("lists the playbooks it already has")) return { suggestions: [{ title: "Conflict check", why: "Every firm runs one before taking a matter." },
