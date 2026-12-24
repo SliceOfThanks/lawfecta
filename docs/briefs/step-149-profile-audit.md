@@ -67,6 +67,43 @@ Stacey, on the third mock-up: "It doesn't go over section by section now looks l
   - Whole profile 10: everything agrees 5, easy to read 3, role and review 2.
 - With these weights the rubric's example profile, with tools listed without use and no education, scores 68.
 
+## Review before the build, 2026-12-24
+Stacey, on the section-by-section mock-up: "It looks good. Evaluate and review and determine anything we haven't considered or need to review and answer for building". Claude took "It looks good" as yes to the layout and to the weights table above; the bands and the points below still wait for her words.
+
+Checked in the code (the commit the site runs, 686be93):
+- A failed AI request uses no action: runAi releases the reservation without settling it when the provider fails or the answer is unusable (finishRun with ok false).
+- The same request sent twice is counted once (the idempotency key is a hash of the person, the box and the text).
+- Saved limits: headline 160 characters (the writer cuts at 120), summary 3000, experience 3000, education 1500. "Tech tools you use" is a list of names with a "none" tick; it has no room for what the member does in a tool.
+- "Write with Dela AI" today follows FIELD_GUIDE: the summary is 60 to 150 words, and Experience is "a short list of roles or kinds of work, newest first, one per line" with tools never listed there (a tool-only line is moved to the Tools box). The rubric wants Experience to describe work, deliverables, when to engage and how the member works. The two disagree and must become one rule before the audit judges anyone.
+- The profile also holds priced service rows (title, "for whom", price), skills, and categories. "At least one service" is on the readiness checklist. The audit so far read none of the service rows.
+- The page already shows "N of 5 complete" (readiness). The quality number is a second number on the same page.
+- Members on their own AI key use no Dela AI actions, and their key may run another model than Lawfecta's.
+
+Decided by Claude (acceleration mode; Stacey can ask for a change):
+1. One writing rule: the rubric's standard replaces FIELD_GUIDE for Summary and Experience, for the audit and for "Write with Dela AI", from the day the audit opens to everyone (Stacey confirms, question E below). Until then the old rule stays for members who do not have the audit.
+2. Tools: the Tools list stays a list. What the member does in a tool is a sentence in Summary or Experience. The tool mover keeps removing only lines that do nothing but list tools.
+3. Service rows are read as evidence for "What you offer". Advice about a row is given with "Go to section"; no one-click change, and a price is never suggested or touched.
+4. The server works out the score from the levels; the AI never returns a number. The server checks every criterion, level and target box against its own list, and treats profile text and answers as data.
+5. An audit is not run on an empty profile: when Headline, Summary and Experience are all empty the card says so and points to "Import from LinkedIn" and the boxes. No action used.
+6. A suggestion whose box changed after the audit is marked "Your text changed since this audit" and always shows the comparison before "Use this".
+7. Answers typed into question boxes go through the existing sensitive-data check, with the notice above the boxes.
+8. Each audit is stored with its levels, reasons, the model that judged it and the profile version. The card shows the last score next to the new one.
+9. The note on the cost follows the existing wording for members on their own key ("none on your own AI key").
+10. Not judged and said so on the card: photo, rates and prices, availability, meeting hours, LinkedIn check, documents, reviews.
+11. A freelancer may be a licensed attorney. Licensure wording is flagged only when the profile contradicts itself, never because a freelancer says they are licensed.
+12. English only in this step.
+13. The trial set covers non-legal roles (bookkeeping, marketing, IT, operations), early-career members, a strong short profile, an empty one and one written to trick the judge, and it also applies every rewrite and judges again: a used rewrite must lift its criterion.
+14. Two switches: profile_audit (the audit, rewrites, questions) and profile_audit_score (the number and the bands). Both off, opened to the Lawfecta Team first.
+
+Waiting for Stacey's words:
+A. Bands: below 40 "Getting started", 40 to 64 "Taking shape", 65 to 84 "Clear", 85 and above "Strong".
+B. Who sees a member's score: the member, and the Lawfecta Team in the admin area for support. Never attorneys, Talent, search or recommendations.
+C. "Rerun audit" when nothing was saved since the last audit: the button is off and no action is used.
+D. Education and tools with nothing to list: the member can mark "Nothing to add" and those points leave the total (the rubric does this for tools), so a member without formal training is not marked down.
+E. Experience written the new way by "Write with Dela AI" for everyone once the audit is open to everyone.
+F. One action covers the audit with its rewrites. Claude measures the real cost per audit in the trial and reports it before the audit opens to everyone.
+G. Plans: every freelancer plan.
+
 ## Who
 Freelancers and agency owners editing their own freelancer profile, on every freelancer plan (fl_free, fl_plus, fl_pro, fl_business). The Lawfecta Team and the four test accounts see it first. Attorneys are not affected: they never see an audit, a suggestion or a draft, and the public profile and "Preview profile" do not change.
 
