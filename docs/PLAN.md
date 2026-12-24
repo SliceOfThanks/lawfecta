@@ -2,6 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-24): step 149, Profile audit by Dela AI. PLAN ONLY (docs/briefs/step-149-profile-audit.md)
+- The current freelancer Profile page keeps its layout; the audit is added to it. Nothing built.
+- Waiting on Stacey: the eight questions in the brief and her word to build.
+- Next after her word: release 1 (the button, the card, running, suggestions under the boxes), then release 2 (compare before use, "Use this", "Undo"), under the switch profile_audit.
+
 ## Newest (2026-12-23): new Community, plan approved step by step, Step 0 (audit) done. Nothing built (docs/briefs/community-hub-plan.md)
 - Done: the plan with Stacey's decisions, her mockups and the programs mockup (docs/mockups/community), the audit and preservation register (docs/audits/community-2026-12/AUDIT.md), the public roadmap hand-off (docs/handoff/roadmap-community-all-releases.md).
 - Done 2026-12-23: Events, Blog, Services and Promotions opened to everyone as they are (switch master_pages), at Stacey's word.

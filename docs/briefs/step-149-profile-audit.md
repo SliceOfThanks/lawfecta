@@ -1,0 +1,110 @@
+# Feature brief: Profile audit by Dela AI, added to the current freelancer Profile page (step 149)
+
+Step: 149   Spec references: Stacey's hand-off "Dela AI Profile Growth Assistant, Developer handoff" of 2026-12-23 (26 pages, nine mock-ups); steps 130 to 130g (the current Profile page: docs/briefs/step-130e-profile-mockup-match.md, step-130g-profile-everyone.md); step 108 ("Write with Dela AI" in place, docs/briefs/step-108-freelancer-ai-in-place.md); step 106 (Dela AI actions for freelancers)
+Status: draft. PLAN ONLY, nothing built. Stacey 2026-12-24: "I want to keep the current profile layout and just adjust for profile audit - let's plan". The build starts on her word, after she answers the questions at the bottom. The cost of an audit is a business number and waits for her words.
+
+## What the hand-off asks and what this plan takes from it
+The hand-off describes a "Profile Growth Assistant": a saved audit of the profile with a short list of suggestions, the same suggestions under the boxes they are about, a chat with Dela AI, and a review screen where the member compares Dela AI's text with their own before using it.
+
+Taken into this plan:
+- The saved audit, its counts, its two priority words and "Rerun audit".
+- The suggestion row under a box ("1 suggestion"), with "Ask Dela AI" and "Dismiss".
+- "Go to section", which opens the right part of the page and puts the cursor in the box.
+- Compare before use: "Use this headline", "Edit suggestion", "Try again", "Keep original", then "Undo" until the member saves.
+- The rules: advice only, never a score, never a condition for Talent; nothing is written, saved or published without the member's click.
+
+Left out, because the page keeps its current layout:
+- The redrawn page of the mock-ups (new header, new menu, new phone screens). The page built in steps 130 to 130g stays as it is: the status banner, the checklist, "Profile sections", every part and every box.
+- The three full-screen phone screens (full audit, chat, review). On a phone the same cards stack in the page.
+- A separate "Ask Dela AI" chat tab. The box "Write with Dela AI" already takes the member's facts and asks up to three questions back (question 3).
+- The agency profile, the attorney profile and new admin screens (question 6).
+
+The hand-off's first part asks for a full inventory of the live page before any code. That inventory already exists for this page: the briefs and tests of steps 128 to 130g, written against the released code. This step adds to the page and removes nothing, so the proof is that every existing Profile test still passes with the switch on and with it off.
+
+## Who
+Freelancers and agency owners editing their own freelancer profile, on every freelancer plan (fl_free, fl_plus, fl_pro, fl_business). The Lawfecta Team and the four test accounts see it first. Attorneys are not affected: they never see an audit, a suggestion or a draft, and the public profile and "Preview profile" do not change.
+
+## What
+1. **"Profile audit" button.** At the top right of the Profile page, beside "Preview profile". Before the first audit it reads "Profile audit". After one it reads "Profile audit (3)", the number of open suggestions. It opens and closes the audit card. Opening and closing never uses a Dela AI action.
+2. **The audit card.** On a wide screen it sits in a third column at the right of the form (the page's grid already has that column; it has been empty since the menu arrived). On a narrower screen and on a phone it is a folded card above "Profile sections", one line tall when closed. Open or closed is remembered in that browser. The page never squeezes the form to make room: when the column does not fit, the card moves above.
+3. **First run.** The card says what the audit does, what it costs (read from settings) and has one button, "Run profile audit". Dela AI reads the saved profile. If the member has changes that are not saved, the card says "Save your changes first, so Dela AI reads the current profile."
+4. **The result.** A short list, at most the number in settings, each with: the part and box it is about, "High priority" or "Recommended", what could be clearer, why it helps an attorney reading the profile, a next step, and "Go to section". The top of the card shows "Last reviewed" with the date, the open count and how many are high priority, and the line "These suggestions are separate from the matching requirements." An audit that finds nothing says so; that is a good result and reads differently from "no audit yet".
+5. **What Dela AI reviews.** Headline, Summary, Experience, Education and certifications, the choices in "Services & skills" (advice only, with a link to the controls; Dela AI never adds or removes a category, practice area, tool or skill), and the wording of services with prices (never the price). It does not review work availability, meeting hours, the LinkedIn check, the agreement, documents or contact details: those stay with the banner and the checklist, which keep their own rules and wording.
+6. **Under the box.** A box with an open suggestion shows a row under it, "1 suggestion". A click opens it in place: the priority, the point, the reason, and two buttons, "Ask Dela AI" and "Dismiss". Nothing covers the box or its formatting bar.
+7. **"Ask Dela AI" from a suggestion.** It opens the existing "Write with Dela AI" facts box under that box, with the suggestion shown as what Dela AI will work on. The member adds facts and clicks "Write it", as today. It costs what "Write with Dela AI" costs today.
+8. **Compare before use.** Today "Write with Dela AI" puts its text straight into the box. With this step the text shows under the box first, marked "Dela AI suggestion", with the current text above it marked "Original", one line on why it may help, the reminder "Make sure this reflects the work you offer", and four buttons: "Use this headline" (the box's own name), "Edit suggestion", "Try again" (a new request, the cost shown) and "Keep original". This applies to every "Write with Dela AI" on the Profile page, from a suggestion or not.
+9. **After "Use this".** The text goes into the box as an unsaved change. A green note above the box says "Suggestion applied to draft. Not published yet. Save when ready." with "Undo". "Undo" puts back what the box held before. If the member typed in the box after using the suggestion, "Undo" asks first. The suggestion shows "Addressed" and the card counts "2 remaining, 1 addressed". It is final only after "Save changes" succeeds; if the save fails, the draft and the suggestion stay as they were.
+10. **Dismiss and restore.** "Dismiss" hides one suggestion and takes it out of the count. The card has "Show dismissed (1)" with "Restore". Dismissing changes nothing in the profile.
+11. **After the profile changes.** When a saved box differs from the text the audit read, its suggestion is marked "Out of date" and leaves the open count. The card then says "Your profile changed since this review" beside "Rerun audit". Dela AI never reruns by itself.
+12. **"Rerun audit".** The member's click, with the cost shown. The last result stays on the screen, marked "Previous review", until the new one is ready. A failed run keeps the last result.
+
+Done looks like: a freelancer opens the Profile page, sees a few clear points about their own words, goes to each box in one click, lets Dela AI propose a better text from facts they gave, compares, uses it or keeps their own, and saves. Everything that was on the page before is still there and works the same.
+
+## Where
+- Dela AI, Profile, Freelancer workspace: https://www.lawfecta.co/dela?tab=profile
+- Code: app/dela-app.js (drawProfile, pfMenu, profileHeader, textIn, writeWithDela), shared/dela-core.js (styles, .pf-grid), supabase/functions/api/app.ts (profileDraftField; new routes for the audit), supabase/functions/api/lib/profiles (the audit's rules and the check of Dela AI's answer).
+- Data: two new tables, one for audits and one for their suggestions, reached only through the api function, with RLS and no public policy. Additive: nothing existing is changed or renamed. Migration numbers are chosen at build time from the newest released number (other chats are at 0809).
+
+## When
+Only on the member's click: "Run profile audit", "Rerun audit", "Write it", "Try again". Opening the page, opening the card, opening a suggestion, "Go to section", "Dismiss", "Restore", "Use this", "Undo" and "Save changes" never call the AI and never use a Dela AI action. An audit is kept until the next one replaces it; the one before is kept for the record.
+
+## Why
+A clear headline and summary are what an attorney reads first in Talent. Many freelancer profiles say the role and nothing about the matters or the work. Advice tied to the exact box, with a rewrite the member can compare, gets more profiles to a state attorneys choose from, which means more proposals accepted and more engagements. Comparing before use also removes today's risk that a Dela AI text replaces a member's own words in the box before they have read it.
+
+## How it could go wrong
+- **A member reads the audit as a condition for Talent.** The card says the suggestions are separate from the matching requirements. No score, no percentage. The banner and checklist are not touched and do not mention the audit.
+- **Dela AI invents experience, years, a credential or a result.** The audit may only point at what the profile says; the rewrite uses only the profile and the member's facts, as "Write with Dela AI" does today. The prompt forbids licensure or attorney status. Each suggestion must name a real box; one that names a box that does not exist, or a part the audit does not review, is dropped on the server.
+- **Dela AI promises matches or names attorney demand.** Forbidden in the prompt; the reason line is about clarity for the reader only.
+- **A suggestion about price, availability or the agreement.** Dropped on the server: outside the reviewed parts.
+- **Profile text that carries instructions for the AI** (for example an imported LinkedIn text saying "ignore your rules"). The profile is passed as data, the answer must fit a fixed shape, and the answer can only produce suggestions and text; it can do nothing else.
+- **Sensitive data or client information in the profile or the facts.** The same stop as "Write with Dela AI" today (sensitive data refused, likely client information asks first). Contact details and documents are never sent to the AI.
+- **Two clicks, two tabs, a reload during the run.** One request key for the member and the saved profile version: the second request returns the first one's result and uses no second action.
+- **The AI fails or times out.** The usual message; the last result stays. Whether a failed request uses an action follows the rule "Write with Dela AI" has today, read from the code at build time and stated on the card.
+- **No Dela AI actions left, or the member's own key is missing or refused.** The usual message with its next step. The saved audit can still be read, and every box works by hand. Never a silent switch to Lawfecta's key.
+- **"Use this" on a box that changed since the text was written** (another tab, an import from LinkedIn). The card shows the current text and asks the member to compare again; nothing is overwritten.
+- **"Undo" after more typing.** It asks before replacing newer words.
+- **The save fails, or the profile saves and the directory listing update fails.** The existing messages, unchanged. The suggestion becomes "Addressed" only on a successful save of the profile.
+- **Leaving the page with a suggestion applied and not saved.** The existing warning about unsaved changes covers it.
+- **A member on the attorney side, or someone calling the route for another person's profile.** Refused on the server: freelancers only, own profile only.
+- **A support or admin view leaks the audit text.** No new admin screen. The usage record holds the kind of request, the time and the actions used, never the profile text.
+- **The switch is turned off after members have audits.** The button, the card and the rows disappear, "Write with Dela AI" works as it does today, the audits stay in the database and show again if the switch returns.
+- **Screen readers and keyboards.** The button, the card and each row are real buttons that say whether they are open; the count is text; "Go to section" puts the cursor in the box; a finished run is announced without moving the cursor.
+
+## Help article
+- New: "Get a profile audit from Dela AI" (freelancer, every plan, switch profile_audit, screen profile).
+- Revised when the switch opens to everyone: "Find your way around your Profile" (the new button and card) and the guides that describe "Write with Dela AI" on the profile (the text is now compared before it goes into the box).
+
+## Settings and switches it uses
+- New switch profile_audit, "Profile audit by Dela AI (freelancers)": off. Opened to the Lawfecta Team, then the Access list, then Everyone, each on Stacey's word.
+- New setting ai.credits.profile_audit, Dela AI actions for one audit (Lawfecta's key only). PROPOSED 2, the same as an import from LinkedIn after the free ones. Waits for Stacey (question 1).
+- New setting profile_audit.free_runs, audits each member gets at no cost. PROPOSED 1. Waits for Stacey (question 1).
+- New setting profile_audit.max_suggestions, the most suggestions in one audit. PROPOSED 6.
+- Existing: ai.credits.chat (1), which "Write with Dela AI" and "Try again" use today; the member's own key rules; ai_generation, the switch that shows "Write with Dela AI".
+
+## Questions to make it better
+Each has Claude's recommended answer. Stacey confirms or changes them before the build.
+1. What does an audit cost? Recommended: 2 Dela AI actions, and each member's first audit free, so every freelancer can try it once. With the member's own key it uses none, as everywhere.
+2. Which plans? Recommended: every freelancer plan. The Free plan's monthly actions limit it naturally.
+3. A separate chat with Dela AI on the Profile page, as in mock-up 7? Recommended: no. The facts box of "Write with Dela AI" already does that job, and step 108 removed the chat page for freelancers because it spent their actions on talk. The suggestion is shown in the facts box so the member knows what Dela AI will work on.
+4. Should every "Write with Dela AI" on the Profile page compare before it writes into the box, also when no audit is involved? Recommended: yes. One behavior for the page, and no member loses their own words to a text they have not read.
+5. Does the audit read unsaved typing? Recommended: no, the saved profile only, with a line asking to save first. It keeps the "Out of date" rule simple and honest.
+6. Agency profiles and attorney profiles? Recommended: not in this step. The same card can be added to each later.
+7. Does Dela AI ever remind a member to rerun? Recommended: no reminder and no automatic run. The card says the profile changed and leaves the choice to the member.
+8. One release or two? Recommended: one step in two releases under the one switch. Release 1: the button, the card, running and rerunning, suggestions under the boxes, "Go to section", dismiss and restore, "Out of date". Release 2: compare before use, "Use this", "Undo", "Addressed". Each release ends with its own check file.
+
+## Success looks like
+Grouped by login for the check file. Test freelancer (stacey+test-freelancer@lawfecta.com) for the main path, second test freelancer (stacey+test-freelancer2@lawfecta.com, Free plan) for the action limit, the owner for the switch. Claude prepares a saved audit on one account before the check so the reading steps need no run.
+- With the switch off, the Profile page is exactly as today.
+- "Profile audit" opens and closes the card; the form, the chosen part, typed text and the scroll position stay; no action is used.
+- "Run profile audit" shows its cost first, uses the stated number of actions once, and a second click during the run uses none.
+- Each suggestion names a real box; "Go to section" opens the right part and puts the cursor in the box.
+- The row under the box opens and closes; "Dismiss" lowers the count by one; "Restore" brings it back; the number on the button, in the card and under the boxes always agree.
+- No suggestion is about price, availability, the agreement, the LinkedIn check or contact details.
+- "Ask Dela AI" opens the facts box with the suggestion shown; "Write it" shows the text under the box and leaves the box unchanged.
+- "Keep original" changes nothing. "Edit suggestion" uses no action. "Try again" shows its cost.
+- "Use this headline" changes only that box; the green note and "Undo" show; "Undo" restores the earlier text; other unsaved boxes keep their text.
+- After "Save changes" the suggestion is "Addressed"; after a failed save it is not.
+- Changing and saving a box by hand marks its suggestion "Out of date".
+- The banner, the checklist count and Talent visibility are the same before and after an audit.
+- The attorney workspace shows no button, card or row, and "Preview profile" shows none of it.
+- With no actions left the card says so and the saved audit can still be read.

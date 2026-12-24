@@ -7,6 +7,12 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 149, 2026-12-24: Profile audit by Dela AI on the current freelancer Profile page. PLAN ONLY, nothing built or released, branch claude/awesome-mayer-1dr0by
+- Stacey 2026-12-24, with her hand-off "Dela AI Profile Growth Assistant" of 2026-12-23 (26 pages, nine mock-ups): "I want to keep the current profile layout and just adjust for profile audit - let's plan".
+- Brief: docs/briefs/step-149-profile-audit.md. The page of steps 130 to 130g stays as it is. Added: a "Profile audit" button and card, suggestions under the boxes, "Go to section", dismiss and restore, and compare before use for "Write with Dela AI". Left out: the mock-ups' new layout, the full-screen phone screens, a separate chat, agency and attorney profiles.
+- The branch was moved forward to the code the site ran that day (686be93d, record 75) before the brief was written.
+- Waiting on Stacey: her answers to the brief's eight questions (the cost of an audit is a business number) and her word to build. Step 149 and the switch name profile_audit are taken by this chat.
+
 ## 2026-12-23: Events, Blog, Services and Promotions OPEN TO EVERYONE (switch master_pages), branch claude/youthful-shannon-azursm
 - Stacey 2026-12-23: "Events, Blog, Services or Promotions in communityh need to be open to everyone today as is- and then the redesign after we finialize and release". Switch master_pages set from "list" to "everyone" with dela_admin_set_switch (answer ok, state everyone). No code release: the site still runs 4302cd34 (record 74).
 - What members get: "Events" and "Blog" as the first two tabs of Community (all sides); "Services" and "Promotions" in the row at the top of Talent (attorneys). Steps 83 and 84, unchanged.
