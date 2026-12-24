@@ -32,6 +32,28 @@ Stacey: "The audit is too basic and not helpful, gives general info instead of h
 - **New settings:** profile_audit.score_weights (points for each part, PROPOSED: Headline 20, Summary 25, Experience 25, Education 10, Services & skills 20) and the check list for each part, kept in settings so Stacey can change them without a release.
 - **New risks.** A member treats the score as a rank in Talent: the line under the score, the help article and the checklist's own wording say otherwise. A rewrite states something the profile does not: the rewrite may use only words and facts found in the profile or the answers, and the server drops a rewrite that adds a number, an employer, a credential or a tool not present in either. A low score discourages a new member: the card leads with what to do next and the points each step adds.
 
+## The second hand-off and the scoring rubric, 2026-12-24 (this section wins over everything above it)
+Stacey sent "Dela AI Profile Quality and Positioning, Developer Handoff" (2026-12-23) and the spreadsheet "Dela AI Profile Quality Scoring Rubric", and said: "Adopt your recommendations but let's work on scoring".
+
+Adopted (Stacey 2026-12-24):
+- The audit judges a profile by the eight questions an attorney asks: Who are you? Who do you help? What do you do? Why would I hire you? When should I engage you? How do you help? How do you work with me? Why should I trust this? The card lists the eight, each with its level.
+- Rewrites use only facts already in the profile. Where facts are missing, the row shows a short set of questions from the hand-off's question bank, chosen for the member's categories, skipping what the profile already answers, each skippable. A form in the row, not a chat. The audit's 1 action chooses the questions; a draft from the answers uses 1 action.
+- "High priority" is kept for what could mislead an attorney (a contradiction with the categories, a guarantee, wording that implies a license). Length is never a fault.
+- Headline: role, specialty, core service. Summary: who, the need, the services, when to engage, how the work goes. Experience: what was done and what is offered now, kept apart; employer, title and dates never changed. Traits become behaviors only from the member's answers.
+- A strong profile gets no forced suggestions. A member with little history is not marked down for it.
+- Education and other empty parts: "Nothing here yet", an invitation, outside the score (the rubric has no criterion for them).
+- Agency profiles: a later release; the rules are written so they carry over.
+- The hand-off's scenarios Q01 to Q12 become the check file.
+
+Scoring, PROPOSED, being worked out with Stacey:
+- The rubric as sent: 14 criteria (H1, H2, S1 to S3, E1 to E5, P1 to P4), each judged 0 Missing, 1 Vague, 2 Useful, 3 Strong, with weights that add up to 100 (Headline 15, Summary 20, Experience 45, Profile-wide 20). Score = 100 x earned / applicable. Only P3 (tools) may be "not applicable". Four integrity checks (G1 to G4) sit outside the points and hold the number back while one is open. Checked by Claude: the weights add up to 100 and the sheet's example scores 73.3.
+- The rubric says the number is internal and never shown to members. Stacey wants members to have a score. Proposed: show it to the member only, with a band name, never to attorneys, never in Talent, search or recommendations (a test guards this).
+- The 14 criteria roll up into the eight questions for the screen: Who are you (H1); Who do you help (S1); What do you do (H2, S3, E1); Why hire you (S2); When (E2); How you help (E3, P3); How you work with me (E4); Why trust this (E5, P1, P4). P2 (readability) counts in the score and shows only when it has a suggestion.
+- A criterion is judged again only when the boxes it reads have changed since the last audit; otherwise its level is carried over. So the score cannot move unless the member changed something.
+- Every level is stored with its reason and the box it came from.
+- Before any member sees a number: Claude runs the rubric three times on each of a set of varied sample profiles and on the test accounts, and reports the spread to Stacey. The number has its own switch (profile_audit_score, off), so the audit can open first.
+- Settings, all proposed and Stacey's to set: the 14 weights, and the bands (below 40 "Getting started", 40 to 64 "Taking shape", 65 to 84 "Clear", 85 and above "Strong").
+
 ## Who
 Freelancers and agency owners editing their own freelancer profile, on every freelancer plan (fl_free, fl_plus, fl_pro, fl_business). The Lawfecta Team and the four test accounts see it first. Attorneys are not affected: they never see an audit, a suggestion or a draft, and the public profile and "Preview profile" do not change.
 
