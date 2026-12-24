@@ -23,6 +23,30 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-24 · Version step 150 (open to everyone) · Courses & Products: Lawfecta's courses, templates and tools, inside Community
+For: both. Attorneys see the products for attorneys. Freelancers and agencies see the products for freelancers and agencies.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: Community has a new page, "Courses & Products", under "Learning". It lists the courses, templates and tools Lawfecta sells on the Lawfecta website, chosen for the workspace you are in. One click opens a product's page on the website, where you buy it.
+
+What is new:
+- Courses & Products. Click "Community" in the left menu (https://www.lawfecta.co/dela?tab=community), then "Learning" in the row of links under the search box, then "Courses & Products". The direct link is https://www.lawfecta.co/dela?tab=community&view=products. Why it helps: you see what Lawfecta offers for your kind of work without leaving Dela AI.
+- Two lists that never mix. An attorney workspace shows the products for attorneys. A freelancer or agency workspace shows the products for freelancers and agencies. If you have both workspaces, switch workspace to see the other list.
+- What a card shows. The product's picture, its name, a short description, its category and its price. The price is the one on the website, shown as the website writes it. A product with no price on the website shows none.
+- Search and filter. Type a word in the box "Search courses and products", or choose one kind in the list that says "All categories". The line under the boxes says how many are showing.
+- "View on Lawfecta". Click it on a card. The product's page opens in a new tab on the Lawfecta website, and Dela AI stays open in the first tab. You buy there, signed in to www.lawfecta.co with your own account.
+- Found by Community's search. The search box at the top of Community finds courses and products too. They show in their own block, "Courses & Products".
+- A button on the Overview. On the Overview of Community, the button "Courses & Products" opens the list.
+
+Things to know:
+- You buy on the Lawfecta website. Dela AI never asks for a card on this page.
+- The list starts empty and fills as Lawfecta publishes products. Until then the page says "No courses or products yet. New ones show here when Lawfecta publishes them."
+- When Lawfecta adds a product, changes a price or takes a product off the website, the list follows at the next reading of the website.
+- A product whose page is not ready on the website shows "The page for this one is not ready yet." in place of the button.
+- The green tag "You have this" and the button "Open in My Programs" belong to "My Programs", which is not open yet. It comes later.
+
+Help Center: "Courses & Products: find a Lawfecta course, template or tool" (https://www.lawfecta.co/dela?tab=help&article=community-products).
+
 ## 2026-12-24 · Version Community rebuild (open to everyone) · The new Community: spaces and answered questions, Resources, a Marketplace for attorneys and the Member Vault
 For: both. Discussions, Resources, Events and the Member Vault are for attorneys, freelancers and agencies. The Marketplace is for attorneys.
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.
