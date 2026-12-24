@@ -405,6 +405,7 @@ You know your fee before you sign, and you choose the plan that costs you less.
 - Starting a paid plan later lowers the fee on your next job. It does not change a job already signed.
 - Going back to Free later does not raise the fee on a job already signed.
 - The attorney''s fee does not change with your plan.
+- If your plan changes after the agreement was written and before you sign, the signing box waits. Click "Update my fee to 5%" (after starting a paid plan) or "Update the agreement" (after leaving one), then sign the updated agreement.
 
 ## If something goes wrong
 - **You started a paid plan and the note still shows the higher fee:** wait a minute, reload the page, then click the button that starts with **Update my fee to**.
@@ -450,6 +451,7 @@ You know your fee before you sign, and you choose the plan that costs you less.
 - Starting a paid plan later lowers the fee on your next job. It does not change a job already signed.
 - Going back to Free later does not raise the fee on a job already signed.
 - The attorney''s fee does not change with your plan.
+- If your plan changes after the agreement was written and before you sign, the signing box waits. Click "Update my fee to 5%" (after starting a paid plan) or "Update the agreement" (after leaving one), then sign the updated agreement.
 
 ## If something goes wrong
 - **You started a paid plan and the note still shows the higher fee:** wait a minute, reload the page, then click the button that starts with **Update my fee to**.

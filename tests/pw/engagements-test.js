@@ -452,6 +452,7 @@ async function sign(page, name, version) {
     await waitFor(p, "Agreement, version 1");
     note = await dela(p).locator("#fee-note").innerText();
     ok(note.includes("You are on a paid plan now. This agreement was written with a 7.5% platform fee ($45). On your plan the fee is 5% ($30). Update the agreement before you sign it."), "after starting a paid plan: the note offers the lower fee: " + note);
+    ok(!(await text(p)).includes("Sign version 1"), "the signing box waits until the agreement holds the fee of the plan they hold now");
     await dela(p).locator("#fee-note-update").click();
     t = await waitFor(p, "Agreement, version 2");
     ok(t.includes("The freelancer receives: $570") && await dela(p).locator("#fee-note").count() === 0 && t.includes("Sign version 2"), "\"Update my fee to 5%\" writes version 2 with the 5% fee, ready to sign");

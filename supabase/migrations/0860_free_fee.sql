@@ -53,7 +53,7 @@ grant execute on function dela_plan_fee_bps(uuid, text) to service_role;
 -- Started before the first day: the paid plans' fee, as before this step.
 -- Otherwise: the plan held now by the freelancer the agreement pays (for an agency, its owner).
 create or replace function dela_agreement_fl_rate(p_agreement uuid) returns int language plpgsql stable set search_path = public, extensions, pg_temp as $$
-declare a agreements; v_from text := btrim(dela_setting_text('fee.freelancer_free_from', '')); v_person uuid; v_custom int; v_paid int := dela_fee_charged('freelancer'); v_pin int;
+declare a agreements; v_from text := btrim(dela_setting_text('fee.freelancer_free_from', '')); v_person uuid; v_custom int; v_paid int := dela_fee_charged('freelancer'); v_pin int; v_day date;
 begin
   select * into a from agreements where id = p_agreement;
   if a.id is null then return v_paid; end if;
@@ -67,7 +67,13 @@ begin
     v_pin := coalesce(v_pin, v_paid);
     return least(v_pin, coalesce(v_custom, v_pin));
   end if;
-  if v_from ~ '^\d{4}-\d{2}-\d{2}$' and a.created_at < (v_from::date)::timestamp at time zone dela_tz() then
+  -- A bench hire: the agency pays the freelancer's share, at the paid plans' fee whatever plan the freelancer holds
+  if dela_bench_hire(a.id) then return least(coalesce(v_custom, v_paid), v_paid); end if;
+  -- The first day; a value that is not a real date is read as no first day
+  if v_from ~ '^\d{4}-\d{2}-\d{2}$' then
+    begin v_day := v_from::date; exception when others then v_day := null; end;
+  end if;
+  if v_day is not null and a.created_at < v_day::timestamp at time zone dela_tz() then
     return least(coalesce(v_custom, v_paid), v_paid);
   end if;
   return dela_plan_fee_bps(v_person, 'freelancer');
@@ -75,23 +81,43 @@ end $$;
 revoke all on function dela_agreement_fl_rate(uuid) from public, anon, authenticated;
 grant execute on function dela_agreement_fl_rate(uuid) to service_role;
 
--- Before the freelancer's first signature: can the agreement be written again with a lower fee, because the
--- freelancer now holds a plan with a lower fee than the one written in it?
+-- Before both have signed: does the fee written in the agreement still fit the freelancer's plan?
+-- The fee is fixed at the freelancer's own signature. Until they sign, the agreement must hold the fee of the plan
+-- they hold now ("must": they cannot sign until it is written again, higher or lower). After they signed and before
+-- the attorney did, it can still be written again with a lower fee, never a higher one.
 create or replace function dela_agreement_fee_update(p_agreement uuid) returns jsonb language plpgsql stable set search_path = public, extensions, pg_temp as $$
-declare a agreements; av agreement_versions; v_body int; v_now int;
+declare a agreements; av agreement_versions; v_body int; v_now int; v_fl boolean;
 begin
   select * into a from agreements where id = p_agreement;
-  if a.id is null or a.signed_at is not null or a.status not in ('draft', 'sent', 'signing') or a.version = 0 then return jsonb_build_object('available', false, 'open', false); end if;
+  if a.id is null or a.signed_at is not null or a.status not in ('draft', 'sent', 'signing') or a.version = 0 or a.sign_by < now() then return jsonb_build_object('available', false, 'open', false); end if;
   select * into av from agreement_versions where agreement_id = a.id and version = a.version;
   if coalesce((av.body->'fees'->>'bench_waiver')::boolean, false) then return jsonb_build_object('available', false, 'open', false); end if;
   v_body := (av.body->'fees'->>'freelancer_bps')::int; v_now := dela_agreement_fl_rate(a.id);
-  return jsonb_build_object('available', coalesce(v_now < v_body, false), 'open', true, 'from_bps', v_body, 'to_bps', v_now, 'version', a.version,
+  v_fl := exists (select 1 from agreement_signatures s where s.agreement_id = a.id and s.version = a.version and s.role = 'freelancer');
+  return jsonb_build_object('available', coalesce(case when v_fl then v_now < v_body else v_now <> v_body end, false), 'must', coalesce(not v_fl and v_now <> v_body, false), 'open', true, 'from_bps', v_body, 'to_bps', v_now, 'version', a.version,
     'paid_bps', dela_fee_charged('freelancer'), 'min_plan', (select name from plans where side = 'freelancer' and tier = 'plus'), 'upgrade_url', dela_setting_text('usage.upgrade_url', '/account/upgrade'),
     'attorney_signed', exists (select 1 from agreement_signatures s where s.agreement_id = a.id and s.version = a.version and s.role = 'attorney'),
-    'freelancer_signed', exists (select 1 from agreement_signatures s where s.agreement_id = a.id and s.version = a.version and s.role = 'freelancer'));
+    'freelancer_signed', v_fl);
 end $$;
 revoke all on function dela_agreement_fee_update(uuid) from public, anon, authenticated;
 grant execute on function dela_agreement_fee_update(uuid) to service_role;
+
+-- Writing the agreement again with the fee of the freelancer's plan: the check and the new version in one step, under
+-- the lock a signature takes, so it can never land on an agreement that both signed a moment before
+create or replace function dela_agreement_fee_version_add(p_person uuid, p_side text, p_agreement uuid, p_body jsonb, p_base int) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare a agreements; fu jsonb;
+begin
+  if dela_agreement_role(p_person, p_side, p_agreement) <> 'freelancer' then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+  select * into a from agreements where id = p_agreement for update;
+  fu := dela_agreement_fee_update(p_agreement);
+  if not coalesce((fu->>'available')::boolean, false) then return jsonb_build_object('ok', false, 'reason', 'fee_update_not_needed'); end if;
+  if p_base is distinct from a.version then return jsonb_build_object('ok', false, 'reason', 'changed_elsewhere', 'version', a.version); end if;
+  if (p_body->'fees'->>'freelancer_bps')::int is distinct from (fu->>'to_bps')::int then return jsonb_build_object('ok', false, 'reason', 'changed_elsewhere', 'version', a.version); end if;
+  return dela_agreement_version_add(p_person, p_side, p_agreement, p_body,
+    case when (fu->>'to_bps')::int < (fu->>'from_bps')::int then 'The freelancer''s platform fee, after they started a paid plan' else 'The freelancer''s platform fee, after their plan changed' end, p_base);
+end $$;
+revoke all on function dela_agreement_fee_version_add(uuid, text, uuid, jsonb, int) from public, anon, authenticated;
+grant execute on function dela_agreement_fee_version_add(uuid, text, uuid, jsonb, int) to service_role;
 
 -- For the freelancer's own pages: their fee today and the paid plans' fee
 create or replace function dela_fee_me(p_person uuid) returns jsonb language sql stable set search_path = public, extensions, pg_temp as $$
@@ -126,6 +152,11 @@ do $$ begin
   perform dela_patch_153('dela_health_db()', 'pv.fee_bps <> dela_fee_charged(pl.side)', 'pv.fee_bps <> dela_fee_standard(pl.side, pl.tier)', 1);
   -- The Subscription page: the standard fee of the member's own plan
   perform dela_patch_153('dela_subscription(uuid,text)', '''standard_fee_bps'', dela_fee_charged(p_side)', '''standard_fee_bps'', dela_fee_standard(p_side, dela_side_tier(p_person, p_side))', 1);
+  -- Signing: the freelancer signs only an agreement that holds the fee of the plan they hold at that moment
+  perform dela_patch_153('dela_agreement_sign(uuid,text,uuid,jsonb)', '  select * into a from agreements where id = p_agreement for update;',
+    '  select * into a from agreements where id = p_agreement for update;' || chr(10) ||
+    '  -- Step 153: the fee is fixed at the freelancer''s signature, from the plan they hold then' || chr(10) ||
+    '  if v_role = ''freelancer'' and coalesce((dela_agreement_fee_update(p_agreement)->>''must'')::boolean, false) then return jsonb_build_object(''ok'', false, ''reason'', ''fee_out_of_date''); end if;', 1);
 end $$;
 drop function dela_patch_153(text, text, text, int);
 

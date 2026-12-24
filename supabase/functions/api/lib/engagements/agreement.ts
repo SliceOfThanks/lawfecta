@@ -220,10 +220,11 @@ export function freelancerFeeNote(b: Record<string, any>, u: Record<string, any>
   const fe = b?.fees ?? {};
   if (!u || u.open !== true || fe.bench_waiver === true) return null;
   const bps = Number(fe.freelancer_bps), paid = Number(u.paid_bps), total = Number(fe.total_cents), floor = Number(fe.floor_cents ?? 0);
-  if (![bps, paid, total].every(Number.isFinite) || bps <= paid) return null;
-  const paidFee = Math.min(Math.max(Math.round(total * paid / 10000), floor), total);
-  return { bps, paid_bps: paid, fee_cents: Number(fe.freelancer_fee_cents), paid_fee_cents: paidFee, monthly: b.kind === "monthly",
-    can_update: u.available === true, attorney_signed: u.attorney_signed === true, min_plan: String(u.min_plan ?? ""), upgrade_url: String(u.upgrade_url ?? "") };
+  const to = Number.isFinite(Number(u.to_bps)) ? Number(u.to_bps) : bps;
+  if (![bps, paid, total].every(Number.isFinite) || (bps <= paid && u.available !== true)) return null;
+  const feeAt = (r: number) => Math.min(Math.max(Math.round(total * r / 10000), floor), total);
+  return { bps, paid_bps: paid, fee_cents: Number(fe.freelancer_fee_cents), paid_fee_cents: feeAt(paid), to_bps: to, to_fee_cents: feeAt(to), monthly: b.kind === "monthly",
+    can_update: u.available === true, must_update: u.must === true, attorney_signed: u.attorney_signed === true, min_plan: String(u.min_plan ?? ""), upgrade_url: String(u.upgrade_url ?? "") };
 }
 
 // What this person pays or receives, worked out from the signed body's own fees, so the screen, the api and the

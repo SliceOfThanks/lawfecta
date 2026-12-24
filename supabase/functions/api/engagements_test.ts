@@ -647,6 +647,9 @@ Deno.test("a payout or refund that is tried again is first looked up at Stripe: 
 Deno.test("step 68: free until hired. A freelancer on Free subscribes before signing; nothing else is gated", async () => {
   const set = (k: string, v: string) => pool.query("update settings set value = to_jsonb($2::text) where key = $1", [k, v]);
   await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', '{\"first_name\":\"Olga\",\"last_name\":\"Other\"}', '{}', 100, now()) on conflict do nothing", [other.id]);
+  // The old rule is dormant since step 153. This test keeps it working as it was built: its agreement is from before
+  // the Free plan's fee (the first day is set far ahead), so the fee in it does not move with the plan
+  await set("fee.freelancer_free_from", "2099-01-01");
   const fg = await hire(other, 60000, "gate");
   // With the setting empty the rule is off: nothing about it anywhere
   let v = (await call("GET", "/agreements/get?id=" + fg, other.token)).body;
@@ -686,7 +689,7 @@ Deno.test("step 68: free until hired. A freelancer on Free subscribes before sig
   v = (await call("GET", "/agreements/get?id=" + fg, other.token)).body;
   assertEquals([v.agreement.status, v.hire_gate], ["signed", undefined], "a signed engagement is never stopped by a lapsed plan");
   assertEquals((await pool.query("select (dela_hire_gate($1)->>'needed')::boolean n", [fg])).rows[0].n, false);
-  } finally { await set("fl.hire_min_tier", ""); await set("fl.hire_gate_from", ""); }
+  } finally { await set("fl.hire_min_tier", ""); await set("fl.hire_gate_from", ""); await set("fee.freelancer_free_from", ""); }
 });
 
 // Step 153 (Stacey 2026-12-24): "I want to remove that requirement and ... their transaction fee ... to be 7.5% instead
@@ -720,7 +723,7 @@ Deno.test("step 153: a freelancer on Free is hired with no subscription and pays
   let v = (await call("GET", "/agreements/get?id=" + a1, other.token)).body;
   assertEquals([v.ok, v.hire_gate, v.current.body.fees.freelancer_bps, v.current.body.fees.freelancer_plan_bps, v.current.body.fees.freelancer_fee_cents, v.current.body.fees.freelancer_receives_cents], [true, undefined, 750, 750, 6000, 74000]);
   assertEquals([v.current.body.fees.attorney_bps, v.current.body.fees.attorney_fee_cents], [500, 4000], "the attorney's fee does not follow the freelancer's plan");
-  assertEquals(v.fee_note, { bps: 750, paid_bps: 500, fee_cents: 6000, paid_fee_cents: 4000, monthly: false, can_update: false, attorney_signed: false, min_plan: "Freelancer Plus", upgrade_url: "/account/upgrade" });
+  assertEquals(v.fee_note, { bps: 750, paid_bps: 500, fee_cents: 6000, paid_fee_cents: 4000, to_bps: 750, to_fee_cents: 6000, monthly: false, can_update: false, must_update: false, attorney_signed: false, min_plan: "Freelancer Plus", upgrade_url: "/account/upgrade" });
   assertEquals((await call("POST", "/agreements/fee-update", other.token, { id: a1 })).body.reason, "fee_update_not_needed", "on Free there is nothing to lower");
   let av = (await call("GET", "/agreements/get?id=" + a1, att.token)).body;
   assertEquals([av.fee_note, av.hire_gate], [undefined, undefined], "the attorney is told nothing about the freelancer's plan");
@@ -748,7 +751,10 @@ Deno.test("step 153: a freelancer on Free is hired with no subscription and pays
   assertEquals((await sign(att, a2, 1, "Ann Attorney")).body.both_signed, false);
   await plan(other, "fl_plus");
   v = (await call("GET", "/agreements/get?id=" + a2, other.token)).body;
-  assertEquals([v.fee_note.can_update, v.fee_note.attorney_signed, v.fee_note.fee_cents, v.fee_note.paid_fee_cents], [true, true, 6000, 4000]);
+  assertEquals([v.fee_note.can_update, v.fee_note.must_update, v.fee_note.attorney_signed, v.fee_note.fee_cents, v.fee_note.to_bps, v.fee_note.to_fee_cents], [true, true, true, 6000, 500, 4000]);
+  // The fee is fixed at the freelancer's signature from the plan held then: they cannot sign the out-of-date version
+  assertEquals((await sign(other, a2, 1, "Olga Other")).body.reason, "fee_out_of_date");
+  assertEquals((await one("select count(*)::int n from agreement_signatures where agreement_id = $1 and role = 'freelancer'", [a2])).n, 0, "the refused signature leaves nothing behind");
   assertEquals((await call("POST", "/agreements/fee-update", att.token, { id: a2 })).body.reason, "not_found", "only the freelancer can ask for it");
   assertEquals((await call("POST", "/agreements/fee-update", fl2.token, { id: a2 })).body.reason, "not_found", "another member cannot touch this agreement");
   assertEquals((await one("select version from agreements where id = $1", [a2])).version, 1);
@@ -764,6 +770,48 @@ Deno.test("step 153: a freelancer on Free is hired with no subscription and pays
   // Back on Free later: the signed job keeps the lower fee
   await plan(other, "fl_free");
   assertEquals((await one("select dela_agreement_fl_rate($1) r", [a2])).r, 500);
+
+  // B2. Written on a paid plan, then back on Free before signing: no 5% on Free. They update, then sign at 7.5%
+  await plan(other, "fl_plus");
+  const a5 = await hire(other, 80000, "fee-e");
+  v = (await call("GET", "/agreements/get?id=" + a5, other.token)).body;
+  assertEquals([v.current.body.fees.freelancer_bps, v.fee_note], [500, undefined]);
+  await plan(other, "fl_free");
+  v = (await call("GET", "/agreements/get?id=" + a5, other.token)).body;
+  assertEquals([v.fee_note.bps, v.fee_note.to_bps, v.fee_note.to_fee_cents, v.fee_note.can_update, v.fee_note.must_update], [500, 750, 6000, true, true]);
+  assertEquals((await sign(other, a5, 1, "Olga Other")).body.reason, "fee_out_of_date", "an agreement written at 5% cannot be signed on Free");
+  assertEquals((await sign(att, a5, 1, "Ann Attorney")).body.both_signed, false, "the attorney may sign first; it completes nothing");
+  const up5 = (await call("POST", "/agreements/fee-update", other.token, { id: a5 })).body;
+  assertEquals([up5.ok, up5.version], [true, 2], JSON.stringify(up5));
+  v = (await call("GET", "/agreements/get?id=" + a5, other.token)).body;
+  assertEquals([v.current.body.fees.freelancer_bps, v.current.body.fees.freelancer_fee_cents, v.fee_note.must_update, v.fee_note.can_update], [750, 6000, false, false]);
+  assertEquals((await sign(other, a5, 2, "Olga Other")).body.both_signed, false);
+  // B3. After their own signature the fee can still go down before the attorney signs, never up
+  await plan(other, "fl_pro");
+  v = (await call("GET", "/agreements/get?id=" + a5, other.token)).body;
+  assertEquals([v.fee_note.can_update, v.fee_note.must_update, v.fee_note.to_bps], [true, false, 500]);
+  const up6 = (await call("POST", "/agreements/fee-update", other.token, { id: a5 })).body;
+  assertEquals([up6.ok, up6.version], [true, 3], JSON.stringify(up6));
+  assertEquals((await sign(other, a5, 3, "Olga Other")).body.both_signed, false);
+  await plan(other, "fl_free");
+  assertEquals((await call("POST", "/agreements/fee-update", other.token, { id: a5 })).body.reason, "fee_update_not_needed", "signed at 5% by the freelancer: leaving the plan before the attorney signs does not raise it");
+  assertEquals((await sign(att, a5, 3, "Ann Attorney")).body.both_signed, true);
+  assertEquals((await one("select freelancer_fee_cents f from agreements where id = $1", [a5])).f, 4000);
+  // B4. The update is checked again in the database, with the new version, under the lock a signature takes:
+  // on a job both have signed it writes nothing, whatever the caller sends
+  const stale = (await one("select dela_agreement_fee_version_add($1, 'freelancer', $2, '{\"fees\":{\"freelancer_bps\":500}}'::jsonb, 3) r", [other.id, a5])).r;
+  assertEquals([stale.ok, stale.reason], [false, "fee_update_not_needed"]);
+  assertEquals((await one("select dela_agreement_fee_version_add($1, 'attorney', $2, '{}'::jsonb, 1) r", [att.id, a1])).r.reason, "not_found", "never the attorney");
+  assertEquals((await one("select version from agreements where id = $1", [a5])).version, 3);
+  // An agreement past its signing day takes no fee update
+  await plan(other, "fl_free");
+  const a6 = await hire(other, 80000, "fee-f");
+  await call("GET", "/agreements/get?id=" + a6, other.token);
+  await plan(other, "fl_plus");
+  await pool.query("update agreements set sign_by = now() - interval '1 hour' where id = $1", [a6]);
+  assertEquals((await call("POST", "/agreements/fee-update", other.token, { id: a6 })).body.reason, "fee_update_not_needed");
+  await pool.query("update agreements set status = 'canceled' where id = $1", [a6]);
+  await plan(other, "fl_free");
 
   // C. An agreement started before the first day keeps the paid plans' fee, on Free too
   const a3 = await hire(other, 80000, "fee-c");

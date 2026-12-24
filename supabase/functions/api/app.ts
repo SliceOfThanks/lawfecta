@@ -10129,9 +10129,9 @@ async function agreementFeeUpdate(ctx: Ctx) {
   const fu = await rpc<Record<string, any>>(ctx, "dela_agreement_fee_update", { p_agreement: id });
   if (!fu?.available) return json(ctx, { ok: false, reason: "fee_update_not_needed" });
   const body = v.current.body;
-  return json(ctx, await rpc(ctx, "dela_agreement_version_add", { p_person: s.person_id, p_side: s.side, p_agreement: id,
-    p_body: body.kind === "monthly" ? buildBody(facts, undefined, body.scope) : buildBody(facts, body.milestones, body.scope),
-    p_note: "The freelancer's platform fee, after they started a paid plan", p_base: Number(fu.version) }));
+  // The check is made again with the new version, in one step under the lock a signature takes (dela_agreement_fee_version_add)
+  return json(ctx, await rpc(ctx, "dela_agreement_fee_version_add", { p_person: s.person_id, p_side: s.side, p_agreement: id,
+    p_body: body.kind === "monthly" ? buildBody(facts, undefined, body.scope) : buildBody(facts, body.milestones, body.scope), p_base: Number(fu.version) }));
 }
 
 // "No subcontractors on this engagement" (Step 7d part 3): the attorney chooses before both sign; the choice is written

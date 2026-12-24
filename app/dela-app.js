@@ -21705,7 +21705,8 @@
   var ENG_ERR = {
     engagements_off: "Agreements are not open for your account yet.", not_current_version: "There is a newer version of the agreement. Reload it and read the new version before signing.",
     plan_needed: "Start your subscription first. Being on Lawfecta is free until you are hired; to accept a job you need a paid plan. Reload this page after subscribing.",
-    fee_update_not_needed: "This agreement already has the lowest platform fee your plan gives. Reload the page.",
+    fee_update_not_needed: "This agreement already has the platform fee of your plan. Reload the page.",
+    fee_out_of_date: "Your plan changed since this agreement was written, so its platform fee is out of date. Reload the page, update the agreement, then sign it.",
     sign_needs_name_and_consent: "Type your full name and tick the box to sign.", sign_time_over: "The time to sign this agreement is over.",
     firm_details_missing: "Before you sign, add your firm's signatory, billing address and notice email in Profile, under \"Firm details\".",
     milestone_count: "Use between 1 and the most milestones allowed.", milestone_too_small: "Each milestone needs a title and at least the smallest amount.",
@@ -22555,7 +22556,7 @@
           ? "freelancer to start their subscription and sign" + (r.hire_gate.sign_by ? ", until " + D.date(r.hire_gate.sign_by) + ". If that day passes, the agreement closes and you can choose again." : ".") + " You are not charged until you have both signed."
           : waitWho + " to sign.") }));
       }
-      else { head("Sign the agreement", "Needs your signature"); box.appendChild(h("p", { class: "small muted", text: "Read the agreement under \"Agreement and fees\" below, then sign here." })); if (!att && r.fee_note) box.appendChild(feeNoteCard(r)); box.appendChild(signForm(r, theirSigned)); }
+      else { head("Sign the agreement", "Needs your signature"); box.appendChild(h("p", { class: "small muted", text: "Read the agreement under \"Agreement and fees\" below, then sign here." })); if (!att && r.fee_note) box.appendChild(feeNoteCard(r)); if (att || !(r.fee_note && r.fee_note.must_update)) box.appendChild(signForm(r, theirSigned)); }
       // Step 153: one who signed already and then started a paid plan can still ask for the lower fee
       if (!att && r.fee_note && r.fee_note.can_update && mySigned) box.appendChild(feeNoteCard(r));
     } else if ((a.status === "signed" || a.status === "active") && att) {
@@ -22669,13 +22670,17 @@
     var pc = function (bps) { return (bps / 100) + "%"; };
     var c = h("div", { class: "notice", id: "fee-note", role: "note", style: "margin:8px 0" });
     if (n.can_update) {
-      var go = h("button", { class: "blue", type: "button", id: "fee-note-update" }, "Update my fee to " + pc(n.paid_bps));
+      // The new fee is the one of the plan held now (to_bps): lower after starting a paid plan, higher after leaving one
+      var to = typeof n.to_bps === "number" ? n.to_bps : n.paid_bps, toFee = typeof n.to_fee_cents === "number" ? n.to_fee_cents : n.paid_fee_cents, up = to > n.bps;
+      var go = h("button", { class: "blue", type: "button", id: "fee-note-update" }, up ? "Update the agreement" : "Update my fee to " + pc(to));
       go.addEventListener("click", function () {
         go.disabled = true;
-        api.post("/agreements/fee-update", { id: a.id }).then(engOk).then(function () { engReload("Updated. The agreement now has your " + pc(n.paid_bps) + " platform fee. Read it and sign."); })
+        api.post("/agreements/fee-update", { id: a.id }).then(engOk).then(function () { engReload("Updated. The agreement now has your " + pc(to) + " platform fee. Read it and sign."); })
           .catch(function (e) { go.disabled = false; engFail(e); });
       });
-      c.appendChild(h("p", { style: "margin:0 0 8px", text: "You are on a paid plan now. This agreement was written with a " + pc(n.bps) + " platform fee (" + D.money(n.fee_cents) + per + "). On your plan the fee is " + pc(n.paid_bps) + " (" + D.money(n.paid_fee_cents) + per + "). Update the agreement before you sign it."
+      c.appendChild(h("p", { style: "margin:0 0 8px", text: (up
+        ? "Your plan changed since this agreement was written. It was written with a " + pc(n.bps) + " platform fee (" + D.money(n.fee_cents) + per + "). On your plan now the fee is " + pc(to) + " (" + D.money(toFee) + per + "). Update the agreement, then sign it."
+        : "You are on a paid plan now. This agreement was written with a " + pc(n.bps) + " platform fee (" + D.money(n.fee_cents) + per + "). On your plan the fee is " + pc(to) + " (" + D.money(toFee) + per + "). Update the agreement before you sign it.")
         + (n.attorney_signed ? " The attorney signs the updated agreement again." : "") }));
       c.appendChild(go);
       return c;

@@ -16,7 +16,7 @@ freelancer on Plus, Pro or Business pays 5%.
 
 - Freelancers on the Free plan (164 of 207 freelancer workspaces on 2026-12-24): they can be hired with no subscription.
 - Freelancers on Plus, Pro and Business, agencies included (an agency is on Business): nothing changes, 5%.
-- Attorneys: nothing changes. 5% on every plan. They are told nothing about the freelancer's plan.
+- Attorneys: nothing changes. 5% on every plan. No note about the freelancer's plan is shown to them. The agreement both sign lists the freelancer's platform fee in dollars, as it always has, so an attorney who compares it with the price can tell which fee applied.
 - The Lawfecta Team: the Plans page and the six-hour check know the two freelancer fees.
 
 ## What
@@ -60,6 +60,16 @@ a paid plan has a clear money reason: on one job over $480 a month of Plus ($12)
 - A freelancer signs on Free, then subscribes and expects the lower fee. The note says before signing that the fee
   stays for the job. If the attorney has not signed yet, the update button is still offered.
 - A freelancer downgrades after signing at 5%. The job keeps 5%.
+- A plan change between writing and signing (found by the second review, 2026-12-24): the agreement was written on a
+  paid plan and the freelancer is on Free when signing, or the other way round. The freelancer's signature is refused
+  ("fee_out_of_date") until the agreement is written again with the fee of the plan they hold now; the signing box is
+  replaced by the note with "Update the agreement" (higher) or "Update my fee to 5%" (lower). After their own
+  signature and before the attorney's, the fee can still go down, never up.
+- The update racing the attorney's signature: the check and the new version are one database step under the lock a
+  signature takes (dela_agreement_fee_version_add), so nothing is written on a job both have signed.
+- An agreement past its signing day takes no fee update.
+- A bench hire: the agency pays the freelancer's share at the paid plans' fee (5%), whatever plan the bench freelancer holds.
+- The first-day setting typed as an impossible date: read as no first day; nothing fails.
 - The attorney signed first, then the freelancer updates the fee. A new version: the attorney signs again. The note says so.
 - Two clicks on the update button: the second answers "fee_update_not_needed"; one version is written.
 - Someone else calls the update: only the freelancer of that agreement can.
@@ -67,7 +77,7 @@ a paid plan has a clear money reason: on one job over $480 a month of Plus ($12)
 - A setting typed wrong (Free below paid): the Free fee is never read lower than the paid fee, and the rules check
   and the six-hour check report it.
 - A plan version saved with the wrong fee: refused ("standard_fee"), per plan.
-- An agency agreement: the fee follows the agency owner's plan. Bench hires keep their own rule (agency.bench_fee_waiver).
+- An agency agreement: the fee follows the agency owner's plan.
 - Custom plans: still the only way below 5%. A custom plan never costs more than the member's standard fee.
 - The $10 minimum fee per side still applies.
 
@@ -104,3 +114,12 @@ Asked 2026-12-24 with recommended answers; Stacey: "Build with your answers".
 - Attorney: 5%, no word about the freelancer's plan.
 - Owner: admin Plans shows 7.5% on Freelancer Free and 5% elsewhere; a draft with another fee is refused.
 - Check the results: the signed job's fee does not move when the plan changes.
+
+## Known and left as they are (second review, 2026-12-24)
+
+- The proposal form's note uses the member's own plan. An agency team member on Free who proposes for the agency reads
+  7.5% although the agency's agreements follow the owner's plan (Business, 5%).
+- The agency split screens and the custom plan screens compare against the paid plans' fee. They differ only for an
+  agency owner on Free, which the plans do not allow, and for a custom plan given to a freelancer on Free.
+- Restoring an old version of the Freelancer Free plan that shows 5% is refused by the fee guard.
+- Running migration 0860 a second time adds two keys twice in one function's text; the result is the same.
