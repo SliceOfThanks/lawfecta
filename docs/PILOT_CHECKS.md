@@ -694,6 +694,17 @@ Stacey 2026-12-22: the agent check on the site (docs/tests/reports/step-143-ai-o
 | 148-8 | The Team creates a real program and enrolls real members from the admin page "Programs" | After the switch goes to the Team | Not yet | Only real use can show it. |
 
 
+## Courses & Products (step 150, built 2026-12-24, switch community_products)
+
+| # | What to confirm | How | State | Note |
+|---|---|---|---|---|
+| 150-1 | The website sends the fields Dela AI reads for a digital product: title, description, picture, price, link and category | The Team opens the admin page "Products" (https://www.lawfecta.co/dela-admin?tab=products), chooses "Read from the website now", then "Show fields" on one product of each side, and compares "Every field, as sent" with "What Dela AI read from it" | Not yet | The field names are a guess (setting community.products_fields). If the price or the link reads "Nothing read", put the real field name in that setting and read again. No release is needed. |
+| 150-2 | The price on a card is the same text as on the product's page on the website | Compare three products of each side with their pages on www.lawfecta.co | Not yet | Dela AI shows the website's own text and never works out a price. |
+| 150-3 | "View on Lawfecta" opens the product's own page on www.lawfecta.co, where it can be bought | Click it on one attorney product and one freelancer product | Not yet | The link is built from the site address and the product's link field, which is unproven. |
+| 150-4 | Post type 75 holds the attorney products and post type 74 the freelancer and agency products, and only published products come back | The two tables on the admin page "Products", against the website's own lists | Not yet | Ids from Stacey's screenshot of 2026-12-24. |
+| 150-5 | After a real purchase of a program's product, the card shows "You have this" and "Open in My Programs" | One test purchase by a test account, with the program's "Digital product id" set to the product's website id | Not yet | Depends on 148-4 (the purchase report) and on the product id being the post id the website sends. |
+| 150-6 | A product's picture shows on its card | Look at a product that has a picture on the website | Not yet | Shown only when the picture is on the website's own address. |
+
 ## Step 149: Profile audit by Dela AI (switch profile_audit on for the Lawfecta Team and the test accounts; profile_audit_score off; check file docs/tests/profile-audit-chatgpt-prompt.md)
 
 | # | What must be seen working | How we will know | State | Notes |

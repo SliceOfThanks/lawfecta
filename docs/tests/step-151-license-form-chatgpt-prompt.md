@@ -1,4 +1,4 @@
-You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 150. Two things changed for attorneys whose bar license is not verified yet. First, a repair: the pop-up "Add your bar license" used to be taller than the window, so its "Send for the check" button could not be used. Second, a new box: "Link to your state bar profile (optional)", in that pop-up and on the Profile page.
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 151. Two things changed for attorneys whose bar license is not verified yet. First, a repair: the pop-up "Add your bar license" used to be taller than the window, so its "Send for the check" button could not be used. Second, a new box: "Link to your state bar profile (optional)", in that pop-up and on the Profile page.
 
 Login (I log in for you, once; ask me when a step says so):
 - the owner: stacey@lawfecta.com (Attorney workspace and admin area)

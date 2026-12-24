@@ -38,7 +38,7 @@ The link is given with the license or any time while the license is "pending" or
 - The fix on a small phone window: the buttons stay inside the card (checked at 390 by 600).
 
 ## Help article
-"Verify your bar license" (docs/help/articles/attorney/verify-your-license.md, attorneys, switch attorney_verification) is revised: a new step 4 for the link, how to add it later with "Save the link", and two rules. Migration 0831.
+"Verify your bar license" (docs/help/articles/attorney/verify-your-license.md, attorneys, switch attorney_verification) is revised: a new step 4 for the link, how to add it later with "Save the link", and two rules. Migration 0833.
 
 ## Settings and switches it uses
 - Switch license_bar_link (new): the link box. Set to Everyone at the release, because Stacey asked for the feature in her own words and the box is optional.
@@ -60,4 +60,4 @@ The link is given with the license or any time while the license is "pending" or
 - A bad link is refused under its box; a good one is saved with the license; the license still waits for the Team.
 - The Profile page shows the link on the license, and "Save the link" changes it.
 - The admin card shows the link, the website name and the caution.
-- Tests: supabase/tests/license_bar_link_test.sql, supabase/functions/api/profiles_test.ts (step 150), tests/pw/license-form-test.js.
+- Tests: supabase/tests/license_bar_link_test.sql, supabase/functions/api/profiles_test.ts (step 151), tests/pw/license-form-test.js.

@@ -7933,7 +7933,7 @@
     return card;
   }
 
-  // Step 150: on a license that is still being checked, the attorney adds, changes or clears the link to their state bar profile
+  // Step 151: on a license that is still being checked, the attorney adds, changes or clears the link to their state bar profile
   function licenseLinkRow(l) {
     var box = h("input", { type: "url", id: "lic-link-" + l.id, style: "width:100%", maxlength: "500", placeholder: "https://", autocomplete: "off", inputmode: "url" });
     box.value = l.profile_url || "";
@@ -7962,7 +7962,7 @@
     var name = h("input", { type: "text", "aria-label": "Name on the bar record", style: "width:100%" });
     name.value = (prof.body.first_name + " " + prof.body.last_name).trim();
     var email = h("input", { type: "email", "aria-label": "Email for the check", style: "width:100%", placeholder: "you@yourfirm.com" });
-    // Step 150: the optional link to the attorney's own page on the state bar's website
+    // Step 151: the optional link to the attorney's own page on the state bar's website
     var link = set.bar_link_on ? h("input", { type: "url", id: "prof-lic-link", style: "width:100%", maxlength: "500", placeholder: "https://", autocomplete: "off", inputmode: "url" }) : null;
     var mEmail = h("input", { type: "radio", name: "dela-lic-method", value: "email", checked: true });
     var mVideo = h("input", { type: "radio", name: "dela-lic-method", value: "video" });
@@ -17691,6 +17691,7 @@
       if (hubMarketOn()) views = hubMarketViews(views, pagesOn); // Step 146: Learning (Resources, Events) and, for attorneys, Marketplace
       if (vaultOn()) views.push(["vault", "Member Vault"]); // Step 147
       hubLearnNav(views); // step 148: "Learning", when one of its sections is open to this member
+      hubProductsNav(views); // step 150: "Courses & Products" in the Learning menu, after "My Programs"
       if (hub.view !== "search" && !views.some(function (x) { return x[0] === hub.view; })) hub.view = "overview";
       if (!spaces.some(function (s) { return s.key === hub.space; })) hub.space = spaces.length ? spaces[0].key : "";
       var spaceOf = function (k) { return spaces.filter(function (s) { return s.key === k; })[0] || null; };
@@ -17763,6 +17764,7 @@
           left.appendChild(bp);
         }
         if (hubMarketOn()) hubMarketOverview(left, go); // Step 146: "Recommended resources", and the "Resources" tile for freelancers
+        if (prodOn()) hubProductsOverview(left, paint); // step 150: the "Courses & Products" button
         if (pagesOn) {
           var ap = hubPanel("Professional articles", hubLink("Browse all", function () { go("articles"); }, "hb-browse-all"), "hb-articles"), al = h("div", { id: "hb-articles-list" });
           ap.appendChild(al); left.appendChild(ap); articlesInto(al, "", 3, "No articles yet.");
@@ -17812,13 +17814,14 @@
       }
 
       function search() {
-        main.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: "hb-found-h", text: "Results for \"" + hub.find + "\"" }), h("p", { text: "Discussions in your spaces" + (pagesOn ? ", and articles." : ".") })),
+        main.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: "hb-found-h", text: "Results for \"" + hub.find + "\"" }), h("p", { id: "hb-found-sub", text: "Discussions in your spaces" + hubFoundAlso([pagesOn ? "articles" : "", hubMarketOn() ? "resources" : "", prodOn() ? "products" : ""]) })),
           h("button", { class: "ghost small", type: "button", id: "hb-clear", onclick: function () { hub.find = ""; find.value = ""; go("overview"); } }, "Clear search")));
         var dl = h("div", { id: "hb-found-topics" }), dp = hubPanel("Discussions", null, "hb-found-d"), dh = dp.querySelector("h2");
         dp.appendChild(dl); main.appendChild(dp);
         listInto(dl, { q: hub.find, offset: hub.offset }, { none: "No discussion has these words.", withSpace: true, pager: true, count: function (n) { dh.textContent = "Discussions (" + n + ")"; } });
         if (pagesOn) { var al = h("div", { id: "hb-found-articles" }), ap = hubPanel("Articles", null, "hb-found-a"); ap.appendChild(al); main.appendChild(ap); articlesInto(al, hub.find, 20, "No article has these words."); }
         if (hubMarketOn()) hubMarketSearch(main, hub.find); // Step 146: resources with these words
+        if (prodOn()) hubProductsSearch(main, hub.find, paint); // step 150: courses and products with these words
       }
 
       function paint() {
@@ -17832,6 +17835,7 @@
         else if (hub.view === "events" && pagesOn) { var eb2 = h("div", { id: "com-body" }); main.appendChild(eb2); eventsView(eb2); }
         else if (hubMarketOn() && hubMarketPage(hub.view, main)) { /* Step 146: Resources, Member Services, Member Promotions */ }
         else if (hub.view === "vault" && vaultOn()) hubVault(main); // Step 147
+        else if (hub.view === "products" && prodOn() && hubMarketOn()) hubProducts(main, paint); // step 150
         else if (hub.view === "learning" && hubLearnSections().length) hubLearning(main, paint, nav); // step 148
         else { hub.view = "overview"; overview(); }
       }
@@ -18020,7 +18024,7 @@
             if (isTopic && !gone) {
               acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-pin", onclick: function () { manage({ action: t.pinned ? "unpin" : "pin" }, t.pinned ? "Unpinned." : "Pinned to the top of its space."); } }, t.pinned ? "Unpin" : "Pin"));
               if (t.closed) acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-reopen", onclick: function () { manage({ action: "reopen" }, "Reopened."); } }, "Reopen discussion"));
-              else acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-close", onclick: function () { ask("Close this discussion", function (reason) { manage({ action: "close", reason: reason }, "Closed. The member who started it was told why."); }); } }, "Close discussion"));
+              else acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-close", onclick: function () { ask("Close this discussion", function (reason) { manage({ action: "close", reason: reason }, "Closed. The author was told why."); }); } }, "Close discussion"));
               acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-label", onclick: function () {
                 D.clear(slot);
                 var sel = hubLabelSelect("hb-m-label-pick", kit.labels, t.label_id || "", t.label || ""); sel.setAttribute("aria-label", "Label");
@@ -18029,7 +18033,7 @@
               acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-move", onclick: function () {
                 D.clear(slot);
                 var sel = h("select", { id: "hb-m-move-pick", "aria-label": "Space to move to" }, kit.spaces.filter(function (x) { return x.key !== t.board; }).map(function (x) { return h("option", { value: x.key, text: x.name }); }));
-                slot.appendChild(h("div", { class: "row hb-tools" }, sel, h("button", { class: "ghost small", type: "button", onclick: function () { manage({ action: "move", board: sel.value }, "Moved. The member who started it was told."); } }, "Move here")));
+                slot.appendChild(h("div", { class: "row hb-tools" }, sel, h("button", { class: "ghost small", type: "button", onclick: function () { manage({ action: "move", board: sel.value }, "Moved. The author was told."); } }, "Move here")));
               } }, "Move"));
             }
             if (gone) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/moderate", Object.assign({ remove: false }, key)).then(comOk).then(again("Put back")).catch(hubFail); } }, "Put back"));
@@ -18458,7 +18462,8 @@
       if (!r.on) { list.appendChild(h("p", { class: "notice", text: PG_ERR.not_open })); return; }
       if (!r.programs.length) {
         list.appendChild(h("section", { class: "hb-panel pg-empty", id: "pg-empty" }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("library")),
-          h("div", null, h("h3", { text: "You are not enrolled in a program yet" }), h("p", { text: "When you join a Lawfecta program, its course and its tools show here." }))));
+          h("div", null, h("h3", { text: "You are not enrolled in a program yet" }), h("p", { text: "When you join a Lawfecta program, its course and its tools show here." }),
+            prodOn() ? hubLink("Browse Courses & Products", function () { prodGo(); repaint(); window.scrollTo(0, 0); }, "pg-browse") : null)));
         return;
       }
       r.programs.forEach(function (p) {
@@ -18861,6 +18866,119 @@
     D.toast(app, text, bad);
   }
   function cardFail(key) { return function (e) { cardSay(key, e && e.reason ? gigErr(e) : D.errorText(e && e.message ? e.message : String(e)), true); }; }
+
+  // ---------- Step 150: Courses & Products (docs/briefs/step-150-community-products.md) ----------
+  // Behind the switches community_hub and community_products. The website sells Lawfecta's courses and products; this
+  // page lists the ones for the member's own workspace (attorneys, or freelancers and agencies: the server picks, and
+  // refuses the other side) and each card opens the product's own page on the website in a new tab. Nothing is bought
+  // in Dela AI. The price is the website's own text. With step 146 on, the page is an entry of the "Learning" menu,
+  // after "My Programs"; without it, "Learning" is one link and the page is a section there, as step 148 does.
+  function prodOn() { return hubOn() && !!(me.switches || {}).community_products; }
+  var pr = { q: "", category: "", side: "", read: false };
+  var PR_NAME = "Courses & Products";
+  HUB_LEARN.push({ key: "products", name: PR_NAME, sort: 20, on: function () { return prodOn() && !hubMarketOn(); }, draw: function (box, repaint) { hubProducts(box, repaint); } });
+  function hubProductsNav(views) {
+    if (!prodOn()) return;
+    if (hubMarketOn()) {
+      var at = -1;
+      views.forEach(function (x, i) { if (x[0] === "learning") at = i + 1; });
+      if (at < 0) views.forEach(function (x, i) { if (at < 0 && x[2] === "learning") at = i; });
+      views.splice(at < 0 ? views.length : at, 0, ["products", PR_NAME, "learning"]);
+    }
+    // A link can name the page: /dela?tab=community&view=products
+    if (!pr.read) {
+      pr.read = true;
+      var want = "";
+      try { want = new URLSearchParams(location.search).get("view") || ""; } catch (e) { want = ""; }
+      if (want === "products") prodGo();
+    }
+  }
+  // Where the page lives depends on whether the Learning menu of step 146 is there
+  function prodGo() { if (hubMarketOn()) hub.view = "products"; else { hub.view = "learning"; hub.learn = "products"; } }
+  // ", and articles." / ", articles and resources." / ", articles, resources and products."
+  function hubFoundAlso(list) {
+    var a = list.filter(Boolean);
+    if (!a.length) return ".";
+    if (a.length === 1) return ", and " + a[0] + ".";
+    return ", " + a.slice(0, -1).join(", ") + " and " + a[a.length - 1] + ".";
+  }
+  // A link or a picture is written only for an https address on the website's own host, which the server names
+  function prodOnSite(url, host) {
+    try { var u = new URL(String(url || "")); return !!host && u.protocol === "https:" && u.host === host && !u.username && !u.password; } catch (e) { return false; }
+  }
+  // The button of a product: "Open in My Programs" for a member who has it, or the product's page on the website
+  function prodAction(x, host, repaint) {
+    if (x.program_id && pgOn()) return h("button", { class: "small", type: "button", "aria-label": "Open in My Programs: " + x.title, onclick: function () { pgWant(x.program_id); repaint(); window.scrollTo(0, 0); } }, "Open in My Programs");
+    if (!prodOnSite(x.url, host)) return h("span", { class: "muted small pr-nolink", text: "The page for this one is not ready yet." });
+    return h("a", { class: "pg-btn o pr-go", href: x.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "View on Lawfecta: " + x.title + " (opens in a new tab)" }, "View on Lawfecta");
+  }
+  function prodCard(x, host, repaint) {
+    var have = !!(x.program_id && pgOn());
+    var art = h("div", { class: "hb-art pr-art" }, h("span", null, x.category ? h("span", { class: "hb-tag neutral", text: x.category }) : null), icon("book"));
+    if (prodOnSite(x.image_url, host)) {
+      var img = h("img", { class: "pr-img", src: x.image_url, alt: "", loading: "lazy", referrerpolicy: "no-referrer" });
+      img.addEventListener("error", function () { img.remove(); art.classList.remove("has-img"); });
+      art.classList.add("has-img"); art.insertBefore(img, art.firstChild);
+    }
+    return h("article", { class: "hb-listing pr-card", "data-product": x.id }, art,
+      h("div", { class: "hb-lbody" }, h("div", { class: "hb-lrow" }, h("small", { text: "Lawfecta" }), have ? h("span", { class: "hb-tag green pr-have", text: "You have this" }) : null), h("h3", { text: x.title }),
+        x.text ? h("p", { class: "pr-text", text: x.text }) : null, x.price ? h("strong", { class: "hb-price pr-price", text: x.price }) : null, h("div", { class: "hb-lacts" }, prodAction(x, host, repaint))));
+  }
+  function hubProducts(main, repaint) {
+    var S = pr, team = h("div", { id: "hb-prod-team" });
+    hubCatalog(main, { id: "hb-prod", title: PR_NAME, desc: "Courses, templates and tools from Lawfecta.", find: "Search courses and products", state: S, key: "products", one: "product", many: "products",
+      none: "No courses or products yet. New ones show here when Lawfecta publishes them.", noneF: "No course or product matches your search.",
+      url: function (off) { return mpQuery("/community/products", { q: S.q, category: S.category, side: S.side }, off); },
+      cats: function (r, sel) {
+        var list = r.categories || [], host = r.site_host || "";
+        main._prHost = host;
+        if (S.category && !list.some(function (c) { return c.toLowerCase() === S.category.toLowerCase(); })) list = list.concat([S.category]);
+        D.clear(sel); sel.appendChild(h("option", { value: "", text: "All categories" }));
+        list.forEach(function (c) { sel.appendChild(h("option", { value: c, text: c, selected: c.toLowerCase() === S.category.toLowerCase() })); });
+        // The Lawfecta Team may look at both lists; a member has only their own
+        D.clear(team);
+        if (r.team) {
+          var pick = function (a, text) { return h("button", { type: "button", class: "hb-chip", "aria-pressed": String(r.audience === a), "data-products": a, onclick: function () { S.side = a; S.category = ""; repaint(); } }, text); };
+          team.appendChild(h("div", { class: "hb-chips", role: "group", "aria-label": "Which products to look at" }, pick("attorney", "Attorney products"), pick("freelancer", "Freelancer products")));
+          team.appendChild(h("p", { class: "muted small", id: "hb-prod-team-note" }, h("span", { text: "You are on the Lawfecta Team, so you can look at both lists. A member sees only the list of their own workspace. " }),
+            h("a", { href: "/dela-admin?tab=products", id: "hb-prod-admin", text: "See what was read from the website in the admin area" })));
+        }
+      },
+      after: function (r, box) { box.appendChild(h("p", { class: "small muted", id: "hb-prod-note", role: "note", text: "You buy on the Lawfecta website (" + (r.site_host || "www.lawfecta.co") + "). \"View on Lawfecta\" opens the product's page there in a new tab." })); box.appendChild(mpRefreshed(r)); },
+      card: function (x) { return prodCard(x, main._prHost || "", repaint); } });
+    var tools = main.querySelector("#hb-prod-tools");
+    if (tools) tools.parentNode.insertBefore(team, tools);
+  }
+  // The Overview: one small button to the page
+  function hubProductsOverview(left, repaint) {
+    var tiles = me.side === "freelancer" ? left.querySelector("#hb-offer .hb-tiles") : null;
+    if (!tiles) {
+      var bp = me.side === "freelancer" ? hubPanel("Build your professional business", null, "hb-offer") : hubPanel("Learning", null, "hb-learn-offer");
+      tiles = h("div", { class: "hb-tiles" }); bp.appendChild(tiles);
+      var after = left.querySelector("#hb-offer");
+      if (after && after.nextSibling) left.insertBefore(bp, after.nextSibling); else left.appendChild(bp);
+    }
+    tiles.appendChild(h("button", { class: "hb-tile", type: "button", id: "hb-products-tile", onclick: function () { prodGo(); repaint(); window.scrollTo(0, 0); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("book")),
+      h("span", null, h("strong", { text: PR_NAME }), h("small", { text: "Courses and tools from Lawfecta" }))));
+  }
+  // The search box of Community also finds the member's own side's courses and products
+  function hubProductsSearch(main, words, repaint) {
+    var list = h("div", { id: "hb-found-products" }, h("p", { class: "muted", text: "Loading..." })), panel = hubPanel(PR_NAME, null, "hb-found-p"), head = panel.querySelector("h2");
+    panel.appendChild(list); main.appendChild(panel);
+    api.get(mpQuery("/community/products", { q: words, limit: "20" })).then(function (r) {
+      if (!list.isConnected) return;
+      D.clear(list);
+      if (!r || !r.ok || !r.products.length) { list.appendChild(h("p", { class: "muted hb-none", text: "No course or product has these words." })); return; }
+      head.textContent = PR_NAME + " (" + r.total + ")";
+      r.products.forEach(function (x) {
+        var have = !!(x.program_id && pgOn());
+        list.appendChild(h("div", { class: "hb-row pr-row", "data-product": x.id }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("book")),
+          h("div", { class: "hb-row-main" }, h("strong", { class: "pr-row-t", text: x.title }),
+            h("div", { class: "hb-meta" }, h("span", { text: ["Lawfecta", x.category, x.price].filter(Boolean).join(" · ") }), have ? h("span", { class: "hb-tag green", text: "You have this" }) : null)),
+          prodAction(x, r.site_host || "", repaint)));
+      });
+    }).catch(function () { if (list.isConnected) { D.clear(list); list.appendChild(h("p", { class: "muted hb-none", text: "The courses and products could not load just now." })); } });
+  }
 
   // ---------- The agency bench (Step 7d part 2a): a bench agreement with a signed fee split ----------
   function pct(bps) { var n = bps / 100; return (n % 1 === 0 ? String(n) : n.toFixed(1)) + "%"; }
@@ -32659,7 +32777,7 @@
       var back = h("div", { class: "dw-modal-back" });
       var close = function (res) { if (back.parentNode) back.parentNode.removeChild(back); if (opener && opener.focus && opener.isConnected) opener.focus(); then(res); };
       var reason = why === "post" ? "Freelancers only see gigs from verified attorneys." : why === "call" ? "Freelancers take calls only from verified attorneys." : "Freelancers hear only from verified attorneys.";
-      // Fix (step 150): the form is taller than a laptop screen. It used to run out of the bottom of the card, with
+      // Fix (step 151): the form is taller than a laptop screen. It used to run out of the bottom of the card, with
       // "Send for the check" over the page behind. Now the form scrolls inside the card and the buttons stay in view.
       var body = h("div", { class: "st-part", id: "lic-body", style: "overflow:auto;min-height:0;flex:1 1 auto;padding:0 4px 4px 0" });
       var foot = h("div", { id: "lic-foot", style: "flex:none;padding-top:10px" });
@@ -32676,7 +32794,7 @@
         var name = h("input", { type: "text", id: "lic-name", maxlength: "200", autocomplete: "name" });
         name.value = (((p.body || {}).first_name || "") + " " + ((p.body || {}).last_name || "")).trim();
         var email = h("input", { type: "email", id: "lic-email", maxlength: "200", placeholder: "you@yourfirm.com", autocomplete: "email" });
-        // Step 150: the optional link to the attorney's own page on the state bar's website
+        // Step 151: the optional link to the attorney's own page on the state bar's website
         var link = set.bar_link_on ? h("input", { type: "url", id: "lic-link", maxlength: "500", placeholder: "https://", autocomplete: "off", inputmode: "url" }) : null;
         var mEmail = h("input", { type: "radio", name: "lic-method", id: "lic-m-email", value: "email", checked: true });
         var mVideo = h("input", { type: "radio", name: "lic-method", id: "lic-m-video", value: "video" });

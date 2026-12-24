@@ -1,4 +1,4 @@
--- Step 150 (docs/briefs/step-150-license-form-and-bar-link.md, Stacey 2026-12-24): an attorney may paste the link to
+-- Step 151 (docs/briefs/step-151-license-form-and-bar-link.md, Stacey 2026-12-24): an attorney may paste the link to
 -- their own page on the state bar's website when they add a license ("CA has public links"). The link is optional and
 -- saves the Lawfecta Team the lookup. It is never proof that the license belongs to the member: the email check or the
 -- video call still does that. The link is only stored and shown; the server never opens it.
@@ -6,12 +6,12 @@
 -- functions that gain lines. Nothing is removed or renamed.
 
 insert into feature_switches (key, label, gate) values
-  ('license_bar_link', 'Bar license: an attorney can paste the link to their state bar profile (step 150)', 'Stacey asked for it 2026-12-24; the step 150 check file')
+  ('license_bar_link', 'Bar license: an attorney can paste the link to their state bar profile (step 151)', 'Stacey asked for it 2026-12-24; the step 151 check file')
 on conflict (key) do nothing;
 
 insert into settings (key, value, label, section, unit, status, source, note) values
   ('verify.link_changes_per_day', '10'::jsonb, 'Bar license: how many times a day an attorney can change the state bar link on one license', 'Profiles and verification', 'changes', 'R',
-   'Step 150 brief (suggested by Claude, the same number as licenses added in a day)', 'Each change is written to the license history the Lawfecta Team reads.')
+   'Step 151 brief (suggested by Claude, the same number as licenses added in a day)', 'Each change is written to the license history the Lawfecta Team reads.')
 on conflict (key) do nothing;
 
 alter table licenses add column if not exists profile_url text not null default '';

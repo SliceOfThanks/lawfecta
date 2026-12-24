@@ -1,4 +1,4 @@
--- Step 150 tests: the link to the attorney's state bar profile on a license (migration 0830). Run with tools/dbtest.sh.
+-- Step 151 tests: the link to the attorney's state bar profile on a license (migration 0832). Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
 
 create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$

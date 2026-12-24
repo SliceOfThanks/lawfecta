@@ -24,7 +24,7 @@
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
   var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["help", "Help Center"], ["training", "Dela AI training"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
-    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["discussions", "Discussions"], ["resources", "Resources"], ["vault", "Member Vault"], ["programs", "Programs"], ["audit", "Audit log"], ["jobs", "Jobs"]];
+    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["discussions", "Discussions"], ["resources", "Resources"], ["vault", "Member Vault"], ["programs", "Programs"], ["products", "Products"], ["audit", "Audit log"], ["jobs", "Jobs"]];
   // Someone whose only team role is "growth" starts on the one page they may open
   // Step 98: the Team opens on To do (what waits on them); finance staff, who do no checks, on Release Control
   var mayCheck = (me.staff || []).some(function (x) { return x === "owner" || x === "reviewer" || x === "support"; });
@@ -107,7 +107,7 @@
   // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
   var NLA = !!((me.switches || {}).new_layout);
   var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "referrals", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "training", "aifiles", "catalog", "trials", "usage", "code"]],
-    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "discussions", "resources", "vault", "programs", "audit", "jobs"]]];
+    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "discussions", "resources", "vault", "programs", "products", "audit", "jobs"]]];
   var LABEL = { account: "My account" };
   TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
   function pref(key, val) {
@@ -307,7 +307,7 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, discussions: discussions, resources: resourcesTab, vault: vaultTab, programs: programs, audit: audit, jobs: jobs })[tab]();
+    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, discussions: discussions, resources: resourcesTab, vault: vaultTab, programs: programs, products: productsTab, audit: audit, jobs: jobs })[tab]();
   }
 
   // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
@@ -1776,7 +1776,7 @@
   // Step 145: every Community discussion in one place, with the Lawfecta Team's actions and the label list
   var dq = { board: "", state: "", label: "", q: "", offset: 0, open: "" };
   var DQ_STATES = [["", "Every state"], ["needs_answer", "Needs an answer"], ["solved", "Solved"], ["reported", "Reported"], ["pinned", "Pinned"], ["closed", "Closed"], ["removed", "Removed"], ["images", "Has images"]];
-  var DQ_ERR = { reason_needed: "Write the reason first (at least 5 letters). The member is told.", too_many_pins: "This space already has its full number of pinned discussions. Unpin one first.",
+  var DQ_ERR = { reason_needed: "Write the reason first (at least 5 letters). The author is told.", too_many_pins: "This space already has its full number of pinned discussions. Unpin one first.",
     author_cannot_read: "The member who started this discussion cannot read that space, so it cannot be moved there.", has_replies: "Other members replied in this private space, for its readers only. It cannot be moved to another space.", not_open: "That is turned off.", not_found: "That is not there any more. Reload the list.",
     name_needed: "Write a label name of 2 to 40 letters.", name_taken: "A label with that name is already on the list.", label_not_found: "That label is not on the list any more.", forbidden: "Only the Lawfecta Team can do that." };
   function discussions() {
@@ -1796,7 +1796,7 @@
       q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
       var badge = function (text, cls) { return h("span", { class: "badge" + (cls ? " " + cls : ""), style: "margin:0 4px 4px 0", text: text }); };
       function panel(x) {
-        var why = h("input", { "aria-label": "Reason", maxlength: "500", placeholder: "Reason, for closing or removing. The member is told.", style: "flex:1;min-width:220px" });
+        var why = h("input", { "aria-label": "Reason", maxlength: "500", placeholder: "Reason, for closing or removing. The author is told.", style: "flex:1;min-width:220px" });
         var lab = pick("dq-m-label", "Label for this discussion", [["", "No label"]].concat(labels.map(function (l) { return [l.id, l.name + (l.hidden ? " (hidden)" : "")]; })), x.label_id || "");
         var mv = pick("dq-m-space", "Space to move to", spaces.filter(function (sp) { return sp.key !== x.board; }).map(function (sp) { return [sp.key, sp.name]; }), "");
         var edits = h("div", { id: "dq-edits" });
@@ -1824,9 +1824,9 @@
             gone ? null : x.closed ? h("button", { class: "ghost small", type: "button", id: "dq-reopen", onclick: act(function () { return { action: "reopen", topic_id: x.id }; }, "Reopened.") }, "Reopen discussion") : null,
             h("button", { class: "ghost small", type: "button", id: "dq-edits-show", onclick: showEdits }, "Earlier wording" + (x.edits ? " (" + x.edits + ")" : ""))),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, lab, h("button", { class: "ghost small", type: "button", id: "dq-label-save", onclick: act(function () { return { action: "label", topic_id: x.id, label_id: lab.value }; }, "Label saved.") }, "Save label"),
-            mv.options.length ? mv : null, mv.options.length ? h("button", { class: "ghost small", type: "button", id: "dq-move", onclick: act(function () { return { action: "move", topic_id: x.id, board: mv.value }; }, "Moved. The member who started it was told.") }, "Move to this space") : null),
+            mv.options.length ? mv : null, mv.options.length ? h("button", { class: "ghost small", type: "button", id: "dq-move", onclick: act(function () { return { action: "move", topic_id: x.id, board: mv.value }; }, "Moved. The author was told.") }, "Move to this space") : null),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, gone ? null : why,
-            gone || x.closed ? null : h("button", { class: "ghost small", type: "button", id: "dq-close", onclick: act(function () { return { action: "close", topic_id: x.id, reason: why.value }; }, "Closed. The member who started it was told why.") }, "Close discussion"),
+            gone || x.closed ? null : h("button", { class: "ghost small", type: "button", id: "dq-close", onclick: act(function () { return { action: "close", topic_id: x.id, reason: why.value }; }, "Closed. The author was told why.") }, "Close discussion"),
             gone ? h("button", { class: "ghost small", type: "button", id: "dq-back", onclick: function () { api.post("/community/moderate", { topic_id: x.id, remove: false }).then(good).then(function () { ok("Put back."); discussions(); }).catch(say); } }, "Put back")
               : h("button", { class: "ghost small", type: "button", id: "dq-remove", onclick: function () { api.post("/community/moderate", { topic_id: x.id, remove: true, reason: why.value }).then(good).then(function () { ok("Removed. The author was told why."); discussions(); }).catch(say); } }, "Remove discussion")),
           x.closed && x.closed_reason ? h("p", { class: "muted small", style: "margin:0", text: "Closed. Reason: " + x.closed_reason }) : null,
@@ -1998,7 +1998,7 @@
   // server keeps only the address inside it, and this page shows that address as plain text.
   var VT_NAMES = { attorney: "Attorney vault", freelancer: "Freelancer and agency vault" };
   var VT_WHO = { attorney: "Attorneys see this vault, in their Attorney workspace.", freelancer: "Freelancers, agency owners and agency team members see this vault, in their Freelancer workspace." };
-  var VT_ERR = { no_address: "No address was found in what you pasted. Paste the whole embed code from Baseline, or the address that starts with https://.",
+  var VT_ERR = { no_address: "No address was found in what you pasted. Paste the whole embed code from Beacon, or the address that starts with https://.",
     bad_address: "That address cannot be used. It must start with https:// and hold no spaces, quotes, port or login.",
     host_not_allowed: "That embed code comes from a host that is not on the list of allowed hosts, so it was not saved.",
     bad_path: "Type the page as the part after the website's address, starting with / (for example /member-vault-attorneys). Letters, digits, / - _ and . only.",
@@ -2014,16 +2014,16 @@
       var badge = function (text, cls, id) { return h("span", { class: "badge" + (cls ? " " + cls : ""), id: id, text: text }); };
       function card(v) {
         var a = v.audience, id = "vt-" + a, base = v.source_type === "baseline";
-        var type = h("select", { id: id + "-type", "aria-label": "Source of the " + VT_NAMES[a] }, h("option", { value: "baseline", text: "Baseline embed", selected: base }),
+        var type = h("select", { id: id + "-type", "aria-label": "Source of the " + VT_NAMES[a] }, h("option", { value: "baseline", text: "Beacon embed", selected: base }),
           h("option", { value: "site_page", text: "Lawfecta website page" + (r.site_page_on ? "" : " (off for now)"), selected: !base, disabled: !r.site_page_on && base }));
-        var embed = h("textarea", { id: id + "-embed", "aria-label": "Baseline embed code for the " + VT_NAMES[a], rows: "4", maxlength: "4000", placeholder: "Paste the embed code from Baseline here", style: "width:100%" });
+        var embed = h("textarea", { id: id + "-embed", "aria-label": "Beacon embed code for the " + VT_NAMES[a], rows: "4", maxlength: "4000", placeholder: "Paste the iFrame embed code from Beacon here", style: "width:100%" });
         var path = h("input", { id: id + "-path", "aria-label": "Lawfecta website page for the " + VT_NAMES[a], maxlength: "200", placeholder: "/member-vault-" + (a === "attorney" ? "attorneys" : "freelancers"), value: v.site_path || "", style: "flex:1;min-width:220px" });
         var state = v.shown ? badge("On: members see this vault", "ready", id + "-state") : v.enabled ? badge("On, but its source does not work: members see \"Coming soon\"", "held", id + "-state") : badge("Off: members see \"Coming soon\"", "held", id + "-state");
         return h("div", { class: "card", id: id }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("h2", { style: "margin:0", text: VT_NAMES[a] }), state),
           h("p", { class: "muted small", text: VT_WHO[a] }),
           h("h3", { text: "Source" }),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, type, h("button", { class: "ghost small", type: "button", id: id + "-type-save", onclick: save(function () { return { audience: a, source_type: type.value }; }, "Source changed.") }, "Use this source")),
-          h("h3", { text: "Baseline embed code" }),
+          h("h3", { text: "Beacon embed code" }),
           h("p", { class: "small", id: id + "-url", style: "overflow-wrap:anywhere" }, h("span", { class: "muted", text: v.embed_url ? "Address in use" + (v.embed_kind === "script" ? " (a script)" : "") + ": " : "No address saved yet." }), v.embed_url ? h("code", { text: v.embed_url }) : null,
             v.embed_url && !v.embed_host_ok ? h("span", { class: "badge held", style: "margin-left:6px", text: "Its host is not on the list" }) : null),
           embed,
@@ -2031,7 +2031,7 @@
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "small", type: "button", id: id + "-embed-save", onclick: function () { if (!embed.value.trim()) { D.toast(app, "Paste the embed code first.", true); embed.focus(); return; } save(function () { return { audience: a, embed: embed.value }; }, "Embed code saved.")(); } }, "Save embed code"),
             v.embed_url ? h("button", { class: "ghost small", type: "button", id: id + "-embed-clear", onclick: save(function () { return { audience: a, embed: "" }; }, "Address removed.") }, "Remove address") : null),
           h("h3", { text: "Lawfecta website page" }),
-          h("p", { class: "muted small", text: "For later, when the website plugin takes Baseline's place: a page on " + site + " that holds the plugin's shortcode. Type only the part after the website's address." + (r.site_page_on ? "" : " This source is off for now; you can save the page to have it ready.") }),
+          h("p", { class: "muted small", text: "For later, when the website plugin takes Beacon's place: a page on " + site + " that holds the plugin's shortcode. Type only the part after the website's address." + (r.site_page_on ? "" : " This source is off for now; you can save the page to have it ready.") }),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, path, h("button", { class: "ghost small", type: "button", id: id + "-path-save", onclick: save(function () { return { audience: a, site_path: path.value }; }, "Page saved.") }, "Save page")),
           h("h3", { text: "On or off" }),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
@@ -2048,6 +2048,70 @@
     }).catch(fail);
   }
 
+  // Step 150: Products (docs/briefs/step-150-community-products.md). The website sells Lawfecta's courses and
+  // products as posts of two post types, one for attorneys and one for freelancers and agencies. Dela AI copies them
+  // and shows each member their own side's list under Community, Learning, "Courses & Products". This page is read
+  // only: what was read for each side and when, every product read, and the fields the website sent for one of them.
+  var prq = { post: "" };
+  var PRA_SIDE = { attorney: "Attorney products", freelancer: "Freelancer products" };
+  var PRA_READ = [["title", "Title"], ["description", "Description"], ["category", "Category"], ["price", "Price"], ["link", "Link (a path on the website)"], ["image", "Picture (a path on the website)"], ["product_id", "Product id"]];
+  function productsTab() {
+    var good = function (r) { if (!r || r.ok === false) { var e = new Error((r && r.reason) || "no"); e.reason = r && r.reason; throw e; } return r; };
+    var badge = function (text, cls) { return h("span", { class: "badge" + (cls ? " " + cls : ""), style: "margin:0 4px 4px 0", text: text }); };
+    var th = function (list) { return h("thead", null, h("tr", null, list.map(function (x) { return h("th", { text: x }); }))); };
+    var onSite = function (url, host) { try { var u = new URL(String(url || "")); return !!host && u.protocol === "https:" && u.host === host; } catch (e) { return false; } };
+    api.get("/admin/products" + (prq.post ? "?post=" + encodeURIComponent(prq.post) : "")).then(good).then(function (r) {
+      var host = r.site_host || "";
+      var read = h("button", { class: "small", type: "button", id: "pra-read" }, "Read from the website now");
+      read.addEventListener("click", function () {
+        read.disabled = true;
+        api.post("/admin/products/sync", {}).then(good).then(function (x) {
+          if (x.read_ok) ok("Read from the website. " + x.products + (x.products === 1 ? " product is" : " products are") + " kept.");
+          else D.toast(app, "The website did not answer for every list, or the field names in Settings are not valid. The last list was kept. See the line under each side.", true);
+          productsTab();
+        }).catch(function () { read.disabled = false; D.toast(app, "That did not work. Try again.", true); });
+      });
+      var sides = (r.sides || []).map(function (sd) {
+        var rows = (sd.products || []).map(function (x) {
+          return h("tr", { "data-product": x.id }, h("td", null, h("strong", { text: x.title }), h("div", { class: "muted small", text: "Website post " + x.id + (x.category ? " · " + x.category : "") + (x.program ? " · Program: " + x.program : "") })),
+            h("td", { text: x.price || "No price sent" }), h("td", null, badge(x.published ? "Published" : "Not published", x.published ? "ready" : "held")),
+            h("td", null, onSite(x.url, host) ? h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", text: "Open on the website" }) : h("span", { class: "muted", text: "No link read" })),
+            h("td", null, h("button", { class: "ghost small", type: "button", "aria-label": "Show fields: " + x.title, onclick: function () { prq.post = x.id; productsTab(); } }, "Show fields")));
+        });
+        var state = !sd.post_type ? "This side is off: its post type id is 0." : !sd.tried_at ? "Not read yet." : sd.ok ? "Last read " + D.dateTime(sd.fetched_at) + "." : "The last try, " + D.dateTime(sd.tried_at) + ", did not work" + (sd.error ? " (" + sd.error + ")" : "") + (sd.fetched_at ? ". The list below is from " + D.dateTime(sd.fetched_at) + "." : ".");
+        return h("div", { class: "card", id: "pra-" + sd.side }, h("h2", { style: "margin-top:0", text: PRA_SIDE[sd.side] || sd.side }),
+          h("p", { id: "pra-" + sd.side + "-type" }, h("strong", { text: "Website post type id: " }), h("span", { text: String(sd.post_type || 0) })),
+          h("p", { class: "muted small", id: "pra-" + sd.side + "-state", text: sd.total + (sd.total === 1 ? " product read, " : " products read, ") + sd.published + " published. " + state }),
+          rows.length ? h("div", { class: "scroll" }, h("table", { id: "pra-" + sd.side + "-table" }, th(["Product", "Price as sent", "On the website", "Link", ""]), h("tbody", null, rows)))
+            : h("p", { class: "muted", id: "pra-" + sd.side + "-none", text: "No products read for this side yet." }));
+      });
+      var one = r.one, fields = one ? Object.keys(one.fields || {}).sort() : [];
+      var box = h("div", { class: "card", id: "pra-fields" }, h("h2", { style: "margin-top:0", text: "Fields the website sent" }));
+      if (!one) box.appendChild(h("p", { class: "muted", id: "pra-fields-none", text: prq.post ? "That product is not in the list any more. Choose \"Show fields\" on another row." : "Choose \"Show fields\" on a product above to see every field the website sent for it." }));
+      else {
+        box.appendChild(h("p", { id: "pra-fields-for" }, h("strong", { text: one.title }), h("span", { class: "muted", text: " · Website post " + one.id + " · " + (PRA_SIDE[one.side] || one.side) })));
+        box.appendChild(h("h3", { text: "What Dela AI read from it" }));
+        box.appendChild(h("div", { class: "scroll" }, h("table", { id: "pra-read-table" }, th(["Part", "Value"]), h("tbody", null, PRA_READ.map(function (k) { return h("tr", null, h("td", { text: k[1] }), h("td", { style: "overflow-wrap:anywhere", text: (one.read || {})[k[0]] || "Nothing read" })); })))));
+        box.appendChild(h("h3", { text: "Every field, as sent" }));
+        box.appendChild(h("p", { class: "muted small", text: "A long value is cut at 300 letters. A value whose field name looks like a password, a key or a token is not kept." }));
+        box.appendChild(fields.length ? h("div", { class: "scroll" }, h("table", { id: "pra-fields-table" }, th(["Field", "Value"]), h("tbody", null, fields.map(function (k) { return h("tr", null, h("td", null, h("code", { text: k })), h("td", { style: "overflow-wrap:anywhere", text: String(one.fields[k]) })); }))))
+          : h("p", { class: "muted", text: "No fields were kept for this product." }));
+        box.appendChild(h("button", { class: "ghost small", type: "button", id: "pra-fields-close", style: "margin-top:10px", onclick: function () { prq.post = ""; productsTab(); } }, "Hide fields"));
+      }
+      var names = r.fields && typeof r.fields === "object" && !Array.isArray(r.fields) ? r.fields : null;
+      body(h("div", null, pageHead("Products", "products"),
+        h("p", { class: "muted", text: "The courses and products Lawfecta sells on the website. Members see them in Community, under Learning, \"Courses & Products\": attorneys get one list, freelancers and agencies the other. Products are edited on the Lawfecta website (Brilliant Directories), not here. Buying happens on the website." }),
+        h("div", { class: "card", id: "pra-top" }, h("p", { id: "pra-switch", style: "margin-top:0" }, h("strong", { text: "Courses & Products for members: " }), badge(r.switch === "everyone" ? "On for everyone" : r.switch === "list" ? "On for the access list" : r.switch === "staff" ? "On for the Lawfecta Team" : "Off", r.switch && r.switch !== "off" ? "ready" : "held"),
+            r.hub_switch === "off" ? badge("The new Community is off", "held") : null),
+          h("p", { class: "muted small", text: "Dela AI reads the website by itself every " + r.refresh_minutes + " minutes once the page is on for someone. \"Read from the website now\" reads at once, and works while the page is still off, so you can check the products first." }),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, read),
+          h("p", { class: "muted small", id: "pra-where", text: "To change a post type id: Settings, Community, \"The website post type whose digital products attorneys see...\" and the one for freelancers and agencies. To change which website field holds the title, the price or the link: Settings, Community, \"The website field names Dela AI reads for a digital product\". Then choose \"Read from the website now\"." })),
+        sides, box,
+        h("div", { class: "card", id: "pra-names" }, h("h2", { style: "margin-top:0", text: "Field names in use" }),
+          names ? h("div", { class: "scroll" }, h("table", { id: "pra-names-table" }, th(["Part", "Website fields, first one with a value wins"]), h("tbody", null, PRA_READ.map(function (k) { return h("tr", null, h("td", { text: k[1] }), h("td", null, h("code", { text: Array.isArray(names[k[0]]) ? names[k[0]].join(", ") : "None" }))); }))))
+            : h("p", { class: "notice bad", id: "pra-names-bad", text: "The setting \"The website field names Dela AI reads for a digital product\" is not a list of field names, so nothing can be read. Correct it in Settings, Community." }))));
+    }).catch(fail);
+  }
   // Step 148: Programs (docs/briefs/step-148-community-programs.md). A program is sold on the website as a digital
   // product; its course is on Heights Platform; Dela AI shows the member the program and its tools. Here the Team
   // creates a program, sets its tools under headings, and enrolls or removes members by hand. Purchases that could not
@@ -2098,9 +2162,9 @@
           look.length ? h("div", { class: "scroll" }, h("table", { id: "pga-look-table" }, th(["Reported", "Purchase id", "Digital product id", "Website member number", "Why", ""]), h("tbody", null, look))) : h("p", { class: "muted", id: "pga-look-none", text: "Nothing to look at." }),
           r.look_total > look.length ? h("p", { class: "muted small", text: "Showing the newest " + look.length + " of " + r.look_total + "." }) : null),
         h("div", { class: "card", id: "pga-links" }, h("h2", { style: "margin-top:0", text: "Connections" }),
-          h("p", { id: "pga-hook" }, h("strong", { text: "Purchases from the website: " }), badge(r.purchase_webhook ? "On" : "Off", r.purchase_webhook ? "ready" : "held"), badge(r.webhook_secret_set ? "Secret is set" : "Secret is not set", r.webhook_secret_set ? "ready" : "held")),
+          h("p", { id: "pga-hook" }, h("strong", { text: "Purchases from the website: " }), badge(r.purchase_webhook ? "On" : "Off", r.purchase_webhook ? "ready" : "held"), " ", badge(r.webhook_secret_set ? "Secret is set" : "Secret is not set", r.webhook_secret_set ? "ready" : "held")),
           h("p", { class: "muted small", text: "The setting \"Enroll a member in a program when the website reports that they bought its digital product\" (Settings, Community). While it is off, a purchase report is refused and nothing is stored. Enrolling by hand always works." + (r.webhook_address ? " Webhook address: " + r.webhook_address : "") }),
-          h("p", { id: "pga-heights" }, h("strong", { text: "Heights Platform: " }), badge(r.heights_sync ? "On" : "Off", r.heights_sync ? "ready" : "held"), badge(r.heights_connected ? "Connected" : "Not connected yet", r.heights_connected ? "ready" : "held")),
+          h("p", { id: "pga-heights" }, h("strong", { text: "Heights Platform: " }), badge(r.heights_sync ? "On" : "Off", r.heights_sync ? "ready" : "held"), " ", badge(r.heights_connected ? "Connected" : "Not connected yet", r.heights_connected ? "ready" : "held")),
           h("p", { class: "muted small", text: "The setting \"Send program enrollments and removals to Heights Platform\" (Settings, Community). While it is off, each enrollment shows \"Heights: not sent\" and you enroll the student in Heights yourself." }))));
     }).catch(fail);
 
@@ -3898,7 +3962,7 @@
           h("div", { class: "row" }, h("b", { class: "grow", text: l.name + " (" + l.bd_member_id + "): " + l.region + " bar number " + l.bar_number }),
             h("span", { class: "badge " + (l.recheck_due ? "held" : l.status === "needs_more" ? "bad" : "C"), text: l.recheck_due ? "Yearly re-check due" : l.status === "needs_more" ? "Asked for more" : "New" })),
           h("div", { class: "small", text: "Name on the record (as typed): " + l.name_on_record + ". Firm: " + (l.firm_name || "not given") + (l.firm_website ? ", " + l.firm_website : "") + "." }),
-          // Step 150: the link the attorney pasted. The website name is written out, because anyone can paste any link.
+          // Step 151: the link the attorney pasted. The website name is written out, because anyone can paste any link.
           l.profile_url ? h("div", { class: "small", "data-bar-link": "1" }, h("span", { text: "State bar profile the attorney pasted (website: " + (l.profile_host || "unknown") + "): " }),
             h("a", { href: l.profile_url, target: "_blank", rel: "noopener noreferrer", text: l.profile_url, style: "overflow-wrap:anywhere" }),
             h("span", { text: ". Check that the website is the state bar's own before you rely on it. The link does not show the license is theirs." })) : null,
@@ -4426,8 +4490,10 @@
     discussions: "Every Community discussion in one list, reported ones first. \"Manage\" on a row pins it to the top of its space, closes it (it stays readable and takes no more replies), changes its label, moves it to another space, removes it or puts it back, and shows what its posts said before each edit. The \"Labels\" card at the bottom is the list members pick from.",
     // Step 146
     resources: "The Community catalog \"Resources & templates\". Add a link or a file, say who it is for (attorneys, freelancers and agencies, or everyone) and who may open it, set its order and its category, and hide it when it is out of date. A file is checked, kept privately and reaches a member only as a download link that works for a few minutes. Never upload a client's file or any sensitive data.",
-    vault: "The Member Vault in Community. There are two vaults that never mix: one for attorneys, one for freelancers and agencies. Each has a source (the Baseline embed code now; later a page of the Lawfecta website) and its own on and off. While a vault is off or has no source, members see \"Coming soon\". Dela AI keeps only the address inside an embed code, and only from a host on the list shown on the page. Every change is written to the audit log.",
+    vault: "The Member Vault in Community. There are two vaults that never mix: one for attorneys, one for freelancers and agencies. Each has a source (the Beacon embed code now; later a page of the Lawfecta website) and its own on and off. While a vault is off or has no source, members see \"Coming soon\". Dela AI keeps only the address inside an embed code, and only from a host on the list shown on the page. Every change is written to the audit log.",
     programs: "The programs sold on the website as digital products, with the course on Heights Platform. \"Create program\" starts one; \"Open\" on a row shows its details, its headings and tools, and its enrollments. A tool is a page on the Lawfecta website: paste its path. \"Enroll member\" adds a member by hand with a note, and \"Remove\" ends their access and adds a record to the history. \"Purchases to look at\" holds a purchase or refund the website reported that could not be placed. Members see their programs in Community, under Learning, when the switches community_hub and community_programs are on.",
+    // Step 150
+    products: "The courses and products Lawfecta sells on the website, which members see in Community under Learning, \"Courses & Products\". Attorneys get one list and freelancers and agencies another; each comes from its own post type on the website. Dela AI copies them by itself, and \"Read from the website now\" copies them at once. \"Show fields\" on a row lists what the website sent for that product, so the field names in Settings can be corrected. Products are edited on the website, not here.",
     jobs: "Background work Dela AI does on its own, such as sending emails, reminders and the daily summary. It runs every minute and retries problems with longer waits.",
     health: "Dela AI asks Stripe, the website and the email service whether they answer, asks Stripe how recent refunds ended, and looks in its own database for failed jobs, emails, payments, payouts and refunds. Change how often in Settings, \"Hours between two checks\".",
     jobs_problems: "About background jobs only, not about the six-hour check above. Jobs that are waiting to retry (delayed), failed for good (dead) or failed once. The last error says why. Dead jobs count in Problems, last 24 hours on Release Control.",

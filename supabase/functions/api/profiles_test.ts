@@ -1237,7 +1237,7 @@ Deno.test("step 130f: the address given for the LinkedIn check is the profile's 
   }
 });
 
-Deno.test("step 150: the link to the state bar profile goes with a license, can change while it is checked, and a bad one is refused", async () => {
+Deno.test("step 151: the link to the state bar profile goes with a license, can change while it is checked, and a bad one is refused", async () => {
   await pool.query(`update feature_switches set state = 'everyone' where key in ${SWITCHES}`);
   const before = (await pool.query("select state from feature_switches where key = 'license_bar_link'")).rows[0].state;
   try {

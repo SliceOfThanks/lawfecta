@@ -1,4 +1,4 @@
-# Release hand-off: the bar license pop-up repair and the link to the state bar profile, version step 150
+# Release hand-off: the bar license pop-up repair and the link to the state bar profile, version step 151
 
 Written 2026-12-24. This document lists every change to make in the outside knowledge base
 (the FAQ help center) so it matches the help articles in Dela AI.
@@ -7,7 +7,7 @@ Categories and sections are named exactly as the help articles in this project n
 
 ## 1. What was released
 - Feature: (1) a repair of the pop-up "Add your bar license", (2) the new box "Link to your state bar profile (optional)"
-- Version: step 150
+- Version: step 151
 - Where: Lawfecta (www.lawfecta.co)
 - For: attorneys
 - Switch: license_bar_link ("Bar license: an attorney can paste the link to their state bar profile"), set to Everyone. The repair has no switch.
