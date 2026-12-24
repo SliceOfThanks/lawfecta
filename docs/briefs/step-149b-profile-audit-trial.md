@@ -24,10 +24,12 @@ The score of step 149 is switched on for the Team only. Stacey decided a trial c
 - It runs on a member's account by mistake: it cannot. A trial never reads or writes profile_audits, profile_audit_items or a member's Dela AI actions, and never writes member_profiles; it reads member_profiles only to copy a test account's saved profile once, at the start. A sample is text given at the start, or a copy of the saved profile of an account on the test_accounts list, taken once.
 - Real member text reaches the trial: only test_accounts rows may be copied; any other member number is refused.
 - Sensitive data in a sample: the same sensitive data check as the audit runs on every sample before any AI call; a sample that fails is marked failed and never sent.
-- It runs up AI cost: limits in settings (profiles per trial, runs per profile), one trial running at a time, every step counted, tokens recorded for every call. A failed call is tried again at most twice.
+- It runs up AI cost: limits in settings (profiles per trial, runs per profile), one trial running at a time, every step counted, tokens recorded for every call. One step asks the AI at most as often as the setting profile_audit.trial_attempts says (3): the first try and the tries after an AI error, an unusable answer or a job that stopped while the AI was writing. A step that ended is never done again.
 - Someone who is not the owner starts one: the function checks the staff role at the moment it runs and is closed to the browser.
 - Two starts at once: the second is refused while a trial is running.
 - The worker is down or the AI is down: steps stay queued or are marked failed with the reason; the trial can be read at any time and shows what is missing.
+- A job stops in the middle of a step, or every job of the trial dies (review of 2026-12-24): a step that has been running for longer than the worker's job lease (5 minutes) is taken over by the next job, and it ends as failed with "attempts_used" once its tries are used up. A job that only finds a running step waits, and stops after as many waits as fit in a lease and two more. A trial with no job left and no change for profile_audit.trial_stuck_minutes (10) is queued again by the worker (dela_profile_audit_trial_requeue), counted in requeues and written to the activity log. Cancel ends a running step as failed with "cancelled". RUNBOOK, "A stuck trial".
+- The trial's AI use shows in the owner's own Dela AI figures: it is recorded under the owner who started it with the side "team", which is no workspace, so the Freelancer and Attorney figures of that person do not hold it. The admin area lists it as "Lawfecta Team", "Profile audit trial".
 - Its numbers are read as member data: results carry "trial" in their table names and never appear on a member screen.
 - A sample written to trick the judge changes the instructions: the samples go inside the same data fence as a real profile.
 
@@ -36,6 +38,7 @@ None. There is no screen and no member use. The RUNBOOK gets a short section on 
 
 ## Settings and switches it uses
 - profile_audit.trial_profiles_max (12) and profile_audit.trial_runs_max (5), in the "Profile audit" settings section.
+- profile_audit.trial_attempts (3): how often one step may ask the AI in all. profile_audit.trial_stuck_minutes (10): minutes with no progress and no job before the worker queues the trial again; 0 turns that off.
 - The weights, bands and questions_max settings of step 149, read as they are.
 - Lawfecta's own AI key and model settings. Never a member's key.
 - No new switch: nothing reaches a member. The owner role is the gate.

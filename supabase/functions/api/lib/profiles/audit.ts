@@ -36,12 +36,15 @@ export const partOf = (key: PartKey) => PARTS.find((p) => p.key === key)!;
 export const AUDIT_INFLIGHT = { expirySeconds: 240, waitMs: 90_000, pollMs: 1000 };
 
 // Step 149b (docs/briefs/step-149b-profile-audit-trial.md): the trial tool of the Lawfecta Team.
-// attempts: how often one step of a trial may ask the AI in all (the first try and two more after an AI error or an
-//   unusable answer).
 // retrySeconds: how long the worker waits before it goes on after a try that failed and will be tried again (an AI
-//   that is too busy gets a moment), and before it looks again when it has to wait.
-// These numbers live here and nowhere else.
-export const TRIAL = { attempts: 3, retrySeconds: 30 };
+//   that is too busy gets a moment), and before it looks again when it has to wait. It lives here and nowhere else.
+// How often one step may ask the AI in all is the setting profile_audit.trial_attempts (the worker reads it), and
+// how long a step may stay running before another job takes it over is the worker's own job lease.
+export const TRIAL = { retrySeconds: 30 };
+// How often a job of a trial may find that it has to wait (a step is still running inside its lease) before the
+// chain of jobs stops: the waits that fit in one lease, and two more. The lease ends a wait by itself (the step is
+// taken over), so this is only a second stop. A trial left open is queued again by dela_profile_audit_trial_requeue.
+export const trialWaitsMax = (leaseSeconds: number) => Math.ceil(Math.max(leaseSeconds, 0) / TRIAL.retrySeconds) + 2;
 
 export const LEVEL_LABELS = ["Missing", "Vague", "Useful", "Strong"];
 // Level 0 on these three means that something conflicts, not that something is absent (review of the rubric, point D)
@@ -320,10 +323,13 @@ const LEFT_OUT_RULE = `Add to your JSON answer "left_out": ${LEFT_OUT_SHAPE}, on
 // The formatting each box takes (step 50: the long boxes hold plain text with a few marks, and the profile shows a
 // line that starts with "## " as a heading, lines that start with "- " as a list and **words** in bold). The marks are
 // the only formatting there is, and each box gets only what reads well in it.
+// Experience: the profile (D.profileBox in shared/dela-core.js) draws a text without marks as a timeline only when
+// every line is a role line (short, one role, no sentence in it); any other text is drawn as paragraphs, one for each
+// line. The rule below says how to write each, so that what Dela AI writes is drawn as it was meant.
 export const FORMAT_RULES: Record<TextField, string> = {
   headline: "Formatting: none. The headline is one line of plain words.",
   summary: "Formatting: plain short paragraphs, with an empty line between them. Use nothing else unless it helps the reader: lines that start with \"- \" for a list of three or more like things, and **bold** for a few key words. A heading (a line that starts with \"## \") only when the text has three or more parts that each need a name; a summary of one to three paragraphs has no heading. Never a list of one item. No other marks. No links, no pictures, no HTML, no tables.",
-  experience: "Formatting: plain lines. A past role is one line: the title, the employer and the dates, as the member wrote them. Sentences about the work are short paragraphs. Lines that start with \"- \" only for a list of three or more like things, and a heading (a line that starts with \"## \") only to part current services from past roles. Never a list of one item. No other marks. No links, no pictures, no HTML, no tables.",
+  experience: "Formatting: plain lines, in one of the two ways the profile shows this box. (1) Only past roles: one role on each line, as the title, then \" at \" and the employer, then \" - \" and the dates, each in the member's own words (for example \"Paralegal at Hart Law - 2019 to 2023\"; a piece the member did not give is left out with its \" at \" or \" - \"). A role line has no period at the end and no sentence on it, and there is no empty line between role lines: the profile shows such a text as a timeline. (2) Roles and sentences about the work: the sentences are short paragraphs of full sentences, each ending with a period, with an empty line between paragraphs, and each past role keeps a line of its own, written as in (1), with an empty line before and after the roles: the profile shows such a text as paragraphs. Never put a role and a sentence on the same line. Lines that start with \"- \" only for a list of three or more like things, and a heading (a line that starts with \"## \") only to part current services from past roles. Never a list of one item. No other marks. No links, no pictures, no HTML, no tables.",
   education: "Formatting: none. One entry on each line, as plain words, with no dash, no number and no heading in front: the profile shows each line as its own point.",
 };
 export function draftRules(key: string, auditOn: boolean): { system: string; guide: string } {
@@ -575,20 +581,49 @@ export function tidyMarks(field: TextField, text: string): string {
   if (!full.length || !full.every(isItem) || (full.length > 1 && field !== "education")) return text;
   return lines.map((l) => (isItem(l) ? l.replace(/^\s*[-*] +/, "") : l)).join("\n");
 }
-// A text cut to a limit so that it never stops in the middle of a sentence: at the last sentence end inside the
-// limit, or, when the first sentence alone is longer, at a word, without a dangling "because the", and with "..."
-const DANGLING = ["a", "an", "the", "and", "or", "but", "of", "to", "for", "in", "on", "at", "by", "with", "from", "as", "that", "which", "because", "since", "so", "your", "my", "their", "its", "is", "are", "was", "were", "not"];
+// A text cut to a limit: at the last sentence end inside the limit, or, when no sentence of a useful length fits, at
+// a word, without a dangling "because the", and with "..." (a text with no spaces is cut where the limit falls). The
+// result is never longer than the limit and a character is never cut in half (an emoji is two units of a JS string).
+// A period after an abbreviation ("e.g.", "etc.", "No.", "vs.") or after one capital letter ("J. Smith") is not a
+// sentence end. The full stops of Chinese and Japanese text are sentence ends with no space after them.
+const DANGLING = ["a", "an", "the", "and", "or", "but", "of", "to", "for", "in", "on", "at", "by", "with", "from", "as", "that", "which", "because", "since", "so", "your", "my", "their", "its", "is", "are", "was", "were", "not", "eg", "ie", "vs"];
+const ABBREVIATIONS = ["e.g", "i.e", "etc", "no", "nos", "vs", "v", "mr", "mrs", "ms", "dr", "prof", "jr", "sr", "st", "inc", "co", "corp", "ltd", "esq", "dept", "approx", "est", "cf", "al", "ph.d"];
+// A sentence shorter than this is not all that is left of a longer text
+const SENTENCE_MIN = 20;
+// The first n units of a text, one fewer when the cut would fall inside a pair (one character written as two units)
+function wholeChars(t: string, n: number): string {
+  if (n <= 0) return "";
+  if (n >= t.length) return t;
+  const last = t.charCodeAt(n - 1);
+  return t.slice(0, last >= 0xd800 && last <= 0xdbff ? n - 1 : n);
+}
+// Where the last sentence inside the first max units ends (the index after it), or -1
+function lastSentenceEnd(t: string, max: number): number {
+  let end = -1;
+  for (const m of t.matchAll(/[.!?]+["')\]]*(?=\s|$)|[\u3002\uff01\uff1f]["')\]\u300d\u300f\uff09]*/g)) {
+    const stop = m.index! + m[0].length;
+    if (stop > max) break;
+    if (m[0][0] === "." && m[0].replace(/["')\]]/g, "") === ".") {
+      // The word the period ends: an abbreviation, a single capital initial, or letters with periods between ("U.S")
+      const word = (/(\S+)$/.exec(t.slice(0, m.index!))?.[1] ?? "").replace(/^[("'\[]+/, "");
+      if (ABBREVIATIONS.includes(word.toLowerCase()) || /^[A-Z]$/.test(word) || /^(?:[A-Za-z]\.)+[A-Za-z]$/.test(word)) continue;
+    }
+    end = stop;
+  }
+  return end;
+}
 export function cutAtSentence(text: string, max: number): string {
   const t = String(text ?? "").replace(/\s+/g, " ").trim();
   if (t.length <= max) return t;
-  const cut = t.slice(0, max + 1);
-  let end = -1;
-  for (const m of cut.matchAll(/[.!?]["')\]]?(?=\s)/g)) end = m.index! + m[0].length;
-  if (end >= 20) return cut.slice(0, end);
-  const words = t.slice(0, max - 2).split(" ");
-  if (words.length > 1) words.pop();
+  if (max <= 3) return wholeChars(t, max);
+  const end = lastSentenceEnd(t, max);
+  if (end >= SENTENCE_MIN) return t.slice(0, end);
+  let head = wholeChars(t, max - 3);
+  // The cut fell inside a word: the word goes, when there is one before it
+  if (!/\s/.test(t.charAt(head.length)) && head.includes(" ")) head = head.slice(0, head.lastIndexOf(" "));
+  const words = head.trim().split(" ");
   while (words.length > 1 && DANGLING.includes(words[words.length - 1].toLowerCase().replace(/[^a-z]/g, ""))) words.pop();
-  return words.join(" ").replace(/[\s,;:([\-]+$/, "") + "...";
+  return words.join(" ").replace(/[\s,;:([\-.!?\u3002\uff01\uff1f\u2026]+$/, "") + "...";
 }
 export function cleanRewrite(field: TextField, raw: unknown, boxNow = ""): string {
   if (typeof raw !== "string") return "";
@@ -661,6 +696,7 @@ const shownCriteria = (cs: Criterion[], levels: Levels) => cs.map((c) => {
 
 // The level word of a closed row: the lowest level of its lines. "Missing" only when the part's box is empty or every
 // line is Missing; when the lowest line is Missing and others are not, the row reads "Part missing".
+// empty: the part holds nothing at all (partEmpty below).
 export function rowLabel(judged: Array<{ level: number | null; level_label: string }>, empty: boolean): string {
   if (!judged.length) return NA_LABEL;
   const lowest = judged.reduce((x, y) => (y.level! < x.level! ? y : x));
@@ -668,6 +704,13 @@ export function rowLabel(judged: Array<{ level: number | null; level_label: stri
   return lowest.level_label;
 }
 
+// Whether a part holds nothing at all, for the word of its row: its own text box is empty, or, for "Services &
+// skills" (which has no text box), no service, no skill and no tool is entered. "Whole profile" reads every box and
+// is never empty here. (The answer's own "empty" stays what it was: the part's text box is empty.)
+export function partEmpty(part: { key: PartKey; target: TextField | null }, texts: Record<Box, string>): boolean {
+  if (part.target) return !texts[part.target];
+  return part.key === "services" && !texts.services && !texts.skills && !texts.software;
+}
 // The stored audit as the card reads it. With scoreOn false there is no score, band, previous score, points or max
 // anywhere in it. While an integrity check is in review the score is null and no part shows points or max: the number
 // is not shown in any form. Without usable weights in settings the score is null and there are no points.
@@ -683,7 +726,7 @@ export function shapeAudit(a: StoredAudit, o: { scoreOn: boolean; weights: Recor
     const item = (a.items ?? []).find((i) => i.part === part.key);
     const pts = withPoints ? points(a.levels ?? {}, o.weights!, cs.map((c) => c.id)) : null;
     return { key: part.key, label: part.label, ...(pts ? { points: Math.round(pts.earned), max: Math.round(pts.max) } : {}),
-      lowest: lowest ? lowest.level : null, lowest_label: rowLabel(judged, !!part.target && !texts[part.target]),
+      lowest: lowest ? lowest.level : null, lowest_label: rowLabel(judged, partEmpty(part, texts)),
       empty: !!part.target && !texts[part.target], criteria,
       integrity: INTEGRITY.filter((g) => a.integrity?.[g.id]?.status === "review" && a.integrity[g.id].part === part.key).map((g) => ({ id: g.id, label: g.label, note: a.integrity[g.id].note })),
       item: item ? shapeItem(item, a.box_hashes ?? {}, o.profile) : null };

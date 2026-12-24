@@ -84,11 +84,24 @@ All of this is done in Supabase, Lawfecta AI project, SQL Editor.
 - **See how far it is.** `select status, (select jsonb_object_agg(status, n) from (select status, count(*) n from profile_audit_trial_steps where trial_id = t.id group by status) c) as steps from profile_audit_trials t order by created_at desc limit 1;` The trial is `done` when no step is left, and `failed` when no step ended well.
 - **Read the result.** `select dela_profile_audit_trial_report('<trial_id>');` For each sample it gives the score and band of each fresh audit, the lowest, the highest and the spread; for each criterion its level in each audit and how many criteria differ; the score before and after the rewrites, and the levels of each rewritten part before and after; the AI tokens for each kind of step (total and average), with the provider and the model; and every step that failed or was left out, with the reason. A score is empty while a check held the number.
 - **Read everything.** `select * from profile_audit_trial_steps where trial_id = '<trial_id>' order by seq;` Each row holds the sample as it was sent (`input`) and what came back (`output`): the levels with their reasons, the help items, or the draft's text.
-- **Stop one.** `select dela_profile_audit_trial_cancel('<owner person id>', '<trial_id>');` Steps not yet started are left out. What is already stored stays.
+- **Stop one.** `select dela_profile_audit_trial_cancel('<owner person id>', '<trial_id>');` Steps not yet started are left out, and a step that is running at that moment ends as failed with the reason `cancelled` (an answer that still comes back for it is not stored). What is already stored stays.
 - **Delete one.** `select dela_profile_audit_trial_delete('<owner person id>', '<trial_id>');` It removes the trial with its samples and the AI's answers. A trial that is still going must be stopped first.
 - The owner's person id: `select person_id from staff_roles where role = 'owner' and revoked_at is null;`
 - Every AI call of a trial is in the AI usage records under the task `profile_audit_trial`, with 0 Dela AI actions.
 - A sample that holds sensitive data is not sent to the AI: its step fails with a reason that starts with `sensitive:`.
+
+### A stuck trial
+A trial is stuck when it stays `queued` or `running` and nothing moves. Only one trial can be open, so a stuck one blocks the next start (`trial_running`). Dela AI clears the usual causes by itself:
+
+- **A step that never ended.** A step that has been `running` for longer than 5 minutes (the worker's job lease) is handed out again to the next job, which asks the AI once more. Each step may ask the AI at most as often as the setting profile_audit.trial_attempts says (3). A step that has used its tries ends as `failed` with the reason `attempts_used`, with no further AI call.
+- **The background jobs died.** Every minute the worker looks for an open trial that has no job left and has not changed for as many minutes as the setting profile_audit.trial_stuck_minutes says (10). It queues a new job for it, and the trial goes on from where it stopped. Each time is counted in `requeues` and written to the activity log as `profile_audit_trial_requeued`.
+
+All of this is done in Supabase, Lawfecta AI project, SQL Editor.
+
+- **See whether it is stuck.** `select t.status, t.requeues, t.requeued_at, (select max(greatest(s.created_at, coalesce(s.started_at, s.created_at), coalesce(s.done_at, s.created_at))) from profile_audit_trial_steps s where s.trial_id = t.id) as last_change, (select jsonb_agg(jsonb_build_object('status', j.status, 'turn', j.payload->>'turn', 'run_at', j.run_at, 'error', j.last_error) order by j.created_at desc) from (select * from jobs where kind = 'profile_audit_trial' and payload->>'trial_id' = t.id::text order by created_at desc limit 3) j) as last_jobs from profile_audit_trials t where t.status in ('queued', 'running');` No row means no trial is open. `last_change` older than 15 minutes with no job in `queued`, `delayed` or `running` means the worker did not pick it up again.
+- **Check the worker.** If the worker itself is down (admin area, Release Control: the card for this site says "Worker stopped", or "Worker last ran" is many minutes ago), no trial can move. Fix that first: the trial goes on by itself afterwards.
+- **If `requeues` keeps rising and no step ends**, stop the trial: `select dela_profile_audit_trial_cancel('<owner person id>', '<trial_id>');` Read what it stored with `select dela_profile_audit_trial_report('<trial_id>');`, then start a new one. The `not_done` list in the report names each step that failed and why.
+- **To stop the worker from queueing a trial again**, set profile_audit.trial_stuck_minutes to 0 (admin area, Settings, "Profile audit").
 
 ## Rules Claude follows for every version
 - All automatic tests must pass on GitHub (workflow "Tests"). A version is recorded with its passing test run and plain release notes, or not at all.

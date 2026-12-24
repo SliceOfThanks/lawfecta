@@ -1917,11 +1917,39 @@ D.openTab = function (getUrl, onFail, opts) {
   };
   D.lineList = function (text) { return String(text || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean); };
 
+  // Experience without marks is a timeline only when every line is a role line: one role or kind of work, as members
+  // write them ("Senior paralegal, family law firm, 2019 to now.", "Paralegal at Hart Law - 2019 to 2023",
+  // "Litigation paralegal, small firms in Texas, eight years"), never a sentence about the work. A line is a role line when:
+  // - it is at most ROLE_LINE_MAX characters long,
+  // - it does not start with "I", "My", "We" or "Our" (that is a sentence about oneself),
+  // - no sentence ends before the line does (a period, "!" or "?" followed by more words; a period after an
+  //   abbreviation such as "Inc." or "St.", after one letter or inside "P.C." does not end a sentence), and
+  // - it ends without a period, "!" or "?", or it carries a year or a length of time in figures ("2019", "8 years").
+  var ROLE_LINE_MAX = 120;
+  var ROLE_ABBR = ["inc", "co", "corp", "ltd", "llc", "llp", "pllc", "pc", "esq", "jr", "sr", "st", "mr", "mrs", "ms", "dr", "prof", "dept", "assoc", "univ", "no", "vs", "etc",
+    "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"];
+  D.roleLine = function (line) {
+    var l = String(line === null || line === undefined ? "" : line).trim();
+    if (!l || l.length > ROLE_LINE_MAX) return false;
+    if (/^(?:i|my|we|our)(?:\s|['\u2019])/i.test(l)) return false;
+    var words = l.split(/\s+/), i, m, w;
+    for (i = 0; i < words.length - 1; i++) {
+      m = /^(.*?)([.!?])["')\]]*$/.exec(words[i]);
+      if (!m) continue;
+      if (m[2] !== ".") return false;
+      w = m[1].replace(/^[("'\[]+/, "");
+      if (ROLE_ABBR.indexOf(w.toLowerCase()) >= 0 || /^[A-Za-z]$/.test(w) || /^(?:[A-Za-z]\.)+[A-Za-z]$/.test(w)) continue;
+      return false;
+    }
+    if (!/[.!?]["')\]]*$/.test(l)) return true;
+    return /(?:^|[^0-9])(?:19|20)[0-9]{2}(?:[^0-9]|$)/.test(l) || /[0-9]\+?\s*(?:years?|yrs?|months?)\b/i.test(l);
+  };
   // One text box of a profile (headline, summary, experience, education) as the public profile shows it. The profile
   // page below and the profile audit's proposals (step 149) both draw a box with this, so a proposal is read the way it
   // will be shown: the headline is one plain line; the summary keeps its headings, lists and bold words; experience
-  // without marks is a timeline with one role for each line, and with marks it is formatted text; education is one
-  // point for each line.
+  // with marks is formatted text, without marks it is a timeline with one role for each line when every line is a
+  // role line (D.roleLine) and paragraphs otherwise, so a sentence is never cut apart at " at " or " - "; education is
+  // one point for each line.
   D.profileBox = function (key, text, images) {
     var h = D.h, t = String(text === null || text === undefined ? "" : text);
     if (key === "summary") return D.mdRender(t, { images: images });
@@ -1929,11 +1957,14 @@ D.openTab = function (getUrl, onFail, opts) {
     if (key !== "experience") return h("div", { text: t });
     var marked = t.split("\n").some(function (l) { return /^(#{1,4} |[-*] |[0-9]{1,2}[.)] )/.test(l.trim()) || D.MD_IMG.test(l) || /\*\*[^*]+\*\*/.test(l); });
     if (marked) return D.mdRender(t, { bullets: true, images: images });
+    var lines = D.lineList(t);
+    // Sentences and paragraphs: one paragraph for each line, as the summary shows plain text
+    if (!lines.length || !lines.every(D.roleLine)) return D.mdRender(t, { images: images });
     var entry = function (line) {
       var parts = String(line).split(/\s+[\u2014\u2013-]\s+/), dur = parts.length > 1 && /[0-9]/.test(parts[parts.length - 1]) ? parts.pop() : "", main = parts.join(" - "), at = main.split(/\s+at\s+/i);
       return { title: at[0], sub: [at.length > 1 ? at.slice(1).join(" at ") : "", dur].filter(Boolean).join(" · ") };
     };
-    return h("ul", { class: "tp-timeline" }, D.lineList(t).map(function (l) { var e = entry(l); return h("li", null, h("b", { text: e.title }), e.sub ? h("span", { class: "tp-tl-sub", text: e.sub }) : null); }));
+    return h("ul", { class: "tp-timeline" }, lines.map(function (l) { var e = entry(l); return h("li", null, h("b", { text: e.title }), e.sub ? h("span", { class: "tp-tl-sub", text: e.sub }) : null); }));
   };
 
   // The profile itself: the header and the tabs, appended to host. x is the /freelancers/profile data.

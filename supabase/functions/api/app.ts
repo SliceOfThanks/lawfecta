@@ -38,7 +38,7 @@ import { categoryList, fileName as nameInFile, importPrompt, importSystem, IMPOR
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AUDIT_INFLIGHT, auditSystem, auditUser, bandOf, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, held as auditHeld, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, tidyMarks, TRIAL as AUDIT_TRIAL, trialAnswers, trialCompare, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
+import { AUDIT_INFLIGHT, auditSystem, auditUser, bandOf, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, held as auditHeld, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, tidyMarks, TRIAL as AUDIT_TRIAL, trialAnswers, trialCompare, trialWaitsMax, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
 import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, toolCategory, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
@@ -6898,7 +6898,8 @@ function auditRewriteFinish(field: TextField, raw: string, now: string, software
   let software: string[] | undefined;
   if (field === "experience" && text) {
     const t = toolsOutOfExperience(text, toolsDropped(now, text, toolsOutOfExperience(now, softwareNow).software));
-    text = t.experience;
+    // A tools line that left may have been one of two list items: the one that stays is a sentence, not a list
+    text = tidyMarks(field, t.experience);
     if (t.software.length > softwareNow.length) software = t.software;
   }
   // The member's own pictures go back at the end, in their order, so "Use this" never deletes one
@@ -6932,47 +6933,71 @@ async function profileAuditRewriteOnce(ctx: Ctx, s: Session, L: AuditLoad, it: R
 // AI call, and queues the next job until the database says the trial is finished. A trial belongs to no member: it
 // runs on Lawfecta's own key (lawfectaAsk; never dela_ai_route, never a member's key), reserves and counts no Dela AI
 // actions, and writes only its own two tables and the AI usage records (task profile_audit_trial, 0 actions, under
-// the owner who started it). The rubric, the prompts, the reading of the answers and the score are the member
-// routes' own (lib/profiles/audit.ts), so a trial measures what a member would get.
+// the owner who started it, with the side "team": no workspace, so the owner's own Dela AI figures do not move).
+// The rubric, the prompts, the reading of the answers and the score are the member routes' own
+// (lib/profiles/audit.ts), so a trial measures what a member would get.
+// What bounds the AI calls: a step that ended is never done again. A step whose job died while the AI was writing is
+// asked again (one more AI call), at most profile_audit.trial_attempts times in all; after that it ends as failed
+// with no AI call. A step that has been running for longer than the job lease is taken over the same way.
 type TrialUse = { input_tokens: number; output_tokens: number; duration_ms: number; provider: string; model: string };
 type TrialEnd = { failed: string; retry: boolean } | { skipped: string } | { output: Record<string, unknown>; score?: number | null; band?: string };
+// How often one step may ask the AI in all: the setting, a whole number from 1 to 10. Missing or unusable: once.
+async function auditTrialAttempts(ctx: Ctx): Promise<number> {
+  const n = Math.trunc(Number(await setting(ctx, "profile_audit.trial_attempts", "1")));
+  return Number.isFinite(n) ? Math.min(Math.max(n, 1), 10) : 1;
+}
 async function auditTrialJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; error?: string; retry?: boolean }> {
   const trial = uuid(j.payload?.trial_id);
   const turn = Math.max(int(j.payload?.turn) ?? 1, 1);
+  // waits: how many jobs in a row before this one found only a step that is still running
+  const waits = Math.max(int(j.payload?.waits) ?? 0, 0);
   if (!trial) return { ok: false, error: "bad_payload", retry: false };
-  // The turn is this job's own number: the same job started a second time gets its own step back, never a new one
-  const n = await rpc<Record<string, any>>(ctx, "dela_profile_audit_trial_next", { p_trial: trial, p_turn: turn });
+  // The turn is this job's own number: the same job started a second time gets its own step back, never a new one.
+  // The lease: a step that has been running for longer is handed out again (it was left behind).
+  const n = await rpc<Record<string, any>>(ctx, "dela_profile_audit_trial_next", { p_trial: trial, p_turn: turn, p_lease_seconds: JOB_LEASE_SECONDS });
   if (!n?.ok) return { ok: false, error: String(n?.reason ?? "not_found"), retry: false };
   if (n.finished) return { ok: true };
+  // The chain of jobs stops when it has waited longer than a lease lasts: the step it waits for is not coming back
+  if (n.wait && waits >= trialWaitsMax(JOB_LEASE_SECONDS)) return { ok: false, error: "waited_too_long", retry: false };
   // again: the step failed and was put back in the queue for another try
   let again = false;
   if (n.step) {
     const step = n.step as Record<string, any>;
+    const most = await auditTrialAttempts(ctx);
     const use: TrialUse = { input_tokens: 0, output_tokens: 0, duration_ms: 0, provider: "", model: "" };
     let end: TrialEnd;
     try {
       // A step handed out more often than it may ask the AI (its job died each time) ends here, with no AI call
-      end = Number(step.attempts) > AUDIT_TRIAL.attempts ? { failed: "attempts_used", retry: false } : await auditTrialStep(ctx, n, use);
+      end = Number(step.attempts) > most ? { failed: "attempts_used", retry: false } : await auditTrialStep(ctx, n, use);
     } catch (e) {
       end = { failed: String(e).slice(0, 200), retry: true };
     }
+    let stored: Record<string, any> | null;
     if ("failed" in end) {
-      again = end.retry && Number(step.attempts) < AUDIT_TRIAL.attempts;
-      await rpc(ctx, "dela_profile_audit_trial_step_failed", { p_step: step.id, p_error: end.failed, p_retry: again, p_usage: use });
+      again = end.retry && Number(step.attempts) < most;
+      stored = await rpc<Record<string, any>>(ctx, "dela_profile_audit_trial_step_failed", { p_step: step.id, p_error: end.failed, p_retry: again, p_usage: use });
     }
-    else if ("skipped" in end) await rpc(ctx, "dela_profile_audit_trial_step_done", { p_step: step.id, p: { skipped: true, error: end.skipped, ...use } });
-    else await rpc(ctx, "dela_profile_audit_trial_step_done", { p_step: step.id, p: { output: end.output, score: end.score ?? null, band: end.band ?? "", ...use } });
+    else if ("skipped" in end) stored = await rpc<Record<string, any>>(ctx, "dela_profile_audit_trial_step_done", { p_step: step.id, p: { skipped: true, error: end.skipped, ...use } });
+    else stored = await rpc<Record<string, any>>(ctx, "dela_profile_audit_trial_step_done", { p_step: step.id, p: { output: end.output, score: end.score ?? null, band: end.band ?? "", ...use } });
+    // The step ended meanwhile (another run took it over, or the trial was cancelled): the answer is not stored and
+    // the step is not put back, but what this run's AI call used still belongs in the step's totals
+    if (stored?.ok === false && stored.reason === "not_running") {
+      again = false;
+      await rpc(ctx, "dela_profile_audit_trial_usage", { p_step: step.id, p_usage: use });
+    }
   }
   // The next job. Its key holds the trial and the turn, so queueing it twice makes one job. It runs at once, or a
-  // little later after a try that failed and when a step taken by hand is still running and nothing else is queued.
-  await rpc(ctx, "dela_job_enqueue", { p_kind: "profile_audit_trial", p_payload: { trial_id: trial, turn: turn + 1 }, p_run_at: new Date(Date.now() + (n.wait || again ? AUDIT_TRIAL.retrySeconds * 1000 : 0)).toISOString(),
-    p_idem: "profile_audit_trial:" + trial + ":" + (turn + 1), p_person: null });
+  // little later after a try that failed and when a step is still running and nothing else is queued (a wait).
+  await rpc(ctx, "dela_job_enqueue", { p_kind: "profile_audit_trial", p_payload: { trial_id: trial, turn: turn + 1, ...(n.wait ? { waits: waits + 1 } : {}) },
+    p_run_at: new Date(Date.now() + (n.wait || again ? AUDIT_TRIAL.retrySeconds * 1000 : 0)).toISOString(), p_idem: "profile_audit_trial:" + trial + ":" + (turn + 1), p_person: null });
   return { ok: true };
 }
 // One AI call of a trial on Lawfecta's key, read by "read" (null: the answer cannot be used). Every call goes to the
 // AI usage records with 0 actions, and its tokens and time are added to "use" for the step.
 async function auditTrialAsk<T>(ctx: Ctx, person: string, use: TrialUse, system: string, user: string, read: (text: string) => T | null): Promise<{ ok: true; value: T } | { ok: false; code: string }> {
-  const base = { person_id: person, side: "freelancer", task: "profile_audit_trial", source: "lawfecta", credits: 0 };
+  // The side "team" is no workspace: the usage is the Lawfecta Team's, not part of the owner's own Freelancer or
+  // Attorney figures (dela_ai_state and dela_ai_cost_cents read one workspace of a person)
+  const base = { person_id: person, side: "team", task: "profile_audit_trial", source: "lawfecta", credits: 0 };
   const started = Date.now();
   try {
     const r = await lawfectaAsk(ctx, system, [{ role: "user", content: user }], true);
@@ -13187,6 +13212,11 @@ async function catalogSheetJob(ctx: Ctx): Promise<{ ok: boolean; error?: string 
 
 // ---------- Worker (called every minute by cron) ----------
 
+// How long a job belongs to the run that claimed it. After that the job is handed out again (its worker stopped).
+// A step of a profile audit trial that has been running for longer is taken over the same way (step 149b). This
+// number lives here and nowhere else.
+const JOB_LEASE_SECONDS = 300;
+
 async function worker(ctx: Ctx) {
   const secret = ctx.req.headers.get("x-dela-worker") ?? "";
   const ok = await rpc<boolean>(ctx, "dela_worker_ok", { p_secret: secret });
@@ -13197,6 +13227,8 @@ async function worker(ctx: Ctx) {
   await rpc(ctx, "dela_maybe_queue_plan_sync", {}).catch(() => null);
   await rpc(ctx, "dela_maybe_queue_trial", {}).catch(() => null);
   await rpc(ctx, "dela_maybe_queue_catalog_sheet", {}).catch(() => null);
+  // Step 149b: a profile audit trial whose jobs all died is queued again, so it cannot stay "running" for good
+  await rpc(ctx, "dela_profile_audit_trial_requeue", {}).catch(() => null);
   await rpc(ctx, "dela_claim_trials_end", {}).catch(() => null);
   await rpc(ctx, "dela_ref_expire", {}).catch(() => null);
   await rpc(ctx, "dela_health_due", {}).catch(() => null);
@@ -13204,13 +13236,13 @@ async function worker(ctx: Ctx) {
     await rpc(ctx, "dela_release_expire", {});
     await checkLive(ctx);
   }
-  // One job is claimed at a time, each with its own 5-minute lease, so a slow job never lets the leases of the jobs
+  // One job is claimed at a time, each with its own 5-minute lease (JOB_LEASE_SECONDS), so a slow job never lets the leases of the jobs
   // behind it run out (an overlapping run would then do them a second time). A run stops taking new jobs after 50 seconds or 100 jobs.
   const jobs: Array<Record<string, any>> = [];
   const done: Record<string, number> = {};
   const startedAt = Date.now();
   while (jobs.length < 100 && Date.now() - startedAt < 50000) {
-    const j = ((await rpc<Array<Record<string, any>>>(ctx, "dela_job_lease", { p_limit: 1, p_lease_seconds: 300 })) ?? [])[0];
+    const j = ((await rpc<Array<Record<string, any>>>(ctx, "dela_job_lease", { p_limit: 1, p_lease_seconds: JOB_LEASE_SECONDS })) ?? [])[0];
     if (!j) break;
     jobs.push(j);
     let result: { ok: boolean; error?: string; retry?: boolean };

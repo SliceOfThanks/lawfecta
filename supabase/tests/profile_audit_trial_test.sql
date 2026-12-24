@@ -2,9 +2,13 @@
 -- The two limits are settings; the two tables have row level security, no policy and no right for a browser role;
 -- only the owner starts, cancels and deletes a trial (a member, support and nobody are refused); the limits; one trial
 -- at a time; a sample that is malformed; only a test account's saved profile is copied, and only what the audit reads;
--- one job is queued; a step is handed out once, tried again, failed and left out; the rewrite steps and the audit of
+-- one job is queued; a step is handed out, tried again, failed and left out (one that ended is never handed out again); the rewrite steps and the audit of
 -- the changed copy appear when their turn comes; the report's numbers; cancel and delete with their lines in the
 -- audit log (never any profile text); and nothing of a member's audit or profile changes.
+-- Review of 2026-12-24: cancel ends a running step as failed, and an answer that comes back later is not stored (its
+-- tokens are); a step left running for longer than the lease is taken over by the next job; a trial whose jobs all
+-- died is queued again after profile_audit.trial_stuck_minutes, once, and not while a job is alive, not while steps
+-- still change, not with the setting at 0 and not when the trial has ended.
 -- Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
 
@@ -18,7 +22,7 @@ begin;
 
 do $$
 declare
-  boss uuid; team uuid; mem uuid; tester uuid; other uuid; r jsonb; n jsonb; t1 uuid; t2 uuid; t3 uuid; s1 uuid; s2 uuid; ok boolean; i int; rep jsonb; sam jsonb;
+  boss uuid; team uuid; mem uuid; tester uuid; other uuid; r jsonb; n jsonb; t1 uuid; t2 uuid; t3 uuid; t4 uuid; s1 uuid; s2 uuid; s4 uuid; ok boolean; i int; rep jsonb; sam jsonb;
   v_audits bigint; v_items bigint; v_prefs bigint; v_mp text; v_quota bigint; v_jobs bigint;
   good jsonb := '[{"key": "a", "label": "Sample A", "profile": {"headline": "Civil Litigation Paralegal", "summary": "I help small firms with discovery.", "experience": "Six years.", "education": ""},
       "categories": ["Paralegal Services"], "prefs": {"education_none": true}, "answers": {"summary": ["Solo attorneys."], "experience": []}},
@@ -39,8 +43,11 @@ begin
       where has_table_privilege(u, t, x))
     and has_table_privilege('service_role', 'profile_audit_trials', 'select') and has_table_privilege('service_role', 'profile_audit_trial_steps', 'select'),
     'the two tables have row level security, no policy and no right for a browser role; the service role reads them');
-  perform t_ok((select count(*) = 9 and bool_and(has_function_privilege('service_role', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute'))
-    from pg_proc p where p.proname like 'dela_profile_audit_trial%'), 'nine functions, none of them callable from a browser');
+  perform t_ok(dela_int_setting('profile_audit.trial_attempts', 0) = 3 and dela_int_setting('profile_audit.trial_stuck_minutes', 0) = 10
+    and (select bool_and(status = 'C' and source like 'Stacey 2026-12-24%' and section = 'Profile audit' and label <> '' and note <> '') and count(*) = 2 from settings
+      where key in ('profile_audit.trial_attempts', 'profile_audit.trial_stuck_minutes')), 'three tries for a step and ten minutes before a stuck trial is queued again: both are settings');
+  perform t_ok((select count(*) = 10 and bool_and(has_function_privilege('service_role', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute'))
+    from pg_proc p where p.proname like 'dela_profile_audit_trial%'), 'ten functions, none of them callable from a browser');
 
   insert into people (bd_member_id, display_name, email) values (9149101, 'Olive Owner', 'olive149b@login.invalid') returning id into boss;
   insert into people (bd_member_id, display_name, email) values (9149102, 'Tess Team', 'tess149b@login.invalid') returning id into team;
@@ -132,7 +139,7 @@ begin
     'the audit log says who started it, its name and the counts, and no profile text');
   perform t_ok(dela_profile_audit_trial_start(boss, 'Second', good, 1)->>'reason' = 'trial_running', 'a second trial is refused while one is queued');
 
-  -- ---------- 6. The steps: handed out once, tried again, failed, left out ----------
+  -- ---------- 6. The steps: handed out, tried again, failed, left out; a step that ended is never handed out again ----------
   n := dela_profile_audit_trial_next(t1, 1);
   s1 := (n->'step'->>'id')::uuid;
   perform t_ok(n->>'finished' = 'false' and n->'step'->>'sample_key' = 'a' and (n->'step'->>'run_no')::int = 1 and n->'step'->>'status' = 'running' and (n->'step'->>'attempts')::int = 1 and (n->>'started_by')::uuid = boss
@@ -247,15 +254,20 @@ begin
   perform t_ok(ok, 'a member cannot delete a trial');
   perform t_ok(dela_profile_audit_trial_delete(boss, t3)->>'reason' = 'trial_running', 'a running trial is not deleted: cancel it first');
   r := dela_profile_audit_trial_cancel(boss, t3);
-  perform t_ok(r->>'ok' = 'true' and (r->>'steps_left_out')::int = 5 and (select status = 'cancelled' and finished_at is not null from profile_audit_trials where id = t3)
-    and (select count(*) filter (where status = 'skipped' and error = 'cancelled') = 5 and count(*) filter (where status = 'running') = 1 from profile_audit_trial_steps where trial_id = t3),
-    'the owner cancels a trial: the steps not yet started are left out');
-  r := dela_profile_audit_trial_step_done((n->'step'->>'id')::uuid, jsonb_build_object('output', jsonb_build_object('levels', lv2, 'items', items), 'score', 50));
-  perform t_ok(r->>'status' = 'done'
-    and not exists (select 1 from profile_audit_trial_steps where trial_id = t3 and kind <> 'audit'), 'the step that was with the AI still stores its answer, and a cancelled trial gets no new steps');
+  perform t_ok(r = '{"ok": true, "steps_left_out": 5, "steps_stopped": 1}'::jsonb and (select status = 'cancelled' and finished_at is not null from profile_audit_trials where id = t3)
+    and (select count(*) filter (where status = 'skipped' and error = 'cancelled') = 5 and count(*) filter (where status = 'failed' and error = 'cancelled' and done_at is not null) = 1
+      and count(*) filter (where status in ('queued', 'running')) = 0 from profile_audit_trial_steps where trial_id = t3),
+    'the owner cancels a trial: the steps not yet started are left out, and the step that was running ends as failed with "cancelled"');
+  r := dela_profile_audit_trial_step_done((n->'step'->>'id')::uuid, jsonb_build_object('output', jsonb_build_object('levels', lv2, 'items', items), 'score', 50, 'input_tokens', 100, 'output_tokens', 20));
+  perform t_ok(r = '{"ok": false, "reason": "not_running", "status": "failed"}'::jsonb
+    and (select status = 'failed' and error = 'cancelled' and output = '{}'::jsonb and score is null and input_tokens = 0 from profile_audit_trial_steps where id = (n->'step'->>'id')::uuid)
+    and not exists (select 1 from profile_audit_trial_steps where trial_id = t3 and kind <> 'audit'), 'the answer that comes back for the stopped step is not stored, and a cancelled trial gets no new steps');
+  perform dela_profile_audit_trial_usage((n->'step'->>'id')::uuid, '{"input_tokens": 100, "output_tokens": 20, "duration_ms": 900, "provider": "openai", "model": "m1"}');
+  perform t_ok((select status = 'failed' and error = 'cancelled' and input_tokens = 100 and output_tokens = 20 and duration_ms = 900 and model = 'm1' from profile_audit_trial_steps where id = (n->'step'->>'id')::uuid),
+    'what that late AI call used is still added to the step, so the totals are complete');
   perform t_ok(dela_profile_audit_trial_next(t3, 2) = '{"ok": true, "finished": true, "status": "cancelled"}'::jsonb, 'the worker is told a cancelled trial is finished');
   perform t_ok(dela_profile_audit_trial_cancel(boss, t3)->>'reason' = 'not_running' and dela_profile_audit_trial_cancel(boss, gen_random_uuid())->>'reason' = 'not_found', 'cancel twice, or an unknown trial');
-  perform t_ok((select count(*) = 1 and bool_and(actor_id = boss and detail = '{"name": "Third trial", "steps_left_out": 5}'::jsonb) from audit_log where action = 'profile_audit_trial_cancelled' and object_id = t3::text), 'the cancel is in the audit log');
+  perform t_ok((select count(*) = 1 and bool_and(actor_id = boss and detail = '{"name": "Third trial", "steps_left_out": 5, "steps_stopped": 1}'::jsonb) from audit_log where action = 'profile_audit_trial_cancelled' and object_id = t3::text), 'the cancel is in the audit log');
 
   -- ---------- 9. Delete ----------
   r := dela_profile_audit_trial_delete(boss, t1);
@@ -273,6 +285,64 @@ begin
   perform t_ok((select md5(string_agg(person_id::text || side || body::text || version::text || updated_at::text, '|' order by person_id, side)) from member_profiles) = v_mp, 'no saved profile changed');
   select count(*) into v_jobs from jobs where kind = 'profile_audit_trial';
   perform t_ok(v_jobs = 3, 'the database queued one job for each started trial; the worker queues the rest');
+
+  -- ---------- 11. A step left running is taken over after the lease ----------
+  r := dela_profile_audit_trial_start(boss, 'Fourth trial', '[{"key": "x", "profile": {"headline": "H"}}]', 2);
+  t4 := (r->>'trial_id')::uuid;
+  n := dela_profile_audit_trial_next(t4, 0);
+  s4 := (n->'step'->>'id')::uuid;
+  perform t_ok((n->'step'->>'turn')::int = 0 and (n->'step'->>'attempts')::int = 1 and n->>'taken_over' = 'false', 'a step taken by hand (turn 0) and never ended');
+  n := dela_profile_audit_trial_next(t4, 1, 300);
+  perform t_ok((n->'step'->>'id')::uuid <> s4 and (n->'step'->>'run_no')::int = 2 and n->>'taken_over' = 'false', 'a queued step comes before a running one');
+  perform dela_profile_audit_trial_step_done((n->'step'->>'id')::uuid, jsonb_build_object('output', jsonb_build_object('levels', lv2), 'score', 50));
+  perform t_ok(dela_profile_audit_trial_next(t4, 2, 300) = '{"ok": true, "finished": false, "wait": true}'::jsonb, 'a step that is running inside the lease is left alone: the next job waits');
+  update profile_audit_trial_steps set started_at = clock_timestamp() - interval '299 seconds' where id = s4;
+  perform t_ok(dela_profile_audit_trial_next(t4, 2, 300)->>'wait' = 'true', 'one second before the lease ends it still waits');
+  update profile_audit_trial_steps set started_at = clock_timestamp() - interval '301 seconds' where id = s4;
+  perform t_ok(dela_profile_audit_trial_next(t4, 0)->>'wait' = 'true' and dela_profile_audit_trial_next(t4, 2)->>'wait' = 'true', 'asked with no lease (by hand), nothing is taken over');
+  n := dela_profile_audit_trial_next(t4, 3, 300);
+  perform t_ok((n->'step'->>'id')::uuid = s4 and (n->'step'->>'attempts')::int = 2 and (n->'step'->>'turn')::int = 3 and n->>'taken_over' = 'true' and n->'step'->>'status' = 'running'
+    and (select started_at > clock_timestamp() - interval '5 seconds' from profile_audit_trial_steps where id = s4), 'once the lease is over the next job takes the step over: attempts + 1, its own turn, a new start time');
+  perform t_ok(dela_profile_audit_trial_next(t4, 4, 300)->>'wait' = 'true', 'the step taken over has a lease of its own');
+  n := dela_profile_audit_trial_next(t4, 3, 300);
+  perform t_ok((n->'step'->>'id')::uuid = s4 and (n->'step'->>'attempts')::int = 3, 'the job that took it over, started again, gets it back');
+
+  -- ---------- 12. A trial whose jobs all died is queued again ----------
+  perform t_ok(dela_profile_audit_trial_requeue() = '{"ok": true, "requeued": false}'::jsonb, 'a trial with a job that waits is not queued again');
+  update jobs set status = 'dead', finished_at = now() where kind = 'profile_audit_trial' and payload->>'trial_id' = t4::text;
+  perform t_ok(dela_profile_audit_trial_requeue()->>'requeued' = 'false', 'no job is left, but a step changed a moment ago: not yet');
+  update profile_audit_trials set created_at = now() - interval '30 minutes' where id = t4;
+  update profile_audit_trial_steps set created_at = now() - interval '30 minutes', started_at = clock_timestamp() - interval '9 minutes 30 seconds', done_at = case when done_at is null then null else clock_timestamp() - interval '20 minutes' end where trial_id = t4;
+  perform t_ok(dela_profile_audit_trial_requeue()->>'requeued' = 'false', 'nine and a half minutes after the last change: not yet (profile_audit.trial_stuck_minutes is 10)');
+  update profile_audit_trial_steps set started_at = clock_timestamp() - interval '10 minutes 30 seconds' where trial_id = t4;
+  update settings set value = '0'::jsonb where key = 'profile_audit.trial_stuck_minutes';
+  perform t_ok(dela_profile_audit_trial_requeue()->>'requeued' = 'false', 'with the setting at 0 nothing is queued again');
+  update settings set value = '10'::jsonb where key = 'profile_audit.trial_stuck_minutes';
+  r := dela_profile_audit_trial_requeue();
+  perform t_ok(r = jsonb_build_object('ok', true, 'requeued', true, 'trial_id', t4, 'turn', 2), 'no job and no change for ten minutes: the trial is queued again, with the turn after the highest one a job had: ' || r::text);
+  perform t_ok((select count(*) = 1 and bool_and(status = 'queued' and payload = jsonb_build_object('trial_id', t4, 'turn', 2) and run_at <= now()) from jobs where idempotency_key = 'profile_audit_trial:' || t4 || ':2'),
+    'the new job is due at once, under its own key');
+  perform t_ok((select requeues = 1 and requeued_at is not null and status = 'running' from profile_audit_trials where id = t4)
+    and (select count(*) = 1 and bool_and(actor_type = 'worker' and actor_id is null and detail = '{"name": "Fourth trial", "turn": 2, "requeues": 1}'::jsonb) from audit_log where action = 'profile_audit_trial_requeued' and object_id = t4::text),
+    'the trial counts it, and one line is in the audit log');
+  perform t_ok((dela_profile_audit_trial_report(t4)->'trial'->>'requeues')::int = 1, 'the report shows how often the trial was queued again');
+  perform t_ok(dela_profile_audit_trial_requeue()->>'requeued' = 'false', 'not twice: its new job is alive');
+  update jobs set status = 'canceled', finished_at = now() where idempotency_key = 'profile_audit_trial:' || t4 || ':2';
+  perform t_ok(dela_profile_audit_trial_requeue()->>'requeued' = 'false', 'that job ended at once, with nothing done: the trial waits ten minutes again, not one worker minute');
+  update profile_audit_trials set requeued_at = clock_timestamp() - interval '11 minutes' where id = t4;
+  r := dela_profile_audit_trial_requeue();
+  perform t_ok(r->>'requeued' = 'true' and (r->>'turn')::int = 3 and (select requeues = 2 from profile_audit_trials where id = t4), 'ten minutes later it is queued once more, with the next turn');
+  -- The job of that turn takes over the step that was left running (the lease is long over)
+  n := dela_profile_audit_trial_next(t4, 5, 300);
+  perform t_ok((n->'step'->>'id')::uuid = s4 and n->>'taken_over' = 'true' and (n->'step'->>'attempts')::int = 4, 'the new job takes over the step that was left running');
+  perform dela_profile_audit_trial_step_failed(s4, 'attempts_used', false);
+  n := dela_profile_audit_trial_next(t4, 6, 300);
+  perform t_ok(n->>'finished' = 'true' and n->>'status' = 'done' and (select status = 'done' from profile_audit_trials where id = t4), 'and the trial ends: it no longer blocks the next one');
+  update jobs set status = 'dead' where kind = 'profile_audit_trial' and payload->>'trial_id' = t4::text;
+  update profile_audit_trials set requeued_at = clock_timestamp() - interval '2 hours' where id = t4;
+  update profile_audit_trial_steps set started_at = clock_timestamp() - interval '2 hours', done_at = clock_timestamp() - interval '2 hours' where trial_id = t4;
+  perform t_ok(dela_profile_audit_trial_requeue()->>'requeued' = 'false' and (select requeues = 2 from profile_audit_trials where id = t4), 'a trial that has ended is never queued again');
+  perform t_ok(dela_profile_audit_trial_start(boss, 'Fifth trial', '[{"key": "x", "profile": {"headline": "H"}}]', 1)->>'ok' = 'true', 'and a new trial can start');
 end $$;
 
 -- The AI usage records take the trial's task name

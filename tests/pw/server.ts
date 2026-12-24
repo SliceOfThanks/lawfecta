@@ -460,7 +460,9 @@ async function fakeDraftWait(u: string, opts: RequestInit): Promise<Response | n
   if (draftWait === "hold") {
     const until = Date.now() + 120000;
     while (draftWait === "hold" && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
-    return draftWait === "down" ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
+    // The mode is changed by POST /test/draftwait while this waits, so it is read as plain text here (the type checker
+    // still holds it to "hold" after the loop)
+    return (draftWait as string) === "down" ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
   }
   const [first, second] = draftWait.split(":"), down = first === "down", wait = Number(down ? second : first);
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -555,7 +557,7 @@ const deps = {
       { post_id: "1", data_id: "7", user_id: uid, post_status: "1", post_title: "New client discount", post_content: "<p>10% off the first fixed-fee project.</p>", post_promo: "FIRST10", post_expire_date: "20991231" },
       { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }]
       // Step 112 (promotions-card-test.js): member 2702 has no promotion of the samples (the ones it adds in DELA show)
-      .filter((x) => !(uid === "2702" && x.post_id === "1")) }); }
+      .filter((x) => !(uid === "2702" && (x as { post_id?: string }).post_id === "1")) }); }
     // Step 83: the article post type's settings, where the Blog's topics come from
     if (u.includes("/api/v2/data_categories/get/8")) return Response.json({ status: "success", message: [{ data_id: "8", data_name: "Event", feature_categories: "Category 1, Webinars, Meetups" }] });
     if (u.includes("/api/v2/data_categories/get/15")) return Response.json({ status: "success", message: [{ data_id: "15", data_name: "Community Article", feature_categories: "Category 1, Family Law Tips, Trial Prep" }] });

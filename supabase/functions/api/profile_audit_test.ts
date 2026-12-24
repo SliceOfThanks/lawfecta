@@ -909,6 +909,15 @@ Deno.test("fix 1: Part missing on a row, a whole Left out line, no list dash on 
   assertEquals((await one("select rewrite_left_out l from profile_audit_items where id = $1", [exp.item.id])).l, whole, "stored whole");
   const p = prompts.at(-1)!;
   assert(p.system.includes("Never a list of one item") && p.system.includes("left_out is one or two short sentences"), "the AI is told the formatting of the box and the length of left_out");
+  // Review of 2026-12-24, 7a: a list of two items of which one only names tools. The tools line leaves Experience
+  // (tools belong in the Tools box), and the one item that stays is a sentence, not a list of one item.
+  rewriteAnswer = { text: "- I draft discovery responses for attorney review.\n- Tools: Clio, MyCase" };
+  const w2 = (await call("POST", "/profile/audit/rewrite", fx.token, { item_id: exp.item.id, request_id: rid() })).body;
+  assertEquals([w2.ok, w2.item.rewrite], [true, "I draft discovery responses for attorney review."], JSON.stringify(w2).slice(0, 300));
+  // Three items of which one names tools: the two that stay are still a list
+  rewriteAnswer = { text: "- Drafted discovery responses\n- Built trial binders\n- Tools: Clio, MyCase" };
+  const w3 = (await call("POST", "/profile/audit/rewrite", fx.token, { item_id: exp.item.id, request_id: rid() })).body;
+  assertEquals([w3.ok, w3.item.rewrite], [true, "- Drafted discovery responses\n- Built trial binders"], JSON.stringify(w3).slice(0, 300));
   // The same on "Write it" (POST /profile/draft) for a member who has the audit
   const s1 = "I left out the school's ranking because a profile states facts only.", s2 = "I left out the year because you did not give it.";
   draftAnswer = { text: "- Paralegal Certificate, Lakeside Community College, 2018", left_out: [s1, s2, s1, s2, s1, s2, s1].join(" "), questions: [] };

@@ -12,7 +12,7 @@ import { handle, type Deps } from "./app.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { clientDetails, messageLooksSensitive, reminderKinds } from "./lib/ai/clientcheck.ts";
 import { blockedKinds } from "./lib/confidential/rules.ts";
-import { CRITERIA, readWeights, TRIAL, trialAnswers, trialCompare } from "./lib/profiles/audit.ts";
+import { CRITERIA, readWeights, TRIAL, trialAnswers, trialCompare, trialWaitsMax } from "./lib/profiles/audit.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
@@ -58,9 +58,16 @@ const storage: Storage = {
 // The real database functions. failEnqueue: the next time the worker queues a job of the trial, the database breaks
 // (the job then ends as failed and is started a second time).
 let failEnqueue = false;
+// failStepDone: how many times from now the database breaks when the worker stores a step that the AI has answered
+// (the job dies with its step still running, as when the worker stops while the AI writes).
+let failStepDone = 0;
+// beforeStepDone: runs once, just before the worker stores the next answered step (something happens meanwhile)
+let beforeStepDone: (() => Promise<unknown>) | null = null;
 const rpcNames: string[] = [];
 const watchedRpc: typeof rpc = async (fn, args) => {
   rpcNames.push(fn);
+  if (fn === "dela_profile_audit_trial_step_done" && beforeStepDone) { const f = beforeStepDone; beforeStepDone = null; await f(); }
+  if (fn === "dela_profile_audit_trial_step_done" && failStepDone > 0) { failStepDone--; throw new Error("the stand-in database refused dela_profile_audit_trial_step_done"); }
   if (failEnqueue && fn === "dela_job_enqueue" && (args as Record<string, unknown>)?.p_kind === "profile_audit_trial") { failEnqueue = false; throw new Error("the stand-in database refused dela_job_enqueue"); }
   return await rpc(fn, args);
 };
@@ -137,7 +144,10 @@ Deno.test("setup: an owner, the worker's secret, and no trial left open", async 
 });
 
 Deno.test("the pure parts: how often a step may ask the AI, the answers of a sample, the before and after of a part", () => {
-  assertEquals(TRIAL, { attempts: 3, retrySeconds: 30 });
+  // How often a step may ask the AI is a setting (profile_audit.trial_attempts); the wait between tries is here
+  assertEquals(TRIAL, { retrySeconds: 30 });
+  // A chain of jobs waits at most as long as a lease lasts, and two looks more
+  assertEquals([trialWaitsMax(300), trialWaitsMax(30), trialWaitsMax(0)], [12, 3, 2]);
   // One answer for each question, by position; what is left over goes to the last one, so no fact of the sample is lost
   assertEquals(trialAnswers(["Q1?", "Q2?"], ["a", " b ", "c", "", 7, "d"]), ["a", "b c d"]);
   assertEquals(trialAnswers(["Q1?", "Q2?", "Q3?"], ["a"]), ["a"]);
@@ -240,7 +250,11 @@ Deno.test("the report of that trial: scores, spread, criteria that differ, befor
 Deno.test("every AI call of a trial is in the AI usage records with 0 actions, and nothing of a member is touched", async () => {
   const u = await usage();
   assertEquals(u.length, 7);
-  assert(u.every((x) => x.task === "profile_audit_trial" && x.source === "lawfecta" && x.credits === 0 && x.ok === true && x.input_tokens === 100 && x.output_tokens === 20 && x.provider === "openai" && x.side === "freelancer"));
+  assert(u.every((x) => x.task === "profile_audit_trial" && x.source === "lawfecta" && x.credits === 0 && x.ok === true && x.input_tokens === 100 && x.output_tokens === 20 && x.provider === "openai" && x.side === "team"));
+  // Review of 2026-12-24, 7e: the usage is the Lawfecta Team's. It is in no workspace of the owner who started the
+  // trial, so the owner's own Dela AI figures (which read one workspace) do not hold it
+  assertEquals(Number((await one("select count(*) n from ai_usage where person_id = $1 and side in ('freelancer', 'attorney')", [owner])).n), 0);
+  assertEquals(Number((await one("select dela_ai_cost_cents(array[$1]::uuid[], 'freelancer', (now() - interval '1 day')::date) c", [owner])).c), 0);
   assertEquals(await memberState(), before);
   // The worker never asked which key a member's work runs on, never reserved an action, never read or wrote a member's audit
   const forbidden = ["dela_ai_route", "dela_quota_reserve", "dela_quota_finish", "dela_profile_audit_read", "dela_profile_audit_write", "dela_profile_audit_rewrite_set", "dela_profile_audit_claim", "dela_profile_save"];
@@ -248,7 +262,7 @@ Deno.test("every AI call of a trial is in the AI usage records with 0 actions, a
   assert(rpcNames.includes("dela_profile_audit_trial_next") && rpcNames.includes("dela_ai_usage_log"));
 });
 
-Deno.test("a job that is started a second time never does its step twice", async () => {
+Deno.test("a step that ended is never done again: a job started a second time after its step was stored asks the AI nothing", async () => {
   aiCalls = 0; audits.length = 0;
   auditAnswer = (ask) => ({ levels: allAt(ask, 3) });
   const r = await start("Trial twice", [SAMPLES[1]], 2);
@@ -284,13 +298,15 @@ Deno.test("a bad AI answer is tried again, then the step fails; an AI that is do
   let u = (await usage()).slice(usedBefore);
   assertEquals(u.map((x) => [x.ok, x.error, x.credits]), [[false, "bad_answer", 0], [false, "bad_answer", 0], [true, "", 0]]);
 
-  // Always unusable: three tries (TRIAL.attempts), then failed for good; the trial has no step that was done
+  // Always unusable: three tries (the setting profile_audit.trial_attempts), then failed for good; the trial has no step that was done
+  const most = Number((await one("select dela_int_setting('profile_audit.trial_attempts', 0) n")).n);
+  assertEquals(most, 3);
   aiCalls = 0;
   auditAnswer = () => ({ levels: {} });
   r = await start("Trial bad", [{ key: "p", profile: PARALEGAL }], 1);
   assertEquals(await work(r.trial_id), "failed");
   st = await steps(r.trial_id);
-  assertEquals([st.length, st[0].status, st[0].attempts, st[0].error, st[0].score, st[0].input_tokens, aiCalls], [1, "failed", TRIAL.attempts, "bad_answer", null, 300, 3]);
+  assertEquals([st.length, st[0].status, st[0].attempts, st[0].error, st[0].score, st[0].input_tokens, aiCalls], [1, "failed", most, "bad_answer", null, 300, 3]);
   const rep = await report(r.trial_id);
   assertEquals([rep.trial.status, rep.not_done, rep.samples[0].score_min, rep.samples[0].reaudit], ["failed", [{ sample: "p", kind: "audit", run_no: 1, part: "", status: "failed", attempts: 3, error: "bad_answer" }], null, null]);
 
@@ -304,6 +320,168 @@ Deno.test("a bad AI answer is tried again, then the step fails; an AI that is do
   assertEquals([st[0].status, st[0].attempts, st[0].error, st[0].input_tokens, aiCalls], ["failed", 3, "provider_down", 0, 3]);
   u = (await usage()).slice(usedDown);
   assertEquals(u.map((x) => [x.ok, x.error, x.provider]), [[false, "provider_down", "openai"], [false, "provider_down", "openai"], [false, "provider_down", "openai"]]);
+});
+
+// ---- Review of 2026-12-24: what happens when a job dies, a step stays running or the chain of jobs breaks ----
+const setting = (key: string, value: number) => pool.query("update settings set value = $2::jsonb where key = $1", [key, JSON.stringify(value)]);
+const jobs = (trial: string) => rows("select id, status, attempts, payload, last_error, run_at > now() as later from jobs where kind = 'profile_audit_trial' and payload->>'trial_id' = $1 order by created_at, (payload->>'turn')::int", [trial]);
+const BOOKS = [{ key: "b", profile: BOOKKEEPER, prefs: { education_none: true } }];
+
+Deno.test("a job that died while its step was running asks the AI once more when it runs again (finding 3)", async () => {
+  aiCalls = 0; audits.length = 0;
+  auditAnswer = (ask) => ({ levels: allAt(ask, 3) });
+  const usedBefore = (await usage()).length;
+  const r = await start("Trial died", BOOKS, 1);
+  // The AI answered, then the job died before the answer was stored: the step is still running
+  failStepDone = 1;
+  await (await runWorker()).body?.cancel();
+  let st = await steps(r.trial_id);
+  assertEquals([st.map((s) => [s.status, s.attempts, s.input_tokens]), aiCalls, failStepDone], [[["running", 1, 0]], 1, 0]);
+  const job = (await jobs(r.trial_id))[0];
+  assertEquals([job.status, job.attempts], ["delayed", 1]);
+  // The same job runs again: it gets its own step back and asks the AI a second time. That is the one more AI call.
+  await pool.query("update jobs set run_at = now() where id = $1", [job.id]);
+  assertEquals(await work(r.trial_id), "done");
+  st = await steps(r.trial_id);
+  assertEquals([st.map((s) => [s.kind, s.status, s.attempts, s.score]), aiCalls], [[["audit", "done", 2, 100], ["reaudit", "skipped", 1, null]], 2]);
+  assertEquals((await usage()).length - usedBefore, 2, "both AI calls are in the AI usage records");
+  // And now that the step has ended, nothing asks again
+  await (await runWorker()).body?.cancel();
+  assertEquals(aiCalls, 2);
+});
+
+Deno.test("the setting profile_audit.trial_attempts bounds the AI calls of a step: used up, the step ends failed with no AI call (findings 3 and 7c)", async () => {
+  await setting("profile_audit.trial_attempts", 2);
+  try {
+    // A job that dies every time: two AI calls, then the third run ends the step without asking
+    aiCalls = 0;
+    auditAnswer = (ask) => ({ levels: allAt(ask, 3) });
+    let r = await start("Trial dies again", BOOKS, 1);
+    failStepDone = 5;
+    for (let i = 0; i < 3; i++) {
+      await pool.query("update jobs set run_at = now() where kind = 'profile_audit_trial' and payload->>'trial_id' = $1 and status in ('queued', 'delayed')", [r.trial_id]);
+      await (await runWorker()).body?.cancel();
+    }
+    failStepDone = 0;
+    let st = await steps(r.trial_id);
+    assertEquals([st.map((s) => [s.status, s.attempts, s.error]), aiCalls], [[["failed", 3, "attempts_used"]], 2]);
+    assertEquals(await work(r.trial_id), "failed");
+    assertEquals(aiCalls, 2);
+    // An unusable answer: two tries with the setting at 2 (it was three with 3)
+    aiCalls = 0;
+    auditAnswer = () => ({ levels: {} });
+    r = await start("Trial two tries", BOOKS, 1);
+    assertEquals(await work(r.trial_id), "failed");
+    st = await steps(r.trial_id);
+    assertEquals([st.map((s) => [s.status, s.attempts, s.error]), aiCalls], [[["failed", 2, "bad_answer"]], 2]);
+    // A setting that is missing or unusable means one try, never more
+    await pool.query("update settings set value = '\"many\"'::jsonb where key = 'profile_audit.trial_attempts'");
+    aiCalls = 0;
+    r = await start("Trial one try", BOOKS, 1);
+    assertEquals(await work(r.trial_id), "failed");
+    assertEquals([(await steps(r.trial_id)).map((s) => [s.status, s.attempts]), aiCalls], [[["failed", 1]], 1]);
+  } finally {
+    failStepDone = 0;
+    await setting("profile_audit.trial_attempts", 3);
+  }
+});
+
+Deno.test("a step taken by hand and never ended: the job waits, takes it over once the lease is over, and never waits for ever (finding 5)", async () => {
+  aiCalls = 0;
+  auditAnswer = (ask) => ({ levels: allAt(ask, 3) });
+  const r = await start("Trial held", BOOKS, 1);
+  // Someone takes the step by hand (turn 0) and never ends it
+  const held = (await one("select dela_profile_audit_trial_next($1, 0) n", [r.trial_id])).n;
+  assertEquals([held.step.status, held.step.turn, held.step.attempts], ["running", 0, 1]);
+  // The job finds nothing to do: the answer is "wait". It asks the AI nothing and looks again a little later.
+  await (await runWorker()).body?.cancel();
+  let js = await jobs(r.trial_id);
+  assertEquals([js.map((j) => [j.status, j.payload.turn, j.payload.waits ?? 0, j.later]), aiCalls], [[["succeeded", 1, 0, false], ["queued", 2, 1, true]], 0]);
+  await dueNow();
+  await (await runWorker()).body?.cancel();
+  js = await jobs(r.trial_id);
+  assertEquals([js.length, js[2].payload, js[2].later, aiCalls], [3, { trial_id: r.trial_id, turn: 3, waits: 2 }, true, 0]);
+  // A job that has waited as often as fits in a lease, and two more, stops: no next job, the chain ends
+  await pool.query("update jobs set run_at = now(), payload = payload || jsonb_build_object('waits', $2::int) where id = $1", [js[2].id, trialWaitsMax(300)]);
+  await (await runWorker()).body?.cancel();
+  js = await jobs(r.trial_id);
+  assertEquals([js.length, js[2].status, js[2].last_error, aiCalls], [3, "canceled", "waited_too_long", 0]);
+  assertEquals((await steps(r.trial_id)).map((s) => [s.status, s.attempts]), [["running", 1]]);
+  // The step has now been running for longer than the lease (5 minutes), and the trial has had no job and no change
+  // for longer than profile_audit.trial_stuck_minutes: the worker queues it again, and that job takes the step over
+  await pool.query("update profile_audit_trial_steps set created_at = now() - interval '20 minutes', started_at = now() - interval '11 minutes' where trial_id = $1", [r.trial_id]);
+  await pool.query("update profile_audit_trials set created_at = now() - interval '20 minutes' where id = $1", [r.trial_id]);
+  assertEquals(await work(r.trial_id), "done");
+  const st = await steps(r.trial_id);
+  assertEquals([st.map((s) => [s.kind, s.status, s.attempts, s.score]), aiCalls], [[["audit", "done", 2, 100], ["reaudit", "skipped", 1, null]], 1]);
+  const t = await one("select requeues, requeued_at is not null as at from profile_audit_trials where id = $1", [r.trial_id]);
+  assertEquals([t.requeues, t.at, (await report(r.trial_id)).trial.requeues], [1, true, 1]);
+  assertEquals(Number((await one("select count(*) n from audit_log where action = 'profile_audit_trial_requeued' and object_id = $1", [r.trial_id])).n), 1);
+});
+
+Deno.test("a step left running inside its lease is not taken over; past the lease the next job takes it, and with its tries used it fails with no AI call (finding 5)", async () => {
+  aiCalls = 0;
+  auditAnswer = (ask) => ({ levels: allAt(ask, 3) });
+  const r = await start("Trial lease", BOOKS, 1);
+  await pool.query("select dela_profile_audit_trial_next($1, 0)", [r.trial_id]);
+  // Four minutes: inside the lease, so the job waits
+  await pool.query("update profile_audit_trial_steps set started_at = now() - interval '4 minutes' where trial_id = $1", [r.trial_id]);
+  await (await runWorker()).body?.cancel();
+  assertEquals([(await steps(r.trial_id)).map((s) => [s.status, s.attempts, s.turn]), aiCalls], [[["running", 1, 0]], 0]);
+  // Six minutes, and the step has already been handed out as often as it may ask the AI (3): the next job takes it
+  // over (4) and ends it as failed without asking
+  await pool.query("update profile_audit_trial_steps set started_at = now() - interval '6 minutes', attempts = 3 where trial_id = $1", [r.trial_id]);
+  assertEquals(await work(r.trial_id), "failed");
+  assertEquals([(await steps(r.trial_id)).map((s) => [s.status, s.attempts, s.error]), aiCalls], [[["failed", 4, "attempts_used"]], 0]);
+});
+
+Deno.test("a trial whose jobs all died is queued again by the worker and goes on; a trial with a live job is left alone (finding 2)", async () => {
+  aiCalls = 0;
+  auditAnswer = (ask) => ({ levels: allAt(ask, 3) });
+  const r = await start("Trial dead chain", BOOKS, 2);
+  // The first step is done, then the database breaks while the job queues the next one, and that job ends up dead
+  // (five failed starts, or a worker that stopped): no job of the trial is left
+  failEnqueue = true;
+  await (await runWorker()).body?.cancel();
+  assertEquals([(await steps(r.trial_id)).map((s) => s.status), aiCalls, failEnqueue], [["done", "queued"], 1, false]);
+  await pool.query("update jobs set status = 'dead', finished_at = now() where kind = 'profile_audit_trial' and payload->>'trial_id' = $1", [r.trial_id]);
+  // Nothing moves: the worker runs and the trial stays as it is (the last change is a moment ago)
+  await (await runWorker()).body?.cancel();
+  await (await runWorker()).body?.cancel();
+  assertEquals([(await steps(r.trial_id)).map((s) => s.status), aiCalls, (await jobs(r.trial_id)).map((j) => j.status)], [["done", "queued"], 1, ["dead"]]);
+  // A second trial cannot start: this is how a stuck trial blocked every new one
+  assertEquals((await start("Blocked", BOOKS, 1)).reason, "trial_running");
+  // Eleven minutes with no change and no job: the next worker run queues the trial again and it runs to its end
+  await pool.query("update profile_audit_trial_steps set created_at = now() - interval '20 minutes', started_at = now() - interval '11 minutes', done_at = case when done_at is null then null else now() - interval '11 minutes' end where trial_id = $1", [r.trial_id]);
+  await pool.query("update profile_audit_trials set created_at = now() - interval '20 minutes' where id = $1", [r.trial_id]);
+  assertEquals(await work(r.trial_id), "done");
+  const js = await jobs(r.trial_id);
+  assertEquals([js[1].payload, (await steps(r.trial_id)).map((s) => [s.kind, s.status, s.attempts]), aiCalls],
+    [{ trial_id: r.trial_id, turn: 2 }, [["audit", "done", 1], ["audit", "done", 1], ["reaudit", "skipped", 1]], 2]);
+  assertEquals((await one("select requeues from profile_audit_trials where id = $1", [r.trial_id])).requeues, 1);
+  assertEquals((await start("No longer blocked", BOOKS, 1)).ok, true);
+  await pool.query("update profile_audit_trials set status = 'cancelled', finished_at = now() where status in ('queued', 'running')");
+});
+
+Deno.test("cancel stops a running step, and the answer that comes back late is not stored but its tokens are (findings 2 and 3)", async () => {
+  aiCalls = 0;
+  auditAnswer = (ask) => ({ levels: allAt(ask, 3) });
+  const usedBefore = (await usage()).length;
+  const r = await start("Trial cancelled late", BOOKS, 2);
+  // The owner cancels while the AI is writing the first step
+  let cancelled: Record<string, unknown> = {};
+  beforeStepDone = async () => { cancelled = (await one("select dela_profile_audit_trial_cancel($1, $2) r", [owner, r.trial_id])).r; };
+  await (await runWorker()).body?.cancel();
+  assertEquals(cancelled, { ok: true, steps_left_out: 1, steps_stopped: 1 });
+  const st = await steps(r.trial_id);
+  assertEquals(st.map((s) => [s.status, s.error, s.score, s.output, s.input_tokens, s.output_tokens, s.provider]), [["failed", "cancelled", null, {}, 100, 20, "openai"], ["skipped", "cancelled", null, {}, 0, 0, ""]]);
+  assertEquals([aiCalls, (await usage()).length - usedBefore], [1, 1]);
+  const rep = await report(r.trial_id);
+  assertEquals([rep.trial.status, rep.tokens.find((k: Record<string, unknown>) => k.kind === "audit").input_tokens_total], ["cancelled", 100]);
+  // The job that follows finds a cancelled trial and stops: no more AI calls
+  assertEquals(await work(r.trial_id), "cancelled");
+  await (await runWorker()).body?.cancel();
+  assertEquals(aiCalls, 1);
 });
 
 Deno.test("a sample with a number shaped like an SSN is failed with no AI call; the other sample runs", async () => {
@@ -343,7 +521,7 @@ Deno.test("the Lawfecta Team's samples file: eight made-up profiles, accepted as
   // The whole file starts as one trial of three runs, inside the limits of the settings; it is cancelled and deleted here
   const r = await start("Samples file", samples, 3);
   assertEquals([r.ok, r.samples, r.steps], [true, 8, 24]);
-  assertEquals((await one("select dela_profile_audit_trial_cancel($1, $2) r", [owner, r.trial_id])).r, { ok: true, steps_left_out: 24 });
+  assertEquals((await one("select dela_profile_audit_trial_cancel($1, $2) r", [owner, r.trial_id])).r, { ok: true, steps_left_out: 24, steps_stopped: 0 });
   assertEquals((await one("select dela_profile_audit_trial_delete($1, $2) r", [owner, r.trial_id])).r, { ok: true, deleted: true, steps: 24 });
   // The job of the deleted trial finds nothing and ends without trying again
   await (await runWorker()).body?.cancel();

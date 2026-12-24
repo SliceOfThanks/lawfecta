@@ -100,8 +100,11 @@ async function open(browser, uid, opts) {
   const lag = { state: 0, reads: 0, audDone: 0, stateDone: 0, failState: false };
   if (opts.slowAudit) await page.route((u) => u.pathname.endsWith("/profile/audit"), async (route) => { await new Promise((r) => setTimeout(r, opts.slowAudit)); await route.continue(); }, { times: 1 });
   await page.route((u) => u.pathname.endsWith("/profile/audit/state"), async (route) => {
-    if (lag.failState) { lag.failState = false; await route.abort(); return; }
+    // failState: the next state post fails. With lag.state set it fails after that wait (a post that is out for a while).
+    const fail = lag.failState;
+    lag.failState = false;
     if (lag.state) await new Promise((r) => setTimeout(r, lag.state));
+    if (fail) { await route.abort(); return; }
     await route.continue();
   });
   page.on("response", (r) => { const u = new URL(r.url()); if (u.pathname.endsWith("/profile/audit") && r.request().method() === "GET") lag.audDone++; if (u.pathname.endsWith("/profile/audit/state")) lag.stateDone++; });
@@ -632,11 +635,45 @@ async function save(page) {
       "fix 1 (3): the green note says that the marks in the box show as headings, lists and bold words: " + JSON.stringify(await txt(p, "#pa-part-summary .pa-applied")));
     await $(p, "#pa-part-summary .pa-applied button").click();
     ok(await until(async () => (await val(p, "summary")) === SUMMARY, 3000), "(\"Undo\" puts the summary back)");
-    // A rewrite of plain role lines is drawn as the profile's list of roles, and the headline stays one plain line
+    // Review of 2026-12-24, finding 1: Experience is drawn as the profile's list of roles only when every line is a role
+    // line. A proposal of sentences is drawn as sentences: it was cut apart at " at " and " - " into a bold title and a grey line.
     await openRow(p, "experience");
     const feid = await attr(p, "#pa-part-experience .pa-item", "data-item");
     await $(p, "#pa-write-c-" + feid).click();
-    ok(await until(() => has(p, "#pa-new-c-" + feid + " ul.tp-timeline li"), 20000) && await has(p, "#pa-now-c-" + feid + " ul.tp-timeline li"), "fix 1 (3): an Experience proposal of plain lines, and \"Your text now\", are drawn as the profile's list of roles");
+    ok(await until(() => has(p, "#pa-new-c-" + feid + " .md p"), 20000), "(the experience draft arrives)");
+    const box = (sel) => sr(p, `const n = r.querySelector(${JSON.stringify(sel)}); return { timeline: !!n.querySelector("ul.tp-timeline"), p: [...n.querySelectorAll(".md > p")].map((x) => x.textContent), b: [...n.querySelectorAll("b")].map((x) => x.textContent), sub: n.querySelectorAll(".tp-tl-sub").length, li: n.querySelectorAll("li").length, text: n.innerText.trim() };`);
+    const mixed = "Senior paralegal, family law firm, 2019 to now. I draft discovery responses and prepare e-filings for attorney review.";
+    let px = await box("#pa-new-c-" + feid), nx = await box("#pa-now-c-" + feid);
+    ok(!px.timeline && px.p.join("|") === mixed && px.b.length === 0 && px.sub === 0, "review 1: a proposal with a role and a sentence on one line is drawn as one paragraph, whole, not as a list of roles: " + JSON.stringify(px));
+    ok(!nx.timeline && nx.p.join("|") === BODY_FIX.experience && nx.sub === 0, "review 1: \"Your text now\" with a sentence in it is drawn as a paragraph too: " + JSON.stringify(nx));
+    // The next proposal ("Try again") holds a sentence with " at ", one with " - ", and two paragraphs
+    const S_AT = "I draft discovery responses for attorney review and file at state and federal courts.";
+    const S_DASH = "Each matter gets a status note every Friday - sent before noon.";
+    const S_TWO = "Before that I spent six years at two family law firms in Austin.";
+    await p.route((u) => u.pathname.endsWith("/profile/audit/rewrite"), async (route) => {
+      const res = await route.fetch(), j = await res.json();
+      if (j && j.item) j.item.rewrite = S_AT + " " + S_DASH + "\n\n" + S_TWO;
+      await route.fulfill({ response: res, json: j });
+    }, { times: 1 });
+    await $(p, "#pa-again-c-" + feid).click();
+    ok(await until(async () => (await txt(p, "#pa-new-c-" + feid)).indexOf("I draft discovery responses") === 0, 20000), "(the second proposal arrives)");
+    px = await box("#pa-new-c-" + feid);
+    ok(!px.timeline && px.li === 0 && px.b.length === 0 && px.sub === 0 && px.p.length === 2 && px.p[0] === S_AT + " " + S_DASH && px.p[1] === S_TWO,
+      "review 1: a sentence with \" at \" and one with \" - \" are drawn as sentences, and the two paragraphs stay two: " + JSON.stringify(px));
+    const gap = await sr(p, `const ps = r.querySelectorAll("#pa-new-c-${feid} .md > p"); return ps[1].getBoundingClientRect().top - ps[0].getBoundingClientRect().bottom;`);
+    ok(gap >= 4, "review 1: there is space between the two paragraphs (" + gap + "px)");
+    // The same box, drawn by the same code the public profile uses (D.profileBox), for the texts members write
+    const draw = (t) => p.evaluate((x) => { const n = window.DELA.profileBox("experience", x, []); return { timeline: n.matches("ul.tp-timeline"), roles: [...n.querySelectorAll("li")].map((li) => (li.querySelector("b") || {}).textContent + (li.querySelector(".tp-tl-sub") ? " / " + li.querySelector(".tp-tl-sub").textContent : "")), p: [...n.querySelectorAll("p")].map((e) => e.textContent) }; }, t);
+    const roles = await draw("Paralegal at Hart Law - 2019 to 2023\nSenior paralegal, family law firm, 2019 to now.\nLitigation paralegal, small firms in Texas, eight years\nOwner, Rivera Support, 2020 to now\nLegal assistant at Smith & Jones, P.C. - 2012 to 2015\nIntake specialist at Legal Aid Inc. - 3 years");
+    ok(roles.timeline && roles.roles.join("|") === "Paralegal / Hart Law · 2019 to 2023|Senior paralegal, family law firm, 2019 to now.|Litigation paralegal, small firms in Texas, eight years|Owner, Rivera Support, 2020 to now|Legal assistant / Smith & Jones, P.C. · 2012 to 2015|Intake specialist / Legal Aid Inc. · 3 years",
+      "review 1: a list of roles, one on each line, is still drawn as the profile's list of roles, with the employer and the dates on the grey line: " + JSON.stringify(roles));
+    for (const [t, why] of [[S_AT, "a sentence with \" at \""], [S_DASH, "a sentence with \" - \""], ["Paralegal at Hart Law - 2019 to 2023\n" + S_AT, "a role line and then a sentence"], ["I worked at Hart Law - 2019 to 2023", "a line that starts with \"I\""],
+      ["Six years of family law support.", "a sentence with no year in it"], ["Paralegal at Hart Law. Drafted discovery.", "two sentences on a line"]]) {
+      const d = await draw(t);
+      ok(!d.timeline && d.roles.length === 0 && d.p.join("\n") === t, "review 1: " + why + " is drawn as written, not as a role: " + JSON.stringify(d));
+    }
+    ok(await p.evaluate(() => { const D = window.DELA; return D.roleLine("Paralegal at a firm - 5 years") && D.roleLine("Senior paralegal, family law firm, 2019 to now.") && !D.roleLine("x".repeat(121)) && !D.roleLine("") && D.profileBox("headline", "A at B - C").textContent === "A at B - C"; }),
+      "review 1: what counts as a role line: short, one role, no sentence; the headline stays one plain line");
 
     // Finding 7a: "Dismiss" changes the screen at once (the post is held back 2.5 seconds)
     s.lag.state = 2500; s.lag.stateDone = 0;
@@ -654,6 +691,39 @@ async function save(page) {
     await $(p, "#pa-dismiss-c-" + feid).click();
     ok(await until(async () => (await has(p, "#pa-part-experience .pa-item")) && !(await has(p, "#pa-dismissed")) && (await has(p, ".toast.bad")), 5000) && (await itemState(FIX, "experience")) !== "dismissed",
       "fix 1 (7a): a \"Dismiss\" that could not be stored puts the item back and says so: " + JSON.stringify(await txt(p, ".toast.bad")));
+
+    // Review of 2026-12-24, finding 6: one state post for an item at a time. "Dismiss", then "Restore" while that post is
+    // still out (it is held back 2 seconds and then fails): the second click does nothing, its button is off, and when the
+    // post has failed the screen is back where the server is, with one failure line and one post sent.
+    await until(async () => !(await has(p, ".toast.bad")), 8000);
+    const posts = () => s.sent.filter((x) => x.path === "state").length;
+    const before6 = posts();
+    s.lag.state = 2000; s.lag.failState = true;
+    await $(p, "#pa-dismiss-c-" + feid).click();
+    ok(await until(() => has(p, "#pa-dismissed"), 700) && (await txt(p, "#pa-dismissed")) === "Dismissed (1)", "(the item is dismissed on the screen while its post is out)");
+    await $(p, "#pa-dismissed").click();
+    ok(await until(() => has(p, "#pa-restore-" + feid), 700) && (await off(p, "#pa-restore-" + feid)) === true, "review 6: while the post is out, \"Restore\" for that item is off");
+    await sr(p, `r.querySelector("#pa-restore-${feid}").click(); r.querySelector("#pa-restore-${feid}").dispatchEvent(new MouseEvent("click", { bubbles: true }));`);
+    await p.waitForTimeout(300);
+    ok(posts() === before6 + 1 && (await txt(p, "#pa-dismissed")) === "Dismissed (1)", "review 6: a click on it sends nothing and changes nothing (" + (posts() - before6) + " post sent)");
+    ok(await until(async () => (await has(p, "#pa-part-experience .pa-item")) && !(await has(p, "#pa-dismissed")) && (await has(p, ".toast.bad")), 6000) && (await itemState(FIX, "experience")) !== "dismissed" && posts() === before6 + 1,
+      "review 6: when the held-back post fails, the item is back and not dismissed, as the server has it, and the failure line shows");
+    ok((await off(p, "#pa-dismiss-c-" + feid)) === false, "review 6: after the answer the buttons are on again");
+    // An answer that holds another state than the screen shows: the audit is read again, nothing is patched by hand
+    s.lag.state = 0;
+    await p.route((u) => u.pathname.endsWith("/profile/audit/state"), async (route) => {
+      const res = await route.fetch(), j = await res.json();
+      if (j && j.item) j.item.state = "new";
+      await route.fulfill({ response: res, json: j });
+    }, { times: 1 });
+    const gets6 = s.gets.n;
+    await $(p, "#pa-dismiss-c-" + feid).click();
+    ok(await until(async () => s.gets.n > gets6, 6000), "review 6: an answer that disagrees with the screen makes the page read the audit again");
+    ok(await until(async () => (await has(p, "#pa-dismissed")) && (await txt(p, "#pa-dismissed")) === "Dismissed (1)" && !(await has(p, "#pa-part-experience .pa-item")), 6000) && (await itemState(FIX, "experience")) === "dismissed",
+      "review 6: and the screen shows what the server holds (the item is dismissed, \"Dismissed (1)\")");
+    await $(p, "#pa-dismissed").click();
+    await $(p, "#pa-restore-" + feid).click();
+    ok(await until(async () => (await itemState(FIX, "experience")) !== "dismissed" && (await has(p, "#pa-part-experience .pa-item")), 8000), "(the item is restored for the checks that follow)");
 
     // Finding 8: beside "Write it", what it uses, with the number from settings
     await sr(p, `r.querySelector("#pf-go-basics").click();`);
@@ -791,6 +861,20 @@ async function save(page) {
     await $(p, "button[aria-label='Profile audit of " + NAME(HOLD) + "']").click();
     ok(await until(async () => ((await card(p)) || { ps: [] }).ps[1] === "No profile audit yet.", 5000) && (await card(p)).rows.length === 0, "an answer with no audit shows the card's empty line: \"No profile audit yet.\"");
     ok(!(await has(p, "#pa-erase")), "the empty card has nothing to erase: no reason box and no button");
+    // Review of 2026-12-24, 7d: a role that may read the card and may not erase (a reviewer; the owner and support may
+    // erase) sees no erase box, no line about it, and a card that ends at "Nothing here can be edited."
+    const REV = FL + 8;
+    await sql(`insert into people (bd_member_id, display_name, email) values (${REV}, 'Rhea Reviewer', 'rhea${REV}@login.invalid') on conflict (bd_member_id) do nothing;
+      select dela_ensure_side(${PID(REV)}, 'attorney', 'att_free', 'staff_grant');
+      insert into access_list (bd_member_id, channel) select ${REV}, 'access' where not exists (select 1 from access_list where bd_member_id = ${REV} and channel = 'access' and revoked_at is null);
+      insert into staff_roles (person_id, role) select id, 'reviewer' from people where bd_member_id = ${REV} and not exists (select 1 from staff_roles r where r.person_id = people.id and r.role = 'reviewer' and r.revoked_at is null); select 1`);
+    const rv = await adminOpen(REV, String(HOLD));
+    await $(rv.page, "button[aria-label='Profile audit of " + NAME(HOLD) + "']").click();
+    ok(await until(async () => ((await card(rv.page)) || { rows: [] }).rows.length === 16, 10000), "(a reviewer opens the card of a member)");
+    const rc = await card(rv.page);
+    ok(rc.ps[0] === INTRO(NAME(HOLD), HOLD) && rc.ps[0].endsWith("Nothing here can be edited.") && !rc.ps.join(" ").includes("erasing") && !(await has(rv.page, "#pa-erase-box")) && !(await has(rv.page, "#pa-erase")) && !(await has(rv.page, "#pa-erase-reason")),
+      "review 7d: for a reviewer the card ends its first line at \"Nothing here can be edited.\" and has no erase box: " + JSON.stringify(rc.ps[0]));
+    await rv.ctx.close();
     // Erasing Paula's three audits
     await $(p, "input[aria-label=Search]").fill(String(FL));
     await $(p, "button:text-is('Search')").click();

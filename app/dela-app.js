@@ -6788,12 +6788,13 @@
   function paLoad() {
     var s = paSt(), ver = String(prof.data && prof.data.version);
     s.loading = true;
-    return api.get("/profile/audit").then(function (x) { return x; }, function () { return null; }).then(function (x) {
+    s.loadP = api.get("/profile/audit").then(function (x) { return x; }, function () { return null; }).then(function (x) {
       s.loading = false; s.ver = ver;
       s.data = x && x.on === true ? x : null;
       if (prof.data && String(prof.data.version) !== ver) { paLoad(); return; }
       paMount();
     });
+    return s.loadP;
   }
   function paWideSync() {
     var s = paSt(), g = s.ctx && s.ctx.grid;
@@ -6955,7 +6956,7 @@
       body.appendChild(h("p", { class: "pa-gone" }, gBtn));
       if (s.dismissedOpen) body.appendChild(h("ul", { class: "pa-gone-list", id: "pa-dismissed-list" }, gone.map(function (p) {
         var name = p.label + (p.item.title ? ": " + p.item.title : "");
-        return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); } }, "Restore"));
+        return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, disabled: paPosting(p.item) ? "" : null, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); } }, "Restore"));
       })));
     }
     return card;
@@ -7020,7 +7021,7 @@
     if (it.reason) box.appendChild(h("p", { class: "small pa-why", text: it.reason }));
     if (it.text_changed) box.appendChild(h("p", { class: "small pa-changed", text: "Your text changed since this audit." }));
     var goBtn = function () { return paBtn("ghost small", "pa-go-" + id, "Go to section", function () { paGo(p.key, f); }); };
-    var dis = function () { return paBtn("linkish", "pa-dismiss-" + id, "Dismiss", function () { paSetState(it, "dismissed", w === "c" ? "pa-row-" + p.key : ""); }, off); };
+    var dis = function () { return paBtn("linkish", "pa-dismiss-" + id, "Dismiss", function () { paSetState(it, "dismissed", w === "c" ? "pa-row-" + p.key : ""); }, off || paPosting(it)); };
     var msg = h("p", { class: "small pa-imsg" + (s.itemBad[it.id] ? " bad" : ""), role: "status", id: "pa-imsg-" + id, tabindex: "-1", text: busy ? "Dela AI is writing..." : s.itemMsg[it.id] || "" });
     var costNote = function () { return h("span", { class: "small muted pa-cost", text: paCostText(cost) }); };
     if (ap) {
@@ -7170,10 +7171,15 @@
     paPostState(it, state).then(function (x) { if (x && x.ok === false && x.reason === "bad_state" && !paSt().loading) paLoad(); }).catch(function () { return null; });
   }
   // "Dismiss" and "Restore": the screen changes at once and the record follows. When the post fails, the screen goes
-  // back to what it was, with the usual failure line.
+  // back to what it was, with the usual failure line. One state post for an item at a time: while it is out, the
+  // item's "Dismiss" and "Restore" are off and a click on them does nothing, so two answers can never cross. When
+  // the answer holds another state than the screen shows, the audit is read again: the screen is never patched by hand.
+  function paPosting(it) { var s = paSt(); return !!(s.posting && it && s.posting[it.id]); }
   function paSetState(it, state, focusId) {
     var s = paSt(), a = s.data && s.data.audit;
-    if (!a || it.state === state) return;
+    if (!a || it.state === state || paPosting(it)) return;
+    if (!s.posting) s.posting = {};
+    s.posting[it.id] = true;
     var was = it.state, wasN = a.dismissed, wasOpen = s.dismissedOpen;
     it.state = state;
     if (typeof a.dismissed === "number") a.dismissed = Math.max(0, a.dismissed + (state === "dismissed" ? 1 : 0) - (was === "dismissed" ? 1 : 0));
@@ -7183,18 +7189,21 @@
     // The row that held the button is gone (an item dismissed under its box): the cursor goes to the box
     var bx = it.target_field ? paBox(it.target_field) : null;
     if (bx && !(fid && profEl.querySelector("#" + fid))) bx.focus({ preventScroll: true });
-    // Back to how it was, unless the audit on the screen is another one by now (a rerun finished meanwhile)
+    // The same audit is still on the screen (no rerun finished meanwhile)
+    var same = function () { return !!s.data && s.data.audit === a; };
+    // Back to how it was, and the buttons are on again
     var back = function () {
-      if (!s.data || s.data.audit !== a) return;
-      it.state = was; a.dismissed = wasN; s.dismissedOpen = wasOpen;
+      if (same()) { it.state = was; a.dismissed = wasN; s.dismissedOpen = wasOpen; }
       paMount();
     };
     paPostState(it, state).then(function (x) {
+      delete s.posting[it.id];
       // The switch went off meanwhile: everything of the audit leaves the page, without a message
       if (x && (x.on === false || x.reason === "not_open")) { s.data = null; paMount(); return; }
       if (!x || x.ok === false) { back(); D.toast(app, failText(x || {}), true); return; }
-      if (x.item && x.item.state && x.item.state !== it.state && s.data && s.data.audit === a) { it.state = x.item.state; paMount(); }
-    }).catch(function (e) { back(); err(e); });
+      if (x.item && x.item.state && x.item.state !== it.state && same()) { (s.loading && s.loadP ? s.loadP : Promise.resolve()).then(paLoad); return; }
+      paMount();
+    }).catch(function (e) { delete s.posting[it.id]; back(); err(e); });
   }
   // ---- 7b: the member's own save answered. The card changes at once, from what the page knows: nothing sits in the
   // draft any more, and when a box the audit reads was saved with other content than before, the audit is out of date

@@ -6,11 +6,15 @@
 -- A trial belongs to no member: it never reads or writes profile_audits, profile_audit_items, profile_audit_prefs or a
 -- member's Dela AI actions, and it never writes member_profiles. The one read of member_profiles is the copy of a
 -- test account's saved profile at the start, and only for a member number on the test_accounts list.
--- Additive: two settings, one more task name for the AI usage records, two tables and functions. Nothing is removed.
+-- A trial cannot stay open for good: a step that has been running for longer than the worker's job lease is taken
+-- over by the next job, and a trial whose jobs all died is queued again by the worker (dela_profile_audit_trial_requeue).
+-- Additive: four settings, one more task name for the AI usage records, two tables and functions. Nothing is removed.
 
 insert into settings (key, value, label, section, unit, status, source, note) values
   ('profile_audit.trial_profiles_max', '12'::jsonb, 'Profile audit trial: the most sample profiles in one trial', 'Profile audit', 'profiles', 'C', 'Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude)', 'A trial is started by the owner only and runs on Lawfecta''s key. More samples than this are refused.'),
-  ('profile_audit.trial_runs_max', '5'::jsonb, 'Profile audit trial: the most fresh audits of each sample profile in one trial', 'Profile audit', 'runs', 'C', 'Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude)', 'Each run is one AI call for each sample. More runs than this are refused.')
+  ('profile_audit.trial_runs_max', '5'::jsonb, 'Profile audit trial: the most fresh audits of each sample profile in one trial', 'Profile audit', 'runs', 'C', 'Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude)', 'Each run is one AI call for each sample. More runs than this are refused.'),
+  ('profile_audit.trial_attempts', '3'::jsonb, 'Profile audit trial: how often one step may ask the AI in all', 'Profile audit', 'tries', 'C', 'Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude)', 'The first try and the tries after an AI error, an unusable answer or a worker that stopped. A step that has used them all ends as failed. This is the most AI calls one step can cost.'),
+  ('profile_audit.trial_stuck_minutes', '10'::jsonb, 'Profile audit trial: minutes with no progress and no job before the worker queues the trial again', 'Profile audit', 'minutes', 'C', 'Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude)', 'A trial whose background jobs all died would otherwise stay running and block every new trial. 0 turns this off.')
 on conflict (key) do nothing;
 
 -- The AI usage records take the trial's own task name, so its calls can be told apart from members' work
@@ -26,7 +30,10 @@ create table if not exists profile_audit_trials (
   status text not null default 'queued' check (status in ('queued', 'running', 'done', 'failed', 'cancelled')),
   created_at timestamptz not null default now(),
   finished_at timestamptz,
-  note text not null default ''
+  note text not null default '',
+  -- How often the worker queued the trial again after its jobs had died, and when it last did
+  requeues int not null default 0,
+  requeued_at timestamptz
 );
 alter table profile_audit_trials enable row level security;
 revoke all on profile_audit_trials from public, anon, authenticated;
@@ -40,7 +47,9 @@ create unique index if not exists profile_audit_trials_one_open on profile_audit
 -- input: the sample as it was at the start (profile, prefs, categories, answers), and the help item for a rewrite.
 -- output: what came back (levels, integrity, items; or the draft's text and what it left out).
 -- input_tokens, output_tokens and duration_ms add up every AI call of the step, failed tries included.
--- turn: the number of the job that took the step, so the same job run twice never does a step twice.
+-- turn: the number of the job that took the step, so the same job run a second time gets its own step back and a
+-- step that ended is never done again. A step that was left running (its job died while the AI was writing) is asked
+-- again, attempts + 1, until the setting profile_audit.trial_attempts is used up.
 create table if not exists profile_audit_trial_steps (
   id uuid primary key default gen_random_uuid(),
   seq bigserial,
@@ -204,10 +213,15 @@ end $$;
 -- drafts, for the audit of the copy). When nothing is left, the trial is marked done (failed when no step was done)
 -- and the answer says finished.
 -- p_turn: the number of the job that asks. The same job asking again (a job that was started a second time) gets the
--- step it had back while that step is still running, and "already" once it has ended: a step is never handed out
--- twice. 0 (by hand) takes the next queued step.
-create or replace function dela_profile_audit_trial_next(p_trial uuid, p_turn int default 0) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
-declare t profile_audit_trials; s profile_audit_trial_steps; v_turn int := greatest(coalesce(p_turn, 0), 0); v_first jsonb; v_rewrites jsonb;
+-- step it had back while that step is still running (it is asked again: attempts + 1), and "already" once it has
+-- ended: a step that ended is never done again. 0 (by hand) takes the next queued step.
+-- p_lease_seconds: how long a step may stay running before another job takes it over (the worker gives its own job
+-- lease). When no step is queued, the oldest step that has been running for longer is handed out again (attempts + 1,
+-- "taken_over": true): it was taken by hand and never ended, or the run that held it died. The worker ends a step
+-- whose attempts are used up as failed, with no AI call. Without the number (by hand) nothing is taken over.
+-- "wait": a step is still running inside its lease and nothing else is left to hand out.
+create or replace function dela_profile_audit_trial_next(p_trial uuid, p_turn int default 0, p_lease_seconds int default null) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare t profile_audit_trials; s profile_audit_trial_steps; v_turn int := greatest(coalesce(p_turn, 0), 0); v_first jsonb; v_rewrites jsonb; v_over boolean := false;
 begin
   select * into t from profile_audit_trials where id = p_trial for update;
   if t.id is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
@@ -218,6 +232,10 @@ begin
   end if;
   if s.id is null then
     select * into s from profile_audit_trial_steps where trial_id = p_trial and status = 'queued' order by seq limit 1 for update;
+  end if;
+  if s.id is null and coalesce(p_lease_seconds, 0) > 0 then
+    select * into s from profile_audit_trial_steps where trial_id = p_trial and status = 'running' and started_at < clock_timestamp() - make_interval(secs => p_lease_seconds) order by seq limit 1 for update;
+    v_over := s.id is not null;
   end if;
   if s.id is null then
     if exists (select 1 from profile_audit_trial_steps where trial_id = p_trial and status = 'running') then return jsonb_build_object('ok', true, 'finished', false, 'wait', true); end if;
@@ -235,10 +253,12 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object('item_key', r.item_key, 'output', r.output) order by r.seq), '[]') into v_rewrites
       from profile_audit_trial_steps r where r.trial_id = p_trial and r.sample_key = s.sample_key and r.kind = 'rewrite' and r.status = 'done';
   end if;
-  return jsonb_build_object('ok', true, 'finished', false, 'started_by', t.started_by, 'step', to_jsonb(s), 'first', v_first, 'rewrites', coalesce(v_rewrites, '[]'));
+  return jsonb_build_object('ok', true, 'finished', false, 'started_by', t.started_by, 'step', to_jsonb(s), 'first', v_first, 'rewrites', coalesce(v_rewrites, '[]'), 'taken_over', v_over);
 end $$;
 
--- What one AI call of a step used, added to the step: p_usage {input_tokens, output_tokens, duration_ms, provider, model}
+-- What one AI call of a step used, added to the step: p_usage {input_tokens, output_tokens, duration_ms, provider, model}.
+-- The worker also calls it for a run that came back after its step had ended (step_done and step_failed answer
+-- not_running then), so the tokens of every AI call are in the step's totals.
 create or replace function dela_profile_audit_trial_usage(p_step uuid, p_usage jsonb) returns void language sql set search_path = public, extensions, pg_temp as $$
   update profile_audit_trial_steps set
     input_tokens = input_tokens + greatest(coalesce((p_usage->>'input_tokens')::int, 0), 0),
@@ -286,10 +306,11 @@ begin
   return jsonb_build_object('ok', true, 'status', s.status);
 end $$;
 
--- Owner only: stops a trial that is queued or running. Steps not yet started are left out; a step that is with the
--- AI at this moment still stores its answer. What was stored stays readable.
+-- Owner only: stops a trial that is queued or running. Steps not yet started are left out (skipped, "cancelled"); a
+-- step that is running ends as failed with the error "cancelled", and an answer that comes back for it later is not
+-- stored (only its tokens are added). What was stored before stays readable.
 create or replace function dela_profile_audit_trial_cancel(p_actor uuid, p_trial uuid) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
-declare t profile_audit_trials; n int;
+declare t profile_audit_trials; n int; v_stopped int;
 begin
   perform dela_require_staff(p_actor, '{}');
   select * into t from profile_audit_trials where id = p_trial for update;
@@ -298,8 +319,37 @@ begin
   update profile_audit_trials set status = 'cancelled', finished_at = now() where id = p_trial;
   update profile_audit_trial_steps set status = 'skipped', error = 'cancelled', done_at = clock_timestamp() where trial_id = p_trial and status = 'queued';
   get diagnostics n = row_count;
-  perform dela_audit('staff', p_actor, 'profile_audit_trial_cancelled', 'profile_audit_trial', p_trial::text, jsonb_build_object('name', t.name, 'steps_left_out', n));
-  return jsonb_build_object('ok', true, 'steps_left_out', n);
+  update profile_audit_trial_steps set status = 'failed', error = 'cancelled', done_at = clock_timestamp() where trial_id = p_trial and status = 'running';
+  get diagnostics v_stopped = row_count;
+  perform dela_audit('staff', p_actor, 'profile_audit_trial_cancelled', 'profile_audit_trial', p_trial::text, jsonb_build_object('name', t.name, 'steps_left_out', n, 'steps_stopped', v_stopped));
+  return jsonb_build_object('ok', true, 'steps_left_out', n, 'steps_stopped', v_stopped);
+end $$;
+
+-- For the worker, every minute: a trial that is still open, has no job left that could go on with it (every job of it
+-- ended, died or was cancelled) and has had no change for profile_audit.trial_stuck_minutes gets a new job. Without
+-- this a chain of jobs that broke would leave the trial "running" for good, and no new trial could start.
+-- "No change": no step was stored, handed out or ended, and the trial was not queued again, in that time.
+-- The new job has the next turn after the highest one any job of the trial had, so its key is new. It takes the next
+-- queued step, or takes over a step left running (dela_profile_audit_trial_next). One line goes to the audit log.
+-- The setting at 0 or missing turns this off.
+create or replace function dela_profile_audit_trial_requeue() returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare v_min int := dela_int_setting('profile_audit.trial_stuck_minutes', 0); t profile_audit_trials; v_last timestamptz; v_turn int;
+begin
+  if v_min <= 0 then return jsonb_build_object('ok', true, 'requeued', false); end if;
+  select * into t from profile_audit_trials where status in ('queued', 'running') order by created_at limit 1 for update skip locked;
+  if t.id is null then return jsonb_build_object('ok', true, 'requeued', false); end if;
+  if exists (select 1 from jobs j where j.kind = 'profile_audit_trial' and j.payload->>'trial_id' = t.id::text and j.status in ('queued', 'delayed', 'running', 'waiting_approval')) then
+    return jsonb_build_object('ok', true, 'requeued', false);
+  end if;
+  select greatest(t.created_at, coalesce(t.requeued_at, t.created_at), coalesce(max(greatest(s.created_at, coalesce(s.started_at, s.created_at), coalesce(s.done_at, s.created_at))), t.created_at))
+    into v_last from profile_audit_trial_steps s where s.trial_id = t.id;
+  if v_last > clock_timestamp() - make_interval(mins => v_min) then return jsonb_build_object('ok', true, 'requeued', false); end if;
+  select coalesce(max(case when j.payload->>'turn' ~ '^[0-9]{1,8}$' then (j.payload->>'turn')::int end), 0) + 1 into v_turn
+    from jobs j where j.kind = 'profile_audit_trial' and j.payload->>'trial_id' = t.id::text;
+  perform dela_job_enqueue('profile_audit_trial', jsonb_build_object('trial_id', t.id, 'turn', v_turn), now(), 'profile_audit_trial:' || t.id::text || ':' || v_turn, null);
+  update profile_audit_trials set requeues = requeues + 1, requeued_at = clock_timestamp() where id = t.id;
+  perform dela_audit('worker', null, 'profile_audit_trial_requeued', 'profile_audit_trial', t.id::text, jsonb_build_object('name', t.name, 'turn', v_turn, 'requeues', t.requeues + 1));
+  return jsonb_build_object('ok', true, 'requeued', true, 'trial_id', t.id, 'turn', v_turn);
 end $$;
 
 -- Owner only: removes a trial and its steps (the samples' text and the AI's answers). A trial that is queued or
@@ -362,15 +412,15 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('sample', s.sample_key, 'kind', s.kind, 'run_no', s.run_no, 'part', s.item_key, 'status', s.status, 'attempts', s.attempts, 'error', s.error) order by s.seq), '[]') into v_failed
   from profile_audit_trial_steps s where s.trial_id = p_trial and s.status in ('failed', 'skipped');
   return jsonb_build_object('ok', true,
-    'trial', jsonb_build_object('id', t.id, 'name', t.name, 'status', t.status, 'runs', t.runs, 'created_at', t.created_at, 'finished_at', t.finished_at, 'note', t.note,
+    'trial', jsonb_build_object('id', t.id, 'name', t.name, 'status', t.status, 'runs', t.runs, 'created_at', t.created_at, 'finished_at', t.finished_at, 'note', t.note, 'requeues', t.requeues,
       'steps', (select coalesce(jsonb_object_agg(c.status, c.n), '{}') from (select status, count(*) n from profile_audit_trial_steps where trial_id = p_trial group by status) c)),
     'samples', v_samples, 'tokens', v_tokens, 'not_done', v_failed);
 end $$;
 
 do $$ declare f text; begin
-  foreach f in array array['dela_profile_audit_trial_start(uuid, text, jsonb, int)', 'dela_profile_audit_trial_advance(uuid, text)', 'dela_profile_audit_trial_next(uuid, int)',
+  foreach f in array array['dela_profile_audit_trial_start(uuid, text, jsonb, int)', 'dela_profile_audit_trial_advance(uuid, text)', 'dela_profile_audit_trial_next(uuid, int, int)',
     'dela_profile_audit_trial_usage(uuid, jsonb)', 'dela_profile_audit_trial_step_done(uuid, jsonb)', 'dela_profile_audit_trial_step_failed(uuid, text, boolean, jsonb)',
-    'dela_profile_audit_trial_cancel(uuid, uuid)', 'dela_profile_audit_trial_delete(uuid, uuid)', 'dela_profile_audit_trial_report(uuid)'] loop
+    'dela_profile_audit_trial_cancel(uuid, uuid)', 'dela_profile_audit_trial_requeue()', 'dela_profile_audit_trial_delete(uuid, uuid)', 'dela_profile_audit_trial_report(uuid)'] loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated';
     execute 'grant execute on function ' || f || ' to service_role';
   end loop;
