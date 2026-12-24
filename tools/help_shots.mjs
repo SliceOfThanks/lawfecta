@@ -27,6 +27,16 @@ export const GIVEN = ["swimlane-chart/1"];
 // Settings page); prep: a set-up from PREP, made before the picture and taken back after it; blur: selectors to blur;
 // tall: a taller browser window when the page is longer than one screen; tight: closer boxes, and around the words only
 // for a heading, a label or a line that opens and closes
+// Step 149 added: a click that starts with "?" is pressed only when it is on the page (a set-up that is already there
+// from an earlier run is not made twice); wide: a wider browser window, and picture, than 1280; say: words of the
+// test server's stand-in AI, replaced in the answers the page reads by made-up words a member could get
+// Step 149: the test server's stand-in AI gives every criterion the reason "Stand-in reason for <id>.". In the pictures
+// the two lines of the Headline part read as a member's audit would (made-up words about the made-up headline below).
+const AUDIT_SAY = {
+  "Stand-in reason for h1.": "Your headline says \"paralegal\", so an attorney knows your role.",
+  "Stand-in reason for h2.": "It names no specialty or service. \"Best in Texas\" tells an attorney nothing they can hand to you.",
+};
+
 export const SHOTS = [
   { id: "what-is-dela/1", as: ATT, tab: "home", boxes: ["Needs your attention"] },
   { id: "what-is-dela/2", as: ATT, tab: "home", boxes: ["Home", "Projects", "Ask Dela AI", "Library"], menu: true },
@@ -98,13 +108,24 @@ export const SHOTS = [
   { id: "dela-ai-mcp-connector/1", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, boxes: ["Which app do you use?", "#aw-chatgpt", "#aw-claude", ".aiow-explain|What is MCP?"] },
   { id: "dela-ai-mcp-connector/2", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, click: ["#aw-chatgpt"], blur: ["#aw-addr"], boxes: ["Copy your Dela AI MCP address", "Copy MCP address", "Next"] },
   { id: "dela-ai-mcp-connector/3", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, click: ["#aw-chatgpt", "#aw-next"], boxes: ["Add the Dela AI MCP connector in ChatGPT", ".aiow-todo", ".aiow-explain|Can't find the menu in step 2?", "I approved it"] },
-  { id: "settings-three-tabs/1", as: ATT, tab: "ai", sw: "settings_tabs", tight: true, boxes: [".nl-sub-b|General", ".nl-sub-b|Subscription", ".nl-sub-b|AI options", "Account and security"] },
+  { id: "settings-three-tabs/1", as: ATT, tab: "ai", sw: "settings_tabs", tight: true, boxes: [".nl-sub-b|General", ".nl-sub-b|Subscription", ".nl-sub-b|AI options", "Account and security"] },  // Step 149: the profile audit (switch profile_audit; the score switch stays off, as at the first release). The set-up
   // Step 148: My Programs and program tools, as the freelancer enrolled in one made-up program
   { id: "community-programs/1", as: FL, tab: "community", prep: "programs", tight: true, click: ['#hb-nav [data-view="learning"]'], boxes: ["#hb-nav [data-view=learning]", "#pg-h", ".pg-card .hb-tag", "Open program space"] },
   { id: "community-programs/2", as: FL, tab: "community", prep: "programs", tight: true, click: ['#hb-nav [data-view="learning"]', ".pg-card button"], boxes: ["#pg-back", "#pg-parts [data-part=course]", "#pg-parts [data-part=tools]", ".pg-grp", "Open tool"] },
   { id: "community-programs/3", as: FL, tab: "work", prep: "programs", tight: true, click: ["#pg-mt"], boxes: [".pg-panel-t", ".pg-t .hb-link", "#pg-panel-all", "#pg-panel-close"] },
+  // "audit" gives both test freelancers a filled profile. Picture 1 is the second one, who never runs an audit, so the
+  // card always shows "Run profile audit". Pictures 2 to 4 are the first one: the audit is run with the button (the
+  // test server's stand-in AI answers), then the Headline row is opened, the rewrite is asked for and it is used. A stored
+  // audit cannot be deleted, so on a database that already holds it the "?" clicks are skipped and the pictures match.
+  { id: "profile-audit/1", as: FL2, tab: "profile", sw: "profile_audit", prep: "audit", tight: true, wide: 1500, click: ["Hide checklist", "#pa-btn"], boxes: ["#pa-btn", "#pa-run", "#pa-run-cost"] },
+  { id: "profile-audit/2", as: FL, tab: "profile", sw: "profile_audit", prep: "audit", say: AUDIT_SAY, tight: true, wide: 1500, click: ["Hide checklist", "#pa-btn", "?#pa-run"], boxes: [".pa-sub", "#pa-rows", "#pa-row-headline .pa-show"] },
+  { id: "profile-audit/3", as: FL, tab: "profile", sw: "profile_audit", prep: "audit", say: AUDIT_SAY, tight: true, wide: 1500, click: ["Hide checklist", "#pa-btn", "?#pa-run", "#pa-row-headline", "?.pa-item .ai-btn"], scroll: "#pa-card .pa-use-row", boxes: ["#pa-card .pa-text", "#pa-card .pa-now", "Use this headline", "Edit first", "Try again"] },
+  { id: "profile-audit/4", as: FL, tab: "profile", sw: "profile_audit", prep: "audit", say: AUDIT_SAY, tight: true, wide: 1500, click: ["Hide checklist", "#pa-btn", "?#pa-run", "#pa-row-headline", "?.pa-item .ai-btn", ".pa-use-row button"], boxes: [".pa-under .pa-applied", "#pa-undo-u-headline", "Save changes"] },
 ];
 const DOCS = {};
+// Step 149: the profile the audit pictures are taken on. The headline is broad on purpose, so the audit has help to give.
+const AUDIT_BODY = { headline: "Experienced paralegal, best in Texas", summary: "I help attorneys with many things.", practice_areas: ["Family law"],
+  experience: "Senior paralegal, family law firm, 2019 to now.", timezone: "Central", capacity_hours_week: 20, acknowledged: true };
 // Set-ups for one picture: [make, take back]. The key is a made-up row that no company ever sees.
 const PREP = {
   // Step 144: the new Community with its Articles and Events links, and two made-up discussions, one with a reply
@@ -158,6 +179,18 @@ const PREP = {
       delete from program_tool_groups where program_id in (select id from programs where name = 'Paratechnologist Program');
       delete from programs where name = 'Paratechnologist Program'; select 1`),
   ],
+  // Step 149: a filled profile for the two test freelancers (made-up people), so the audit can be run. The profile each
+  // had is kept in the same row under "help_shots_was" and put back afterwards.
+  audit: [
+    () => sql(`insert into member_profiles (person_id, side, body, missing, score, availability)
+        select p.id, 'freelancer', '{}'::jsonb, '{}', 0, 'available' from people p where p.bd_member_id in (${FL}, ${FL2}) on conflict (person_id, side) do nothing;
+      update member_profiles m set body = '${JSON.stringify(AUDIT_BODY)}'::jsonb
+          || jsonb_build_object('first_name', case when p.bd_member_id = ${FL} then 'Riley' else 'Sam' end, 'last_name', case when p.bd_member_id = ${FL} then 'Freelancer' else 'Starter' end, 'help_shots_was', coalesce(m.body->'help_shots_was', m.body))
+        from people p where p.id = m.person_id and m.side = 'freelancer' and p.bd_member_id in (${FL}, ${FL2});
+      select dela_profile_refresh(${person(FL)}, 'freelancer'); select dela_profile_refresh(${person(FL2)}, 'freelancer'); select 1`),
+    () => sql(`update member_profiles set body = body->'help_shots_was' where side = 'freelancer' and person_id in (${person(FL)}, ${person(FL2)}) and body ? 'help_shots_was';
+      select dela_profile_refresh(${person(FL)}, 'freelancer'); select dela_profile_refresh(${person(FL2)}, 'freelancer'); select 1`),
+  ],
   keyOn: [
     () => sql(`delete from ai_keys where scope = 'person' and person_id = ${person(ATT)} and side = 'attorney';
       insert into ai_keys (id, scope, person_id, side, provider, ciphertext, last4, added_by) values (gen_random_uuid(), 'person', ${person(ATT)}, 'attorney', 'openai', 'not-a-real-key', '4f2a', ${person(ATT)});
@@ -180,8 +213,8 @@ async function makeMember(bd, side, plan, name) {
     insert into access_list (bd_member_id, channel) select ${bd}, 'access' where not exists (select 1 from access_list where bd_member_id = ${bd} and channel = 'access' and revoked_at is null); select 1`);
 }
 
-async function open(browser, bd, tab, query, tall) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: tall || 860 }, deviceScaleFactor: 2 });
+async function open(browser, bd, tab, query, tall, wide, say) {
+  const ctx = await browser.newContext({ viewport: { width: wide || 1280, height: tall || 860 }, deviceScaleFactor: 2 });
   await ctx.addInitScript(() => { try { localStorage.setItem("dela_theme", "light"); } catch (e) { /* no storage */ } });
   const page = await ctx.newPage();
   await page.route("https://cdn.jsdelivr.net/**", (route) => {
@@ -192,6 +225,13 @@ async function open(browser, bd, tab, query, tall) {
     route.fulfill({ path: file, contentType: f.endsWith(".png") ? "image/png" : "application/javascript" });
   });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  // say: the stand-in AI's words in what the page reads from the test server, replaced for the picture only
+  if (say) await page.route((u) => u.pathname.includes("/profile/audit"), async (route) => {
+    const res = await route.fetch();
+    let body = await res.text();
+    for (const [from, to] of Object.entries(say)) body = body.split(JSON.stringify(from).slice(1, -1)).join(JSON.stringify(to).slice(1, -1));
+    await route.fulfill({ response: res, body });
+  });
   await page.goto(`${BASE}/page/DELA-App?uid=${bd}&plan=&tab=${tab}${String(query || "").replace(/\{(\w+)\}/g, (_m, k) => DOCS[k] || "")}`);
   await page.waitForFunction(() => { const h = document.querySelector(".dela-host"); const d = h && h.shadowRoot && h.shadowRoot.querySelector(".dela"); return d && d.textContent.length > 40 && !/Loading\.\.\.$/.test(d.innerText.trim()); }, null, { timeout: 15000 });
   await page.waitForTimeout(900);
@@ -239,10 +279,12 @@ async function shoot(browser, s) {
   if (s.sw) await sql(`update feature_switches set state = 'everyone' where key = '${s.sw}'; select 1`);
   if (s.prep) await PREP[s.prep][0]();
   const tall = s.tall || 860;
-  const { ctx, page } = await open(browser, s.as, s.tab, s.query, s.tall);
+  const { ctx, page } = await open(browser, s.as, s.tab, s.query, s.tall, s.wide, s.say);
   try {
-    for (const c of s.click || []) {
+    for (let c of s.click || []) {
       const host = page.locator(".dela-host");
+      // "?...": pressed only when it is there
+      if (c.startsWith("?")) { c = c.slice(1); if (!(await host.locator(c).count())) continue; }
       if (c.startsWith(".") || c.startsWith("#")) await host.locator(c).first().click();
       else await host.getByRole("button", { name: c }).first().click().catch(() => host.getByRole("tab", { name: c }).first().click());
       await page.waitForTimeout(500);
@@ -254,7 +296,7 @@ async function shoot(browser, s) {
     const file = path.join(OUT, s.id + ".png");
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const top = await page.evaluate(() => Math.max(0, Math.round(document.querySelector(".dela-host").getBoundingClientRect().top)));
-    await page.screenshot({ path: file, clip: { x: 0, y: top, width: 1280, height: Math.min(s.height || 760, tall - top) } });
+    await page.screenshot({ path: file, clip: { x: 0, y: top, width: s.wide || 1280, height: Math.min(s.height || 760, tall - top) } });
     return missing;
   } finally {
     await ctx.close();

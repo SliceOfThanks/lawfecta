@@ -664,6 +664,73 @@
         })))));
     }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Firm logos" })); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
+  // Step 149: the card "Profile audit" on the People page. The latest audit of one member by Dela AI: the date, the
+  // score and the level of each criterion. The Lawfecta Team reads it for support. The one thing it can change is at the
+  // foot: the owner and the support role can erase every stored audit of the member, with a reason for the activity log.
+  var PA_INTRO = ". The latest audit of this member's freelancer profile by Dela AI. Read only. Attorneys never see it, and it does not change who is found in Talent.";
+  // The card after an erase: no audit, and what was removed
+  function profileAuditErased(card, p, d) {
+    var n = function (k, one, many) { return k + " " + (k === 1 ? one : many); };
+    D.clear(card);
+    card.appendChild(h("h2", { text: "Profile audit" }));
+    card.appendChild(h("p", { class: "muted small", text: (p.name || "(no name)") + ", BD " + p.bd_member_id + PA_INTRO }));
+    card.appendChild(h("p", { text: "No profile audit yet." }));
+    card.appendChild(h("p", { id: "pa-erased", role: "status", text: d.erased ? "Erased: " + n(d.audits, "audit", "audits") + " and " + n(d.items, "suggestion", "suggestions") + "." : "There was nothing to erase." }));
+  }
+  function profileAuditEraseForm(card, p) {
+    var why = h("input", { type: "text", id: "pa-erase-reason", maxlength: "300", style: "width:100%" });
+    var msg = h("p", { class: "small", id: "pa-erase-msg", role: "status" });
+    var say = function (t, bad) { msg.textContent = t; msg.className = "small" + (bad ? " notice bad" : ""); };
+    var btn = h("button", { class: "ghost", type: "button", id: "pa-erase", onclick: function () {
+      var reason = why.value.trim();
+      if (!reason) { say("Write the reason first.", true); why.focus(); return; }
+      if (!confirm("Erase every profile audit of " + (p.name || "this member") + "? This cannot be undone. Their profile is not changed.")) return;
+      btn.disabled = true; say("", false);
+      api.post("/admin/profile-audit/erase", { bd: p.bd_member_id, reason: reason }).then(function (res) {
+        var d = (res && res.data) || {};
+        if (d.ok !== true) { btn.disabled = false; if (d.reason === "reason_needed") say("Write the reason first.", true); else fail(new Error(d.reason || "error")); return; }
+        delete p.profile_audit;
+        profileAuditErased(card, p, d);
+      }).catch(function (e) {
+        btn.disabled = false;
+        if (e && e.status === 403) say("Only the owner or support can erase audits.", true); else fail(e);
+      });
+    } }, "Erase this member's audits");
+    card.appendChild(h("div", { id: "pa-erase-box", style: "margin-top:14px" },
+      h("p", { class: "small", text: "A member's audits hold short quotes from their profile. Erase them when a member asks, or when their profile held something it should not have." }),
+      h("label", { "for": "pa-erase-reason", class: "small", style: "display:block;font-weight:600;margin:0 0 4px", text: "Reason (kept in the activity log)" }), why,
+      h("div", { class: "row", style: "margin-top:8px" }, btn), msg));
+  }
+  function profileAuditCard(card, p) {
+    D.clear(card);
+    card.style.display = "";
+    card.appendChild(h("h2", { text: "Profile audit" }));
+    card.appendChild(h("p", { class: "muted", text: "Loading..." }));
+    api.get("/admin/profile-audit?bd=" + encodeURIComponent(p.bd_member_id)).then(function (res) {
+      var d = res.data || {};
+      D.clear(card);
+      card.appendChild(h("h2", { text: "Profile audit" }));
+      card.appendChild(h("p", { class: "muted small", text: (p.name || "(no name)") + ", BD " + p.bd_member_id + PA_INTRO }));
+      var a = d.ok ? d.audit : null;
+      if (!a) { card.appendChild(h("p", { text: d.ok ? "No profile audit yet." : D.errorText(d.reason || "not_found") })); return; }
+      var open = (a.integrity || []).filter(function (g) { return g.status === "review"; });
+      card.appendChild(h("p", null, h("strong", { text: "Date: " }), D.dateTime(a.created_at), " | ", h("strong", { text: "Score: " }),
+        a.held ? "Held until " + open.length + (open.length === 1 ? " item is" : " items are") + " cleared up" : a.score === null || a.score === undefined ? "None" : a.score + " of 100" + (a.band ? " (" + a.band + ")" : ""),
+        " | ", h("strong", { text: "Audits so far: " }), String(d.audits || 1)));
+      if (open.length) card.appendChild(h("ul", null, open.map(function (g) { return h("li", { text: "To clear up, " + g.label + ": " + (g.note || "no note") }); })));
+      card.appendChild(h("div", { class: "scroll" }, h("table", null,
+        h("thead", null, h("tr", null, h("th", { text: "Part" }), h("th", { text: "Criterion" }), h("th", { text: "Level" }), h("th", { text: "Reason" }))),
+        h("tbody", null, [].concat.apply([], (a.parts || []).map(function (part) {
+          return (part.criteria || []).map(function (c, i) {
+            return h("tr", null,
+              h("td", { "data-label": "Part", text: i ? "" : part.label + (!a.held && part.max !== undefined ? " (" + part.points + " of " + part.max + ")" : "") }),
+              h("td", { "data-label": "Criterion", text: c.label }), h("td", { "data-label": "Level", text: c.na ? c.level_label : c.level + " " + c.level_label }),
+              h("td", { "data-label": "Reason", class: "small", text: c.reason || "" }));
+          });
+        }))))));
+      profileAuditEraseForm(card, p);
+    }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Profile audit" })); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
   function people(q) {
     peopleQ = q || "";
     Promise.all([api.get("/admin/people?q=" + encodeURIComponent(q || "")), loadPlans()]).then(function (res) {
@@ -672,6 +739,7 @@
       var qIn = h("input", { placeholder: "Search name, email or BD member ID", value: q || "", "aria-label": "Search" });
       var logos = h("div", { class: "card", id: "firm-logos" }, h("h2", { text: "Firm logos" }), h("p", { class: "muted", text: "Loading..." }));
       firmLogosCard(logos);
+      var auditCard = h("div", { class: "card", id: "profile-audit", style: "display:none" });
       body(h("div", null,
         pageHead("People", "people"),
         h("div", { class: "row" }, qIn, h("button", { onclick: function () { people(qIn.value); } }, "Search")),
@@ -687,9 +755,13 @@
                 var why = prompt("Why are you placing a hold? Members see a short notice that some actions are paused.");
                 if (!why) return;
                 api.post("/admin/holds", { bd_member_id: p.bd_member_id, reason: why, severity: "medium" }).then(check).then(function () { ok("Hold placed"); }).catch(fail);
-              } }, "Place hold")));
+              } }, "Place hold"),
+              p.profile_audit ? h("button", { class: "ghost small", style: "margin-top:6px", type: "button", "aria-label": "Profile audit of " + (p.name || "this member"), onclick: function () {
+                profileAuditCard(auditCard, p);
+                if (auditCard.scrollIntoView) auditCard.scrollIntoView({ block: "nearest" });
+              } }, "Profile audit") : null));
           })))),
-        h("p", { class: "muted small", text: "Showing up to 50 people, most recently seen first." }), logos));
+        h("p", { class: "muted small", text: "Showing up to 50 people, most recently seen first." }), auditCard, logos));
     }).catch(fail);
   }
 

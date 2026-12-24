@@ -407,7 +407,17 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Latest end date of a promotion, in days from today. Every promotion has an end date, so none stays up forever. | 365 days | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
 | Current promotions one freelancer can have at a time. Ended and removed promotions do not count. | 5 promotions | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
 
-## 19. On and off switches
+## 19. Profile audit
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Profile audit: Dela AI actions for one audit run (Lawfecta's key only). Nothing is counted on the member's own key. A failed or unusable answer uses none. | 1 credits | Confirmed | Stacey 2026-12-24 (step 149 brief: each audit run uses a Dela AI action) | |
+| Profile audit: Dela AI actions for each rewrite, each draft from answers and each "Try again" (Lawfecta's key only). Nothing is counted on the member's own key. A failed or unusable answer uses none. | 1 credits | Confirmed | Stacey 2026-12-24 (step 149 brief: "each one is one action") | |
+| Profile audit: the points of each criterion (they add up to 100). Experience is the largest part (40). A criterion that does not apply leaves the total. | {'h1': 7, 'h2': 8, 's1': 5, 's2': 8, 's3': 7, 'e1': 12, 'e2': 7, 'e3': 7, 'e4': 8, 'e5': 6, 'k1': 6, 'k2': 4, 'd1': 5, 'p1': 5, 'p2': 3, 'p3': 2} points | Confirmed | Stacey 2026-12-24 (step 149 brief, the weights table: "It looks good") | |
+| Profile audit: where each band of the score starts, and its name. Below 40 Getting started, 40 to 64 Taking shape, 65 to 84 Clear, 85 and above Strong. | {'min': 0, 'name': 'Getting started'}, {'min': 40, 'name': 'Taking shape'}, {'min': 65, 'name': 'Clear'}, {'min': 85, 'name': 'Strong'} | Confirmed | Stacey 2026-12-24 (step 149 brief, question 9; suggested by Claude) | |
+| Profile audit: the most questions Dela AI asks for one part. Between 1 and 8. Any answer may be left empty. | 5 questions | Confirmed | Stacey 2026-12-24 (step 149 brief: "Up to 5 short questions"; suggested by Claude) | |
+
+## 20. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 
@@ -460,3 +470,5 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | Ask Dela AI beside a document: "Add a picture" in the chat (step 125) | Stacey 2026-12-13: release when tests pass |
 | Library: a workflow's "Start and end points" lists what starts it ("Starts when", including another document being finished), "Finished when" and "Next after this is done", and the links show on both documents (step 126) | Stacey checks it on the site with the Lawfecta Team, then opens it to everyone |
 | From the chat to a finished draft: who the document is written for, quick answers before the draft and one finishing pass (step 142) | Stacey checks it on the site, then opens it to everyone |
+| Profile audit by Dela AI: a freelancer's profile reviewed part by part, with rewrites and questions (step 149) | Stacey's agent check of step 149, then her word |
+| Profile audit: the number, the points and the bands (step 149; needs profile_audit) | The trial of the score in the step 149 brief, then Stacey's word |

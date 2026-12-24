@@ -8,6 +8,14 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Next: on Stacey's word each switch goes to Everyone (community_hub first), with the change log entry and the release hand-off then. For programs: one test tool page protected by a digital product, one test purchase, the Heights key and one real call. Later: a discussion space and resources per program, locks on resources, partner areas (2027).
 
 ## Earlier (2026-12-24): steps 146 (Marketplace and Resources), 147 (Member Vault) and 148 (My Programs and tools) built and merged, not released
+
+## Newest (2026-12-24): step 149, Profile audit by Dela AI. BUILT AND REVIEWED, NOT RELEASED (docs/briefs/step-149-profile-audit.md)
+- Later step, from Stacey 2026-12-24 (not numbered yet): after a freelancer completes gigs, Dela AI recommends experience or services to add and skills to keep learning. See "Stacey's answers" in docs/briefs/step-149-profile-audit.md.
+- The current freelancer Profile page keeps its layout; the audit is added to it. Built and reviewed (commit 5ebb62e4), both switches off.
+- Needs testing: the audit against a real AI (the trial: 3 runs each on sample profiles and the test accounts, every rewrite used and re-audited, the score spread and the real cost per audit and per rewrite), then Stacey's agent check with docs/tests/profile-audit-chatgpt-prompt.md.
+- Next: GitHub Tests, the one AI review, merge what the site runs, release with both switches off, profile_audit on for the Lawfecta Team and the test accounts, profile_audit_score for the Team only during the trial. To everyone only on Stacey's word, with the change log entry then.
+
+## Newest (2026-12-24): steps 146 (Marketplace and Resources), 147 (Member Vault) and 148 (My Programs and tools) built and merged, not released
 - Testing: nothing for Stacey yet. Each gets its check file when it is on the site.
 - Needs work before each release: 146, prepare three "Test 146" resources on the site; 147, the two Baseline embed codes from Stacey, then confirm the host and that Baseline shows inside the frame; 148, a test program "Test 148 Paratechnologist" with a tool page on www.lawfecta.co and the test freelancer enrolled, the two marked values in its check file. Later for 148: one test purchase (field names, then programs.purchase_webhook), the live Heights call (then programs.heights_sync), and whether a framed website page keeps the member signed in.
 - Next: release 146, 147 and 148 one after the other after step 145, each switch to the Lawfecta Team and test accounts. On Stacey's word each goes to Everyone (change log entry and release hand-off then). Later parts of the program page (a private discussion space and resources per program), locking a resource to a plan or product, partner areas (2027).
