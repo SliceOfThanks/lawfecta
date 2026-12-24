@@ -24,7 +24,7 @@
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
   var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["help", "Help Center"], ["training", "Dela AI training"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
-    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["discussions", "Discussions"], ["resources", "Resources"], ["vault", "Member Vault"], ["programs", "Programs"], ["audit", "Audit log"], ["jobs", "Jobs"]];
+    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["discussions", "Discussions"], ["resources", "Resources"], ["vault", "Member Vault"], ["programs", "Programs"], ["products", "Products"], ["audit", "Audit log"], ["jobs", "Jobs"]];
   // Someone whose only team role is "growth" starts on the one page they may open
   // Step 98: the Team opens on To do (what waits on them); finance staff, who do no checks, on Release Control
   var mayCheck = (me.staff || []).some(function (x) { return x === "owner" || x === "reviewer" || x === "support"; });
@@ -107,7 +107,7 @@
   // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
   var NLA = !!((me.switches || {}).new_layout);
   var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "referrals", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "training", "aifiles", "catalog", "trials", "usage", "code"]],
-    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "discussions", "resources", "vault", "programs", "audit", "jobs"]]];
+    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "discussions", "resources", "vault", "programs", "products", "audit", "jobs"]]];
   var LABEL = { account: "My account" };
   TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
   function pref(key, val) {
@@ -307,7 +307,7 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, discussions: discussions, resources: resourcesTab, vault: vaultTab, programs: programs, audit: audit, jobs: jobs })[tab]();
+    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, discussions: discussions, resources: resourcesTab, vault: vaultTab, programs: programs, products: productsTab, audit: audit, jobs: jobs })[tab]();
   }
 
   // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
@@ -2048,6 +2048,70 @@
     }).catch(fail);
   }
 
+  // Step 150: Products (docs/briefs/step-150-community-products.md). The website sells Lawfecta's courses and
+  // products as posts of two post types, one for attorneys and one for freelancers and agencies. Dela AI copies them
+  // and shows each member their own side's list under Community, Learning, "Courses & Products". This page is read
+  // only: what was read for each side and when, every product read, and the fields the website sent for one of them.
+  var prq = { post: "" };
+  var PRA_SIDE = { attorney: "Attorney products", freelancer: "Freelancer products" };
+  var PRA_READ = [["title", "Title"], ["description", "Description"], ["category", "Category"], ["price", "Price"], ["link", "Link (a path on the website)"], ["image", "Picture (a path on the website)"], ["product_id", "Product id"]];
+  function productsTab() {
+    var good = function (r) { if (!r || r.ok === false) { var e = new Error((r && r.reason) || "no"); e.reason = r && r.reason; throw e; } return r; };
+    var badge = function (text, cls) { return h("span", { class: "badge" + (cls ? " " + cls : ""), style: "margin:0 4px 4px 0", text: text }); };
+    var th = function (list) { return h("thead", null, h("tr", null, list.map(function (x) { return h("th", { text: x }); }))); };
+    var onSite = function (url, host) { try { var u = new URL(String(url || "")); return !!host && u.protocol === "https:" && u.host === host; } catch (e) { return false; } };
+    api.get("/admin/products" + (prq.post ? "?post=" + encodeURIComponent(prq.post) : "")).then(good).then(function (r) {
+      var host = r.site_host || "";
+      var read = h("button", { class: "small", type: "button", id: "pra-read" }, "Read from the website now");
+      read.addEventListener("click", function () {
+        read.disabled = true;
+        api.post("/admin/products/sync", {}).then(good).then(function (x) {
+          if (x.read_ok) ok("Read from the website. " + x.products + (x.products === 1 ? " product is" : " products are") + " kept.");
+          else D.toast(app, "The website did not answer for every list, or the field names in Settings are not valid. The last list was kept. See the line under each side.", true);
+          productsTab();
+        }).catch(function () { read.disabled = false; D.toast(app, "That did not work. Try again.", true); });
+      });
+      var sides = (r.sides || []).map(function (sd) {
+        var rows = (sd.products || []).map(function (x) {
+          return h("tr", { "data-product": x.id }, h("td", null, h("strong", { text: x.title }), h("div", { class: "muted small", text: "Website post " + x.id + (x.category ? " · " + x.category : "") + (x.program ? " · Program: " + x.program : "") })),
+            h("td", { text: x.price || "No price sent" }), h("td", null, badge(x.published ? "Published" : "Not published", x.published ? "ready" : "held")),
+            h("td", null, onSite(x.url, host) ? h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", text: "Open on the website" }) : h("span", { class: "muted", text: "No link read" })),
+            h("td", null, h("button", { class: "ghost small", type: "button", "aria-label": "Show fields: " + x.title, onclick: function () { prq.post = x.id; productsTab(); } }, "Show fields")));
+        });
+        var state = !sd.post_type ? "This side is off: its post type id is 0." : !sd.tried_at ? "Not read yet." : sd.ok ? "Last read " + D.dateTime(sd.fetched_at) + "." : "The last try, " + D.dateTime(sd.tried_at) + ", did not work" + (sd.error ? " (" + sd.error + ")" : "") + (sd.fetched_at ? ". The list below is from " + D.dateTime(sd.fetched_at) + "." : ".");
+        return h("div", { class: "card", id: "pra-" + sd.side }, h("h2", { style: "margin-top:0", text: PRA_SIDE[sd.side] || sd.side }),
+          h("p", { id: "pra-" + sd.side + "-type" }, h("strong", { text: "Website post type id: " }), h("span", { text: String(sd.post_type || 0) })),
+          h("p", { class: "muted small", id: "pra-" + sd.side + "-state", text: sd.total + (sd.total === 1 ? " product read, " : " products read, ") + sd.published + " published. " + state }),
+          rows.length ? h("div", { class: "scroll" }, h("table", { id: "pra-" + sd.side + "-table" }, th(["Product", "Price as sent", "On the website", "Link", ""]), h("tbody", null, rows)))
+            : h("p", { class: "muted", id: "pra-" + sd.side + "-none", text: "No products read for this side yet." }));
+      });
+      var one = r.one, fields = one ? Object.keys(one.fields || {}).sort() : [];
+      var box = h("div", { class: "card", id: "pra-fields" }, h("h2", { style: "margin-top:0", text: "Fields the website sent" }));
+      if (!one) box.appendChild(h("p", { class: "muted", id: "pra-fields-none", text: prq.post ? "That product is not in the list any more. Choose \"Show fields\" on another row." : "Choose \"Show fields\" on a product above to see every field the website sent for it." }));
+      else {
+        box.appendChild(h("p", { id: "pra-fields-for" }, h("strong", { text: one.title }), h("span", { class: "muted", text: " · Website post " + one.id + " · " + (PRA_SIDE[one.side] || one.side) })));
+        box.appendChild(h("h3", { text: "What Dela AI read from it" }));
+        box.appendChild(h("div", { class: "scroll" }, h("table", { id: "pra-read-table" }, th(["Part", "Value"]), h("tbody", null, PRA_READ.map(function (k) { return h("tr", null, h("td", { text: k[1] }), h("td", { style: "overflow-wrap:anywhere", text: (one.read || {})[k[0]] || "Nothing read" })); })))));
+        box.appendChild(h("h3", { text: "Every field, as sent" }));
+        box.appendChild(h("p", { class: "muted small", text: "A long value is cut at 300 letters. A value whose field name looks like a password, a key or a token is not kept." }));
+        box.appendChild(fields.length ? h("div", { class: "scroll" }, h("table", { id: "pra-fields-table" }, th(["Field", "Value"]), h("tbody", null, fields.map(function (k) { return h("tr", null, h("td", null, h("code", { text: k })), h("td", { style: "overflow-wrap:anywhere", text: String(one.fields[k]) })); }))))
+          : h("p", { class: "muted", text: "No fields were kept for this product." }));
+        box.appendChild(h("button", { class: "ghost small", type: "button", id: "pra-fields-close", style: "margin-top:10px", onclick: function () { prq.post = ""; productsTab(); } }, "Hide fields"));
+      }
+      var names = r.fields && typeof r.fields === "object" && !Array.isArray(r.fields) ? r.fields : null;
+      body(h("div", null, pageHead("Products", "products"),
+        h("p", { class: "muted", text: "The courses and products Lawfecta sells on the website. Members see them in Community, under Learning, \"Courses & Products\": attorneys get one list, freelancers and agencies the other. Products are edited on the Lawfecta website (Brilliant Directories), not here. Buying happens on the website." }),
+        h("div", { class: "card", id: "pra-top" }, h("p", { id: "pra-switch", style: "margin-top:0" }, h("strong", { text: "Courses & Products for members: " }), badge(r.switch === "everyone" ? "On for everyone" : r.switch === "list" ? "On for the access list" : r.switch === "staff" ? "On for the Lawfecta Team" : "Off", r.switch && r.switch !== "off" ? "ready" : "held"),
+            r.hub_switch === "off" ? badge("The new Community is off", "held") : null),
+          h("p", { class: "muted small", text: "Dela AI reads the website by itself every " + r.refresh_minutes + " minutes once the page is on for someone. \"Read from the website now\" reads at once, and works while the page is still off, so you can check the products first." }),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, read),
+          h("p", { class: "muted small", id: "pra-where", text: "To change a post type id: Settings, Community, \"The website post type whose digital products attorneys see...\" and the one for freelancers and agencies. To change which website field holds the title, the price or the link: Settings, Community, \"The website field names Dela AI reads for a digital product\". Then choose \"Read from the website now\"." })),
+        sides, box,
+        h("div", { class: "card", id: "pra-names" }, h("h2", { style: "margin-top:0", text: "Field names in use" }),
+          names ? h("div", { class: "scroll" }, h("table", { id: "pra-names-table" }, th(["Part", "Website fields, first one with a value wins"]), h("tbody", null, PRA_READ.map(function (k) { return h("tr", null, h("td", { text: k[1] }), h("td", null, h("code", { text: Array.isArray(names[k[0]]) ? names[k[0]].join(", ") : "None" }))); }))))
+            : h("p", { class: "notice bad", id: "pra-names-bad", text: "The setting \"The website field names Dela AI reads for a digital product\" is not a list of field names, so nothing can be read. Correct it in Settings, Community." }))));
+    }).catch(fail);
+  }
   // Step 148: Programs (docs/briefs/step-148-community-programs.md). A program is sold on the website as a digital
   // product; its course is on Heights Platform; Dela AI shows the member the program and its tools. Here the Team
   // creates a program, sets its tools under headings, and enrolls or removes members by hand. Purchases that could not
@@ -4424,6 +4488,8 @@
     resources: "The Community catalog \"Resources & templates\". Add a link or a file, say who it is for (attorneys, freelancers and agencies, or everyone) and who may open it, set its order and its category, and hide it when it is out of date. A file is checked, kept privately and reaches a member only as a download link that works for a few minutes. Never upload a client's file or any sensitive data.",
     vault: "The Member Vault in Community. There are two vaults that never mix: one for attorneys, one for freelancers and agencies. Each has a source (the Beacon embed code now; later a page of the Lawfecta website) and its own on and off. While a vault is off or has no source, members see \"Coming soon\". Dela AI keeps only the address inside an embed code, and only from a host on the list shown on the page. Every change is written to the audit log.",
     programs: "The programs sold on the website as digital products, with the course on Heights Platform. \"Create program\" starts one; \"Open\" on a row shows its details, its headings and tools, and its enrollments. A tool is a page on the Lawfecta website: paste its path. \"Enroll member\" adds a member by hand with a note, and \"Remove\" ends their access and adds a record to the history. \"Purchases to look at\" holds a purchase or refund the website reported that could not be placed. Members see their programs in Community, under Learning, when the switches community_hub and community_programs are on.",
+    // Step 150
+    products: "The courses and products Lawfecta sells on the website, which members see in Community under Learning, \"Courses & Products\". Attorneys get one list and freelancers and agencies another; each comes from its own post type on the website. Dela AI copies them by itself, and \"Read from the website now\" copies them at once. \"Show fields\" on a row lists what the website sent for that product, so the field names in Settings can be corrected. Products are edited on the website, not here.",
     jobs: "Background work Dela AI does on its own, such as sending emails, reminders and the daily summary. It runs every minute and retries problems with longer waits.",
     health: "Dela AI asks Stripe, the website and the email service whether they answer, asks Stripe how recent refunds ended, and looks in its own database for failed jobs, emails, payments, payouts and refunds. Change how often in Settings, \"Hours between two checks\".",
     jobs_problems: "About background jobs only, not about the six-hour check above. Jobs that are waiting to retry (delayed), failed for good (dead) or failed once. The last error says why. Dead jobs count in Problems, last 24 hours on Release Control.",

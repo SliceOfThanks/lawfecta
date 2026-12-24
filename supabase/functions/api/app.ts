@@ -8571,12 +8571,109 @@ async function postsSync(ctx: Ctx) {
     if (rec && typeof rec === "object" && typeof rec.feature_categories === "string") eventTopics = rec.feature_categories.split(/[,\n]/).map((x) => htmlToText(x, 80)).filter(Boolean).slice(0, 60);
     else if (!error) error = "event topics " + (t.ok ? "not in the answer" : t.error.slice(0, 120));
   }
-  return await rpc<Record<string, any>>(ctx, "dela_posts_sync", { p: { ok, posts, topics, event_topics: eventTopics, error } });
+  const out = await rpc<Record<string, any>>(ctx, "dela_posts_sync", { p: { ok, posts, topics, event_topics: eventTopics, error } });
+  // Step 150: the same job reads the website's digital products, once the switch community_products is on for someone
+  await productsSync(ctx, false).catch((e) => console.error("products_sync", String((e as Error)?.message ?? e).slice(0, 120)));
+  return out;
 }
 async function postsFresh(ctx: Ctx) {
   const st = await rpc<Record<string, any>>(ctx, "dela_posts_state", {}).catch(() => null);
   if (st?.empty) await postsSync(ctx).catch((e) => console.error("posts_sync", String((e as Error)?.message ?? e).slice(0, 120)));
   else if (st?.stale) await rpc(ctx, "dela_job_enqueue", { p_kind: "posts_sync", p_payload: {}, p_run_at: new Date().toISOString(), p_idem: "posts_sync:" + String(st.tried_at ?? "").slice(0, 40), p_person: null }).catch(() => null);
+}
+// ---------- Step 150: Courses & Products (docs/briefs/step-150-community-products.md) ----------
+// The website sells its digital products as posts of two post types, one for attorneys and one for freelancers and
+// agencies (settings community.products_attorney_post_type and community.products_freelancer_post_type). They are
+// copied with the other website posts and shown under Community, Learning. Buying stays on the website.
+// The website's field names for a digital product are not proven, so which field holds the title, the description,
+// the picture, the price, the link, the category and the product id is the setting community.products_fields, the
+// one place that names them. The price is copied as text: never computed, rounded or invented.
+const PRODUCT_SIDES = ["attorney", "freelancer"] as const;
+// The first field on the list that has a value
+function productField(x: Record<string, unknown>, names: unknown): string {
+  if (!Array.isArray(names)) return "";
+  for (const n of names.slice(0, 12)) {
+    if (typeof n !== "string" || !Object.prototype.hasOwnProperty.call(x, n)) continue;
+    const v = x[n];
+    if ((typeof v === "string" || typeof v === "number") && String(v).trim() !== "") return String(v);
+  }
+  return "";
+}
+// A link or a picture, as the database will check it: a full https address is passed on as it is (the database keeps
+// it only when its host is the website's own), a plain file name or path gets its leading slash, anything else is dropped
+function productPath(v: string): string {
+  const t = v.trim();
+  if (/^https:\/\//i.test(t) || t.startsWith("/")) return t.slice(0, 400);
+  return /^[A-Za-z0-9][A-Za-z0-9._~\/%-]{0,300}$/.test(t) ? "/" + t : "";
+}
+// What the website sent for one product, for the Team's eyes only (the admin page Products): the field names, and
+// each value as text cut short. A value whose field name looks like a secret is not kept.
+function productRaw(x: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of Object.keys(x).slice(0, 120)) {
+    if (!/^[A-Za-z0-9_.-]{1,60}$/.test(k)) continue;
+    const v = x[k];
+    if (/pass|secret|token|api_?key|card|ssn|cvv|iban|routing/i.test(k)) { out[k] = "(not kept)"; continue; }
+    out[k] = v === null || v === undefined ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v)).slice(0, 300);
+  }
+  return out;
+}
+// Reads both post types and hands them to the database. force: the Team pressed "Read from the website now", which
+// works while the switch is still off so the fields and prices can be checked before anyone sees the page.
+async function productsSync(ctx: Ctx, force: boolean): Promise<Record<string, any>> {
+  const st = await rpc<Record<string, any>>(ctx, "dela_products_state", {});
+  if (!force && !st?.live) return { ok: true, skipped: true };
+  const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY"), ff = f(ctx);
+  let fields: Record<string, unknown> | null = null;
+  try { const v = JSON.parse(await setting(ctx, "community.products_fields", "")); if (v && typeof v === "object" && !Array.isArray(v)) fields = v; } catch { fields = null; }
+  const sides: Record<string, { ok: boolean; post_type: number; error: string }> = {}, products: Array<Record<string, unknown>> = [];
+  for (const side of PRODUCT_SIDES) {
+    const id = Math.trunc(Number(await setting(ctx, "community.products_" + side + "_post_type", "0"))) || 0;
+    if (id <= 0) { sides[side] = { ok: true, post_type: 0, error: "" }; continue; }
+    if (!fields) { sides[side] = { ok: false, post_type: id, error: "the setting community.products_fields is not a list of field names" }; continue; }
+    const r = await bdList(ff, site, key, "/api/v2/data_posts/get?property=data_id&property_value=" + id, 30);
+    if (!r.ok && r.status !== 404) { sides[side] = { ok: false, post_type: id, error: r.error.slice(0, 200) }; console.error("bd_products", r.error.slice(0, 120)); continue; }
+    sides[side] = { ok: true, post_type: id, error: "" };
+    for (const x of r.ok ? r.data : []) {
+      if (String(x.data_id) !== String(id) || !/^[0-9]{1,15}$/.test(String(x.post_id ?? ""))) continue;
+      const title = htmlToText(productField(x, fields.title), 160);
+      if (!title) continue;
+      const ref = productField(x, fields.product_id).trim();
+      products.push({ side, post_id: String(x.post_id), title, body: htmlToText(productField(x, fields.description), 2000).split("\n").join(" "), category: htmlToText(productField(x, fields.category), 80),
+        price: htmlToText(productField(x, fields.price), 60).split("\n").join(" "), image: productPath(productField(x, fields.image)), link: productPath(productField(x, fields.link)),
+        product_ref: /^[A-Za-z0-9_-]{1,40}$/.test(ref) ? ref : "", published: String(x.post_status) === "1", posted: bdPostDay(x), raw: productRaw(x) });
+    }
+  }
+  return await rpc<Record<string, any>>(ctx, "dela_products_sync", { p: { sides, products } }) ?? { ok: false };
+}
+// At once the first time the page needs the products, and by the posts job after that, while the last copy shows
+async function productsFresh(ctx: Ctx) {
+  const st = await rpc<Record<string, any>>(ctx, "dela_products_state", {}).catch(() => null);
+  if (!st?.live) return;
+  if (st.empty) await productsSync(ctx, false).catch((e) => console.error("products_sync", String((e as Error)?.message ?? e).slice(0, 120)));
+  else if (st.stale) await rpc(ctx, "dela_job_enqueue", { p_kind: "posts_sync", p_payload: {}, p_run_at: new Date().toISOString(), p_idem: "posts_sync:products:" + String(st.tried_at ?? "").slice(0, 40), p_person: null }).catch(() => null);
+}
+// A member's list: only the side of the workspace they are signed in to. Asking for the other side is refused,
+// except for the Lawfecta Team, who may look at both.
+async function productsList(ctx: Ctx) {
+  const s = await memberSide(ctx), q = ctx.url.searchParams;
+  if (await rpc<boolean>(ctx, "dela_products_on", { p_person: s.person_id }).catch(() => false)) await productsFresh(ctx);
+  const side = String(q.get("side") ?? "");
+  const r = await rpc<Record<string, any>>(ctx, "dela_products_list", { p_person: s.person_id, p_side: s.side, p: { side: side === "attorney" || side === "freelancer" ? side : side ? "other" : "", q: str(q.get("q"), 80), category: str(q.get("category"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } });
+  if (r?.reason === "other_side") return json(ctx, { ok: false, reason: "forbidden" }, 403);
+  return json(ctx, r);
+}
+async function adminProducts(ctx: Ctx) {
+  const s = await staff(ctx);
+  const post = String(ctx.url.searchParams.get("post") ?? "");
+  return json(ctx, await rpc(ctx, "dela_admin_products", { p_actor: s.person_id, p_post: /^[0-9]{1,15}$/.test(post) ? post : null }));
+}
+async function adminProductsSync(ctx: Ctx) {
+  const s = await staff(ctx);
+  await rpc(ctx, "dela_admin_products", { p_actor: s.person_id, p_post: null }); // the same Team roles as the page itself
+  const r = await productsSync(ctx, true);
+  await rpc(ctx, "dela_audit", { p_actor_type: "staff", p_actor: s.person_id, p_action: "products_read_now", p_object_type: "bd_posts", p_object_id: "products", p_detail: { ok: r?.ok === true, products: r?.products ?? 0 }, p_ip: ctx.ip }).catch(() => null);
+  return json(ctx, { ok: true, read_ok: r?.ok === true, products: r?.products ?? 0 });
 }
 async function masterList(ctx: Ctx, page: "services" | "promotions" | "blog" | "events") {
   const s = await memberSide(ctx), q = ctx.url.searchParams;
@@ -13636,6 +13733,10 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /community/programs/one": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_program", { p_person: s.person_id, p_side: s.side, p_program: need(uuid(ctx.url.searchParams.get("id"))) })); }
       case "GET /community/programs/tool": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_program_tool", { p_person: s.person_id, p_side: s.side, p_tool: need(uuid(ctx.url.searchParams.get("id"))) })); }
       case "GET /community/programs/tools": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_tools", { p_person: s.person_id, p_side: s.side })); }
+      // Step 150: Courses & Products (switches community_hub and community_products)
+      case "GET /community/products": return await productsList(ctx);
+      case "GET /admin/products": return await adminProducts(ctx);
+      case "POST /admin/products/sync": return await adminProductsSync(ctx);
       case "GET /admin/programs": return await adminPrograms(ctx);
       case "GET /admin/programs/one": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_program", { p_actor: s.person_id, p_program: need(uuid(ctx.url.searchParams.get("id"))) })); }
       case "POST /admin/programs/save": return await adminProgramSave(ctx);

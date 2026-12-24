@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-24): step 150, "Courses & Products" in Community's Learning menu. BUILT, NOT RELEASED (docs/briefs/step-150-community-products.md)
+- Done: the page for attorneys and for freelancers and agencies (two lists that never mix), the admin page "Products", the help article, the tests and the check file. Switch community_products, off.
+- Needs work before the release: merge onto the code the site runs, GitHub Tests, the one AI review, the release record. Then, with the switch still off, the Team opens the admin page "Products" and chooses "Read from the website now" to see the real field names (pilot check 150-1), and the setting community.products_fields is corrected if the price or the link was not read.
+- Needs testing: docs/tests/step-150-community-products-chatgpt-prompt.md, after the switch is on for the Lawfecta Team and the test accounts and the logins are confirmed in the sessions table.
+- Next: on Stacey's word the switch goes to everyone (change log entry and release hand-off then). Later: a product card that shows "You have this" for a purchase that has no program.
+
 ## Newest (2026-12-24): the Community rebuild is on the site (release record 76, steps 145 to 148), open to the Lawfecta Team and the test accounts
 - Testing: Stacey's agents run two check files at the same time, track A (discussions and Member Vault) and track B (Marketplace, Resources and My Programs).
 - Needs work: what the two reports find; the two Baseline embed codes; a migration that sets community.edits_clear to true (Stacey's word of 2026-12-24; today it is set on the site only); the open items of AI review issue 147 listed in STATUS.md; the three "TEST please ignore" discussions and the two help posts with the old name still wait for Stacey's answer.
