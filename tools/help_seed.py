@@ -125,6 +125,14 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "98": ROOT / "supabase" / "migrations" / "0767_help_gen_fix1.sql",
          # Wave 99: the new Community (step 144, switch community_hub)
          "99": ROOT / "supabase" / "migrations" / "0771_help_community_hub.sql",
+         # Wave 100: the Community guide revised for labels, images, replies to a reply, pinned and closed (step 145)
+         "100": ROOT / "supabase" / "migrations" / "0773_help_community_manage.sql",
+         # Wave 101: Resources and the Marketplace in Community (step 146, switch community_market)
+         "101": ROOT / "supabase" / "migrations" / "0789_help_community_market.sql",
+         # Wave 102: the Member Vault in Community (step 147, switch community_vault)
+         "102": ROOT / "supabase" / "migrations" / "0799_help_community_vault.sql",
+         # Step 148 (release 3b): My Programs and program tools
+         "103": ROOT / "supabase" / "migrations" / "0809_help_community_programs.sql",
          # Wave 110: "Get a profile audit from Dela AI" (step 149, switch profile_audit). Waves 100 to 109 and the
          # migration numbers 0772 to 0819 are left free for other chats (one holds waves up to 103 and numbers up to
          # 0809); 0820 is this step's own feature migration

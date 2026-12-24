@@ -8,6 +8,22 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Needs testing: the audit against a real AI (the trial: 3 runs each on sample profiles and the test accounts, every rewrite used and re-audited, the score spread and the real cost per audit and per rewrite), then Stacey's agent check with docs/tests/profile-audit-chatgpt-prompt.md.
 - Next: GitHub Tests, the one AI review, merge what the site runs, release with both switches off, profile_audit on for the Lawfecta Team and the test accounts, profile_audit_score for the Team only during the trial. To everyone only on Stacey's word, with the change log entry then.
 
+## Newest (2026-12-24): steps 146 (Marketplace and Resources), 147 (Member Vault) and 148 (My Programs and tools) built and merged, not released
+- Testing: nothing for Stacey yet. Each gets its check file when it is on the site.
+- Needs work before each release: 146, prepare three "Test 146" resources on the site; 147, the two Baseline embed codes from Stacey, then confirm the host and that Baseline shows inside the frame; 148, a test program "Test 148 Paratechnologist" with a tool page on www.lawfecta.co and the test freelancer enrolled, the two marked values in its check file. Later for 148: one test purchase (field names, then programs.purchase_webhook), the live Heights call (then programs.heights_sync), and whether a framed website page keeps the member signed in.
+- Next: release 146, 147 and 148 one after the other after step 145, each switch to the Lawfecta Team and test accounts. On Stacey's word each goes to Everyone (change log entry and release hand-off then). Later parts of the program page (a private discussion space and resources per program), locking a resource to a plan or product, partner areas (2027).
+
+## Earlier (2026-12-24): Community discussions managed (step 145), behind community_hub with Release 1
+- Testing: Stacey's agent runs docs/tests/step-145-community-manage-chatgpt-prompt.md (four logins, each once). The step 144 check passed 36 of 36 on 2026-12-23.
+- Needs work: whatever the check reports; an image upload seen on the site (pilot check 145-2); Stacey's word on the three test discussions and the two help posts with the old name.
+- Next: on Stacey's word, community_hub to Everyone (old guide to draft, change log entry, release hand-off). Then Release 2 of the Community roadmap: Marketplace and Resources, and the help guide for Services and Promotions.
+
+## Earlier (2026-12-24): new Community, Release 1 (step 144) released to the Lawfecta Team and the access list, switch community_hub (record 75)
+- Testing: Stacey's agent runs docs/tests/step-144-community-hub-chatgpt-prompt.md (five logins, each once).
+- Needs work: whatever the check reports; the open items of the AI review (STATUS, step 144).
+- Waiting on Stacey: her check report; her answers if she wants any of the 12 brief answers changed; her word to open community_hub to Everyone (then: old guide "community" to draft, change log entry, release hand-off); whether the Team needs a way to clear the kept earlier wording of an edited post. Before Release 3: the two Baseline.is embed codes.
+- Next: Release 2 (Marketplace and Resources), Release 3 (Member Vault and My Programs).
+
 ## Newest (2026-12-23): new Community, plan approved step by step, Step 0 (audit) done. Nothing built (docs/briefs/community-hub-plan.md)
 - Done: the plan with Stacey's decisions, her mockups and the programs mockup (docs/mockups/community), the audit and preservation register (docs/audits/community-2026-12/AUDIT.md), the public roadmap hand-off (docs/handoff/roadmap-community-all-releases.md).
 - Done 2026-12-23: Events, Blog, Services and Promotions opened to everyone as they are (switch master_pages), at Stacey's word.

@@ -47,9 +47,16 @@ export const SHOTS = [
   { id: "dela-in-chatgpt-claude/1", as: ATT, tab: "connect", boxes: ["ChatGPT"] },
   // Step 144: the new Community (switch community_hub), with two made-up discussions
   { id: "community-hub/1", as: ATT, tab: "community", prep: "hub", tight: true, tall: 1180, height: 1040, boxes: ["#hb-search", "#hb-nav", "Ask the Community", "#hb-recent", "#hb-spaces"] },
-  { id: "community-hub/2", as: ATT, tab: "community", prep: "hub", tight: true, click: ["#hb-ask"], boxes: ["Choose a space", "#hb-c-audience", "Question or discussion title", "Details", "Post discussion"] },
-  { id: "community-hub/3", as: ATT, tab: "community", prep: "hub", tight: true, click: ['#hb-nav [data-view="discussions"]'], boxes: ["#hb-spacetabs", "#hb-local", "#hb-chips", "New discussion"] },
-  { id: "community-hub/4", as: ATT, tab: "community", prep: "hub", tight: true, tall: 1000, height: 900, click: ['#hb-nav [data-view="discussions"]', "#hb-results .hb-title"], boxes: ["Mark as the answer", "#hb-reply", "Post reply"] },
+  { id: "community-hub/2", as: ATT, tab: "community", prep: "hub", tight: true, click: ["#hb-ask"], boxes: ["Choose a space", "#hb-c-audience", "#hb-c-label", "Question or discussion title", "Details", "Add image", "Post discussion"] },
+  { id: "community-hub/3", as: ATT, tab: "community", prep: "hub", tight: true, click: ['#hb-nav [data-view="discussions"]'], boxes: ["#hb-spacetabs", "#hb-local", "#hb-label", "#hb-chips", "New discussion"] },
+  { id: "community-hub/4", as: ATT, tab: "community", prep: "hub", tight: true, tall: 1000, height: 900, click: ['#hb-nav [data-view="discussions"]', "#hb-results .hb-title"], boxes: ["Mark as the answer", ".hb-a-reply", ".hb-kids", "#hb-reply", "Post reply"] },
+  // Step 146: Resources and the Marketplace in Community (switch community_market), with three made-up resources
+  { id: "community-market/1", as: ATT, tab: "community", prep: "market", tight: true, tall: 1180, height: 1040, click: ["#hb-g-learning"], boxes: ["#hb-g-learning", ".hb-group[open] .hb-menu", "#hb-g-market", "#hb-res-rec"] },
+  { id: "community-market/2", as: ATT, tab: "community", query: "&view=resources", prep: "market", tight: true, tall: 1000, height: 900, boxes: ["#hb-res-q", "#hb-res-cat", "View resource"] },
+  { id: "community-market/3", as: ATT, tab: "community", query: "&view=resources", prep: "market", tight: true, click: ["#hb-res-list .hb-lacts button"], boxes: ["#hb-res-by", "Download resource"] },
+  // Step 147: the Member Vault (switch community_vault), while it says "Coming soon": no vault has a source yet
+  { id: "community-vault/1", as: ATT, tab: "community", prep: "vault", tight: true, tall: 1180, height: 1040, boxes: ['#hb-nav [data-view="vault"]', "#hb-vaultcard"] },
+  { id: "community-vault/2", as: ATT, tab: "community", prep: "vault", tight: true, click: ['#hb-nav [data-view="vault"]'], boxes: ["#hb-v-title", ".hb-vault-bar", "#hb-v-soon"] },
   { id: "webhooks/1", as: ATT, tab: "ai", boxes: ["Advanced: webhooks"], scroll: "text=Advanced: webhooks" },
   { id: "quick-start-attorney/1", as: ATT, tab: "setup", boxes: ["Get set up"] },
   { id: "quick-start-freelancer/1", as: FL, tab: "profile", click: ["Hide checklist"], scroll: "label:has-text(\"Summary\")", boxes: ["Headline", "Summary"] },
@@ -91,6 +98,11 @@ export const SHOTS = [
   { id: "dela-ai-mcp-connector/1", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, boxes: ["Which app do you use?", "#aw-chatgpt", "#aw-claude", ".aiow-explain|What is MCP?"] },
   { id: "dela-ai-mcp-connector/2", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, click: ["#aw-chatgpt"], blur: ["#aw-addr"], boxes: ["Copy your Dela AI MCP address", "Copy MCP address", "Next"] },
   { id: "dela-ai-mcp-connector/3", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, click: ["#aw-chatgpt", "#aw-next"], boxes: ["Add the Dela AI MCP connector in ChatGPT", ".aiow-todo", ".aiow-explain|Can't find the menu in step 2?", "I approved it"] },
+  { id: "settings-three-tabs/1", as: ATT, tab: "ai", sw: "settings_tabs", tight: true, boxes: [".nl-sub-b|General", ".nl-sub-b|Subscription", ".nl-sub-b|AI options", "Account and security"] },
+  // Step 148: My Programs and program tools, as the freelancer enrolled in one made-up program
+  { id: "community-programs/1", as: FL, tab: "community", prep: "programs", tight: true, click: ['#hb-nav [data-view="learning"]'], boxes: ["#hb-nav [data-view=learning]", "#pg-h", ".pg-card .hb-tag", "Open program space"] },
+  { id: "community-programs/2", as: FL, tab: "community", prep: "programs", tight: true, click: ['#hb-nav [data-view="learning"]', ".pg-card button"], boxes: ["#pg-back", "#pg-parts [data-part=course]", "#pg-parts [data-part=tools]", ".pg-grp", "Open tool"] },
+  { id: "community-programs/3", as: FL, tab: "work", prep: "programs", tight: true, click: ["#pg-mt"], boxes: [".pg-panel-t", ".pg-t .hb-link", "#pg-panel-all", "#pg-panel-close"] },
   { id: "settings-three-tabs/1", as: ATT, tab: "ai", sw: "settings_tabs", tight: true, boxes: [".nl-sub-b|General", ".nl-sub-b|Subscription", ".nl-sub-b|AI options", "Account and security"] },  // Step 149: the profile audit (switch profile_audit). Pictures 2 to 4 need a stored audit for the test freelancer, with a
   // rewrite on the Headline part and that rewrite used: add a set-up to PREP for them when the pictures are taken
   { id: "profile-audit/1", as: FL, tab: "profile", sw: "profile_audit", tight: true, click: ["Hide checklist", "✦ Profile audit"], boxes: ["✦ Profile audit", "Run profile audit"] },
@@ -107,11 +119,50 @@ const PREP = {
       select dela_community_post(${person(ATT)}, 'attorney', '{"board":"everyone","title":"How do you brief a new freelancer on a first project?","body":"What do you put in the first message so the work starts well?","request_id":"help-hub-1"}');
       select dela_community_post(${person(FL)}, 'freelancer', '{"board":"everyone","title":"What makes a gig description easy to say yes to?","body":"Attorneys, what do you wish freelancers asked before they send a proposal?","request_id":"help-hub-2"}');
       select dela_community_reply(${person(FL)}, 'freelancer', (select id from community_topics where request_id = 'help-hub-1'), 'A short goal, the deadline, who decides, and one example of finished work.', 'help-hub-3');
+      select dela_hub_reply(${person(ATT)}, 'attorney', jsonb_build_object('topic_id', (select id from community_topics where request_id = 'help-hub-1'), 'reply_to', (select id from community_replies where request_id = 'help-hub-3'), 'body', 'Do you send the example before or after the first call?', 'request_id', 'help-hub-4'));
+      select dela_hub_reply(${person(FL)}, 'freelancer', jsonb_build_object('topic_id', (select id from community_topics where request_id = 'help-hub-1'), 'reply_to', (select id from community_replies where request_id = 'help-hub-4'), 'body', 'Before, so the call is about questions.', 'request_id', 'help-hub-5'));
+      update community_topics set label_id = (select id from community_labels where name = 'Working together') where request_id = 'help-hub-1';
+      update community_replies set created_at = now() + interval '2 seconds' where request_id = 'help-hub-5';
       update community_topics set last_at = now() + interval '1 second' where request_id = 'help-hub-1'; select 1`),
     () => sql(`update feature_switches set state = 'off' where key in ('community_hub', 'master_pages');
       delete from notifications where link in (select '/dela?tab=community&topic=' || id from community_topics where request_id like 'help-hub-%');
+      update community_replies set parent_id = null, reply_to = null where topic_id in (select id from community_topics where request_id like 'help-hub-%');
       delete from community_replies where topic_id in (select id from community_topics where request_id like 'help-hub-%');
       delete from community_topics where request_id like 'help-hub-%'; select 1`),
+  ],
+  // Step 146: the new Community with Resources and the Marketplace, and three made-up resources (the first is a file)
+  market: [
+    () => sql(`update feature_switches set state = 'everyone' where key in ('community_hub', 'community_market', 'master_pages');
+      insert into community_resources (title, summary, category, format, kind, file, file_name, file_ext, file_bytes, audience, sort, access_ref) values
+        ('Delegation readiness checklist', 'Identify the tasks, roles and gaps to settle before you delegate.', 'Delegation', 'checklist', 'file', gen_random_uuid() || '.pdf', 'Delegation readiness checklist.pdf', 'pdf', 184320, 'attorneys', 1, '{"help_picture":true}');
+      insert into community_resources (title, summary, category, format, kind, url, audience, sort, access_ref) values
+        ('Legal technology readiness guide', 'Evaluate your tools and what your firm needs next.', 'Practice management', 'guide', 'link', 'https://www.lawfecta.co/', 'both', 2, '{"help_picture":true}'),
+        ('First project kickoff template', 'Agree the scope, the dates and how you will communicate.', 'Working together', 'template', 'link', 'https://www.lawfecta.co/', 'both', 3, '{"help_picture":true}'); select 1`),
+    () => sql(`update feature_switches set state = 'off' where key in ('community_hub', 'community_market', 'master_pages');
+      delete from community_resources where access_ref ? 'help_picture'; select 1`),
+  ],
+  // Step 147: the new Community with the Member Vault on. No vault has a source, so the page says "Coming soon"
+  vault: [
+    async () => { await PREP.hub[0](); await sql("update feature_switches set state = 'everyone' where key = 'community_vault'; select 1"); },
+    async () => { await sql("update feature_switches set state = 'off' where key = 'community_vault'; select 1"); await PREP.hub[1](); },
+  ],
+  // Step 148: one made-up program with two headings and three tools, and the freelancer enrolled in it by hand
+  programs: [
+    () => sql(`update feature_switches set state = 'everyone' where key in ('community_hub', 'master_pages', 'community_programs');
+      insert into programs (name, summary, audience, course_url, heights_course_id, published) select 'Paratechnologist Program', 'Course lessons and the tools that go with them, for freelancers who serve law firms.', 'freelancer', 'https://courses.example/paratechnologist', 'sample-course', true
+        where not exists (select 1 from programs where name = 'Paratechnologist Program');
+      insert into program_tool_groups (program_id, name, sort) select g.id, x.name, x.sort from programs g, (values ('Client onboarding', 10), ('Delivery', 20)) x(name, sort)
+        where g.name = 'Paratechnologist Program' and not exists (select 1 from program_tool_groups t where t.program_id = g.id);
+      insert into program_tools (program_id, group_id, title, line, path, sort) select g.id, gr.id, x.title, x.line, x.path, x.sort from programs g join program_tool_groups gr on gr.program_id = g.id
+        join (values ('Client onboarding', 'Intake workflow builder', 'Map a firm''s intake steps and hand them over.', '/tools/intake-workflow-builder', 10), ('Client onboarding', 'Welcome packet maker', 'A first-week packet for a new client.', '/tools/welcome-packet', 20),
+          ('Delivery', 'Handoff checklist', 'What to give the attorney at the end of a task.', '/tools/handoff-checklist', 10)) x(grp, title, line, path, sort) on x.grp = gr.name
+        where g.name = 'Paratechnologist Program' and not exists (select 1 from program_tools t where t.program_id = g.id);
+      insert into program_enrollments (program_id, person_id, active, source) select g.id, ${person(FL)}, true, 'hand' from programs g where g.name = 'Paratechnologist Program' on conflict (program_id, person_id) do update set active = true; select 1`),
+    () => sql(`update feature_switches set state = 'off' where key in ('community_hub', 'master_pages', 'community_programs');
+      delete from program_enrollments where program_id in (select id from programs where name = 'Paratechnologist Program');
+      delete from program_tools where program_id in (select id from programs where name = 'Paratechnologist Program');
+      delete from program_tool_groups where program_id in (select id from programs where name = 'Paratechnologist Program');
+      delete from programs where name = 'Paratechnologist Program'; select 1`),
   ],
   keyOn: [
     () => sql(`delete from ai_keys where scope = 'person' and person_id = ${person(ATT)} and side = 'attorney';
