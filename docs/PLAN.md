@@ -3,12 +3,15 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 ## Newest (2026-12-24): step 152, the profile as an attorney sees it, redesigned. BUILT, NOT RELEASED (docs/briefs/step-152-attorney-profile-redesign.md)
-- Done: the brief; the new page behind the switch talent_profile_v2 (off); the browser suite talent-profile-v2 and the server test; two help articles (wave 112); the fix for Home's "Recent activity" link to a member's articles.
+- Done: the brief; the new page behind the switch talent_profile_v2 (off); the browser suite talent-profile-v2 and the server test; two help articles (wave 113); the fix for Home's "Recent activity" link to a member's articles.
 - Waiting on Stacey: her word to release. No release without her word in that chat.
 - At release, in this order: read code_version; merge what the site runs and the newest commits of the other chats' released branches; run GitHub Tests; start the one AI review (base = the commit the site runs); apply migrations 0840 and 0841 and deploy the api function; record the version; set talent_profile_v2 to the Lawfecta Team and the test accounts; write the check file (logins proven in the sessions table that day; it needs a test freelancer with services, a promotion, a PDF sample and an article).
 - To test by hand then: a real PDF sample in Chrome, Edge, Firefox and Safari (see docs/PILOT_CHECKS.md, 152-1).
 - Later steps, not in this one: document titles and descriptions, a Word preview, the public profile and claim pages in the new design, one reader shared with the Blog.
 
+## Newest (2026-12-24): step 149, Profile audit by Dela AI. RELEASED in record 77 (commit 90d8a80a), profile_audit on for the Lawfecta Team and the access list, profile_audit_score for the Team only (docs/briefs/step-149-profile-audit.md)
+- Released as record 80 and open to everyone (2026-12-24). Next, in order: the score trial report (trial d4497812) and Stacey's decision on profile_audit_score; her agent's retest report (docs/tests/profile-audit-fix1-chatgpt-prompt.md); the open items of AI review 151 in the next release; then step 151 (growth from completed gigs) once she answers its questions.
+- To fix later: the timing check in tests/pw/usage-test.js (admin Trials) that failed once on GitHub.
 ## Newest (2026-12-24): step 150, "Courses & Products" in Community's Learning menu. BUILT, NOT RELEASED (docs/briefs/step-150-community-products.md)
 - Done: the page for attorneys and for freelancers and agencies (two lists that never mix), the admin page "Products", the help article, the tests and the check file. Switch community_products, off.
 - Needs work before the release: merge onto the code the site runs, GitHub Tests, the one AI review, the release record. Then, with the switch still off, the Team opens the admin page "Products" and chooses "Read from the website now" to see the real field names (pilot check 150-1), and the setting community.products_fields is corrected if the price or the link was not read.

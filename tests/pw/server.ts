@@ -298,6 +298,8 @@ function playbookAnswer(system: string, user: string): unknown {
     const flag = user.includes("guaranteed results");
     // The same profile gets level 0 on p1, one of the three criteria where 0 reads "Needs fixing"
     if (flag) lv.p1 = 0;
+    // Fix 1 (finding 6): an Experience box that says "Methods unknown" gets one Missing line among its five
+    if (user.includes("Methods unknown")) lv.e3 = 0;
     return { score: 99, levels: Object.fromEntries(ask149.map((id) => [id, { level: lv[id] ?? 2, reason: "Stand-in reason for " + id + "." }])),
       integrity: { g1: flag ? { status: "review", note: "The summary promises a result. Say what you do instead.", part: "summary" } : { status: "clear", note: "", part: "" } },
       help: helps.filter((x) => parts149.includes(x.part)) };
@@ -309,6 +311,8 @@ function playbookAnswer(system: string, user: string): unknown {
       summary: "I help solo family law attorneys keep discovery on schedule. I draft the responses and you review them." + (user.includes("Solo attorneys in Texas") ? " I work with solo attorneys in Texas." : ""),
       experience: "Senior paralegal, family law firm, 2019 to now. I draft discovery responses and prepare e-filings for attorney review.\nTools: Clio, MyCase",
       education: "Paralegal certificate, Austin Community College, 2018." };
+    // Fix 1 (finding 3): an answer that says "Use a list" brings a summary with a heading, a list and bold words
+    if (f149 === "summary" && user.includes("Use a list")) return { text: "## What I do\n- Discovery responses\n- E-filing\n- Trial binders\n\nI send a **status note** every Friday.", left_out: "" };
     return { text: t149[f149] ?? "A clearer text.", left_out: f149 === "headline" ? "The words \"best in Texas\", because a profile states facts only." : "" };
   }
   if (system.includes("write one box")) return { text: "Senior paralegal, family law firm, 2019 to now.", left_out: "Your years of practice, because you did not give them.", questions: ["Which courts do you file in?"] };
@@ -456,7 +460,9 @@ async function fakeDraftWait(u: string, opts: RequestInit): Promise<Response | n
   if (draftWait === "hold") {
     const until = Date.now() + 120000;
     while (draftWait === "hold" && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
-    return draftWait === "down" ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
+    // The mode is changed by POST /test/draftwait while this waits, so it is read as plain text here (the type checker
+    // still holds it to "hold" after the loop)
+    return (draftWait as string) === "down" ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
   }
   const [first, second] = draftWait.split(":"), down = first === "down", wait = Number(down ? second : first);
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -566,7 +572,7 @@ const deps = {
       { post_id: "1", data_id: "7", user_id: uid, post_status: "1", post_title: "New client discount", post_content: "<p>10% off the first fixed-fee project.</p>", post_promo: "FIRST10", post_expire_date: "20991231" },
       { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }]
       // Step 112 (promotions-card-test.js): member 2702 has no promotion of the samples (the ones it adds in DELA show)
-      .filter((x) => !(uid === "2702" && x.post_id === "1")) }); }
+      .filter((x) => !(uid === "2702" && (x as { post_id?: string }).post_id === "1")) }); }
     // Step 83: the article post type's settings, where the Blog's topics come from
     if (u.includes("/api/v2/data_categories/get/8")) return Response.json({ status: "success", message: [{ data_id: "8", data_name: "Event", feature_categories: "Category 1, Webinars, Meetups" }] });
     if (u.includes("/api/v2/data_categories/get/15")) return Response.json({ status: "success", message: [{ data_id: "15", data_name: "Community Article", feature_categories: "Category 1, Family Law Tips, Trial Prep" }] });

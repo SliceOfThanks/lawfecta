@@ -2,7 +2,7 @@
 slug: how-attorneys-see-your-profile
 title: How attorneys see your profile
 audience: freelancer
-wave: 112
+wave: 113
 kind: article
 switch: talent_profile_v2
 screen: profile

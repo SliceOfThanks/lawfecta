@@ -23,6 +23,42 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-24 · Version step 149 (open to everyone) · Profile audit by Dela AI: see how clearly your profile reads, and let Dela AI help you rewrite it
+For: freelancers, on every freelancer plan (Free, Plus, Pro and Business). Agency owners get it for their own freelancer profile.
+Where: Live, on Lawfecta (www.lawfecta.co), for every freelancer.
+
+Summary: Your Profile page has a new button, "✦ Profile audit". Dela AI reads your saved profile part by part, tells you how clearly each part shows an attorney what they can hand to you, and writes a better version for you to compare with your own. Nothing on your profile changes until you use a suggestion and click "Save changes" yourself.
+
+What is new:
+- The "✦ Profile audit" button. Open "Profile" in the left menu (https://www.lawfecta.co/dela?tab=profile). If you also have an Attorney workspace, click "Freelancer" at the top right of the page first. The button is at the top right of the page, beside "Preview profile". It opens and closes the audit card. On a large screen the card sits at the right of your profile form. On a smaller screen it is a folded line above "Profile sections" with "Show" at its right.
+- Run an audit. In the card, click "Run profile audit". The card says "Reviewing your profile..." and "This can take up to a minute.", then "Your audit is ready." Under "Section by section" it lists six parts: Headline, Summary, Experience, Services & skills, Education and Whole profile. Why it helps: you see your whole profile the way an attorney reads it, in one place.
+- Levels with reasons. Click "Show" on a part to open it and "Hide" to close it. Each line in it has a level, Strong, Useful, Vague or Missing, and a short reason that points to your own words. A closed part shows its lowest level. It reads "Part missing" when one of its lines is Missing and the others are not, and "Missing" only when the part is empty or every line in it is Missing. A short answer can be Strong. Length is never rewarded.
+- One piece of help for each part that can be clearer, marked "High priority" or "Recommended", with a title and a reason. Start with what is marked "High priority".
+- A rewrite from your own facts. Where your profile already holds the facts, the part offers a button such as "✦ Rewrite my headline". Dela AI writes the part again and shows it under "DELA AI REWRITE", above "Your text now", so you can compare the two. A line that starts "Left out:" names anything Dela AI did not keep, and why.
+- Questions, then a draft. Where facts are missing, Dela AI asks up to 5 short questions. Answer the ones you want and click the button under them, for example "Draft my summary". Dela AI writes the part from your profile and your answers. Your answers stay in their boxes, so you can change one and click "Try again".
+- Proposals look the way your profile shows them. The new text and "Your text now" are shown with headings, lists and bold words, as an attorney sees them on your profile. Why it helps: you compare what an attorney will read, without the marks that make a heading or a list in the box.
+- You decide what goes in. "Use this headline" (the button names the part) puts the text in that box of your profile form. "Edit first" puts it in the box with the cursor there, so you can change it. "Try again" asks Dela AI for another version. A green note says "Suggestion applied to your draft. Not published yet. Save when ready." and has an "Undo" button that puts your own text back. Your profile is saved only when you click "Save changes" at the bottom right of the form.
+- Audit again after you save. When you have saved a change, the card says "Your profile changed since this audit. Rerun the audit to update it." Click "Rerun audit" near the bottom of the card to see the new levels.
+- Help next to each box. Under the Headline, Summary, Experience and Education boxes on the form, a row "✦ Dela AI suggestion" opens the same help as the card, so you can work where you type.
+- "✦ Write with Dela AI" now shows a proposal first. Next to those four boxes, "✦ Write with Dela AI" and its "Write it" button now show the new text above "Your text now" with a "Use this ..." button. It no longer writes straight into the box. The grey line beside "Write it" says what it uses.
+- No formal training to list? If your Education box is empty, open the Education part and click "Nothing to add". Education is then left out of your audit from the next run, and after that run it reads "Not applicable". Click the button again to bring Education back.
+- "Dismiss" hides a piece of help you do not want. "Dismissed (1)", the last line of the card, lists what you hid, and "Restore" brings it back.
+
+Things to know:
+- What it uses: one audit uses 1 Dela AI action. Each rewrite, each draft from your answers and each "Try again" uses 1 Dela AI action. Every button that uses an action says so in the grey line next to it. Reading your audit, opening parts, comparing, "Use this ...", "Edit first", "Undo", "Dismiss", "Restore", "Nothing to add" and saving use none. An audit or a rewrite that fails is not counted. If you use your own AI key, none of your Dela AI actions are used.
+- Dela AI actions each month, by freelancer plan: Free 50, Plus 200, Pro 600, Business 1,500. The audit is the same on every plan. The "Dela AI actions" box in the left menu shows how many you have used this month.
+- The audit reads your saved profile. Save your changes before you run it. "Rerun audit" stays off, with "Nothing has changed since your last audit.", while your saved profile is the same as at your last audit. An empty profile cannot be audited: fill your headline, summary or experience first.
+- Dela AI uses only the facts in your profile and in your answers. It never invents a qualification, license, employer, school, date, number or result. Read every word before you save, because you are the one who knows whether each sentence is true.
+- In the Summary, Experience and Education boxes, a heading is a line that starts with ##, a list line starts with a dash, and bold words sit between two stars on each side. After "Use this ..." you see those marks in the box. Your profile shows them as headings, lists and bold words.
+- Only you see your audit, and the Lawfecta Team when they help you with your account. Attorneys never see it, and it does not change who can find you in Talent, in search or in recommendations.
+- A profile quality score is being introduced with the audit. You may not see one yet. Until it shows on your card, the audit gives you the levels and the help described here.
+- The audit does not look at your photo, prices, availability, meeting hours, LinkedIn check, documents or reviews. For Services & skills and Whole profile it gives advice with "Go to section". It never changes your categories and never suggests or touches a price.
+- Sensitive data is stopped. Never type it in an answer: Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Dela AI checks your answers and every box of your saved profile before it writes. When something looks like sensitive data it stops, nothing is written and no action is used.
+- Your profile is public. Leave out client names, the parties in a case, case facts and contact details. If a text may name a client, a pop-up asks you first.
+- The audit is for your own freelancer profile. Agency pages and attorney profiles have no audit yet. It reads and writes English only for now.
+
+Help Center: "Get a profile audit from Dela AI" (https://www.lawfecta.co/dela?tab=help&article=profile-audit).
+
 ## 2026-12-24 · Version step 150 (open to everyone) · Courses & Products: Lawfecta's courses, templates and tools, inside Community
 For: both. Attorneys see the products for attorneys. Freelancers and agencies see the products for freelancers and agencies.
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.

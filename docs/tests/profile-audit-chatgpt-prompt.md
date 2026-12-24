@@ -20,14 +20,14 @@ HOW TO WORK (read this first; it saves time and credits)
 4. If you cannot see it after scrolling to that heading: press Ctrl+F (Cmd+F on a Mac), type the name without the quotes, press Enter, and use the highlighted match. If it is still not there, take one screenshot, write FAIL for that step with what you saw, and go on to the next step. Never try more than this one other way.
 5. When a step says Dela AI is writing or checking, wait up to 60 seconds without clicking anything else.
 6. What every Dela AI page looks like:
-   - A menu down the left side of the page, with a small picture and a name on each line. Freelancers see "Home", "Work", "Earnings", "Community", then "Notifications", "Meetings", "Profile" and "Subscription" (and "Agency" on some accounts; a freelancer who owns an agency also sees "Projects", "Library" and "Talent"), and at the bottom "Settings", "Help" and "Collapse sidebar". Attorneys see "Home", "Projects", "Ask Dela AI", "Library", then "Talent", "Notifications", "Meetings", "Files", "Get set up" (only until setup is finished), "Profile", "Subscription", and at the bottom "Settings", "Help" and "Collapse sidebar". The page you are on is pink with a dark red line at its left.
+   - A menu down the left side of the page, with a small picture and a name on each line. Freelancers see "Home", "Work", "Earnings" and "Meetings", then "Community", then "Profile" (and "Agency" on some accounts; a freelancer who owns an agency that hires also sees "Library", "Projects" and "Talent" above "Community"), and at the bottom "Settings", "Help" and "Collapse sidebar". Attorneys see "Home", "Projects", "Ask Dela AI", "Library", then "Talent", "Meetings", "Get set up" (only until setup is finished), "Community", then "Profile", and at the bottom "Settings", "Help" and "Collapse sidebar". Some accounts also have "Members" (the Lawfecta Team) and "Refer and earn". "Notifications" and "Subscription" are never lines in the menu: Notifications open from the bell in the top bar, and "Subscription" is a tab inside "Settings". Just above "Settings" a small box headed "Dela AI actions" shows the month's count; it updates when the page loads and can also change while you work, without a reload. The page you are on is pink with a dark red line at its left.
    - A light bar across the top of the page, to the right of the menu: the page name on the left; on the right an "Inbox" button, a bell (Notifications) and a round dark red button with your initials.
-   - There is no row of tabs across the top.
+   - Most pages have no row of tabs across the top. The exceptions: the attorney Profile page has two tabs under its title, "Firm & verification" and "Profile"; "Settings" has a short row of tabs that includes "Subscription"; and for attorneys "Talent", "Library" and "Projects" can show a short row of their own pages. A step names the tab when one is needed.
    - The page is made of white boxes called cards. Each card has a bold heading at its top left. Steps say "in the card titled ...".
    - Dark red buttons are the main actions. Outlined buttons and underlined dark red words are the other actions. Grey text is a hint.
    - Messages after you click appear for a few seconds in a small box at the bottom of the screen.
-   - The admin area (https://www.lawfecta.co/dela-admin) has the same kind of menu on the left: "Release Control" and "Guide", then five headings in capital letters that open and close when clicked: "MEMBERS", "PLANS AND SETTINGS", "MARKETPLACE", "PAYMENTS", "SAFETY". At the top right is one button with the owner's name and "(owner)".
-   - Some steps were written for the earlier layout. Read them this way: "tab" or "row of tabs" means a line in the menu on the left; a name with a symbol in front (for example "⌂ Home") is the same name without the symbol; "blue button" means the dark red main button; "AI settings" means "Settings". In the admin area a "tab" is a line in the left menu under its heading: MEMBERS (Overview, Access list, People, Lawfecta Team, Agencies), PLANS AND SETTINGS (Plans, Settings, Switches, AI and files, Tech catalog, Trials, Usage), MARKETPLACE (Verification, Gigs, Meetings and messages, Reviews and bench), PAYMENTS (Payments, Disputes, Recurring), SAFETY (Security, Holds, Audit log, Jobs). Click the heading first if its lines are not showing.
+   - The admin area (https://www.lawfecta.co/dela-admin) has the same kind of menu on the left: "To do", "Release Control" and "Guide", then five headings in capital letters that open and close when clicked: "MEMBERS", "PLANS AND SETTINGS", "MARKETPLACE", "PAYMENTS", "SAFETY". At the top right is one button with the owner's name and "(owner)".
+   - Some steps were written for the earlier layout. Read them this way: "tab" or "row of tabs" means a line in the menu on the left, unless the step names one of the tabs listed above; a name with a symbol in front (for example "⌂ Home") is the same name without the symbol; "blue button" means the dark red main button; "AI settings" means "Settings". In the admin area a "tab" is a line in the left menu under its heading: MEMBERS (Overview, Access list, People, Lawfecta Team, Agencies, Pipeline, Referrals, Move members), PLANS AND SETTINGS (Plans, Settings, Switches, Help Center, Dela AI training, AI and files, Tech catalog, Trials, Usage, Site code), MARKETPLACE (Verification, Gigs, Meetings and messages, Reviews and bench), PAYMENTS (Payments, Disputes, Recurring), SAFETY (Security, Holds, Discussions, Resources, Member Vault, Programs, Products, Audit log, Jobs). Click the heading first if its lines are not showing. On the People page, the last column "Actions" of a freelancer's row has the button "Place hold" and, to its right, an outlined button "Profile audit" (under it when the column is narrow).
 7. To sign out of the member area: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens. To sign out of the admin area: click the button with the owner's name at the top right, then "Sign out", the last line.
 8. The login page has a reCAPTCHA you cannot complete. Each time you reach https://www.lawfecta.co/login, stop and ask me to log in, naming the account. Wait until I say I'm logged in.
 9. Never type real client information. Use only the made-up details in the steps.
@@ -38,11 +38,13 @@ THINGS TO KNOW FOR THIS TEST
 - Saving. Click "Save changes" only in step 16. In every other step, never click "Save changes". If the browser asks whether to leave the page, choose to leave, and note in the report that it asked.
 - The Profile page (https://www.lawfecta.co/dela?tab=profile) for a freelancer. At the top is the title "Edit profile", and on the same line at the right are three buttons: "✦ Profile audit", "Preview profile" and "Help". Under the title is one banner that says whether attorneys can find you in Talent. Under the banner, at the left, is a white box headed "Profile sections" with the lines "Basics", "Services & skills", "Experience" and others. To its right is the form: a card with the bold heading "Basics" at first. The boxes "Headline" and "Summary" are in the "Basics" card, below the photo part. The button "Save changes" is at the bottom right of the form card, and the words "Unsaved changes" show just left of it while the form has changes that are not saved.
 - The audit card. Clicking "✦ Profile audit" at the top right opens and closes a card with the heading "Profile audit". On a wide browser window the card is a third column at the right of the form, and the page grows wider while it is open. On a narrower window the card is a folded line "✦ Profile audit" with "Show" or "Hide" at its right, just above "Profile sections", and it opens in place there. Both are right. Write in the report which one you have. The steps call it "the audit card" and always open it with the button at the top right.
-- Counting Dela AI actions. The count is in the menu down the left side of the page, in a small box just above "Settings". The box is headed "Dela AI actions" and under the heading it reads, for example, "12 of 200 this month". The steps call this "the actions box". When a step says to write down the count, write the first number. The box updates when the page loads, so the steps load the page again first. If the box is not there, or it reads "None left this month", write that in the report and go on.
+- Counting Dela AI actions. The count is in the menu down the left side of the page, in a small box just above "Settings". The box is headed "Dela AI actions" and under the heading it reads, for example, "12 of 200 this month". The steps call this "the actions box". When a step says to write down the count, write the first number. The box updates when the page loads, so the steps load the page again first. It can also change while you work, without a reload: that is right. If the box is not there, or it reads "None left this month", write that in the report and go on.
 - The cost line. A button that uses a Dela AI action has a grey line beside or under it that reads "Uses 1 Dela AI action." If the line reads "Uses your own AI key." instead, write that in the report: the counts will then not move, and that is a PASS for the count steps.
 - (POP-UP) Steps marked (POP-UP) may open an OK and Cancel pop-up from the browser that starts "This may include client". Click OK and note it in the report, in every step but step 24. In step 24 click Cancel.
 - Capital letters. The small heading "DELA AI REWRITE" is shown in capital letters. The heading under it reads "Your text now".
-- Level words. A row or a line shows one of these: "Strong", "Useful", "Vague", "Missing", "Needs fixing" or "Not applicable".
+- Level words. A line shows one of these: "Strong", "Useful", "Vague", "Missing", "Needs fixing" or "Not applicable". A closed row shows the lowest level of its lines, with one more word: "Part missing" when one of its lines is "Missing" and its other lines are not. A row reads "Missing" only when the part is empty or every one of its lines is "Missing".
+- Formatting. Under "DELA AI REWRITE" and under "Your text now", a text is shown the way the profile shows it: headings, lists and bold words. The marks that make them (a line that starts with ##, a line that starts with a dash, words between stars) must not show there. In a box of the form the same text is shown with its marks: that is right. When a text with marks is put in a box, the green note ends: The marks in the box show as headings, lists and bold words on your profile.
+- The Education box. On the form the box is labelled "Education (optional)". The steps call it the box "Education".
 
 GROUP 1: the test freelancer
 
@@ -69,7 +71,7 @@ GROUP 1: the test freelancer
    Do: click "✦ Profile audit" once more so the card is open.
 
 5. (POP-UP) Run the audit. Do: in the audit card, click "Run profile audit". Wait up to 60 seconds.
-   Expect: while you wait, the words "Reviewing your profile..." in the card.
+   Expect: while you wait, the words "Reviewing your profile..." in the card, and under them the grey line: This can take up to a minute.
    Expect: then the card has a heading "Section by section" with six closed rows under it, in this order: "Headline", "Summary", "Experience", "Services & skills", "Education", "Whole profile".
    Expect: each row shows one level word and the word "Show" at its right.
    Expect: nowhere in the card are the words "PROFILE QUALITY", "of 100", a row with points such as "12 of 15", or a line that starts "Clear up". The button at the top right of the page still reads "✦ Profile audit" with no number.
@@ -92,7 +94,7 @@ GROUP 1: the test freelancer
    Expect: it lists "Everything agrees", "Easy to read" and "Role and review".
    Do: click "Hide" on the row "Whole profile".
    Expect: the row closes and all six rows are closed.
-   Expect: in the rows you opened, a row whose lines were all "Strong" reads "Looks good. Nothing to change." and has no help item. Any other row has at most one help item, a bordered box marked "High priority" or "Recommended" with a bold title and one or two sentences of reason.
+   Expect: in the rows you opened, a row whose lines were all "Strong" reads "Looks good. Nothing to change." and has no help item. Any other row has at most one help item, a bordered box marked "High priority" or "Recommended" with a bold title and one or two sentences of reason. A row may also show, above its lines, one box marked "High priority" that names something to review first. In such a row the help item is marked "Recommended", so no row has two "High priority" marks. Two in one row is a FAIL.
 
 7. One action was used. Go to: https://www.lawfecta.co/dela?tab=profile
    Find: the actions box in the left menu.
@@ -163,7 +165,9 @@ GROUP 1: the test freelancer
    Do: click "✦ Write with Dela AI" on the "Summary" line. Under the box "Summary" a box to type in opens, with the button "Write it" under it. Type in it: I draft discovery requests and responses and prepare trial binders for small litigation firms. I send a short status note every Friday.
    Do: click "Write it". Wait up to 60 seconds.
    Expect: under the button, a line that starts: Dela AI wrote this from your facts. Compare it with your text. Nothing changes until you use it.
-   Expect: under that line, the small heading "DELA AI REWRITE" with a proposed summary, then "Your text now" with your saved summary, then a button "Use this summary". A line that starts "Left out:" may show under the proposed summary.
+   Expect: under that line, the small heading "DELA AI REWRITE" with a proposed summary, then "Your text now" with your saved summary, then a button "Use this summary". A line that starts "Left out:" may show under the proposed summary. If it shows, it ends with a full sentence, not in the middle of one.
+   Expect: beside the button "Write it", the grey line "Uses 1 Dela AI action." (or "Uses your own AI key.").
+   Expect: the proposed summary shows no "##" and no line that starts with a dash. A heading or a list is drawn as a heading or a list.
    Expect: the box "Summary" still starts with the Old summary. Dela AI did not write into the box.
    Do: do not click "Use this summary".
    Expect: the proposed summary names no employer, school, license or year that is not in your typed facts or on the Profile page. If it does, write FAIL and copy the words.
@@ -257,7 +261,7 @@ GROUP 2: the second test freelancer
    Do: click "Rerun audit". Wait up to 60 seconds.
    Expect: the row "Education" now shows "Not applicable" in place of "Missing".
    Do: click "Show" on the row "Education".
-   Expect: it reads "Education is left out of your audit from the next run." and has the button "Nothing to add: on". Do not click the button.
+   Expect: it reads "Education is left out of your audit." and has the button "Nothing to add: on". The words "from the next run" are gone, because this audit already left Education out. Do not click the button.
    Do: copy what the "Education" row now says into the report word for word.
 
 29. The count after the second audit. Go to: https://www.lawfecta.co/dela?tab=profile
@@ -293,19 +297,21 @@ GROUP 4: the owner, admin area
    Find: the page "People", with a search box that reads "Search name, email or BD member ID" near the top and a "Search" button beside it.
    Do: type 2397 in the search box and click "Search".
    Expect: a table with the columns "Person", "Workspaces and plans", "Flags" and "Actions". One row has "BD 2397" and the address stacey+test-freelancer@lawfecta.com under the name.
-   Find: the last column of that row, headed "Actions". Under the button "Place hold" is an outlined button "Profile audit".
+   Find: the last column of that row, headed "Actions". To the right of the button "Place hold" (or under it when the column is narrow) is an outlined button "Profile audit".
    Do: click "Profile audit" in that row. Do not click "Place hold" or "Give", and do not change the choice "Give a workspace and plan...".
-   Expect: below the table, under the grey line "Showing up to 50 people, most recently seen first.", a card with the heading "Profile audit". Its first line names the person and "BD 2397" and ends: Read only. Attorneys never see it, and it does not change who is found in Talent.
+   Expect: below the table, under the grey line "Showing up to 50 people, most recently seen first.", a card with the heading "Profile audit". Its first line names the person and "BD 2397" and ends: Attorneys never see it, and it does not change who is found in Talent. Nothing here can be edited. The one action is erasing this member's audits, at the foot of this card.
    Expect: one line with "Date:" and today's date, "Score:" and "Audits so far: 2". After "Score:" is a number with "of 100" and a word in brackets, or the words "Held until", or "None". The admin area shows the score to the Lawfecta Team also while it is switched off for members.
    Expect: a table with the columns "Part", "Criterion", "Level" and "Reason". The "Part" column names "Headline", "Summary", "Experience", "Services & skills", "Education" and "Whole profile", each on the first line of its part, with or without points in brackets. The table has 16 lines of criteria. The "Level" column shows a number and a level word, for example "2 Useful".
-   Expect: the card is for reading only. It has nothing to click or type in.
+   Expect: nothing in the date line or the table can be clicked or typed in.
+   Expect: at the foot of the card, a grey line that starts "A member's audits hold short quotes from their profile.", a box to type in labelled "Reason (kept in the activity log)" and an outlined button "Erase this member's audits". Do not type in that box and do not click that button.
    Do: copy the line with "Date:", "Score:" and "Audits so far:" into the report.
 
 37. The admin card for the second test freelancer. Find: the search box near the top of the same page.
    Do: clear it, type 2398 and click "Search".
    Expect: a row with "BD 2398" under the name.
-   Do: click "Profile audit" under "Place hold" in the "Actions" column of that row.
-   Expect: the card "Profile audit" below the table names "BD 2398" and shows "Audits so far: 2".
+   Do: click "Profile audit" beside "Place hold" in the "Actions" column of that row.
+   Expect: the card "Profile audit" below the table names "BD 2398" and shows "Audits so far: 2". Its first line ends as in step 36: Nothing here can be edited. The one action is erasing this member's audits, at the foot of this card.
+   Expect: at the foot of the card, the box "Reason (kept in the activity log)" and the button "Erase this member's audits". Do not type in that box and do not click that button.
    Expect: in its table, the line "Training and credentials" in the part "Education" has "Not applicable" in the "Level" column.
    Do: copy the line with "Date:", "Score:" and "Audits so far:" into the report.
 

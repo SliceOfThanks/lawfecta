@@ -140,7 +140,7 @@ Every item below uses data the profile already has. No box is added to the freel
 - Dark mode: the new styles get dark values, as the current ones have.
 
 ## Help article
-- Two new articles, tied to the switch talent_profile_v2 so they show only when the new page is on (wave 112, migration 0841): "Read a freelancer's profile" (attorneys, docs/help/articles/attorney/read-a-freelancer-profile.md) and "How attorneys see your profile" (freelancers, docs/help/articles/freelancer/how-attorneys-see-your-profile.md).
+- Two new articles, tied to the switch talent_profile_v2 so they show only when the new page is on (wave 113, migration 0841): "Read a freelancer's profile" (attorneys, docs/help/articles/attorney/read-a-freelancer-profile.md) and "How attorneys see your profile" (freelancers, docs/help/articles/freelancer/how-attorneys-see-your-profile.md).
 - The existing articles are not changed in this step, so members on today's page keep reading text that matches it. When the switch goes to Everyone, "Find the right freelancer" and "Your profile and how attorneys see it" get the new names ("Portfolio", the right column) as a revision.
 - No HelpCrunch work (Stacey 2026-12-22).
 
@@ -208,4 +208,4 @@ The check file, grouped by login (logins read from the sessions table before it 
   - The help wording is two new articles tied to the switch, in place of revising the two existing ones, so the old page and its articles keep matching.
   - The Overview shows the first 3 services and the newest 2 articles (settings profile.overview_services and profile.overview_articles).
   - The link that opened Overview for an article was on Home's "Recent activity" card, and is fixed in its own commit.
-  - Migrations 0840 (switch and settings) and 0841 (help wave 112). Tests: tests/pw/talent-profile-v2-test.js and supabase/functions/api/talent_profile_v2_test.ts.
+  - Migrations 0840 (switch and settings) and 0841 (help wave 113). Tests: tests/pw/talent-profile-v2-test.js and supabase/functions/api/talent_profile_v2_test.ts.

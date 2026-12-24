@@ -199,3 +199,31 @@ These become the check file, grouped by login.
 - The setting profile_audit.questions_max is refused outside 1 to 8 when it is saved.
 - Tests added: a run against sensitive data and client details in the saved profile, an AI that is down, a rewrite with no actions left, a closed Freelancer workspace, an agency owner, the admin card in a browser.
 - Not changed, with the reason: none. Every "Must fix" and "Should fix soon" item of the review was fixed.
+
+## Fix 1, after the live check of 2026-12-24
+The report is docs/tests/reports/step-149-profile-audit-report-2026-12-24.txt: one FAIL and nine things that were confusing or slow. What changed, and the choices made:
+- The admin card's first line no longer says "Read only." It ends "Nothing here can be edited." and, on a card that shows an audit, "The one action is erasing this member's audits, at the foot of this card." The erase box itself is unchanged.
+- "Left out:" has its own limit, LEFT_OUT_MAX (300 characters). A longer text ends at its last full sentence, or at a word with "..." when the first sentence alone is too long. The AI is asked for one or two short sentences.
+- Formatting. The Summary, Experience and Education boxes hold plain text with a few marks (step 50): a line that starts with "## " is a heading, "- " a list line, and two stars on each side make bold words. The form's box shows the marks, and the profile draws them. A proposal and "Your text now" are now drawn by the profile's own renderer (D.profileBox in shared/dela-core.js), so no marks show there. "Use this ..." and "Edit first" put the text with its marks in the box, which is the box's own format, and the green note then adds "The marks in the box show as headings, lists and bold words on your profile." The AI is told what each box takes (FORMAT_RULES), and the server removes a list dash that changes nothing: on a text of one line, and on Education when every line has one (tidyMarks).
+- Education with "Nothing to add: on" says "Education is left out of your audit from the next run." only until that run. After it, "Education is left out of your audit."
+- A part with an open check has one "High priority" mark, the check. Its help item is marked "Recommended" in the card and keeps its rewrite or questions. Under the box, where the check is not shown, the item keeps its own mark.
+- A closed row reads "Part missing" when its lowest line is Missing, its box has text and not every line is Missing. "Missing" at row level means an empty part or every line Missing. The admin card lists lines only, so it has no row word.
+- "Dismiss" and "Restore" change the screen at once and go back with the usual failure message when the post fails. After "Save changes" the card changes with "Profile saved", from what the page knows, and the audit is read again right after. The button "✦ Profile audit" is drawn with the page from the sign-in answer (me.switches.profile_audit); the card says "Loading your audit..." until the audit has been read.
+- Beside "Write it" the grey line says what the draft uses (cost.draft of GET /profile/audit, the setting ai.credits.chat that POST /profile/draft counts), only with the audit on.
+- While a run works the card adds "This can take up to a minute."
+- docs/tests/AGENT-RULES.md and the check file describe the menus, the tabs and the admin menu as the code builds them today.
+The help article changed with wave 112 (migration 0832_help_profile_audit_fix1.sql). No help picture changed.
+
+## Fix 2, after the independent review of 2026-12-24
+An independent review of the code of fix 1 and of the trial tool, before either was released. What changed in the audit (the trial's part is in docs/briefs/step-149b-profile-audit-trial.md):
+- Experience on the profile and in a proposal. Experience without marks was drawn as a list of roles whatever it held, so a sentence was cut at " at " and " - " into a bold title and a grey line, and the empty line between two paragraphs was dropped. The profile now draws the list of roles only when every line is a role line, and paragraphs otherwise (D.roleLine and D.profileBox in shared/dela-core.js). A role line is at most 120 characters, does not start with "I", "My", "We" or "Our", has no sentence ending before its end, and either ends without a period or carries a year or a length of time in figures. "Paralegal at Hart Law - 2019 to 2023" and "Senior paralegal, family law firm, 2019 to now." are role lines. "Six years of family law support." is a sentence and is shown as a paragraph. This is the public profile too, for every member, with no switch: it is how the same saved text is drawn.
+- The Experience writing rule for Dela AI (FORMAT_RULES.experience) now says how each is written: a role as the title, " at " the employer, " - " the dates, on a line of its own with no period; sentences as short paragraphs with an empty line between them; never a role and a sentence on one line.
+- "Left out:" is cut more carefully: not after "e.g.", "etc.", "No.", "vs." or an initial, never with four dots, never over the limit, never through the middle of an emoji, and at the full stop of Chinese or Japanese text.
+- "Dismiss" and "Restore": one post for an item at a time. While it is out the two buttons of that item are off. When the server's answer holds another state than the screen shows, the page reads the audit again.
+- A tools line taken out of an Experience rewrite can leave a list of one item: the one item is now a sentence.
+- "Services & skills" reads "Missing", not "Part missing", when no service, no skill and no tool is entered at all.
+- The admin card shows the erase box, its line and "The one action is erasing this member's audits, at the foot of this card." only to the roles that may erase (the owner and support). A reviewer or finance role sees the card end at "Nothing here can be edited."
+The help article did not change: its words still match the screen.
+
+## Change log entry
+Given on 2026-12-24, the day profile_audit was set to "Everyone". It is the top entry of docs/CHANGELOG.md for that date.

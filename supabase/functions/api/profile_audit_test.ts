@@ -201,7 +201,7 @@ Deno.test("Write with Dela AI for a member who has the audit: the brief's writin
 
 Deno.test("before the first audit, and no audit on an empty profile", async () => {
   const g = (await call("GET", "/profile/audit", fl.token)).body;
-  assertEquals(g, { ok: true, on: true, score_on: false, own_key: false, cost: { audit: 1, rewrite: 1 }, can_run: true, cannot_reason: "", prefs: { education_none: false }, audit: null });
+  assertEquals(g, { ok: true, on: true, score_on: false, own_key: false, cost: { audit: 1, rewrite: 1, draft: 1 }, can_run: true, cannot_reason: "", prefs: { education_none: false }, audit: null });
   const b = (await call("GET", "/profile/audit", blank.token)).body;
   assertEquals([b.can_run, b.cannot_reason, b.audit], [false, "empty_profile", null], "a member with no saved profile");
   const n = aiCalls, u = await used(blank);
@@ -884,6 +884,55 @@ Deno.test("finding 5: the most questions for one part is a whole number from 1 t
   assertEquals([(await set(1)).ok, (await set(5)).ok, (await one("select value from settings where key = 'profile_audit.questions_max'")).value], [true, true, 5]);
 });
 
+
+// ---- Fix 1, after the live check of 2026-12-24 (docs/tests/reports/step-149-profile-audit-report-2026-12-24.txt)
+Deno.test("fix 1: Part missing on a row, a whole Left out line, no list dash on one line, and what Write it uses", async () => {
+  const fx = await member(20, "fl_pro", "Fay Fixone");
+  await save(fx, FULL);
+  // Finding 8: the card's answer says what "Write it" uses, from the setting the draft route counts (ai.credits.chat)
+  const chat = Number((await one("select value from settings where key = 'ai.credits.chat'")).value);
+  const g = (await call("GET", "/profile/audit", fx.token)).body;
+  assertEquals([g.cost.draft, g.cost.audit, g.cost.rewrite], [chat, 1, 1]);
+  // Finding 6: one of the five Experience lines is Missing and the box has text
+  auditAnswer = (ask) => ({ levels: Object.fromEntries(ask.map((id) => [id, { level: id === "e3" ? 0 : 2, reason: "Reason for " + id + "." }])),
+    help: [{ part: "experience", kind: "rewrite", priority: "recommended", title: "Say how you work", reason: "The box does not say how the work is done.", questions: [] }] });
+  const r = (await call("POST", "/profile/audit/run", fx.token, { request_id: rid() })).body;
+  const exp = r.audit.parts[2];
+  assertEquals([r.ok, exp.key, exp.lowest, exp.lowest_label, exp.criteria.find((c: any) => c.id === "e3").level_label], [true, "experience", 0, "Part missing", "Missing"], JSON.stringify(exp).slice(0, 300));
+  assertEquals((await call("GET", "/profile/audit", fx.token)).body.audit.parts[2].lowest_label, "Part missing", "and so does the stored audit when it is read again");
+  // Finding 2: a line longer than the headline's 120 characters is kept whole; one longer than its own limit ends at a sentence
+  const whole = "I left out the claim about guaranteed results because a profile states facts only. I also left out the phone number because contact details do not belong in a public profile.";
+  // Finding 3: a rewrite of one line carries no list dash; a real list keeps its marks
+  rewriteAnswer = { text: "- Litigation paralegal, Smith Law, 2015 to 2021. Drafted discovery for attorney review.", left_out: whole };
+  const w = (await call("POST", "/profile/audit/rewrite", fx.token, { item_id: exp.item.id, request_id: rid() })).body;
+  assertEquals([w.ok, w.item.rewrite, w.item.left_out], [true, "Litigation paralegal, Smith Law, 2015 to 2021. Drafted discovery for attorney review.", whole], JSON.stringify(w).slice(0, 300));
+  assertEquals((await one("select rewrite_left_out l from profile_audit_items where id = $1", [exp.item.id])).l, whole, "stored whole");
+  const p = prompts.at(-1)!;
+  assert(p.system.includes("Never a list of one item") && p.system.includes("left_out is one or two short sentences"), "the AI is told the formatting of the box and the length of left_out");
+  // Review of 2026-12-24, 7a: a list of two items of which one only names tools. The tools line leaves Experience
+  // (tools belong in the Tools box), and the one item that stays is a sentence, not a list of one item.
+  rewriteAnswer = { text: "- I draft discovery responses for attorney review.\n- Tools: Clio, MyCase" };
+  const w2 = (await call("POST", "/profile/audit/rewrite", fx.token, { item_id: exp.item.id, request_id: rid() })).body;
+  assertEquals([w2.ok, w2.item.rewrite], [true, "I draft discovery responses for attorney review."], JSON.stringify(w2).slice(0, 300));
+  // Three items of which one names tools: the two that stay are still a list
+  rewriteAnswer = { text: "- Drafted discovery responses\n- Built trial binders\n- Tools: Clio, MyCase" };
+  const w3 = (await call("POST", "/profile/audit/rewrite", fx.token, { item_id: exp.item.id, request_id: rid() })).body;
+  assertEquals([w3.ok, w3.item.rewrite], [true, "- Drafted discovery responses\n- Built trial binders"], JSON.stringify(w3).slice(0, 300));
+  // The same on "Write it" (POST /profile/draft) for a member who has the audit
+  const s1 = "I left out the school's ranking because a profile states facts only.", s2 = "I left out the year because you did not give it.";
+  draftAnswer = { text: "- Paralegal Certificate, Lakeside Community College, 2018", left_out: [s1, s2, s1, s2, s1, s2, s1].join(" "), questions: [] };
+  const d = (await call("POST", "/profile/draft", fx.token, { field: "education", notes: "Paralegal Certificate, Lakeside Community College, 2018", body: FULL })).body;
+  assertEquals([d.ok, d.text], [true, "Paralegal Certificate, Lakeside Community College, 2018"], JSON.stringify(d).slice(0, 300));
+  assert(d.left_out.length <= 300 && d.left_out.length > 120 && d.left_out.endsWith(".") && [s1, s2, s1, s2, s1, s2, s1].join(" ").startsWith(d.left_out), "cut at a sentence end: " + d.left_out);
+  assert(prompts.at(-1)!.system.includes("with no dash, no number and no heading in front"));
+  draftAnswer = { text: "What I do:\n- Discovery\n- E-filing\n- Trial binders", questions: [] };
+  assertEquals((await call("POST", "/profile/draft", fx.token, { field: "summary", notes: "Discovery, e-filing and trial binders for small firms.", body: FULL })).body.text, "What I do:\n- Discovery\n- E-filing\n- Trial binders", "a real list keeps its marks: the profile shows it as a list");
+  // An attorney has no audit: the draft is as the AI wrote it, as before
+  draftAnswer = { text: "- J.D., State University, 2012", questions: [] };
+  const a = (await call("POST", "/profile/draft", att.token, { field: "education", notes: "J.D., State University, 2012", body: { headline: "Family law attorney" } })).body;
+  assertEquals([a.text, "left_out" in a], ["- J.D., State University, 2012", false]);
+  auditAnswer = okAnswer; rewriteAnswer = { text: "A proposal." }; draftAnswer = { text: "I help small firms with discovery.", questions: ["Which firms?"] };
+});
 
 Deno.test("the Lawfecta Team reads the latest audit; a member cannot", async () => {
   const r = await call("GET", "/admin/profile-audit?bd=" + fl.bd, team.token);

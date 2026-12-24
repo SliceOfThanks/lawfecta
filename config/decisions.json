@@ -2783,6 +2783,42 @@
           "status": "C",
           "source": "Stacey 2026-12-24 (step 149 brief: \"Up to 5 short questions\"; suggested by Claude)",
           "note": "Between 1 and 8. Any answer may be left empty."
+        },
+        {
+          "key": "profile_audit.trial_profiles_max",
+          "label": "Profile audit trial: the most sample profiles in one trial",
+          "value": 12,
+          "unit": "profiles",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "A trial is started by the owner only and runs on Lawfecta's key. More samples than this are refused."
+        },
+        {
+          "key": "profile_audit.trial_runs_max",
+          "label": "Profile audit trial: the most fresh audits of each sample profile in one trial",
+          "value": 5,
+          "unit": "runs",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "Each run is one AI call for each sample. More runs than this are refused."
+        },
+        {
+          "key": "profile_audit.trial_attempts",
+          "label": "Profile audit trial: how often one step may ask the AI in all",
+          "value": 3,
+          "unit": "tries",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "The first try and the tries after an AI error, an unusable answer or a worker that stopped. A step that has used them all ends as failed. This is the most AI calls one step can cost."
+        },
+        {
+          "key": "profile_audit.trial_stuck_minutes",
+          "label": "Profile audit trial: minutes with no progress and no job before the worker queues the trial again",
+          "value": 10,
+          "unit": "minutes",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "A trial whose background jobs all died would otherwise stay running and block every new trial. 0 turns this off."
         }
       ]
     }

@@ -6649,7 +6649,11 @@
         }).catch(function (e) { go.disabled = false; msg.textContent = D.errorText(e.message); });
       }
       go.addEventListener("click", function () { run(false); });
-      wrap.appendChild(h("div", { class: "helpbox" }, h("p", { class: "small", style: "margin:0 0 6px", text: "Dela AI uses only the facts you give and what your profile says. It never invents a qualification. Uses Dela AI actions like Ask Dela AI." }), notes, h("div", { class: "row", style: "margin-top:6px" }, go), msg));
+      // Step 149: with the profile audit on, the cost of "Write it" stands beside the button, as on the audit's own
+      // buttons, with the number from settings (cost.draft of GET /profile/audit). Without the audit the line is as before.
+      var pa = paOn();
+      wrap.appendChild(h("div", { class: "helpbox" }, h("p", { class: "small", style: "margin:0 0 6px", text: "Dela AI uses only the facts you give and what your profile says. It never invents a qualification." + (pa ? "" : " Uses Dela AI actions like Ask Dela AI.") }), notes,
+        h("div", { class: "row", style: "margin-top:6px;gap:8px;align-items:center;flex-wrap:wrap" }, go, pa ? h("span", { class: "small muted pa-cost", id: "pa-wwd-cost-" + key, text: paCostText((paSt().data.cost || {}).draft) }) : null), msg));
     });
     wrap.appendChild(open);
     return wrap;
@@ -6690,6 +6694,25 @@
     return prof.pa;
   }
   function paOn() { var s = prof.pa; return !!(s && s.data && s.data.on === true && me && me.side === "freelancer"); }
+  // The sign-in answer already says whether this member has the audit (me.switches.profile_audit, worked out for the
+  // person by dela_me). With it on, the button is drawn with the page and the audit itself is read after; until that
+  // first answer is here the audit is "pending": the button, and a card that says it is loading. An answer of on: false
+  // (a closed Freelancer workspace, say) or a failed call takes the button away again.
+  function paMay() { return !!(me && me.side === "freelancer" && me.switches && me.switches.profile_audit === true); }
+  function paPending() { var s = prof.pa; return !!(s && !s.data && s.ver === null && paMay()); }
+  // One text of a box as the public profile shows it (D.profileBox, the profile page's own renderer): headings, lists
+  // and bold words are drawn, never their marks. The headline is one plain line.
+  function paFill(node, f, text) {
+    var t = String(text === null || text === undefined ? "" : text);
+    D.clear(node); node.classList.remove("pa-md");
+    if (!t.trim()) { node.textContent = "Nothing here yet."; return node; }
+    if (f === "headline" || PA_FIELDS.indexOf(f) < 0) { node.textContent = t; return node; }
+    node.classList.add("pa-md"); node.appendChild(D.profileBox(f, t, (prof.data || {}).images || {}));
+    return node;
+  }
+  function paShow(f, text, attrs) { return paFill(h("div", attrs), f, text); }
+  // Whether a text holds formatting marks the box shows as they are typed
+  function paMarked(t) { return String(t || "").split("\n").some(function (l) { return l.trim().indexOf("## ") === 0 || l.trim().indexOf("- ") === 0 || l.split("**").length > 2; }); }
   function paBtn(cls, id, label, fn, off) {
     var b = h("button", { class: cls, type: "button", id: id, onclick: fn }, label);
     if (off) b.disabled = true;
@@ -6765,12 +6788,13 @@
   function paLoad() {
     var s = paSt(), ver = String(prof.data && prof.data.version);
     s.loading = true;
-    return api.get("/profile/audit").then(function (x) { return x; }, function () { return null; }).then(function (x) {
+    s.loadP = api.get("/profile/audit").then(function (x) { return x; }, function () { return null; }).then(function (x) {
       s.loading = false; s.ver = ver;
       s.data = x && x.on === true ? x : null;
       if (prof.data && String(prof.data.version) !== ver) { paLoad(); return; }
       paMount();
     });
+    return s.loadP;
   }
   function paWideSync() {
     var s = paSt(), g = s.ctx && s.ctx.grid;
@@ -6783,7 +6807,7 @@
     g.style.setProperty("--pa-w", Math.max(PA_CARD[0], Math.min(PA_CARD[1], room)) + "px");
     g.classList.toggle("pa-wide", wide); g.classList.toggle("pa-shown", wide && !!s.open);
   }
-  function paResized() { if (prof.pa && prof.pa.ctx && prof.pa.ctx.grid && prof.pa.ctx.grid.isConnected && paOn()) paWideSync(); }
+  function paResized() { if (prof.pa && prof.pa.ctx && prof.pa.ctx.grid && prof.pa.ctx.grid.isConnected && (paOn() || paPending())) paWideSync(); }
   // Draws everything of the audit again from what is known: the button, the card and the rows under the boxes
   function paMount(focusId) {
     // The app lives in a shadow root on the site, so the element with the cursor is read from the page's own root
@@ -6794,12 +6818,13 @@
     if (ctx.grid) {
       ctx.grid.classList.remove("pa-grid"); ctx.grid.classList.remove("pa-wide"); ctx.grid.classList.remove("pa-shown");
       var wr = ctx.grid.closest ? ctx.grid.closest(".wrap") : null;
-      if (wr && !paOn()) wr.classList.remove("pa-room");
+      if (wr && !paOn() && !paPending()) wr.classList.remove("pa-room");
     }
-    if (!paOn()) return;
+    var on = paOn();
+    if (!on && !paPending()) return;
     var live = profEl.querySelector("#prof-live");
     if (live && live.parentNode) live.parentNode.insertBefore(paButton(), live);
-    var card = paGuard(paCard());
+    var card = paGuard(on ? paCard() : paLoadingCard());
     if (ctx.grid) {
       // First in the grid, so the keyboard reaches the folded card before "Profile sections", as the eye does
       ctx.grid.insertBefore(card, ctx.grid.firstChild); ctx.grid.classList.add("pa-grid");
@@ -6810,6 +6835,7 @@
       var g = profEl.querySelector(".pf-grid");
       if (g && g.parentNode) g.parentNode.insertBefore(card, g); else profEl.appendChild(card);
     }
+    if (!on) { paFocus(focusId); return; }
     PA_FIELDS.concat(Object.keys(s.applied).filter(function (k) { return PA_FIELDS.indexOf(k) < 0; })).forEach(paUnder);
     if (!profEl.paHeard) { profEl.paHeard = true; profEl.addEventListener("input", paDirtySync); profEl.addEventListener("change", paDirtySync); }
     paDirtySync();
@@ -6833,7 +6859,7 @@
   function paNowSync(f) {
     if (!prof.pa || !profEl) return;
     var now = paBoxText(f);
-    Array.prototype.forEach.call(profEl.querySelectorAll("[data-pa-now='" + f + "']"), function (n) { n.textContent = now.trim() ? now : "Nothing here yet."; });
+    Array.prototype.forEach.call(profEl.querySelectorAll("[data-pa-now='" + f + "']"), function (n) { paFill(n, f, now); });
     // A used suggestion comes back under its box once the box holds other text, and leaves when the box holds it again
     var s = prof.pa, p = s.data ? paItemFor(f) : null, it = p && p.item;
     if (it && it.state === "used" && !s.applied[f] && !s.busy && paUnderShow(f, it) !== !!profEl.querySelector(".pa-under[data-under='" + f + "']")) paMount();
@@ -6849,6 +6875,15 @@
     var c = s.open ? profEl.querySelector("#pa-card") : null;
     if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" });
   }
+  // The card while the audit is being read for the first time: the same shell, so it opens and folds as the real one
+  function paLoadingCard() {
+    var s = paSt();
+    var card = h("section", { class: "card pa-card" + (s.open ? " pa-open" : ""), id: "pa-card", "aria-labelledby": "pa-h" });
+    card.appendChild(h("button", { type: "button", class: "pa-fold", id: "pa-fold", "aria-expanded": String(!!s.open), "aria-controls": "pa-body", onclick: function () { paToggle("pa-fold"); } },
+      h("span", { class: "grow", text: "✦ Profile audit" }), h("span", { class: "pa-show", text: s.open ? "Hide" : "Show" })));
+    card.appendChild(h("div", { class: "pa-body", id: "pa-body" }, h("h2", { class: "pa-h", id: "pa-h", tabindex: "-1", text: "Profile audit" }), h("p", { class: "small muted", id: "pa-loading", role: "status", text: "Loading your audit..." })));
+    return card;
+  }
   function paCard() {
     var s = paSt(), d = s.data, a = d.audit, running = s.busy === "run", parts = paParts(), cost = d.cost || {};
     var card = h("section", { class: "card pa-card" + (s.open ? " pa-open" : ""), id: "pa-card", "aria-labelledby": "pa-h" });
@@ -6859,7 +6894,9 @@
     body.appendChild(h("h2", { class: "pa-h", id: "pa-h", tabindex: "-1", text: "Profile audit" }));
     var dirtyLine = function () { return h("p", { class: "small pa-dirty", text: "Save your changes first. The audit reads your saved profile." }); };
     var runBtn = function (id, label) { var b = paBtn("blue", id, label, function () { paRun(false); }); b.setAttribute("data-pa-run", "1"); return b; };
-    var status = h("p", { class: "small pa-msg" + (s.bad ? " bad" : ""), role: "status", id: "pa-msg", tabindex: "-1", text: running ? "Reviewing your profile..." : s.msg || "" });
+    var statusLine = h("p", { class: "small pa-msg" + (s.bad ? " bad" : ""), role: "status", id: "pa-msg", tabindex: "-1", text: running ? "Reviewing your profile..." : s.msg || "" });
+    // While a run works, one more plain line under it: a first audit of a full profile can take that long
+    var status = running ? h("div", null, statusLine, h("p", { class: "small muted", id: "pa-wait", text: "This can take up to a minute." })) : statusLine;
     if (!a) {
       // 1. Before the first audit
       if (d.cannot_reason === "empty_profile") {
@@ -6919,7 +6956,7 @@
       body.appendChild(h("p", { class: "pa-gone" }, gBtn));
       if (s.dismissedOpen) body.appendChild(h("ul", { class: "pa-gone-list", id: "pa-dismissed-list" }, gone.map(function (p) {
         var name = p.label + (p.item.title ? ": " + p.item.title : "");
-        return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); } }, "Restore"));
+        return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, disabled: paPosting(p.item) ? "" : null, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); } }, "Restore"));
       })));
     }
     return card;
@@ -6945,7 +6982,10 @@
       return h("div", { class: "pa-acts" }, nb);
     };
     if (none) {
-      part.appendChild(h("p", { class: "pa-none", id: "pa-edu-out", text: "Education is left out of your audit from the next run." }));
+      // "from the next run" only between the click and that run: once the latest audit left Education out (its line
+      // is Not applicable), the row says so plainly
+      var outNow = (p.criteria || []).length > 0 && p.criteria.every(function (c) { return c.na === true || c.level === null || c.level === undefined; });
+      part.appendChild(h("p", { class: "pa-none", id: "pa-edu-out", text: outNow ? "Education is left out of your audit." : "Education is left out of your audit from the next run." }));
       part.appendChild(eduBtn());
       return row;
     }
@@ -6963,22 +7003,25 @@
     })));
     var allStrong = crits.length > 0 && crits.every(function (c) { return c.na === true || c.level === null || c.level === undefined || c.level === 3; });
     if (!p.item && !flags.length && allStrong) part.appendChild(h("p", { class: "pa-good", text: "Looks good. Nothing to change." }));
-    if (it) part.appendChild(paItem(p, it, "c"));
+    // A part with an open check has one "High priority" block, the check itself: the help item under it is its help
+    if (it) part.appendChild(paItem(p, it, "c", flags.length > 0));
     // Education: "Nothing to add" takes it out of the total; the same button brings it back
     if (p.key === "education" && empty) part.appendChild(eduBtn());
     return row;
   }
   // One help item. The card ("c") and the row under a box ("u") draw the same record with the same buttons.
-  function paItem(p, it, w) {
+  // under: the item sits under an open integrity check of its part (the card only), so it is not marked "High priority" again
+  function paItem(p, it, w, under) {
     var s = paSt(), cost = (s.data.cost || {}).rewrite, f = PA_FIELDS.indexOf(it.target_field) >= 0 ? it.target_field : "", id = w + "-" + it.id;
     var busy = s.busy === it.id, off = !!s.busy;
     var ap = f && s.applied[f] && s.applied[f].itemId === it.id ? s.applied[f] : null;
     var box = h("div", { class: "pa-item", id: "pa-item-" + id, "data-item": it.id });
-    box.appendChild(h("div", { class: "pa-item-h" }, h("span", { class: "pa-pill" + (it.priority === "high" ? " pa-hi" : ""), text: it.priority === "high" ? "High priority" : "Recommended" }), it.title ? h("b", { text: it.title }) : null));
+    var hi = it.priority === "high" && !under;
+    box.appendChild(h("div", { class: "pa-item-h" }, h("span", { class: "pa-pill" + (hi ? " pa-hi" : ""), text: hi ? "High priority" : "Recommended" }), it.title ? h("b", { text: it.title }) : null));
     if (it.reason) box.appendChild(h("p", { class: "small pa-why", text: it.reason }));
     if (it.text_changed) box.appendChild(h("p", { class: "small pa-changed", text: "Your text changed since this audit." }));
     var goBtn = function () { return paBtn("ghost small", "pa-go-" + id, "Go to section", function () { paGo(p.key, f); }); };
-    var dis = function () { return paBtn("linkish", "pa-dismiss-" + id, "Dismiss", function () { paSetState(it, "dismissed", w === "c" ? "pa-row-" + p.key : ""); }, off); };
+    var dis = function () { return paBtn("linkish", "pa-dismiss-" + id, "Dismiss", function () { paSetState(it, "dismissed", w === "c" ? "pa-row-" + p.key : ""); }, off || paPosting(it)); };
     var msg = h("p", { class: "small pa-imsg" + (s.itemBad[it.id] ? " bad" : ""), role: "status", id: "pa-imsg-" + id, tabindex: "-1", text: busy ? "Dela AI is writing..." : s.itemMsg[it.id] || "" });
     var costNote = function () { return h("span", { class: "small muted pa-cost", text: paCostText(cost) }); };
     if (ap) {
@@ -7009,10 +7052,10 @@
       var now = paBoxText(f), tryCost = paCostText(cost);
       if (it.kind === "questions") qs();
       box.appendChild(h("p", { class: "pa-cap", text: "Dela AI rewrite" }));
-      box.appendChild(h("div", { class: "pa-text", id: "pa-new-" + id, text: it.rewrite }));
+      box.appendChild(paShow(f, it.rewrite, { class: "pa-text", id: "pa-new-" + id }));
       if (it.left_out) box.appendChild(h("p", { class: "small pa-left", id: "pa-left-" + id, text: "Left out: " + it.left_out }));
       box.appendChild(h("p", { class: "pa-cap pa-plain", text: "Your text now" }));
-      box.appendChild(h("div", { class: "pa-text pa-now", id: "pa-now-" + id, "data-pa-now": f, text: now.trim() ? now : "Nothing here yet." }));
+      box.appendChild(paShow(f, now, { class: "pa-text pa-now", id: "pa-now-" + id, "data-pa-now": f }));
       box.appendChild(h("div", { class: "pa-acts pa-use-row" },
         paBtn("blue small", "pa-use-" + id, "Use this " + f, function () { paApply(f, it.rewrite, it.id, s.soft[it.id] || it.software, false, w === "u" ? "pa-undo-u-" + f : "pa-undo-" + id); }, off)));
       box.appendChild(h("div", { class: "pa-acts" },
@@ -7038,7 +7081,9 @@
   }
   function paAppliedNote(f, id) {
     var ap = paSt().applied[f];
-    return h("div", { class: "pa-applied", role: "status" }, h("span", { class: "grow" }, "Suggestion applied to your draft. Not published yet. Save when ready.", ap && ap.cut ? h("span", { class: "pa-cut", id: "pa-cut-" + id, text: " Shortened to fit the " + f + " box." }) : null),
+    return h("div", { class: "pa-applied", role: "status" }, h("span", { class: "grow" }, "Suggestion applied to your draft. Not published yet. Save when ready.", ap && ap.cut ? h("span", { class: "pa-cut", id: "pa-cut-" + id, text: " Shortened to fit the " + f + " box." }) : null,
+      // The box of this form holds formatted text with its marks: say so, so "## " in the box is no surprise
+      ap && f !== "headline" && paMarked(ap.text) ? h("span", { class: "pa-marks", id: "pa-marks-" + id, text: " The marks in the box show as headings, lists and bold words on your profile." }) : null),
       paBtn("ghost small", "pa-undo-" + id, "Undo", function () { paUndo(f, id.charAt(0) === "u" ? "pa-under-h-" + f : "pa-use-" + id); }));
   }
   // Under a box of the form: the green note while a suggestion sits in the draft, else a closed row that opens the same item
@@ -7125,25 +7170,63 @@
     it.state = state;
     paPostState(it, state).then(function (x) { if (x && x.ok === false && x.reason === "bad_state" && !paSt().loading) paLoad(); }).catch(function () { return null; });
   }
-  // "Dismiss" and "Restore"
+  // "Dismiss" and "Restore": the screen changes at once and the record follows. When the post fails, the screen goes
+  // back to what it was, with the usual failure line. One state post for an item at a time: while it is out, the
+  // item's "Dismiss" and "Restore" are off and a click on them does nothing, so two answers can never cross. When
+  // the answer holds another state than the screen shows, the audit is read again: the screen is never patched by hand.
+  function paPosting(it) { var s = paSt(); return !!(s.posting && it && s.posting[it.id]); }
   function paSetState(it, state, focusId) {
-    var s = paSt();
+    var s = paSt(), a = s.data && s.data.audit;
+    if (!a || it.state === state || paPosting(it)) return;
+    if (!s.posting) s.posting = {};
+    s.posting[it.id] = true;
+    var was = it.state, wasN = a.dismissed, wasOpen = s.dismissedOpen;
+    it.state = state;
+    if (typeof a.dismissed === "number") a.dismissed = Math.max(0, a.dismissed + (state === "dismissed" ? 1 : 0) - (was === "dismissed" ? 1 : 0));
+    if (!paParts().some(function (p) { return p.item && p.item.state === "dismissed"; })) s.dismissedOpen = false;
+    var fid = focusId || (it.target_field ? "pa-under-h-" + it.target_field : "");
+    paMount(fid);
+    // The row that held the button is gone (an item dismissed under its box): the cursor goes to the box
+    var bx = it.target_field ? paBox(it.target_field) : null;
+    if (bx && !(fid && profEl.querySelector("#" + fid))) bx.focus({ preventScroll: true });
+    // The same audit is still on the screen (no rerun finished meanwhile)
+    var same = function () { return !!s.data && s.data.audit === a; };
+    // Back to how it was, and the buttons are on again
+    var back = function () {
+      if (same()) { it.state = was; a.dismissed = wasN; s.dismissedOpen = wasOpen; }
+      paMount();
+    };
     paPostState(it, state).then(function (x) {
+      delete s.posting[it.id];
       // The switch went off meanwhile: everything of the audit leaves the page, without a message
       if (x && (x.on === false || x.reason === "not_open")) { s.data = null; paMount(); return; }
-      if (!x || x.ok === false) { D.toast(app, failText(x || {}), true); return; }
-      var a = s.data && s.data.audit;
-      if (!a) return;
-      var was = it.state;
-      it.state = x.item && x.item.state ? x.item.state : state;
-      if (typeof a.dismissed === "number") a.dismissed = Math.max(0, a.dismissed + (state === "dismissed" ? 1 : 0) - (was === "dismissed" ? 1 : 0));
-      if (!paParts().some(function (p) { return p.item && p.item.state === "dismissed"; })) s.dismissedOpen = false;
-      var fid = focusId || (it.target_field ? "pa-under-h-" + it.target_field : "");
-      paMount(fid);
-      // The row that held the button is gone (an item dismissed under its box): the cursor goes to the box
-      var bx = it.target_field ? paBox(it.target_field) : null;
-      if (bx && !(fid && profEl.querySelector("#" + fid))) bx.focus({ preventScroll: true });
-    }).catch(err);
+      if (!x || x.ok === false) { back(); D.toast(app, failText(x || {}), true); return; }
+      if (x.item && x.item.state && x.item.state !== it.state && same()) { (s.loading && s.loadP ? s.loadP : Promise.resolve()).then(paLoad); return; }
+      paMount();
+    }).catch(function (e) { delete s.posting[it.id]; back(); err(e); });
+  }
+  // ---- 7b: the member's own save answered. The card changes at once, from what the page knows: nothing sits in the
+  // draft any more, and when a box the audit reads was saved with other content than before, the audit is out of date
+  // ("Your profile changed since this audit...") and "Rerun audit" is on. The audit is read again right after (the
+  // version moved), which puts the server's own word in place. was: the profile as it was saved before.
+  function paSaved(was) {
+    var s = prof.pa, a = s && s.data && s.data.audit, now = prof.body || {};
+    if (!s || !s.data) return;
+    was = was || {};
+    s.applied = {}; s.clean = null; s.msg = ""; s.bad = false;
+    var t = function (v) { return String(v === null || v === undefined ? "" : v).trim(); }, list = function (v) { return Array.isArray(v) ? v : []; };
+    var key = function (b) {
+      return JSON.stringify([t(b.headline), t(b.summary), t(b.experience), t(b.education), list(b.services).map(function (x) { return [t(x && x.title), t(x && x.for_whom)]; }),
+        list(b.skills), list(b.software), !!b.software_none, list(b.categories).slice().sort(), t(b.category_top)]);
+    };
+    if (a) {
+      if (key(now) !== key(was)) {
+        a.stale = true;
+        if (t(now.headline) || t(now.summary) || t(now.experience)) { s.data.can_run = true; s.data.cannot_reason = ""; }
+      }
+      paParts().forEach(function (p) { var f = p.item && p.item.target_field; if (f && t(now[f]) !== t(was[f])) p.item.text_changed = true; });
+    }
+    paMount();
   }
   function paPrefs(none) {
     var s = paSt();
@@ -7225,9 +7308,9 @@
       wrap.removeChild(box);
       paApply(key, x.text, "", key === "experience" ? x.software : null, false, "pa-undo-u-" + key);
     });
-    box.appendChild(h("div", { class: "pa-prop", id: "pa-wwd-" + key }, h("p", { class: "pa-cap", text: "Dela AI rewrite" }), h("div", { class: "pa-text", id: "pa-wwd-new-" + key, text: x.text }),
+    box.appendChild(h("div", { class: "pa-prop", id: "pa-wwd-" + key }, h("p", { class: "pa-cap", text: "Dela AI rewrite" }), paShow(key, x.text, { class: "pa-text", id: "pa-wwd-new-" + key }),
       x.left_out ? h("p", { class: "small pa-left", id: "pa-wwd-left-" + key, text: "Left out: " + x.left_out }) : null,
-      h("p", { class: "pa-cap pa-plain", text: "Your text now" }), h("div", { class: "pa-text pa-now", id: "pa-wwd-now-" + key, "data-pa-now": key, text: String(now).trim() ? now : "Nothing here yet." }), h("div", { class: "pa-acts" }, use)));
+      h("p", { class: "pa-cap pa-plain", text: "Your text now" }), paShow(key, now, { class: "pa-text pa-now", id: "pa-wwd-now-" + key, "data-pa-now": key }), h("div", { class: "pa-acts" }, use)));
     use.focus({ preventScroll: true });
   }
 
@@ -8388,6 +8471,8 @@
         D.toast(app, x.removed ? contactRemovedText(x) : prof.photoPending ? "Profile saved, with your picture." : "Profile saved", !!x.removed);
         prof.removedNote = contactRemovedText(x);
         prof.dirty = false; prof.photoPending = "";
+        // Step 149: the audit card follows the save at once, before the page's data is read again
+        paSaved(r.body);
         loadProfile();
       }).catch(function (e) { save.disabled = false; btn.disabled = false; notSaved(); out.textContent = D.errorText(e.message); });
     }

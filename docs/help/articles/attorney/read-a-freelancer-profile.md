@@ -2,7 +2,7 @@
 slug: read-a-freelancer-profile
 title: Read a freelancer's profile
 audience: attorney
-wave: 112
+wave: 113
 kind: article
 switch: talent_profile_v2
 screen: talent
