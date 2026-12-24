@@ -3,7 +3,7 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 ## Newest (2026-12-24): step 149, Profile audit by Dela AI. RELEASED in record 77 (commit 90d8a80a), profile_audit on for the Lawfecta Team and the access list, profile_audit_score for the Team only (docs/briefs/step-149-profile-audit.md)
-- Next, in order: Stacey's word to release (held 2026-12-24): one release with the trial tool (149b) and fix 1 of step 149, after its one AI review; then the score trial with a real AI (tools/profile_audit_trial/start_sql.py; report spread, rewrite lift, cost); then her word for Everyone, with the change log entry and the hand-off at that point.
+- Released as record 80 and open to everyone (2026-12-24). Next, in order: the score trial report (trial d4497812) and Stacey's decision on profile_audit_score; her agent's retest report (docs/tests/profile-audit-fix1-chatgpt-prompt.md); the open items of AI review 151 in the next release; then step 151 (growth from completed gigs) once she answers its questions.
 - To fix later: the timing check in tests/pw/usage-test.js (admin Trials) that failed once on GitHub.
 ## Newest (2026-12-24): step 150, "Courses & Products" in Community's Learning menu. BUILT, NOT RELEASED (docs/briefs/step-150-community-products.md)
 - Done: the page for attorneys and for freelancers and agencies (two lists that never mix), the admin page "Products", the help article, the tests and the check file. Switch community_products, off.

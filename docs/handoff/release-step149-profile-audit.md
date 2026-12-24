@@ -5,7 +5,7 @@ It stands on its own. Every name, number and step below was checked against the 
 
 ## 1. What was released
 - Feature: Profile audit by Dela AI, on the freelancer Profile page
-- Version: step 149 profile audit, with fix 1 and the trial tool (release record RECORD_NUMBER_HERE)
+- Version: step 149 profile audit, with fix 1 and the trial tool (release record 80)
 - Where: Live, on Lawfecta (www.lawfecta.co), open to every freelancer on every freelancer plan since 2026-12-24
 - For: freelancers, on every freelancer plan (an agency owner gets it for their own freelancer profile; attorneys never see it)
 - Switch: profile_audit ("Profile audit by Dela AI: a freelancer's profile reviewed part by part, with rewrites and questions"), set to "Everyone" on 2026-12-24. The profile quality score has its own switch, profile_audit_score ("Profile audit: the number, the points and the bands"). The score is not open to members yet: it stays with the Lawfecta Team until a trial of the score is done, and it is not part of this hand-off. The article below says the score "is being introduced" and reads true while members do not see a score, and after they do.
