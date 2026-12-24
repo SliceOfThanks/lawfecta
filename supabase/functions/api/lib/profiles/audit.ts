@@ -35,6 +35,14 @@ export const partOf = (key: PartKey) => PARTS.find((p) => p.key === key)!;
 // pollMs: how often it looks.
 export const AUDIT_INFLIGHT = { expirySeconds: 240, waitMs: 90_000, pollMs: 1000 };
 
+// Step 149b (docs/briefs/step-149b-profile-audit-trial.md): the trial tool of the Lawfecta Team.
+// attempts: how often one step of a trial may ask the AI in all (the first try and two more after an AI error or an
+//   unusable answer).
+// retrySeconds: how long the worker waits before it goes on after a try that failed and will be tried again (an AI
+//   that is too busy gets a moment), and before it looks again when it has to wait.
+// These numbers live here and nowhere else.
+export const TRIAL = { attempts: 3, retrySeconds: 30 };
+
 export const LEVEL_LABELS = ["Missing", "Vague", "Useful", "Strong"];
 // Level 0 on these three means that something conflicts, not that something is absent (review of the rubric, point D)
 export const CONFLICT_IDS = ["p1", "k1", "p3"];
@@ -564,6 +572,24 @@ export const readLeftOut = (raw: Record<string, unknown> | null) => (raw && type
 export function readRewrite(field: TextField, raw: Record<string, unknown> | null, boxNow = ""): { text: string; left_out: string } {
   const text = raw && typeof raw === "object" ? cleanRewrite(field, raw.text, boxNow) : "";
   return { text, left_out: text ? readLeftOut(raw) : "" };
+}
+
+// Step 149b, the trial: for each rewritten part, the level of each of its criteria before (run 1) and after (the
+// audit of the copy with the drafts put in). null: not applicable.
+export function trialCompare(before: Levels, after: Levels, parts: PartKey[]): Array<{ part: PartKey; criteria: Record<string, { before: number | null; after: number | null }> }> {
+  const lv = (l: Levels, id: string) => (okLevel(l?.[id]?.level) ? l[id].level : null);
+  return PARTS.filter((p) => parts.includes(p.key)).map((p) => ({ part: p.key,
+    criteria: Object.fromEntries(CRITERIA.filter((c) => c.part === p.key).map((c) => [c.id, { before: lv(before, c.id), after: lv(after, c.id) }])) }));
+}
+// The sample's made-up answers for a help item that asks questions: one for each question, by position. The sample
+// cannot know the questions beforehand, so answers beyond the last question are added to the last answer: every
+// fact of the sample reaches the draft. Each answer is cut to the length a member's answer may have.
+export function trialAnswers(questions: string[], given: unknown): string[] {
+  const all = (Array.isArray(given) ? given : []).filter((a): a is string => typeof a === "string").map((a) => a.trim()).filter(Boolean);
+  if (!questions.length) return [];
+  const out = all.slice(0, questions.length);
+  if (all.length > questions.length) out[questions.length - 1] = all.slice(questions.length - 1).join(" ");
+  return out.map((a) => a.slice(0, 600));
 }
 
 // ---------- The answer for the screen ----------

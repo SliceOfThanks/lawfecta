@@ -74,6 +74,22 @@ The security page promises that OpenAI does not train on DELA's data. Two settin
 Checked:
 - (date, who, what the Sharing settings said)
 
+## Profile audit trial (step 149b)
+A trial runs the profile audit on made-up sample profiles with the real AI, several times each, so the Lawfecta Team can see how steady the score is, whether a rewrite lifts it, and what it costs in AI tokens. It belongs to no member: it uses Lawfecta's own AI key, uses no Dela AI actions, and never changes a member's profile or audit. Only the owner can start one, and only one runs at a time. Brief: docs/briefs/step-149b-profile-audit-trial.md.
+
+All of this is done in Supabase, Lawfecta AI project, SQL Editor.
+
+- **Start one.** On a computer with the repository, run `python3 tools/profile_audit_trial/start_sql.py "Score trial" 3`. It prints one `select dela_profile_audit_trial_start(...)` with the eight samples of tools/profile_audit_trial/samples.json inside it, for 3 fresh audits of each sample. Paste what it prints into the SQL Editor and run it. The answer holds `trial_id`: keep it. Answers that refuse: `trial_running` (one is still going), `too_many` (more samples or runs than the settings profile_audit.trial_profiles_max and profile_audit.trial_runs_max allow), `bad_sample` (it names the sample and what is wrong), `not_a_test_account` (a member number that is not on the test accounts list).
+- **What happens then.** The background worker does one step each time, one AI call at most, and goes on by itself: the fresh audits first, then a draft for each help item of the first audit, then one more audit of the sample with those drafts put in. A full trial of the eight samples with 3 audits each is up to about 65 AI calls and can take an hour or more.
+- **See how far it is.** `select status, (select jsonb_object_agg(status, n) from (select status, count(*) n from profile_audit_trial_steps where trial_id = t.id group by status) c) as steps from profile_audit_trials t order by created_at desc limit 1;` The trial is `done` when no step is left, and `failed` when no step ended well.
+- **Read the result.** `select dela_profile_audit_trial_report('<trial_id>');` For each sample it gives the score and band of each fresh audit, the lowest, the highest and the spread; for each criterion its level in each audit and how many criteria differ; the score before and after the rewrites, and the levels of each rewritten part before and after; the AI tokens for each kind of step (total and average), with the provider and the model; and every step that failed or was left out, with the reason. A score is empty while a check held the number.
+- **Read everything.** `select * from profile_audit_trial_steps where trial_id = '<trial_id>' order by seq;` Each row holds the sample as it was sent (`input`) and what came back (`output`): the levels with their reasons, the help items, or the draft's text.
+- **Stop one.** `select dela_profile_audit_trial_cancel('<owner person id>', '<trial_id>');` Steps not yet started are left out. What is already stored stays.
+- **Delete one.** `select dela_profile_audit_trial_delete('<owner person id>', '<trial_id>');` It removes the trial with its samples and the AI's answers. A trial that is still going must be stopped first.
+- The owner's person id: `select person_id from staff_roles where role = 'owner' and revoked_at is null;`
+- Every AI call of a trial is in the AI usage records under the task `profile_audit_trial`, with 0 Dela AI actions.
+- A sample that holds sensitive data is not sent to the AI: its step fails with a reason that starts with `sensitive:`.
+
 ## Rules Claude follows for every version
 - All automatic tests must pass on GitHub (workflow "Tests"). A version is recorded with its passing test run and plain release notes, or not at all.
 - Push to Live refuses any version whose tests did not pass.

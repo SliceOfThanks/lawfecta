@@ -38,7 +38,7 @@ import { categoryList, fileName as nameInFile, importPrompt, importSystem, IMPOR
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AUDIT_INFLIGHT, auditSystem, auditUser, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
+import { AUDIT_INFLIGHT, auditSystem, auditUser, bandOf, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, held as auditHeld, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, TRIAL as AUDIT_TRIAL, trialAnswers, trialCompare, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
 import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, toolCategory, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
@@ -6711,16 +6711,20 @@ async function auditOneTry(ctx: Ctx, s: Session) {
   if (!route?.ok || route.source === "lawfecta") ctx.body.lawfecta_once = false;
 }
 const auditCost = async (ctx: Ctx, key: string) => { const n = Number(await setting(ctx, key, "1")); return Number.isFinite(n) && n >= 0 ? Math.round(n) : 1; };
+// The audit's numbers from settings: the weights, the bands and the most questions for one part
+async function auditSettings(ctx: Ctx) {
+  const [w, b, q] = await Promise.all(["profile_audit.weights", "profile_audit.bands", "profile_audit.questions_max"].map((k) => rpc<unknown>(ctx, "dela_setting", { p_key: k }).catch(() => null)));
+  const qn = Number(q);
+  return { weights: readWeights(w), bands: readBands(b), questionsMax: Number.isInteger(qn) && qn >= 1 && qn <= 8 ? qn : 5 };
+}
 // The saved profile, the member's choices, the latest audit and the numbers from settings; null when the audit is off
 async function auditLoad(ctx: Ctx, s: Session, requestId: string | null = null) {
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_audit_read", { p_person: s.person_id, p_request_id: requestId });
   if (!r?.ok || r.on !== true) return null;
   const profile = normalizeProfile(r.body);
   const prefs = { education_none: r.prefs?.education_none === true };
-  const [w, b, q] = await Promise.all(["profile_audit.weights", "profile_audit.bands", "profile_audit.questions_max"].map((k) => rpc<unknown>(ctx, "dela_setting", { p_key: k }).catch(() => null)));
-  const qn = Number(q);
   return { r, profile, prefs, now: boxHashes(profile, prefs), categories: (Array.isArray(r.categories) ? r.categories : []).map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 40) as string[],
-    weights: readWeights(w), bands: readBands(b), questionsMax: Number.isInteger(qn) && qn >= 1 && qn <= 8 ? qn : 5, scoreOn: r.score_on === true,
+    ...(await auditSettings(ctx)), scoreOn: r.score_on === true,
     audit: (r.audit ?? null) as StoredAudit | null, prevScore: r.prev && r.prev.score !== null && r.prev.score !== undefined ? Number(r.prev.score) : null };
 }
 type AuditLoad = NonNullable<Awaited<ReturnType<typeof auditLoad>>>;
@@ -6880,24 +6884,26 @@ async function profileAuditRewrite(ctx: Ctx) {
     await auditSleep(Math.min(AUDIT_INFLIGHT.pollMs, deadline - Date.now()));
   }
 }
+// The proposal as the member will read it, from the AI's raw answer. now: what the box holds today; software: the
+// Tools box today. For Experience, a line that only lists tools leaves the text and its tools go to the Tools box,
+// the same rule as "Write with Dela AI" (profileDraftField). Also used by the trial (step 149b).
+function auditRewriteFinish(field: TextField, raw: string, now: string, softwareNow: string[]): { text: string; left_out: string; software?: string[] } {
+  const got = readRewrite(field, readJson(raw));
+  let text = got.text;
+  let software: string[] | undefined;
+  if (field === "experience" && text) {
+    const t = toolsOutOfExperience(text, toolsDropped(now, text, toolsOutOfExperience(now, softwareNow).software));
+    text = t.experience;
+    if (t.software.length > softwareNow.length) software = t.software;
+  }
+  // The member's own pictures go back at the end, in their order, so "Use this" never deletes one
+  return { text: attachPictures(field, text, now), left_out: text ? got.left_out : "", software };
+}
 // The rewrite itself, for the request that holds the claim
 async function profileAuditRewriteOnce(ctx: Ctx, s: Session, L: AuditLoad, it: Record<string, any>, itemId: string, requestId: string, field: TextField, questions: string[], answers: string[], now: string) {
   const item = it.item as Record<string, any>;
   const notes = AUDIT_CRITERIA.filter((c) => c.part === item.part).map((c) => { const l = (it.levels ?? {})[c.id]; return l && typeof l.level === "number" && l.level < 3 && l.reason ? c.label + ": " + l.reason : ""; }).filter(Boolean);
-  // The proposal as the member will read it. For Experience, a line that only lists tools leaves the text and its
-  // tools go to the Tools box, the same rule as "Write with Dela AI" (profileDraftField).
-  const finish = (raw: string): { text: string; left_out: string; software?: string[] } => {
-    const got = readRewrite(field, readJson(raw));
-    let text = got.text;
-    let software: string[] | undefined;
-    if (field === "experience" && text) {
-      const t = toolsOutOfExperience(text, toolsDropped(now, text, toolsOutOfExperience(now, L.profile.software).software));
-      text = t.experience;
-      if (t.software.length > L.profile.software.length) software = t.software;
-    }
-    // The member's own pictures go back at the end, in their order, so "Use this" never deletes one
-    return { text: attachPictures(field, text, now), left_out: text ? got.left_out : "", software };
-  };
+  const finish = (raw: string) => auditRewriteFinish(field, raw, now, L.profile.software);
   await auditOneTry(ctx, s);
   const idem = "profileauditrw:" + (await sha256Hex(s.person_id + itemId + requestId)).slice(0, 40);
   let out: ReturnType<typeof finish> = { text: "", left_out: "" };
@@ -6914,6 +6920,145 @@ async function profileAuditRewriteOnce(ctx: Ctx, s: Session, L: AuditLoad, it: R
   const r = store.st.saved;
   if (!r?.ok) return json(ctx, r ?? { ok: false, reason: "not_open" });
   return json(ctx, { ok: true, source: ai.source, item: shapeItem(r.item, it.box_hashes, L.profile), ...(out.software ? { software: out.software } : {}) });
+}
+// ---------- Step 149b: the profile audit trial (docs/briefs/step-149b-profile-audit-trial.md) ----------
+// The Lawfecta Team's tool to try the audit on made-up sample profiles before any member sees a number. The owner
+// starts a trial in the database (dela_profile_audit_trial_start); the worker does one step for each job, at most one
+// AI call, and queues the next job until the database says the trial is finished. A trial belongs to no member: it
+// runs on Lawfecta's own key (lawfectaAsk; never dela_ai_route, never a member's key), reserves and counts no Dela AI
+// actions, and writes only its own two tables and the AI usage records (task profile_audit_trial, 0 actions, under
+// the owner who started it). The rubric, the prompts, the reading of the answers and the score are the member
+// routes' own (lib/profiles/audit.ts), so a trial measures what a member would get.
+type TrialUse = { input_tokens: number; output_tokens: number; duration_ms: number; provider: string; model: string };
+type TrialEnd = { failed: string; retry: boolean } | { skipped: string } | { output: Record<string, unknown>; score?: number | null; band?: string };
+async function auditTrialJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; error?: string; retry?: boolean }> {
+  const trial = uuid(j.payload?.trial_id);
+  const turn = Math.max(int(j.payload?.turn) ?? 1, 1);
+  if (!trial) return { ok: false, error: "bad_payload", retry: false };
+  // The turn is this job's own number: the same job started a second time gets its own step back, never a new one
+  const n = await rpc<Record<string, any>>(ctx, "dela_profile_audit_trial_next", { p_trial: trial, p_turn: turn });
+  if (!n?.ok) return { ok: false, error: String(n?.reason ?? "not_found"), retry: false };
+  if (n.finished) return { ok: true };
+  // again: the step failed and was put back in the queue for another try
+  let again = false;
+  if (n.step) {
+    const step = n.step as Record<string, any>;
+    const use: TrialUse = { input_tokens: 0, output_tokens: 0, duration_ms: 0, provider: "", model: "" };
+    let end: TrialEnd;
+    try {
+      // A step handed out more often than it may ask the AI (its job died each time) ends here, with no AI call
+      end = Number(step.attempts) > AUDIT_TRIAL.attempts ? { failed: "attempts_used", retry: false } : await auditTrialStep(ctx, n, use);
+    } catch (e) {
+      end = { failed: String(e).slice(0, 200), retry: true };
+    }
+    if ("failed" in end) {
+      again = end.retry && Number(step.attempts) < AUDIT_TRIAL.attempts;
+      await rpc(ctx, "dela_profile_audit_trial_step_failed", { p_step: step.id, p_error: end.failed, p_retry: again, p_usage: use });
+    }
+    else if ("skipped" in end) await rpc(ctx, "dela_profile_audit_trial_step_done", { p_step: step.id, p: { skipped: true, error: end.skipped, ...use } });
+    else await rpc(ctx, "dela_profile_audit_trial_step_done", { p_step: step.id, p: { output: end.output, score: end.score ?? null, band: end.band ?? "", ...use } });
+  }
+  // The next job. Its key holds the trial and the turn, so queueing it twice makes one job. It runs at once, or a
+  // little later after a try that failed and when a step taken by hand is still running and nothing else is queued.
+  await rpc(ctx, "dela_job_enqueue", { p_kind: "profile_audit_trial", p_payload: { trial_id: trial, turn: turn + 1 }, p_run_at: new Date(Date.now() + (n.wait || again ? AUDIT_TRIAL.retrySeconds * 1000 : 0)).toISOString(),
+    p_idem: "profile_audit_trial:" + trial + ":" + (turn + 1), p_person: null });
+  return { ok: true };
+}
+// One AI call of a trial on Lawfecta's key, read by "read" (null: the answer cannot be used). Every call goes to the
+// AI usage records with 0 actions, and its tokens and time are added to "use" for the step.
+async function auditTrialAsk<T>(ctx: Ctx, person: string, use: TrialUse, system: string, user: string, read: (text: string) => T | null): Promise<{ ok: true; value: T } | { ok: false; code: string }> {
+  const base = { person_id: person, side: "freelancer", task: "profile_audit_trial", source: "lawfecta", credits: 0 };
+  const started = Date.now();
+  try {
+    const r = await lawfectaAsk(ctx, system, [{ role: "user", content: user }], true);
+    use.input_tokens += Number(r.input_tokens) || 0; use.output_tokens += Number(r.output_tokens) || 0; use.duration_ms += Date.now() - started;
+    use.provider = String(r.provider ?? ""); use.model = String(r.model ?? "");
+    let value: T | null = null;
+    try { value = read(r.text); } catch { value = null; }
+    await logUsage(ctx, { ...base, provider: r.provider, model: r.model, fallback: r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: value !== null, ...(value !== null ? {} : { error: "bad_answer" }) });
+    return value !== null ? { ok: true, value } : { ok: false, code: "bad_answer" };
+  } catch (e) {
+    const code = e instanceof AiFail ? e.code : "provider_down";
+    use.duration_ms += Date.now() - started;
+    const main = await lawfectaMain(ctx);
+    await logUsage(ctx, { ...base, provider: main.provider, model: main.model, ok: false, error: code });
+    return { ok: false, code };
+  }
+}
+// The same check as a member's run and rewrite (the whole profile, and the answers of a rewrite): a sample it stops
+// is never sent to the AI. Asked for the owner who started the trial, as a text other members could read.
+async function auditTrialSensitive(ctx: Ctx, person: string, texts: Record<string, string>, more: string[] = []): Promise<string> {
+  const warn = await sensitive(ctx, { person_id: person, side: "freelancer" }, [...more, texts.headline, texts.summary, texts.experience, texts.education, texts.services, texts.skills].filter(Boolean).join("\n"), "public") as Record<string, any> | null;
+  return warn ? "sensitive: " + String(warn.reason ?? "") + (Array.isArray(warn.kinds) && warn.kinds.length ? " (" + warn.kinds.join(", ") + ")" : "") : "";
+}
+async function auditTrialStep(ctx: Ctx, n: Record<string, any>, use: TrialUse): Promise<TrialEnd> {
+  const step = n.step as Record<string, any>;
+  const person = String(n.started_by ?? "");
+  const input = (step.input ?? {}) as Record<string, any>;
+  const profile = normalizeProfile(input.profile);
+  const prefs = { education_none: input.prefs?.education_none === true };
+  const categories = (Array.isArray(input.categories) ? input.categories : []).map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 40) as string[];
+  const N = await auditSettings(ctx);
+  if (!await lawfectaReady(ctx)) return { failed: "ai_not_set_up", retry: false };
+  // One audit of a profile: fresh (prev null) or carried over from the audit before, as profileAuditRunOnce does it
+  const audit = async (p: typeof profile, prev: StoredAudit | null, more: Record<string, unknown> = {}): Promise<TrialEnd> => {
+    if (auditEmptyProfile(p)) return { failed: "empty_profile", retry: false };
+    const stop = await auditTrialSensitive(ctx, person, boxTexts(p, categories));
+    if (stop) return { failed: stop, retry: false };
+    const now = boxHashes(p, prefs);
+    const plan = planRun(p, prefs, now, prev);
+    const levels: AuditLevels = { ...plan.levels };
+    let answered: ReturnType<typeof readAudit> = null;
+    if (plan.ask.length) {
+      const helpParts = AUDIT_PARTS.filter((x) => plan.partsChanged.has(x.key)).map((x) => x.key);
+      const ai = await auditTrialAsk(ctx, person, use, auditSystem(N.questionsMax), auditUser({ profile: p, prefs, categories, ask: plan.ask, levels, helpParts, earlier: prev?.integrity ?? null }),
+        (t) => readAudit(readJson(t), plan.ask, N.questionsMax));
+      if (!ai.ok) return { failed: ai.code, retry: true };
+      answered = ai.value;
+      for (const id of plan.ask) levels[id] = { ...answered!.levels[id], carried: false };
+    }
+    const integrity = mergeIntegrity(prev?.integrity, answered?.integrity ?? null, plan.changed);
+    const items = buildItems({ profile: p, levels, integrity, help: answered?.help ?? [], partsChanged: plan.partsChanged, prev, questionsMax: N.questionsMax });
+    const score = scoreOf(levels, integrity, N.weights);
+    return { output: { profile_hash: profileHash(now), box_hashes: now, asked: plan.ask, levels, integrity, items, held: auditHeld(integrity), ...more }, score: score === null ? null : Math.round(score), band: bandOf(score, N.bands) };
+  };
+  if (step.kind === "audit") return await audit(profile, null);
+
+  const first = n.first as Record<string, any> | null;
+  if (!first?.output) return { skipped: "no_first_run" };
+  const firstLevels = (first.output.levels ?? {}) as AuditLevels;
+  if (step.kind === "rewrite") {
+    const item = (input.item ?? {}) as Record<string, any>;
+    const field = (["headline", "summary", "experience", "education"].includes(item.target_field) ? item.target_field : null) as TextField | null;
+    if (!field || item.kind === "advice") return { skipped: "no_rewrite" };
+    const questions: string[] = Array.isArray(item.questions) ? item.questions.map((q: unknown) => str(q, 200)).filter(Boolean) : [];
+    const answers = item.kind === "questions" ? trialAnswers(questions, input.answers?.[field]) : [];
+    // An item that asks questions is drafted from the answers; a sample with none for this box has nothing to draft from
+    if (item.kind === "questions" && !answers.some(Boolean)) return { skipped: "no_answers" };
+    const stop = await auditTrialSensitive(ctx, person, boxTexts(profile, categories), answers);
+    if (stop) return { failed: stop, retry: false };
+    const now = String(profile[field] ?? "").trim();
+    const notes = AUDIT_CRITERIA.filter((c) => c.part === item.part).map((c) => { const l = firstLevels[c.id]; return l && typeof l.level === "number" && l.level < 3 && l.reason ? c.label + ": " + l.reason : ""; }).filter(Boolean);
+    const ai = await auditTrialAsk(ctx, person, use, rewriteSystem(field), rewriteUser({ field, profile, prefs, categories, item: { reason: String(item.reason ?? ""), questions }, answers, notes }),
+      (t) => { const got = auditRewriteFinish(field, t, now, profile.software); return got.text ? got : null; });
+    if (!ai.ok) return { failed: ai.code, retry: true };
+    return { output: { field, kind: item.kind, answers, text: ai.value.text, left_out: ai.value.left_out, ...(ai.value.software ? { software: ai.value.software } : {}) } };
+  }
+  if (step.kind === "reaudit") {
+    // Every finished draft goes into a copy of the sample, as "Use this" and "Save changes" would put it on a profile
+    const drafts = (Array.isArray(n.rewrites) ? n.rewrites : []).map((r: Record<string, any>) => r?.output ?? {}).filter((o: Record<string, any>) => ["headline", "summary", "experience", "education"].includes(o.field) && typeof o.text === "string" && o.text.trim());
+    if (!drafts.length) return { skipped: "no_rewrites" };
+    const raw: Record<string, unknown> = { ...profile };
+    for (const d of drafts) { raw[d.field] = d.text; if (Array.isArray(d.software)) raw.software = d.software; }
+    const changed = normalizeProfile(raw);
+    const prev: StoredAudit = { id: String(first.id ?? ""), created_at: String(first.done_at ?? ""), profile_hash: String(first.output.profile_hash ?? ""), box_hashes: first.output.box_hashes ?? {},
+      levels: firstLevels, integrity: first.output.integrity ?? {}, score: first.score ?? null, items: Array.isArray(first.output.items) ? first.output.items : [] };
+    const fields = drafts.map((d: Record<string, any>) => String(d.field)) as TextField[];
+    const end = await audit(changed, prev, { applied: fields, profile_after: { headline: changed.headline, summary: changed.summary, experience: changed.experience, education: changed.education, software: changed.software }, score_before: first.score ?? null });
+    if ("output" in end) end.output.rewritten = trialCompare(firstLevels, end.output.levels as AuditLevels, AUDIT_PARTS.filter((x) => x.target && fields.includes(x.target)).map((x) => x.key));
+    return end;
+  }
+  return { failed: "bad_kind", retry: false };
 }
 async function profileAuditState(ctx: Ctx) {
   const s = await auditMember(ctx);
@@ -13149,6 +13294,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   // Step 142: and the kept plans of finishing passes that are past their day (a failure here never stops the job)
   if (j.kind === "playbooks_daily") { await rpc(ctx, "dela_pb_daily", {}); await rpc(ctx, "dela_time_rule_recheck_daily", {}); await rpc(ctx, "dela_c2d_daily", {}).catch(() => null); return { ok: true }; }
   if (j.kind === "email_delivery_check") return await deliveryCheck(ctx, j.payload ?? {});
+  if (j.kind === "profile_audit_trial") return await auditTrialJob(ctx, j); // step 149b
   if (j.kind === "profiles_daily") { await rpc(ctx, "dela_profiles_daily", {}); return { ok: true }; }
   if (j.kind === "bd_profile_push") return await bdProfilePush(ctx, j.payload ?? {});
   if (j.kind === "move_read") return await moveRead(ctx, j.payload ?? {});

@@ -2760,6 +2760,24 @@
           "status": "C",
           "source": "Stacey 2026-12-24 (step 149 brief: \"Up to 5 short questions\"; suggested by Claude)",
           "note": "Between 1 and 8. Any answer may be left empty."
+        },
+        {
+          "key": "profile_audit.trial_profiles_max",
+          "label": "Profile audit trial: the most sample profiles in one trial",
+          "value": 12,
+          "unit": "profiles",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "A trial is started by the owner only and runs on Lawfecta's key. More samples than this are refused."
+        },
+        {
+          "key": "profile_audit.trial_runs_max",
+          "label": "Profile audit trial: the most fresh audits of each sample profile in one trial",
+          "value": 5,
+          "unit": "runs",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "Each run is one AI call for each sample. More runs than this are refused."
         }
       ]
     }
