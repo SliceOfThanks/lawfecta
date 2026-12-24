@@ -26,6 +26,15 @@ const PART_KEYS = PARTS.map((p) => p.key);
 const isPart = (v: unknown): v is PartKey => typeof v === "string" && (PART_KEYS as string[]).includes(v);
 export const partOf = (key: PartKey) => PARTS.find((p) => p.key === key)!;
 
+// One piece of AI work at a time for a member (an audit run of one state of the profile, a rewrite of one item). The
+// request that has the claim calls the AI; a second request for the same work waits for it and answers with what the
+// first stored. These three numbers live here and nowhere else:
+// expirySeconds: a claim older than this was left behind by a request that died and is taken over. Longer than the
+//   longest AI call (110 seconds for each provider, the main one and then the second).
+// waitMs: how long the second request waits before it answers "busy" (no AI call, no Dela AI action).
+// pollMs: how often it looks.
+export const AUDIT_INFLIGHT = { expirySeconds: 240, waitMs: 90_000, pollMs: 1000 };
+
 export const LEVEL_LABELS = ["Missing", "Vague", "Useful", "Strong"];
 // Level 0 on these three means that something conflicts, not that something is absent (review of the rubric, point D)
 export const CONFLICT_IDS = ["p1", "k1", "p3"];

@@ -2,6 +2,9 @@
 -- The two switches start off and the numbers are settings; the tables have row level security and no policy; an audit
 -- is append-only; the same request twice stores one audit; help items (one for a part), their states and the stored
 -- rewrite; another person's item; the member's choices; attorneys and a switch that is off; the admin reads.
+-- AI review of step 149: a closed Freelancer workspace; the claim on work in flight (one request at a time, a claim
+-- left behind is taken over); the most questions is 1 to 8 at the settings page; the Lawfecta Team removes a member's
+-- audits with a reason and a line in the audit log, and nothing else can delete one.
 -- Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
 
@@ -16,6 +19,7 @@ begin;
 do $$
 declare
   fl uuid; fl2 uuid; att uuid; team uuid; r jsonb; a1 uuid; a2 uuid; it uuid; it2 uuid; it3 uuid; ok boolean; w jsonb; n numeric;
+  rev uuid; boss uuid; tok uuid; tok2 uuid; v_log bigint; v_hist bigint;
 begin
   -- ---------- 1. What the migration creates ----------
   perform t_ok((select count(*) from feature_switches where key in ('profile_audit', 'profile_audit_score') and state = 'off') = 2, 'the migration creates both switches off');
@@ -31,11 +35,11 @@ begin
     and (select string_agg(b->>'name', ', ' order by (b->>'min')::int) from jsonb_array_elements(dela_setting('profile_audit.bands')) b) = 'Getting started, Taking shape, Clear, Strong', 'the four bands and their names');
   perform t_ok((select bool_and(status = 'C' and source like 'Stacey 2026-12-24%' and section = 'Profile audit' and label <> '') from settings
     where key in ('ai.credits.profile_audit', 'ai.credits.profile_audit_rewrite', 'profile_audit.weights', 'profile_audit.bands', 'profile_audit.questions_max')), 'each setting says where it comes from');
-  perform t_ok((select bool_and(c.relrowsecurity) from pg_class c where c.relname in ('profile_audits', 'profile_audit_items', 'profile_audit_prefs'))
-    and not exists (select 1 from pg_policies where tablename in ('profile_audits', 'profile_audit_items', 'profile_audit_prefs'))
-    and not exists (select 1 from unnest(array['profile_audits', 'profile_audit_items', 'profile_audit_prefs']) t, unnest(array['anon', 'authenticated']) u, unnest(array['select', 'insert', 'update', 'delete']) x
+  perform t_ok((select bool_and(c.relrowsecurity) and count(*) = 4 from pg_class c where c.relname in ('profile_audits', 'profile_audit_items', 'profile_audit_prefs', 'profile_audit_inflight'))
+    and not exists (select 1 from pg_policies where tablename in ('profile_audits', 'profile_audit_items', 'profile_audit_prefs', 'profile_audit_inflight'))
+    and not exists (select 1 from unnest(array['profile_audits', 'profile_audit_items', 'profile_audit_prefs', 'profile_audit_inflight']) t, unnest(array['anon', 'authenticated']) u, unnest(array['select', 'insert', 'update', 'delete']) x
       where has_table_privilege(u, t, x)),
-    'the three tables have row level security, no policy and no right for a browser role: only the api reaches them');
+    'the four tables have row level security, no policy and no right for a browser role: only the api reaches them');
   perform t_ok(not exists (select 1 from pg_proc p where p.proname like 'dela_profile_audit%' and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
     'no function of the audit can be called from a browser');
 
@@ -47,6 +51,9 @@ begin
   perform dela_ensure_side(fl2, 'freelancer', 'fl_pro', 'staff_grant');
   perform dela_ensure_side(att, 'attorney', 'att_plus', 'staff_grant');
   insert into staff_roles (person_id, role) values (team, 'support');
+  insert into people (bd_member_id, display_name, email) values (9149005, 'Rita Reviewer', 'rita149@login.invalid') returning id into rev;
+  insert into people (bd_member_id, display_name, email) values (9149006, 'Olive Owner', 'olive149@login.invalid') returning id into boss;
+  insert into staff_roles (person_id, role) values (rev, 'reviewer'), (boss, 'owner');
   insert into member_profiles (person_id, side, body) values (fl, 'freelancer', '{"headline": "Civil Litigation Paralegal", "summary": "I help small firms with discovery."}');
 
   -- ---------- 2. Off: nothing is read or stored ----------
@@ -66,6 +73,17 @@ begin
   perform t_ok(dela_profile_audit_read(att) = '{"ok": true, "on": false}'::jsonb and dela_profile_audit_write(att, '{"request_id": "r1", "profile_hash": "h", "levels": {}}')->>'reason' = 'not_open',
     'an attorney has no audit: there is no Freelancer workspace to audit');
   perform t_ok((dela_profile_audit_read(fl2)->>'exists')::boolean = false and dela_profile_audit_read(fl2)->'body' = '{}'::jsonb, 'a freelancer with no saved profile reads an empty one');
+  -- AI review of step 149, finding 6d: a Freelancer workspace that is closed has no audit, whatever the switch says
+  insert into member_profiles (person_id, side, body) values (fl2, 'freelancer', '{"headline": "Bookkeeper"}');
+  update side_profiles set status = 'closed' where person_id = fl2 and side = 'freelancer';
+  perform t_ok(not dela_profile_audit_may(fl2) and dela_profile_audit_read(fl2) = '{"ok": true, "on": false}'::jsonb, 'a closed Freelancer workspace reads that the audit is off');
+  perform t_ok(dela_profile_audit_write(fl2, '{"request_id": "r1", "profile_hash": "h", "levels": {}}')->>'reason' = 'not_open' and dela_profile_audit_prefs_set(fl2, true)->>'reason' = 'not_open'
+    and dela_profile_audit_claim(fl2, 'run:h:first', 240)->>'reason' = 'not_open' and dela_profile_audit_item(fl2, gen_random_uuid())->>'reason' = 'not_open'
+    and (select count(*) from profile_audits where person_id = fl2) = 0 and (select count(*) from profile_audit_inflight where person_id = fl2) = 0,
+    'and every write is refused for it: nothing is stored and nothing is claimed');
+  update side_profiles set status = 'active' where person_id = fl2 and side = 'freelancer';
+  delete from member_profiles where person_id = fl2 and side = 'freelancer';
+  perform t_ok(dela_profile_audit_may(fl2), 'open again, it has the audit again');
   update feature_switches set state = 'staff' where key = 'profile_audit_score';
   perform t_ok(not (dela_profile_audit_read(fl)->>'score_on')::boolean, 'the number has its own switch: on for the Lawfecta Team only, a member does not have it');
   update feature_switches set state = 'everyone' where key = 'profile_audit_score';
@@ -161,6 +179,48 @@ begin
   perform t_ok((r->'audit'->>'id')::uuid = a2 and r->'prev'->>'score' is not null, 'the newest audit is the latest and the one before gives the previous score: ' || (r->'prev')::text);
   perform t_ok((dela_profile_audit_item(fl, (select id from profile_audit_items where audit_id = a2 and part = 'summary'))->>'latest')::boolean, 'and its item is of the latest audit');
 
+  -- ---------- 6b. One piece of AI work at a time (AI review of step 149, finding 2) ----------
+  r := dela_profile_audit_claim(fl, 'run:hash-9:first', 240);
+  tok := (r->>'token')::uuid;
+  perform t_ok((r->>'ok')::boolean and tok is not null, 'the first request takes the claim: ' || r::text);
+  perform t_ok(dela_profile_audit_claim(fl, 'run:hash-9:first', 240) = '{"ok": false, "reason": "busy"}'::jsonb and (select token from profile_audit_inflight where person_id = fl and work_key = 'run:hash-9:first') = tok,
+    'a second request for the same work is told it is busy, and the claim is untouched');
+  perform t_ok((dela_profile_audit_claim(fl, 'rewrite:' || it::text, 240)->>'ok')::boolean and (dela_profile_audit_claim(fl2, 'run:hash-9:first', 240)->>'ok')::boolean,
+    'other work of the same member, and the same key for another member, are not in the way');
+  perform t_ok(dela_profile_audit_claim(fl, '  ', 240)->>'reason' = 'bad_request', 'a claim needs a name for the work');
+  perform t_ok(not (dela_profile_audit_release(fl, 'run:hash-9:first', gen_random_uuid())->>'released')::boolean and not (dela_profile_audit_release(fl2, 'run:hash-9:first', tok)->>'released')::boolean
+    and (select count(*) from profile_audit_inflight where person_id = fl and work_key = 'run:hash-9:first') = 1, 'only the request that holds a claim gives it back');
+  -- The request that held it died: once the claim is older than the expiry, the next request takes it over
+  update profile_audit_inflight set claimed_at = clock_timestamp() - interval '239 seconds' where person_id = fl and work_key = 'run:hash-9:first';
+  perform t_ok(dela_profile_audit_claim(fl, 'run:hash-9:first', 240)->>'reason' = 'busy', 'a claim younger than the expiry stands');
+  update profile_audit_inflight set claimed_at = clock_timestamp() - interval '241 seconds' where person_id = fl and work_key = 'run:hash-9:first';
+  r := dela_profile_audit_claim(fl, 'run:hash-9:first', 240);
+  tok2 := (r->>'token')::uuid;
+  perform t_ok((r->>'ok')::boolean and tok2 <> tok and (select claimed_at > clock_timestamp() - interval '5 seconds' from profile_audit_inflight where person_id = fl and work_key = 'run:hash-9:first'),
+    'an older one is taken over, with a new token and a new time');
+  perform t_ok(not (dela_profile_audit_release(fl, 'run:hash-9:first', tok)->>'released')::boolean and (dela_profile_audit_release(fl, 'run:hash-9:first', tok2)->>'released')::boolean,
+    'the request that lost the claim cannot release the new one; the new holder can');
+  perform t_ok((select count(*) from profile_audit_inflight where person_id = fl and work_key = 'run:hash-9:first') = 0, 'and then the claim is gone');
+  update feature_switches set state = 'off' where key = 'profile_audit';
+  perform t_ok(dela_profile_audit_claim(fl, 'run:hash-off:first', 240)->>'reason' = 'not_open' and (dela_profile_audit_release(fl, 'rewrite:' || it::text, (select token from profile_audit_inflight where person_id = fl and work_key = 'rewrite:' || it::text))->>'released')::boolean,
+    'with the switch off nothing is claimed, and a claim is still given back');
+  perform t_ok((select count(*) from profile_audit_inflight where person_id = fl) = 0, 'no claim of this member is left');
+  update feature_switches set state = 'everyone' where key = 'profile_audit';
+  delete from profile_audit_inflight where person_id = fl2;
+
+  -- ---------- 6c. The most questions for one part: 1 to 8, checked where the setting is saved (finding 5) ----------
+  select count(*) into v_hist from settings_history where key = 'profile_audit.questions_max';
+  perform t_ok(dela_admin_set_setting(boss, 'profile_audit.questions_max', '0', 'C', 't') = '{"ok": false, "reason": "bad_value", "message": "Enter a whole number from 1 to 8."}'::jsonb
+    and dela_admin_set_setting(boss, 'profile_audit.questions_max', '9', 'C', 't')->>'reason' = 'bad_value' and dela_admin_set_setting(boss, 'profile_audit.questions_max', '2.5', 'C', 't')->>'reason' = 'bad_value'
+    and dela_admin_set_setting(boss, 'profile_audit.questions_max', '-3', 'C', 't')->>'reason' = 'bad_value' and dela_admin_set_setting(boss, 'profile_audit.questions_max', '"5"', 'C', 't')->>'reason' = 'wrong_type',
+    'a value outside 1 to 8, or not a whole number, is refused with a sentence');
+  perform t_ok(dela_int_setting('profile_audit.questions_max', 0) = 5 and (select count(*) from settings_history where key = 'profile_audit.questions_max') = v_hist, 'and nothing was changed or recorded');
+  r := dela_admin_set_setting(boss, 'profile_audit.questions_max', '8', 'C', 't');
+  perform t_ok((r->>'ok')::boolean and dela_int_setting('profile_audit.questions_max', 0) = 8, '8 is allowed: ' || r::text);
+  r := dela_admin_set_setting(boss, 'profile_audit.questions_max', '1', 'C', 't');
+  perform t_ok((r->>'ok')::boolean and dela_int_setting('profile_audit.questions_max', 0) = 1, 'and so is 1: ' || r::text);
+  perform t_ok((dela_admin_set_setting(boss, 'ai.credits.profile_audit', '2', 'C', 't')->>'ok')::boolean, 'and the check touches no other setting');
+
   -- ---------- 7. The member's choices ----------
   perform t_ok(dela_profile_audit_prefs_set(fl, null)->>'reason' = 'bad_request', 'a choice is yes or no');
   r := dela_profile_audit_prefs_set(fl, true);
@@ -186,6 +246,63 @@ begin
   update feature_switches set state = 'off' where key = 'profile_audit';
   perform t_ok(dela_profile_audit_read(fl) = '{"ok": true, "on": false}'::jsonb and (select count(*) from profile_audits where person_id = fl) = 4, 'the member reads nothing and the stored audits stay');
   perform t_ok((dela_profile_audit_admin(team, 9149001)->'audit'->>'id')::uuid = a2, 'the team still reads them');
+
+  -- ---------- 10. Removing a member's audits (AI review of step 149, finding 4) ----------
+  -- Another member has an audit too, and it must stay
+  update feature_switches set state = 'everyone' where key = 'profile_audit';
+  perform dela_profile_audit_write(fl2, '{"request_id": "o1", "profile_hash": "hash-o", "levels": {}, "items": [{"part": "summary", "target_field": "summary", "kind": "rewrite", "title": "Theirs"}]}');
+  perform dela_profile_audit_claim(fl, 'run:left-behind:first', 240);
+  update feature_switches set state = 'off' where key = 'profile_audit';
+  select coalesce(max(id), 0) into v_log from audit_log;
+  ok := false;
+  begin perform dela_profile_audit_erase(fl, fl, 'I want them gone'); exception when others then ok := true; end;
+  perform t_ok(ok, 'a member cannot remove audits, not even their own');
+  ok := false;
+  begin perform dela_profile_audit_erase(att, fl, 'x'); exception when others then ok := true; end;
+  perform t_ok(ok, 'nor can an attorney');
+  ok := false;
+  begin perform dela_profile_audit_erase(rev, fl, 'x'); exception when others then ok := true; end;
+  perform t_ok(ok, 'nor a reviewer of the Lawfecta Team, who may read them');
+  ok := false;
+  begin perform dela_profile_audit_erase(null, fl, 'x'); exception when others then ok := true; end;
+  perform t_ok(ok, 'nor nobody');
+  perform t_ok(dela_profile_audit_erase(team, fl, '   ')->>'reason' = 'reason_needed' and dela_profile_audit_erase(team, fl, null)->>'reason' = 'reason_needed'
+    and dela_profile_audit_erase(team, gen_random_uuid(), 'x')->>'reason' = 'not_found' and dela_profile_audit_erase(team, null, 'x')->>'reason' = 'not_found', 'a reason and a real person are needed');
+  ok := false;
+  begin delete from profile_audits where person_id = fl; exception when others then ok := true; end;
+  perform t_ok(ok and (select count(*) from profile_audits where person_id = fl) = 4 and not exists (select 1 from audit_log where id > v_log and action = 'profile_audit_erased'),
+    'a plain delete is still refused, and so far nothing was removed or logged');
+  r := dela_profile_audit_erase(team, fl, '  The member asked for their copies to be removed.  ');
+  perform t_ok(r = jsonb_build_object('ok', true, 'erased', true, 'audits', 4, 'items', 5, 'claims', 1), 'support removes them, with the help items and the claim: ' || r::text);
+  perform t_ok((select count(*) from profile_audits where person_id = fl) = 0 and (select count(*) from profile_audit_items where person_id = fl) = 0
+    and (select count(*) from profile_audit_inflight where person_id = fl) = 0, 'the audits, the help items with their proposals and the claim are gone');
+  perform t_ok((select count(*) from profile_audit_prefs where person_id = fl) = 1 and (select body->>'summary' from member_profiles where person_id = fl and side = 'freelancer') = 'I help small firms with discovery.',
+    'the member''s choices and the profile stay');
+  perform t_ok((select count(*) from profile_audits where person_id = fl2) = 1 and (select count(*) from profile_audit_items where person_id = fl2) = 1, 'another member''s audit stays');
+  perform t_ok((select count(*) from audit_log where id > v_log and action = 'profile_audit_erased') = 1
+    and (select actor_type = 'staff' and actor_id = team and object_type = 'person' and object_id = fl::text
+      and detail = jsonb_build_object('reason', 'The member asked for their copies to be removed.', 'audits', 4, 'items', 5, 'claims', 1) from audit_log where id > v_log and action = 'profile_audit_erased'),
+    'one line in the audit log: who, whom, the reason and the counts');
+  perform t_ok(not exists (select 1 from audit_log where id > v_log and action = 'profile_audit_erased' and (detail::text like '%Kept text%' or detail::text like '%proposal%' or detail::text like '%discovery%')),
+    'and none of the erased text');
+  r := dela_profile_audit_erase(team, fl, 'The same click again');
+  perform t_ok(r = jsonb_build_object('ok', true, 'erased', false, 'audits', 0, 'items', 0, 'claims', 0) and (select count(*) from audit_log where id > v_log and action = 'profile_audit_erased') = 1,
+    'a second call removes nothing and logs nothing: ' || r::text);
+  ok := false;
+  begin delete from profile_audits where person_id = fl2; exception when others then ok := true; end;
+  perform t_ok(ok and (select count(*) from profile_audits where person_id = fl2) = 1, 'after an erase, in the same transaction, a plain delete is refused as before');
+  ok := false;
+  begin update profile_audits set score = 1 where person_id = fl2; exception when others then ok := true; end;
+  perform t_ok(ok, 'and an audit still cannot be changed');
+  r := dela_profile_audit_erase(boss, fl2, 'The owner may too');
+  perform t_ok((r->>'audits')::int = 1 and (select count(*) from profile_audits where person_id = fl2) = 0, 'the owner may remove them too');
+  perform t_ok(dela_profile_audit_admin(team, 9149001)->'audit' = 'null'::jsonb and (dela_profile_audit_admin(team, 9149001)->>'audits')::int = 0 and (dela_profile_audit_admin(team, 9149001)->>'person_id')::uuid = fl,
+    'the team reads that the member has no audit now');
+  update feature_switches set state = 'everyone' where key = 'profile_audit';
+  r := dela_profile_audit_write(fl, '{"request_id": "r1", "profile_hash": "hash-1", "levels": {"h1": {"level": 2}}, "score": 50}');
+  perform t_ok((r->>'ok')::boolean and not (r->>'duplicate')::boolean, 'a new audit is stored: ' || r::text);
+  perform t_ok((dela_profile_audit_read(fl)->'audit'->>'score')::numeric = 50 and dela_profile_audit_read(fl)->'prev' = 'null'::jsonb,
+    'and the member starts again from nothing: a new first audit, even with a request id used before');
 end $$;
 rollback;
 select 'profile audit tests passed' as result;

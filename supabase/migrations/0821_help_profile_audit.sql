@@ -122,6 +122,7 @@ Only you, and the Lawfecta Team when they help you with your account. Attorneys 
 - **A message that starts "This looks like it contains"**: an answer, or a box of your saved profile, holds something that looks like sensitive data. Take it out, save, and try again. Nothing was written and no action was used.
 - **A pop-up that starts "This may include client"**: Other members and website visitors read your profile. If the text names a client, a party or a case, click Cancel, take it out and try again. If it does not, click OK.
 - **"You have used this month''s included Dela AI actions. Add your own AI key in AI settings, or upgrade your plan."** You can still read the audit you have. A new audit or rewrite waits until your actions reset, you add your own key or you change your plan.
+- **"Dela AI is still working on your last request. Give it a moment, then try again."** You asked twice for the same audit or rewrite, for example from two browser tabs. Wait a moment and look again. Only one action is used.
 - **A message that starts "Dela AI could not finish":** the AI did not answer or its answer could not be used. Nothing was counted. Try again.
 - **You do not see "✦ Profile audit":** the audit is not open for your account yet, or you are in your Attorney workspace. The audit is for freelancer profiles.
 

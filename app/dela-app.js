@@ -7085,7 +7085,7 @@
       if (x && (x.reason === "empty_profile" || x.reason === "unchanged")) { s.data.can_run = false; s.data.cannot_reason = x.reason; paMount(paFid("pa-msg")); return; }
       // The switch went off meanwhile: everything of the audit leaves the page
       if (x && (x.on === false || x.reason === "not_open")) { s.data = null; paMount(); return; }
-      s.msg = failText(x || {}); s.bad = true;
+      s.msg = paFail(x); s.bad = true;
       paMount(paFid("pa-msg"));
     }).catch(function (e) { s.busy = ""; s.msg = D.errorText(e.message); s.bad = true; paMount(paFid("pa-msg")); });
   }
@@ -7105,7 +7105,7 @@
       if (x && x.reason === "looks_like_client_info") { s.busy = ""; paMount(paFid("pa-imsg-" + id)); if (confirm(ciNote(x, "This may include client information. Click OK if it is not."))) paRewrite(it, w, again, true); return; }
       if (x && x.reason === "not_open") { s.busy = ""; s.data = null; paMount(); return; }
       if (x && x.reason === "tell_us_more") { fail("Answer at least one question first, so Dela AI has your facts to write from."); return; }
-      if (!x || !x.ok || !x.item || !x.item.rewrite) { fail(failText(x && !x.ok ? x : { reason: "ai_failed" })); return; }
+      if (!x || !x.ok || !x.item || !x.item.rewrite) { fail(paFail(x && !x.ok ? x : { reason: "ai_failed" })); return; }
       s.busy = "";
       var p = paPartOf(it.id), neu = Object.assign({}, it, x.item);
       if (p) p.item = neu;
@@ -7115,6 +7115,9 @@
       paMount(paFid("pa-use-" + w + "-" + neu.id));
     }).catch(function (e) { fail(D.errorText(e.message)); });
   }
+  // The line for a run or a rewrite that failed. "busy": a second request came while the first was still working (no
+  // action is used); the other reasons read as everywhere else on the page.
+  function paFail(x) { return x && x.reason === "busy" ? "Dela AI is still working on your last request. Give it a moment, then try again." : failText(x || {}); }
   function paPostState(it, state) { return api.post("/profile/audit/state", { item_id: it.id, state: state }); }
   // The mark of "Use this" and "Undo" on the record. An item the server no longer takes it for (an older audit): the audit
   // is read again, quietly.

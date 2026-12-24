@@ -98,7 +98,7 @@ async function open(browser, uid, opts) {
   if (opts.slowRewrite) await page.route((u) => u.pathname.endsWith("/profile/audit/rewrite"), async (route) => { await new Promise((r) => setTimeout(r, opts.slowRewrite)); route.continue(); });
   // How often the page read the audit
   const gets = { n: 0 };
-  page.on("request", (q) => { if (q.method() === "GET" && new URL(q.url()).pathname.endsWith("/profile/audit")) gets.n++; });
+  page.on("request", (q) => { if (q.method() === "GET" && new URL(q.url()).pathname.endsWith("/profile/audit")) gets.n++; if (q.headers()["x-dela-session"]) gets.session = q.headers()["x-dela-session"]; });
   await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=&tab=profile`);
   await text(page);
   return { ctx, page, sent, gets };
@@ -445,6 +445,11 @@ async function save(page) {
     // A check in review: the number is held, and the item comes first as "High priority"
     s = await openOn(browser, HOLD); p = s.page;
     await openCard(p);
+    // A second request while the first is still working: the server answers "busy" (a stand-in answer here)
+    const BUSY = "Dela AI is still working on your last request. Give it a moment, then try again.";
+    await p.route((u) => u.pathname.endsWith("/profile/audit/run"), (route) => route.fulfill({ json: { ok: false, reason: "busy" } }), { times: 1 });
+    await $(p, "#pa-run").click();
+    ok(await until(async () => (await txt(p, "#pa-msg")) === BUSY, 5000) && (await off(p, "#pa-run")) === false && (await audits(HOLD)) === 0, "a run answered \"busy\" says \"" + BUSY + "\", stores nothing and leaves the button on: " + JSON.stringify(await txt(p, "#pa-msg")));
     await $(p, "#pa-run").click();
     ok(await until(() => has(p, "#pa-rows"), 20000), "(Hal's audit arrives)");
     ok((await txt(p, "#pa-held")) === "Clear up 1 item to see your score." && !(await has(p, "#pa-num")) && (await txt(p, "#pa-btn")) === "✦ Profile audit", "an integrity check in review: \"Clear up 1 item to see your score.\", no number in the card or on the button");
@@ -459,6 +464,9 @@ async function save(page) {
     await p.route((u) => u.pathname.endsWith("/profile/audit/state"), (route) => route.fulfill({ json: { ok: false, reason: "bad_state" } }));
     await openRow(p, "headline");
     const hh = await attr(p, "#pa-part-headline .pa-item", "data-item");
+    await p.route((u) => u.pathname.endsWith("/profile/audit/rewrite"), (route) => route.fulfill({ json: { ok: false, reason: "busy" } }), { times: 1 });
+    await $(p, "#pa-write-c-" + hh).click();
+    ok(await until(async () => (await txt(p, "#pa-imsg-c-" + hh)) === BUSY, 5000) && !(await has(p, "#pa-new-c-" + hh)) && (await off(p, "#pa-write-c-" + hh)) === false, "a rewrite answered \"busy\" says the same under its button, with no proposal: " + JSON.stringify(await txt(p, "#pa-imsg-c-" + hh)));
     await $(p, "#pa-write-c-" + hh).click();
     await until(() => has(p, "#pa-new-c-" + hh), 20000);
     const getsBefore = s.gets.n;
@@ -549,6 +557,144 @@ async function save(page) {
     await $(p, "#pf-menu").waitFor({ timeout: 10000 });
     await p.waitForTimeout(800);
     ok(!(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, ".pa-under")) && (await audits(FL)) === 3, "with the switch off again the button, the card and the rows are gone, and the stored audits stay");
+    await s.ctx.close();
+
+    // ---------- The admin area: the "Profile audit" card on People (admin/dela-admin.js) ----------
+    // The card is for the Lawfecta Team and reads the stored audit, whatever the members' switches say: both are off here
+    await sql("update feature_switches set state = 'off' where key in ('profile_audit', 'profile_audit_score'); select 1");
+    const OWN = FL + 5;
+    await sql(`insert into people (bd_member_id, display_name, email) values (${OWN}, 'Tessa Team', 'tessa${OWN}@login.invalid') on conflict (bd_member_id) do nothing;
+      select dela_ensure_side(${PID(OWN)}, 'attorney', 'att_free', 'staff_grant');
+      insert into access_list (bd_member_id, channel) select ${OWN}, 'access' where not exists (select 1 from access_list where bd_member_id = ${OWN} and channel = 'access' and revoked_at is null);
+      insert into staff_roles (person_id, role) select id, 'owner' from people where bd_member_id = ${OWN} and not exists (select 1 from staff_roles r where r.person_id = people.id and r.role = 'owner' and r.revoked_at is null); select 1`);
+    const adminOpen = async (uid, q) => {
+      const ctx = await browser.newContext({ viewport: { width: 1400, height: 950 }, timezoneId: "UTC" });
+      await ctx.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ path: path.join(ROOT, u.pathname.split("@")[1].split("/").slice(1).join("/")), contentType: "application/javascript" }); });
+      await ctx.route("https://fonts.googleapis.com/**", (r) => r.abort());
+      await ctx.route("https://www.lawfecta.co/**", (r) => r.fulfill({ status: 404, body: "" }));
+      const page = await ctx.newPage();
+      page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
+      const calls = [], posts = [], dialogs = { say: [], accept: true };
+      page.on("dialog", (d) => { dialogs.say.push(d.message()); if (dialogs.accept) d.accept(); else d.dismiss(); });
+      page.on("request", (q) => { if (q.method() === "POST" && q.url().includes("/admin/profile-audit/erase")) posts.push(JSON.parse(q.postData() || "{}")); });
+      page.on("response", (r) => { const u = new URL(r.url()); if (u.pathname.includes("/admin/")) calls.push({ path: u.pathname.slice(u.pathname.indexOf("/admin/")), status: r.status(), url: r.url(), session: r.request().headers()["x-dela-session"] || "" }); });
+      await page.goto(`${BASE}/page/DELA-Admin?uid=${uid}&plan=&tab=people`);
+      await text(page);
+      if (q) { await $(page, "input[aria-label=Search]").fill(q); await $(page, "button:text-is('Search')").click(); await page.waitForTimeout(700); }
+      return { ctx, page, calls, posts, dialogs };
+    };
+    // The card as the screen shows it: its lines, the list of open checks and the table's rows
+    const card = (page) => sr(page, `const c = r.querySelector("#profile-audit"); if (!c || c.style.display === "none") return null;
+      return { h: (c.querySelector("h2") || {}).textContent, ps: [...c.querySelectorAll("p")].map((x) => x.textContent), lis: [...c.querySelectorAll("li")].map((x) => x.textContent),
+        heads: [...c.querySelectorAll("th")].map((x) => x.textContent), rows: [...c.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.textContent)) };`);
+    const INTRO = (name, bd) => name + ", BD " + bd + ". The latest audit of this member's freelancer profile by Dela AI. Read only. Attorneys never see it, and it does not change who is found in Talent.";
+    // Signing in gives each test member the name "Member <number>", so the search goes by member number
+    const NAME = (bd) => "Member " + bd;
+    let a = await adminOpen(OWN, String(FL)); p = a.page;
+    ok(await sr(p, `return [...r.querySelectorAll("tbody tr")].filter((tr) => tr.textContent.includes("BD ${FL}")).length === 1;`), "admin, People: the search finds Paula");
+    ok((await card(p)) === null, "the \"Profile audit\" card takes no room before a member is chosen");
+    const where = await sr(p, `const tr = [...r.querySelectorAll("tbody tr")].find((x) => x.textContent.includes("BD ${FL}")), td = tr.lastElementChild, bs = [...td.querySelectorAll("button")], b = bs[bs.length - 1];
+      return { head: [...r.querySelectorAll("thead th")].map((x) => x.textContent)[tr.children.length - 1], last: b.textContent, label: b.getAttribute("aria-label"), before: bs[bs.length - 2].textContent, type: b.type };`);
+    ok(where.head === "Actions" && where.last === "Profile audit" && where.label === "Profile audit of " + NAME(FL) && where.before === "Place hold", "the \"Profile audit\" button is the last one in Paula's \"Actions\" cell, after \"Place hold\", named \"Profile audit of <name>\": " + JSON.stringify(where));
+    await $(p, "button[aria-label='Profile audit of " + NAME(FL) + "']").click();
+    ok(await until(async () => ((await card(p)) || { rows: [] }).rows.length > 0, 10000), "a click shows the card");
+    let c = await card(p);
+    const st3 = (await sql(`select score, created_at from profile_audits where person_id = ${PID(FL)} order by created_at desc limit 1`))[0];
+    const when = new Date(st3.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+    ok(c.h === "Profile audit" && c.ps[0] === INTRO(NAME(FL), FL), "the card's heading and first line, word for word: " + JSON.stringify(c.ps[0]));
+    const m3 = /^Date: (.+) \| Score: (\d+) of 100 \((.+)\) \| Audits so far: 3$/.exec(c.ps[1] || "");
+    ok(!!m3 && m3[1] === when && Number(m3[2]) === Math.round(Number(st3.score)), "the line \"Date: ... | Score: N of 100 (band) | Audits so far: 3\", with the stored date and score, though profile_audit_score is off for members: " + JSON.stringify(c.ps[1]));
+    ok(JSON.stringify(c.heads) === JSON.stringify(["Part", "Criterion", "Level", "Reason"]) && c.rows.length === 16 && c.lis.length === 0, "the table: \"Part\", \"Criterion\", \"Level\", \"Reason\" and 16 criteria rows, with no check to clear up");
+    const LEVELS = ["0 Missing", "1 Vague", "2 Useful", "3 Strong", "Not applicable"];
+    ok(c.rows.every((x) => LEVELS.indexOf(x[2]) >= 0 && !!x[1]) && c.rows[0][1] === "Your role" && c.rows[0][2] === "2 Useful" && c.rows[1][2] === "1 Vague" && c.rows.filter((x) => x[2] === "Not applicable").length === 1 && c.rows.filter((x) => x[2] === "Not applicable")[0][0].indexOf("Education") === 0,
+      "each row shows its level as number and word (\"2 Useful\", \"1 Vague\"); Education, left out with \"Nothing to add\", reads \"Not applicable\": " + JSON.stringify(c.rows.map((x) => x[2])));
+    ok(JSON.stringify(c.rows.map((x) => x[0]).filter(Boolean).map((x) => x.replace(/ \(\d+ of \d+\)$/, ""))) === JSON.stringify(PARTS) && c.rows.filter((x) => x[0]).every((x) => / \(\d+ of \d+\)$/.test(x[0])) && c.rows.every((x) => x[2] === "Not applicable" || /^Stand-in reason for /.test(x[3])),
+      "the first row of each part names the part with its points, and each judged row has its reason: " + JSON.stringify(c.rows.map((x) => x[0]).filter(Boolean)));
+    // A held audit
+    await $(p, "input[aria-label=Search]").fill(String(HOLD));
+    await $(p, "button:text-is('Search')").click();
+    await $(p, "button[aria-label='Profile audit of " + NAME(HOLD) + "']").waitFor({ timeout: 10000 });
+    await $(p, "button[aria-label='Profile audit of " + NAME(HOLD) + "']").click();
+    await until(async () => ((await card(p)) || { rows: [] }).rows.length > 0, 10000);
+    c = await card(p);
+    ok(c.ps[0] === INTRO(NAME(HOLD), HOLD) && /^Date: .+ \| Score: Held until 1 item is cleared up \| Audits so far: 1$/.test(c.ps[1]), "a held audit: \"Score: Held until 1 item is cleared up\": " + JSON.stringify(c.ps[1]));
+    ok(c.lis.length === 1 && /^To clear up, .+: The summary promises a result\. Say what you do instead\.$/.test(c.lis[0]), "with the open check under it: \"To clear up, <check>: <note>\": " + JSON.stringify(c.lis));
+    ok(c.rows.length === 16 && c.rows.filter((x) => x[2] === "0 Needs fixing").length === 1 && c.rows.filter((x) => x[2] === "0 Needs fixing")[0][1] === "Everything agrees", "its 16 rows include one \"0 Needs fixing\", on \"Everything agrees\": " + JSON.stringify(c.rows.filter((x) => x[2] === "0 Needs fixing")[0]));
+    ok(JSON.stringify(c.rows.map((x) => x[0]).filter(Boolean)) === JSON.stringify(PARTS), "a held audit shows each part by its name only, with no points: " + JSON.stringify(c.rows.map((x) => x[0]).filter(Boolean)));
+    // The foot of the card: erasing the member's audits, with a reason
+    const foot = await sr(p, `const b = r.querySelector("#pa-erase-box"), c = r.querySelector("#profile-audit"), i = r.querySelector("#pa-erase-reason"); if (!b) return null;
+      return { last: c.lastElementChild === b, line: b.querySelector("p").textContent, label: b.querySelector("label").textContent, forId: b.querySelector("label").getAttribute("for"), max: i.getAttribute("maxlength"), btn: r.querySelector("#pa-erase").textContent, cls: r.querySelector("#pa-erase").className };`);
+    ok(!!foot && foot.last && foot.line === "A member's audits hold short quotes from their profile. Erase them when a member asks, or when their profile held something it should not have." && foot.label === "Reason (kept in the activity log)" && foot.forId === "pa-erase-reason" && foot.max === "300" && foot.btn === "Erase this member's audits" && foot.cls === "ghost",
+      "at the foot of the card: the line about erasing, the box \"Reason (kept in the activity log)\" (300 at most) and the outlined button \"Erase this member's audits\": " + JSON.stringify(foot));
+    // A role that may not erase (a stand-in 403), and an erase that finds nothing (a stand-in answer): Hal's audit stays
+    await $(p, "#pa-erase-reason").fill("Checking the refusal");
+    await p.route((u) => u.pathname.endsWith("/admin/profile-audit/erase"), (route) => route.fulfill({ status: 403, json: { error: "forbidden" } }), { times: 1 });
+    await $(p, "#pa-erase").click();
+    ok(await until(async () => (await txt(p, "#pa-erase-msg")) === "Only the owner or support can erase audits.", 5000) && ((await card(p)) || { rows: [] }).rows.length === 16 && (await off(p, "#pa-erase")) === false, "a refused erase (403) says \"Only the owner or support can erase audits.\" and changes nothing on the card");
+    await p.route((u) => u.pathname.endsWith("/admin/profile-audit/erase"), (route) => route.fulfill({ json: { data: { ok: true, bd_member_id: HOLD, name: NAME(HOLD), erased: false, audits: 0, items: 0 } } }), { times: 1 });
+    await $(p, "#pa-erase").click();
+    ok(await until(async () => (await txt(p, "#pa-erased")) === "There was nothing to erase.", 5000) && (await audits(HOLD)) === 1, "an erase that finds nothing says \"There was nothing to erase.\"");
+    // A member without an audit has no button. The card's own empty line shows when the audit is gone by the time of the click.
+    await $(p, "input[aria-label=Search]").fill(String(EMPTY));
+    await $(p, "button:text-is('Search')").click();
+    ok(await until(() => sr(p, `return [...r.querySelectorAll("tbody tr")].some((tr) => tr.textContent.includes("BD ${EMPTY}"));`), 10000) && !(await has(p, "button[aria-label='Profile audit of " + NAME(EMPTY) + "']")) && !(await text(p)).includes("Profile audit of"), "a member with no audit has no \"Profile audit\" button");
+    await $(p, "input[aria-label=Search]").fill(String(HOLD));
+    await $(p, "button:text-is('Search')").click();
+    await $(p, "button[aria-label='Profile audit of " + NAME(HOLD) + "']").waitFor({ timeout: 10000 });
+    await p.route((u) => u.pathname.endsWith("/admin/profile-audit"), (route) => route.fulfill({ json: { data: { ok: true, name: NAME(HOLD), bd_member_id: HOLD, audits: 0, audit: null } } }), { times: 1 });
+    await $(p, "button[aria-label='Profile audit of " + NAME(HOLD) + "']").click();
+    ok(await until(async () => ((await card(p)) || { ps: [] }).ps[1] === "No profile audit yet.", 5000) && (await card(p)).rows.length === 0, "an answer with no audit shows the card's empty line: \"No profile audit yet.\"");
+    ok(!(await has(p, "#pa-erase")), "the empty card has nothing to erase: no reason box and no button");
+    // Erasing Paula's three audits
+    await $(p, "input[aria-label=Search]").fill(String(FL));
+    await $(p, "button:text-is('Search')").click();
+    await $(p, "button[aria-label='Profile audit of " + NAME(FL) + "']").waitFor({ timeout: 10000 });
+    await $(p, "button[aria-label='Profile audit of " + NAME(FL) + "']").click();
+    await $(p, "#pa-erase").waitFor({ timeout: 10000 });
+    const itemsBefore = Number((await sql(`select count(*)::int n from profile_audit_items where person_id = ${PID(FL)}`))[0].n);
+    a.posts.length = 0; a.dialogs.say.length = 0;
+    await $(p, "#pa-erase").click();
+    ok(await until(async () => (await txt(p, "#pa-erase-msg")) === "Write the reason first.", 3000) && a.posts.length === 0 && a.dialogs.say.length === 0, "\"Erase this member's audits\" with an empty reason says \"Write the reason first.\", asks nothing and sends nothing");
+    const WHY = "The member asked for it by email on the 24th";
+    await $(p, "#pa-erase-reason").fill(WHY);
+    a.dialogs.accept = false;
+    await $(p, "#pa-erase").click();
+    await p.waitForTimeout(500);
+    ok(a.dialogs.say.length === 1 && a.dialogs.say[0] === "Erase every profile audit of " + NAME(FL) + "? This cannot be undone. Their profile is not changed." && a.posts.length === 0 && (await audits(FL)) === 3 && ((await card(p)) || { rows: [] }).rows.length === 16,
+      "with a reason the browser asks \"Erase every profile audit of <name>? This cannot be undone. Their profile is not changed.\"; on Cancel nothing is sent and nothing changes: " + JSON.stringify(a.dialogs.say));
+    const bodyBefore = JSON.stringify(await saved(FL));
+    a.dialogs.accept = true;
+    await $(p, "#pa-erase").click();
+    ok(await until(async () => (await has(p, "#pa-erased")), 10000) && JSON.stringify(a.posts) === JSON.stringify([{ bd: FL, reason: WHY }]), "on OK the erase is sent once, with the member's number and the reason: " + JSON.stringify(a.posts));
+    c = await card(p);
+    ok(itemsBefore > 0 && c.h === "Profile audit" && JSON.stringify(c.ps) === JSON.stringify([INTRO(NAME(FL), FL), "No profile audit yet.", "Erased: 3 audits and " + itemsBefore + " suggestions."]) && c.rows.length === 0 && !(await has(p, "#pa-erase")),
+      "the card after the erase: \"No profile audit yet.\" and \"Erased: 3 audits and " + itemsBefore + " suggestions.\": " + JSON.stringify(c.ps));
+    ok((await audits(FL)) === 0 && Number((await sql(`select count(*)::int n from profile_audit_items where person_id = ${PID(FL)}`))[0].n) === 0 && JSON.stringify(await saved(FL)) === bodyBefore, "the member's audits and suggestions are gone from the database, and their profile is as it was");
+    const logs = await sql(`select detail::text d from audit_log where action = 'profile_audit_erased' and object_id = ${PID(FL)}::text`);
+    const det = logs.length === 1 ? JSON.parse(logs[0].d) : {};
+    ok(logs.length === 1 && det.reason === WHY && Number(det.audits) === 3 && Number(det.items) === itemsBefore && [NEW_HEADLINE, "Paralegal", "I help attorneys", "Senior paralegal", "Stand-in reason"].every((w) => logs[0].d.indexOf(w) < 0),
+      "one activity log row \"profile_audit_erased\" holds the reason and the counts, and none of the profile's words: " + JSON.stringify(logs.map((x) => x.d)));
+    await $(p, "input[aria-label=Search]").fill(String(FL));
+    await $(p, "button:text-is('Search')").click();
+    ok(await until(async () => !(await has(p, "#pa-erased")) && !(await has(p, "button[aria-label='Profile audit of " + NAME(FL) + "']")) && await sr(p, `return [...r.querySelectorAll("tbody tr")].some((tr) => tr.textContent.includes("BD ${FL}"));`), 10000), "on the next list the member's \"Profile audit\" button is gone");
+    const adminCall = a.calls.find((x) => x.path === "/admin/profile-audit" && x.status === 200);
+    ok(!!adminCall && !!adminCall.session, "(the card read /admin/profile-audit with the team member's session)");
+    await a.ctx.close();
+    // A member who is not on the team: no admin area, no card, and the request itself is refused
+    a = await adminOpen(FL, ""); p = a.page;
+    await p.waitForTimeout(800);
+    ok(!(await has(p, "#profile-audit")) && !(await text(p)).includes("Profile audit") && !(await has(p, "input[aria-label=Search]")), "a member who is not on the team sees no People page and no \"Profile audit\" card");
+    await a.ctx.close();
+    // The member's own session, taken from a request of their own Dela AI page
+    s = await open(browser, FL); p = s.page;
+    await p.waitForTimeout(600);
+    const tok = s.gets.session || "";
+    const r2 = adminCall ? await fetch(adminCall.url.split("?")[0] + "?bd=" + FL, { headers: { "x-dela-session": tok } }) : null;
+    const refused = r2 ? { sent: !!tok, status: r2.status, body: (await r2.text()).slice(0, 200) } : null;
+    // The same request with the team member's session is answered, so the refusal is about who asks
+    const r3 = adminCall ? await fetch(adminCall.url.split("?")[0] + "?bd=" + FL, { headers: { "x-dela-session": adminCall.session } }) : null;
+    ok(!!r3 && r3.status === 200, "(the same request with the team member's session is answered)");
+    ok(!!refused && refused.sent && refused.status >= 400 && !/levels|criteria|"audit"/.test(refused.body), "the member's own session asking /admin/profile-audit is refused and gets no audit: " + JSON.stringify(refused));
     await s.ctx.close();
 
     if (failed.length) throw new Error(failed.length + " checks failed:\n- " + failed.join("\n- "));

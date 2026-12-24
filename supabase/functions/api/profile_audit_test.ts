@@ -10,7 +10,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
-import { CRITERIA, DATA_RULE, readBands, readWeights, WRITING_RULES } from "./lib/profiles/audit.ts";
+import { AUDIT_INFLIGHT, CRITERIA, DATA_RULE, readBands, readWeights, WRITING_RULES } from "./lib/profiles/audit.ts";
 import { FIELD_GUIDE, FIELD_SYSTEM } from "./lib/profiles/model.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 import { numberBlock } from "../../../tests/lib/test_numbers.ts";
@@ -25,6 +25,12 @@ const prompts: Array<{ system: string; user: string }> = [];
 let aiCalls = 0;
 // When set, every AI call waits for it: this is how two requests are made to overlap
 let aiGate: Promise<void> | null = null;
+// When set, the AI stand-in answers with this HTTP status (a provider that is down)
+let aiStatus = 0;
+// When set, it runs after the AI was asked and before its answer comes back (what happens "while the AI is writing")
+let whileAi: (() => Promise<unknown>) | null = null;
+// How often a request found the work already taken by another request and waited
+let busySeen = 0;
 let auditAnswer: (ask: string[]) => unknown = (ask) => ({ levels: Object.fromEntries(ask.map((id) => [id, { level: 2, reason: "Reason for " + id + "." }])) });
 let rewriteAnswer: unknown = { text: "A proposal." };
 let draftAnswer: unknown = { text: "I help small firms with discovery.", questions: ["Which firms?"] };
@@ -38,6 +44,8 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   prompts.push({ system, user });
   aiCalls++;
   if (aiGate) await aiGate;
+  if (whileAi) await whileAi();
+  if (aiStatus) return Response.json({ error: { message: "The stand-in provider is down." } }, { status: aiStatus });
   let out: unknown = {};
   if (system.includes("You review one freelancer's saved profile")) {
     const ask = (/^Judge these criteria: (.*)$/m.exec(user)?.[1] ?? "").split(", ").filter(Boolean);
@@ -51,7 +59,16 @@ const storage: Storage = {
   signUpload: (p) => Promise.resolve("https://storage.test/up/" + p), signDownload: (p, s) => Promise.resolve(`https://storage.test/get/${p}?exp=${s}`),
   size: () => Promise.resolve(1), read: () => Promise.reject(new Error("missing")), remove: () => Promise.resolve(), put: () => Promise.resolve(),
 };
-const deps: Deps = { rpc, env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com", AI_KEY_ENCRYPTION_SECRET: "test-encryption-secret-0123456789abcdefghijkl" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
+// The real database functions, counting the times a claim was refused as "busy"
+// failRpc: the database function that breaks when it is called next (a save that throws)
+let failRpc = "";
+const countingRpc: typeof rpc = async (fn, args) => {
+  if (failRpc && fn === failRpc) { failRpc = ""; throw new Error("the stand-in database refused " + fn); }
+  const r = await rpc(fn, args);
+  if (fn === "dela_profile_audit_claim" && (r as Record<string, unknown> | null)?.reason === "busy") busySeen++;
+  return r;
+};
+const deps: Deps = { rpc: countingRpc, env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com", AI_KEY_ENCRYPTION_SECRET: "test-encryption-secret-0123456789abcdefghijkl" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
 async function call(method: string, path: string, session: string, body?: unknown) {
   const res = await handle(new Request("http://localhost/functions/v1/api" + path, {
     method, headers: { origin: "https://lawfecta.com", "x-dela-session": session, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined,
@@ -77,6 +94,19 @@ const save = (who: M, body: Record<string, unknown>) => pool.query(`insert into 
 const used = async (who: M) => Number((await one("select coalesce(sum(used), 0) u from quota_usage where feature_key = 'ai.runs' and person_id = $1", [who.id])).u);
 const audits = async (who: M) => Number((await one("select count(*) n from profile_audits where person_id = $1", [who.id])).n);
 const rid = () => "pa-" + crypto.randomUUID();
+// Waits, for 10 seconds at most, until something is true. Never an open-ended loop: a test that waits for something
+// that will not come fails here with its reason instead of hanging the run.
+async function waitFor(what: () => boolean | Promise<boolean>, why: string) {
+  for (let i = 0; i < 500; i++) { if (await what()) return; await new Promise((res) => setTimeout(res, 20)); }
+  openGate(); // so the requests held at the gate end, and the tests after this one are not held up
+  throw new Error("waited 10 seconds for: " + why);
+}
+// Closes the gate in front of the AI stand-in; the function it returns opens it again
+let openGate: () => void = () => {};
+const closeGate = () => { let open!: () => void; aiGate = new Promise<void>((res) => { open = res; }); openGate = () => { open(); aiGate = null; }; return openGate; };
+const claims = async (who: M) => Number((await one("select count(*) n from profile_audit_inflight where person_id = $1", [who.id])).n);
+// The tests look often, so they are quick; the waiting time itself is the one in lib/profiles/audit.ts
+AUDIT_INFLIGHT.pollMs = 20;
 const FULL = { headline: "Civil Litigation Paralegal | Discovery & Trial Preparation", summary: "I help solo and small-firm litigators with discovery and trial preparation.",
   experience: "Litigation paralegal at a small firm from 2015 to 2021. Drafted discovery for attorney review and built trial binders.", education: "Paralegal certificate, 2014",
   services: [{ title: "Discovery drafting", for_whom: "litigators" }], skills: ["Discovery"], software: ["Clio"] };
@@ -330,22 +360,35 @@ Deno.test("a rewrite uses one action and is kept on the item; the same request t
   assertEquals([aiCalls - n, await used(fl) - u], [2, 2], "six posts of two request ids: two AI calls and two actions");
   // Finding 2: the same new request id sent twice at the same moment with another "attempt" (and lawfecta_once on a
   // member who is on Lawfecta's key anyway) is one action
-  rewriteAnswer = { text: "A second try." };
-  let open2!: () => void;
-  aiGate = new Promise<void>((res) => { open2 = res; });
+  // AI review of step 149, finding 2: and one AI call. Before, each of the two asked the AI though one was counted.
+  rewriteAnswer = { text: "A third try, asked for twice at once." };
+  const open2 = closeGate(), busy0 = busySeen;
   const twin = rid();
   const both = [call("POST", "/profile/audit/rewrite", fl.token, { item_id: summaryItem, request_id: twin, attempt: 0, answers: [] }),
     call("POST", "/profile/audit/rewrite", fl.token, { item_id: summaryItem, request_id: twin, attempt: 1, lawfecta_once: true, answers: [] })];
-  while (aiCalls - n < 4) await new Promise((res) => setTimeout(res, 20));
-  open2(); aiGate = null;
+  await waitFor(() => aiCalls - n === 3 && busySeen > busy0, "one request with the AI and the other waiting for it");
+  assertEquals(await claims(fl), 1, "the work is claimed while the AI writes");
+  open2();
   const done = await Promise.all(both);
-  assertEquals([done.map((x) => x.body.ok), await used(fl) - u], [[true, true], 3], "one request id is one action, whatever attempt it carries");
-  assertEquals((await call("POST", "/profile/audit/rewrite", fl.token, { item_id: summaryItem, request_id: twin, attempt: 5, answers: [] })).body.item.rewrite, "A second try.");
-  assertEquals([aiCalls - n, await used(fl) - u], [4, 3]);
+  assertEquals([done.map((x) => x.body.ok), done.map((x) => x.body.item.rewrite), aiCalls - n, await used(fl) - u, await claims(fl)],
+    [[true, true], ["A third try, asked for twice at once.", "A third try, asked for twice at once."], 3, 3, 0], "two requests at once for one item: one AI call, one action, one stored proposal, and the claim is given back");
+  rewriteAnswer = { text: "This must never be written." };
+  assertEquals((await call("POST", "/profile/audit/rewrite", fl.token, { item_id: summaryItem, request_id: twin, attempt: 5, answers: [] })).body.item.rewrite, "A third try, asked for twice at once.");
+  assertEquals([aiCalls - n, await used(fl) - u], [3, 3]);
+  // Two different request ids for the same item at the same moment (a double click that made two ids): still one
+  rewriteAnswer = { text: "A second try." };
+  const open3 = closeGate(), busy1 = busySeen;
+  const pair = [call("POST", "/profile/audit/rewrite", fl.token, { item_id: summaryItem, request_id: rid(), attempt: 6, answers: [] }),
+    call("POST", "/profile/audit/rewrite", fl.token, { item_id: summaryItem, request_id: rid(), attempt: 7, answers: [] })];
+  await waitFor(() => aiCalls - n === 4 && busySeen > busy1, "one of two different requests with the AI and the other waiting");
+  open3();
+  const pairDone = await Promise.all(pair);
+  assertEquals([pairDone.map((x) => [x.body.ok, x.body.item.rewrite]), aiCalls - n, await used(fl) - u, await claims(fl)], [[[true, "A second try."], [true, "A second try."]], 4, 4, 0],
+    "two request ids at once for one item: one AI call and one action; both read the stored proposal");
   // An unusable answer: no action, and the proposal before stays
   rewriteAnswer = { text: "   " };
   const bad = (await call("POST", "/profile/audit/rewrite", fl.token, { item_id: summaryItem, request_id: rid(), answers: [] })).body;
-  assertEquals([bad.ok, bad.reason, await used(fl) - u], [false, "ai_failed", 3]);
+  assertEquals([bad.ok, bad.reason, await used(fl) - u], [false, "ai_failed", 4]);
   assertEquals((await call("GET", "/profile/audit", fl.token)).body.audit.parts[1].item.rewrite, "A second try.");
   // The headline: one line of plain words, within the box
   rewriteAnswer = { text: "**Civil Litigation Paralegal** | Discovery\n& Trial Preparation" };
@@ -518,23 +561,25 @@ Deno.test("probe: an older run request sent again, the same request with another
   assertEquals((await call("POST", "/profile/audit/run", pr.token, { request_id: a })).body.audit.stale, true);
   assertEquals([aiCalls - n, await used(pr) - u, await audits(pr)], [2, 2, 2]);
   // The same new request id twice at the same moment, with attempt 0 and 1 (before: 2 actions)
-  const gate = () => { let open!: () => void; aiGate = new Promise<void>((res) => { open = res; }); return () => { open(); aiGate = null; }; };
-  const waitFor = async (calls: number) => { for (let i = 0; i < 500 && aiCalls - n < calls; i++) await new Promise((res) => setTimeout(res, 20)); };
-  let open = gate();
+  // AI review of step 149, finding 2: and one AI call (before: each of the two asked the AI, though one was counted)
+  let open = closeGate(), busy = busySeen;
   const same = rid();
   let both = [call("POST", "/profile/audit/run", pr.token, { request_id: same, attempt: 0 }), call("POST", "/profile/audit/run", pr.token, { request_id: same, attempt: 1 })];
-  await waitFor(4); open();
+  await waitFor(() => aiCalls - n === 3 && busySeen > busy, "one run with the AI and the other waiting for it");
+  assertEquals(await claims(pr), 1, "the work is claimed while the AI reads the profile");
+  open();
   let done = await Promise.all(both);
-  assertEquals([done.map((x) => x.body.ok), done[0].body.audit.id === done[1].body.audit.id, aiCalls - n, await used(pr) - u, await audits(pr)], [[true, true], true, 4, 3, 3],
-    "the same request with two attempts, at once: one action and one audit");
+  assertEquals([done.map((x) => x.body.ok), done[0].body.audit.id === done[1].body.audit.id, aiCalls - n, await used(pr) - u, await audits(pr), await claims(pr)], [[true, true], true, 3, 3, 3, 0],
+    "the same request with two attempts, at once: one AI call, one action, one audit, and the claim is given back");
   // Two different request ids at the same moment, for the same saved profile (before: 2 actions and 2 audits)
   await save(pr, { ...FULL, headline: "Litigation Paralegal for solo attorneys" });
-  open = gate();
+  open = closeGate(); busy = busySeen;
   both = [call("POST", "/profile/audit/run", pr.token, { request_id: rid() }), call("POST", "/profile/audit/run", pr.token, { request_id: rid(), attempt: 2 })];
-  await waitFor(6); open();
+  await waitFor(() => aiCalls - n === 4 && busySeen > busy, "one of two runs with the AI and the other waiting for it");
+  open();
   done = await Promise.all(both);
-  assertEquals([done.map((x) => x.body.ok), done[0].body.audit.id === done[1].body.audit.id, aiCalls - n, await used(pr) - u, await audits(pr)], [[true, true], true, 6, 4, 4],
-    "two requests at once for one state of the profile: one action and one audit");
+  assertEquals([done.map((x) => x.body.ok), done[0].body.audit.id === done[1].body.audit.id, aiCalls - n, await used(pr) - u, await audits(pr), await claims(pr)], [[true, true], true, 4, 4, 4, 0],
+    "two requests at once for one state of the profile: one AI call, one action and one audit");
   assertEquals(Number((await one("select count(*) n from profile_audit_items i join profile_audits a on a.id = i.audit_id where a.person_id = $1 group by a.id order by count(*) desc limit 1", [pr.id]))?.n ?? 0) <= 6, true);
 });
 
@@ -627,7 +672,218 @@ Deno.test("out of Dela AI actions: the existing answer, and the stored audit sta
   assertEquals([r.ok, r.reason, aiCalls - n, await audits(thin) - before], [false, "no_credits_left", 0, 0], JSON.stringify(r));
   const g = (await call("GET", "/profile/audit", thin.token)).body;
   assert(g.ok && g.audit && g.audit.stale && g.can_run, "the audit they have is still there");
+  // AI review of step 149, finding 6c: and a rewrite asked for with no actions left gets the same answer, with no AI call
+  const head = g.audit.parts[0].item;
+  assertEquals([head.kind, head.target_field], ["questions", "headline"]);
+  const w = (await call("POST", "/profile/audit/rewrite", thin.token, { item_id: head.id, request_id: rid(), answers: ["Bookkeeper for small law firms", ""] })).body;
+  assertEquals([w.ok, w.reason, aiCalls - n, await claims(thin)], [false, "no_credits_left", 0, 0], JSON.stringify(w));
+  assertEquals((await one("select rewrite from profile_audit_items where id = $1", [head.id])).rewrite, "", "and nothing was written on the item");
 });
+
+// ---------- AI review of step 149 (2026-12-24): the findings, each with its test ----------
+const SSN_LINE = "My SSN is 123-45-6789."; // a made-up number in the shape of one
+const CLIENT_LINE = "For my client Jane Roe, date of birth 03/04/1980, case number 2024-CV-01234, I built the trial binder.";
+const okAnswer = (ask: string[]) => ({ levels: Object.fromEntries(ask.map((id) => [id, { level: id === "s1" ? 1 : 2, reason: "Reason for " + id + "." }])),
+  help: [{ part: "summary", kind: "rewrite", priority: "high", title: "Say who you help", reason: "The summary says \"firms\" and not which.", questions: [] }] });
+
+Deno.test("finding 1: sensitive data in the saved profile stops a run before any AI call, and cannot be confirmed past", async () => {
+  const sd = await member(10, "fl_pro", "Sara Sensitive");
+  await save(sd, { ...FULL, education: FULL.education + ". " + SSN_LINE });
+  auditAnswer = okAnswer;
+  const u = await used(sd), n = aiCalls;
+  assertEquals((await one("select dela_switch_on('client_details_allowed', $1) o", [sd.id])).o, true, "the sensitive data rule is on for this member, as on the site");
+  for (const body of [{ request_id: rid() }, { request_id: rid(), confirm_no_client_info: true }]) {
+    const r = (await call("POST", "/profile/audit/run", sd.token, body)).body;
+    assertEquals([r.ok, r.reason, typeof r.message, Array.isArray(r.kinds) && r.kinds.length > 0], [false, "sensitive_data", "string", true], JSON.stringify(r));
+  }
+  assertEquals([aiCalls - n, await used(sd) - u, await audits(sd), await claims(sd)], [0, 0, 0, 0], "nothing went to the AI, nothing was counted, nothing was stored");
+  assert(!JSON.stringify(prompts.slice(-3)).includes("123-45-6789"), "the number never reached the AI");
+  // Taken out of the box and saved again, the audit runs
+  await save(sd, FULL);
+  const ok = (await call("POST", "/profile/audit/run", sd.token, { request_id: rid() })).body;
+  assertEquals([ok.ok, aiCalls - n, await used(sd) - u, await audits(sd)], [true, 1, 1, 1], JSON.stringify(ok).slice(0, 200));
+});
+
+Deno.test("finding 1: client details in a box bring the reminder, and the run goes on once the member confirms; with the older check too", async () => {
+  const withClient = { ...FULL, experience: FULL.experience + " " + CLIENT_LINE };
+  auditAnswer = okAnswer;
+  // The sensitive data rule on (client_details_allowed): a profile is read by other members, so client details bring the "public" reminder
+  const cd = await member(11, "fl_pro", "Cleo Details");
+  await save(cd, withClient);
+  let u = await used(cd), n = aiCalls;
+  const first = (await call("POST", "/profile/audit/run", cd.token, { request_id: rid() })).body;
+  assertEquals([first.ok, first.reason, first.rule, typeof first.note, aiCalls - n, await used(cd) - u, await audits(cd)], [false, "looks_like_client_info", "public", "string", 0, 0, 0], JSON.stringify(first));
+  const sure = (await call("POST", "/profile/audit/run", cd.token, { request_id: rid(), confirm_no_client_info: true })).body;
+  assertEquals([sure.ok, aiCalls - n, await used(cd) - u, await audits(cd)], [true, 1, 1, 1], JSON.stringify(sure).slice(0, 200));
+  // The switch off: the check from before step 9c. Client details warn and can be confirmed; so does a number in the shape of an SSN.
+  await pool.query("update feature_switches set state = 'off' where key = 'client_details_allowed'");
+  try {
+    const old = await member(12, "fl_pro", "Olden Check");
+    await save(old, withClient);
+    u = await used(old); n = aiCalls;
+    const warn = (await call("POST", "/profile/audit/run", old.token, { request_id: rid() })).body;
+    assertEquals([warn.ok, warn.reason, warn.rule, warn.message, aiCalls - n, await audits(old)], [false, "looks_like_client_info", undefined, undefined, 0, 0], JSON.stringify(warn));
+    await save(old, { ...FULL, education: FULL.education + ". " + SSN_LINE });
+    const ssn = (await call("POST", "/profile/audit/run", old.token, { request_id: rid() })).body;
+    assertEquals([ssn.ok, ssn.reason, aiCalls - n, await used(old) - u, await audits(old)], [false, "looks_like_client_info", 0, 0, 0], "with the older check an SSN-shaped number is stopped the same way: " + JSON.stringify(ssn));
+    await save(old, withClient);
+    const went = (await call("POST", "/profile/audit/run", old.token, { request_id: rid(), confirm_no_client_info: true })).body;
+    assertEquals([went.ok, aiCalls - n, await used(old) - u, await audits(old)], [true, 1, 1, 1], JSON.stringify(went).slice(0, 200));
+  } finally {
+    await pool.query("update feature_switches set state = 'everyone' where key = 'client_details_allowed'");
+  }
+});
+
+Deno.test("finding 2: a second request while the first is with the AI answers busy when its wait runs out; a claim left behind is taken over", async () => {
+  const bz = await member(13, "fl_pro", "Bo Busy");
+  await save(bz, FULL);
+  auditAnswer = okAnswer;
+  const u = await used(bz), n = aiCalls, wait = AUDIT_INFLIGHT.waitMs;
+  AUDIT_INFLIGHT.waitMs = 200;
+  try {
+    const open = closeGate();
+    const first = call("POST", "/profile/audit/run", bz.token, { request_id: rid() });
+    await waitFor(() => aiCalls - n === 1, "the first run with the AI");
+    const t0 = Date.now();
+    const second = (await call("POST", "/profile/audit/run", bz.token, { request_id: rid() })).body;
+    assertEquals([second, aiCalls - n, await used(bz) - u, await audits(bz)], [{ ok: false, reason: "busy" }, 1, 0, 0], "the second waited, then said busy: no AI call and no action of its own");
+    assert(Date.now() - t0 >= 150 && Date.now() - t0 < 5000, "it waited about as long as the setting says");
+    open();
+    const done = (await first).body;
+    assertEquals([done.ok, aiCalls - n, await used(bz) - u, await audits(bz), await claims(bz)], [true, 1, 1, 1, 0], "the first was not disturbed");
+    // A rewrite: another request holds the item (a claim made here by hand)
+    const item = done.audit.parts[1].item.id;
+    rewriteAnswer = { text: "I help solo litigators with discovery." };
+    await pool.query("insert into profile_audit_inflight (person_id, work_key) values ($1, $2)", [bz.id, "rewrite:" + item]);
+    const held = (await call("POST", "/profile/audit/rewrite", bz.token, { item_id: item, request_id: rid() })).body;
+    assertEquals([held, aiCalls - n, await used(bz) - u, await claims(bz)], [{ ok: false, reason: "busy" }, 1, 1, 1], "busy: nothing asked, nothing counted, and the other request's claim is left alone");
+    // The request that held it died: once the claim is older than the expiry it is taken over, and released after
+    await pool.query("update profile_audit_inflight set claimed_at = now() - make_interval(secs => $2) where person_id = $1", [bz.id, AUDIT_INFLIGHT.expirySeconds + 5]);
+    const took = (await call("POST", "/profile/audit/rewrite", bz.token, { item_id: item, request_id: rid() })).body;
+    assertEquals([took.ok, took.item?.rewrite, aiCalls - n, await used(bz) - u, await claims(bz)], [true, "I help solo litigators with discovery.", 2, 2, 0], JSON.stringify(took).slice(0, 200));
+    // A claim on other work of the same member (another item) is not in the way
+    await pool.query("insert into profile_audit_inflight (person_id, work_key) values ($1, $2)", [bz.id, "rewrite:" + crypto.randomUUID()]);
+    const free = (await call("POST", "/profile/audit/rewrite", bz.token, { item_id: item, request_id: rid() })).body;
+    assertEquals([free.ok, aiCalls - n, await used(bz) - u], [true, 3, 3]);
+    await pool.query("delete from profile_audit_inflight where person_id = $1", [bz.id]);
+  } finally {
+    AUDIT_INFLIGHT.waitMs = wait; aiGate = null;
+  }
+  assert(AUDIT_INFLIGHT.expirySeconds > 220 && AUDIT_INFLIGHT.waitMs < AUDIT_INFLIGHT.expirySeconds * 1000, "a claim outlives the longest AI call (110 seconds, twice), and a wait is shorter than a claim");
+});
+
+Deno.test("finding 2: the first request fails while a second waits: the second does the work itself, one AI call at a time", async () => {
+  const tk = await member(14, "fl_pro", "Tova Takeover");
+  await save(tk, FULL);
+  const u = await used(tk), n = aiCalls, busy = busySeen;
+  // The first answer cannot be used, the second can
+  auditAnswer = (ask) => (aiCalls - n === 1 ? { levels: {} } : okAnswer(ask));
+  const open = closeGate();
+  const both = [call("POST", "/profile/audit/run", tk.token, { request_id: rid() }), call("POST", "/profile/audit/run", tk.token, { request_id: rid() })];
+  await waitFor(() => aiCalls - n === 1 && busySeen > busy, "one run with the AI and the other waiting");
+  open();
+  const done = (await Promise.all(both)).map((x) => x.body);
+  assertEquals([done.map((d) => d.ok).sort(), done.find((d) => !d.ok)?.reason, aiCalls - n, await used(tk) - u, await audits(tk), await claims(tk)], [[false, true], "ai_failed", 2, 1, 1, 0],
+    "the failed one counted nothing; the one that waited then ran and counted once");
+});
+
+Deno.test("finding 3: an action is counted only when the answer was stored (the switch goes off while the AI writes; a save that breaks)", async () => {
+  const sv = await member(15, "fl_pro", "Sven Save");
+  await save(sv, FULL);
+  auditAnswer = okAnswer;
+  const u = await used(sv), n = aiCalls;
+  const reserved = async () => Number((await one("select coalesce(sum(reserved), 0) r from quota_usage where feature_key = 'ai.runs' and person_id = $1", [sv.id])).r);
+  try {
+    // A run: the AI answers, and by then the audit is off
+    whileAi = () => pool.query("update feature_switches set state = 'off' where key = 'profile_audit'");
+    const r = (await call("POST", "/profile/audit/run", sv.token, { request_id: rid() })).body;
+    whileAi = null;
+    assertEquals([r, aiCalls - n, await used(sv) - u, await reserved(), await audits(sv), await claims(sv)], [{ ok: false, reason: "not_open" }, 1, 0, 0, 0, 0],
+      "the AI answered, the save refused: no action is counted, none stays reserved, nothing is stored");
+    await pool.query("update feature_switches set state = 'everyone' where key = 'profile_audit'");
+    // A save that throws: the same, and the member can try again
+    failRpc = "dela_profile_audit_write";
+    const broke = await call("POST", "/profile/audit/run", sv.token, { request_id: rid() });
+    assertEquals([broke.status, aiCalls - n, await used(sv) - u, await reserved(), await audits(sv), await claims(sv)], [500, 2, 0, 0, 0, 0], JSON.stringify(broke.body));
+    const ok = (await call("POST", "/profile/audit/run", sv.token, { request_id: rid() })).body;
+    assertEquals([ok.ok, aiCalls - n, await used(sv) - u, await audits(sv)], [true, 3, 1, 1], "and a run that is stored counts one: " + JSON.stringify(ok).slice(0, 200));
+    // A rewrite, the same two ways
+    const item = ok.audit.parts[1].item.id;
+    rewriteAnswer = { text: "I help solo litigators with discovery." };
+    whileAi = () => pool.query("update feature_switches set state = 'off' where key = 'profile_audit'");
+    const w = (await call("POST", "/profile/audit/rewrite", sv.token, { item_id: item, request_id: rid() })).body;
+    whileAi = null;
+    assertEquals([w, aiCalls - n, await used(sv) - u, await reserved(), await claims(sv)], [{ ok: false, reason: "not_open" }, 4, 1, 0, 0], "a rewrite that could not be kept counts nothing");
+    await pool.query("update feature_switches set state = 'everyone' where key = 'profile_audit'");
+    failRpc = "dela_profile_audit_rewrite_set";
+    const broke2 = await call("POST", "/profile/audit/rewrite", sv.token, { item_id: item, request_id: rid() });
+    assertEquals([broke2.status, aiCalls - n, await used(sv) - u, await reserved(), await claims(sv)], [500, 5, 1, 0, 0]);
+    assertEquals((await one("select rewrite from profile_audit_items where id = $1", [item])).rewrite, "", "nothing was written on the item");
+    const kept = (await call("POST", "/profile/audit/rewrite", sv.token, { item_id: item, request_id: rid() })).body;
+    assertEquals([kept.ok, kept.item.rewrite, await used(sv) - u], [true, "I help solo litigators with discovery.", 2], "and a rewrite that is kept counts one");
+  } finally {
+    whileAi = null; failRpc = "";
+    await pool.query("update feature_switches set state = 'everyone' where key = 'profile_audit'");
+  }
+});
+
+Deno.test("finding 6b: the AI answers with a server error: no action, nothing stored, for a run and for a rewrite", async () => {
+  const dn = await member(16, "fl_pro", "Dana Down");
+  await save(dn, FULL);
+  auditAnswer = okAnswer;
+  const u = await used(dn), n = aiCalls;
+  try {
+    aiStatus = 500;
+    const r = (await call("POST", "/profile/audit/run", dn.token, { request_id: rid() })).body;
+    assertEquals([r.ok, r.reason, aiCalls - n >= 1, await used(dn) - u, await audits(dn), await claims(dn)], [false, "ai_failed", true, 0, 0, 0], JSON.stringify(r));
+    assertEquals((await call("GET", "/profile/audit", dn.token)).body.audit, null);
+    aiStatus = 0;
+    const ok = (await call("POST", "/profile/audit/run", dn.token, { request_id: rid() })).body;
+    assertEquals([ok.ok, await used(dn) - u, await audits(dn)], [true, 1, 1], JSON.stringify(ok).slice(0, 200));
+    const item = ok.audit.parts[1].item.id, m = aiCalls;
+    aiStatus = 503;
+    const w = (await call("POST", "/profile/audit/rewrite", dn.token, { item_id: item, request_id: rid() })).body;
+    assertEquals([w.ok, w.reason, aiCalls - m >= 1, await used(dn) - u, await claims(dn)], [false, "ai_failed", true, 1, 0], JSON.stringify(w));
+    assertEquals((await one("select rewrite, rewrite_request_ids ids from profile_audit_items where id = $1", [item])), { rewrite: "", ids: [] }, "nothing was written on the item");
+  } finally {
+    aiStatus = 0;
+  }
+});
+
+Deno.test("finding 6e: the owner of an agency (Freelancer Business) audits their own profile like any freelancer", async () => {
+  const before = (await one("select state from feature_switches where key = 'agency_team'")).state;
+  await pool.query("update feature_switches set state = 'everyone' where key = 'agency_team'");
+  try {
+    const ag = await member(17, "fl_business", "Agnes Agency");
+    assert((await call("GET", "/agency", ag.token)).body.agency, "Freelancer Business makes the account an agency");
+    await save(ag, FULL);
+    auditAnswer = okAnswer;
+    const u = await used(ag), n = aiCalls;
+    const g = (await call("GET", "/profile/audit", ag.token)).body;
+    assertEquals([g.ok, g.on, g.can_run, g.audit], [true, true, true, null]);
+    const r = (await call("POST", "/profile/audit/run", ag.token, { request_id: rid() })).body;
+    assertEquals([r.ok, r.audit.parts.length, aiCalls - n, await used(ag) - u, await audits(ag)], [true, 6, 1, 1, 1], JSON.stringify(r).slice(0, 200));
+    assert(prompts.at(-1)!.user.includes(FULL.summary), "it is their own freelancer profile that was read");
+    rewriteAnswer = { text: "I help solo litigators with discovery." };
+    const w = (await call("POST", "/profile/audit/rewrite", ag.token, { item_id: r.audit.parts[1].item.id, request_id: rid() })).body;
+    assertEquals([w.ok, w.item.rewrite, await used(ag) - u], [true, "I help solo litigators with discovery.", 2]);
+  } finally {
+    await pool.query("update feature_switches set state = $1 where key = 'agency_team'", [before]);
+  }
+});
+
+Deno.test("finding 5: the most questions for one part is a whole number from 1 to 8, refused at the settings page otherwise", async () => {
+  const boss = await member(18, "fl_free", "Olive Owner");
+  await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [boss.id]);
+  const set = async (value: unknown) => (await call("POST", "/admin/settings", boss.token, { key: "profile_audit.questions_max", value, status: "C", reason: "test" })).body.data;
+  for (const bad of [0, 9, -1, 2.5, 100]) {
+    assertEquals(await set(bad), { ok: false, reason: "bad_value", message: "Enter a whole number from 1 to 8." }, "refused: " + bad);
+  }
+  assertEquals((await one("select value from settings where key = 'profile_audit.questions_max'")).value, 5, "and the setting is as it was");
+  assertEquals([(await set(8)).ok, (await one("select value from settings where key = 'profile_audit.questions_max'")).value], [true, 8]);
+  assertEquals([(await set(1)).ok, (await set(5)).ok, (await one("select value from settings where key = 'profile_audit.questions_max'")).value], [true, true, 5]);
+});
+
 
 Deno.test("the Lawfecta Team reads the latest audit; a member cannot", async () => {
   const r = await call("GET", "/admin/profile-audit?bd=" + fl.bd, team.token);
@@ -660,6 +916,51 @@ Deno.test("the switch turned off after audits exist: the member reads nothing, t
   assertEquals((await call("POST", "/profile/audit/state", fl.token, { item_id: summaryItem, state: "dismissed" })).body, { ok: false, reason: "not_open" });
   assertEquals((await call("POST", "/profile/audit/rewrite", fl.token, { item_id: summaryItem, request_id: rid() })).body, { ok: false, reason: "not_open" });
   assertEquals([await audits(fl), (await call("GET", "/admin/profile-audit?bd=" + fl.bd, team.token)).body.data.audits], [2, 2]);
+});
+
+Deno.test("finding 4: the Lawfecta Team removes a member's stored audits with a reason; it is logged without the text; nobody else can", async () => {
+  // The switch is off here (the test above): stored audits can be removed all the same
+  const rev = await member(19, "fl_free", "Rita Reviewer");
+  await pool.query("insert into staff_roles (person_id, role) values ($1, 'reviewer')", [rev.id]);
+  await pool.query("insert into profile_audit_prefs (person_id, education_none) values ($1, true) on conflict (person_id) do update set education_none = true", [fl.id]);
+  const items = async (who: M) => Number((await one("select count(*) n from profile_audit_items where person_id = $1", [who.id])).n);
+  const logged = async () => (await pool.query("select actor_type, actor_id, object_type, detail from audit_log where action = 'profile_audit_erased' and object_id = $1 order by id", [fl.id])).rows;
+  const nAudits = await audits(fl), nItems = await items(fl), others = await audits(thin);
+  const profileWas = (await one("select body::text b from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).b;
+  assert(nAudits === 2 && nItems > 0 && others > 0, "there is something to remove, and another member's audits to leave alone");
+  const body = { bd: fl.bd, reason: "The member asked for their audit copies to be removed." };
+  for (const who of [fl, att, other]) assertEquals((await call("POST", "/admin/profile-audit/erase", who.token, body)).status, 403, "a member is refused");
+  assertEquals((await call("POST", "/admin/profile-audit/erase", "", body)).status, 401);
+  assertEquals((await call("POST", "/admin/profile-audit/erase", rev.token, body)).status, 403, "a reviewer reads the audit and cannot remove it");
+  // A plain delete is refused by the table itself
+  let refused = "";
+  await pool.query("delete from profile_audits where person_id = $1", [fl.id]).catch((e: Error) => { refused = String(e.message); });
+  assertEquals(refused, "profile_audits is append-only");
+  for (const bad of [{ bd: fl.bd }, { bd: fl.bd, reason: "   " }]) assertEquals((await call("POST", "/admin/profile-audit/erase", team.token, bad)).body.data, { ok: false, reason: "reason_needed" });
+  for (const bad of [{ reason: "x" }, { bd: 0, reason: "x" }, { bd: 999999999, reason: "x" }]) assertEquals((await call("POST", "/admin/profile-audit/erase", team.token, bad)).body.data, { ok: false, reason: "not_found" });
+  assertEquals([await audits(fl), await items(fl), (await logged()).length], [nAudits, nItems, 0], "nothing was removed or logged so far");
+  // A claim left in flight goes with the rest
+  await pool.query("insert into profile_audit_inflight (person_id, work_key) values ($1, 'run:left-behind')", [fl.id]);
+  const r = await call("POST", "/admin/profile-audit/erase", team.token, body);
+  assertEquals([r.status, r.body.data], [200, { ok: true, bd_member_id: fl.bd, name: "Fran Lance", erased: true, audits: nAudits, items: nItems }]);
+  assertEquals([await audits(fl), await items(fl), await claims(fl), await audits(thin)], [0, 0, 0, others], "the audits, the help items and the claim are gone; another member's stay");
+  assertEquals((await one("select education_none e from profile_audit_prefs where person_id = $1", [fl.id])).e, true, "the member's choices stay");
+  assertEquals((await one("select body::text b from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).b, profileWas, "and so does the profile");
+  const log = await logged();
+  assert(!JSON.stringify(log).includes("A second try") && !JSON.stringify(log).includes("litigators"), "no word of the profile or of a proposal is in the log");
+  assertEquals(log, [{ actor_type: "staff", actor_id: team.id, object_type: "person", detail: { reason: body.reason, audits: nAudits, items: nItems, claims: 1 } }], "one line: who, whom, why and how many");
+  // The same click again: nothing to remove, nothing new in the log
+  const again = (await call("POST", "/admin/profile-audit/erase", team.token, body)).body.data;
+  assertEquals([again, (await logged()).length], [{ ok: true, bd_member_id: fl.bd, name: "Fran Lance", erased: false, audits: 0, items: 0 }, 1]);
+  // A plain delete is still refused after an erase
+  refused = "";
+  await pool.query("delete from profile_audits where person_id = $1", [thin.id]).catch((e: Error) => { refused = String(e.message); });
+  assertEquals([refused, await audits(thin)], ["profile_audits is append-only", others]);
+  assertEquals((await call("GET", "/admin/profile-audit?bd=" + fl.bd, team.token)).body.data, { ok: true, name: "Fran Lance", bd_member_id: fl.bd, audits: 0, audit: null });
+  // The member starts again from nothing
+  await pool.query("update feature_switches set state = 'everyone' where key = 'profile_audit'");
+  const g = (await call("GET", "/profile/audit", fl.token)).body;
+  assertEquals([g.ok, g.on, g.audit, g.can_run, g.prefs], [true, true, null, true, { education_none: true }]);
 });
 
 Deno.test("cleanup: the switches go back as they were", async () => {

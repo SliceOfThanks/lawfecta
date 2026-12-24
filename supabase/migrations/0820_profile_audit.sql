@@ -3,7 +3,7 @@
 -- 2 Useful, 3 Strong), each part at most one help item (a rewrite, a few questions, or advice). The server works out
 -- the number from the levels and the weights; the AI never returns one. Nothing here writes the profile.
 -- Behind the switch profile_audit (off). The number has its own switch, profile_audit_score (off).
--- Additive: two switches, five settings, three tables and functions. Nothing is removed, renamed or replaced.
+-- Additive: two switches, five settings, four tables and functions. Nothing is removed, renamed or replaced.
 
 insert into feature_switches (key, label, gate) values
   ('profile_audit', 'Profile audit by Dela AI: a freelancer''s profile reviewed part by part, with rewrites and questions (step 149)', 'Stacey''s agent check of step 149, then her word'),
@@ -18,7 +18,9 @@ insert into settings (key, value, label, section, unit, status, source, note) va
   ('profile_audit.questions_max', '5'::jsonb, 'Profile audit: the most questions Dela AI asks for one part', 'Profile audit', 'questions', 'C', 'Stacey 2026-12-24 (step 149 brief: "Up to 5 short questions"; suggested by Claude)', 'Between 1 and 8. Any answer may be left empty.')
 on conflict (key) do nothing;
 
--- One row for each audit run. Append-only: the history is kept, a correction is a new run.
+-- One row for each audit run. Append-only: the history is kept, a correction is a new run. A row is never changed.
+-- The one way a row leaves is dela_profile_audit_erase (the Lawfecta Team, with a reason, written to the audit log):
+-- an audit holds a copy of what the member wrote, and a member may ask for their copies to be removed.
 create table if not exists profile_audits (
   id uuid primary key default gen_random_uuid(),
   person_id uuid not null references people(id),
@@ -39,7 +41,11 @@ alter table profile_audits enable row level security;
 revoke all on profile_audits from public, anon, authenticated;
 create index if not exists profile_audits_person on profile_audits (person_id, created_at desc);
 create or replace function dela_profile_audits_append_only() returns trigger language plpgsql set search_path = public, extensions, pg_temp as $$
-begin raise exception 'profile_audits is append-only'; end $$;
+begin
+  -- Only dela_profile_audit_erase sets this, for its own transaction; every other delete and every update is refused
+  if tg_op = 'DELETE' and current_setting('dela.profile_audit_erase', true) = 'on' then return old; end if;
+  raise exception 'profile_audits is append-only';
+end $$;
 revoke all on function dela_profile_audits_append_only() from public, anon, authenticated;
 drop trigger if exists profile_audits_append_only on profile_audits;
 create trigger profile_audits_append_only before update or delete on profile_audits for each row execute function dela_profile_audits_append_only();
@@ -83,6 +89,21 @@ create table if not exists profile_audit_prefs (
 );
 alter table profile_audit_prefs enable row level security;
 revoke all on profile_audit_prefs from public, anon, authenticated;
+
+-- The work Dela AI is doing for a member right now: one row while an audit run or a rewrite waits for the AI's answer,
+-- so a second request for the same work (two tabs, a double click) waits for the first and never calls the AI too.
+-- work_key: 'run:' + the profile hash + ':' + the id of the audit before (or 'first'), or 'rewrite:' + the item id.
+-- A claim is released when the request ends; one left behind (a request that died) is taken over once it is older
+-- than the time the api passes in (AUDIT_INFLIGHT in lib/profiles/audit.ts, the one place that number lives).
+create table if not exists profile_audit_inflight (
+  person_id uuid not null references people(id),
+  work_key text not null check (length(work_key) between 1 and 200),
+  token uuid not null default gen_random_uuid(),
+  claimed_at timestamptz not null default clock_timestamp(),
+  primary key (person_id, work_key)
+);
+alter table profile_audit_inflight enable row level security;
+revoke all on profile_audit_inflight from public, anon, authenticated;
 
 -- May this person use the audit: the switch is on for them and they have a Freelancer workspace that is not closed
 create or replace function dela_profile_audit_may(p_person uuid) returns boolean language sql stable set search_path = public, extensions, pg_temp as $$
@@ -224,6 +245,57 @@ begin
   return jsonb_build_object('ok', true, 'prefs', jsonb_build_object('education_none', p_education_none));
 end $$;
 
+-- Takes the claim on one piece of work, or says another request holds it ("busy"). A claim older than p_expiry_seconds
+-- was left behind and is taken over. The token is what releases it, so a request never releases another one's claim.
+create or replace function dela_profile_audit_claim(p_person uuid, p_key text, p_expiry_seconds int) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare v_key text := left(btrim(coalesce(p_key, '')), 200); v_token uuid;
+begin
+  if not dela_profile_audit_may(p_person) then return jsonb_build_object('ok', false, 'reason', 'not_open'); end if;
+  if v_key = '' then return jsonb_build_object('ok', false, 'reason', 'bad_request'); end if;
+  insert into profile_audit_inflight as f (person_id, work_key) values (p_person, v_key)
+  on conflict (person_id, work_key) do update set token = gen_random_uuid(), claimed_at = clock_timestamp()
+    where f.claimed_at < clock_timestamp() - make_interval(secs => greatest(coalesce(p_expiry_seconds, 0), 1))
+  returning f.token into v_token;
+  if v_token is null then return jsonb_build_object('ok', false, 'reason', 'busy'); end if;
+  return jsonb_build_object('ok', true, 'token', v_token);
+end $$;
+
+-- Gives the claim back. Not tied to the switch: a claim is always released, whatever happened meanwhile.
+create or replace function dela_profile_audit_release(p_person uuid, p_key text, p_token uuid) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare n int;
+begin
+  delete from profile_audit_inflight where person_id = p_person and work_key = left(btrim(coalesce(p_key, '')), 200) and token = p_token;
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', true, 'released', n > 0);
+end $$;
+
+-- For the Lawfecta Team (owner or support): removes every stored audit of one person, with the help items and their
+-- proposals, and any claim in flight. These hold copies of what the member wrote on their profile. The member's
+-- choices (profile_audit_prefs) and the profile itself stay. One line goes to the audit log: who, whom, the reason and
+-- how many rows, never the text. A second call finds nothing, removes nothing and logs nothing.
+create or replace function dela_profile_audit_erase(p_actor uuid, p_person uuid, p_reason text) returns jsonb language plpgsql set search_path = public, extensions, pg_temp as $$
+declare v_reason text := left(btrim(coalesce(p_reason, '')), 300); v_items int; v_audits int; v_claims int;
+begin
+  perform dela_require_staff(p_actor, array['support']);
+  if v_reason = '' then return jsonb_build_object('ok', false, 'reason', 'reason_needed'); end if;
+  if p_person is null or not exists (select 1 from people where id = p_person) then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+  -- The same lock as a run being stored, so an audit written at this moment is either removed too or comes after
+  perform pg_advisory_xact_lock(hashtext('profile_audit:' || p_person::text));
+  delete from profile_audit_inflight where person_id = p_person;
+  get diagnostics v_claims = row_count;
+  delete from profile_audit_items where person_id = p_person or audit_id in (select id from profile_audits where person_id = p_person);
+  get diagnostics v_items = row_count;
+  perform set_config('dela.profile_audit_erase', 'on', true);
+  delete from profile_audits where person_id = p_person;
+  get diagnostics v_audits = row_count;
+  perform set_config('dela.profile_audit_erase', 'off', true);
+  if v_audits + v_items + v_claims > 0 then
+    perform dela_audit('staff', p_actor, 'profile_audit_erased', 'person', p_person::text,
+      jsonb_build_object('reason', v_reason, 'audits', v_audits, 'items', v_items, 'claims', v_claims));
+  end if;
+  return jsonb_build_object('ok', true, 'erased', v_audits + v_items + v_claims > 0, 'audits', v_audits, 'items', v_items, 'claims', v_claims);
+end $$;
+
 -- For the Lawfecta Team: the latest audit of a member (the date, the score, the levels and the checks). Read only.
 -- Stored audits stay readable here when the switch is off.
 create or replace function dela_profile_audit_admin(p_actor uuid, p_bd bigint) returns jsonb language plpgsql stable set search_path = public, extensions, pg_temp as $$
@@ -233,7 +305,7 @@ begin
   select * into p from people where bd_member_id = p_bd;
   if p.id is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
   select * into a from profile_audits where person_id = p.id order by created_at desc, id desc limit 1;
-  return jsonb_build_object('ok', true, 'name', p.display_name, 'bd_member_id', p.bd_member_id,
+  return jsonb_build_object('ok', true, 'person_id', p.id, 'name', p.display_name, 'bd_member_id', p.bd_member_id,
     'audits', (select count(*) from profile_audits where person_id = p.id),
     'audit', case when a.id is null then null else jsonb_build_object('id', a.id, 'created_at', a.created_at, 'levels', a.levels, 'integrity', a.integrity,
       'score', a.score, 'source', a.source, 'provider', a.provider, 'model', a.model) end);
@@ -254,8 +326,27 @@ do $$ declare f text; begin
   foreach f in array array['dela_profile_audit_may(uuid)', 'dela_profile_audit_item_json(profile_audit_items)', 'dela_profile_audit_json(profile_audits)',
     'dela_profile_audit_read(uuid, text)', 'dela_profile_audit_write(uuid, jsonb)', 'dela_profile_audit_item(uuid, uuid)',
     'dela_profile_audit_rewrite_set(uuid, uuid, text, text, jsonb, text)', 'dela_profile_audit_state_set(uuid, uuid, text)', 'dela_profile_audit_prefs_set(uuid, boolean)',
-    'dela_profile_audit_admin(uuid, bigint)', 'dela_profile_audit_admin_list(uuid, bigint[])'] loop
+    'dela_profile_audit_admin(uuid, bigint)', 'dela_profile_audit_admin_list(uuid, bigint[])',
+    'dela_profile_audit_claim(uuid, text, int)', 'dela_profile_audit_release(uuid, text, uuid)', 'dela_profile_audit_erase(uuid, uuid, text)'] loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated';
     execute 'grant execute on function ' || f || ' to service_role';
   end loop;
 end $$;
+
+-- ---------- The settings check: the most questions for one part is a whole number from 1 to 8 ----------
+-- The same way migration 0620 added its checks: the admin area's "save a setting" refuses the value, with the reason
+-- bad_value and a sentence, before anything is written. The api reads the setting as it is, so no other value gets in.
+do $mig$
+declare v_def text; v_new text;
+begin
+  v_def := pg_get_functiondef('dela_admin_set_setting'::regproc);
+  if position('profile_audit.questions_max' in v_def) = 0 then
+    v_new := replace(v_def, $r$  insert into settings_history (key, old_value, new_value, old_status, new_status, changed_by, reason)$r$,
+      $r$  if p_key = 'profile_audit.questions_max' and not coalesce((p_value #>> '{}') ~ '^[1-8]$', false) then
+    return jsonb_build_object('ok', false, 'reason', 'bad_value', 'message', 'Enter a whole number from 1 to 8.'); end if;
+
+  insert into settings_history (key, old_value, new_value, old_status, new_status, changed_by, reason)$r$);
+    if v_new = v_def then raise exception 'dela_admin_set_setting: settings_history line not found'; end if;
+    execute v_new;
+  end if;
+end $mig$;

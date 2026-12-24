@@ -190,3 +190,12 @@ These become the check file, grouped by login.
 - Attorney (stacey+test-attorney@lawfecta.com): no button, no card, and the freelancer's public profile shows no score.
 - Owner (stacey@lawfecta.com): the admin card "Profile audit" on the test freelancer; the two switches.
 - Content cases Q01 to Q12 of the hand-off, run by Claude in the trial.
+
+## Added after the AI review of the release (issue 148, 2026-12-24)
+
+- One AI call for the same work: before Dela AI is asked, the server takes a claim in profile_audit_inflight (functions dela_profile_audit_claim and dela_profile_audit_release; the numbers are AUDIT_INFLIGHT in audit.ts). A second request for the same audit or the same item waits and answers with the stored result, or with reason "busy" when the wait runs out. The screen says: "Dela AI is still working on your last request. Give it a moment, then try again."
+- An action is counted only when the audit or the rewrite was saved. A save that refuses or fails is not counted.
+- Erasing: an audit's reasons quote the member's words, so the Lawfecta Team (owner or support) can erase one member's audits and suggestions with a reason: dela_profile_audit_erase, POST /admin/profile-audit/erase, the button "Erase this member's audits" on the admin "Profile audit" card. The activity log keeps who, whom, the reason and the counts, never the text. Nothing else can change or delete an audit.
+- The setting profile_audit.questions_max is refused outside 1 to 8 when it is saved.
+- Tests added: a run against sensitive data and client details in the saved profile, an AI that is down, a rewrite with no actions left, a closed Freelancer workspace, an agency owner, the admin card in a browser.
+- Not changed, with the reason: none. Every "Must fix" and "Should fix soon" item of the review was fixed.
