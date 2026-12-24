@@ -127,3 +127,12 @@ Part of the Community plan (docs/briefs/community-hub-plan.md, "Partners"). The 
 5. To decide in the brief: whether a partner is its own kind of website member with its own plans (Claude's assumption) or an existing member with an added plan; whether partner posts are reviewed by the Lawfecta Team before they show; what a partner pays.
 6. When it is built: a switch that starts off, a Help Center article for each side and for partners, one check for each side.
 Hand-off for the public roadmap: docs/handoff/roadmap-2027-community-partners.md.
+
+## 2027: Member Vault private to logged-in members (Stacey 2026-12-24: "the vault issue isnt a big deal, but lets add to 2027 roadmap to ensure it is proviate to only logged in users")
+Part of the Community plan (docs/briefs/community-hub-plan.md, "Member Vault"). Found by AI review 149.
+1. Today. Each vault is a library on an outside service, shown inside Dela AI in a frame. Dela AI decides who sees the vault inside Dela AI (attorneys theirs, freelancers and agencies theirs). The library itself opens for anyone who has its address, and a member can read that address in the browser.
+2. The goal. Only a member who is logged in to Lawfecta can open a vault, and only the vault of their own side. An address passed on to someone else shows nothing.
+3. How, to decide in the brief: (a) the vault moves into Lawfecta's own website plugin, added by shortcode, as already planned, so the website's own login guards it (Claude's recommendation); or (b) the files move into Dela AI's Resources, which already checks the member on every open; or (c) the outside service gains a way to limit a library to visitors from www.lawfecta.co.
+4. Until then: nothing that must stay members-only goes in a vault, and no vault address is written in the code repository, which is public.
+5. When it is built: a switch that starts off, the Help Center article "Member Vault" revised, one check for each side, and new library addresses if the old ones were shared.
+Hand-off for the public roadmap: docs/handoff/roadmap-2027-member-vault-private.md.

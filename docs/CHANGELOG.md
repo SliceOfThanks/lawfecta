@@ -23,6 +23,70 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-24 · Version step 150 (open to everyone) · Courses & Products: Lawfecta's courses, templates and tools, inside Community
+For: both. Attorneys see the products for attorneys. Freelancers and agencies see the products for freelancers and agencies.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: Community has a new page, "Courses & Products", under "Learning". It lists the courses, templates and tools Lawfecta sells on the Lawfecta website, chosen for the workspace you are in. One click opens a product's page on the website, where you buy it.
+
+What is new:
+- Courses & Products. Click "Community" in the left menu (https://www.lawfecta.co/dela?tab=community), then "Learning" in the row of links under the search box, then "Courses & Products". The direct link is https://www.lawfecta.co/dela?tab=community&view=products. Why it helps: you see what Lawfecta offers for your kind of work without leaving Dela AI.
+- Two lists that never mix. An attorney workspace shows the products for attorneys. A freelancer or agency workspace shows the products for freelancers and agencies. If you have both workspaces, switch workspace to see the other list.
+- What a card shows. The product's picture, its name, a short description, its category and its price. The price is the one on the website, shown as the website writes it. A product with no price on the website shows none.
+- Search and filter. Type a word in the box "Search courses and products", or choose one kind in the list that says "All categories". The line under the boxes says how many are showing.
+- "View on Lawfecta". Click it on a card. The product's page opens in a new tab on the Lawfecta website, and Dela AI stays open in the first tab. You buy there, signed in to www.lawfecta.co with your own account.
+- Found by Community's search. The search box at the top of Community finds courses and products too. They show in their own block, "Courses & Products".
+- A button on the Overview. On the Overview of Community, the button "Courses & Products" opens the list.
+
+Things to know:
+- You buy on the Lawfecta website. Dela AI never asks for a card on this page.
+- The list starts empty and fills as Lawfecta publishes products. Until then the page says "No courses or products yet. New ones show here when Lawfecta publishes them."
+- When Lawfecta adds a product, changes a price or takes a product off the website, the list follows at the next reading of the website.
+- A product whose page is not ready on the website shows "The page for this one is not ready yet." in place of the button.
+- The green tag "You have this" and the button "Open in My Programs" belong to "My Programs", which is not open yet. It comes later.
+
+Help Center: "Courses & Products: find a Lawfecta course, template or tool" (https://www.lawfecta.co/dela?tab=help&article=community-products).
+
+## 2026-12-24 · Version Community rebuild (open to everyone) · The new Community: spaces and answered questions, Resources, a Marketplace for attorneys and the Member Vault
+For: both. Discussions, Resources, Events and the Member Vault are for attorneys, freelancers and agencies. The Marketplace is for attorneys.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: Community has a new page for every member. Discussions are grouped into spaces that say who reads them, a question can be marked as answered, and you can add a label, reply to one reply and add an image. The same page now holds "Resources & templates" published by Lawfecta, a Marketplace where attorneys browse member services and promotions, and the Member Vault with your member benefits.
+
+What is new:
+- A new Community page. Click "Community" in the left menu (https://www.lawfecta.co/dela?tab=community). At the top is a search box, and under it a row of links: "Overview", "Discussions", "Articles", "Learning", "Marketplace" (attorneys only) and "Member Vault". The page opens on "Overview", which shows the button "Ask the Community", the card "Recent discussions", the newest articles, the card "Your spaces" on the right and the next event under it. Why it helps: everything in Community starts from one page, and you see what is new without opening each part.
+- Spaces that say who reads them. Discussions are grouped into spaces: "Everyone" (all Lawfecta members), "Attorney Room" (attorneys only), "Freelancer Lounge" (freelancers and agencies, the whole agency team included), "Agency Owners Lounge" (agency owners only) and "Help with Lawfecta" (product questions and peer support). You see only the spaces that are open to you. Click "Discussions" in the row of links, then pick a space in the row of buttons under the heading "Discussions". Why it helps: you know who will read a post before you write it.
+- "Ask the Community". Click "Ask the Community" on the Overview, or "New discussion" at the top right of the Discussions page. In the pop-up, pick the space under "Choose a space" and read the line under it, which starts "Who reads it". Pick a topic under "Label (optional)" if one fits, fill in "Question or discussion title" and "Details", then click "Post discussion".
+- Labels and the label filter. A discussion can carry one label: "Delegation", "Working together", "SOPs and processes", "Hiring and gigs", "Tools and software", "Pricing and billing", "Growing your business" or "Using Lawfecta". On the Discussions page, the list next to "Search this space" starts on "All labels". Pick a label there to see only the discussions with that label. Why it helps: members who look for a topic find your question faster.
+- "Needs an answer" and "Solved". On the Overview and in each space, the buttons "Latest", "Needs an answer" and "Solved" filter the list. "Needs an answer" shows discussions with no reply yet. When a reply answers your question, open your discussion and click "Mark as the answer" under that reply. The discussion then shows "Solved", and the member who wrote the reply is told. "Not the answer" under a marked reply takes the mark back. Why it helps: you can tell open questions from answered ones, and a good answer is easy to find later.
+- Reply to one reply. Open a discussion by clicking its title. To answer the whole discussion, write under "Your reply" at the bottom and click "Post reply". To answer one reply, click "Reply" under it, write in the box that opens there and click "Post reply". Your answer sits under that reply, set in from the left. When a reply has several answers they are folded: click the line under it, for example "Show 3 replies", to open them.
+- Images on posts. Click "Add image" under the box you are writing in. Tick "This image shows no client or sensitive data" first, then choose a JPG or PNG. The line next to "Add image" says how many images one post takes and how large each may be. "Remove" under the small picture takes it out before you post. Why it helps: a screenshot of a template or a tool often explains more than a paragraph.
+- Edit your own posts. Click "Edit" under your own discussion or reply, change the words and click "Save changes". The post then shows "Edited". On your own discussion you can change the label there too.
+- Report a post. Click "Report" under a post that looks wrong, write the reason and click "Send report". The Lawfecta Team reads every report.
+- Pinned and closed discussions. The Lawfecta Team can pin a discussion to the top of its space, where it shows "Pinned", and can close one, where it shows "Closed" with the reason at the top. A closed discussion can be read and takes no new replies or edits.
+- Search. The search box at the top of Community searches discussions (titles, text and replies) in your spaces, articles and resources. "Search this space" on the Discussions page searches the open space only.
+- Contact details are taken out. Email addresses, phone numbers and links are taken out of a post before it is saved, so conversations and work stay on Lawfecta.
+- The new Community fits a phone screen.
+- Resources. In the row of links, click "Learning", then "Resources" (https://www.lawfecta.co/dela?tab=community&view=resources). The page is called "Resources & templates" and everything on it is curated and published by Lawfecta. Type in the box "Search resources & templates" or pick a category in the list next to it, which starts on "All categories". Each card shows the category, the format (for example "Checklist" or "Guide") and whether it is a link or a file. Click "View resource" on a card, then "Download resource" for a file or "Open resource" for a link. On the Overview, the card "Recommended resources" shows the first resources and "View all" opens the full page. Why it helps: you start from a checklist or a template that Lawfecta has checked.
+- Events moved under "Learning". To see the events for Lawfecta members, click "Learning", then "Events".
+- Marketplace for attorneys. In the row of links, click "Marketplace", then "Member Services" (https://www.lawfecta.co/dela?tab=community&view=member-services) or "Member Promotions" (https://www.lawfecta.co/dela?tab=community&view=member-promotions). Member Services shows the services Lawfecta freelancers and agencies published on their profiles. Search, pick a category or change the order, click "View service" on a card to read who the service is for and its price, then "View profile" to open the freelancer's profile. Member Promotions shows their active offers: each card shows the offer, its code if it has one and the day it ends. Click "View promotion", then "View profile". On the Overview, the card "Discover member offerings" has the same two links. Why it helps: you see what freelancers offer and what it costs before a conversation starts, without leaving Community.
+- Member Vault. In the row of links, click "Member Vault", the last link, or click "Open vault" in the "Member Vault" card on the Overview, on the right under "Upcoming event". The vault holds member benefits, tools and curated content chosen by the Lawfecta Team, and it shows inside the Dela AI page, in a frame. There are two vaults: the "Attorney Member Vault" in your Attorney workspace and the "Freelancer Member Vault" for freelancers and agencies in your Freelancer workspace. Scroll inside the frame to read it. If the frame stays empty, click "Reload the vault" in the line under the frame. If the page says the vault is taking longer than usual, click "Try again". Why it helps: the benefits that come with your membership are in one place, chosen for the work you do.
+
+Things to know:
+- The Marketplace is for attorneys. Freelancers and agencies do not have it. Their services and promotions come from their own profile and reach attorneys through the Marketplace.
+- The "Attorney Room", the "Freelancer Lounge" and the "Agency Owners Lounge" are private spaces. The Agency Owners Lounge is for the owner of an active agency. Managers and team members of an agency use the Freelancer Lounge.
+- An attorney's name shows as a first name and last initial. A freelancer's name shows as it does on their profile.
+- An image is a JPG or a PNG. Documents such as PDFs cannot be added to a post. They stay in your firm's own storage.
+- Do not put confidential client information, case identifiers or sensitive data in a post or an image. An image must not show a client's name or a case number. The Lawfecta Team can remove an image and tells you why.
+- Only the member who started a discussion, and the Lawfecta Team, can mark the answer. You can edit your own posts only, and the Lawfecta Team keeps the earlier wording of an edited post.
+- Each member has a daily number of new discussions, replies, edits and images.
+- The Resources page fills as Lawfecta publishes. Only the Lawfecta Team publishes resources. To suggest one, write in the "Help with Lawfecta" space. A resource is a general guide or template and is not legal advice. A resource that shows "Locked" is kept for a membership or a product you do not have yet.
+- Prices in Member Services are the freelancer's own. What you pay is agreed in the engagement, on Lawfecta. The Services and Promotions pages under "Talent" still work and have more filters.
+- You see only the vault of the workspace you are in. If you have an Attorney workspace and a Freelancer workspace, switch workspace at the top of the left menu, then open "Member Vault" again. A benefit in the vault can lead to another company's website. Read that company's terms before you sign up there.
+- "My Programs", for members enrolled in a Lawfecta program, is not open yet. It comes later.
+
+Help Center: "The new Community: ask, answer and find discussions" (https://www.lawfecta.co/dela?tab=help&article=community-hub), "Resources and the Marketplace in Community" (https://www.lawfecta.co/dela?tab=help&article=community-market) and "Member Vault: your member benefits in Community" (https://www.lawfecta.co/dela?tab=help&article=community-vault).
+
 ## 2026-12-23 · Version master pages (open to everyone) · Events and the Blog in Community, and Services and Promotions for attorneys, are open to every member
 For: both. Events and the Blog are for attorneys, freelancers and agencies. Services and Promotions are for attorneys.
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.
