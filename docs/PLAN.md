@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-24): step 152, the profile as an attorney sees it, redesigned. BRIEF ONLY (docs/briefs/step-152-attorney-profile-redesign.md)
+- Done: Stacey's plan, handoff and mockup read and compared with the code the site runs; the brief with its scope and 10 answered questions.
+- Waiting on Stacey: her word to build. No release without her word in that chat.
+- Next: build behind the switch talent_profile_v2 (off), new browser suite talent-profile-v2, the help wording, the check file.
+- Later steps, not in this one: document titles and descriptions, a Word preview, the public profile and claim pages in the new design, one reader shared with the Blog.
+
 ## Newest (2026-12-24): step 150, "Courses & Products" in Community's Learning menu. BUILT, NOT RELEASED (docs/briefs/step-150-community-products.md)
 - Done: the page for attorneys and for freelancers and agencies (two lists that never mix), the admin page "Products", the help article, the tests and the check file. Switch community_products, off.
 - Needs work before the release: merge onto the code the site runs, GitHub Tests, the one AI review, the release record. Then, with the switch still off, the Team opens the admin page "Products" and chooses "Read from the website now" to see the real field names (pilot check 150-1), and the setting community.products_fields is corrected if the price or the link was not read.

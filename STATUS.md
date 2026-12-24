@@ -7,6 +7,14 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 152, 2026-12-24: the profile as an attorney sees it, redesigned. BRIEF ONLY, NOTHING BUILT, branch claude/gracious-einstein-nudpv6
+- Stacey 2026-12-24, with her developer prompt, 16-page handoff and interactive mockup (docs/briefs/step-152-sources): "The main focus needs to be a UX/UI redesign, not really adding new functionality", an accompanying piece to the profile audit (step 149), which is not changed.
+- Brief: docs/briefs/step-152-attorney-profile-redesign.md (10 questions answered by Claude). Scope: the page opened from Talent and "Preview as attorney", behind a new switch talent_profile_v2 (off). A second drawing function beside D.profilePage, so the public profile page, the claim page and the Team's claim preview stay as they are. One server addition: the count of past-client reviews in GET /freelancers/profile.
+- Left out on purpose: document titles and descriptions, a Word preview, "How I work" and team fields, languages and jurisdictions, one reader shared with the Blog, new categories.
+- Numbers: step 152 (151 is the profile audit chat's "profile growth from completed gigs"), migrations from 0840. Steps 150 and migrations 0830 and 0831 are each used by two chats (claude/youthful-shannon-azursm and claude/upbeat-brown-2m1v48); whichever releases second renumbers.
+- Stacey 2026-12-24: no release from this chat without her word in it; before a release read code_version again and merge what the site runs. The branch holds claude/youthful-shannon-azursm (the site ran ebde5650, record 78, when the brief was written).
+- Waiting on Stacey: her word to build.
+
 ## Step 150, 2026-12-24: "Courses & Products" in Community's Learning menu. BUILT, NOT RELEASED, local branch step-150-products (not pushed). One switch, off: community_products (also needs community_hub)
 - Stacey 2026-12-24: "for My Programs and tools - i need to have the digital products show under the learning tab for each group atttorneys and freelancers/agencies. these are where they will purchases the courses/etc". The website's post types: 75 "Attorney Resources" (/attorney-resources) and 74 "Paralegal Courses" (/freelancer-resources), both with the form "Feature - Digital Products".
 - Brief: docs/briefs/step-150-community-products.md (acceleration mode, 13 questions answered by Claude and recorded there).
