@@ -3,6 +3,7 @@ slug: write-a-proposal
 title: Write a proposal that wins
 audience: freelancer
 wave: 4
+revised: 120
 kind: article
 switch: flex_gigs
 screen: ""
@@ -41,5 +42,5 @@ Your proposal is sent, and the attorney has everything needed to choose you.
 - **No proposals left this month:** wait for the reset date on the Work page, or upgrade.
 
 ## Related
-- [Start free, subscribe when hired](help:free-until-hired)
+- [Get hired on the Free plan](help:free-until-hired)
 - [Ask a question about a gig](help:gig-questions)

@@ -49,7 +49,7 @@ import { coversWords, gigTools, noteLinks, noteSources, notesForSystems, readToo
 import { CAPTION_EXTS, DOC_EXTS, docParts, editTeamNote, MATERIAL_TYPES, MATERIALS_SYSTEM, materialsPrompt, MEDIA_EXTS, parseCaptions, readMaterialNote, sniffMaterial, timeParts, TRANSCRIBE_EXTS, chunkText, type MaterialIn, type Part, type TeamNote } from "./lib/tools/materials.ts";
 import { changePages, guessChangePages, readReview as readToolReview, REVIEW_SYSTEM as TOOL_REVIEW_SYSTEM, reviewPrompt, type ReviewPage } from "./lib/tools/review.ts";
 import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
-import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
+import { buildBody, feeLines, freelancerFeeNote, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
 import { highlightsOnly, keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
@@ -322,7 +322,7 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
   await sopFlag(ctx, r.me, r.me?.person?.id, r.me?.side);
   await genFlag(ctx, r.me);
   return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, r.me?.person?.id, r.me?.side), ...await nudgeAt(ctx, r.me?.person?.id, r.me?.side),
-    hire_gate: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_hire_gate_me", { p_person: r.me.person.id }).then((g) => g?.on ? g : null).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, r.me), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS }, commit, version: VERSION });
+    hire_gate: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_hire_gate_me", { p_person: r.me.person.id }).then((g) => g?.on ? g : null).catch(() => null) : null, fl_fee: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_fee_me", { p_person: r.me.person.id }).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, r.me), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS }, commit, version: VERSION });
 }
 
 // ---------- Member routes ----------
@@ -411,7 +411,7 @@ async function me(ctx: Ctx) {
   await swimFlag(ctx, m, s.person_id, s.side);
   await sopFlag(ctx, m, s.person_id, s.side);
   await genFlag(ctx, m);
-  return json(ctx, { me: { ...m, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
+  return json(ctx, { me: { ...m, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, fl_fee: s.side === "freelancer" ? await rpc<Record<string, any>>(ctx, "dela_fee_me", { p_person: s.person_id }).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
 async function setSide(ctx: Ctx) {
@@ -10042,6 +10042,13 @@ async function agreementGet(ctx: Ctx) {
     const g = await rpc<Record<string, any>>(ctx, "dela_hire_gate", { p_agreement: id }).catch(() => null);
     if (g?.needed) v.hire_gate = v.role === "freelancer" ? g : { needed: true, waiting: true, sign_by: g.sign_by };
   }
+  // Step 153: a freelancer on Free sees their platform fee on this job next to what a paid plan would make it, before
+  // they sign; one who started a paid plan since the agreement was written can have it written again with the lower fee
+  if (v?.ok && v.role === "freelancer" && v.current?.body) {
+    const fu = await rpc<Record<string, any>>(ctx, "dela_agreement_fee_update", { p_agreement: id }).catch(() => null);
+    const note = freelancerFeeNote(v.current.body, fu);
+    if (note) v.fee_note = note;
+  }
   if (v?.ok) {
     const mv = await rpc<Record<string, any>>(ctx, "dela_monthly_view", { p_person: s.person_id, p_side: s.side, p_agreement: id });
     if (mv?.monthly) {
@@ -10107,6 +10114,24 @@ async function agreementPropose(ctx: Ctx) {
   if (warn) return json(ctx, warn);
   if (conductRules(withoutLawfectaLinks(text, await setting(ctx, "meeting.room_domain", "meet.lawfecta.com"))).length) return json(ctx, { ok: false, reason: "keep_on_lawfecta" });
   return json(ctx, await rpc(ctx, "dela_agreement_version_add", { p_person: s.person_id, p_side: s.side, p_agreement: id, p_body: buildBody(facts, ms, scope), p_note: str(ctx.body.note, 300), p_base: int(ctx.body.base) }));
+}
+
+// Step 153: the freelancer started a paid plan after the agreement was written and before they signed. The same
+// milestones and scope are written into a new version with their lower platform fee; both sign that version.
+// Refused when there is nothing to lower, so a second click changes nothing.
+async function agreementFeeUpdate(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const id = need(uuid(ctx.body.id));
+  const facts = await agreementFacts(ctx, { p_person: s.person_id, p_side: s.side, p_agreement: id });
+  if (!facts?.ok) return json(ctx, facts);
+  const v = await rpc<Record<string, any>>(ctx, "dela_agreement_view", { p_person: s.person_id, p_side: s.side, p_agreement: id });
+  if (!v?.ok || v.role !== "freelancer" || !v.current?.body) return json(ctx, { ok: false, reason: "not_found" });
+  const fu = await rpc<Record<string, any>>(ctx, "dela_agreement_fee_update", { p_agreement: id });
+  if (!fu?.available) return json(ctx, { ok: false, reason: "fee_update_not_needed" });
+  const body = v.current.body;
+  return json(ctx, await rpc(ctx, "dela_agreement_version_add", { p_person: s.person_id, p_side: s.side, p_agreement: id,
+    p_body: body.kind === "monthly" ? buildBody(facts, undefined, body.scope) : buildBody(facts, body.milestones, body.scope),
+    p_note: "The freelancer's platform fee, after they started a paid plan", p_base: Number(fu.version) }));
 }
 
 // "No subcontractors on this engagement" (Step 7d part 3): the attorney chooses before both sign; the choice is written
@@ -13937,6 +13962,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /agreements/get": return await agreementGet(ctx);
       case "POST /agreements/propose": return await agreementPropose(ctx);
       case "POST /agreements/subcontractors": return await agreementSubcontractors(ctx);
+      case "POST /agreements/fee-update": return await agreementFeeUpdate(ctx);
       case "POST /monthly/terms": return await monthlyTerms(ctx);
       case "POST /monthly/cancel": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_monthly_cancel", { p_person: s.person_id, p_side: s.side, p_agreement: need(uuid(ctx.body.id)) })); }
       case "POST /monthly/undo": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_monthly_undo", { p_person: s.person_id, p_side: s.side, p_agreement: need(uuid(ctx.body.id)), p_approve: ctx.body.approve !== false })); }

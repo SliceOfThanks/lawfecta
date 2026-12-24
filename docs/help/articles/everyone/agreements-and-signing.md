@@ -3,6 +3,7 @@ slug: agreements-and-signing
 title: Agreements and signing
 audience: everyone
 wave: 2
+revised: 120
 kind: article
 switch: engagements
 screen: ""
@@ -29,14 +30,14 @@ A signed agreement both sides can open at any time, with the work and payment se
 
 ## Use it to full capacity
 - Attorneys: fill in the firm's signatory, billing address and notice email once on your Profile, so every agreement is ready to sign.
-- Freelancers on Free: you can do everything up to signing for free. Choose Plus or higher before you sign.
+- Freelancers on Free: you can sign without a subscription. Your platform fee on the job is {pct:fee.freelancer_free_bps}. Start Plus or higher before you sign and it is {pct:fee.freelancer_bps}.
 
 ## Rules and common mistakes
 - An agreement not signed within 14 days closes.
 - A freelancer's last name shows as "First L." until both sides sign.
 
 ## If something goes wrong
-- **You cannot sign:** check the screen message. A freelancer may need a paid plan; an attorney may need firm details or a verified license.
+- **You cannot sign:** check the screen message. An attorney may need firm details or a verified license.
 
 ## Related
 - [Fees, minimums and refunds](help:fees-minimums-refunds)

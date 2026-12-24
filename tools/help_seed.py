@@ -139,7 +139,12 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "110": ROOT / "supabase" / "migrations" / "0821_help_profile_audit.sql",
          # Wave 111: "Courses & Products" in Community's Learning menu (step 150, switch community_products); 0830 is
          # the step's feature migration
-         "111": ROOT / "supabase" / "migrations" / "0831_help_community_products.sql"}
+         "111": ROOT / "supabase" / "migrations" / "0831_help_community_products.sql",
+         # Wave 120 adds no article (step 153, Stacey 2026-12-24): a freelancer on Free is hired without a subscription
+         # and pays the Free plan's platform fee. "Start free, subscribe when hired" becomes "Get hired on the Free
+         # plan", and seven guides that named the old rule follow. Waves 112 to 119 and the migration numbers 0832 to
+         # 0859 are left free for other chats
+         "120": ROOT / "supabase" / "migrations" / "0861_help_free_fee.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

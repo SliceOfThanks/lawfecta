@@ -1,6 +1,6 @@
 {
   "sheet_version": "DS-1.1",
-  "updated": "2026-11-30",
+  "updated": "2026-12-24",
   "status_legend": {
     "C": "Confirmed. Decided by Stacey or confirmed in the plan documents.",
     "R": "Suggested. The plan documents or Claude suggest it; Stacey has not approved it yet.",
@@ -37,7 +37,7 @@
       },
       "status": "C",
       "source": "Stacey, Decision Register v1.1 (2026-10-26)",
-      "fee_note": "Stacey 2026-11-05: every transaction has a 5% client-side fee and a 5% freelancer-side fee. No plan lowers them (settings fee.client_bps and fee.freelancer_bps)."
+      "fee_note": "Stacey 2026-11-05: every transaction has a 5% client-side fee on every attorney plan (setting fee.client_bps). No plan lowers it."
     },
     "freelancer": {
       "business_name": "Business (agency)",
@@ -48,14 +48,14 @@
         "business": 5900
       },
       "fee_bps": {
-        "free": 500,
+        "free": 750,
         "plus": 500,
         "pro": 500,
         "business": 500
       },
       "status": "C",
       "source": "Stacey, Decision Register v1.1 (2026-10-26)",
-      "fee_note": "Stacey 2026-11-05: every transaction has a 5% client-side fee and a 5% freelancer-side fee. No plan lowers them (settings fee.client_bps and fee.freelancer_bps)."
+      "fee_note": "Stacey 2026-12-24: a freelancer on Free pays a 7.5% platform fee on each job (setting fee.freelancer_free_bps); a freelancer on Plus, Pro or Business pays 5% (setting fee.freelancer_bps). No paid plan goes below 5%."
     },
     "annual": {
       "value": "ten_times_monthly",
@@ -417,12 +417,21 @@
         },
         {
           "key": "fee.freelancer_bps",
-          "label": "Freelancer-side fee on every transaction",
+          "label": "Freelancer-side fee on every transaction, on a paid plan (Plus, Pro, Business)",
           "value": 500,
           "unit": "basis points",
           "status": "C",
           "source": "Stacey 2026-11-05",
-          "note": "No plan lowers it."
+          "note": "No paid plan lowers it. A freelancer on Free pays fee.freelancer_free_bps."
+        },
+        {
+          "key": "fee.freelancer_free_bps",
+          "label": "Freelancer-side fee on every transaction, on the Free plan",
+          "value": 750,
+          "unit": "basis points",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 153)",
+          "note": "A freelancer on Free is hired without a subscription and pays this fee. Never below fee.freelancer_bps. The fee is the one written in the agreement the freelancer signs and stays for that job."
         }
       ]
     },

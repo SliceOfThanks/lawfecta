@@ -939,7 +939,7 @@
         h("label", { text: "Monthly price (dollars)" }), monthly,
         h("label", { text: "Yearly price (dollars)" }), annual,
         h("label", null, "Platform fee this side pays (percent of the project price) ", tipPair("plan_fee")[0]), fee,
-        h("p", { class: "muted small", id: "plan-fee-note", text: "Every standard plan charges the same fee, so it cannot be changed here. The fee itself is on the Settings page (fee.client_bps for attorneys, fee.freelancer_bps for freelancers). Custom plans that charge less are being built." }),
+        h("p", { class: "muted small", id: "plan-fee-note", text: "A plan's fee cannot be changed here. The fee itself is on the Settings page: fee.client_bps for every attorney plan, fee.freelancer_bps for the paid freelancer plans and fee.freelancer_free_bps for the Free freelancer plan. For one member or a group, use a custom plan (Plans, Custom plans)." }),
         h("p", { class: "muted small", text: "The minimum fee per side is a separate setting (fees.floor_cents_per_party), on the Settings page." }),
         h("label", { text: "Note" }), note),
       h("div", { class: "card scroll" }, titled("h2", "Limits", "plan_limits"), h("p", { class: "muted small", text: "Leave a limit empty for no cap. Untick to leave it out of the plan." }),

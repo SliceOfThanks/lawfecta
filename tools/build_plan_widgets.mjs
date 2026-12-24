@@ -83,21 +83,33 @@ const ROLES = {
   },
 };
 
-// Hard rule (Stacey 2026-12-01): the platform fee is the same on every plan, for attorneys, freelancers and agencies.
-// It comes from the one fee setting for each side, never from a plan. Only a custom plan Stacey creates may differ,
-// and custom plans are not shown in these widgets. A plan with any other fee stops the build.
-export function oneFee(d, side) {
-  const v = item(d, side === "attorney" ? "fee.client_bps" : "fee.freelancer_bps").value;
-  for (const t of d.plans.tiers) {
-    if (d.plans[side].fee_bps[t] !== v) {
-      throw new Error(`The platform fee is ${pct(v)} on every ${side} plan, but config/decisions.json lists ${pct(d.plans[side].fee_bps[t])} for ${t}. No standard plan lowers the platform fee.`);
-    }
+// Hard rule (Stacey 2026-12-01, changed 2026-12-24): the platform fee is 5% on every plan, for attorneys, freelancers
+// and agencies, except a freelancer or agency on Free, who pays the Free plan's fee (7.5%) and needs no subscription
+// to be hired. The numbers come from the fee settings, never from a plan. Only a custom plan Stacey creates may
+// differ, and custom plans are not shown in these widgets. A plan with any other fee stops the build.
+export function planFee(d, side, tier) {
+  const paid = item(d, side === "attorney" ? "fee.client_bps" : "fee.freelancer_bps").value;
+  const v = side === "freelancer" && tier === "free" ? item(d, "fee.freelancer_free_bps").value : paid;
+  if (v < paid) throw new Error(`The platform fee on Free (${pct(v)}) is below the paid plans' fee (${pct(paid)}). Free never pays a lower platform fee.`);
+  if (d.plans[side].fee_bps[tier] !== v) {
+    throw new Error(`The platform fee is ${pct(v)} on the ${side} ${tier} plan, but config/decisions.json lists ${pct(d.plans[side].fee_bps[tier])}. No standard plan lowers the platform fee.`);
   }
   return v;
 }
+// The fee of the paid plans of a side (every attorney plan; Plus, Pro and Business for freelancers), with every tier checked
+export function oneFee(d, side) {
+  for (const t of d.plans.tiers) planFee(d, side, t);
+  return item(d, side === "attorney" ? "fee.client_bps" : "fee.freelancer_bps").value;
+}
+// One sentence for the notes and the handoff: the fee on each side's plans
+function feeSentence(d, side) {
+  const paid = oneFee(d, side), free = planFee(d, side, "free");
+  return free === paid ? `The platform fee is ${pct(paid)} on every plan.`
+    : `The platform fee is ${pct(free)} on the Free plan and ${pct(paid)} on Plus, Pro and Business. You do not need a subscription to be hired.`;
+}
 
 function featureRows(d, role, tier) {
-  const rows = [["Platform fee (your side)", pct(oneFee(d, role.side))]];
+  const rows = [["Platform fee (your side)", pct(planFee(d, role.side, tier))]];
   for (const l of d.limits) {
     if (l.status !== "C") continue;
     if (l.side !== role.side && l.side !== "both") continue;
@@ -187,7 +199,7 @@ function notes(d, role) {
   const who = role.key === "att" ? "attorney" : role.key === "ag" ? "agency" : "freelancer";
   return `<div class="dp-notes"><ul>
 <li>Yearly plans cost 10 times the monthly price, so you get two months free.</li>
-<li>The platform fee is ${pct(oneFee(d, role.side))} on every plan. It is charged on each engagement, separately for each side, with a minimum of ${floor} per side. It is charged once per engagement, not per milestone.</li>
+<li>${feeSentence(d, role.side)} It is charged on each engagement, separately for each side, with a minimum of ${floor} per side. It is charged once per engagement, not per milestone.</li>
 <li>Business includes ${seats} team seats, the owner included. Extra seats are ${seat} a month each.</li>
 <li>New members get a ${trialDays} day free trial of ${esc(trialTier)}.</li>
 <li>Your ${who} plan is separate from any other Dela AI plan you hold. Each side has its own plan, fees and limits.</li>
@@ -324,7 +336,7 @@ export function handoff(d, files) {
   L.push("- The only things to change are the signup link values described in section 3. Change nothing else.");
   L.push("- Keep the quote marks around each link and the comma at the end of each line (the last line in each list has no comma).");
   L.push("- BD widgets must not contain backslashes, full web addresses that start with http or https, or regex functions. Links must be paths that start with a slash, for example /join.");
-  L.push(`- The platform fee is ${pct(oneFee(d, "attorney"))} on every plan, for attorneys, freelancers and agencies. Never show a lower fee for any plan, and never describe a paid plan as having a lower fee.`);
+  L.push(`- The platform fee is ${pct(oneFee(d, "attorney"))} on every attorney plan and on the paid freelancer and agency plans (Plus, Pro, Business). On the Free freelancer and agency plan it is ${pct(planFee(d, "freelancer", "free"))}. Never show any other fee, and never show a fee below ${pct(oneFee(d, "freelancer"))} for any plan.`);
   L.push("- Do not change any price, fee or limit. Prices come from Lawfecta's approved Decision Sheet. If Stacey wants a price changed, tell her to ask Claude for new copies of the widgets.");
   L.push("- Every instruction must say exactly where to click and what to type or paste.", "");
   L.push("## 2. What these widgets are", "");
@@ -334,7 +346,7 @@ export function handoff(d, files) {
   L.push("Every widget has a Monthly and Yearly switch. Yearly is 10 times the monthly price (two months free). Only approved numbers are shown.", "");
   L.push(`- Attorney plans: ${priceRow("attorney")}.`);
   L.push(`- Freelancer and agency plans: ${priceRow("freelancer")}.`);
-  L.push(`- Platform fee: ${pct(oneFee(d, "attorney"))} for attorneys and ${pct(oneFee(d, "freelancer"))} for freelancers and agencies, on every plan. No plan lowers it.`, "");
+  L.push(`- Platform fee: ${pct(oneFee(d, "attorney"))} for attorneys on every plan. For freelancers and agencies: ${pct(planFee(d, "freelancer", "free"))} on Free and ${pct(oneFee(d, "freelancer"))} on Plus, Pro and Business. A freelancer on Free does not need a subscription to be hired.`, "");
   L.push("Each plan has a button. The button goes to the signup link for that plan (section 3).", "");
   L.push("## 3. What to replace and where", "");
   L.push("Where: at the very top of each widget's code there is a block that starts with the words `SIGNUP LINKS (change these)`. Under it is a short list, one line per plan. Every link starts as `\"/join\"` (the website's join page) because the Dela AI membership plans are not set up on the website yet.", "");

@@ -169,6 +169,8 @@ export function buildBody(f: Record<string, any>, milestones?: MilestoneBody[], 
     milestones: ms,
     fees: { attorney_bps: Number(fees.attorney_bps ?? 500), freelancer_bps: Number(fees.freelancer_bps ?? 500), floor_cents: Number(fees.floor_cents ?? 1000),
       total_cents: total, attorney_fee_cents: attFee, freelancer_fee_cents: flFee, attorney_pays_cents: total + attFee, freelancer_receives_cents: total - flFee, bench_waiver: benchWaiver,
+      // Step 153: the freelancer's rate behind this agreement (kept for a bench hire too), so a change order keeps it
+      ...(Number.isFinite(Number(fees.freelancer_plan_bps)) && fees.freelancer_plan_bps != null ? { freelancer_plan_bps: Number(fees.freelancer_plan_bps) } : {}),
       ...(perMilestone ? { attorney_fee_timing: "with_each_milestone", milestone_fees: milestoneFees.map((x) => ({ seq: x.seq, attorney_fee_cents: x.attorney_fee_cents })) } : {}) },
     rubric: ms.map((m, i) => ({ milestone_seq: m.seq, criteria: rubricFor(m, incList, checks, i === ms.length - 1) })),
     limits: f.limits ?? {},
@@ -209,6 +211,19 @@ export function feeLines(b: Record<string, any>): string[] {
   }
   return [`Price for the work: ${money(fe.total_cents)}`, `${who} also pays the platform fee: ${money(fe.attorney_fee_cents)} (charged once, with the first milestone)`,
     `The freelancer's platform fee: ${money(fe.freelancer_fee_cents)}, taken from the payouts across the milestones`, `The freelancer receives: ${money(fe.freelancer_receives_cents)}`];
+}
+
+// Step 153 (Stacey 2026-12-24): a freelancer on Free pays a higher platform fee than one on a paid plan. Before they
+// sign, the agreement page says both amounts for this job, from the body's own numbers. u is dela_agreement_fee_update.
+// Nothing is returned once the agreement is signed, for a bench hire, or when the fee written is already the paid plans' fee.
+export function freelancerFeeNote(b: Record<string, any>, u: Record<string, any> | null | undefined): Record<string, unknown> | null {
+  const fe = b?.fees ?? {};
+  if (!u || u.open !== true || fe.bench_waiver === true) return null;
+  const bps = Number(fe.freelancer_bps), paid = Number(u.paid_bps), total = Number(fe.total_cents), floor = Number(fe.floor_cents ?? 0);
+  if (![bps, paid, total].every(Number.isFinite) || bps <= paid) return null;
+  const paidFee = Math.min(Math.max(Math.round(total * paid / 10000), floor), total);
+  return { bps, paid_bps: paid, fee_cents: Number(fe.freelancer_fee_cents), paid_fee_cents: paidFee, monthly: b.kind === "monthly",
+    can_update: u.available === true, attorney_signed: u.attorney_signed === true, min_plan: String(u.min_plan ?? ""), upgrade_url: String(u.upgrade_url ?? "") };
 }
 
 // What this person pays or receives, worked out from the signed body's own fees, so the screen, the api and the

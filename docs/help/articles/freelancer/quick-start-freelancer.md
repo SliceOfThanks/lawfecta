@@ -3,7 +3,7 @@ slug: quick-start-freelancer
 title: Freelancer quick start: your first week
 audience: freelancer
 wave: 2
-revised: 70, 88
+revised: 70, 88, 120
 kind: quick_start
 screen: work
 sort: 0
@@ -39,7 +39,7 @@ You are match-ready, your first proposal is out, and payouts are ready before yo
 
 ## Rules and common mistakes
 - Contact details are removed from profiles. Attorneys contact you through Lawfecta.
-- You can stay on Free until you are hired. You need Plus or higher to sign your first agreement.
+- You can be hired on the Free plan. On Free your platform fee on a job is {pct:fee.freelancer_free_bps}; on Plus or higher it is {pct:fee.freelancer_bps}.
 
 ## If something goes wrong
 - **"You are not match-ready yet":** your Profile lists exactly what is missing.

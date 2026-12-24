@@ -20587,6 +20587,8 @@
       if (agencyPick.org && agencyBox.querySelector("#prop-team-none")) checkNote.style.display = "none";
       c.appendChild(checkNote);
     }
+    // Step 153: said up front where proposals are sent. A freelancer on Free pays a higher platform fee on a job.
+    if (me.fl_fee && me.fl_fee.on_free && me.fl_fee.bps > me.fl_fee.paid_bps && !(me.hire_gate && me.hire_gate.needs_plan)) c.appendChild(h("p", { class: "small muted", id: "prop-fee-note", text: "Sending proposals is free, and you do not need a subscription to be hired. On the Free plan the platform fee on a job is " + (me.fl_fee.bps / 100) + "%. On " + (me.fl_fee.min_plan || "a paid plan") + " or higher it is " + (me.fl_fee.paid_bps / 100) + "%." }));
     if (me.hire_gate && me.hire_gate.needs_plan) c.appendChild(h("p", { class: "small muted", id: "prop-free-note", text: "Sending proposals is free. You need a " + (me.hire_gate.min_plan || "paid") + " subscription or higher only when you accept a job." }));
     var send = h("button", { class: "blue", type: "button" }, invited ? "Send proposal (free: invited)" : "Send proposal (uses 1)");
     var sending = false, agAsked = false;
@@ -21703,6 +21705,7 @@
   var ENG_ERR = {
     engagements_off: "Agreements are not open for your account yet.", not_current_version: "There is a newer version of the agreement. Reload it and read the new version before signing.",
     plan_needed: "Start your subscription first. Being on Lawfecta is free until you are hired; to accept a job you need a paid plan. Reload this page after subscribing.",
+    fee_update_not_needed: "This agreement already has the lowest platform fee your plan gives. Reload the page.",
     sign_needs_name_and_consent: "Type your full name and tick the box to sign.", sign_time_over: "The time to sign this agreement is over.",
     firm_details_missing: "Before you sign, add your firm's signatory, billing address and notice email in Profile, under \"Firm details\".",
     milestone_count: "Use between 1 and the most milestones allowed.", milestone_too_small: "Each milestone needs a title and at least the smallest amount.",
@@ -22552,7 +22555,9 @@
           ? "freelancer to start their subscription and sign" + (r.hire_gate.sign_by ? ", until " + D.date(r.hire_gate.sign_by) + ". If that day passes, the agreement closes and you can choose again." : ".") + " You are not charged until you have both signed."
           : waitWho + " to sign.") }));
       }
-      else { head("Sign the agreement", "Needs your signature"); box.appendChild(h("p", { class: "small muted", text: "Read the agreement under \"Agreement and fees\" below, then sign here." })); box.appendChild(signForm(r, theirSigned)); }
+      else { head("Sign the agreement", "Needs your signature"); box.appendChild(h("p", { class: "small muted", text: "Read the agreement under \"Agreement and fees\" below, then sign here." })); if (!att && r.fee_note) box.appendChild(feeNoteCard(r)); box.appendChild(signForm(r, theirSigned)); }
+      // Step 153: one who signed already and then started a paid plan can still ask for the lower fee
+      if (!att && r.fee_note && r.fee_note.can_update && mySigned) box.appendChild(feeNoteCard(r));
     } else if ((a.status === "signed" || a.status === "active") && att) {
       var due = ms.filter(function (m) { return m.status === "pending" || m.status === "awaiting_funding"; })[0];
       var open = ms.some(function (m) { return ["funded", "in_progress", "submitted", "changes_requested", "disputed"].indexOf(m.status) >= 0; });
@@ -22654,6 +22659,31 @@
     if (!lines.length) return null;
     return h("div", { class: "soft commitment", id: paying ? "commitment-pay" : "commitment", style: "margin:8px 0;padding:10px 12px;border-radius:12px" },
       h("b", { text: paying ? "Before you pay" : "What you are agreeing to" }), h("ul", { style: "margin:6px 0 0" }, lines.map(function (l) { return h("li", { text: l }); })));
+  }
+
+  // Step 153 (Stacey 2026-12-24): a freelancer on Free is hired without a subscription and pays a higher platform fee.
+  // Shown above the signing box: the fee on this job, what a paid plan would make it, and, for one who started a paid
+  // plan since the agreement was written, the button that writes the agreement again with the lower fee.
+  function feeNoteCard(r) {
+    var n = r.fee_note || {}, a = r.agreement, per = n.monthly ? " each month" : "";
+    var pc = function (bps) { return (bps / 100) + "%"; };
+    var c = h("div", { class: "notice", id: "fee-note", role: "note", style: "margin:8px 0" });
+    if (n.can_update) {
+      var go = h("button", { class: "blue", type: "button", id: "fee-note-update" }, "Update my fee to " + pc(n.paid_bps));
+      go.addEventListener("click", function () {
+        go.disabled = true;
+        api.post("/agreements/fee-update", { id: a.id }).then(engOk).then(function () { engReload("Updated. The agreement now has your " + pc(n.paid_bps) + " platform fee. Read it and sign."); })
+          .catch(function (e) { go.disabled = false; engFail(e); });
+      });
+      c.appendChild(h("p", { style: "margin:0 0 8px", text: "You are on a paid plan now. This agreement was written with a " + pc(n.bps) + " platform fee (" + D.money(n.fee_cents) + per + "). On your plan the fee is " + pc(n.paid_bps) + " (" + D.money(n.paid_fee_cents) + per + "). Update the agreement before you sign it."
+        + (n.attorney_signed ? " The attorney signs the updated agreement again." : "") }));
+      c.appendChild(go);
+      return c;
+    }
+    c.appendChild(h("p", { style: "margin:0 0 8px", text: "Your platform fee on this job is " + pc(n.bps) + " (" + D.money(n.fee_cents) + per + ") on the Free plan. On " + (n.min_plan || "a paid plan") + " or higher it is " + pc(n.paid_bps) + " (" + D.money(n.paid_fee_cents) + per + "). You do not need a subscription to accept this job." }));
+    c.appendChild(h("p", { class: "small muted", style: "margin:0 0 8px", text: "To pay the lower fee on this job, start a paid plan before you sign, then come back to this page and click \"Update my fee to " + pc(n.paid_bps) + "\". The fee in the agreement you sign stays for this job." }));
+    c.appendChild(h("a", { class: "btn ghost", id: "fee-note-plans", href: n.upgrade_url || "/account/upgrade", target: "_blank", rel: "noopener" }, "See the plans"));
+    return c;
   }
 
   // Step 68: free until hired. Shown to a chosen freelancer in place of the signing box until their plan allows signing.
@@ -33160,6 +33190,10 @@
       el.removeChild(el.lastChild);
       if (!r || !r.ok) { el.appendChild(h("p", { class: "notice", role: "alert", text: "Your plan could not be shown right now. Reload the page, or contact the Lawfecta Team from Help." })); return; }
       var warn = r.warn_pct || 80, cur = (r.plans || []).filter(function (p) { return p.current; })[0];
+      // Step 153: the Free plan's higher platform fee, said up front on the page where plans are chosen
+      if (me.side === "freelancer" && me.fl_fee && me.fl_fee.free_bps > me.fl_fee.paid_bps && !me.hire_gate) el.appendChild(h("p", { class: "notice", id: "sub-fee-note", role: "note", text: me.fl_fee.on_free && me.fl_fee.bps > me.fl_fee.paid_bps
+        ? "Being on Lawfecta is free, and you do not need a subscription to be hired. On the Free plan the platform fee on a job is " + (me.fl_fee.free_bps / 100) + "%. On " + (me.fl_fee.min_plan || "a paid plan") + " or higher it is " + (me.fl_fee.paid_bps / 100) + "%. The fee in an agreement you have signed stays for that job."
+        : "Freelancers on the Free plan pay a " + (me.fl_fee.free_bps / 100) + "% platform fee on a job. Paid plans pay " + (me.fl_fee.paid_bps / 100) + "%. The fee in an agreement you have signed stays for that job." }));
       // Step 68: free until hired, said up front on the page where plans are chosen
       if (me.side === "freelancer" && me.hire_gate) el.appendChild(h("p", { class: "notice", id: "sub-free-note", role: "note", text: me.hire_gate.needs_plan
         ? "Being on Lawfecta is free: your profile, being found by attorneys and sending proposals cost nothing. You need a " + (me.hire_gate.min_plan || "paid") + " subscription or higher only when an attorney chooses you and you accept the job."

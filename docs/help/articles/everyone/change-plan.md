@@ -3,6 +3,7 @@ slug: change-plan
 title: Change your plan
 audience: everyone
 wave: 2
+revised: 120
 kind: article
 screen: ""
 sort: 19
@@ -29,7 +30,7 @@ You are on the plan that fits the work you do now.
 
 ## Use it to full capacity
 - A year costs ten months.
-- Freelancers can stay on Free until they are hired, then choose Plus or higher to sign.
+- Freelancers can be hired on Free. A paid plan lowers the platform fee on jobs signed after you start it, from {pct:fee.freelancer_free_bps} to {pct:fee.freelancer_bps}.
 
 ## Rules and common mistakes
 - Dela AI does not take card details. Billing and cancelling are on the website.
