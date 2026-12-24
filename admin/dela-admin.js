@@ -667,7 +667,10 @@
   // Step 149: the card "Profile audit" on the People page. The latest audit of one member by Dela AI: the date, the
   // score and the level of each criterion. The Lawfecta Team reads it for support. The one thing it can change is at the
   // foot: the owner and the support role can erase every stored audit of the member, with a reason for the activity log.
-  var PA_INTRO = ". The latest audit of this member's freelancer profile by Dela AI. Read only. Attorneys never see it, and it does not change who is found in Talent.";
+  // The first line says what is true of the card: nothing in it can be edited, and when the erase box is on it
+  // (PA_ERASE_LINE, only on a card that shows an audit) that is the one action
+  var PA_INTRO = ". The latest audit of this member's freelancer profile by Dela AI. Attorneys never see it, and it does not change who is found in Talent. Nothing here can be edited.";
+  var PA_ERASE_LINE = " The one action is erasing this member's audits, at the foot of this card.";
   // The card after an erase: no audit, and what was removed
   function profileAuditErased(card, p, d) {
     var n = function (k, one, many) { return k + " " + (k === 1 ? one : many); };
@@ -710,8 +713,8 @@
       var d = res.data || {};
       D.clear(card);
       card.appendChild(h("h2", { text: "Profile audit" }));
-      card.appendChild(h("p", { class: "muted small", text: (p.name || "(no name)") + ", BD " + p.bd_member_id + PA_INTRO }));
       var a = d.ok ? d.audit : null;
+      card.appendChild(h("p", { class: "muted small", text: (p.name || "(no name)") + ", BD " + p.bd_member_id + PA_INTRO + (a ? PA_ERASE_LINE : "") }));
       if (!a) { card.appendChild(h("p", { text: d.ok ? "No profile audit yet." : D.errorText(d.reason || "not_found") })); return; }
       var open = (a.integrity || []).filter(function (g) { return g.status === "review"; });
       card.appendChild(h("p", null, h("strong", { text: "Date: " }), D.dateTime(a.created_at), " | ", h("strong", { text: "Score: " }),

@@ -38,7 +38,7 @@ import { categoryList, fileName as nameInFile, importPrompt, importSystem, IMPOR
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AUDIT_INFLIGHT, auditSystem, auditUser, bandOf, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, held as auditHeld, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, TRIAL as AUDIT_TRIAL, trialAnswers, trialCompare, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
+import { AUDIT_INFLIGHT, auditSystem, auditUser, bandOf, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, held as auditHeld, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, tidyMarks, TRIAL as AUDIT_TRIAL, trialAnswers, trialCompare, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
 import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, toolCategory, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
@@ -6687,6 +6687,8 @@ async function profileDraftField(ctx: Ctx, s: Session & { side: "attorney" | "fr
     text = t.experience;
     if (t.software.length > cur.software.length) software = t.software;
   }
+  // Step 149: with the audit on, a list dash that changes nothing for the reader leaves the text (tidyMarks)
+  if (auditOn && text) text = tidyMarks(key as TextField, text);
   if (!text) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
   return json(ctx, { ok: true, source: ai.source, field: key, text, ...(software ? { software } : {}), ...(auditOn ? { left_out: readLeftOut(out) } : {}), questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 3) });
 }
@@ -6733,9 +6735,12 @@ async function auditView(ctx: Ctx, s: Session, L: AuditLoad) {
   const stale = !L.audit || L.audit.profile_hash !== profileHash(L.now);
   const cannot = auditEmptyProfile(L.profile) ? "empty_profile" : !stale ? "unchanged" : "";
   // Whether this member's AI work runs on their own key right now (true or false only; nothing about the key)
-  const route = await rpc<Record<string, any>>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: false }).catch(() => null);
+  // cost.draft: what "Write it" of "Write with Dela AI" uses (POST /profile/draft with a field counts ai.credits.chat)
+  const [route, audit, rewrite, draft] = await Promise.all([
+    rpc<Record<string, any>>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: false }).catch(() => null),
+    auditCost(ctx, "ai.credits.profile_audit"), auditCost(ctx, "ai.credits.profile_audit_rewrite"), auditCost(ctx, "ai.credits.chat")]);
   return { ok: true, on: true, score_on: L.scoreOn, own_key: !!route?.ok && route.source !== "lawfecta",
-    cost: { audit: await auditCost(ctx, "ai.credits.profile_audit"), rewrite: await auditCost(ctx, "ai.credits.profile_audit_rewrite") },
+    cost: { audit, rewrite, draft },
     can_run: !cannot, cannot_reason: cannot, prefs: L.prefs,
     audit: L.audit ? shapeAudit(L.audit, { scoreOn: L.scoreOn, weights: L.weights, bands: L.bands, now: L.now, prevScore: L.prevScore, profile: L.profile }) : null };
 }

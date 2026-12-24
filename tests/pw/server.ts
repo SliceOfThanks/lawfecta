@@ -298,6 +298,8 @@ function playbookAnswer(system: string, user: string): unknown {
     const flag = user.includes("guaranteed results");
     // The same profile gets level 0 on p1, one of the three criteria where 0 reads "Needs fixing"
     if (flag) lv.p1 = 0;
+    // Fix 1 (finding 6): an Experience box that says "Methods unknown" gets one Missing line among its five
+    if (user.includes("Methods unknown")) lv.e3 = 0;
     return { score: 99, levels: Object.fromEntries(ask149.map((id) => [id, { level: lv[id] ?? 2, reason: "Stand-in reason for " + id + "." }])),
       integrity: { g1: flag ? { status: "review", note: "The summary promises a result. Say what you do instead.", part: "summary" } : { status: "clear", note: "", part: "" } },
       help: helps.filter((x) => parts149.includes(x.part)) };
@@ -309,6 +311,8 @@ function playbookAnswer(system: string, user: string): unknown {
       summary: "I help solo family law attorneys keep discovery on schedule. I draft the responses and you review them." + (user.includes("Solo attorneys in Texas") ? " I work with solo attorneys in Texas." : ""),
       experience: "Senior paralegal, family law firm, 2019 to now. I draft discovery responses and prepare e-filings for attorney review.\nTools: Clio, MyCase",
       education: "Paralegal certificate, Austin Community College, 2018." };
+    // Fix 1 (finding 3): an answer that says "Use a list" brings a summary with a heading, a list and bold words
+    if (f149 === "summary" && user.includes("Use a list")) return { text: "## What I do\n- Discovery responses\n- E-filing\n- Trial binders\n\nI send a **status note** every Friday.", left_out: "" };
     return { text: t149[f149] ?? "A clearer text.", left_out: f149 === "headline" ? "The words \"best in Texas\", because a profile states facts only." : "" };
   }
   if (system.includes("write one box")) return { text: "Senior paralegal, family law firm, 2019 to now.", left_out: "Your years of practice, because you did not give them.", questions: ["Which courts do you file in?"] };

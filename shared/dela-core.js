@@ -1708,6 +1708,8 @@ D.openTab = function (getUrl, onFail, opts) {
     ".pa-l3{border-color:var(--ok);color:var(--ok)}.pa-l2{border-color:var(--blue);color:var(--blue)}.pa-l1{border-color:#a46a00;background:#fff7e6;color:#6b4300}.pa-l0,.pa-hi{border-color:var(--bad);color:var(--bad)}.pa-draft{background:var(--okbg);border-color:var(--okline);color:var(--ink)}" +
     ".pa-item{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0 0;background:var(--card)}.pa-item p{margin:0 0 6px}.pa-item-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 6px}" +
     ".pa-text{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:15px;line-height:1.5;background:var(--card);color:var(--ink)}.pa-text.pa-now{background:var(--soft)}" +
+    // A proposal and "Your text now" are drawn as the public profile draws the box (D.profileBox): headings, lists, bold
+    ".pa-text.pa-md{white-space:normal}.pa-md .md>p,.pa-item .pa-md .md>p{margin:0 0 8px}.pa-md .md>:last-child,.pa-item .pa-md .md>:last-child{margin-bottom:0}.pa-md ul,.pa-md ol{margin:0 0 8px;padding-left:20px}.pa-md ul.tp-timeline{margin:0 0 0 6px;padding:0 0 0 18px}.pa-md .tp-timeline li:before{left:-25px}.pa-md .tp-timeline b{font-size:15px}.pa-md .md .md-h{font-size:15px;margin:10px 0 4px}.pa-md .md>.md-h:first-child{margin-top:0}.pa-md img{max-width:100%;height:auto}" +
     ".pa-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.pa-q{margin:8px 0}.pa-q label{display:block;font-weight:600;margin:0 0 4px}.pa-q textarea{width:100%;box-sizing:border-box}" +
     ".pa-applied{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;background:var(--okbg);border:1px solid var(--okline);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:14px}" +
     ".pa-under{margin:6px 0 0}.dela .pa-under-h{display:flex;width:100%;gap:8px;align-items:center;min-height:44px;padding:6px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--ink);font-weight:600;font-size:15px;text-align:left}" +
@@ -1915,6 +1917,25 @@ D.openTab = function (getUrl, onFail, opts) {
   };
   D.lineList = function (text) { return String(text || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean); };
 
+  // One text box of a profile (headline, summary, experience, education) as the public profile shows it. The profile
+  // page below and the profile audit's proposals (step 149) both draw a box with this, so a proposal is read the way it
+  // will be shown: the headline is one plain line; the summary keeps its headings, lists and bold words; experience
+  // without marks is a timeline with one role for each line, and with marks it is formatted text; education is one
+  // point for each line.
+  D.profileBox = function (key, text, images) {
+    var h = D.h, t = String(text === null || text === undefined ? "" : text);
+    if (key === "summary") return D.mdRender(t, { images: images });
+    if (key === "education") return D.mdRender(t, { bullets: true, images: images });
+    if (key !== "experience") return h("div", { text: t });
+    var marked = t.split("\n").some(function (l) { return /^(#{1,4} |[-*] |[0-9]{1,2}[.)] )/.test(l.trim()) || D.MD_IMG.test(l) || /\*\*[^*]+\*\*/.test(l); });
+    if (marked) return D.mdRender(t, { bullets: true, images: images });
+    var entry = function (line) {
+      var parts = String(line).split(/\s+[\u2014\u2013-]\s+/), dur = parts.length > 1 && /[0-9]/.test(parts[parts.length - 1]) ? parts.pop() : "", main = parts.join(" - "), at = main.split(/\s+at\s+/i);
+      return { title: at[0], sub: [at.length > 1 ? at.slice(1).join(" at ") : "", dur].filter(Boolean).join(" · ") };
+    };
+    return h("ul", { class: "tp-timeline" }, D.lineList(t).map(function (l) { var e = entry(l); return h("li", null, h("b", { text: e.title }), e.sub ? h("span", { class: "tp-tl-sub", text: e.sub }) : null); }));
+  };
+
   // The profile itself: the header and the tabs, appended to host. x is the /freelancers/profile data.
   // o: own (the member's own page), self (own and editing), dirty, idx (the category index), tab and onTab(name),
   // editBtn(key, host), editPart(key, host, btn), photoEdit(), acts { bookmark, call, msg, invite } (nodes),
@@ -2021,11 +2042,6 @@ D.openTab = function (getUrl, onFail, opts) {
       });
       return c;
     }
-    function expEntry(line) {
-      var parts = String(line).split(/\s+[\u2014\u2013-]\s+/), dur = parts.length > 1 && /[0-9]/.test(parts[parts.length - 1]) ? parts.pop() : "", main = parts.join(" - "), at = main.split(/\s+at\s+/i);
-      return { title: at[0], sub: [at.length > 1 ? at.slice(1).join(" at ") : "", dur].filter(Boolean).join(" · ") };
-    }
-    var isMarked = function (t) { return String(t || "").split("\n").some(function (l) { return /^(#{1,4} |[-*] |[0-9]{1,2}[.)] )/.test(l.trim()) || D.MD_IMG.test(l) || /\*\*[^*]+\*\*/.test(l); }); };
     var svcRow = function (sv, wide, eb) {
       var price = D.servicePrice(sv);
       if (!wide) return h("div", { class: "tp-svc" }, h("span", { class: "tp-tile", "aria-hidden": "true" }, icon("doc")), h("div", { class: "grow" }, h("h3", { style: "margin:0" }, sv.title, sv.example ? " " : null, exMark(sv.example)), h("p", { class: "small", style: "margin:2px 0 0", text: price ? price + " · Indicative pricing" : "No price given" }), sv.for_whom ? h("p", { class: "small muted", style: "margin:2px 0 0", text: sv.for_whom }) : null));
@@ -2039,7 +2055,7 @@ D.openTab = function (getUrl, onFail, opts) {
         var into = function (col, title, ex) { var c = h("section", { class: "card" }, titled("h2", title, ex)); col.appendChild(c); return c; };
         if (x.summary || self) {
           var a = into(left, "About", exParts.indexOf("summary") >= 0), aBody = h("div", { id: "tp-summary" }); a.appendChild(aBody);
-          if (x.summary) aBody.appendChild(D.mdRender(x.summary, { images: x.images })); else none(aBody, "No summary yet. Say what you do and who you do it for.");
+          if (x.summary) aBody.appendChild(D.profileBox("summary", x.summary, x.images)); else none(aBody, "No summary yet. Say what you do and who you do it for.");
           var sb = editBtn("summary", aBody); if (sb) aBody.appendChild(sb);
         }
         if ((x.services || []).length) {
@@ -2075,12 +2091,11 @@ D.openTab = function (getUrl, onFail, opts) {
         if (ex.length || self) {
           var exB = h("div", { id: "tp-experience" }); into("Professional experience", exParts.indexOf("experience") >= 0).appendChild(exB);
           if (!ex.length) none(exB, "Nothing here yet. Add where you worked and what you did, one point per line.");
-          else if (isMarked(x.experience)) exB.appendChild(D.mdRender(x.experience, { bullets: true, images: x.images }));
-          else exB.appendChild(h("ul", { class: "tp-timeline" }, ex.map(function (l) { var e = expEntry(l); return h("li", null, h("b", { text: e.title }), e.sub ? h("span", { class: "tp-tl-sub", text: e.sub }) : null); })));
+          else exB.appendChild(D.profileBox("experience", x.experience, x.images));
           var xb = editBtn("experience", exB); if (xb) exB.appendChild(xb);
         }
         tagRows(left, false);
-        if (ed.length) { var edB = h("div", { id: "tp-education" }); into("Education and credentials", exParts.indexOf("education") >= 0).appendChild(edB); edB.appendChild(D.mdRender(x.education, { bullets: true, images: x.images })); var eb = editBtn("education", edB); if (eb) edB.appendChild(eb); }
+        if (ed.length) { var edB = h("div", { id: "tp-education" }); into("Education and credentials", exParts.indexOf("education") >= 0).appendChild(edB); edB.appendChild(D.profileBox("education", x.education, x.images)); var eb = editBtn("education", edB); if (eb) edB.appendChild(eb); }
         else if (self) {
           var hostE = h("div", { id: "tp-education" }), addE = editBtn("education", hostE);
           if (addE) { D.clear(addE); addE.appendChild(icon("plus")); addE.appendChild(document.createTextNode(" Add education or training")); addE.className = "ghost small tp-add"; hostE.appendChild(addE); }

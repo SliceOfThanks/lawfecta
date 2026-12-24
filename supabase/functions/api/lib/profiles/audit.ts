@@ -49,6 +49,8 @@ export const CONFLICT_IDS = ["p1", "k1", "p3"];
 export const CONFLICT_LABEL = "Needs fixing";
 export const levelLabel = (id: string, level: number) => (level === 0 && CONFLICT_IDS.includes(id) ? CONFLICT_LABEL : LEVEL_LABELS[level]);
 export const NA_LABEL = "Not applicable";
+// What a row of the card reads when its lowest line is Missing while its box holds text and other lines are not Missing
+export const PART_MISSING_LABEL = "Part missing";
 export const NOTHING_YET = "Nothing here yet.";
 
 // The criteria of the brief's table. anchors: what each level (0, 1, 2, 3) means, from the rubric Stacey sent and its
@@ -311,10 +313,22 @@ export const AUDIT_FIELD_GUIDE: Record<string, string> = {
   experience: "what the member did and delivers, when a firm would bring them in, how they work and communicate, and the history that supports it. Past roles stay in the past tense with employer, title and dates exactly as the member wrote them; current services in the present tense. A line that only lists tools belongs in the Tools box; a sentence saying what the member does in a tool stays",
   education: FIELD_GUIDE.education,
 };
-const LEFT_OUT_RULE = `Add to your JSON answer "left_out": one sentence on what you left out of the box and why (a rule forbade it, or it was not a fact), or an empty text when you left nothing out.`;
+// What Dela AI says it left out: one or two short sentences, within LEFT_OUT_MAX characters on the screen
+export const LEFT_OUT_MAX = 300;
+const LEFT_OUT_SHAPE = "one or two short sentences, at most 40 words in all, each ending with a period";
+const LEFT_OUT_RULE = `Add to your JSON answer "left_out": ${LEFT_OUT_SHAPE}, on what you left out of the box and why (a rule forbade it, or it was not a fact), or an empty text when you left nothing out.`;
+// The formatting each box takes (step 50: the long boxes hold plain text with a few marks, and the profile shows a
+// line that starts with "## " as a heading, lines that start with "- " as a list and **words** in bold). The marks are
+// the only formatting there is, and each box gets only what reads well in it.
+export const FORMAT_RULES: Record<TextField, string> = {
+  headline: "Formatting: none. The headline is one line of plain words.",
+  summary: "Formatting: plain short paragraphs, with an empty line between them. Use nothing else unless it helps the reader: lines that start with \"- \" for a list of three or more like things, and **bold** for a few key words. A heading (a line that starts with \"## \") only when the text has three or more parts that each need a name; a summary of one to three paragraphs has no heading. Never a list of one item. No other marks. No links, no pictures, no HTML, no tables.",
+  experience: "Formatting: plain lines. A past role is one line: the title, the employer and the dates, as the member wrote them. Sentences about the work are short paragraphs. Lines that start with \"- \" only for a list of three or more like things, and a heading (a line that starts with \"## \") only to part current services from past roles. Never a list of one item. No other marks. No links, no pictures, no HTML, no tables.",
+  education: "Formatting: none. One entry on each line, as plain words, with no dash, no number and no heading in front: the profile shows each line as its own point.",
+};
 export function draftRules(key: string, auditOn: boolean): { system: string; guide: string } {
   if (!auditOn) return { system: FIELD_SYSTEM, guide: FIELD_GUIDE[key] };
-  return { system: FIELD_SYSTEM + "\n" + DATA_RULE + "\n" + WRITING_RULES + "\n" + LEFT_OUT_RULE, guide: AUDIT_FIELD_GUIDE[key] ?? FIELD_GUIDE[key] };
+  return { system: FIELD_SYSTEM + "\n" + DATA_RULE + "\n" + WRITING_RULES + "\n" + (FORMAT_RULES[key as TextField] ? FORMAT_RULES[key as TextField] + " This replaces the formatting advice above.\n" : "") + LEFT_OUT_RULE, guide: AUDIT_FIELD_GUIDE[key] ?? FIELD_GUIDE[key] };
 }
 // The message of a draft when the audit is on for the member: the same facts as today, fenced as data
 export function draftUser(o: { side: string; key: string; guide: string; now: string; rest: string; notes: string }): string {
@@ -386,10 +400,10 @@ ${DATA_RULE}
 ${WRITING_RULES}
 
 ${FIELD_RULES[field]}
-${field === "headline" ? "The headline is plain words: no formatting." : "You may use light formatting where it helps the reader: a line that starts with \"## \" for a short heading, lines that start with \"- \" for a list, and **bold** for a few key words. No links, no pictures, no HTML, no tables."}
+${FORMAT_RULES[field]}
 If the profile and the answers do not hold enough facts for a better text, write the best truthful text from what is there, even if it is short.
 The data holds the saved profile (the box you write is in it under its own name), the member's answers when there are any, and audit_notes: what the audit found for this part. The notes say what to improve; they are not facts about the member.
-Answer only with JSON: {"text": "the new text for the box", "left_out": "one sentence on what you left out and why, or an empty text"}.`;
+Answer only with JSON: {"text": "the new text for the box", "left_out": "what you left out and why, or an empty text"}. left_out is ${LEFT_OUT_SHAPE}.`;
 }
 
 // The box is sent once, inside the profile. reason: the help item's own reason (what this profile's text lacks).
@@ -540,12 +554,9 @@ export function buildItems(o: { profile: Profile; levels: Levels; integrity: Int
 export const FIELD_MAX: Record<TextField, number> = { headline: 120, summary: 3000, experience: 3000, education: 1500 };
 // Products whose name is written like a web address: these stay
 const NAMED_LIKE_SITES = ["monday.com", "box.com", "bill.com", "salesforce.com", "amazon.com", "asp.net"];
-export function cleanRewrite(field: TextField, raw: unknown, boxNow = ""): string {
-  if (typeof raw !== "string") return "";
-  let t = raw.replace(/\r\n?/g, "\n");
-  // The headline is one line: joined first, so nothing can hide across a line break
-  if (field === "headline") t = t.split(/\s*\n+\s*/).join(" ");
-  t = t.replace(/<[A-Za-z\/!?][^>]{0,2000}>/g, "")
+// Links (written in any way), pictures, HTML, addresses, email addresses and phone numbers leave a text
+function scrub(text: string): string {
+  return text.replace(/<[A-Za-z\/!?][^>]{0,2000}>/g, "")
     .replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, "").replace(/!\[[^\]\n]*\]\s?\[[^\]\n]*\]/g, "")
     .replace(/\[([^\]\n]*)\]\([^)\n]*\)/g, (_m, a) => a).replace(/\[([^\]\n]+)\]\s?\[[^\]\n]*\]/g, (_m, a) => a)
     .replace(/^[ \t]*\[[^\]\n]+\]:[ \t]*\S.*$/gm, "")
@@ -553,13 +564,45 @@ export function cleanRewrite(field: TextField, raw: unknown, boxNow = ""): strin
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
     .replace(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|us|law|legal|info|biz|me|app|dev|ai|uk|ca|ly|xyz|site|online)\b(?:\/\S*)?/gi, (m) => (NAMED_LIKE_SITES.includes(m.toLowerCase()) ? m : ""))
     .replace(/(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/g, "").replace(/\+\d{1,3}[\s.-]?\d[\d\s.-]{7,}\d/g, "").replace(/\b\d{10,11}\b/g, "");
+}
+// A list mark that changes nothing for the reader leaves the text, so the box holds plain lines where plain lines are
+// what the profile shows: a text of one line needs no list dash, and Education shows each line as its own point
+// anyway, so a text there whose every line starts with a dash is the same lines without it.
+export function tidyMarks(field: TextField, text: string): string {
+  if (field === "headline") return text;
+  const lines = text.split("\n"), full = lines.filter((l) => l.trim());
+  const isItem = (l: string) => /^\s*[-*] +\S/.test(l);
+  if (!full.length || !full.every(isItem) || (full.length > 1 && field !== "education")) return text;
+  return lines.map((l) => (isItem(l) ? l.replace(/^\s*[-*] +/, "") : l)).join("\n");
+}
+// A text cut to a limit so that it never stops in the middle of a sentence: at the last sentence end inside the
+// limit, or, when the first sentence alone is longer, at a word, without a dangling "because the", and with "..."
+const DANGLING = ["a", "an", "the", "and", "or", "but", "of", "to", "for", "in", "on", "at", "by", "with", "from", "as", "that", "which", "because", "since", "so", "your", "my", "their", "its", "is", "are", "was", "were", "not"];
+export function cutAtSentence(text: string, max: number): string {
+  const t = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max + 1);
+  let end = -1;
+  for (const m of cut.matchAll(/[.!?]["')\]]?(?=\s)/g)) end = m.index! + m[0].length;
+  if (end >= 20) return cut.slice(0, end);
+  const words = t.slice(0, max - 2).split(" ");
+  if (words.length > 1) words.pop();
+  while (words.length > 1 && DANGLING.includes(words[words.length - 1].toLowerCase().replace(/[^a-z]/g, ""))) words.pop();
+  return words.join(" ").replace(/[\s,;:([\-]+$/, "") + "...";
+}
+export function cleanRewrite(field: TextField, raw: unknown, boxNow = ""): string {
+  if (typeof raw !== "string") return "";
+  let t = raw.replace(/\r\n?/g, "\n");
+  // The headline is one line: joined first, so nothing can hide across a line break
+  if (field === "headline") t = t.split(/\s*\n+\s*/).join(" ");
+  t = scrub(t);
   if (field === "headline") {
     t = plainText(t).split(/\s*\n+\s*/).join(" ").replace(/\s{2,}/g, " ").trim();
     if (t.length > FIELD_MAX.headline) { const cut = t.slice(0, FIELD_MAX.headline + 1); t = cut.slice(0, Math.max(cut.lastIndexOf(" "), 60)).replace(/[\s|,&-]+$/, ""); }
     return t;
   }
   t = t.split("\n").map((l) => l.trimEnd()).join("\n").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
-  return attachPictures(field, t.slice(0, FIELD_MAX[field]), boxNow);
+  return attachPictures(field, tidyMarks(field, t.slice(0, FIELD_MAX[field])), boxNow);
 }
 // Puts the picture lines the box holds today at the end of a proposal for it, within the box's limit
 export function attachPictures(field: TextField, text: string, boxNow: string): string {
@@ -567,8 +610,9 @@ export function attachPictures(field: TextField, text: string, boxNow: string): 
   if (!pics) return text;
   return text.slice(0, Math.max(FIELD_MAX[field] - pics.length - 2, 0)).trimEnd() + "\n\n" + pics;
 }
-// What Dela AI says it left out, as one plain line
-export const readLeftOut = (raw: Record<string, unknown> | null) => (raw && typeof raw === "object" ? cleanRewrite("headline", line(raw.left_out, 300)).slice(0, 300) : "");
+// What Dela AI says it left out, as one plain line with its own limit (LEFT_OUT_MAX), never cut in mid-sentence
+export const readLeftOut = (raw: Record<string, unknown> | null) =>
+  (raw && typeof raw === "object" ? cutAtSentence(plainText(scrub(line(raw.left_out, 2000))).split(/\s*\n+\s*/).join(" "), LEFT_OUT_MAX) : "");
 export function readRewrite(field: TextField, raw: Record<string, unknown> | null, boxNow = ""): { text: string; left_out: string } {
   const text = raw && typeof raw === "object" ? cleanRewrite(field, raw.text, boxNow) : "";
   return { text, left_out: text ? readLeftOut(raw) : "" };
@@ -615,6 +659,15 @@ const shownCriteria = (cs: Criterion[], levels: Levels) => cs.map((c) => {
   return { id: c.id, label: c.label, level, level_label: level === null ? NA_LABEL : levelLabel(c.id, level), reason: level === null ? "" : String(l?.reason ?? ""), na: level === null };
 });
 
+// The level word of a closed row: the lowest level of its lines. "Missing" only when the part's box is empty or every
+// line is Missing; when the lowest line is Missing and others are not, the row reads "Part missing".
+export function rowLabel(judged: Array<{ level: number | null; level_label: string }>, empty: boolean): string {
+  if (!judged.length) return NA_LABEL;
+  const lowest = judged.reduce((x, y) => (y.level! < x.level! ? y : x));
+  if (lowest.level === 0 && lowest.level_label === LEVEL_LABELS[0] && !empty && judged.some((c) => c.level !== 0)) return PART_MISSING_LABEL;
+  return lowest.level_label;
+}
+
 // The stored audit as the card reads it. With scoreOn false there is no score, band, previous score, points or max
 // anywhere in it. While an integrity check is in review the score is null and no part shows points or max: the number
 // is not shown in any form. Without usable weights in settings the score is null and there are no points.
@@ -630,7 +683,7 @@ export function shapeAudit(a: StoredAudit, o: { scoreOn: boolean; weights: Recor
     const item = (a.items ?? []).find((i) => i.part === part.key);
     const pts = withPoints ? points(a.levels ?? {}, o.weights!, cs.map((c) => c.id)) : null;
     return { key: part.key, label: part.label, ...(pts ? { points: Math.round(pts.earned), max: Math.round(pts.max) } : {}),
-      lowest: lowest ? lowest.level : null, lowest_label: lowest ? lowest.level_label : NA_LABEL,
+      lowest: lowest ? lowest.level : null, lowest_label: rowLabel(judged, !!part.target && !texts[part.target]),
       empty: !!part.target && !texts[part.target], criteria,
       integrity: INTEGRITY.filter((g) => a.integrity?.[g.id]?.status === "review" && a.integrity[g.id].part === part.key).map((g) => ({ id: g.id, label: g.label, note: a.integrity[g.id].note })),
       item: item ? shapeItem(item, a.box_hashes ?? {}, o.profile) : null };
