@@ -1926,7 +1926,7 @@
   // server keeps only the address inside it, and this page shows that address as plain text.
   var VT_NAMES = { attorney: "Attorney vault", freelancer: "Freelancer and agency vault" };
   var VT_WHO = { attorney: "Attorneys see this vault, in their Attorney workspace.", freelancer: "Freelancers, agency owners and agency team members see this vault, in their Freelancer workspace." };
-  var VT_ERR = { no_address: "No address was found in what you pasted. Paste the whole embed code from Baseline, or the address that starts with https://.",
+  var VT_ERR = { no_address: "No address was found in what you pasted. Paste the whole embed code from Beacon, or the address that starts with https://.",
     bad_address: "That address cannot be used. It must start with https:// and hold no spaces, quotes, port or login.",
     host_not_allowed: "That embed code comes from a host that is not on the list of allowed hosts, so it was not saved.",
     bad_path: "Type the page as the part after the website's address, starting with / (for example /member-vault-attorneys). Letters, digits, / - _ and . only.",
@@ -1942,16 +1942,16 @@
       var badge = function (text, cls, id) { return h("span", { class: "badge" + (cls ? " " + cls : ""), id: id, text: text }); };
       function card(v) {
         var a = v.audience, id = "vt-" + a, base = v.source_type === "baseline";
-        var type = h("select", { id: id + "-type", "aria-label": "Source of the " + VT_NAMES[a] }, h("option", { value: "baseline", text: "Baseline embed", selected: base }),
+        var type = h("select", { id: id + "-type", "aria-label": "Source of the " + VT_NAMES[a] }, h("option", { value: "baseline", text: "Beacon embed", selected: base }),
           h("option", { value: "site_page", text: "Lawfecta website page" + (r.site_page_on ? "" : " (off for now)"), selected: !base, disabled: !r.site_page_on && base }));
-        var embed = h("textarea", { id: id + "-embed", "aria-label": "Baseline embed code for the " + VT_NAMES[a], rows: "4", maxlength: "4000", placeholder: "Paste the embed code from Baseline here", style: "width:100%" });
+        var embed = h("textarea", { id: id + "-embed", "aria-label": "Beacon embed code for the " + VT_NAMES[a], rows: "4", maxlength: "4000", placeholder: "Paste the iFrame embed code from Beacon here", style: "width:100%" });
         var path = h("input", { id: id + "-path", "aria-label": "Lawfecta website page for the " + VT_NAMES[a], maxlength: "200", placeholder: "/member-vault-" + (a === "attorney" ? "attorneys" : "freelancers"), value: v.site_path || "", style: "flex:1;min-width:220px" });
         var state = v.shown ? badge("On: members see this vault", "ready", id + "-state") : v.enabled ? badge("On, but its source does not work: members see \"Coming soon\"", "held", id + "-state") : badge("Off: members see \"Coming soon\"", "held", id + "-state");
         return h("div", { class: "card", id: id }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("h2", { style: "margin:0", text: VT_NAMES[a] }), state),
           h("p", { class: "muted small", text: VT_WHO[a] }),
           h("h3", { text: "Source" }),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, type, h("button", { class: "ghost small", type: "button", id: id + "-type-save", onclick: save(function () { return { audience: a, source_type: type.value }; }, "Source changed.") }, "Use this source")),
-          h("h3", { text: "Baseline embed code" }),
+          h("h3", { text: "Beacon embed code" }),
           h("p", { class: "small", id: id + "-url", style: "overflow-wrap:anywhere" }, h("span", { class: "muted", text: v.embed_url ? "Address in use" + (v.embed_kind === "script" ? " (a script)" : "") + ": " : "No address saved yet." }), v.embed_url ? h("code", { text: v.embed_url }) : null,
             v.embed_url && !v.embed_host_ok ? h("span", { class: "badge held", style: "margin-left:6px", text: "Its host is not on the list" }) : null),
           embed,
@@ -1959,7 +1959,7 @@
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "small", type: "button", id: id + "-embed-save", onclick: function () { if (!embed.value.trim()) { D.toast(app, "Paste the embed code first.", true); embed.focus(); return; } save(function () { return { audience: a, embed: embed.value }; }, "Embed code saved.")(); } }, "Save embed code"),
             v.embed_url ? h("button", { class: "ghost small", type: "button", id: id + "-embed-clear", onclick: save(function () { return { audience: a, embed: "" }; }, "Address removed.") }, "Remove address") : null),
           h("h3", { text: "Lawfecta website page" }),
-          h("p", { class: "muted small", text: "For later, when the website plugin takes Baseline's place: a page on " + site + " that holds the plugin's shortcode. Type only the part after the website's address." + (r.site_page_on ? "" : " This source is off for now; you can save the page to have it ready.") }),
+          h("p", { class: "muted small", text: "For later, when the website plugin takes Beacon's place: a page on " + site + " that holds the plugin's shortcode. Type only the part after the website's address." + (r.site_page_on ? "" : " This source is off for now; you can save the page to have it ready.") }),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, path, h("button", { class: "ghost small", type: "button", id: id + "-path-save", onclick: save(function () { return { audience: a, site_path: path.value }; }, "Page saved.") }, "Save page")),
           h("h3", { text: "On or off" }),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
@@ -4350,7 +4350,7 @@
     discussions: "Every Community discussion in one list, reported ones first. \"Manage\" on a row pins it to the top of its space, closes it (it stays readable and takes no more replies), changes its label, moves it to another space, removes it or puts it back, and shows what its posts said before each edit. The \"Labels\" card at the bottom is the list members pick from.",
     // Step 146
     resources: "The Community catalog \"Resources & templates\". Add a link or a file, say who it is for (attorneys, freelancers and agencies, or everyone) and who may open it, set its order and its category, and hide it when it is out of date. A file is checked, kept privately and reaches a member only as a download link that works for a few minutes. Never upload a client's file or any sensitive data.",
-    vault: "The Member Vault in Community. There are two vaults that never mix: one for attorneys, one for freelancers and agencies. Each has a source (the Baseline embed code now; later a page of the Lawfecta website) and its own on and off. While a vault is off or has no source, members see \"Coming soon\". Dela AI keeps only the address inside an embed code, and only from a host on the list shown on the page. Every change is written to the audit log.",
+    vault: "The Member Vault in Community. There are two vaults that never mix: one for attorneys, one for freelancers and agencies. Each has a source (the Beacon embed code now; later a page of the Lawfecta website) and its own on and off. While a vault is off or has no source, members see \"Coming soon\". Dela AI keeps only the address inside an embed code, and only from a host on the list shown on the page. Every change is written to the audit log.",
     programs: "The programs sold on the website as digital products, with the course on Heights Platform. \"Create program\" starts one; \"Open\" on a row shows its details, its headings and tools, and its enrollments. A tool is a page on the Lawfecta website: paste its path. \"Enroll member\" adds a member by hand with a note, and \"Remove\" ends their access and adds a record to the history. \"Purchases to look at\" holds a purchase or refund the website reported that could not be placed. Members see their programs in Community, under Learning, when the switches community_hub and community_programs are on.",
     jobs: "Background work Dela AI does on its own, such as sending emails, reminders and the daily summary. It runs every minute and retries problems with longer waits.",
     health: "Dela AI asks Stripe, the website and the email service whether they answer, asks Stripe how recent refunds ended, and looks in its own database for failed jobs, emails, payments, payouts and refunds. Change how often in Settings, \"Hours between two checks\".",

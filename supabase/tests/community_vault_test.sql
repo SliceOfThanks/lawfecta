@@ -31,8 +31,12 @@ begin
 
   -- What the migration left: the switch off, the settings, two empty vaults that are off
   perform t_ok((select state from feature_switches where key = 'community_vault') = 'off', 'the switch community_vault starts off');
-  perform t_ok((select value from settings where key = 'community.vault_hosts') = '["baseline.is", "*.baseline.is"]'::jsonb and (select value from settings where key = 'community.vault_site_page') = 'false'::jsonb
+  -- Fix (Stacey 2026-12-24): the vaults are on beacon.by, so that is the starting host list (migration 0810)
+  perform t_ok(dela_vault_host_ok('beacon.by') and not dela_vault_host_ok('baseline.is'), 'beacon.by is allowed from the start and the earlier host is not');
+  perform t_ok(dela_vault_url_host('https://beacon.by/library/view/0fd61ab57a3a6bf2') = 'beacon.by', 'a Beacon library address is a plain https address');
+  perform t_ok((select value from settings where key = 'community.vault_hosts') = '["beacon.by", "*.beacon.by"]'::jsonb and (select value from settings where key = 'community.vault_site_page') = 'false'::jsonb
     and (select value from settings where key = 'community.vault_height_px') = '900'::jsonb and (select value from settings where key = 'community.vault_wait_seconds') = '12'::jsonb, 'the four settings have their starting values');
+  update settings set value = '["baseline.is", "*.baseline.is"]'::jsonb where key = 'community.vault_hosts'; -- the stand-in host the rest of this test uses
   perform t_ok((select count(*) from community_vaults) = 2 and not exists (select 1 from community_vaults where enabled or embed_url <> '' or site_path <> '' or source_type <> 'baseline'), 'two vaults, both off and empty');
   perform t_ok((select relrowsecurity from pg_class where relname = 'community_vaults') and not exists (select 1 from pg_policies where tablename = 'community_vaults'), 'the table has row security and no policy');
 

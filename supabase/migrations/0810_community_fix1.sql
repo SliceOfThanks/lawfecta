@@ -12,3 +12,10 @@ grant execute on function dela_hub_labels(boolean) to service_role;
 -- The setting was turned on by hand on the site that day; this makes every database start the same way.
 update settings set value = 'true'::jsonb, status = 'C', source = 'Stacey 2026-12-24: the Lawfecta Team may erase earlier wording for good'
 where key = 'community.edits_clear' and value = 'false'::jsonb;
+
+-- 3. Stacey 2026-12-24: the Member Vaults are on beacon.by, not on Baseline. A database that still has the first
+-- host list gets Beacon's; a list the Team changed is left alone. (On the site the setting was changed that day.)
+update settings set value = '["beacon.by", "*.beacon.by"]'::jsonb, source = 'Stacey 2026-12-24: the Member Vaults are on beacon.by'
+where key = 'community.vault_hosts' and value = '["baseline.is", "*.baseline.is"]'::jsonb;
+update settings set label = replace(label, 'Baseline', 'Beacon'), note = replace(note, 'Baseline', 'Beacon')
+where key in ('community.vault_hosts', 'community.vault_site_page', 'community.vault_height_px', 'community.vault_wait_seconds') and (label like '%Baseline%' or note like '%Baseline%');
