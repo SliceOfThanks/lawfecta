@@ -139,7 +139,10 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "110": ROOT / "supabase" / "migrations" / "0821_help_profile_audit.sql",
          # Wave 111: "Courses & Products" in Community's Learning menu (step 150, switch community_products); 0830 is
          # the step's feature migration
-         "111": ROOT / "supabase" / "migrations" / "0831_help_community_products.sql"}
+         "111": ROOT / "supabase" / "migrations" / "0831_help_community_products.sql",
+         # Wave 112: the freelancer profile as an attorney sees it, new design (step 152, switch talent_profile_v2);
+         # 0840 is the step's feature migration
+         "112": ROOT / "supabase" / "migrations" / "0841_help_talent_profile_v2.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

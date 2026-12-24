@@ -2,10 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-24): step 152, the profile as an attorney sees it, redesigned. BRIEF ONLY (docs/briefs/step-152-attorney-profile-redesign.md)
-- Done: Stacey's plan, handoff and mockup read and compared with the code the site runs; the brief with its scope and 10 answered questions.
-- Waiting on Stacey: her word to build. No release without her word in that chat.
-- Next: build behind the switch talent_profile_v2 (off), new browser suite talent-profile-v2, the help wording, the check file.
+## Newest (2026-12-24): step 152, the profile as an attorney sees it, redesigned. BUILT, NOT RELEASED (docs/briefs/step-152-attorney-profile-redesign.md)
+- Done: the brief; the new page behind the switch talent_profile_v2 (off); the browser suite talent-profile-v2 and the server test; two help articles (wave 112); the fix for Home's "Recent activity" link to a member's articles.
+- Waiting on Stacey: her word to release. No release without her word in that chat.
+- At release, in this order: read code_version; merge what the site runs and the newest commits of the other chats' released branches; run GitHub Tests; start the one AI review (base = the commit the site runs); apply migrations 0840 and 0841 and deploy the api function; record the version; set talent_profile_v2 to the Lawfecta Team and the test accounts; write the check file (logins proven in the sessions table that day; it needs a test freelancer with services, a promotion, a PDF sample and an article).
+- To test by hand then: a real PDF sample in Chrome, Edge, Firefox and Safari (see docs/PILOT_CHECKS.md, 152-1).
 - Later steps, not in this one: document titles and descriptions, a Word preview, the public profile and claim pages in the new design, one reader shared with the Blog.
 
 ## Newest (2026-12-24): step 150, "Courses & Products" in Community's Learning menu. BUILT, NOT RELEASED (docs/briefs/step-150-community-products.md)

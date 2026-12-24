@@ -140,8 +140,8 @@ Every item below uses data the profile already has. No box is added to the freel
 - Dark mode: the new styles get dark values, as the current ones have.
 
 ## Help article
-- Revised: the attorney article on reading a freelancer's profile and the freelancer article on "Preview as attorney", for the new labels ("Portfolio", "Specializes in", "Connect with"), the right column and "Preview". The exact titles are read from docs/help/articles at build time.
-- The new wording is tied to the switch, so members on the old page read the old text.
+- Two new articles, tied to the switch talent_profile_v2 so they show only when the new page is on (wave 112, migration 0841): "Read a freelancer's profile" (attorneys, docs/help/articles/attorney/read-a-freelancer-profile.md) and "How attorneys see your profile" (freelancers, docs/help/articles/freelancer/how-attorneys-see-your-profile.md).
+- The existing articles are not changed in this step, so members on today's page keep reading text that matches it. When the switch goes to Everyone, "Find the right freelancer" and "Your profile and how attorneys see it" get the new names ("Portfolio", the right column) as a revision.
 - No HelpCrunch work (Stacey 2026-12-22).
 
 ## Settings and switches it uses
@@ -202,3 +202,10 @@ The check file, grouped by login (logins read from the sessions table before it 
 - 2026-12-24: brief written. Base: the code the site ran (ebde5650, record 78), with claude/youthful-shannon-azursm merged. Step 151 belongs to the profile audit chat (profile growth from completed gigs). Steps 150 and migrations 0830 and 0831 are each used by two other chats.
 - No release from this chat without Stacey's word here. Before it: read code_version, merge what the site runs.
 - The stored copies of the prompt and the mockup in docs/briefs/step-152-sources have their 11 em dashes replaced by hyphens, so the project's writing rule passes. Nothing else in them is changed. The PDF is as Stacey sent it.
+- 2026-12-24, built (not released). What the build settled, beyond the ten answers:
+  - A PDF is shown in the window only when the browser says it has its own PDF viewer. Otherwise the window says "This browser cannot show a PDF inside the page. Choose \"Download original\" to open it." A browser with no viewer would save the file the moment it is put in the page, which the plan forbids.
+  - "Preview profile" on the Profile page opens the new page straight away for the owner (it is the attorney's view). "Edit profile" in the bar is today's editing page.
+  - The help wording is two new articles tied to the switch, in place of revising the two existing ones, so the old page and its articles keep matching.
+  - The Overview shows the first 3 services and the newest 2 articles (settings profile.overview_services and profile.overview_articles).
+  - The link that opened Overview for an article was on Home's "Recent activity" card, and is fixed in its own commit.
+  - Migrations 0840 (switch and settings) and 0841 (help wave 112). Tests: tests/pw/talent-profile-v2-test.js and supabase/functions/api/talent_profile_v2_test.ts.

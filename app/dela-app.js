@@ -652,7 +652,7 @@
       var wsWant = dwOnAsk() && v2() && dw.page !== "chat" ? dw.page : "", wsKeep = dwOnAsk() && !chat.ws;
       var docWant = wsWant === "opportunities" && dw.pb ? dw.pb : wsWant === "changes" && dw.chg ? dw.chg : "", handWant = wsWant === "handoff" && dw.hand ? dw.hand : "", draftWant = (wsWant === "gig" || wsWant === "preview") && dw.gig ? dw.gig : "";
       if (u.searchParams.get("tab") === tab && (wsKeep || ((u.searchParams.get("ws") || "") === wsWant && (u.searchParams.get("doc") || "") === docWant && (u.searchParams.get("handoff") || "") === handWant && (u.searchParams.get("draft") || "") === draftWant))) return;
-      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article", "write", "open"].forEach(function (k) { u.searchParams.delete(k); });
+      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "ptab", "article", "write", "open"].forEach(function (k) { u.searchParams.delete(k); });
       u.searchParams.set("tab", tab);
       if (!wsKeep) [["ws", wsWant], ["doc", docWant], ["handoff", handWant], ["draft", draftWant]].forEach(function (kv) { if (kv[1]) u.searchParams.set(kv[0], kv[1]); else u.searchParams.delete(kv[0]); });
       history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -19377,7 +19377,102 @@
   var talentPerson = null, talentTab = "overview", talentScroll = 0;
   // push: opening a profile adds a step to the browser's history, so the browser's Back button returns to the search
   function talentAddress(person, push) {
-    try { var u = new URL(location.href); if (person) u.searchParams.set("person", person); else u.searchParams.delete("person"); history[push ? "pushState" : "replaceState"](null, "", u.pathname + u.search + u.hash); } catch (e) { /* the address stays */ }
+    try {
+      var u = new URL(location.href); if (person) u.searchParams.set("person", person); else u.searchParams.delete("person");
+      // Step 152: with the new profile page, the open tab is part of the address (&ptab=services), so a reload or a shared link opens it
+      if (person && tp2On() && talentTab !== "overview") u.searchParams.set("ptab", talentTab); else u.searchParams.delete("ptab");
+      history[push ? "pushState" : "replaceState"](null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* the address stays */ }
+  }
+  // Step 152 (docs/briefs/step-152-attorney-profile-redesign.md): the profile as an attorney sees it, in the new design
+  // (switch talent_profile_v2). talentWantTab is the tab the address asked for when the page was opened by its link;
+  // tp2Art is the article open on its reading screen, kept through a redraw.
+  var talentWantTab = "", tp2Art = { p: "", i: null };
+  function tp2On() { return !!(me && (me.switches || {}).talent_profile_v2); }
+  function tp2TabInAddress() { try { var t = new URLSearchParams(location.search).get("ptab") || ""; return /^[a-z]{3,12}$/.test(t) ? t : ""; } catch (e) { return ""; } }
+  function tp2Draw(el, x, c) {
+    if (!c.own && talentWantTab) talentTab = talentWantTab;
+    talentWantTab = "";
+    var page = D.profilePageV2(el, x, {
+      idx: c.idx, tab: talentTab, nameNote: !c.own, sizeText: mbText, preview: c.own,
+      onTab: function (t) { talentTab = t; if (!c.own) talentAddress(c.person, false); },
+      article: tp2Art.p === c.person ? tp2Art.i : null, onArticle: function (i) { tp2Art = { p: c.person, i: i }; },
+      acts: c.own ? {} : { invite: c.inviteBtn, bookmark: canHire() ? bookmarkButton(x.person_id, x.name) : null, call: c.callBtn, msg: c.msgBtn },
+      openFile: function (f, btn) { tp2OpenFile(c.person, f, btn); },
+      loadReviews: function (box, average) {
+        box.appendChild(h("p", { class: "muted", text: "Loading..." }));
+        api.get("/reviews/of?person=" + encodeURIComponent(c.person) + "&side=freelancer").then(function (r) {
+          D.clear(box);
+          if (!r.ok) { box.appendChild(h("p", { class: "notice", text: revErr(r) })); return; }
+          // One count for both kinds of review, or one plain "No reviews yet"; the average stays in the Lawfecta block
+          var past = (r.past_clients || []).length, total = (r.count || 0) + past;
+          if (r.on && !total) { box.appendChild(h("section", { class: "card" }, h("h2", { text: "No reviews yet" }), h("p", { class: "muted", style: "margin:0", text: "A review can only be left after a completed Lawfecta engagement, so a new member starts with none." }))); return; }
+          if (r.on) box.appendChild(h("h2", { class: "tp2-count", id: "tp2-rev-count", text: total + (total === 1 ? " review" : " reviews") }));
+          reviewsList(box, r, "freelancer", average);
+          var none = r.on && !r.count ? box.querySelector(".rv-right > .rv-one p.muted") : null;
+          if (none) none.textContent = "No reviews from Lawfecta engagements yet.";
+        }).catch(function (e) { D.clear(box); box.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+      }
+    });
+    // An unknown tab in the address, or one this profile does not have, opens Overview: the address then says so
+    talentTab = page.tab();
+    if (!c.own) talentAddress(c.person, false);
+  }
+  // A sample opens in a window inside Dela AI. Nothing is saved to the reader's computer until they choose
+  // "Download original", which asks the server for a new link (the same rule and record as opening a sample today).
+  function tp2OpenFile(person, f, opener) {
+    var ext = String(f.ext || "").toLowerCase(), kind = ext === "pdf" ? "pdf" : ext === "png" || ext === "jpg" || ext === "jpeg" ? "image" : ext === "docx" || ext === "doc" ? "word" : "other";
+    var link = function () { return api.get("/freelancers/doc?person=" + encodeURIComponent(person) + "&file=" + encodeURIComponent(f.id)); };
+    var sc = h("div", { class: "dela-scrim" }), body = h("div", { class: "tp2-view-body" }), say = h("span", { class: "small muted grow", role: "status" });
+    var dl = h("button", { class: "blue small", type: "button", id: "tp2-view-dl" }, "Download original"), shut = h("button", { class: "ghost small", type: "button", id: "tp2-view-close" }, "Close");
+    var box = h("div", { class: "dela-modal tp2-view", role: "dialog", "aria-modal": "true", "aria-label": "Preview of " + f.name },
+      h("div", { class: "tp2-view-head" }, h("h2", { text: f.name }), h("p", { class: "small muted", text: ext.toUpperCase() + (f.size_bytes ? " \u00b7 " + mbText(f.size_bytes) : "") })),
+      body, h("div", { class: "row modal-foot" }, say, dl, shut));
+    var made = "", open = true;
+    var note = function (t) { D.clear(body); body.className = "tp2-view-body"; body.appendChild(h("p", { id: "tp2-view-note", text: t })); };
+    function close() {
+      if (!open) return; open = false;
+      sc.remove(); box.remove(); document.removeEventListener("keydown", key, true);
+      if (made) URL.revokeObjectURL(made);
+      if (opener && opener.isConnected) opener.focus();
+    }
+    // Escape closes; Tab stays inside the window
+    function key(e) {
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key !== "Tab") return;
+      var stops = [dl, shut].filter(function (b) { return !b.disabled; }), at = stops.indexOf(box.getRootNode().activeElement);
+      if (at < 0 || (e.shiftKey && at === 0) || (!e.shiftKey && at === stops.length - 1)) { e.preventDefault(); stops[e.shiftKey ? stops.length - 1 : 0].focus(); }
+    }
+    document.addEventListener("keydown", key, true);
+    sc.addEventListener("click", close); shut.addEventListener("click", close);
+    dl.addEventListener("click", function () {
+      dl.disabled = true; say.textContent = "Getting the file...";
+      link().then(function (d) {
+        dl.disabled = false;
+        if (!d.ok) { say.textContent = "This file is no longer shared."; dl.disabled = true; return; }
+        say.textContent = "Downloading " + f.name; startDownload(d.url);
+      }).catch(function (e) { dl.disabled = false; say.textContent = D.errorText(e.message); });
+    });
+    app.appendChild(sc); app.appendChild(box); shut.focus();
+    if (kind === "word" || kind === "other") { note(kind === "word" ? "A preview is not available for Word files." : "A preview is not available for this type of file."); return; }
+    note("Loading the preview...");
+    link().then(function (d) {
+      if (!open) return;
+      if (!d.ok) { note("This file is no longer shared."); dl.disabled = true; return; }
+      // A browser with no PDF viewer of its own (most phones, or a browser set to download PDFs) would save the file
+      // to the computer the moment it is put in the page. It is told so plainly instead, and nothing is downloaded.
+      if (kind === "pdf" && navigator.pdfViewerEnabled !== true) { note("This browser cannot show a PDF inside the page. Choose \"Download original\" to open it."); return; }
+      // The file is read into this page and shown as the type its name says, never as a type the file itself claims
+      return fetch(d.url).then(function (r) { if (!r.ok) throw new Error("preview"); return r.arrayBuffer(); }).then(function (buf) {
+        if (!open) return;
+        made = URL.createObjectURL(new Blob([buf], { type: kind === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : "image/jpeg" }));
+        D.clear(body);
+        if (kind === "pdf") { body.className = "tp2-view-body tp2-frame"; body.appendChild(h("iframe", { src: made + "#toolbar=0", title: "Preview of " + f.name, id: "tp2-view-frame" })); return; }
+        var pic = h("img", { alt: "Preview of " + f.name, id: "tp2-view-img" });
+        pic.addEventListener("error", function () { if (open) note("The preview could not be shown."); });
+        pic.src = made; body.appendChild(pic);
+      });
+    }).catch(function () { if (open) note("The preview could not be shown."); });
   }
   var talentBackOn = false;
   function talentBack() {
@@ -19386,7 +19481,7 @@
       if (tab !== "talent") return;
       var want = null; try { want = new URLSearchParams(location.search).get("person"); } catch (e) { want = null; }
       if (want === talentPerson) return;
-      talentPerson = want || null; talentTab = "overview"; draw();
+      talentPerson = want || null; talentTab = (want && tp2On() && tp2TabInAddress()) || "overview"; draw();
     });
   }
   // Step 18, bookmarks: saved through the Lawfecta website's own bookmark system; private, the freelancer is not told.
@@ -20117,6 +20212,9 @@
           h("button", { class: "ghost small tp-own-b", type: "button", id: "tp-mode-edit", "aria-pressed": String(!prof.preview), onclick: mode(false) }, icon("pencil"), " Edit profile"),
           h("button", { class: "blue small tp-own-b", type: "button", id: "tp-mode-preview", "aria-pressed": String(!!prof.preview), onclick: mode(true) }, icon("eye"), " Preview as attorney")), el.children[1] || null);
       }
+      // Step 152: with the switch talent_profile_v2 on, an attorney's view and the owner's "Preview as attorney" are
+      // drawn in the new design. The owner's editing page stays on D.profilePage below.
+      if (tp2On() && !self) { tp2Draw(el, x, { own: own, person: person, idx: idx, inviteBtn: inviteBtn, msgBtn: msgBtn, callBtn: callBtn }); return; }
       D.profilePage(el, x, {
         own: own, self: self, dirty: !!prof.dirty, idx: idx, tab: talentTab, onTab: function (t) { talentTab = t; }, nameNote: !own,
         editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articleEditor: artEditorOn() ? function (id) { openArticleEditor(id); } : null, articleManage: manageArticles, articlesMinPlan: x.articles_min_plan, articlesUpgrade: x.articles_upgrade,
@@ -33713,7 +33811,7 @@
     if (location.pathname.indexOf("/account/usage") >= 0) tab = "usage";
     // A document link from a notice or a test (dela?tab=library&pb=ID) opens that document
     var wantPerson = new URLSearchParams(location.search).get("person");
-    if (tab === "talent" && wantPerson && /^[0-9a-f-]{36}$/.test(wantPerson)) talentPerson = wantPerson;
+    if (tab === "talent" && wantPerson && /^[0-9a-f-]{36}$/.test(wantPerson)) { talentPerson = wantPerson; talentWantTab = tp2TabInAddress(); }
     var wantTeam = new URLSearchParams(location.search).get("assignment");
     if (tab === "teamwork" && wantTeam && /^[0-9a-f-]{36}$/.test(wantTeam)) team.id = wantTeam;
     // A community reply notice names its discussion (dela?tab=community&topic=ID)

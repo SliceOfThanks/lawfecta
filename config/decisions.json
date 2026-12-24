@@ -2680,6 +2680,29 @@
       ]
     },
     {
+      "title": "Talent profile",
+      "items": [
+        {
+          "key": "profile.overview_services",
+          "label": "Freelancer profile, new design: how many services the Overview shows before \"All services\"",
+          "value": 3,
+          "unit": "services",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 152 brief; suggested by Claude)",
+          "note": "Between 1 and 6. The Services tab always shows every service."
+        },
+        {
+          "key": "profile.overview_articles",
+          "label": "Freelancer profile, new design: how many articles the Overview shows before \"All articles\"",
+          "value": 2,
+          "unit": "articles",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 152 brief; suggested by Claude)",
+          "note": "Between 1 and 4. The newest come first. The Articles tab always shows every article."
+        }
+      ]
+    },
+    {
       "title": "Profile audit",
       "items": [
         {
@@ -3009,6 +3032,11 @@
       "key": "profile_audit_score",
       "label": "Profile audit: the number, the points and the bands (step 149; needs profile_audit)",
       "gate": "The trial of the score in the step 149 brief, then Stacey's word"
+    },
+    {
+      "key": "talent_profile_v2",
+      "label": "Talent: the freelancer profile as an attorney sees it, new design (step 152)",
+      "gate": "Stacey 2026-12-24: UX/UI redesign; release only on her word, then the Lawfecta Team, the access list, everyone"
     }
   ]
 }

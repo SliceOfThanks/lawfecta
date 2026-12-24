@@ -7898,6 +7898,21 @@ async function freelancerProfile(ctx: Ctx) {
   // The Promotions tab itself follows the viewer's switch too: off, the page is as before (promotions inside Services)
   const promoTab = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
   const promoOwn = promoTab && isOwn && s.side === "freelancer";
+  // Step 152: the redesigned page shows one review count for both kinds. The number of past-client reviews comes from
+  // the same function the Reviews tab reads (dela_reviews_of), so the count and the tab can never disagree: it is 0
+  // when the viewer may not see them (switch past_client_reviews) or reviews are off. Only read with the step's switch on.
+  const v2 = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "talent_profile_v2", p_person: s.person_id }).catch(() => false);
+  const past = v2 ? await rpc<Record<string, any>>(ctx, "dela_reviews_of", { p_viewer: s.person_id, p_subject: String(r.person_id), p_side: "freelancer" }).catch(() => null) : null;
+  if (v2) {
+    r.past_client_reviews = past?.ok !== false && Array.isArray(past?.past_clients) ? past.past_clients.length : 0;
+    // How much the Overview shows before "All services" and "All articles" (settings profile.overview_services and
+    // profile.overview_articles). A value outside its range falls back to the smallest, so the page never shows none.
+    const lim = async (key: string, max: number) => { const n = Number(await setting(ctx, key, "")); return Number.isInteger(n) && n >= 1 && n <= max ? n : 1; };
+    r.overview = { services: await lim("profile.overview_services", 6), articles: await lim("profile.overview_articles", 4) };
+    // "Agency" above the name and "Connect with this agency": the member's freelancer side is an agency organization
+    const org = await rpc<string | null>(ctx, "dela_side_org", { p_person: String(r.person_id), p_side: "freelancer" }).catch(() => null);
+    r.is_agency = org ? await isAgencyLib(ctx, org) : false;
+  }
   return json(ctx, { ...r, images: await richImageLinks(ctx, String(r.person_id), [r.summary, r.experience, r.education], 3600), promotions: promo.list, promotions_ok: promo.ok, promotions_tab: promoTab,
     ...(promoOwn ? { promotions_own: true, ...(await promotionLinks(ctx, s.person_id)) } : {}),
     ...(arts ? { articles: arts.list, articles_ok: arts.ok, ...(await articleLinks(ctx, String(r.person_id) === s.person_id ? s.person_id : "")) } : {}) });
