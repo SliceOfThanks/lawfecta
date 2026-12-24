@@ -7910,6 +7910,8 @@
         h("div", { class: "row" }, h("b", { class: "grow", text: l.region + " license " + l.bar_number }), h("span", { class: "badge " + (l.counts ? "ready" : l.status === "needs_more" || l.status === "not_verified" ? "bad" : "held"), text: LIC_WORDS[l.status] || l.status })),
         h("div", { class: "small muted", text: "Name on the record: " + l.name_on_record + (l.next_check_at && l.status === "verified" ? ". Next yearly check: " + D.date(l.next_check_at) : "") }));
       if (l.reason) row.appendChild(h("p", { class: "notice", text: l.reason }));
+      if (set.bar_link_on && (l.status === "pending" || l.status === "needs_more")) row.appendChild(licenseLinkRow(l));
+      else if (l.profile_url) row.appendChild(h("p", { class: "small", text: "State bar profile: " }, h("a", { href: l.profile_url, target: "_blank", rel: "noopener noreferrer", text: l.profile_url })));
       if (l.status === "pending" || l.status === "needs_more") {
         if (l.method === "email") {
           var dv = l.email_delivery || {};
@@ -7931,6 +7933,26 @@
     return card;
   }
 
+  // Step 150: on a license that is still being checked, the attorney adds, changes or clears the link to their state bar profile
+  function licenseLinkRow(l) {
+    var box = h("input", { type: "url", id: "lic-link-" + l.id, style: "width:100%", maxlength: "500", placeholder: "https://", autocomplete: "off", inputmode: "url" });
+    box.value = l.profile_url || "";
+    var msg = h("span", { class: "small", role: "status" });
+    var save = h("button", { class: "ghost small", type: "button" }, "Save the link");
+    save.addEventListener("click", function () {
+      if (save.disabled) return;
+      save.disabled = true; msg.textContent = "Saving...";
+      api.post("/licenses/link", { id: l.id, profile_url: box.value }).then(function (x) {
+        save.disabled = false;
+        if (!x || !x.ok) { msg.textContent = D.errorText(x && x.reason); if (x && x.reason === "bad_profile_link") box.focus(); return; }
+        l.profile_url = x.profile_url || ""; box.value = l.profile_url;
+        msg.textContent = l.profile_url ? "Link saved. The Lawfecta Team can open it." : "Link removed.";
+      }).catch(function (e) { save.disabled = false; msg.textContent = D.errorText(e.message); });
+    });
+    return h("div", { class: "lic-link-row" }, field("Link to your state bar profile (optional)", box, "If your state bar has a public page for you, paste its address. The Lawfecta Team opens it to check your license sooner."),
+      h("div", { class: "row", style: "gap:8px;align-items:center" }, save, msg));
+  }
+
   function licenseForm(set) {
     var id = newId();
     var countries = set.countries || ["US"];
@@ -7940,6 +7962,8 @@
     var name = h("input", { type: "text", "aria-label": "Name on the bar record", style: "width:100%" });
     name.value = (prof.body.first_name + " " + prof.body.last_name).trim();
     var email = h("input", { type: "email", "aria-label": "Email for the check", style: "width:100%", placeholder: "you@yourfirm.com" });
+    // Step 150: the optional link to the attorney's own page on the state bar's website
+    var link = set.bar_link_on ? h("input", { type: "url", id: "prof-lic-link", style: "width:100%", maxlength: "500", placeholder: "https://", autocomplete: "off", inputmode: "url" }) : null;
     var mEmail = h("input", { type: "radio", name: "dela-lic-method", value: "email", checked: true });
     var mVideo = h("input", { type: "radio", name: "dela-lic-method", value: "video" });
     var emailBox = field("Email for the check", email, "The email on your state bar record, or an email at your firm's own domain. Gmail, Yahoo and other free email services do not count.");
@@ -7949,9 +7973,9 @@
     var add = h("button", { class: "blue" }, "Add the license");
     add.addEventListener("click", function () {
       add.disabled = true; msg.textContent = "Saving...";
-      api.post("/licenses/add", { request_id: id, country: country.value, region: region.value, bar_number: num.value, name_on_record: name.value, method: mVideo.checked ? "video" : "email", contact_email: email.value }).then(function (x) {
+      api.post("/licenses/add", { request_id: id, country: country.value, region: region.value, bar_number: num.value, name_on_record: name.value, method: mVideo.checked ? "video" : "email", contact_email: email.value, profile_url: link ? link.value : "" }).then(function (x) {
         add.disabled = false;
-        if (!x.ok) { msg.textContent = D.errorText(x.reason); if (["free_email", "bad_email", "bad_region", "bad_bar_number", "name_needed"].indexOf(x.reason) >= 0) id = newId(); return; }
+        if (!x.ok) { msg.textContent = D.errorText(x.reason); if (["free_email", "bad_email", "bad_region", "bad_bar_number", "name_needed", "bad_profile_link"].indexOf(x.reason) >= 0) id = newId(); if (x.reason === "bad_profile_link" && link) link.focus(); return; }
         D.toast(app, mVideo.checked ? "License added. We will set up the video call." : "License added. Check your email for the link.");
         loadProfile();
       }).catch(function (e) { add.disabled = false; msg.textContent = D.errorText(e.message); });
@@ -7960,6 +7984,7 @@
       h("summary", { style: "cursor:pointer;font-weight:700;margin:8px 0", text: "Add a license" }),
       countries.length > 1 ? field("Country", country) : h("p", { class: "small muted", text: "For now we check US licenses. Attorneys elsewhere can keep their profile and use Dela AI's planning tools." }),
       field("State that issued the license", region), field("Bar number", num), field("Name exactly as on the state bar record", name),
+      link ? field("Link to your state bar profile (optional)", link, "If your state bar has a public page for you, paste its address. The Lawfecta Team opens it to check your license sooner. You still confirm an email or have the video call.") : null,
       h("div", { style: "margin:10px 0" }, h("label", { text: "How to show the license is yours" }),
         h("label", { style: "font-weight:400;display:flex;gap:8px;margin:6px 0" }, mEmail, h("span", { text: "Confirm an email (on my bar record or at my firm's domain)" })),
         h("label", { style: "font-weight:400;display:flex;gap:8px;margin:6px 0" }, mVideo, h("span", { text: "A " + set.video_minutes + " minute video call with the Lawfecta Team" }))),
@@ -32634,13 +32659,16 @@
       var back = h("div", { class: "dw-modal-back" });
       var close = function (res) { if (back.parentNode) back.parentNode.removeChild(back); if (opener && opener.focus && opener.isConnected) opener.focus(); then(res); };
       var reason = why === "post" ? "Freelancers only see gigs from verified attorneys." : why === "call" ? "Freelancers take calls only from verified attorneys." : "Freelancers hear only from verified attorneys.";
-      var body = h("div", { class: "st-part" });
+      // Fix (step 150): the form is taller than a laptop screen. It used to run out of the bottom of the card, with
+      // "Send for the check" over the page behind. Now the form scrolls inside the card and the buttons stay in view.
+      var body = h("div", { class: "st-part", id: "lic-body", style: "overflow:auto;min-height:0;flex:1 1 auto;padding:0 4px 4px 0" });
+      var foot = h("div", { id: "lic-foot", style: "flex:none;padding-top:10px" });
       var dlg = h("div", { class: "dw-modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "lic-h", id: "lic-ask" },
         h("div", { class: "row", style: "align-items:flex-start;gap:12px" }, h("h2", { class: "grow", id: "lic-h", style: "margin:0", text: waiting ? "Your license is with the Lawfecta Team" : "Add your bar license" }),
-          h("button", { class: "ghost small", type: "button", id: "lic-x", "aria-label": "Close", onclick: function () { close("cancel"); } }, icon("close"))), body);
+          h("button", { class: "ghost small", type: "button", id: "lic-x", "aria-label": "Close", onclick: function () { close("cancel"); } }, icon("close"))), body, foot);
       if (waiting) {
         body.appendChild(h("p", { text: reason + " The Lawfecta Team is checking your " + waiting.region + " license " + waiting.bar_number + ", usually within " + checkDaysText(set.target_days) + ". You get a notice when it is done." }));
-        body.appendChild(h("div", { class: "row" }, h("span", { class: "grow" }), h("button", { class: "blue", type: "button", id: "lic-ok", onclick: function () { close("pending"); } }, why === "post" ? "Keep the gig ready" : "OK")));
+        foot.appendChild(h("div", { class: "row" }, h("span", { class: "grow" }), h("button", { class: "blue", type: "button", id: "lic-ok", onclick: function () { close("pending"); } }, why === "post" ? "Keep the gig ready" : "OK")));
       } else {
         var region = h("select", { id: "lic-region" }, [h("option", { value: "", text: "Choose the state" })].concat((set.regions || []).map(function (c) { return h("option", { value: c, text: c }); })));
         region.value = (p.body || {}).state || "";
@@ -32648,6 +32676,8 @@
         var name = h("input", { type: "text", id: "lic-name", maxlength: "200", autocomplete: "name" });
         name.value = (((p.body || {}).first_name || "") + " " + ((p.body || {}).last_name || "")).trim();
         var email = h("input", { type: "email", id: "lic-email", maxlength: "200", placeholder: "you@yourfirm.com", autocomplete: "email" });
+        // Step 150: the optional link to the attorney's own page on the state bar's website
+        var link = set.bar_link_on ? h("input", { type: "url", id: "lic-link", maxlength: "500", placeholder: "https://", autocomplete: "off", inputmode: "url" }) : null;
         var mEmail = h("input", { type: "radio", name: "lic-method", id: "lic-m-email", value: "email", checked: true });
         var mVideo = h("input", { type: "radio", name: "lic-method", id: "lic-m-video", value: "video" });
         var emailBox = field("Email for the check", email, "The email on your state bar record, or one at your firm's own domain. Gmail, Yahoo and other free email services do not count.");
@@ -32659,13 +32689,13 @@
         send.addEventListener("click", function () {
           if (send.disabled) return;
           send.disabled = true; msg.textContent = "Saving...";
-          api.post("/licenses/add", { request_id: req, country: "US", region: region.value, bar_number: num.value, name_on_record: name.value, method: mVideo.checked ? "video" : "email", contact_email: email.value }).then(function (x) {
+          api.post("/licenses/add", { request_id: req, country: "US", region: region.value, bar_number: num.value, name_on_record: name.value, method: mVideo.checked ? "video" : "email", contact_email: email.value, profile_url: link ? link.value : "" }).then(function (x) {
             send.disabled = false;
             if (!x || !x.ok) {
               msg.textContent = D.errorText(x && x.reason);
-              if (["free_email", "bad_email", "bad_region", "bad_bar_number", "name_needed"].indexOf(x && x.reason) >= 0) req = newId();
+              if (["free_email", "bad_email", "bad_region", "bad_bar_number", "name_needed", "bad_profile_link"].indexOf(x && x.reason) >= 0) req = newId();
               // The line goes under the box it is about, the box is marked, and the keyboard is put in it
-              var bad = { bad_region: region, bad_bar_number: num, name_needed: name, free_email: email, bad_email: email }[x && x.reason];
+              var bad = { bad_region: region, bad_bar_number: num, name_needed: name, free_email: email, bad_email: email, bad_profile_link: link }[x && x.reason];
               if (bad) {
                 var row = bad; while (row.parentNode && row.parentNode !== body) row = row.parentNode;
                 if (row.parentNode === body) body.insertBefore(msg, row.nextSibling);
@@ -32683,12 +32713,13 @@
         body.appendChild(field("State that issued the license", region));
         body.appendChild(field("Bar number", num));
         body.appendChild(field("Name exactly as on the state bar record", name));
+        if (link) body.appendChild(field("Link to your state bar profile (optional)", link, "If your state bar has a public page for you, paste its address. The Lawfecta Team opens it to check your license sooner. You still confirm an email or have the video call."));
         body.appendChild(h("fieldset", { class: "st-part", style: "border:0;padding:0;margin:8px 0" }, h("legend", { class: "st-label", text: "How to show the license is yours" }),
           h("label", { class: "st-check", for: "lic-m-email" }, mEmail, h("span", { text: "Confirm an email (on my bar record or at my firm's domain)" })),
           h("label", { class: "st-check", for: "lic-m-video" }, mVideo, h("span", { text: "A " + (set.video_minutes || 10) + " minute video call with the Lawfecta Team" }))));
         body.appendChild(emailBox);
-        body.appendChild(msg);
-        body.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "ghost", type: "button", id: "lic-cancel", onclick: function () { close("cancel"); } }, "Not now"), h("span", { class: "grow" }), send));
+        foot.appendChild(msg);
+        foot.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "ghost", type: "button", id: "lic-cancel", onclick: function () { close("cancel"); } }, "Not now"), h("span", { class: "grow" }), send));
       }
       back.appendChild(dlg);
       back.addEventListener("mousedown", function (e) { if (e.target === back) close("cancel"); });

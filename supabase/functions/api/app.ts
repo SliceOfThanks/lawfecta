@@ -6985,7 +6985,9 @@ async function licenseAdd(ctx: Ctx) {
   const method = ctx.body.method === "video" ? "video" : "email";
   const r = await rpc<Record<string, any>>(ctx, "dela_license_add", { p_person: s.person_id, p: {
     request_id: str(ctx.body.request_id, 80), country: str(ctx.body.country, 2) || "US", region: str(ctx.body.region, 10), bar_number: str(ctx.body.bar_number, 60),
-    name_on_record: str(ctx.body.name_on_record, 200), method, contact_email: str(ctx.body.contact_email, 200), token, token_hash: await verifyHash(token) } });
+    name_on_record: str(ctx.body.name_on_record, 200), method, contact_email: str(ctx.body.contact_email, 200), token, token_hash: await verifyHash(token),
+    // Step 150: the optional link to the state bar profile. 600 letters reach the database, which refuses a link over 500.
+    profile_url: str(ctx.body.profile_url, 600) } });
   return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r);
 }
 
@@ -14200,6 +14202,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /firm/staff": { const s = await attorney(ctx); return json(ctx, await rpc(ctx, "dela_firm_staff_set", { p_person: s.person_id, p_bd: need(int(ctx.body.bd_member_id), "bad_member_id"), p_on: ctx.body.on !== false })); }
       case "POST /licenses/add": return await licenseAdd(ctx);
       case "POST /licenses/email": return await licenseEmail(ctx);
+      // Step 150: add, change or clear the state bar link on a license that is still being checked
+      case "POST /licenses/link": { const s = await attorney(ctx); return json(ctx, await rpc(ctx, "dela_license_link", { p_person: s.person_id, p_license: uuid(ctx.body.id), p_url: str(ctx.body.profile_url, 600) })); }
       case "POST /licenses/confirm": { const s = await attorney(ctx); return json(ctx, await rpc(ctx, "dela_license_email_confirm", { p_person: s.person_id, p_token_hash: await verifyHash(str(ctx.body.token, 200)) })); }
       case "POST /licenses/action": { const s = await attorney(ctx); const r = await rpc<Record<string, any>>(ctx, "dela_license_action", { p_person: s.person_id, p_license: uuid(ctx.body.id), p_action: str(ctx.body.action, 20) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
       case "POST /linkedin/submit": { const s = await memberSide(ctx); if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only"); const r = await rpc<Record<string, any>>(ctx, "dela_linkedin_submit", { p_person: s.person_id, p_url: str(ctx.body.url, 300) });
