@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-24): new Community, Release 1 (step 144) released to the Lawfecta Team and the access list, switch community_hub (record 75)
+- Testing: Stacey's agent runs docs/tests/step-144-community-hub-chatgpt-prompt.md (five logins, each once).
+- Needs work: whatever the check reports; the open items of the AI review (STATUS, step 144).
+- Waiting on Stacey: her check report; her answers if she wants any of the 12 brief answers changed; her word to open community_hub to Everyone (then: old guide "community" to draft, change log entry, release hand-off); whether the Team needs a way to clear the kept earlier wording of an edited post. Before Release 3: the two Baseline.is embed codes.
+- Next: Release 2 (Marketplace and Resources), Release 3 (Member Vault and My Programs).
+
 ## Newest (2026-12-23): new Community, plan approved step by step, Step 0 (audit) done. Nothing built (docs/briefs/community-hub-plan.md)
 - Done: the plan with Stacey's decisions, her mockups and the programs mockup (docs/mockups/community), the audit and preservation register (docs/audits/community-2026-12/AUDIT.md), the public roadmap hand-off (docs/handoff/roadmap-community-all-releases.md).
 - Done 2026-12-23: Events, Blog, Services and Promotions opened to everyone as they are (switch master_pages), at Stacey's word.

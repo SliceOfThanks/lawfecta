@@ -641,3 +641,11 @@ Stacey 2026-12-22: the agent check on the site (docs/tests/reports/step-143-ai-o
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
 | ART-1 | An article that showed "Held by the Lawfecta Team" shows "Published" after the Team publishes it on the website | The test freelancer opens Profile, "Articles": "Sample Article: How I Build a Case Chronology Attorneys Can Use at Trial" (website post 80) reads "Published" | Not yet | Released 2026-12-23, record 74. |
+
+## The new Community, release 1 (step 144, released 2026-12-24, record 75, switch community_hub)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 144-1 | The new Community page on the site, for an attorney, a freelancer, an agency owner and the Team: the right spaces for each, asking, replying, editing, marking the answer, search and filters | The report of docs/tests/step-144-community-hub-chatgpt-prompt.md | Not yet | Switch on "list". |
+| 144-2 | The notice "Your reply was marked as the answer" reaches the member, and its link opens the discussion | The test agency owner sees the notice under the bell after the owner's step 31 | Not yet | |
+| 144-3 | Real members use the spaces without posting in the wrong one | After the switch goes to Everyone: the Team reads the first discussions in each space | Not yet | Only real use can show it. |
