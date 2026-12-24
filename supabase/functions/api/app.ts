@@ -7927,6 +7927,98 @@ async function communityManage(ctx: Ctx) {
   if (r?.ok && r.path) { await comDrop(ctx, r.path); delete r.path; }
   return json(ctx, r);
 }
+// ---------- Step 146: Community Marketplace and Resources (switch community_market, with community_hub) ----------
+// Member Services and Member Promotions inside Community, for attorneys: the lists of step 83, asked through one gate
+// that also needs the new switch. Each row says who published it (source) and whose it is (owner).
+async function communityMarketList(ctx: Ctx, page: "services" | "promotions") {
+  const s = await memberSide(ctx), q = ctx.url.searchParams;
+  if (!await rpc<boolean>(ctx, "dela_market_may", { p_person: s.person_id, p_side: s.side }).catch(() => false)) return json(ctx, { ok: false, reason: "not_open" });
+  if (page === "promotions") await postsFresh(ctx);
+  const cat = String(q.get("category") ?? ""), sort = String(q.get("sort") ?? "");
+  const p = { category: /^[ps][0-9]{1,9}$/.test(cat) ? cat : "", q: str(q.get("q"), 80).trim(), sort: ["price_low", "price_high", "ending"].includes(sort) ? sort : "", limit: int(q.get("limit")) ?? "", offset: int(q.get("offset")) ?? 0 };
+  const r = await rpc<Record<string, any>>(ctx, "dela_market_list", { p_person: s.person_id, p_side: s.side, p_kind: page, p });
+  if (r?.ok && Array.isArray(r[page])) await withPhotos(ctx, r[page]);
+  return json(ctx, r);
+}
+// A resource file's place in private storage. Only this shape is ever signed or deleted.
+const RES_FILE_PATH = /^resources\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|docx|xlsx|csv|txt|png|jpg)$/;
+const RES_FILE_TYPES = ["pdf", "docx", "xlsx", "csv", "txt", "png", "jpg"];
+async function resDrop(ctx: Ctx, at: unknown) {
+  if (typeof at === "string" && RES_FILE_PATH.test(at) && ctx.deps.storage) await ctx.deps.storage.remove([at]).catch((e) => console.error("community_resource_remove", String(e).slice(0, 120)));
+}
+// What the database answered for one resource becomes what the page may have: a link resource keeps its address; a
+// file's place in storage is swapped for a link that lasts a few minutes and carries the file's name.
+async function resAnswer(ctx: Ctx, r: Record<string, any> | null) {
+  if (!r?.ok || r.kind !== "file") return json(ctx, r);
+  const at = String(r.path ?? ""), minutes = Math.min(Math.max(Number(r.minutes) || 5, 1), 60);
+  if (!RES_FILE_PATH.test(at)) return json(ctx, { ok: false, reason: "not_found" });
+  return json(ctx, { ok: true, kind: "file", name: r.name, minutes, url: await storageOf(ctx).signDownload(at, minutes * 60, String(r.name)) });
+}
+// A member opens a resource. The database decides (the switch, the audience, the access rule) before any link exists.
+async function communityResourceOpen(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  return await resAnswer(ctx, await rpc<Record<string, any>>(ctx, "dela_market_resource_open", { p_person: s.person_id, p_side: s.side, p_id: need(uuid(ctx.body.id)) }));
+}
+// The Lawfecta Team adds or changes a resource. Its words are checked like every text the Team types.
+async function adminResourceSave(ctx: Ctx) {
+  const s = await staff(ctx), b = ctx.body;
+  const p: Record<string, unknown> = { id: uuid(b.id) ?? "" };
+  for (const [k, max] of [["title", 200], ["summary", 600], ["category", 80], ["format", 20], ["kind", 10], ["url", 600], ["audience", 20], ["access", 20]] as Array<[string, number]>) if (typeof b[k] === "string") p[k] = str(b[k], max);
+  if (typeof b.hidden === "boolean") p.hidden = b.hidden;
+  if (b.sort !== undefined && b.sort !== "") p.sort = int(b.sort) ?? 0;
+  const stop = teamWordsBlocked([p.title, p.summary, p.category].filter((x) => typeof x === "string").join("\n"));
+  if (stop) return json(ctx, stop);
+  const r = await rpc<Record<string, any>>(ctx, "dela_admin_resource_save", { p_actor: s.person_id, p });
+  if (r?.ok && r.old_path) { await resDrop(ctx, r.old_path); delete r.old_path; }
+  return json(ctx, r);
+}
+// The Team sends the file of a resource (the file is the request's body; its name and the resource are in the address).
+// It is kept only when its contents are the type its name says, it carries no scripts or macros, it is within the
+// size in settings, and its text shows no sensitive data. It goes to private storage first; the resource points at it
+// only after that, and the file it replaces is deleted.
+async function adminResourceFile(ctx: Ctx) {
+  const s = await staff(ctx);
+  const id = need(uuid(ctx.url.searchParams.get("id")));
+  const given = str(ctx.url.searchParams.get("name"), 200).split("/").pop()!.split("\\").pop()!.replace(/[^A-Za-z0-9 ._()-]+/g, "_").trim();
+  const dot = given.lastIndexOf("."), raw = dot > 0 ? given.slice(dot + 1).toLowerCase() : "", ext = raw === "jpeg" ? "jpg" : raw;
+  if (!RES_FILE_TYPES.includes(ext)) return json(ctx, { ok: false, reason: "wrong_type", types: RES_FILE_TYPES });
+  const maxKb = Math.min(Math.max(Number(await setting(ctx, "community.resource_max_kb", "20480")) || 20480, 100), 51200), max = maxKb * 1024;
+  if (Number(ctx.req.headers.get("content-length") ?? 0) > max) return json(ctx, { ok: false, reason: "file_too_big", max_kb: maxKb });
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = ctx.req.body?.getReader();
+  if (reader) for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel().catch(() => undefined); return json(ctx, { ok: false, reason: "file_too_big", max_kb: maxKb }); }
+    chunks.push(value);
+  }
+  let bytes = new Uint8Array(size);
+  { let at = 0; for (const c of chunks) { bytes.set(c, at); at += c.length; } }
+  if (!bytes.length) return json(ctx, { ok: false, reason: "bad_request" });
+  const kind = sniff(ext, bytes);
+  if (!kind.ok) return json(ctx, { ok: false, reason: kind.reason, types: RES_FILE_TYPES });
+  if (ext === "png" || ext === "jpg") {
+    // A picture loses its hidden details (such as where a photo was taken), as in discussions
+    const clean = stripImage(bytes);
+    if (!clean || clean.type !== ext) return json(ctx, { ok: false, reason: "wrong_type", types: RES_FILE_TYPES });
+    bytes = clean.bytes as Uint8Array<ArrayBuffer>;
+  } else {
+    const text = await readText(ext, bytes).catch(() => "");
+    const kinds = blockedKinds(text);
+    if (kinds.length) return json(ctx, { ok: false, reason: "sensitive_data", kinds, message: sensitiveMessage(kinds) });
+  }
+  const storage = storageOf(ctx);
+  const file = `${crypto.randomUUID()}.${ext}`, at = `resources/${id}/${file}`;
+  await storage.put(at, bytes, CONTENT_TYPES[ext] ?? "application/octet-stream");
+  let r: Record<string, any> | null = null;
+  try { r = await rpc<Record<string, any>>(ctx, "dela_admin_resource_file", { p_actor: s.person_id, p_id: id, p_file: file, p_name: given.slice(0, 140), p_ext: ext, p_bytes: bytes.length }); }
+  catch (e) { await resDrop(ctx, at); throw e; }
+  if (!r?.ok) { await resDrop(ctx, at); return json(ctx, r); }
+  if (r.old_path) await resDrop(ctx, r.old_path);
+  return json(ctx, { ok: true, id: r.id, name: given.slice(0, 140), kb: Math.max(1, Math.floor(bytes.length / 1024)) });
+}
 // Recent activity: the newest promotions and community articles from freelancers, read from the website at most every
 // community.refresh_minutes and kept. Attorneys see both; freelancers see articles. If the website does not answer,
 // the last good copy is shown with its time.
@@ -12930,7 +13022,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
   try {
     let body: Record<string, unknown> = {};
     // Speech and profile photos arrive as the file itself, not JSON; their handlers read them with their own size limits
-    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/import" && path !== "/profile/image" && path !== "/articles/image" && path !== "/community/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
+    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/import" && path !== "/profile/image" && path !== "/articles/image" && path !== "/community/image" && path !== "/admin/resources/file" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
       const text = await req.text();
       // A tech catalog upload is the whole CSV, so it may be larger than other requests
       if (text.length > (path === "/admin/catalog/preview" ? 1024 * 1024 : MAX_BODY)) throw new HttpError(413, "too_large");
@@ -13046,6 +13138,15 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
         if (ctx.body.sort !== undefined && ctx.body.sort !== "") p.sort = int(ctx.body.sort) ?? "";
         return json(ctx, await rpc(ctx, "dela_admin_label_save", { p_actor: s.person_id, p }));
       }
+      // Step 146: Marketplace and Resources in Community (switch community_market)
+      case "GET /community/market/services": return await communityMarketList(ctx, "services");
+      case "GET /community/market/promotions": return await communityMarketList(ctx, "promotions");
+      case "GET /community/market/resources": { const s = await memberSide(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_market_resources", { p_person: s.person_id, p_side: s.side, p: { q: str(q.get("q"), 80), category: str(q.get("category"), 40), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } })); }
+      case "POST /community/market/resource/open": return await communityResourceOpen(ctx);
+      case "GET /admin/resources": { const s = await staff(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_admin_resources", { p_actor: s.person_id, p: { q: str(q.get("q"), 80), state: str(q.get("state"), 20), audience: str(q.get("audience"), 20) } })); }
+      case "POST /admin/resources/save": return await adminResourceSave(ctx);
+      case "POST /admin/resources/file": return await adminResourceFile(ctx);
+      case "GET /admin/resources/link": { const s = await staff(ctx); return await resAnswer(ctx, await rpc<Record<string, any>>(ctx, "dela_admin_resource_link", { p_actor: s.person_id, p_id: need(uuid(ctx.url.searchParams.get("id"))) })); }
       case "GET /community/hub/articles": {
         const s = await memberSide(ctx);
         const r = await rpc<Record<string, any>>(ctx, "dela_hub_articles", { p_person: s.person_id, p_side: s.side, p: { q: str(ctx.url.searchParams.get("q"), 80), limit: int(ctx.url.searchParams.get("limit")) ?? "" } });

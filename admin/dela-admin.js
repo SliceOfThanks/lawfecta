@@ -24,7 +24,7 @@
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
   var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["help", "Help Center"], ["training", "Dela AI training"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
-    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["discussions", "Discussions"], ["audit", "Audit log"], ["jobs", "Jobs"]];
+    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["discussions", "Discussions"], ["resources", "Resources"], ["audit", "Audit log"], ["jobs", "Jobs"]];
   // Someone whose only team role is "growth" starts on the one page they may open
   // Step 98: the Team opens on To do (what waits on them); finance staff, who do no checks, on Release Control
   var mayCheck = (me.staff || []).some(function (x) { return x === "owner" || x === "reviewer" || x === "support"; });
@@ -107,7 +107,7 @@
   // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
   var NLA = !!((me.switches || {}).new_layout);
   var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "referrals", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "training", "aifiles", "catalog", "trials", "usage", "code"]],
-    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "discussions", "audit", "jobs"]]];
+    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "discussions", "resources", "audit", "jobs"]]];
   var LABEL = { account: "My account" };
   TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
   function pref(key, val) {
@@ -307,7 +307,7 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, discussions: discussions, audit: audit, jobs: jobs })[tab]();
+    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, discussions: discussions, resources: resourcesTab, audit: audit, jobs: jobs })[tab]();
   }
 
   // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
@@ -1793,6 +1793,131 @@
                 h("button", { class: "ghost small", type: "button", onclick: function () { saveLabel({ id: l.id, hidden: !l.hidden }, l.hidden ? "The label is offered again." : "The label is hidden."); } }, l.hidden ? "Show" : "Hide"))));
           })))),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, newName, h("button", { class: "small", type: "button", id: "dq-l-add", onclick: function () { saveLabel({ name: newName.value }, "Label added."); } }, "Add label")))));
+    }).catch(fail);
+  }
+
+  // Step 146: the Community catalog "Resources & templates". Only the Lawfecta Team publishes to it, here: add, edit,
+  // hide, order, audience, category and who may open it. A resource is a link or a file kept in private storage.
+  var rq = { q: "", audience: "", state: "", open: "", fileOk: false };
+  var RQ_SENSITIVE = "Never upload sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. A resource is a template or a guide, never a client's file. Take out every client name and case number first.";
+  var RQ_AUD = [["both", "Attorneys, freelancers and agencies"], ["attorneys", "Attorneys"], ["freelancers", "Freelancers and agencies"]];
+  var RQ_ACCESS = [["everyone", "Everyone"], ["team", "Lawfecta Team only"]];
+  var RQ_STATES = [["", "Every state"], ["shown", "Not hidden"], ["hidden", "Hidden"], ["team", "Lawfecta Team only"], ["no_file", "Waiting for a file"]];
+  var RQ_TYPES = ["pdf", "docx", "xlsx", "csv", "txt", "png", "jpg"];
+  var RQ_ERR = { title_needed: "Write a title of 3 to 120 letters.", summary_too_long: "The description is too long. Keep it to 400 letters.", category_needed: "Write a category of 2 to 40 letters.", format_needed: "Choose a format from the list.",
+    kind_needed: "Choose a link or a file.", link_needed: "Write the full link. It starts with https:// and has no spaces.", audience_needed: "Choose who the resource is for.", access_not_available: "That access rule cannot be chosen yet. Choose \"Everyone\" or \"Lawfecta Team only\".",
+    order_needed: "The order is a number from 0 to 100000.", not_found: "That resource is not there any more. Reload the list.", not_a_file: "This resource is a link. Change its type to \"A file\" and save first.", no_file: "This resource has no file yet.",
+    wrong_type: "That file is not a type Dela AI takes here, or its contents are not what its name says. Use PDF, DOCX, XLSX, CSV, TXT, PNG or JPG.", active_content: "That file holds scripts, macros or files hidden inside it. Save a clean copy and try again.",
+    damaged: "That file could not be read. It may be damaged.", file_too_big: "That file is too big.", sensitive_data: "That looks like sensitive data. Take it out and try again.", looks_like_client_info: "This looks like it holds client information. Take it out: a resource is never about a client.",
+    tick_needed: "Tick the box first: the file must hold no client or sensitive data.", forbidden: "Only the Lawfecta Team can do that." };
+  function resourcesTab() {
+    var good = function (r) { if (!r || r.ok === false) { var e = new Error((r && r.reason) || "no"); e.reason = r && r.reason; e.note = r && r.message; e.max_kb = r && r.max_kb; throw e; } return r; };
+    var qs = ["q", "audience", "state"].filter(function (k) { return rq[k] !== ""; }).map(function (k) { return k + "=" + encodeURIComponent(rq[k]); }).join("&");
+    api.get("/admin/resources" + (qs ? "?" + qs : "")).then(good).then(function (r) {
+      var st = r.stats || {}, maxMb = Math.floor((r.max_kb || 0) / 1024);
+      var why = function (e) { var k = e && (e.reason || e.message); return k === "file_too_big" ? "That file is too big. The largest is " + (e.max_kb ? Math.floor(e.max_kb / 1024) : maxMb) + " MB." : (k === "sensitive_data" && e.note) || RQ_ERR[k] || "That did not work. Try again."; };
+      var say = function (e) { D.toast(app, why(e), true); };
+      var tile = function (id, label, n) { return h("div", { class: "tile col", id: id }, h("div", { class: "muted small", text: label }), h("div", { class: "stat", text: String(n || 0) })); };
+      var pick = function (id, label, list, cur) { return h("select", { id: id, "aria-label": label }, list.map(function (x) { return h("option", { value: x[0], text: x[1], selected: x[0] === cur }); })); };
+      var badge = function (text, cls) { return h("span", { class: "badge" + (cls ? " " + cls : ""), style: "margin:0 4px 4px 0", text: text }); };
+      var field = function (label, node, hint, alone) { return h("label", { style: "display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;font-weight:700" + (alone ? "" : ";flex:1 1 200px") }, label, node, hint ? h("span", { class: "muted small", style: "font-weight:400", text: hint }) : null); };
+      var nameOf = function (list, k) { var f = list.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : k; };
+      // Sends the chosen file for one resource; answers with a promise
+      var sendFile = function (id, f) {
+        var ext = String(f.name || "").split(".").pop().toLowerCase();
+        if (RQ_TYPES.indexOf(ext === "jpeg" ? "jpg" : ext) < 0) return Promise.reject({ reason: "wrong_type" });
+        if (r.max_kb && f.size > r.max_kb * 1024) return Promise.reject({ reason: "file_too_big" });
+        return api.raw("/admin/resources/file?id=" + id + "&name=" + encodeURIComponent(f.name), f, f.type || "application/octet-stream").then(good);
+      };
+      // The part of a form that takes the file: the notice, the tick, the chooser
+      function filePart(idp, have) {
+        var file = h("input", { type: "file", id: idp + "-file", "aria-label": "File of the resource", accept: ".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg" });
+        var sure = h("input", { type: "checkbox", id: idp + "-sure" });
+        sure.checked = !!rq.fileOk;
+        sure.addEventListener("change", function () { rq.fileOk = sure.checked; });
+        var el = h("div", { id: idp + "-filebox", style: "display:flex;flex-direction:column;gap:8px" },
+          h("p", { class: "notice", role: "note", id: idp + "-sensitive", style: "margin:0", text: RQ_SENSITIVE }),
+          field(have ? "Replace the file" : "File", file, "PDF, DOCX, XLSX, CSV, TXT, PNG or JPG, up to " + maxMb + " MB. Files with scripts or macros are refused. It is kept privately; a member gets a download link that works for " + r.link_minutes + (r.link_minutes === 1 ? " minute." : " minutes."), true),
+          h("label", { class: "row", for: idp + "-sure", style: "gap:8px;align-items:flex-start;font-weight:400" }, sure, h("span", { text: "This file holds no client or sensitive data." })));
+        return { el: el, chosen: function () { return file.files && file.files[0]; }, sure: function () { return sure.checked; } };
+      }
+      // The fields of one resource, for a new one (x empty) or an existing one
+      function form(x, idp) {
+        var title = h("input", { id: idp + "-title", maxlength: "120", value: x.title || "", placeholder: "For example: Delegation readiness checklist" });
+        var sum = h("textarea", { id: idp + "-summary", rows: "2", maxlength: "400", placeholder: "One or two lines on what it is and when to use it." });
+        sum.value = x.summary || "";
+        var cat = h("input", { id: idp + "-category", maxlength: "40", value: x.category || "", list: idp + "-cats", placeholder: "For example: Delegation" });
+        var cats = h("datalist", { id: idp + "-cats" }, (r.categories || []).map(function (c) { return h("option", { value: c }); }));
+        var fmt = pick(idp + "-format", "Format", (r.formats || []).map(function (f) { return [f.key, f.name]; }), x.format || "guide");
+        var kind = pick(idp + "-kind", "Type", [["link", "A link"], ["file", "A file"]], x.kind || "link");
+        var url = h("input", { id: idp + "-url", type: "url", maxlength: "500", value: x.url || "", placeholder: "https://" });
+        var aud = pick(idp + "-audience", "Who it is for", RQ_AUD, x.audience || "both");
+        var acc = pick(idp + "-access", "Who may open it", RQ_ACCESS, x.access || "everyone");
+        var sort = h("input", { id: idp + "-sort", type: "number", min: "0", max: "100000", step: "1", value: x.sort === undefined ? "" : String(x.sort), style: "width:110px" });
+        var fp = filePart(idp, !!x.has_file);
+        var urlF = field("Link", url, "The full address, starting with https://. It opens in a new tab.", true);
+        var swap = function () { urlF.style.display = kind.value === "link" ? "flex" : "none"; fp.el.style.display = kind.value === "file" ? "flex" : "none"; };
+        kind.addEventListener("change", swap); swap();
+        var el = h("div", { style: "display:flex;flex-direction:column;gap:10px" },
+          h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:flex-start" }, field("Title", title), field("Category", h("span", { style: "display:flex;flex-direction:column" }, cat, cats), "Members filter by it. Pick one in use or type a new one.")),
+          field("Description", sum, "", true),
+          h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:flex-start" }, field("Format", fmt), field("Type", kind), field("Who it is for", aud), field("Who may open it", acc, "\"Lawfecta Team only\" keeps it off the members' page while you prepare it."),
+            field("Order", sort, "Lower numbers come first. Empty puts it last.")),
+          urlF, fp.el);
+        return { el: el, file: fp, kind: function () { return kind.value; },
+          values: function () { var v = { title: title.value, summary: sum.value, category: cat.value, format: fmt.value, kind: kind.value, url: kind.value === "link" ? url.value.trim() : "", audience: aud.value, access: acc.value }; if (sort.value !== "") v.sort = sort.value; return v; } };
+      }
+      // Saves the fields, then sends the file if one was chosen
+      function save(f, id, doneText, msg, btn) {
+        var chosen = f.kind() === "file" ? f.file.chosen() : null;
+        msg.textContent = "";
+        if (chosen && !f.file.sure()) { msg.textContent = RQ_ERR.tick_needed; return; }
+        btn.disabled = true;
+        var v = f.values();
+        if (id) v.id = id;
+        api.post("/admin/resources/save", v).then(good).then(function (s) {
+          if (!chosen) { ok(doneText + (f.kind() === "file" && !id ? " It shows to members once it has a file." : "")); rq.open = ""; resourcesTab(); return; }
+          return sendFile(s.id, chosen).then(function () { ok(doneText + " The file is in place."); rq.open = ""; resourcesTab(); })
+            .catch(function (e) { rq.open = s.id; resourcesTab(); D.toast(app, "The resource is saved, but the file was not taken. " + why(e), true); });
+        }).catch(function (e) { btn.disabled = false; msg.textContent = why(e); });
+      }
+      var q = h("input", { id: "rq-q", type: "search", "aria-label": "Words to find", maxlength: "80", placeholder: "Words in a title, a description or a category", value: rq.q, style: "flex:1;min-width:200px" });
+      var sAud = pick("rq-audience", "Audience", [["", "Every audience"]].concat(RQ_AUD), rq.audience), sState = pick("rq-state", "State", RQ_STATES, rq.state);
+      var go = function () { rq.q = q.value.trim(); rq.audience = sAud.value; rq.state = sState.value; rq.open = ""; resourcesTab(); };
+      q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+      var openIt = function (x) { return function () { api.get("/admin/resources/link?id=" + x.id).then(good).then(function (l) { window.open(l.url, "_blank", "noopener"); }).catch(say); }; };
+      function panel(x) {
+        var f = form(x, "rq-e"), msg = h("div", { id: "rq-e-msg", role: "alert", class: "small", style: "color:var(--bad)" });
+        var saveB = h("button", { class: "small", type: "button", id: "rq-e-save" }, "Save changes");
+        saveB.addEventListener("click", function () { save(f, x.id, "Saved.", msg, saveB); });
+        var hide = h("button", { class: "ghost small", type: "button", id: "rq-e-hide", onclick: function () { api.post("/admin/resources/save", { id: x.id, hidden: !x.hidden }).then(good).then(function () { ok(x.hidden ? "It shows again." : "Hidden. Members no longer see it."); resourcesTab(); }).catch(say); } }, x.hidden ? "Show" : "Hide");
+        return h("div", { id: "rq-manage", style: "display:flex;flex-direction:column;gap:10px;padding:6px 0" }, f.el, msg, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, saveB, hide,
+          h("button", { class: "ghost small", type: "button", id: "rq-e-cancel", onclick: function () { rq.open = ""; resourcesTab(); } }, "Cancel")),
+          x.kind === "file" && x.has_file ? h("p", { class: "muted small", style: "margin:0", text: "Current file: " + x.file_name + " (" + x.kb + " KB). A new file takes its place and the old one is deleted from storage." }) : null);
+      }
+      var rows = [];
+      (r.rows || []).forEach(function (x) {
+        var ready = x.kind === "link" || x.has_file;
+        rows.push(h("tr", { "data-resource": x.id }, h("td", null, h("strong", { style: "overflow-wrap:anywhere", text: x.title }), h("div", { class: "muted small", text: [x.category, x.format_name].filter(Boolean).join(" · ") })),
+          h("td", null, x.kind === "link" ? "Link" : x.has_file ? h("span", { style: "overflow-wrap:anywhere", text: x.file_name + " (" + x.kb + " KB)" }) : "File"),
+          h("td", { text: nameOf(RQ_AUD, x.audience) }), h("td", { text: nameOf(RQ_ACCESS, x.access) }), h("td", { text: String(x.sort) }), h("td", { text: String(x.opens) }),
+          h("td", null, x.hidden ? badge("Hidden", "held") : null, !ready ? badge("Waiting for a file", "held") : null, !x.hidden && ready && x.access === "team" ? badge("Lawfecta Team only") : null,
+            !x.hidden && ready && x.access === "everyone" ? badge("Showing", "ready") : null),
+          h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, ready ? h("button", { class: "ghost small", type: "button", "aria-label": "Open " + x.title, onclick: openIt(x) }, "Open") : null,
+            h("button", { class: "ghost small", type: "button", "aria-expanded": String(rq.open === x.id), "aria-label": "Edit " + x.title, onclick: function () { rq.open = rq.open === x.id ? "" : x.id; resourcesTab(); } }, "Edit")))));
+        if (rq.open === x.id) rows.push(h("tr", null, h("td", { colspan: "8" }, panel(x))));
+      });
+      var nf = form({}, "rq-n"), nMsg = h("div", { id: "rq-n-msg", role: "alert", class: "small", style: "color:var(--bad)" });
+      var addB = h("button", { class: "small", type: "button", id: "rq-n-add" }, "Add resource");
+      addB.addEventListener("click", function () { save(nf, "", "Added.", nMsg, addB); });
+      body(h("div", null, pageHead("Resources", "resources"),
+        h("p", { class: "muted", text: "The catalog members see in Community under \"Resources & templates\". Only the Lawfecta Team publishes here. A change shows to members at once." }),
+        r.switch_on ? null : h("p", { class: "notice", role: "note", id: "rq-off", text: "The switch \"community_market\" is off, so members do not see Resources yet. You can prepare the catalog now." }),
+        h("div", { class: "grid", id: "rq-stats" }, tile("rq-s-shown", "Showing to members", st.shown), tile("rq-s-team", "Lawfecta Team only", st.team), tile("rq-s-hidden", "Hidden", st.hidden), tile("rq-s-nofile", "Waiting for a file", st.no_file), tile("rq-s-opens", "Times opened", st.opens)),
+        h("div", { class: "card" }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, q, sAud, sState, h("button", { class: "small", type: "button", id: "rq-go", onclick: go }, "Show"))),
+        rows.length ? h("div", { class: "card scroll" }, h("table", { id: "rq-table" }, h("thead", null, h("tr", null, ["Resource", "Type", "Who it is for", "Who may open it", "Order", "Opened", "State", "Actions"].map(function (x) { return h("th", { text: x }); }))), h("tbody", null, rows)))
+          : h("p", { class: "muted", id: "rq-none", text: rq.q || rq.audience || rq.state ? "No resource matches." : "No resources yet. Add the first one below." }),
+        h("div", { class: "card", id: "rq-new" }, h("h2", { style: "margin-top:0", text: "Add a resource" }), nf.el, nMsg, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, addB))));
     }).catch(fail);
   }
 
@@ -4035,6 +4160,8 @@
     ai_recorder: "Recordings by month: started, finished uploading, ready for review, failed analysis, abandoned (never finished after a day), and built into a document. Use this to judge whether a desktop helper is worth building later.",
     ai_refused: "Files Dela AI did not keep, with the reason. These are deleted from storage straight away.",
     discussions: "Every Community discussion in one list, reported ones first. \"Manage\" on a row pins it to the top of its space, closes it (it stays readable and takes no more replies), changes its label, moves it to another space, removes it or puts it back, and shows what its posts said before each edit. The \"Labels\" card at the bottom is the list members pick from.",
+    // Step 146
+    resources: "The Community catalog \"Resources & templates\". Add a link or a file, say who it is for (attorneys, freelancers and agencies, or everyone) and who may open it, set its order and its category, and hide it when it is out of date. A file is checked, kept privately and reaches a member only as a download link that works for a few minutes. Never upload a client's file or any sensitive data.",
     jobs: "Background work Dela AI does on its own, such as sending emails, reminders and the daily summary. It runs every minute and retries problems with longer waits.",
     health: "Dela AI asks Stripe, the website and the email service whether they answer, asks Stripe how recent refunds ended, and looks in its own database for failed jobs, emails, payments, payouts and refunds. Change how often in Settings, \"Hours between two checks\".",
     jobs_problems: "About background jobs only, not about the six-hour check above. Jobs that are waiting to retry (delayed), failed for good (dead) or failed once. The last error says why. Dead jobs count in Problems, last 24 hours on Release Control.",

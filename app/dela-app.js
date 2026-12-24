@@ -17101,6 +17101,7 @@
       var spaces = v.spaces || [], who = HUB_WHO[v.agency_owner ? "agency" : me.side === "attorney" ? "attorney" : "freelancer"];
       var pagesOn = !!(me.switches || {}).master_pages;
       var views = [["overview", "Overview"], ["discussions", "Discussions"]].concat(pagesOn ? [["articles", "Articles"], ["events", "Events"]] : []);
+      if (hubMarketOn()) views = hubMarketViews(views, pagesOn); // Step 146: Learning (Resources, Events) and, for attorneys, Marketplace
       if (hub.view !== "search" && !views.some(function (x) { return x[0] === hub.view; })) hub.view = "overview";
       if (!spaces.some(function (s) { return s.key === hub.space; })) hub.space = spaces.length ? spaces[0].key : "";
       var spaceOf = function (k) { return spaces.filter(function (s) { return s.key === k; })[0] || null; };
@@ -17163,7 +17164,7 @@
         var chips = hubChips("hb-recent-chips", hub.filter, function (f) { hub.filter = f; Array.prototype.forEach.call(chips.children, function (b, i) { b.setAttribute("aria-pressed", String(HUB_FILTERS[i][0] === f)); }); load(); });
         rp.appendChild(chips); rp.appendChild(recent); left.appendChild(rp); load();
         if (me.side === "attorney" && masterOn()) {
-          var tile = function (id, title, text, to) { return h("button", { class: "hb-tile", type: "button", id: id, onclick: function () { goTab(to); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon(to === "services" ? "work" : "target")), h("span", null, h("strong", { text: title }), h("small", { text: text }))); };
+          var tile = function (id, title, text, to) { return h("button", { class: "hb-tile", type: "button", id: id, onclick: function () { if (hubMarketOn()) go("member-" + to); else goTab(to); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon(to === "services" ? "work" : "target")), h("span", null, h("strong", { text: title }), h("small", { text: text }))); };
           var op = hubPanel("Discover member offerings", null, "hb-offer");
           op.appendChild(h("div", { class: "hb-tiles" }, tile("hb-services", "Member Services", "Browse published services", "services"), tile("hb-promotions", "Member Promotions", "Explore active member offers", "promotions")));
           left.appendChild(op);
@@ -17172,6 +17173,7 @@
           bp.appendChild(h("div", { class: "hb-tiles" }, h("button", { class: "hb-tile", type: "button", id: "hb-articles-tile", onclick: function () { go("articles"); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("doc")), h("span", null, h("strong", { text: "Professional Articles" }), h("small", { text: "Share your expertise" })))));
           left.appendChild(bp);
         }
+        if (hubMarketOn()) hubMarketOverview(left, go); // Step 146: "Recommended resources", and the "Resources" tile for freelancers
         if (pagesOn) {
           var ap = hubPanel("Professional articles", hubLink("Browse all", function () { go("articles"); }, "hb-browse-all"), "hb-articles"), al = h("div", { id: "hb-articles-list" });
           ap.appendChild(al); left.appendChild(ap); articlesInto(al, "", 3, "No articles yet.");
@@ -17226,16 +17228,19 @@
         dp.appendChild(dl); main.appendChild(dp);
         listInto(dl, { q: hub.find, offset: hub.offset }, { none: "No discussion has these words.", withSpace: true, pager: true, count: function (n) { dh.textContent = "Discussions (" + n + ")"; } });
         if (pagesOn) { var al = h("div", { id: "hb-found-articles" }), ap = hubPanel("Articles", null, "hb-found-a"); ap.appendChild(al); main.appendChild(ap); articlesInto(al, hub.find, 20, "No article has these words."); }
+        if (hubMarketOn()) hubMarketSearch(main, hub.find); // Step 146: resources with these words
       }
 
       function paint() {
         D.clear(nav);
         views.forEach(function (x) { nav.appendChild(h("button", { type: "button", role: "tab", "aria-selected": String(hub.view === x[0]), "data-view": x[0], onclick: function () { go(x[0]); } }, x[1])); });
+        if (hubMarketOn()) hubMarketNav(nav, views, hub.view); // Step 146: the groups "Learning" and "Marketplace"
         D.clear(main);
         if (hub.view === "search" && hub.find) search();
         else if (hub.view === "discussions") discussions();
         else if (hub.view === "articles" && pagesOn) { var ab = h("div", { id: "com-body" }); main.appendChild(ab); blogView(ab); }
         else if (hub.view === "events" && pagesOn) { var eb2 = h("div", { id: "com-body" }); main.appendChild(eb2); eventsView(eb2); }
+        else if (hubMarketOn() && hubMarketPage(hub.view, main)) { /* Step 146: Resources, Member Services, Member Promotions */ }
         else { hub.view = "overview"; overview(); }
       }
       paint();
@@ -17491,6 +17496,227 @@
       }).catch(function (e) { D.clear(m.body); m.body.appendChild(h("p", { class: "notice", role: "alert", id: "hb-t-gone", text: HUB_ERR[e.reason] || "This discussion could not load just now." })); });
     }
     load();
+  }
+
+  // ---------- Step 146: Marketplace and Resources in Community (docs/briefs/step-146-community-market.md) ----------
+  // Behind the switch community_market, and only inside the new Community (community_hub). The row of links gets
+  // "Learning" (Resources, Events) for every member and "Marketplace" (Member Services, Member Promotions) for
+  // attorneys, as Stacey's mockups draw them. The Marketplace shows the Services and Promotions of step 83, which stay
+  // under Talent as they are. Resources are published by the Lawfecta Team in the admin area.
+  function hubMarketOn() { return hubOn() && !!(me.switches || {}).community_market; }
+  var mk = { read: false, bound: false, res: { q: "", category: "" }, services: { q: "", category: "", sort: "" }, promotions: { q: "", category: "", sort: "" } };
+  var MK_GROUPS = { learning: "Learning", market: "Marketplace" };
+  var MK_ERR = { locked: "This resource is not part of your membership yet.", not_found: "That resource is not there any more.", not_open: "This page is not open for your account yet." };
+  var MK_PAGES = {
+    services: { view: "member-services", key: "services", title: "Member Services", desc: "Explore all eligible published services from freelancers and agencies.", find: "Search member services", view1: "View service", none: "No services yet.", noneF: "No service matches your search.", one: "service", many: "services",
+      sorts: [["", "Newest first"], ["price_low", "Price: low to high"], ["price_high", "Price: high to low"]], icon: "work", talent: "services", more: "More filters on the Services page" },
+    promotions: { view: "member-promotions", key: "promotions", title: "Member Promotions", desc: "Explore active offers from freelancers and agencies. An offer that has ended leaves this page by itself.", find: "Search member promotions", view1: "View promotion", none: "No promotions right now.", noneF: "No promotion matches your search.", one: "promotion", many: "promotions",
+      sorts: [["", "Newest first"], ["ending", "Ending soonest"]], icon: "target", talent: "promotions", more: "More filters on the Promotions page" } };
+  // The pages this release adds to the row of links. The third part of an entry is the group it opens from.
+  function hubMarketViews(views, pagesOn) {
+    var out = [];
+    views.forEach(function (x) {
+      if (x[0] === "events") { out.push(["resources", "Resources", "learning"]); out.push([x[0], x[1], "learning"]); }
+      else out.push(x);
+    });
+    if (!pagesOn) out.push(["resources", "Resources", "learning"]);
+    if (masterOn()) { out.push([MK_PAGES.services.view, MK_PAGES.services.title, "market"]); out.push([MK_PAGES.promotions.view, MK_PAGES.promotions.title, "market"]); }
+    // A link can name the page to open: /dela?tab=community&view=resources
+    if (!mk.read) {
+      mk.read = true;
+      var want = "";
+      try { want = new URLSearchParams(location.search).get("view") || ""; } catch (e) { want = ""; }
+      if (want && out.some(function (x) { return x[0] === want; })) hub.view = want;
+    }
+    return out;
+  }
+  // The links that belong to a group move under one heading that opens a short menu, as in the mockups. A group with a
+  // single page stays a plain link.
+  function hubMarketNav(nav, views, cur) {
+    var find = nav.parentNode && nav.parentNode.querySelector("#hb-find");
+    if (find) find.placeholder = "Search discussions, articles and resources";
+    Object.keys(MK_GROUPS).forEach(function (g) {
+      var mine = views.filter(function (x) { return x[2] === g; });
+      if (mine.length < 2) return;
+      var btns = mine.map(function (x) { return nav.querySelector("button[data-view=\"" + x[0] + "\"]"); }).filter(Boolean);
+      if (btns.length < 2) return;
+      var on = mine.some(function (x) { return x[0] === cur; });
+      var menu = h("div", { class: "hb-menu" });
+      var box = h("details", { class: "hb-group", "data-group": g }, h("summary", { class: on ? "on" : "", id: "hb-g-" + g }, h("span", { text: MK_GROUPS[g] }), icon("chev")), menu);
+      nav.insertBefore(box, btns[0]);
+      btns.forEach(function (b) { menu.appendChild(b); });
+      box.addEventListener("toggle", function () { if (box.open) Array.prototype.forEach.call(nav.querySelectorAll("details.hb-group"), function (d) { if (d !== box) d.open = false; }); });
+      nav.classList.add("hb-nav-g");
+    });
+    // A click anywhere else closes an open menu
+    if (!mk.bound) {
+      mk.bound = true;
+      app.addEventListener("click", function (e) {
+        Array.prototype.forEach.call(app.querySelectorAll("details.hb-group[open]"), function (d) { if (!d.contains(e.target)) d.open = false; });
+      });
+    }
+  }
+  function hubResKind(x) { return x.kind === "file" ? String(x.ext || "file").toUpperCase() + (x.kb ? ", " + (x.kb >= 1024 ? (Math.round(x.kb / 102.4) / 10) + " MB" : x.kb + " KB") : "") : "Link"; }
+  function hubResTags(x) { return [x.locked ? h("span", { class: "hb-tag", text: "Locked" }) : null, x.team_only ? h("span", { class: "hb-tag neutral", text: "Lawfecta Team only" }) : null]; }
+  // One resource, a pop-up: what it is, and the button that asks the server for it. The server checks the member
+  // again at that moment; a file comes back as a link that works for a few minutes.
+  function hubResOpen(x) {
+    var m = modal(x.title);
+    m.box.id = "hb-res"; m.box.classList.add("hb-modal");
+    m.box.firstChild.appendChild(h("button", { class: "ghost small", type: "button", id: "hb-res-close", onclick: function () { m.close(); } }, "Close"));
+    var msg = h("div", { id: "hb-res-msg", role: "status", class: "small" });
+    m.body.appendChild(h("div", { class: "hb-lrow" }, h("span", { class: "hb-tag neutral", text: x.category }), hubResTags(x)));
+    if (x.summary) m.body.appendChild(h("p", { id: "hb-res-sum", style: "margin:14px 0;overflow-wrap:anywhere", text: x.summary }));
+    m.body.appendChild(h("p", { class: "muted", id: "hb-res-by", style: "margin:0 0 6px", text: "Published by Lawfecta · " + (x.format_name || "Resource") + " · " + hubResKind(x) }));
+    if (x.locked) { m.body.appendChild(h("p", { class: "notice", role: "note", id: "hb-res-locked", text: MK_ERR.locked })); return; }
+    var label = x.kind === "file" ? "Download resource" : "Open resource";
+    var get = h("button", { class: "small", type: "button", id: "hb-res-get" }, label);
+    get.addEventListener("click", function () {
+      get.disabled = true; msg.textContent = ""; msg.classList.remove("hb-msg");
+      api.post("/community/market/resource/open", { id: x.id }).then(comOk).then(function (r) {
+        get.disabled = false;
+        var a = h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer", id: "hb-res-link" }, r.kind === "file" ? "Download it again" : "Open it again");
+        if (r.kind === "file" && r.name) a.setAttribute("download", r.name);
+        D.clear(msg);
+        msg.appendChild(h("span", { text: r.kind === "file" ? "Your download has started. The link works for " + r.minutes + (r.minutes === 1 ? " minute. " : " minutes. ") : "The resource opened in a new tab. " }));
+        msg.appendChild(a);
+        a.click();
+      }).catch(function (e) { get.disabled = false; msg.classList.add("hb-msg"); msg.textContent = MK_ERR[e && e.reason] || "That did not work. Try again."; });
+    });
+    m.body.appendChild(msg);
+    m.foot.appendChild(get);
+  }
+  function hubResRow(x) {
+    return h("div", { class: "hb-row", "data-res": x.id }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon(x.kind === "file" ? "files" : "doc")),
+      h("div", { class: "hb-row-main" }, h("button", { class: "hb-title", type: "button", onclick: function () { hubResOpen(x); } }, x.title),
+        h("div", { class: "hb-meta" }, h("span", { text: ["Lawfecta", x.format_name, x.category].filter(Boolean).join(" · ") }), hubResTags(x))));
+  }
+  function hubListing(o) {
+    return h("article", { class: "hb-listing" }, h("div", { class: "hb-art" }, h("span", null, o.cat ? h("span", { class: "hb-tag neutral", text: o.cat }) : null), icon(o.icon)),
+      h("div", { class: "hb-lbody" }, h("div", { class: "hb-lrow" }, h("small", { text: o.meta }), o.tags || null), h("h3", { text: o.title }), o.text ? h("p", { text: o.text }) : null, o.extra || null,
+        h("div", { class: "hb-lacts" }, h("button", { class: "ghost small", type: "button", "aria-label": o.action + ": " + o.title, onclick: o.open }, o.action))));
+  }
+  // A catalog page as the mockups draw it: a heading, a search box with a category list, cards two across, more on request
+  function hubCatalog(main, o) {
+    var q = h("input", { id: o.id + "-q", type: "search", "aria-label": o.find, maxlength: "80", placeholder: o.find, value: o.state.q });
+    var cat = h("select", { id: o.id + "-cat", "aria-label": "Filter by category" }, h("option", { value: "", text: "All categories" }));
+    var sort = o.sorts ? h("select", { id: o.id + "-sort", "aria-label": "Order" }, o.sorts.map(function (s) { return h("option", { value: s[0], text: s[1], selected: o.state.sort === s[0] }); })) : null;
+    var cards = h("div", { class: "hb-cards", id: o.id + "-list" }), foot = h("div", { class: "row hb-pager", id: o.id + "-foot" }), count = h("p", { class: "small muted", id: o.id + "-count", role: "status", style: "margin:0 0 10px" }), after = h("div");
+    var shown = 0, turn = 0;
+    function load(offset) {
+      var mine = ++turn;
+      if (!offset) shown = 0;
+      api.get(o.url(offset)).then(comOk).then(function (r) {
+        if (mine !== turn || !cards.isConnected) return;
+        if (!offset) D.clear(cards);
+        D.clear(foot); D.clear(after);
+        var rows = r[o.key] || [];
+        if (o.cats) o.cats(r, cat);
+        rows.forEach(function (x) { cards.appendChild(o.card(x)); });
+        shown += rows.length;
+        var filtered = !!(o.state.q || o.state.category);
+        count.textContent = r.total ? "Showing " + shown + " of " + r.total + (r.total === 1 ? " " + o.one : " " + o.many) + "." : "";
+        if (!r.total) cards.appendChild(h("p", { class: "muted hb-none", id: o.id + "-none", text: filtered ? o.noneF : o.none }));
+        if (shown < r.total) foot.appendChild(h("button", { class: "ghost small", type: "button", id: o.id + "-more", onclick: function () { load(shown); } }, "Show more"));
+        if (o.after) o.after(r, after);
+      }).catch(function (e) { if (mine !== turn || !cards.isConnected) return; D.clear(cards); D.clear(foot); count.textContent = ""; cards.appendChild(h("p", { class: "notice", role: "alert", text: MK_ERR[e && e.reason] || "This page could not load just now." })); });
+    }
+    var timer = null, go = function () { clearTimeout(timer); o.state.q = q.value.trim(); load(0); };
+    q.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(go, 350); });
+    q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    cat.addEventListener("change", function () { o.state.category = cat.value; load(0); });
+    if (sort) sort.addEventListener("change", function () { o.state.sort = sort.value; load(0); });
+    main.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: o.id + "-h", text: o.title }), h("p", { text: o.desc })), o.side || null));
+    main.appendChild(h("div", { class: "hb-toolbar hb-cat-tb", id: o.id + "-tools" }, q, cat, sort));
+    main.appendChild(count); main.appendChild(cards); main.appendChild(foot); main.appendChild(after);
+    if (o.start) o.start(cat, function () { load(0); }); else load(0);
+  }
+  function hubResources(main) {
+    var S = mk.res;
+    hubCatalog(main, { id: "hb-res", title: "Resources & templates", desc: "Curated and published by Lawfecta.", find: "Search resources & templates", state: S, key: "resources", one: "resource", many: "resources",
+      none: "No resources yet. The Lawfecta Team adds them here.", noneF: "No resource matches your search.",
+      url: function (off) { return mpQuery("/community/market/resources", { q: S.q, category: S.category }, off); },
+      cats: function (r, sel) {
+        var list = r.categories || [];
+        if (S.category && !list.some(function (c) { return c.toLowerCase() === S.category.toLowerCase(); })) list = list.concat([S.category]);
+        D.clear(sel); sel.appendChild(h("option", { value: "", text: "All categories" }));
+        list.forEach(function (c) { sel.appendChild(h("option", { value: c, text: c, selected: c.toLowerCase() === S.category.toLowerCase() })); });
+      },
+      card: function (x) {
+        return hubListing({ cat: x.category, icon: x.kind === "file" ? "files" : "doc", meta: "Lawfecta · " + (x.format_name || "Resource"), tags: hubResTags(x), title: x.title, text: x.summary,
+          extra: h("small", { class: "muted", text: hubResKind(x) }), action: x.locked ? "View access options" : "View resource", open: function () { hubResOpen(x); } });
+      } });
+  }
+  function hubMarketDetail(P, x, idx) {
+    var m = modal(x.title);
+    m.box.id = "hb-offer-pop"; m.box.classList.add("hb-modal");
+    m.box.firstChild.appendChild(h("button", { class: "ghost small", type: "button", id: "hb-offer-close", onclick: function () { m.close(); } }, "Close"));
+    var k = (x.categories || [])[0], path = k && idx && idx.ok && idx.byKey[k] ? idx.path(k).join(" › ") : "";
+    if (path) m.body.appendChild(h("div", { class: "hb-lrow" }, h("span", { class: "hb-tag neutral", style: "white-space:normal", text: path })));
+    var words = P.key === "services" ? x.for_whom : x.text;
+    if (words) m.body.appendChild(h("p", { style: "margin:14px 0;white-space:pre-line;overflow-wrap:anywhere", text: words }));
+    if (P.key === "services") m.body.appendChild(h("p", { class: "hb-price", id: "hb-offer-price", text: servicePrice(x) || "Price on request" }));
+    else m.body.appendChild(h("div", { class: "hb-lrow" }, x.code ? h("span", { class: "hb-tag", text: "Code: " + x.code }) : null, h("span", { class: "hb-tag neutral", text: x.ends ? "Ends " + mpDay(x.ends) : "No end date" })));
+    m.body.appendChild(mpWho(x));
+    m.body.appendChild(h("p", { class: "muted small", id: "hb-offer-note", style: "margin:10px 0 0", text: P.key === "services" ? "Prices are the freelancer's own. What you pay is agreed in the engagement, on Lawfecta." : "To use an offer, name it when you invite the freelancer. Keep every inquiry and engagement on Lawfecta." }));
+    m.foot.appendChild(h("button", { class: "small", type: "button", id: "hb-offer-profile", "aria-label": "View the profile of " + x.name, onclick: function () { m.close(); mpOpenProfile(x, P.key === "services" ? "services" : "overview")(); } }, "View profile"));
+  }
+  function hubMarketCatalog(main, P) {
+    var S = mk[P.key], idxRef = null;
+    hubCatalog(main, { id: "hb-" + P.key, title: P.title, desc: P.desc, find: P.find, state: S, key: P.key, one: P.one, many: P.many, none: P.none, noneF: P.noneF, sorts: P.sorts,
+      side: hubLink(P.more, function () { goTab(P.talent); }, "hb-" + P.key + "-talent"),
+      url: function (off) { return mpQuery("/community/market/" + P.key, { q: S.q, category: S.category, sort: S.sort }, off); },
+      start: function (sel, load) {
+        loadCats().then(function (idx) {
+          idxRef = idx;
+          if (!idx.byKey[S.category]) S.category = "";
+          (idx.tops || []).forEach(function (c) { sel.appendChild(h("option", { value: c.key, text: c.name, selected: c.key === S.category })); });
+          load();
+        });
+      },
+      after: P.key === "promotions" ? function (r, box) { box.appendChild(mpRefreshed(r)); } : null,
+      card: function (x) {
+        var k = (x.categories || [])[0], top = k && idxRef && idxRef.ok && idxRef.byKey[k] ? idxRef.path(k)[0] : "";
+        var extra = P.key === "services" ? h("strong", { class: "hb-price", text: servicePrice(x) || "Price on request" })
+          : h("div", { class: "hb-lrow" }, x.code ? h("span", { class: "hb-tag", text: "Code: " + x.code }) : null, h("span", { class: "hb-tag neutral", text: x.ends ? "Ends " + mpDay(x.ends) : "No end date" }));
+        return hubListing({ cat: top, icon: P.icon, meta: [x.name || "A Lawfecta freelancer", x.headline].filter(Boolean).join(" · "), title: x.title, text: P.key === "services" ? x.for_whom : x.text, extra: extra, action: P.view1, open: function () { hubMarketDetail(P, x, idxRef); } });
+      } });
+  }
+  // Draws one of this release's pages into the Community page. Answers false for a page that is not its own.
+  function hubMarketPage(view, main) {
+    if (view === "resources") { hubResources(main); return true; }
+    if (masterOn() && view === MK_PAGES.services.view) { hubMarketCatalog(main, MK_PAGES.services); return true; }
+    if (masterOn() && view === MK_PAGES.promotions.view) { hubMarketCatalog(main, MK_PAGES.promotions); return true; }
+    return false;
+  }
+  // The Overview: "Recommended resources" for everyone, and a "Resources" tile for freelancers and agencies
+  function hubMarketOverview(left, go) {
+    if (me.side === "freelancer") {
+      var tiles = left.querySelector("#hb-offer .hb-tiles");
+      if (!tiles) { var bp = hubPanel("Build your professional business", null, "hb-offer"); tiles = h("div", { class: "hb-tiles" }); bp.appendChild(tiles); left.appendChild(bp); }
+      tiles.appendChild(h("button", { class: "hb-tile", type: "button", id: "hb-resources-tile", onclick: function () { go("resources"); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("files")), h("span", null, h("strong", { text: "Resources" }), h("small", { text: "Lawfecta guides & templates" }))));
+    }
+    var panel = hubPanel("Recommended resources", hubLink("View all", function () { go("resources"); }, "hb-res-all"), "hb-res-rec"), list = h("div", { id: "hb-res-rec-list" });
+    panel.appendChild(list); panel.hidden = true; left.appendChild(panel);
+    api.get("/community/market/resources?limit=6").then(function (r) {
+      if (!panel.isConnected) return;
+      var n = r && r.ok ? Math.min(r.on_overview || 0, (r.resources || []).length) : 0;
+      if (!n) { panel.remove(); return; }
+      r.resources.slice(0, n).forEach(function (x) { list.appendChild(hubResRow(x)); });
+      panel.hidden = false;
+    }).catch(function () { if (panel.isConnected) panel.remove(); });
+  }
+  // The search box of Community also finds resources
+  function hubMarketSearch(main, words) {
+    var list = h("div", { id: "hb-found-resources" }, h("p", { class: "muted", text: "Loading..." })), panel = hubPanel("Resources", null, "hb-found-r"), head = panel.querySelector("h2");
+    panel.appendChild(list); main.appendChild(panel);
+    api.get(mpQuery("/community/market/resources", { q: words, limit: "20" })).then(function (r) {
+      if (!list.isConnected) return;
+      D.clear(list);
+      if (!r || !r.ok || !r.resources.length) { list.appendChild(h("p", { class: "muted hb-none", text: "No resource has these words." })); return; }
+      head.textContent = "Resources (" + r.total + ")";
+      r.resources.forEach(function (x) { list.appendChild(hubResRow(x)); });
+    }).catch(function () { if (list.isConnected) { D.clear(list); list.appendChild(h("p", { class: "muted hb-none", text: "The resources could not load just now." })); } });
   }
 
   function communityView() {

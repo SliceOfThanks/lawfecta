@@ -50,6 +50,10 @@ export const SHOTS = [
   { id: "community-hub/2", as: ATT, tab: "community", prep: "hub", tight: true, click: ["#hb-ask"], boxes: ["Choose a space", "#hb-c-audience", "#hb-c-label", "Question or discussion title", "Details", "Add image", "Post discussion"] },
   { id: "community-hub/3", as: ATT, tab: "community", prep: "hub", tight: true, click: ['#hb-nav [data-view="discussions"]'], boxes: ["#hb-spacetabs", "#hb-local", "#hb-label", "#hb-chips", "New discussion"] },
   { id: "community-hub/4", as: ATT, tab: "community", prep: "hub", tight: true, tall: 1000, height: 900, click: ['#hb-nav [data-view="discussions"]', "#hb-results .hb-title"], boxes: ["Mark as the answer", ".hb-a-reply", ".hb-kids", "#hb-reply", "Post reply"] },
+  // Step 146: Resources and the Marketplace in Community (switch community_market), with three made-up resources
+  { id: "community-market/1", as: ATT, tab: "community", prep: "market", tight: true, tall: 1180, height: 1040, click: ["#hb-g-learning"], boxes: ["#hb-g-learning", ".hb-group[open] .hb-menu", "#hb-g-market", "#hb-res-rec"] },
+  { id: "community-market/2", as: ATT, tab: "community", query: "&view=resources", prep: "market", tight: true, tall: 1000, height: 900, boxes: ["#hb-res-q", "#hb-res-cat", "View resource"] },
+  { id: "community-market/3", as: ATT, tab: "community", query: "&view=resources", prep: "market", tight: true, click: ["#hb-res-list .hb-lacts button"], boxes: ["#hb-res-by", "Download resource"] },
   { id: "webhooks/1", as: ATT, tab: "ai", boxes: ["Advanced: webhooks"], scroll: "text=Advanced: webhooks" },
   { id: "quick-start-attorney/1", as: ATT, tab: "setup", boxes: ["Get set up"] },
   { id: "quick-start-freelancer/1", as: FL, tab: "profile", click: ["Hide checklist"], scroll: "label:has-text(\"Summary\")", boxes: ["Headline", "Summary"] },
@@ -112,6 +116,17 @@ const PREP = {
       update community_replies set parent_id = null, reply_to = null where topic_id in (select id from community_topics where request_id like 'help-hub-%');
       delete from community_replies where topic_id in (select id from community_topics where request_id like 'help-hub-%');
       delete from community_topics where request_id like 'help-hub-%'; select 1`),
+  ],
+  // Step 146: the new Community with Resources and the Marketplace, and three made-up resources (the first is a file)
+  market: [
+    () => sql(`update feature_switches set state = 'everyone' where key in ('community_hub', 'community_market', 'master_pages');
+      insert into community_resources (title, summary, category, format, kind, file, file_name, file_ext, file_bytes, audience, sort, access_ref) values
+        ('Delegation readiness checklist', 'Identify the tasks, roles and gaps to settle before you delegate.', 'Delegation', 'checklist', 'file', gen_random_uuid() || '.pdf', 'Delegation readiness checklist.pdf', 'pdf', 184320, 'attorneys', 1, '{"help_picture":true}');
+      insert into community_resources (title, summary, category, format, kind, url, audience, sort, access_ref) values
+        ('Legal technology readiness guide', 'Evaluate your tools and what your firm needs next.', 'Practice management', 'guide', 'link', 'https://www.lawfecta.co/', 'both', 2, '{"help_picture":true}'),
+        ('First project kickoff template', 'Agree the scope, the dates and how you will communicate.', 'Working together', 'template', 'link', 'https://www.lawfecta.co/', 'both', 3, '{"help_picture":true}'); select 1`),
+    () => sql(`update feature_switches set state = 'off' where key in ('community_hub', 'community_market', 'master_pages');
+      delete from community_resources where access_ref ? 'help_picture'; select 1`),
   ],
   keyOn: [
     () => sql(`delete from ai_keys where scope = 'person' and person_id = ${person(ATT)} and side = 'attorney';
