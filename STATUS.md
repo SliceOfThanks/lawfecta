@@ -17,6 +17,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Not done, on purpose: no release record, no migration on the site, no function deployed, no AI review, no check file. Stacey 2026-12-24: no release from this chat without her word in it. At release: read code_version again, merge what the site runs, start the one AI review, apply 0840 and 0841, then write the check file with logins proven that day.
 - Left out of this step: document titles and descriptions, a Word preview, "How I work" and team fields, languages and jurisdictions, one reader shared with the Blog, new categories, the public pages in the new design.
 - Numbers: step 152, migrations 0840 and 0841, help wave 112. Steps 150 and migrations 0830 and 0831 are each used by two chats (claude/youthful-shannon-azursm and claude/upbeat-brown-2m1v48); whichever releases second renumbers.
+- Stacey 2026-12-24, after the build: "do not release yet - Before releasing, each one merges branch claude/youthful-shannon-azursm and reads the site's version right before it releases." The branch holds claude/youthful-shannon-azursm up to record 79 and the commit the site ran that day (9f7fbbea).
 - Waiting on Stacey: her word to release.
 
 ## Step 150, 2026-12-24: "Courses & Products" in Community's Learning menu. BUILT, NOT RELEASED, local branch step-150-products (not pushed). One switch, off: community_products (also needs community_hub)
