@@ -89,6 +89,7 @@ export type Deps = {
   storage?: Storage;
   resolve?: Resolver;
   trialBd?: TrialBd; // tests pass a stand-in; until the BD check confirms the endpoints, the job uses notConnected
+  heights?: HeightsApi; // step 148: tests pass a stand-in; until one real Heights call confirms the fields, heightsNotConnected is used
 };
 
 type Session = { session_id: string; person_id: string; side: string | null; staff: string[]; bd_member_id: number };
@@ -8025,9 +8026,11 @@ async function communityWrite(ctx: Ctx, kind: "post" | "reply") {
   const body = stripContact(str(ctx.body.body, 6500).trim());
   const warn = await sensitive(ctx, s, title.text + "\n" + body.text, "public");
   if (warn) return json(ctx, warn);
+  // Step 145: the label, the reply answered and the images travel with the post (the database ignores them while the new page is off)
+  const images = comImageIds(ctx.body.images);
   const r = kind === "post"
-    ? await rpc<Record<string, any>>(ctx, "dela_community_post", { p_person: s.person_id, p_side: s.side, p: { board: str(ctx.body.board, 20), title: title.text, body: body.text, request_id: str(ctx.body.request_id, 80) } })
-    : await rpc<Record<string, any>>(ctx, "dela_community_reply", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.body.topic_id)), p_body: body.text, p_request: str(ctx.body.request_id, 80) });
+    ? await rpc<Record<string, any>>(ctx, "dela_hub_post", { p_person: s.person_id, p_side: s.side, p: { board: str(ctx.body.board, 20), title: title.text, body: body.text, request_id: str(ctx.body.request_id, 80), label_id: uuid(ctx.body.label_id) ?? "", images } })
+    : await rpc<Record<string, any>>(ctx, "dela_hub_reply", { p_person: s.person_id, p_side: s.side, p: { topic_id: need(uuid(ctx.body.topic_id)), body: body.text, request_id: str(ctx.body.request_id, 80), reply_to: uuid(ctx.body.reply_to) ?? "", images } });
   const kinds = [...new Set([...title.kinds, ...body.kinds])];
   if (r?.ok && kinds.length) r.removed = { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") };
   return json(ctx, r);
@@ -8041,10 +8044,340 @@ async function communityEdit(ctx: Ctx) {
   const body = stripContact(str(ctx.body.body, 6500).trim());
   const warn = await sensitive(ctx, s, title.text + "\n" + body.text, "public");
   if (warn) return json(ctx, warn);
-  const r = await rpc<Record<string, any>>(ctx, "dela_community_edit", { p_person: s.person_id, p_side: s.side, p: { topic_id: topic ?? "", reply_id: reply ?? "", title: title.text, body: body.text } });
+  const p: Record<string, unknown> = { topic_id: topic ?? "", reply_id: reply ?? "", title: title.text, body: body.text, images: comImageIds(ctx.body.images) };
+  // Step 145: the label changes only when the page sends one (an empty one takes it off)
+  if (!reply && "label_id" in ctx.body) p.label_id = uuid(ctx.body.label_id) ?? "";
+  const r = await rpc<Record<string, any>>(ctx, "dela_hub_edit", { p_person: s.person_id, p_side: s.side, p });
   const kinds = [...new Set([...title.kinds, ...body.kinds])];
   if (r?.ok && kinds.length) r.removed = { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") };
   return json(ctx, r);
+}
+// ---------- Step 145: images on Community posts, and the Lawfecta Team's actions ----------
+function comImageIds(v: unknown): string[] {
+  return (Array.isArray(v) ? v : []).map((x) => uuid(x)).filter((x): x is string => !!x).slice(0, 10);
+}
+const COM_IMAGE_PATH = /^community\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg)$/;
+async function comDrop(ctx: Ctx, paths: unknown) {
+  const list = (Array.isArray(paths) ? paths : [paths]).filter((x): x is string => typeof x === "string" && COM_IMAGE_PATH.test(x));
+  if (list.length && ctx.deps.storage) await ctx.deps.storage.remove(list).catch((e) => console.error("community_image_remove", String(e).slice(0, 120)));
+}
+// A member sends one image (the file is the request's body). Only a JPG or PNG is kept, with its hidden details
+// dropped. It goes into private storage and waits, unseen, until the member posts.
+async function communityImage(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const lim = await rpc<Record<string, any>>(ctx, "dela_hub_limits", {});
+  const maxKb = Number(lim?.image_max_kb) || 5120, max = maxKb * 1024;
+  if (Number(ctx.req.headers.get("content-length") ?? 0) > max) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: maxKb });
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = ctx.req.body?.getReader();
+  if (reader) for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel().catch(() => undefined); return json(ctx, { ok: false, reason: "photo_too_big", max_kb: maxKb }); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  { let at = 0; for (const c of chunks) { bytes.set(c, at); at += c.length; } }
+  if (!bytes.length) return json(ctx, { ok: false, reason: "bad_request" });
+  const clean = stripImage(bytes);
+  if (!clean) return json(ctx, { ok: false, reason: "not_an_image" });
+  const storage = storageOf(ctx);
+  const file = `${crypto.randomUUID()}.${clean.type}`;
+  const r = await rpc<Record<string, any>>(ctx, "dela_community_image_add", { p_person: s.person_id, p_side: s.side, p_file: file, p_bytes: clean.bytes.length });
+  await comDrop(ctx, r?.stale);
+  if (r) delete r.stale;
+  if (!r?.ok) return json(ctx, r);
+  try { await storage.put(String(r.path), clean.bytes, clean.type === "png" ? "image/png" : "image/jpeg"); }
+  catch (e) { await rpc(ctx, "dela_community_image_drop", { p_person: s.person_id, p_side: s.side, p_id: r.id }).catch(() => undefined); throw e; }
+  return json(ctx, { ok: true, id: r.id, url: await storage.signDownload(String(r.path), (Number(lim?.image_link_minutes) || 10) * 60) });
+}
+async function communityImageRemove(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const r = await rpc<Record<string, any>>(ctx, "dela_community_image_drop", { p_person: s.person_id, p_side: s.side, p_id: need(uuid(ctx.body.id)) });
+  if (r?.ok) { await comDrop(ctx, r.path); delete r.path; }
+  return json(ctx, r);
+}
+// One discussion: each image's place in storage becomes a link that lasts community.image_link_minutes. The link is made only here,
+// after the database agreed that this member may read the discussion, and the place itself is never sent.
+async function communityHubTopic(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const r = await rpc<Record<string, any>>(ctx, "dela_hub_topic", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.url.searchParams.get("id"))) });
+  if (r?.ok) {
+    // The database's answer holds image ids only. The places come from a second question the api alone may ask.
+    const lim = await rpc<Record<string, any>>(ctx, "dela_hub_limits", {});
+    const secs = (Number(lim?.image_link_minutes) || 10) * 60;
+    const places = (await rpc<Record<string, string>>(ctx, "dela_hub_topic_image_paths", { p_topic: r.topic.id })) ?? {};
+    const sign = async (list: unknown) => {
+      const out: Array<Record<string, unknown>> = [];
+      for (const im of (Array.isArray(list) ? list : []) as Array<Record<string, any>>) {
+        const at = String(places[String(im.id)] ?? "");
+        const url = COM_IMAGE_PATH.test(at) && ctx.deps.storage ? await ctx.deps.storage.signDownload(at, secs).catch(() => "") : "";
+        if (url) out.push({ id: im.id, mine: im.mine === true, url });
+      }
+      return out;
+    };
+    r.topic.images = await sign(r.topic.images);
+    for (const x of (r.replies ?? []) as Array<Record<string, any>>) x.images = await sign(x.images);
+  }
+  return json(ctx, r);
+}
+async function communityManage(ctx: Ctx) {
+  const s = await staff(ctx);
+  const b = ctx.body;
+  const r = await rpc<Record<string, any>>(ctx, "dela_community_manage", { p_actor: s.person_id, p: { action: str(b.action, 20), topic_id: uuid(b.topic_id) ?? "", reply_id: uuid(b.reply_id) ?? "",
+    image_id: uuid(b.image_id) ?? "", label_id: uuid(b.label_id) ?? "", board: str(b.board, 20), reason: str(b.reason, 500) } });
+  if (r?.ok && r.path) { await comDrop(ctx, r.path); delete r.path; }
+  return json(ctx, r);
+}
+// ---------- Step 146: Community Marketplace and Resources (switch community_market, with community_hub) ----------
+// Member Services and Member Promotions inside Community, for attorneys: the lists of step 83, asked through one gate
+// that also needs the new switch. Each row says who published it (source) and whose it is (owner).
+async function communityMarketList(ctx: Ctx, page: "services" | "promotions") {
+  const s = await memberSide(ctx), q = ctx.url.searchParams;
+  if (!await rpc<boolean>(ctx, "dela_market_may", { p_person: s.person_id, p_side: s.side }).catch(() => false)) return json(ctx, { ok: false, reason: "not_open" });
+  if (page === "promotions") await postsFresh(ctx);
+  const cat = String(q.get("category") ?? ""), sort = String(q.get("sort") ?? "");
+  const p = { category: /^[ps][0-9]{1,9}$/.test(cat) ? cat : "", q: str(q.get("q"), 80).trim(), sort: ["price_low", "price_high", "ending"].includes(sort) ? sort : "", limit: int(q.get("limit")) ?? "", offset: int(q.get("offset")) ?? 0 };
+  const r = await rpc<Record<string, any>>(ctx, "dela_market_list", { p_person: s.person_id, p_side: s.side, p_kind: page, p });
+  if (r?.ok && Array.isArray(r[page])) await withPhotos(ctx, r[page]);
+  return json(ctx, r);
+}
+// A resource file's place in private storage. Only this shape is ever signed or deleted.
+const RES_FILE_PATH = /^resources\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|docx|xlsx|csv|txt|png|jpg)$/;
+const RES_FILE_TYPES = ["pdf", "docx", "xlsx", "csv", "txt", "png", "jpg"];
+async function resDrop(ctx: Ctx, at: unknown) {
+  if (typeof at === "string" && RES_FILE_PATH.test(at) && ctx.deps.storage) await ctx.deps.storage.remove([at]).catch((e) => console.error("community_resource_remove", String(e).slice(0, 120)));
+}
+// What the database answered for one resource becomes what the page may have: a link resource keeps its address; a
+// file's place in storage is swapped for a link that lasts a few minutes and carries the file's name.
+async function resAnswer(ctx: Ctx, r: Record<string, any> | null) {
+  if (!r?.ok || r.kind !== "file") return json(ctx, r);
+  const at = String(r.path ?? ""), minutes = Math.min(Math.max(Number(r.minutes) || 5, 1), 60);
+  if (!RES_FILE_PATH.test(at)) return json(ctx, { ok: false, reason: "not_found" });
+  return json(ctx, { ok: true, kind: "file", name: r.name, minutes, url: await storageOf(ctx).signDownload(at, minutes * 60, String(r.name)) });
+}
+// A member opens a resource. The database decides (the switch, the audience, the access rule) before any link exists.
+async function communityResourceOpen(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  return await resAnswer(ctx, await rpc<Record<string, any>>(ctx, "dela_market_resource_open", { p_person: s.person_id, p_side: s.side, p_id: need(uuid(ctx.body.id)) }));
+}
+// The Lawfecta Team adds or changes a resource. Its words are checked like every text the Team types.
+async function adminResourceSave(ctx: Ctx) {
+  const s = await staff(ctx), b = ctx.body;
+  const p: Record<string, unknown> = { id: uuid(b.id) ?? "" };
+  for (const [k, max] of [["title", 200], ["summary", 600], ["category", 80], ["format", 20], ["kind", 10], ["url", 600], ["audience", 20], ["access", 20]] as Array<[string, number]>) if (typeof b[k] === "string") p[k] = str(b[k], max);
+  if (typeof b.hidden === "boolean") p.hidden = b.hidden;
+  if (b.sort !== undefined && b.sort !== "") p.sort = int(b.sort) ?? 0;
+  const stop = teamWordsBlocked([p.title, p.summary, p.category].filter((x) => typeof x === "string").join("\n"));
+  if (stop) return json(ctx, stop);
+  const r = await rpc<Record<string, any>>(ctx, "dela_admin_resource_save", { p_actor: s.person_id, p });
+  if (r?.ok && r.old_path) { await resDrop(ctx, r.old_path); delete r.old_path; }
+  return json(ctx, r);
+}
+// The Team sends the file of a resource (the file is the request's body; its name and the resource are in the address).
+// It is kept only when its contents are the type its name says, it carries no scripts or macros, it is within the
+// size in settings, and its text shows no sensitive data. It goes to private storage first; the resource points at it
+// only after that, and the file it replaces is deleted.
+async function adminResourceFile(ctx: Ctx) {
+  const s = await staff(ctx);
+  const id = need(uuid(ctx.url.searchParams.get("id")));
+  const given = str(ctx.url.searchParams.get("name"), 200).split("/").pop()!.split("\\").pop()!.replace(/[^A-Za-z0-9 ._()-]+/g, "_").trim();
+  const dot = given.lastIndexOf("."), raw = dot > 0 ? given.slice(dot + 1).toLowerCase() : "", ext = raw === "jpeg" ? "jpg" : raw;
+  if (!RES_FILE_TYPES.includes(ext)) return json(ctx, { ok: false, reason: "wrong_type", types: RES_FILE_TYPES });
+  const maxKb = Math.min(Math.max(Number(await setting(ctx, "community.resource_max_kb", "20480")) || 20480, 100), 51200), max = maxKb * 1024;
+  if (Number(ctx.req.headers.get("content-length") ?? 0) > max) return json(ctx, { ok: false, reason: "file_too_big", max_kb: maxKb });
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = ctx.req.body?.getReader();
+  if (reader) for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel().catch(() => undefined); return json(ctx, { ok: false, reason: "file_too_big", max_kb: maxKb }); }
+    chunks.push(value);
+  }
+  let bytes = new Uint8Array(size);
+  { let at = 0; for (const c of chunks) { bytes.set(c, at); at += c.length; } }
+  if (!bytes.length) return json(ctx, { ok: false, reason: "bad_request" });
+  const kind = sniff(ext, bytes);
+  if (!kind.ok) return json(ctx, { ok: false, reason: kind.reason, types: RES_FILE_TYPES });
+  if (ext === "png" || ext === "jpg") {
+    // A picture loses its hidden details (such as where a photo was taken), as in discussions
+    const clean = stripImage(bytes);
+    if (!clean || clean.type !== ext) return json(ctx, { ok: false, reason: "wrong_type", types: RES_FILE_TYPES });
+    bytes = clean.bytes as Uint8Array<ArrayBuffer>;
+  } else {
+    // A file whose words cannot be read cannot be checked for sensitive data, so it is refused, never passed
+    let text = "";
+    try { text = await readText(ext, bytes); } catch { return json(ctx, { ok: false, reason: "not_checked" }); }
+    const kinds = blockedKinds(text);
+    if (kinds.length) return json(ctx, { ok: false, reason: "sensitive_data", kinds, message: sensitiveMessage(kinds) });
+  }
+  const storage = storageOf(ctx);
+  const file = `${crypto.randomUUID()}.${ext}`, at = `resources/${id}/${file}`;
+  await storage.put(at, bytes, CONTENT_TYPES[ext] ?? "application/octet-stream");
+  let r: Record<string, any> | null = null;
+  try { r = await rpc<Record<string, any>>(ctx, "dela_admin_resource_file", { p_actor: s.person_id, p_id: id, p_file: file, p_name: given.slice(0, 140), p_ext: ext, p_bytes: bytes.length }); }
+  catch (e) { await resDrop(ctx, at); throw e; }
+  if (!r?.ok) { await resDrop(ctx, at); return json(ctx, r); }
+  if (r.old_path) await resDrop(ctx, r.old_path);
+  return json(ctx, { ok: true, id: r.id, name: given.slice(0, 140), kb: Math.max(1, Math.floor(bytes.length / 1024)) });
+}
+// ---------- Step 147: the Member Vault (docs/briefs/step-147-community-vault.md) ----------
+// The Team pastes an embed code or an address on the admin page. Nothing of the pasted code is kept or shown except
+// one address: the src of its first <iframe>, or else of its first <script> (with that tag's data- values, which
+// are names and plain words). The address must be https, with no name, password or port in it. The database then
+// holds its host to the list in the setting community.vault_hosts (dela_admin_vault_save) and decides.
+export type VaultEmbed = { url: string; kind: "frame" | "script"; data: Record<string, string> };
+const VAULT_ATTR = /\s([a-zA-Z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+function vaultAttrs(tag: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of tag.matchAll(VAULT_ATTR)) { const k = m[1].toLowerCase(); if (!(k in out)) out[k] = (m[2] ?? m[3] ?? m[4] ?? "").replace(/&amp;/gi, "&").trim(); }
+  return out;
+}
+function vaultAddress(src: string): string | null {
+  const raw = src.trim();
+  if (!raw || raw.length > 600 || /[\s"'<>\\`]/.test(raw) || /[\u0000-\u001f\u007f]/.test(raw)) return null;
+  let u: URL;
+  try { u = new URL(raw.startsWith("//") ? "https:" + raw : raw); } catch { return null; }
+  if (u.protocol !== "https:" || u.username || u.password || u.port || !u.hostname.includes(".")) return null;
+  return u.href.length <= 600 ? u.href : null;
+}
+export function vaultEmbed(pasted: string): { ok: true; embed: VaultEmbed } | { ok: false; reason: "no_address" | "bad_address" } {
+  const text = pasted.trim();
+  if (!text) return { ok: false, reason: "no_address" };
+  if (!text.includes("<")) { const url = vaultAddress(text); return url ? { ok: true, embed: { url, kind: "frame", data: {} } } : { ok: false, reason: "bad_address" }; }
+  const first = (name: string) => { for (const m of text.matchAll(new RegExp("<" + name + "\\b[^>]*>", "gi"))) { const a = vaultAttrs(m[0]); if (a.src) return a; } return null; };
+  const frame = first("iframe"), script = frame ? null : first("script");
+  const a = frame ?? script;
+  if (!a) return { ok: false, reason: "no_address" };
+  const url = vaultAddress(a.src);
+  if (!url) return { ok: false, reason: "bad_address" };
+  const data: Record<string, string> = {};
+  if (script) for (const [k, v] of Object.entries(script)) { if (/^data-[a-z0-9-]{1,40}$/.test(k) && /^[A-Za-z0-9_.:/ -]{0,200}$/.test(v) && Object.keys(data).length < 8) data[k] = v; }
+  return { ok: true, embed: { url, kind: frame ? "frame" : "script", data } };
+}
+// The admin page saves one vault. The pasted code never reaches the database or a log: only the address taken out.
+async function vaultSave(ctx: Ctx) {
+  const s = await staff(ctx);
+  const b = ctx.body;
+  const p: Record<string, unknown> = { audience: str(b.audience, 20) };
+  if (typeof b.embed === "string") {
+    if (b.embed.length > 4000) return json(ctx, { ok: false, reason: "bad_address" });
+    if (b.embed.trim() === "") p.embed_url = "";
+    else {
+      const e = vaultEmbed(b.embed);
+      if (!e.ok) return json(ctx, { ok: false, reason: e.reason });
+      p.embed_url = e.embed.url; p.embed_kind = e.embed.kind; p.embed_data = e.embed.data;
+    }
+  }
+  if (typeof b.site_path === "string") p.site_path = str(b.site_path, 220).trim();
+  if (typeof b.source_type === "string") p.source_type = str(b.source_type, 20);
+  if (typeof b.enabled === "boolean") p.enabled = b.enabled;
+  return json(ctx, await rpc(ctx, "dela_admin_vault_save", { p_actor: s.person_id, p }));
+}
+// ---------- Step 148: My Programs and program tools (docs/briefs/step-148-community-programs.md) ----------
+// Behind the switches community_hub and community_programs (checked in the database on every call). A member sees
+// only the programs they are in; a tool's address is given one tool at a time, only to a member in its program.
+// Two integrations are built and off, each a setting: the website's purchase webhook and Heights Platform.
+import { type HeightsApi, heightsNotConnected, pickField, purchasePayload } from "./lib/heights/heights.ts";
+const pgText = (b: Record<string, unknown>, keys: string[], max: number) => { const p: Record<string, unknown> = {}; for (const k of keys) if (typeof b[k] === "string") p[k] = str(b[k], max); return p; };
+async function programsMine(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  // A buyer who was not yet a member when they bought gets their program on this first visit (a no-op while the
+  // purchase setting is off)
+  await rpc(ctx, "dela_program_purchases_claim", { p_person: s.person_id }).catch(() => 0);
+  return json(ctx, await rpc(ctx, "dela_my_programs", { p_person: s.person_id, p_side: s.side }));
+}
+async function adminPrograms(ctx: Ctx) {
+  const s = await staff(ctx);
+  const r = await rpc<Record<string, any>>(ctx, "dela_admin_programs", { p_actor: s.person_id });
+  if (r?.ok) {
+    // Whether each secret is in place, never its value; and the address the website's webhook is pointed at
+    r.webhook_secret_set = ctx.deps.env("PROGRAMS_WEBHOOK_SECRET").length >= 24;
+    r.heights_key_set = ctx.deps.env("HEIGHTS_API_KEY").length > 0;
+    r.heights_connected = !!ctx.deps.heights;
+    const base = ctx.deps.env("SUPABASE_URL").replace(/\/+$/, "");
+    r.webhook_address = base.startsWith("https://") ? base + "/functions/v1/api/programs/webhook" : "";
+  }
+  return json(ctx, r);
+}
+async function adminProgramSave(ctx: Ctx) {
+  const s = await staff(ctx);
+  const b = ctx.body;
+  const p: Record<string, unknown> = { id: uuid(b.id) ?? "", ...pgText(b, ["name", "audience", "bd_product_id", "heights_course_id", "heights_kind", "refund_rule"], 120), ...pgText(b, ["summary", "course_url"], 400) };
+  if (typeof b.published === "boolean") p.published = b.published;
+  return json(ctx, await rpc(ctx, "dela_admin_program_save", { p_actor: s.person_id, p }));
+}
+async function adminProgramGroup(ctx: Ctx) {
+  const s = await staff(ctx);
+  const b = ctx.body;
+  const p: Record<string, unknown> = { id: uuid(b.id) ?? "", program_id: uuid(b.program_id) ?? "", ...pgText(b, ["name"], 100) };
+  if (b.sort !== undefined && b.sort !== "") p.sort = int(b.sort) ?? "";
+  if (b.remove === true) p.remove = true;
+  return json(ctx, await rpc(ctx, "dela_admin_program_group_save", { p_actor: s.person_id, p }));
+}
+async function adminProgramTool(ctx: Ctx) {
+  const s = await staff(ctx);
+  const b = ctx.body;
+  const p: Record<string, unknown> = { id: uuid(b.id) ?? "", program_id: uuid(b.program_id) ?? "", ...pgText(b, ["title"], 120), ...pgText(b, ["line"], 300), ...pgText(b, ["path"], 400) };
+  if (b.group_id !== undefined) p.group_id = uuid(b.group_id) ?? "";
+  if (b.sort !== undefined && b.sort !== "") p.sort = String(int(b.sort) ?? "");
+  if (typeof b.hidden === "boolean") p.hidden = b.hidden;
+  return json(ctx, await rpc(ctx, "dela_admin_program_tool_save", { p_actor: s.person_id, p }));
+}
+// The website's "One-Time Purchase" webhook. Off unless the setting programs.purchase_webhook is on. The sender proves
+// itself with the shared secret PROGRAMS_WEBHOOK_SECRET (Stacey enters it in Supabase), sent as the header
+// x-dela-webhook-secret, never in the address (an address is written to request logs). The report may be JSON or a form. Which fields hold the purchase,
+// the product, the buyer and a refund is the setting programs.webhook_fields, because the website's field names are
+// proven only by one test purchase. The same purchase twice changes nothing; a report that cannot be placed goes on
+// the Team's "to look at" list.
+async function programsWebhook(ctx: Ctx) {
+  const secret = ctx.deps.env("PROGRAMS_WEBHOOK_SECRET");
+  const got = ctx.req.headers.get("x-dela-webhook-secret") ?? ""; // the header only: an address ends up in request logs
+  if (secret.length < 24 || got.length > 200 || !safeEqual(await sha256Hex(got), await sha256Hex(secret))) return json(ctx, { ok: false, reason: "bad_secret" }, 401);
+  const raw = await ctx.req.text();
+  if (raw.length > MAX_BODY) throw new HttpError(413, "too_large");
+  if (await setting(ctx, "programs.purchase_webhook", "false") !== "true") return json(ctx, { ok: false, reason: "off" });
+  let data: Record<string, unknown> = {};
+  if (raw.trimStart().startsWith("{")) {
+    try { data = JSON.parse(raw); } catch { throw new HttpError(400, "bad_json"); }
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new HttpError(400, "bad_json");
+  } else data = Object.fromEntries(new URLSearchParams(raw));
+  let fields: Record<string, unknown> = {};
+  try { fields = JSON.parse(await setting(ctx, "programs.webhook_fields", "{}")) ?? {}; } catch { fields = {}; }
+  const kind = pickField(data, fields.event).toLowerCase();
+  const refund = Array.isArray(fields.refund_values) && fields.refund_values.some((v) => typeof v === "string" && v !== "" && kind === v.toLowerCase());
+  const payload = purchasePayload(data);
+  let purchase = pickField(data, fields.purchase_id).slice(0, 120);
+  // A report with no purchase id is still kept, once: its id is made from what it says
+  if (!purchase) purchase = "none:" + (await sha256Hex(JSON.stringify(Object.keys(payload).sort().map((k) => [k, payload[k]])))).slice(0, 40);
+  const r = await rpc<Record<string, any>>(ctx, "dela_program_purchase_in", { p: { purchase_id: purchase, product_id: pickField(data, fields.product_id).slice(0, 40), member_id: pickField(data, fields.member_id).slice(0, 20), refund, payload } });
+  return json(ctx, { ok: r?.ok === true, duplicate: r?.duplicate === true || undefined, state: r?.state, reason: r?.ok ? undefined : r?.reason });
+}
+// The job that tells Heights Platform about one enrollment or removal. It retries; the enrollment shows the state.
+async function heightsJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; error?: string; retry?: boolean }> {
+  const program = uuid(j.payload?.program_id), person = uuid(j.payload?.person_id);
+  if (!program || !person) return { ok: false, error: "bad_payload", retry: false };
+  const n = await rpc<Record<string, any>>(ctx, "dela_heights_next", { p_program: program, p_person: person });
+  if (!n?.ok) return { ok: true };
+  const api: HeightsApi = ctx.deps.heights ?? heightsNotConnected;
+  const email = String(n.email ?? "");
+  let res: { ok: true } | { ok: false; error: string; retry?: boolean };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.endsWith(".invalid")) res = { ok: false, error: "no_email", retry: false };
+  else {
+    const target = { id: String(n.course_id), kind: n.kind === "bundle" ? "bundle" as const : "course" as const };
+    try { res = n.action === "unenroll" ? await api.unenroll({ email, name: String(n.name ?? "") }, target) : await api.enroll({ email, name: String(n.name ?? "") }, target); }
+    catch (e) { res = { ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) }; }
+  }
+  const d = await rpc<Record<string, any>>(ctx, "dela_heights_done", { p_program: program, p_person: person, p_action: String(n.action), p_ok: res.ok, p_error: res.ok ? "" : res.error });
+  // What is wanted changed while the call was on its way (enrolled, then removed): the newer wish is sent next
+  if (d?.again) return { ok: false, error: "changed_meanwhile", retry: true };
+  if (res.ok) return { ok: true };
+  const last = Number(n.tries) + 1 >= Number(n.max_tries);
+  return { ok: false, error: res.error, retry: res.retry !== false && !last };
 }
 // Recent activity: the newest promotions and community articles from freelancers, read from the website at most every
 // community.refresh_minutes and kept. Attorneys see both; freelancers see articles. If the website does not answer,
@@ -12682,6 +13015,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "send_email") return await sendEmail(ctx, String(j.payload?.notification_id ?? ""));
   if (j.kind === "send_code") return await sendCode(ctx, j);
   if (j.kind === "send_sms") return await sendText(ctx, String(j.payload?.to ?? ""), String(j.payload?.text ?? ""));
+  if (j.kind === "heights_sync") return await heightsJob(ctx, j); // step 148
   if (j.kind === "daily_summary") { await rpc(ctx, "dela_daily_summary", {}); return { ok: true }; }
   if (j.kind === "partnero_sale" || j.kind === "partnero_refund") return await partnero(ctx, j.kind, Number(j.payload?.referral_id));
   if (j.kind === "file_check") { await runFileCheck(ctx, String(j.payload?.file_id ?? "")); return { ok: true }; }
@@ -13049,9 +13383,11 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
   const path = apiPath(url);
   const ip = clientIp(req);
   try {
+    // Step 148: the website's purchase webhook reads its own body (JSON or a form) and carries no session
+    if (req.method === "POST" && path === "/programs/webhook") return await programsWebhook({ req, deps, body: {}, url, ip });
     let body: Record<string, unknown> = {};
     // Speech and profile photos arrive as the file itself, not JSON; their handlers read them with their own size limits
-    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/import" && path !== "/profile/image" && path !== "/articles/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
+    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/import" && path !== "/profile/image" && path !== "/articles/image" && path !== "/community/image" && path !== "/admin/resources/file" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
       const text = await req.text();
       // A tech catalog upload is the whole CSV, so it may be larger than other requests
       if (text.length > (path === "/admin/catalog/preview" ? 1024 * 1024 : MAX_BODY)) throw new HttpError(413, "too_large");
@@ -13152,8 +13488,34 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /community/feed": return await communityFeed(ctx);
       // Step 144: the new Community (switch community_hub)
       case "GET /community/hub": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_hub_home", { p_person: s.person_id, p_side: s.side })); }
-      case "GET /community/hub/topics": { const s = await memberSide(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_hub_topics", { p_person: s.person_id, p_side: s.side, p: { board: str(q.get("board"), 20), filter: str(q.get("filter"), 20), q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } })); }
-      case "GET /community/hub/topic": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_hub_topic", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "GET /community/hub/topics": { const s = await memberSide(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_hub_topics", { p_person: s.person_id, p_side: s.side, p: { board: str(q.get("board"), 20), filter: str(q.get("filter"), 20), label: uuid(q.get("label")) ?? "", q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } })); }
+      case "GET /community/hub/topic": return await communityHubTopic(ctx);
+      case "POST /community/image": return await communityImage(ctx);
+      case "POST /community/image/remove": return await communityImageRemove(ctx);
+      case "POST /community/manage": return await communityManage(ctx);
+      // Step 147: the Member Vault (switch community_vault). The member's side is checked in the database before any source is sent.
+      case "GET /community/vault": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_vault_get", { p_person: s.person_id, p_side: s.side, p_preview: str(ctx.url.searchParams.get("preview"), 20) })); }
+      case "GET /admin/vaults": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_vaults", { p_actor: s.person_id })); }
+      case "POST /admin/vaults/save": return await vaultSave(ctx);
+      case "GET /admin/discussions": { const s = await staff(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_admin_discussions", { p_actor: s.person_id, p: { board: str(q.get("board"), 20), state: str(q.get("state"), 20), label: uuid(q.get("label")) ?? "", q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } })); }
+      case "GET /admin/discussions/edits": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_discussion_edits", { p_actor: s.person_id, p_topic: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "POST /admin/discussions/label": {
+        const s = await staff(ctx);
+        const p: Record<string, unknown> = { id: uuid(ctx.body.id) ?? "" };
+        if (typeof ctx.body.name === "string") p.name = str(ctx.body.name, 60);
+        if (typeof ctx.body.hidden === "boolean") p.hidden = ctx.body.hidden;
+        if (ctx.body.sort !== undefined && ctx.body.sort !== "") p.sort = int(ctx.body.sort) ?? "";
+        return json(ctx, await rpc(ctx, "dela_admin_label_save", { p_actor: s.person_id, p }));
+      }
+      // Step 146: Marketplace and Resources in Community (switch community_market)
+      case "GET /community/market/services": return await communityMarketList(ctx, "services");
+      case "GET /community/market/promotions": return await communityMarketList(ctx, "promotions");
+      case "GET /community/market/resources": { const s = await memberSide(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_market_resources", { p_person: s.person_id, p_side: s.side, p: { q: str(q.get("q"), 80), category: str(q.get("category"), 40), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } })); }
+      case "POST /community/market/resource/open": return await communityResourceOpen(ctx);
+      case "GET /admin/resources": { const s = await staff(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_admin_resources", { p_actor: s.person_id, p: { q: str(q.get("q"), 80), state: str(q.get("state"), 20), audience: str(q.get("audience"), 20) } })); }
+      case "POST /admin/resources/save": return await adminResourceSave(ctx);
+      case "POST /admin/resources/file": return await adminResourceFile(ctx);
+      case "GET /admin/resources/link": { const s = await staff(ctx); return await resAnswer(ctx, await rpc<Record<string, any>>(ctx, "dela_admin_resource_link", { p_actor: s.person_id, p_id: need(uuid(ctx.url.searchParams.get("id"))) })); }
       case "GET /community/hub/articles": {
         const s = await memberSide(ctx);
         const r = await rpc<Record<string, any>>(ctx, "dela_hub_articles", { p_person: s.person_id, p_side: s.side, p: { q: str(ctx.url.searchParams.get("q"), 80), limit: int(ctx.url.searchParams.get("limit")) ?? "" } });
@@ -13165,6 +13527,19 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
         return json(ctx, r);
       }
       case "POST /community/edit": return await communityEdit(ctx);
+      // Step 148: My Programs and program tools (switches community_hub and community_programs)
+      case "GET /community/programs": return await programsMine(ctx);
+      case "GET /community/programs/one": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_program", { p_person: s.person_id, p_side: s.side, p_program: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "GET /community/programs/tool": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_program_tool", { p_person: s.person_id, p_side: s.side, p_tool: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "GET /community/programs/tools": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_tools", { p_person: s.person_id, p_side: s.side })); }
+      case "GET /admin/programs": return await adminPrograms(ctx);
+      case "GET /admin/programs/one": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_program", { p_actor: s.person_id, p_program: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "POST /admin/programs/save": return await adminProgramSave(ctx);
+      case "POST /admin/programs/group": return await adminProgramGroup(ctx);
+      case "POST /admin/programs/tool": return await adminProgramTool(ctx);
+      case "POST /admin/programs/enroll": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_program_enroll", { p_actor: s.person_id, p: { program_id: uuid(ctx.body.program_id) ?? "", action: str(ctx.body.action, 10), member: str(ctx.body.member, 200), person_id: uuid(ctx.body.person_id) ?? "", note: str(ctx.body.note, 500) } })); }
+      case "POST /admin/programs/purchase": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_program_purchase", { p_actor: s.person_id, p: { id: uuid(ctx.body.id) ?? "", action: str(ctx.body.action, 10), note: str(ctx.body.note, 500) } })); }
+      case "POST /admin/programs/heights": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_program_heights", { p_actor: s.person_id, p: { program_id: uuid(ctx.body.program_id) ?? "", person_id: uuid(ctx.body.person_id) ?? "" } })); }
       case "POST /community/solve": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_community_solve", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.body.topic_id)), p_reply: uuid(ctx.body.reply_id) })); }
       case "GET /master/services": return await masterList(ctx, "services");
       case "GET /master/promotions": return await masterList(ctx, "promotions");

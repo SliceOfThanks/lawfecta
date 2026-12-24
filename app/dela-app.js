@@ -17583,14 +17583,18 @@
   // the composer as pop-ups. The left menu and the top bar are not touched. The Articles and Events links show the
   // pages of steps 83 and 84 as they are.
   function hubOn() { var sw = me.switches || {}; return !!sw.community && !!sw.community_hub; }
-  var hub = { view: "overview", space: "", filter: "latest", local: "", find: "", offset: 0 };
+  var hub = { view: "overview", space: "", filter: "latest", local: "", find: "", offset: 0, label: "", imgOk: false };
   var HUB_WHO = {
     attorney: { sub: "Connect, learn and grow your law firm.", welcome: "Build a stronger law firm, together.", desc: "Find practical advice, trusted legal support and resources to make delegation easier." },
     freelancer: { sub: "Connect with peers, share expertise and grow your business.", welcome: "Grow your freelance legal business.", desc: "Get support from your peers, share what you know and build your professional visibility." },
     agency: { sub: "Connect with peers and build a stronger agency.", welcome: "Build an agency that can grow with you.", desc: "Exchange ideas with other agency owners, support the freelancer community and develop your team." } };
   var HUB_FILTERS = [["latest", "Latest"], ["unanswered", "Needs an answer"], ["solved", "Solved"]];
   var HUB_ERR = Object.assign({}, COM_ERR, { not_found: "That is not there any more, or this space is not open to you.", not_open: "The new Community is not open for your account yet.", not_yours: "Only the member who started the discussion can mark the answer.",
-    too_many_edits: "You reached the number of edits for one day. You can edit again 24 hours after your earlier edits." });
+    too_many_edits: "You reached the number of edits for one day. You can edit again 24 hours after your earlier edits.",
+    closed: "The Lawfecta Team closed this discussion. To continue, start a new discussion.", label_not_found: "That label is not on the list any more. Pick another one.",
+    photo_too_big: "That image is too big.", not_an_image: "Choose a JPG or PNG image.", too_many_images: "You reached the number of images for one day. You can add more tomorrow.", images_off: "Images are off in Community right now.",
+    too_many_pins: "This space already has its full number of pinned discussions. Unpin one first.", author_cannot_read: "The member who started this discussion cannot read that space, so it cannot be moved there." });
+  var HUB_NOTE = "Do not include confidential client information or case identifiers.";
   function hubFail(e) { var r = e && (e.reason || e.message); D.toast(app, (e && e.note) || HUB_ERR[r] || "That did not work. Try again.", true); }
   function hubAgo(at) {
     var ms = Date.now() - new Date(at).getTime();
@@ -17613,7 +17617,9 @@
   function hubRow(t, open, withSpace) {
     return h("div", { class: "hb-row" }, hubAvatar(t.author),
       h("div", { class: "hb-row-main" }, h("button", { class: "hb-title", type: "button", onclick: function () { open(t.id); } }, t.title),
-        h("div", { class: "hb-meta" }, h("span", { text: [(t.author.name || "A member") + (t.mine ? " (you)" : ""), t.author.role, withSpace ? t.board_name : "", hubAgo(t.last_at)].filter(Boolean).join(" · ") }),
+        h("div", { class: "hb-meta" }, h("span", { text: [(t.author.name || "A member") + (t.mine ? " (you)" : ""), t.author.role, withSpace ? t.board_name : "", "Last activity " + String(hubAgo(t.last_at)).replace(/^J/, "j")].filter(Boolean).join(" · ") }),
+          t.pinned ? h("span", { class: "hb-tag pin", text: "Pinned" }) : null, t.label ? h("span", { class: "hb-tag neutral", text: t.label }) : null,
+          t.closed ? h("span", { class: "hb-tag neutral", text: "Closed" }) : null,
           t.solved ? h("span", { class: "hb-tag green", text: "Solved" }) : t.needs_answer ? h("span", { class: "hb-tag", text: "Needs an answer" }) : null,
           t.edited ? h("span", { class: "hb-tag neutral", text: "Edited" }) : null, t.reported ? h("span", { class: "hb-tag bad", text: "Reported" }) : null)),
       h("span", { class: "hb-count", "aria-label": t.replies + (t.replies === 1 ? " reply" : " replies") }, icon("chat"), " " + t.replies));
@@ -17632,6 +17638,9 @@
       var spaces = v.spaces || [], who = HUB_WHO[v.agency_owner ? "agency" : me.side === "attorney" ? "attorney" : "freelancer"];
       var pagesOn = !!(me.switches || {}).master_pages;
       var views = [["overview", "Overview"], ["discussions", "Discussions"]].concat(pagesOn ? [["articles", "Articles"], ["events", "Events"]] : []);
+      if (hubMarketOn()) views = hubMarketViews(views, pagesOn); // Step 146: Learning (Resources, Events) and, for attorneys, Marketplace
+      if (vaultOn()) views.push(["vault", "Member Vault"]); // Step 147
+      hubLearnNav(views); // step 148: "Learning", when one of its sections is open to this member
       if (hub.view !== "search" && !views.some(function (x) { return x[0] === hub.view; })) hub.view = "overview";
       if (!spaces.some(function (s) { return s.key === hub.space; })) hub.space = spaces.length ? spaces[0].key : "";
       var spaceOf = function (k) { return spaces.filter(function (s) { return s.key === k; })[0] || null; };
@@ -17647,8 +17656,10 @@
       var main = h("div", { class: "hb-main", id: "hb-main" });
       el.appendChild(head); el.appendChild(main);
 
-      function openTopic(id) { hubTopic(id, function () { paint(); }); }
-      function compose(space) { hubCompose(spaces, space || hub.space, function (r, key) { hub.view = "discussions"; hub.space = key; hub.filter = "latest"; hub.local = ""; hub.offset = 0; paint(); openTopic(r.id); }); }
+      var kit = { spaces: spaces, labels: v.labels || [], limits: v.limits || {} };
+      if (hub.label && !kit.labels.some(function (l) { return l.id === hub.label; })) hub.label = "";
+      function openTopic(id) { hubTopic(id, function () { paint(); }, kit); }
+      function compose(space) { hubCompose(kit, space || hub.space, function (r, key) { hub.view = "discussions"; hub.space = key; hub.filter = "latest"; hub.local = ""; hub.offset = 0; paint(); openTopic(r.id); }); }
 
       function listInto(box, query, o) {
         D.clear(box); box.appendChild(h("p", { class: "muted", text: "Loading..." }));
@@ -17692,7 +17703,7 @@
         var chips = hubChips("hb-recent-chips", hub.filter, function (f) { hub.filter = f; Array.prototype.forEach.call(chips.children, function (b, i) { b.setAttribute("aria-pressed", String(HUB_FILTERS[i][0] === f)); }); load(); });
         rp.appendChild(chips); rp.appendChild(recent); left.appendChild(rp); load();
         if (me.side === "attorney" && masterOn()) {
-          var tile = function (id, title, text, to) { return h("button", { class: "hb-tile", type: "button", id: id, onclick: function () { goTab(to); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon(to === "services" ? "work" : "target")), h("span", null, h("strong", { text: title }), h("small", { text: text }))); };
+          var tile = function (id, title, text, to) { return h("button", { class: "hb-tile", type: "button", id: id, onclick: function () { if (hubMarketOn()) go("member-" + to); else goTab(to); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon(to === "services" ? "work" : "target")), h("span", null, h("strong", { text: title }), h("small", { text: text }))); };
           var op = hubPanel("Discover member offerings", null, "hb-offer");
           op.appendChild(h("div", { class: "hb-tiles" }, tile("hb-services", "Member Services", "Browse published services", "services"), tile("hb-promotions", "Member Promotions", "Explore active member offers", "promotions")));
           left.appendChild(op);
@@ -17701,6 +17712,7 @@
           bp.appendChild(h("div", { class: "hb-tiles" }, h("button", { class: "hb-tile", type: "button", id: "hb-articles-tile", onclick: function () { go("articles"); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("doc")), h("span", null, h("strong", { text: "Professional Articles" }), h("small", { text: "Share your expertise" })))));
           left.appendChild(bp);
         }
+        if (hubMarketOn()) hubMarketOverview(left, go); // Step 146: "Recommended resources", and the "Resources" tile for freelancers
         if (pagesOn) {
           var ap = hubPanel("Professional articles", hubLink("Browse all", function () { go("articles"); }, "hb-browse-all"), "hb-articles"), al = h("div", { id: "hb-articles-list" });
           ap.appendChild(al); left.appendChild(ap); articlesInto(al, "", 3, "No articles yet.");
@@ -17723,6 +17735,7 @@
             eb.appendChild(h("div", { class: "hb-eventline" }, evDateBlock(e), h("div", { style: "min-width:0" }, h("h3", { text: e.title }), h("p", { class: "hb-meta", text: [evWhen(e), evWhere(e)].filter(Boolean).join(" · ") }), hubLink("View event", open, "hb-view-event"))));
           }).catch(function () { if (eb.isConnected) { D.clear(eb); eb.appendChild(h("p", { class: "muted hb-none", text: "The events could not load just now." })); } });
         }
+        if (vaultOn()) right.appendChild(hubVaultCard(function () { go("vault"); })); // Step 147
         main.appendChild(h("div", { class: "hb-overview" }, left, right));
       }
 
@@ -17737,13 +17750,14 @@
         })));
         var local = h("input", { id: "hb-local", type: "search", "aria-label": "Search this space", maxlength: "80", placeholder: "Search this space", value: hub.local });
         var results = h("div", { id: "hb-results" });
-        var load = function () { listInto(results, { board: cur.key, filter: hub.filter === "latest" ? "" : hub.filter, q: hub.local, offset: hub.offset }, { none: hub.local || hub.filter !== "latest" ? "No discussions match this view." : "No discussions yet. Start the first one with \"New discussion\".", pager: true }); };
+        var load = function () { listInto(results, { board: cur.key, filter: hub.filter === "latest" ? "" : hub.filter, label: hub.label, q: hub.local, offset: hub.offset }, { none: hub.local || hub.label || hub.filter !== "latest" ? "No discussions match this view." : "No discussions yet. Start the first one with \"New discussion\".", pager: true }); };
         var timer = null;
         local.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(function () { hub.local = local.value.trim(); hub.offset = 0; load(); }, 350); });
         local.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); hub.local = local.value.trim(); hub.offset = 0; load(); } });
         var chips = hubChips("hb-chips", hub.filter, function (f) { hub.filter = f; hub.offset = 0; Array.prototype.forEach.call(chips.children, function (b, i) { b.setAttribute("aria-pressed", String(HUB_FILTERS[i][0] === f)); }); load(); });
         main.appendChild(h("section", { class: "hb-panel", id: "hb-space" }, h("div", { class: "hb-panel-h" }, h("div", null, h("h2", { id: "hb-space-name", text: cur.name }), h("small", { id: "hb-space-about", text: cur.about })),
-          h("span", { class: "hb-tag neutral", id: "hb-space-kind", text: cur.kind === "private" ? "Private space" : "Member space" })), h("div", { class: "hb-toolbar" }, local), chips, results));
+          h("span", { class: "hb-tag neutral", id: "hb-space-kind", text: cur.kind === "private" ? "Private space" : "Member space" })), h("div", { class: "hb-toolbar" }, local, kit.labels.length ? h("select", { id: "hb-label", "aria-label": "Show one label", onchange: function (e) { hub.label = e.target.value; hub.offset = 0; load(); } },
+            [h("option", { value: "", text: "All labels" })].concat(kit.labels.map(function (l) { return h("option", { value: l.id, text: l.name, selected: l.id === hub.label }); }))) : null), chips, results));
         load();
       }
 
@@ -17754,16 +17768,21 @@
         dp.appendChild(dl); main.appendChild(dp);
         listInto(dl, { q: hub.find, offset: hub.offset }, { none: "No discussion has these words.", withSpace: true, pager: true, count: function (n) { dh.textContent = "Discussions (" + n + ")"; } });
         if (pagesOn) { var al = h("div", { id: "hb-found-articles" }), ap = hubPanel("Articles", null, "hb-found-a"); ap.appendChild(al); main.appendChild(ap); articlesInto(al, hub.find, 20, "No article has these words."); }
+        if (hubMarketOn()) hubMarketSearch(main, hub.find); // Step 146: resources with these words
       }
 
       function paint() {
         D.clear(nav);
         views.forEach(function (x) { nav.appendChild(h("button", { type: "button", role: "tab", "aria-selected": String(hub.view === x[0]), "data-view": x[0], onclick: function () { go(x[0]); } }, x[1])); });
+        if (hubMarketOn()) hubMarketNav(nav, views, hub.view); // Step 146: the groups "Learning" and "Marketplace"
         D.clear(main);
         if (hub.view === "search" && hub.find) search();
         else if (hub.view === "discussions") discussions();
         else if (hub.view === "articles" && pagesOn) { var ab = h("div", { id: "com-body" }); main.appendChild(ab); blogView(ab); }
         else if (hub.view === "events" && pagesOn) { var eb2 = h("div", { id: "com-body" }); main.appendChild(eb2); eventsView(eb2); }
+        else if (hubMarketOn() && hubMarketPage(hub.view, main)) { /* Step 146: Resources, Member Services, Member Promotions */ }
+        else if (hub.view === "vault" && vaultOn()) hubVault(main); // Step 147
+        else if (hub.view === "learning" && hubLearnSections().length) hubLearning(main, paint, nav); // step 148
         else { hub.view = "overview"; overview(); }
       }
       paint();
@@ -17776,120 +17795,773 @@
     return el;
   }
 
-  // The composer, a pop-up: the notice, the space with who reads it, the title, the details
-  function hubCompose(spaces, start, done) {
-    var m = modal("Ask the Community");
+  // Step 145: images on a post. "Add image", the notice, one tick per visit, and the pictures waiting to be posted.
+  // have: how many images the post already carries. Returns the part of the form and the ids to send with the post.
+  function hubImagePicker(limits, have, idp) {
+    var per = (limits || {}).images_per_post || 0, max = Math.max(0, per - (have || 0)), maxKb = (limits || {}).image_max_kb || 0;
+    var ids = [], busy = 0;
+    if (!per) return { el: null, ids: function () { return []; }, busy: function () { return false; } };
+    var thumbs = h("div", { class: "hb-thumbs" }), msg = h("div", { class: "small hb-msg", role: "alert" });
+    var file = h("input", { type: "file", accept: "image/png,image/jpeg", class: "hb-file", "aria-label": "Image file", tabindex: "-1" });
+    var sure = h("input", { type: "checkbox", id: idp + "-img-ok" });
+    sure.checked = !!hub.imgOk;
+    sure.addEventListener("change", function () { hub.imgOk = sure.checked; msg.textContent = ""; });
+    var add = h("button", { class: "ghost small", type: "button", id: idp + "-img-add" }, "Add image");
+    add.addEventListener("click", function () {
+      msg.textContent = "";
+      if (!sure.checked) { msg.textContent = "Tick the box first: the image must show no client or sensitive data."; sure.focus(); return; }
+      if (ids.length >= max) { msg.textContent = "A post takes up to " + per + (per === 1 ? " image." : " images."); return; }
+      file.click();
+    });
+    file.addEventListener("change", function () {
+      var f = file.files && file.files[0];
+      file.value = "";
+      if (!f) return;
+      if (f.type !== "image/png" && f.type !== "image/jpeg") { msg.textContent = HUB_ERR.not_an_image; return; }
+      if (maxKb && f.size > maxKb * 1024) { msg.textContent = "That image is too big. The largest is " + Math.floor(maxKb / 1024) + " MB."; return; }
+      busy++; add.disabled = true; add.textContent = "Adding...";
+      api.raw("/community/image", f, f.type).then(comOk).then(function (r) {
+        ids.push(r.id);
+        var t = h("span", { class: "hb-thumb" }, h("img", { src: r.url, alt: "Image to post" }));
+        t.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () {
+          ids = ids.filter(function (x) { return x !== r.id; }); t.remove(); msg.textContent = "";
+          api.post("/community/image/remove", { id: r.id }).catch(function () {});
+        } }, "Remove"));
+        thumbs.appendChild(t);
+      }).catch(function (e) { msg.textContent = e && e.reason === "photo_too_big" && maxKb ? "That image is too big. The largest is " + Math.floor(maxKb / 1024) + " MB." : HUB_ERR[e && e.reason] || "The image could not be added. Try again."; })
+        .then(function () { busy--; add.disabled = false; add.textContent = "Add image"; });
+    });
+    var el = h("div", { class: "hb-imgs-add", id: idp + "-imgs" }, thumbs, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, add, file,
+        h("span", { class: "small muted", text: "JPG or PNG, up to " + per + (per === 1 ? " image" : " images") + (maxKb ? ", " + Math.floor(maxKb / 1024) + " MB each" : "") + "." })),
+      h("label", { class: "hb-sure", for: idp + "-img-ok" }, sure, h("span", { text: "This image shows no client or sensitive data. Blur or crop anything that names a client." })), msg);
+    return { el: el, ids: function () { return ids.slice(); }, busy: function () { return busy > 0; } };
+  }
+  function hubLabelSelect(id, labels, cur, curName) {
+    var list = labels.slice();
+    if (cur && !list.some(function (l) { return l.id === cur; })) list.push({ id: cur, name: curName || "Label" });
+    return h("select", { id: id }, [h("option", { value: "", text: "No label" })].concat(list.map(function (l) { return h("option", { value: l.id, text: l.name, selected: l.id === cur }); })));
+  }
+
+  // The composer, a pop-up: the notice, the space with who reads it, the label, the title, the details, images
+  function hubCompose(kit, start, done) {
+    var spaces = kit.spaces, m = modal("Ask the Community");
     m.box.id = "hb-compose"; m.box.classList.add("hb-modal");
     var pick = h("select", { id: "hb-c-space" }, spaces.map(function (s) { return h("option", { value: s.key, text: s.name, selected: s.key === start }); }));
     var aud = h("small", { id: "hb-c-audience", class: "hb-aud" });
     var setAud = function () { var s = spaces.filter(function (x) { return x.key === pick.value; })[0]; aud.textContent = s ? "Who reads it: " + s.about : ""; };
     pick.addEventListener("change", setAud); setAud();
+    var label = kit.labels.length ? hubLabelSelect("hb-c-label", kit.labels, "", "") : null;
     var title = h("input", { id: "hb-c-title", maxlength: "160", placeholder: "What would you like to discuss?" });
     var text = h("textarea", { id: "hb-c-text", rows: "6", maxlength: "6000", placeholder: "Give the community a little more context." });
     var msg = h("div", { id: "hb-c-msg", role: "alert", class: "small hb-msg" });
+    var imgs = hubImagePicker(kit.limits, 0, "hb-c");
     var id = newId(), send = h("button", { class: "small", type: "button", id: "hb-c-post" }, "Post discussion");
     send.addEventListener("click", function () {
+      if (imgs.busy()) { msg.textContent = "Wait for the image to finish, then post."; return; }
       send.disabled = true; msg.textContent = "";
-      api.post("/community/post", { board: pick.value, title: title.value, body: text.value, request_id: id }).then(comOk).then(function (r) { m.close(); D.toast(app, "Posted." + comRemovedNote(r)); done(r, pick.value); })
+      api.post("/community/post", { board: pick.value, title: title.value, body: text.value, request_id: id, label_id: label ? label.value : "", images: imgs.ids() }).then(comOk).then(function (r) { m.close(); D.toast(app, "Posted." + comRemovedNote(r)); done(r, pick.value); })
         .catch(function (e) { send.disabled = false; msg.textContent = (e && e.note) || HUB_ERR[e && e.reason] || "That did not work. Try again."; });
     });
-    m.body.appendChild(h("div", { class: "hb-callout", role: "note" }, icon("lock"), h("span", { text: "Do not include confidential client information or case identifiers." })));
+    m.body.appendChild(h("div", { class: "hb-callout", role: "note" }, icon("lock"), h("span", { text: HUB_NOTE })));
     m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-space", text: "Choose a space" }), pick, aud));
+    if (label) m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-label", text: "Label (optional)" }), label));
     m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-title", text: "Question or discussion title" }), title));
     m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-text", text: "Details" }), text));
+    if (imgs.el) m.body.appendChild(imgs.el);
     m.body.appendChild(h("p", { class: "small muted", style: "margin:0", text: "No email addresses, phone numbers or links. Dela AI takes contact details out before posting." }));
     m.body.appendChild(msg);
     m.foot.appendChild(send); m.foot.appendChild(h("button", { class: "ghost small", type: "button", id: "hb-c-cancel", onclick: m.close }, "Cancel"));
     title.focus();
   }
 
-  // One discussion, a pop-up: the post, the replies, "Your reply". The author edits their own words and marks the
-  // answer; members report; the Lawfecta Team removes with a reason and puts back.
-  function hubTopic(id, changed) {
+  // One discussion, a pop-up: the post, the replies with their own replies under them, "Your reply". The author edits
+  // their own words and marks the answer; members report; the Lawfecta Team pins, closes, labels, moves and removes.
+  function hubTopic(id, changed, kit) {
     var m = modal("Discussion");
     m.box.id = "hb-thread"; m.box.classList.add("hb-modal");
-    var dirty = false, shut = m.close;
+    var dirty = false, shut = m.close, openB = {};
     m.close = function () { shut(); if (dirty) changed(); };
     m.box.firstChild.appendChild(h("button", { class: "ghost small", type: "button", id: "hb-t-close", onclick: function () { m.close(); } }, "Close"));
     function load() {
       D.clear(m.body); D.clear(m.foot); m.body.appendChild(h("p", { class: "muted", text: "Loading..." }));
       api.get("/community/hub/topic?id=" + id).then(comOk).then(function (r) {
-        var t = r.topic;
+        var t = r.topic, limits = r.limits || kit.limits;
         D.clear(m.body);
         m.box.setAttribute("aria-label", t.title);
-        function again(text) { return function (x) { dirty = true; load(); D.toast(app, text + comRemovedNote(x)); }; }
+        // The list behind the pop-up is redrawn at once (the step 144 check: a removed discussion stayed there until Close)
+        function again(text) { return function (x) { dirty = false; changed(); load(); D.toast(app, text + comRemovedNote(x)); }; }
+        var byId = {}; (r.replies || []).forEach(function (x) { byId[x.id] = x; });
+        // The member a nested reply answers, named as this reader sees them (a freelancer's last name stays short)
+        function toName(rid) { var x = rid && byId[rid]; return x && x.author ? (x.author.name || "A member") : ""; }
+        function manage(body, text) { return api.post("/community/manage", Object.assign({ topic_id: t.id }, body)).then(comOk).then(again(text)).catch(hubFail); }
         function post(p, isTopic) {
           var key = isTopic ? { topic_id: t.id } : { reply_id: p.id }, gone = p.status === "removed";
           var card = h("div", { class: "hb-post" + (isTopic ? " first" : "") + (p.is_answer ? " answer" : "") + (gone ? " gone" : ""), "data-reply": isTopic ? null : p.id });
-          var words = h("div", { class: "hb-words" });
+          var words = h("div", { class: "hb-words" }), slot = h("div", { class: "hb-slot" });
           var acts = h("div", { class: "hb-acts" }), tools = h("div", { class: "row hb-tools", hidden: true });
+          var why = h("input", { "aria-label": isTopic ? "Reason, for the discussion" : "Reason, for this reply", maxlength: "500", placeholder: "Reason", style: "flex:1;min-width:160px" });
+          var toolBtn = h("span", { class: "hb-toolbtn" });
+          tools.appendChild(why); tools.appendChild(toolBtn);
+          // One reason box serves each of the Team's actions on this post: the button beside it says which
+          function ask(label, run) {
+            D.clear(toolBtn);
+            toolBtn.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { run(why.value); } }, label));
+            tools.hidden = false; why.focus();
+          }
           function show() {
             D.clear(words);
-            if (gone) words.appendChild(h("p", { class: "notice", text: "Removed by the Lawfecta Team. Reason: " + (p.removed_reason || "not written") }));
-            else words.appendChild(h("p", { class: "hb-body", text: p.body }));
+            if (gone) { words.appendChild(h("p", { class: "notice", text: "Removed by the Lawfecta Team. Reason: " + (p.removed_reason || "not written") })); return; }
+            words.appendChild(h("p", { class: "hb-body" }, toName(p.to) ? h("span", { class: "hb-to", text: "@" + toName(p.to) + " " }) : null, h("span", { text: p.body })));
+            if ((p.images || []).length) words.appendChild(h("div", { class: "hb-imgs" }, p.images.map(function (im, i) {
+              var box = h("span", { class: "hb-img" }, h("a", { href: im.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "Open image " + (i + 1) + " larger, in a new tab" }, h("img", { src: im.url, alt: "Image " + (i + 1) + " from " + (p.author.name || "a member"), loading: "lazy" })));
+              if (im.mine && p.can_edit) box.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/image/remove", { id: im.id }).then(comOk).then(again("Image removed.")).catch(hubFail); } }, "Remove image"));
+              else if (r.team) box.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { ask("Remove this image", function (reason) { manage({ action: "image_remove", image_id: im.id, reason: reason }, "Image removed. Its owner was told why."); }); } }, "Remove image"));
+              return box;
+            })));
           }
           function edit() {
-            D.clear(words); acts.hidden = true;
+            D.clear(words); D.clear(slot); acts.hidden = true;
             var et = isTopic ? h("input", { "aria-label": "Title", maxlength: "160", value: t.title, class: "hb-e-title" }) : null;
+            var el = isTopic && (kit.labels.length || t.label_id) ? hubLabelSelect("hb-e-label", kit.labels, t.label_id || "", t.label || "") : null;
             var eb = h("textarea", { "aria-label": isTopic ? "Details" : "Your reply", rows: "5", maxlength: "6000", class: "hb-e-text" }); eb.value = p.body;
+            var imgs = hubImagePicker(limits, (p.images || []).length, "hb-e");
             var save = h("button", { class: "small", type: "button" }, "Save changes");
             save.addEventListener("click", function () {
+              if (imgs.busy()) return;
               save.disabled = true;
-              api.post("/community/edit", Object.assign({ title: et ? et.value : "", body: eb.value }, key)).then(comOk).then(again(isTopic ? "Discussion saved." : "Reply saved.")).catch(function (e) { save.disabled = false; hubFail(e); });
+              var body = Object.assign({ title: et ? et.value : "", body: eb.value, images: imgs.ids() }, key);
+              if (el) body.label_id = el.value;
+              api.post("/community/edit", body).then(comOk).then(again(isTopic ? "Discussion saved." : "Reply saved.")).catch(function (e) { save.disabled = false; hubFail(e); });
             });
-            words.appendChild(h("div", { class: "hb-callout hb-callout-s", role: "note" }, icon("lock"), h("span", { text: "Do not include confidential client information or case identifiers." })));
+            words.appendChild(h("div", { class: "hb-callout hb-callout-s", role: "note" }, icon("lock"), h("span", { text: HUB_NOTE })));
             if (et) words.appendChild(et);
+            if (el) { el.setAttribute("aria-label", "Label"); words.appendChild(el); }
             words.appendChild(eb);
+            if (imgs.el && (p.images || []).length < (limits.images_per_post || 0)) words.appendChild(imgs.el);
             words.appendChild(h("div", { class: "row", style: "gap:8px;margin-top:8px" }, save, h("button", { class: "ghost small", type: "button", onclick: function () { acts.hidden = false; show(); } }, "Cancel")));
             eb.focus();
           }
+          // "Reply" under a reply: a small box right there, marked with the name of the member answered
+          function replyHere() {
+            D.clear(slot);
+            var box = h("textarea", { "aria-label": "Your reply to " + (p.author.name || "this member"), rows: "3", maxlength: "6000", placeholder: "Share helpful, non-confidential advice", class: "hb-r-text" });
+            var imgs = hubImagePicker(limits, 0, "hb-r");
+            var rid = newId(), send = h("button", { class: "small", type: "button" }, "Post reply");
+            send.className = "small hb-r-send";
+            send.addEventListener("click", function () {
+              if (imgs.busy()) return;
+              send.disabled = true;
+              api.post("/community/reply", { topic_id: t.id, body: box.value, request_id: rid, reply_to: p.id, images: imgs.ids() }).then(comOk).then(function (x) { openB[p.parent_id || p.id] = true; again("Reply posted.")(x); })
+                .catch(function (e) { send.disabled = false; hubFail(e); });
+            });
+            slot.appendChild(h("div", { class: "hb-replybox" }, h("div", { class: "hb-meta", style: "margin:0 0 6px" }, h("span", { text: "Replying to " }), h("strong", { text: p.author.name || "a member" })),
+              h("div", { class: "hb-callout hb-callout-s", role: "note" }, icon("lock"), h("span", { text: HUB_NOTE })), box, imgs.el,
+              h("div", { class: "row", style: "gap:8px;margin-top:8px" }, send, h("button", { class: "ghost small", type: "button", onclick: function () { D.clear(slot); } }, "Cancel"))));
+            box.focus();
+          }
           show();
-          var why = h("input", { "aria-label": isTopic ? "Reason, for the discussion" : "Reason, for this reply", maxlength: "500", placeholder: "Reason", style: "flex:1;min-width:160px" });
-          tools.appendChild(why);
-          var toggle = function () { tools.hidden = !tools.hidden; if (!tools.hidden) why.focus(); };
+          if (!gone && t.can_reply) acts.appendChild(h("button", { class: "hb-link hb-a-reply", type: "button", onclick: isTopic ? function () { var b = m.body.querySelector("#hb-reply"); if (b) { b.scrollIntoView({ block: "center" }); b.focus(); } } : replyHere }, "Reply"));
           if (!gone && !isTopic && t.can_solve) {
             if (p.is_answer) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/solve", { topic_id: t.id }).then(comOk).then(again("The mark was taken back.")).catch(hubFail); } }, "Not the answer"));
             else acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/solve", { topic_id: t.id, reply_id: p.id }).then(comOk).then(again("Marked as the answer.")).catch(hubFail); } }, "Mark as the answer"));
           }
           if (p.can_edit) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: edit }, "Edit"));
           if (r.team) {
-            if (gone) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/moderate", Object.assign({ remove: false }, key)).then(comOk).then(again("Put back")).catch(hubFail); } }, "Put back"));
-            else {
-              tools.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/community/moderate", Object.assign({ remove: true, reason: why.value }, key)).then(comOk).then(again("Removed. The author was told why.")).catch(hubFail); } }, "Remove this post"));
-              acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: toggle }, "Remove"));
+            if (isTopic && !gone) {
+              acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-pin", onclick: function () { manage({ action: t.pinned ? "unpin" : "pin" }, t.pinned ? "Unpinned." : "Pinned to the top of its space."); } }, t.pinned ? "Unpin" : "Pin"));
+              if (t.closed) acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-reopen", onclick: function () { manage({ action: "reopen" }, "Reopened."); } }, "Reopen discussion"));
+              else acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-close", onclick: function () { ask("Close this discussion", function (reason) { manage({ action: "close", reason: reason }, "Closed. The member who started it was told why."); }); } }, "Close discussion"));
+              acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-label", onclick: function () {
+                D.clear(slot);
+                var sel = hubLabelSelect("hb-m-label-pick", kit.labels, t.label_id || "", t.label || ""); sel.setAttribute("aria-label", "Label");
+                slot.appendChild(h("div", { class: "row hb-tools" }, sel, h("button", { class: "ghost small", type: "button", onclick: function () { manage({ action: "label", label_id: sel.value }, "Label saved."); } }, "Save label")));
+              } }, "Change label"));
+              acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-move", onclick: function () {
+                D.clear(slot);
+                var sel = h("select", { id: "hb-m-move-pick", "aria-label": "Space to move to" }, kit.spaces.filter(function (x) { return x.key !== t.board; }).map(function (x) { return h("option", { value: x.key, text: x.name }); }));
+                slot.appendChild(h("div", { class: "row hb-tools" }, sel, h("button", { class: "ghost small", type: "button", onclick: function () { manage({ action: "move", board: sel.value }, "Moved. The member who started it was told."); } }, "Move here")));
+              } }, "Move"));
             }
+            if (gone) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/moderate", Object.assign({ remove: false }, key)).then(comOk).then(again("Put back")).catch(hubFail); } }, "Put back"));
+            else acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { ask("Remove this post", function (reason) { api.post("/community/moderate", Object.assign({ remove: true, reason: reason }, key)).then(comOk).then(again("Removed. The author was told why.")).catch(hubFail); }); } }, "Remove"));
           } else if (!p.mine && !gone) {
-            tools.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/community/report", Object.assign({ reason: why.value }, key)).then(comOk).then(function () { tools.hidden = true; D.toast(app, "Reported to the Lawfecta Team. Thank you."); }).catch(hubFail); } }, "Send report"));
-            acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: toggle }, "Report"));
+            acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { ask("Send report", function (reason) { api.post("/community/report", Object.assign({ reason: reason }, key)).then(comOk).then(function () { tools.hidden = true; D.toast(app, "Reported to the Lawfecta Team. Thank you."); }).catch(hubFail); }); } }, "Report"));
           }
           card.appendChild(h("div", { class: "hb-post-h" }, hubAvatar(p.author), h("div", { class: "grow", style: "min-width:0" }, h("strong", { text: (p.author.name || "A member") + (p.mine ? " (you)" : "") }),
             hubMeta([p.author.role, hubAgo(p.created_at), p.edited_at ? "Edited" : "", p.reported ? "reported " + p.reported + (p.reported === 1 ? " time" : " times") : ""])),
             p.is_answer ? h("span", { class: "hb-tag green", text: "Answer" }) : null));
           card.appendChild(words);
           if (acts.children.length) card.appendChild(acts);
-          card.appendChild(tools);
+          card.appendChild(tools); card.appendChild(slot);
           return card;
         }
-        m.body.appendChild(h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-bottom:6px" }, h("span", { class: "hb-tag neutral", id: "hb-t-space", text: t.board_name }),
+        m.body.appendChild(h("div", { class: "row", id: "hb-t-tags", style: "gap:6px;flex-wrap:wrap;margin-bottom:6px" }, h("span", { class: "hb-tag neutral", id: "hb-t-space", text: t.board_name }),
+          t.label ? h("span", { class: "hb-tag neutral", id: "hb-t-label", text: t.label }) : null, t.pinned ? h("span", { class: "hb-tag pin", id: "hb-t-pinned", text: "Pinned" }) : null,
+          t.closed ? h("span", { class: "hb-tag neutral", id: "hb-t-closed-tag", text: "Closed" }) : null,
           t.solved ? h("span", { class: "hb-tag green", id: "hb-t-solved", text: "Solved" }) : !r.replies.some(function (x) { return x.status === "open"; }) && t.status === "open" ? h("span", { class: "hb-tag", id: "hb-t-needs", text: "Needs an answer" }) : null));
         m.body.appendChild(h("h2", { class: "hb-t-title", id: "hb-t-title", text: t.title }));
         m.body.appendChild(post(t, true));
         var n = r.replies.filter(function (x) { return x.status === "open"; }).length;
         m.body.appendChild(h("h3", { class: "hb-replies-h", id: "hb-replies-h", text: n + (n === 1 ? " reply" : " replies") }));
-        if (!r.replies.length) m.body.appendChild(h("p", { class: "muted", id: "hb-first", text: "Be the first to answer." }));
-        r.replies.forEach(function (p) { m.body.appendChild(post(p, false)); });
+        if (!r.replies.length) m.body.appendChild(h("p", { class: "muted", id: "hb-first", text: t.closed ? "Nobody answered." : "Be the first to answer." }));
+        // First-level replies, each with the replies to it underneath (oldest first). A long branch is folded.
+        var byId = {}, kids = {};
+        r.replies.forEach(function (p) { byId[p.id] = p; });
+        r.replies.forEach(function (p) { if (p.parent_id && byId[p.parent_id]) (kids[p.parent_id] = kids[p.parent_id] || []).push(p); });
+        r.replies.forEach(function (p) {
+          if (p.parent_id && byId[p.parent_id]) return;
+          var card = post(p, false), under = kids[p.id] || [];
+          m.body.appendChild(card);
+          if (!under.length) return;
+          var branch = h("div", { class: "hb-kids", "data-under": p.id });
+          var fill = function () { D.clear(branch); under.forEach(function (c) { branch.appendChild(post(c, false)); }); };
+          if (under.length > 2 && !openB[p.id]) branch.appendChild(h("button", { class: "hb-link hb-more", type: "button", onclick: function () { openB[p.id] = true; fill(); } }, "Show " + under.length + " replies"));
+          else fill();
+          card.appendChild(branch);
+        });
         if (t.status !== "open") return;
+        if (t.closed) {
+          m.body.appendChild(h("div", { class: "hb-closed", id: "hb-t-closed", role: "note" }, h("strong", { text: "The Lawfecta Team closed this discussion." }),
+            h("span", { text: (t.closed_reason ? " Reason: " + t.closed_reason + (/[.!?]$/.test(t.closed_reason) ? "" : ".") : "") + " You can still read it. To continue, start a new discussion." })));
+          return;
+        }
         var text = h("textarea", { id: "hb-reply", rows: "3", maxlength: "6000", placeholder: "Share helpful, non-confidential advice" });
+        var imgs = hubImagePicker(limits, 0, "hb-y");
         var rid = newId(), send = h("button", { class: "small", type: "button", id: "hb-reply-send" }, "Post reply");
         send.addEventListener("click", function () {
+          if (imgs.busy()) return;
           send.disabled = true;
-          api.post("/community/reply", { topic_id: t.id, body: text.value, request_id: rid }).then(comOk).then(again("Reply posted.")).catch(function (e) { send.disabled = false; hubFail(e); });
+          api.post("/community/reply", { topic_id: t.id, body: text.value, request_id: rid, images: imgs.ids() }).then(comOk).then(again("Reply posted.")).catch(function (e) { send.disabled = false; hubFail(e); });
         });
-        m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-reply", text: "Your reply" }), h("div", { class: "hb-callout hb-callout-s", id: "hb-reply-note", role: "note" }, icon("lock"), h("span", { text: "Do not include confidential client information or case identifiers." })), text));
+        m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-reply", text: "Your reply" }), h("div", { class: "hb-callout hb-callout-s", id: "hb-reply-note", role: "note" }, icon("lock"), h("span", { text: HUB_NOTE })), text, imgs.el));
         m.body.appendChild(h("div", { class: "row" }, send));
       }).catch(function (e) { D.clear(m.body); m.body.appendChild(h("p", { class: "notice", role: "alert", id: "hb-t-gone", text: HUB_ERR[e.reason] || "This discussion could not load just now." })); });
     }
     load();
+  }
+
+  // ---------- Step 146: Marketplace and Resources in Community (docs/briefs/step-146-community-market.md) ----------
+  // Behind the switch community_market, and only inside the new Community (community_hub). The row of links gets
+  // "Learning" (Resources, Events) for every member and "Marketplace" (Member Services, Member Promotions) for
+  // attorneys, as Stacey's mockups draw them. The Marketplace shows the Services and Promotions of step 83, which stay
+  // under Talent as they are. Resources are published by the Lawfecta Team in the admin area.
+  function hubMarketOn() { return hubOn() && !!(me.switches || {}).community_market; }
+  var mk = { read: false, bound: false, res: { q: "", category: "" }, services: { q: "", category: "", sort: "" }, promotions: { q: "", category: "", sort: "" } };
+  var MK_GROUPS = { learning: "Learning", market: "Marketplace" };
+  var MK_ERR = { locked: "This resource is not part of your membership yet.", not_found: "That resource is not there any more.", not_open: "This page is not open for your account yet." };
+  var MK_PAGES = {
+    services: { view: "member-services", key: "services", title: "Member Services", desc: "Explore all eligible published services from freelancers and agencies.", find: "Search member services", view1: "View service", none: "No services yet.", noneF: "No service matches your search.", one: "service", many: "services",
+      sorts: [["", "Newest first"], ["price_low", "Price: low to high"], ["price_high", "Price: high to low"]], icon: "work", talent: "services", more: "More filters on the Services page" },
+    promotions: { view: "member-promotions", key: "promotions", title: "Member Promotions", desc: "Explore active offers from freelancers and agencies. An offer that has ended leaves this page by itself.", find: "Search member promotions", view1: "View promotion", none: "No promotions right now.", noneF: "No promotion matches your search.", one: "promotion", many: "promotions",
+      sorts: [["", "Newest first"], ["ending", "Ending soonest"]], icon: "target", talent: "promotions", more: "More filters on the Promotions page" } };
+  // The pages this release adds to the row of links. The third part of an entry is the group it opens from.
+  function hubMarketViews(views, pagesOn) {
+    var out = [];
+    views.forEach(function (x) {
+      if (x[0] === "events") { out.push(["resources", "Resources", "learning"]); out.push([x[0], x[1], "learning"]); }
+      else out.push(x);
+    });
+    if (!pagesOn) out.push(["resources", "Resources", "learning"]);
+    if (masterOn()) { out.push([MK_PAGES.services.view, MK_PAGES.services.title, "market"]); out.push([MK_PAGES.promotions.view, MK_PAGES.promotions.title, "market"]); }
+    // A link can name the page to open: /dela?tab=community&view=resources
+    if (!mk.read) {
+      mk.read = true;
+      var want = "";
+      try { want = new URLSearchParams(location.search).get("view") || ""; } catch (e) { want = ""; }
+      if (want && out.some(function (x) { return x[0] === want; })) hub.view = want;
+    }
+    return out;
+  }
+  // The links that belong to a group move under one heading that opens a short menu, as in the mockups. A group with a
+  // single page stays a plain link.
+  function hubMarketNav(nav, views, cur) {
+    var find = nav.parentNode && nav.parentNode.querySelector("#hb-find");
+    if (find) find.placeholder = "Search discussions, articles and resources";
+    Object.keys(MK_GROUPS).forEach(function (g) {
+      var mine = views.filter(function (x) { return x[2] === g; });
+      if (mine.length < 2) return;
+      var btns = mine.map(function (x) { return nav.querySelector("button[data-view=\"" + x[0] + "\"]"); }).filter(Boolean);
+      if (btns.length < 2) return;
+      var on = mine.some(function (x) { return x[0] === cur; });
+      var menu = h("div", { class: "hb-menu" });
+      var box = h("details", { class: "hb-group", "data-group": g }, h("summary", { class: on ? "on" : "", id: "hb-g-" + g }, h("span", { text: MK_GROUPS[g] }), icon("chev")), menu);
+      nav.insertBefore(box, btns[0]);
+      btns.forEach(function (b) { menu.appendChild(b); });
+      box.addEventListener("toggle", function () { if (box.open) Array.prototype.forEach.call(nav.querySelectorAll("details.hb-group"), function (d) { if (d !== box) d.open = false; }); });
+      nav.classList.add("hb-nav-g");
+    });
+    // A click anywhere else closes an open menu
+    if (!mk.bound) {
+      mk.bound = true;
+      app.addEventListener("click", function (e) {
+        Array.prototype.forEach.call(app.querySelectorAll("details.hb-group[open]"), function (d) { if (!d.contains(e.target)) d.open = false; });
+      });
+    }
+  }
+  function hubResKind(x) { return x.kind === "file" ? String(x.ext || "file").toUpperCase() + (x.kb ? ", " + (x.kb >= 1024 ? (Math.round(x.kb / 102.4) / 10) + " MB" : x.kb + " KB") : "") : "Link"; }
+  function hubResTags(x) { return [x.locked ? h("span", { class: "hb-tag", text: "Locked" }) : null, x.team_only ? h("span", { class: "hb-tag neutral", text: "Lawfecta Team only" }) : null]; }
+  // One resource, a pop-up: what it is, and the button that asks the server for it. The server checks the member
+  // again at that moment; a file comes back as a link that works for a few minutes.
+  function hubResOpen(x) {
+    var m = modal(x.title);
+    m.box.id = "hb-res"; m.box.classList.add("hb-modal");
+    m.box.firstChild.appendChild(h("button", { class: "ghost small", type: "button", id: "hb-res-close", onclick: function () { m.close(); } }, "Close"));
+    var msg = h("div", { id: "hb-res-msg", role: "status", class: "small" });
+    m.body.appendChild(h("div", { class: "hb-lrow" }, h("span", { class: "hb-tag neutral", text: x.category }), hubResTags(x)));
+    if (x.summary) m.body.appendChild(h("p", { id: "hb-res-sum", style: "margin:14px 0;overflow-wrap:anywhere", text: x.summary }));
+    m.body.appendChild(h("p", { class: "muted", id: "hb-res-by", style: "margin:0 0 6px", text: "Published by Lawfecta · " + (x.format_name || "Resource") + " · " + hubResKind(x) }));
+    if (x.locked) { m.body.appendChild(h("p", { class: "notice", role: "note", id: "hb-res-locked", text: MK_ERR.locked })); return; }
+    var label = x.kind === "file" ? "Download resource" : "Open resource";
+    var get = h("button", { class: "small", type: "button", id: "hb-res-get" }, label);
+    get.addEventListener("click", function () {
+      get.disabled = true; msg.textContent = ""; msg.classList.remove("hb-msg");
+      api.post("/community/market/resource/open", { id: x.id }).then(comOk).then(function (r) {
+        get.disabled = false;
+        var a = h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer", id: "hb-res-link" }, r.kind === "file" ? "Download it again" : "Open it again");
+        if (r.kind === "file" && r.name) a.setAttribute("download", r.name);
+        D.clear(msg);
+        msg.appendChild(h("span", { text: r.kind === "file" ? "Your download has started. The link works for " + r.minutes + (r.minutes === 1 ? " minute. " : " minutes. ") : "The resource opened in a new tab. " }));
+        msg.appendChild(a);
+        a.click();
+      }).catch(function (e) { get.disabled = false; msg.classList.add("hb-msg"); msg.textContent = MK_ERR[e && e.reason] || "That did not work. Try again."; });
+    });
+    m.body.appendChild(msg);
+    m.foot.appendChild(get);
+  }
+  function hubResRow(x) {
+    return h("div", { class: "hb-row", "data-res": x.id }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon(x.kind === "file" ? "files" : "doc")),
+      h("div", { class: "hb-row-main" }, h("button", { class: "hb-title", type: "button", onclick: function () { hubResOpen(x); } }, x.title),
+        h("div", { class: "hb-meta" }, h("span", { text: ["Lawfecta", x.format_name, x.category].filter(Boolean).join(" · ") }), hubResTags(x))));
+  }
+  function hubListing(o) {
+    return h("article", { class: "hb-listing" }, h("div", { class: "hb-art" }, h("span", null, o.cat ? h("span", { class: "hb-tag neutral", text: o.cat }) : null), icon(o.icon)),
+      h("div", { class: "hb-lbody" }, h("div", { class: "hb-lrow" }, h("small", { text: o.meta }), o.tags || null), h("h3", { text: o.title }), o.text ? h("p", { text: o.text }) : null, o.extra || null,
+        h("div", { class: "hb-lacts" }, h("button", { class: "ghost small", type: "button", "aria-label": o.action + ": " + o.title, onclick: o.open }, o.action))));
+  }
+  // A catalog page as the mockups draw it: a heading, a search box with a category list, cards two across, more on request
+  function hubCatalog(main, o) {
+    var q = h("input", { id: o.id + "-q", type: "search", "aria-label": o.find, maxlength: "80", placeholder: o.find, value: o.state.q });
+    var cat = h("select", { id: o.id + "-cat", "aria-label": "Filter by category" }, h("option", { value: "", text: "All categories" }));
+    var sort = o.sorts ? h("select", { id: o.id + "-sort", "aria-label": "Order" }, o.sorts.map(function (s) { return h("option", { value: s[0], text: s[1], selected: o.state.sort === s[0] }); })) : null;
+    var cards = h("div", { class: "hb-cards", id: o.id + "-list" }), foot = h("div", { class: "row hb-pager", id: o.id + "-foot" }), count = h("p", { class: "small muted", id: o.id + "-count", role: "status", style: "margin:0 0 10px" }), after = h("div");
+    var shown = 0, turn = 0;
+    function load(offset) {
+      var mine = ++turn;
+      if (!offset) shown = 0;
+      api.get(o.url(offset)).then(comOk).then(function (r) {
+        if (mine !== turn || !cards.isConnected) return;
+        if (!offset) D.clear(cards);
+        D.clear(foot); D.clear(after);
+        var rows = r[o.key] || [];
+        if (o.cats) o.cats(r, cat);
+        rows.forEach(function (x) { cards.appendChild(o.card(x)); });
+        shown += rows.length;
+        var filtered = !!(o.state.q || o.state.category);
+        count.textContent = r.total ? "Showing " + shown + " of " + r.total + (r.total === 1 ? " " + o.one : " " + o.many) + "." : "";
+        if (!r.total) cards.appendChild(h("p", { class: "muted hb-none", id: o.id + "-none", text: filtered ? o.noneF : o.none }));
+        if (shown < r.total) foot.appendChild(h("button", { class: "ghost small", type: "button", id: o.id + "-more", onclick: function () { load(shown); } }, "Show more"));
+        if (o.after) o.after(r, after);
+      }).catch(function (e) { if (mine !== turn || !cards.isConnected) return; D.clear(cards); D.clear(foot); count.textContent = ""; cards.appendChild(h("p", { class: "notice", role: "alert", text: MK_ERR[e && e.reason] || "This page could not load just now." })); });
+    }
+    var timer = null, go = function () { clearTimeout(timer); o.state.q = q.value.trim(); load(0); };
+    q.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(go, 350); });
+    q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    cat.addEventListener("change", function () { o.state.category = cat.value; load(0); });
+    if (sort) sort.addEventListener("change", function () { o.state.sort = sort.value; load(0); });
+    main.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: o.id + "-h", text: o.title }), h("p", { text: o.desc })), o.side || null));
+    main.appendChild(h("div", { class: "hb-toolbar hb-cat-tb", id: o.id + "-tools" }, q, cat, sort));
+    main.appendChild(count); main.appendChild(cards); main.appendChild(foot); main.appendChild(after);
+    if (o.start) o.start(cat, function () { load(0); }); else load(0);
+  }
+  function hubResources(main) {
+    var S = mk.res;
+    hubCatalog(main, { id: "hb-res", title: "Resources & templates", desc: "Curated and published by Lawfecta.", find: "Search resources & templates", state: S, key: "resources", one: "resource", many: "resources",
+      none: "No resources yet. The Lawfecta Team adds them here.", noneF: "No resource matches your search.",
+      url: function (off) { return mpQuery("/community/market/resources", { q: S.q, category: S.category }, off); },
+      cats: function (r, sel) {
+        var list = r.categories || [];
+        if (S.category && !list.some(function (c) { return c.toLowerCase() === S.category.toLowerCase(); })) list = list.concat([S.category]);
+        D.clear(sel); sel.appendChild(h("option", { value: "", text: "All categories" }));
+        list.forEach(function (c) { sel.appendChild(h("option", { value: c, text: c, selected: c.toLowerCase() === S.category.toLowerCase() })); });
+      },
+      card: function (x) {
+        return hubListing({ cat: x.category, icon: x.kind === "file" ? "files" : "doc", meta: "Lawfecta · " + (x.format_name || "Resource"), tags: hubResTags(x), title: x.title, text: x.summary,
+          extra: h("small", { class: "muted", text: hubResKind(x) }), action: x.locked ? "View access options" : "View resource", open: function () { hubResOpen(x); } });
+      } });
+  }
+  function hubMarketDetail(P, x, idx) {
+    var m = modal(x.title);
+    m.box.id = "hb-offer-pop"; m.box.classList.add("hb-modal");
+    m.box.firstChild.appendChild(h("button", { class: "ghost small", type: "button", id: "hb-offer-close", onclick: function () { m.close(); } }, "Close"));
+    var k = (x.categories || [])[0], path = k && idx && idx.ok && idx.byKey[k] ? idx.path(k).join(" › ") : "";
+    if (path) m.body.appendChild(h("div", { class: "hb-lrow" }, h("span", { class: "hb-tag neutral", style: "white-space:normal", text: path })));
+    var words = P.key === "services" ? x.for_whom : x.text;
+    if (words) m.body.appendChild(h("p", { style: "margin:14px 0;white-space:pre-line;overflow-wrap:anywhere", text: words }));
+    if (P.key === "services") m.body.appendChild(h("p", { class: "hb-price", id: "hb-offer-price", text: servicePrice(x) || "Price on request" }));
+    else m.body.appendChild(h("div", { class: "hb-lrow" }, x.code ? h("span", { class: "hb-tag", text: "Code: " + x.code }) : null, h("span", { class: "hb-tag neutral", text: x.ends ? "Ends " + mpDay(x.ends) : "No end date" })));
+    m.body.appendChild(mpWho(x));
+    m.body.appendChild(h("p", { class: "muted small", id: "hb-offer-note", style: "margin:10px 0 0", text: P.key === "services" ? "Prices are the freelancer's own. What you pay is agreed in the engagement, on Lawfecta." : "To use an offer, name it when you invite the freelancer. Keep every inquiry and engagement on Lawfecta." }));
+    m.foot.appendChild(h("button", { class: "small", type: "button", id: "hb-offer-profile", "aria-label": "View the profile of " + x.name, onclick: function () { m.close(); mpOpenProfile(x, P.key === "services" ? "services" : "overview")(); } }, "View profile"));
+  }
+  function hubMarketCatalog(main, P) {
+    var S = mk[P.key], idxRef = null;
+    hubCatalog(main, { id: "hb-" + P.key, title: P.title, desc: P.desc, find: P.find, state: S, key: P.key, one: P.one, many: P.many, none: P.none, noneF: P.noneF, sorts: P.sorts,
+      side: hubLink(P.more, function () { goTab(P.talent); }, "hb-" + P.key + "-talent"),
+      url: function (off) { return mpQuery("/community/market/" + P.key, { q: S.q, category: S.category, sort: S.sort }, off); },
+      start: function (sel, load) {
+        loadCats().then(function (idx) {
+          idxRef = idx;
+          if (!idx.byKey[S.category]) S.category = "";
+          (idx.tops || []).forEach(function (c) { sel.appendChild(h("option", { value: c.key, text: c.name, selected: c.key === S.category })); });
+          load();
+        });
+      },
+      after: P.key === "promotions" ? function (r, box) { box.appendChild(mpRefreshed(r)); } : null,
+      card: function (x) {
+        var k = (x.categories || [])[0], top = k && idxRef && idxRef.ok && idxRef.byKey[k] ? idxRef.path(k)[0] : "";
+        var extra = P.key === "services" ? h("strong", { class: "hb-price", text: servicePrice(x) || "Price on request" })
+          : h("div", { class: "hb-lrow" }, x.code ? h("span", { class: "hb-tag", text: "Code: " + x.code }) : null, h("span", { class: "hb-tag neutral", text: x.ends ? "Ends " + mpDay(x.ends) : "No end date" }));
+        return hubListing({ cat: top, icon: P.icon, meta: [x.name || "A Lawfecta freelancer", x.headline].filter(Boolean).join(" · "), title: x.title, text: P.key === "services" ? x.for_whom : x.text, extra: extra, action: P.view1, open: function () { hubMarketDetail(P, x, idxRef); } });
+      } });
+  }
+  // Draws one of this release's pages into the Community page. Answers false for a page that is not its own.
+  function hubMarketPage(view, main) {
+    if (view === "resources") { hubResources(main); return true; }
+    if (masterOn() && view === MK_PAGES.services.view) { hubMarketCatalog(main, MK_PAGES.services); return true; }
+    if (masterOn() && view === MK_PAGES.promotions.view) { hubMarketCatalog(main, MK_PAGES.promotions); return true; }
+    return false;
+  }
+  // The Overview: "Recommended resources" for everyone, and a "Resources" tile for freelancers and agencies
+  function hubMarketOverview(left, go) {
+    if (me.side === "freelancer") {
+      var tiles = left.querySelector("#hb-offer .hb-tiles");
+      if (!tiles) { var bp = hubPanel("Build your professional business", null, "hb-offer"); tiles = h("div", { class: "hb-tiles" }); bp.appendChild(tiles); left.appendChild(bp); }
+      tiles.appendChild(h("button", { class: "hb-tile", type: "button", id: "hb-resources-tile", onclick: function () { go("resources"); } }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("files")), h("span", null, h("strong", { text: "Resources" }), h("small", { text: "Lawfecta guides & templates" }))));
+    }
+    var panel = hubPanel("Recommended resources", hubLink("View all", function () { go("resources"); }, "hb-res-all"), "hb-res-rec"), list = h("div", { id: "hb-res-rec-list" });
+    panel.appendChild(list); panel.hidden = true; left.appendChild(panel);
+    api.get("/community/market/resources?limit=6").then(function (r) {
+      if (!panel.isConnected) return;
+      var n = r && r.ok ? Math.min(r.on_overview || 0, (r.resources || []).length) : 0;
+      if (!n) { panel.remove(); return; }
+      r.resources.slice(0, n).forEach(function (x) { list.appendChild(hubResRow(x)); });
+      panel.hidden = false;
+    }).catch(function () { if (panel.isConnected) panel.remove(); });
+  }
+  // The search box of Community also finds resources
+  function hubMarketSearch(main, words) {
+    var list = h("div", { id: "hb-found-resources" }, h("p", { class: "muted", text: "Loading..." })), panel = hubPanel("Resources", null, "hb-found-r"), head = panel.querySelector("h2");
+    panel.appendChild(list); main.appendChild(panel);
+    api.get(mpQuery("/community/market/resources", { q: words, limit: "20" })).then(function (r) {
+      if (!list.isConnected) return;
+      D.clear(list);
+      if (!r || !r.ok || !r.resources.length) { list.appendChild(h("p", { class: "muted hb-none", text: "No resource has these words." })); return; }
+      head.textContent = "Resources (" + r.total + ")";
+      r.resources.forEach(function (x) { list.appendChild(hubResRow(x)); });
+    }).catch(function () { if (list.isConnected) { D.clear(list); list.appendChild(h("p", { class: "muted hb-none", text: "The resources could not load just now." })); } });
+  }
+
+  // ---------- Step 147: the Member Vault (docs/briefs/step-147-community-vault.md; the mockups' "Member Vault" page) ----------
+  // Behind the switch community_vault, inside the new Community. One link, two vaults that never mix: the server picks
+  // the vault from the workspace the member is in and sends its source only then. Until a vault has a source the page
+  // says "Coming soon", never an empty frame. A source is shown in a sandboxed frame; nothing the Lawfecta Team pasted
+  // is ever written into this page. The Team can look at both vaults.
+  function vaultOn() { return hubOn() && !!(me.switches || {}).community_vault; }
+  var hubV = { preview: "" };
+  var HUB_VAULT = {
+    attorney: { title: "Attorney Member Vault", sub: "Member benefits curated for attorneys.", who: "For attorneys", hero: "Your practice benefits",
+      tiles: [["work", "Law firm tools", "Software and operational benefits"], ["book", "Professional development", "Educational opportunities"], ["target", "Member offers", "Curated partner benefits"], ["layers", "Practice growth", "Tools for efficient operations"]] },
+    freelancer: { title: "Freelancer Member Vault", sub: "Member benefits for freelancers and agencies.", who: "For freelancers and agencies", hero: "Your professional benefits",
+      tiles: [["screen", "Freelance business tools", "Tools and software benefits"], ["book", "Career development", "Learning opportunities"], ["target", "Member offers", "Curated partner benefits"], ["earnings", "Business growth", "Support for growing your business"]] } };
+  var VAULT_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads";
+  // The card on the Overview, as the mockups draw it
+  function hubVaultCard(open) {
+    var w = HUB_VAULT[me.side === "attorney" ? "attorney" : "freelancer"], p = hubPanel("Member Vault", null, "hb-vaultcard");
+    p.appendChild(h("div", { class: "hb-eventline" }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("lock")),
+      h("div", { style: "min-width:0" }, h("h3", { text: w.title }), h("p", { class: "hb-meta", text: "Benefits, tools and curated content." }), hubLink("Open vault", open, "hb-open-vault"))));
+    return p;
+  }
+  // A script embed gets a page of our own making inside the frame: the script's address and its data- values (names
+  // and plain words, checked again here), and nothing else. The frame has no access to this page or to the login.
+  function vaultDoc(src) {
+    var esc = function (t) { return String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+    var data = Object.keys(src.data || {}).filter(function (k) { return /^data-[a-z0-9-]{1,40}$/.test(k) && /^[A-Za-z0-9_.:\/ -]{0,200}$/.test(String(src.data[k])); })
+      .map(function (k) { return " " + k + "=\"" + esc(src.data[k]) + "\""; }).join("");
+    return "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><base target=\"_blank\"><style>html,body{margin:0;font-family:system-ui,sans-serif}</style></head><body>" +
+      "<script src=\"" + esc(src.url) + "\"" + data + "></scr" + "ipt></body></html>";
+  }
+  function hubVault(main) {
+    var box = h("div", { id: "hb-vault" }, h("p", { class: "muted", text: "Loading..." }));
+    main.appendChild(box);
+    function load() {
+      api.get("/community/vault" + (hubV.preview ? "?preview=" + encodeURIComponent(hubV.preview) : "")).then(function (r) {
+        if (!box.isConnected) return;
+        D.clear(box);
+        if (!r || r.ok === false || !r.on || !HUB_VAULT[r.audience]) { box.appendChild(h("p", { class: "notice", role: "alert", id: "hb-v-none", text: "The Member Vault is not open for your account yet." })); return; }
+        var w = HUB_VAULT[r.audience], src = r.source || null;
+        var ready = r.state === "ready" && !!src && /^https:\/\/[^\s"'<>]+$/.test(String(src.url || ""));
+        box.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: "hb-v-title", text: w.title }), h("p", { id: "hb-v-sub", text: w.sub }))));
+        if (r.team) {
+          var pick = function (a) { return h("button", { type: "button", class: "hb-chip", "aria-pressed": String(r.audience === a), "data-vault": a, onclick: function () { hubV.preview = a; load(); } }, a === "attorney" ? "Attorney vault" : "Freelancer vault"); };
+          box.appendChild(h("div", { class: "hb-vault-team", id: "hb-v-team" }, h("div", { class: "hb-chips", role: "group", "aria-label": "Which vault to look at" }, pick("attorney"), pick("freelancer")),
+            h("p", { class: "muted small", id: "hb-v-team-note" }, h("span", { text: "You are on the Lawfecta Team, so you can look at both vaults. A member sees only the vault of their own workspace. " + (ready && !r.live ? "This vault is not turned on yet: members see \"Coming soon\". " : !ready ? "This vault has no source yet. " : "") }),
+              h("a", { href: "/dela-admin?tab=vault", id: "hb-v-admin", text: "Set up the vaults in the admin area" }))));
+        }
+        var frame = h("section", { class: "hb-vault", id: "hb-v-frame", "aria-label": w.title });
+        var tab = function (id) { return h("a", { class: "hb-vault-tab", id: id, href: src.url, target: "_blank", rel: "noopener noreferrer", text: "Open in a new tab" }); };
+        var canTab = ready && src.kind !== "script";
+        frame.appendChild(h("div", { class: "hb-vault-bar" }, h("span", { id: "hb-v-who" }, icon("lock"), w.who), canTab ? tab("hb-v-newtab") : !ready ? h("span", { id: "hb-v-state", text: "Coming soon" }) : null));
+        if (!ready) {
+          frame.appendChild(h("div", { class: "hb-vault-hero" }, icon("lock"), h("h3", { text: w.hero }), h("p", { text: "Explore curated tools, learning and member benefits." })));
+          frame.appendChild(h("div", { class: "hb-vault-body" }, h("div", { class: "hb-vault-tiles" }, w.tiles.map(function (t) { return h("div", { class: "hb-vault-tile" }, icon(t[0]), h("h4", { text: t[1] }), h("p", { text: t[2] })); }))));
+          box.appendChild(frame);
+          box.appendChild(h("div", { class: "hb-callout", id: "hb-v-soon", role: "note" }, icon("clock"), h("span", { text: "Coming soon. The Lawfecta Team is setting up this vault. Your member benefits will show here when it is ready." })));
+          return;
+        }
+        var done = false, timer = null;
+        var status = h("div", { class: "hb-vault-status", id: "hb-v-status", role: "status" }, h("span", { class: "gen-spin", "aria-hidden": "true" }), h("span", { text: "Loading your vault..." }));
+        var slow = h("div", { class: "notice hb-vault-slow", id: "hb-v-slow", role: "alert", hidden: true }, h("p", { style: "margin:0 0 8px", text: "The vault is taking longer than usual to load." }),
+          h("div", { class: "row", style: "gap:8px 14px;flex-wrap:wrap;align-items:center" }, h("button", { class: "small", type: "button", id: "hb-v-retry", onclick: function () { clearTimeout(timer); load(); } }, "Try again"), canTab ? tab("hb-v-slow-tab") : null));
+        var px = Math.min(Math.max(Number(r.height_px) || 900, 400), 3000);
+        var fr = h("iframe", { id: "hb-v-iframe", title: w.title, referrerpolicy: "strict-origin", allow: "fullscreen", style: "height:min(" + px + "px,calc(100vh - 120px));min-height:min(420px,calc(100vh - 120px))",
+          sandbox: src.kind === "script" ? "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" : VAULT_SANDBOX });
+        // The address goes on before the frame is in the page, so its first "load" is the vault and not an empty frame
+        if (src.kind === "script") fr.setAttribute("srcdoc", vaultDoc(src)); else fr.setAttribute("src", src.url);
+        fr.addEventListener("load", function () { done = true; clearTimeout(timer); status.hidden = true; slow.hidden = true; });
+        timer = setTimeout(function () { if (!done && box.isConnected) { status.hidden = true; slow.hidden = false; } }, Math.min(Math.max(Number(r.wait_seconds) || 12, 3), 60) * 1000);
+        frame.appendChild(status); frame.appendChild(slow); frame.appendChild(fr);
+        box.appendChild(frame);
+        box.appendChild(h("div", { class: "hb-vault-foot", id: "hb-v-foot" }, h("span", { text: "Is the vault empty or not loading?" }), hubLink("Reload the vault", function () { clearTimeout(timer); load(); }, "hb-v-reload"), canTab ? tab("hb-v-foot-tab") : null));
+      }).catch(function () {
+        if (!box.isConnected) return;
+        D.clear(box);
+        box.appendChild(h("div", { class: "notice", role: "alert", id: "hb-v-error" }, h("p", { style: "margin:0 0 8px", text: "The Member Vault could not load just now." }), h("button", { class: "small", type: "button", id: "hb-v-again", onclick: load }, "Try again")));
+      });
+    }
+    load();
+  }
+
+  // ---------- Step 148: My Programs and program tools (docs/briefs/step-148-community-programs.md) ----------
+  // Behind the switches community_hub and community_programs. "Learning" in Community's row of links holds
+  // "My Programs": a card for each program the member is in, a program page with "Go to course" and its tools, and a
+  // tool opened inside Dela AI (a page of the Lawfecta website in a frame; the left menu stays). On the freelancer's
+  // Work screens the button "My tools" opens a side panel with the member's own tools. The server lists a tool only
+  // for a member in its program and gives its address one tool at a time.
+  function pgOn() { return hubOn() && !!(me.switches || {}).community_programs; }
+  var pg = { open: "", tool: "", part: "tools", toolsP: null, toolsAt: 0, panel: null, panelKey: null };
+  var PG_ERR = { not_found: "This is not open to you, or it is not there any more.", not_open: "Programs are not open for your account yet." };
+  // Learning is a list of sections, so a second one ("Resources") can sit beside "My Programs". A section is
+  // { key, name, sort, on(): whether it shows for this member, draw(box, repaint): draws itself into box,
+  //   reset(): optional, called when the member clicks a link in Community's row }.
+  // With one section on, it fills the page. With two or more, a row of buttons (#hb-learn-tabs) switches between them.
+  var HUB_LEARN = [];
+  HUB_LEARN.push({ key: "programs", name: "My Programs", sort: 10, on: pgOn, draw: pgSection, reset: function () { pg.open = ""; pg.tool = ""; } });
+  function hubLearnSections() { return HUB_LEARN.filter(function (s) { return s.on(); }).sort(function (a, b) { return a.sort - b.sort; }); }
+  // Adds "Learning" to Community's row of links, after "Articles" (or after "Discussions" when Articles is not there)
+  function hubLearnNav(views) {
+    if (!hubLearnSections().length) return;
+    // With step 146 on, "Learning" is already a group in the row (Resources, Events): My Programs joins it, first
+    if (hubMarketOn()) {
+      var g = -1;
+      views.forEach(function (x, i) { if (g < 0 && x[2] === "learning") g = i; });
+      if (g >= 0) { views.splice(g, 0, ["learning", "My Programs", "learning"]); return; }
+    }
+    var at = -1;
+    views.forEach(function (x, i) { if (x[0] === "articles") at = i; });
+    if (at < 0) views.forEach(function (x, i) { if (x[0] === "discussions") at = i; });
+    views.splice(at + 1, 0, ["learning", "Learning"]);
+  }
+  function hubLearning(main, repaint, nav) {
+    var secs = hubLearnSections();
+    if (!secs.length) { main.appendChild(h("p", { class: "muted", text: "Nothing is open here for your account yet." })); return; }
+    if (!secs.some(function (s) { return s.key === hub.learn; })) hub.learn = secs[0].key;
+    // A click on any link of the row goes back to the first page of each section
+    if (nav && !nav._learn) { nav._learn = true; nav.addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("button[data-view]")) HUB_LEARN.forEach(function (s) { if (s.reset) s.reset(); }); }, true); }
+    if (secs.length > 1) main.appendChild(h("div", { class: "hb-spacetabs", id: "hb-learn-tabs", role: "tablist", "aria-label": "Learning" }, secs.map(function (s) {
+      return h("button", { type: "button", role: "tab", "aria-selected": String(s.key === hub.learn), "data-learn": s.key, onclick: function () { hub.learn = s.key; if (s.reset) s.reset(); repaint(); } }, s.name);
+    })));
+    var box = h("div", { id: "hb-learn-body" });
+    main.appendChild(box);
+    secs.filter(function (s) { return s.key === hub.learn; })[0].draw(box, repaint);
+  }
+  // A notice's link (/dela?tab=community&program=ID) opens that program
+  function pgWant(id) { hub.view = "learning"; hub.learn = "programs"; pg.open = id; pg.tool = ""; pg.part = "tools"; }
+  function pgFail(box, e, crumb) {
+    D.clear(box);
+    if (crumb) box.appendChild(crumb);
+    box.appendChild(h("p", { class: "notice", role: "alert", id: "pg-gone", text: PG_ERR[e && e.reason] || "This could not load just now. Try again." }));
+  }
+  function pgCrumb(text, id, onclick) { return h("button", { class: "hb-link pg-crumb", type: "button", id: id, onclick: onclick }, "‹ " + text); }
+  function pgSection(box, repaint) {
+    if (pg.tool) pgToolPage(box, repaint);
+    else if (pg.open) pgProgram(box, repaint);
+    else pgList(box, repaint);
+  }
+  // Screen 1: a card for each program the member is in
+  function pgList(box, repaint) {
+    box.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: "pg-h", text: "My Programs" }), h("p", { text: "The programs you are enrolled in, with the course and the tools for each." }))));
+    var list = h("div", { id: "pg-list" }, h("p", { class: "muted", text: "Loading..." }));
+    box.appendChild(list);
+    api.get("/community/programs").then(comOk).then(function (r) {
+      if (!list.isConnected) return;
+      D.clear(list);
+      if (!r.on) { list.appendChild(h("p", { class: "notice", text: PG_ERR.not_open })); return; }
+      if (!r.programs.length) {
+        list.appendChild(h("section", { class: "hb-panel pg-empty", id: "pg-empty" }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("library")),
+          h("div", null, h("h3", { text: "You are not enrolled in a program yet" }), h("p", { text: "When you join a Lawfecta program, its course and its tools show here." }))));
+        return;
+      }
+      r.programs.forEach(function (p) {
+        var facts = [p.course ? "Course on Heights" : "", p.tools + (p.tools === 1 ? " tool" : " tools")].filter(Boolean).join(" · ");
+        var go = function () { pg.open = p.id; pg.tool = ""; pg.part = "tools"; repaint(); window.scrollTo(0, 0); };
+        list.appendChild(h("section", { class: "hb-panel pg-card", "data-program": p.id }, h("div", { class: "pg-row" }, h("span", { class: "pg-ico", "aria-hidden": "true", text: initials(p.name) }),
+          h("div", { class: "pg-grow" }, h("h3", { class: "pg-name", text: p.name }), h("div", { class: "hb-meta", text: facts })), h("span", { class: "hb-tag green", text: "Enrolled" })),
+          p.summary ? h("p", { class: "pg-sum", text: p.summary }) : null, h("div", null, h("button", { class: "small", type: "button", onclick: go }, "Open program space"))));
+      });
+    }).catch(function (e) { if (list.isConnected) pgFail(list, e); });
+  }
+  // Screen 2: one program, with "Course" and "Tools"
+  function pgProgram(box, repaint) {
+    var back = pgCrumb("My Programs", "pg-back", function () { pg.open = ""; pg.tool = ""; repaint(); });
+    box.appendChild(back); box.appendChild(h("p", { class: "muted", text: "Loading..." }));
+    api.get("/community/programs/one?id=" + encodeURIComponent(pg.open)).then(comOk).then(function (r) {
+      if (!box.isConnected) return;
+      D.clear(box); box.appendChild(back);
+      var p = r.program, groups = r.groups || [], course = /^https:\/\//.test(p.course_url || "");
+      box.appendChild(h("div", { class: "pg-row pg-head" }, h("div", { class: "pg-grow" }, h("h2", { id: "pg-name", text: p.name }), p.summary ? h("p", { class: "hb-sub", id: "pg-summary", text: p.summary }) : null), h("span", { class: "hb-tag green", text: "Enrolled" })));
+      var parts = (course ? [["course", "Course"]] : []).concat([["tools", "Tools"]]);
+      if (!parts.some(function (x) { return x[0] === pg.part; })) pg.part = "tools";
+      var body = h("div", { id: "pg-part" });
+      function show() {
+        D.clear(body);
+        if (pg.part === "course") {
+          body.appendChild(h("section", { class: "hb-panel pg-card", id: "pg-course" }, h("div", { class: "pg-row" }, h("span", { class: "pg-ico", "aria-hidden": "true" }, icon("library")),
+            h("div", { class: "pg-grow" }, h("h3", { class: "pg-name", text: "Your course" }), h("div", { class: "hb-meta", text: "On the Lawfecta course site" }))),
+            h("p", { class: "pg-sum", text: "The lessons are on the Lawfecta course site, which has its own sign-in under your Lawfecta email. It opens in a new tab. Your tools stay here." }),
+            h("div", null, h("a", { class: "pg-btn", id: "pg-course-go", href: p.course_url, target: "_blank", rel: "noopener noreferrer" }, "Go to course"))));
+          return;
+        }
+        if (!groups.length) { body.appendChild(h("p", { class: "muted hb-none", id: "pg-no-tools", text: "No tools have been added to this program yet." })); return; }
+        groups.forEach(function (g) {
+          if (g.name) body.appendChild(h("h3", { class: "pg-grp", text: g.name }));
+          body.appendChild(h("div", { class: "pg-grid" }, g.tools.map(function (t) {
+            return h("div", { class: "pg-tool", "data-tool": t.id }, h("strong", { text: t.title }), t.line ? h("span", { class: "pg-line", text: t.line }) : null,
+              h("div", null, h("button", { class: "small", type: "button", onclick: function () { pg.tool = t.id; repaint(); window.scrollTo(0, 0); } }, "Open tool")));
+          })));
+        });
+        body.appendChild(h("p", { class: "pg-hint", id: "pg-hint", text: "Each tool opens here, inside Dela AI. You stay signed in." }));
+      }
+      var tabs = h("div", { class: "hb-spacetabs", id: "pg-parts", role: "tablist", "aria-label": "Parts of the program" }, parts.map(function (x) {
+        return h("button", { type: "button", role: "tab", "aria-selected": String(pg.part === x[0]), "data-part": x[0], onclick: function () { pg.part = x[0]; Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute("aria-selected", String(b.getAttribute("data-part") === pg.part)); }); show(); } }, x[1]);
+      }));
+      box.appendChild(tabs); box.appendChild(body);
+      show();
+    }).catch(function (e) { if (box.isConnected) pgFail(box, e, back); });
+  }
+  // The frame a tool shows in: only an https address is shown; while it loads a line says so; if it has not shown
+  // after the wait from settings, a clear fallback offers "Open in a new tab" and "Try again"
+  function pgFrame(r) {
+    var wrap = h("div", { class: "pg-frame" });
+    var ok = /^https:\/\//.test(r.url || "");
+    function fallback() {
+      D.clear(wrap);
+      wrap.appendChild(h("div", { class: "pg-fall", role: "alert" }, h("h3", { text: "This tool did not open here" }), h("p", { text: "It may need a moment, or your browser may have stopped it. You can open it in its own tab." }),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;justify-content:center" }, ok ? h("a", { class: "pg-btn", href: r.url, target: "_blank", rel: "noopener" }, "Open in a new tab") : null,
+          ok ? h("button", { class: "ghost small", type: "button", onclick: load }, "Try again") : null)));
+    }
+    function load() {
+      D.clear(wrap);
+      var wait = h("p", { class: "muted pg-wait", text: "Opening the tool..." });
+      var fr = h("iframe", { class: "pg-if", title: r.tool.title, src: r.url, referrerpolicy: "strict-origin-when-cross-origin", allow: "clipboard-write; fullscreen" });
+      var timer = setTimeout(function () { if (fr.isConnected) fallback(); }, Math.max(3, Number(r.wait_seconds) || 0) * 1000);
+      fr.addEventListener("load", function () { clearTimeout(timer); wait.remove(); fr.classList.add("on"); });
+      fr.addEventListener("error", function () { clearTimeout(timer); fallback(); });
+      wrap.appendChild(wait); wrap.appendChild(fr);
+    }
+    if (ok) load(); else fallback();
+    return wrap;
+  }
+  function pgNewTab(r) { return /^https:\/\//.test(r.url || "") ? h("a", { class: "pg-btn o", href: r.url, target: "_blank", rel: "noopener" }, "Open in a new tab") : null; }
+  // Screen 3: a tool open inside Dela AI
+  function pgToolPage(box, repaint) {
+    var back = pgCrumb("Back to the program", "pg-tool-back", function () { pg.tool = ""; repaint(); });
+    box.appendChild(back); box.appendChild(h("p", { class: "muted", text: "Loading..." }));
+    api.get("/community/programs/tool?id=" + encodeURIComponent(pg.tool)).then(comOk).then(function (r) {
+      if (!box.isConnected) return;
+      D.clear(box);
+      pg.open = r.tool.program_id;
+      var newTab = pgNewTab(r);
+      if (newTab) newTab.id = "pg-tool-tab";
+      box.appendChild(h("div", { class: "pg-toolbar" }, back, newTab));
+      box.appendChild(h("div", { class: "pg-head" }, h("h2", { id: "pg-tool-name", text: r.tool.title }), h("p", { class: "hb-sub", text: r.tool.program + " · Tool" })));
+      box.appendChild(pgFrame(r));
+      box.appendChild(h("p", { class: "pg-hint", id: "pg-tool-hint", text: "If the tool stays blank or asks you to sign in again, choose \"Open in a new tab\"." }));
+    }).catch(function (e) { if (box.isConnected) pgFail(box, e, back); });
+  }
+  // "My tools" on the freelancer's Work screens (the Work page and a gig's page). One request, kept for two minutes.
+  function pgTools() {
+    if (!pg.toolsP || Date.now() - pg.toolsAt > 120000) { pg.toolsAt = Date.now(); pg.toolsP = api.get("/community/programs/tools").then(comOk); pg.toolsP.catch(function () { pg.toolsP = null; }); }
+    return pg.toolsP;
+  }
+  function pgPanelClose() { if (pg.panel) { pg.panel.remove(); pg.panel = null; } if (pg.panelKey) { document.removeEventListener("keydown", pg.panelKey, true); pg.panelKey = null; } if (pg.panelPlace) { window.removeEventListener("scroll", pg.panelPlace); window.removeEventListener("resize", pg.panelPlace); pg.panelPlace = null; } var b = app.querySelector("#pg-mt"); if (b) b.setAttribute("aria-expanded", "false"); }
+  // The panel sits over the right side of the page and is not part of it: the work underneath is not redrawn, so the
+  // member keeps their place. It shows only this member's own tools; the attorney on a project has no such button.
+  function pgPanelOpen() {
+    pgPanelClose();
+    var body = h("div", { class: "pg-panel-b" }), head = h("div", { class: "pg-panel-h" });
+    var panel = h("aside", { class: "pg-panel", id: "pg-panel", "aria-label": "My tools" }, head, body);
+    var shut = function () { return h("button", { class: "ghost small", type: "button", id: "pg-panel-close", onclick: pgPanelClose }, "Close"); };
+    function list() {
+      panel.classList.remove("wide");
+      D.clear(head); D.clear(body);
+      head.appendChild(h("div", { class: "pg-grow" }, h("strong", { class: "pg-panel-t", text: "My tools" }), h("small", { text: "From your programs" }))); head.appendChild(shut());
+      body.appendChild(h("p", { class: "muted", text: "Loading..." }));
+      pgTools().then(function (r) {
+        if (!panel.isConnected) return;
+        D.clear(body);
+        (r.programs || []).forEach(function (p) {
+          body.appendChild(h("h3", { class: "pg-grp", text: p.name }));
+          if (!p.tools.length) body.appendChild(h("p", { class: "muted small", text: "No tools in this program yet." }));
+          p.tools.forEach(function (t) { body.appendChild(h("div", { class: "pg-t", "data-tool": t.id }, h("strong", { text: t.title }), h("button", { class: "hb-link", type: "button", "aria-label": "Open " + t.title, onclick: function () { one(t.id); } }, "Open"))); });
+        });
+        if (!(r.programs || []).length) body.appendChild(h("p", { class: "muted", text: "You are not enrolled in a program yet." }));
+        body.appendChild(h("div", { class: "pg-t" }, h("button", { class: "hb-link", type: "button", id: "pg-panel-all", onclick: function () { pgPanelClose(); hub.view = "learning"; hub.learn = "programs"; pg.open = ""; pg.tool = ""; goTab("community"); } }, "See all in My Programs")));
+      }).catch(function (e) { if (panel.isConnected) pgFail(body, e); });
+    }
+    function one(id) {
+      D.clear(body); body.appendChild(h("p", { class: "muted", text: "Loading..." }));
+      api.get("/community/programs/tool?id=" + encodeURIComponent(id)).then(comOk).then(function (r) {
+        if (!panel.isConnected) return;
+        panel.classList.add("wide");
+        D.clear(head); D.clear(body);
+        head.appendChild(pgCrumb("My tools", "pg-panel-back", list));
+        head.appendChild(h("div", { class: "pg-grow pg-panel-name" }, h("strong", { class: "pg-panel-t", id: "pg-panel-tool", text: r.tool.title }), h("small", { text: r.tool.program })));
+        var nt = pgNewTab(r); if (nt) { nt.id = "pg-panel-tab"; head.appendChild(nt); }
+        head.appendChild(shut());
+        body.appendChild(pgFrame(r));
+      }).catch(function (e) { if (panel.isConnected) { pgFail(body, e); body.appendChild(pgCrumb("My tools", "pg-panel-back", list)); } });
+    }
+    pg.panel = panel;
+    pg.panelKey = function (e) { if (e.key === "Escape" && !app.querySelector(".dela-modal")) pgPanelClose(); };
+    document.addEventListener("keydown", pg.panelKey, true);
+    app.appendChild(panel);
+    // The panel starts below the website's own header while that header is on screen
+    pg.panelPlace = function () { panel.style.top = Math.max(0, Math.round(app.getBoundingClientRect().top)) + "px"; };
+    window.addEventListener("scroll", pg.panelPlace, { passive: true }); window.addEventListener("resize", pg.panelPlace);
+    pg.panelPlace();
+    var b = app.querySelector("#pg-mt"); if (b) b.setAttribute("aria-expanded", "true");
+    list();
+  }
+  // Called once for each drawing of a page. On the freelancer's Work screens, for a member with at least one program,
+  // it puts the button "My tools" at the top right. On every other page it closes the panel.
+  function pgWorkBar(main) {
+    if (!(tab === "work" && me.side === "freelancer" && pgOn())) { pgPanelClose(); return; }
+    var bar = h("div", { class: "pg-mt-bar", id: "pg-mt-bar" });
+    main.insertBefore(bar, main.lastChild);
+    pgTools().then(function (r) {
+      if (!bar.isConnected || !(r.programs || []).length) return;
+      bar.appendChild(h("button", { class: "small", type: "button", id: "pg-mt", "aria-expanded": String(!!(pg.panel && pg.panel.isConnected)), "aria-controls": "pg-panel", onclick: function () { if (pg.panel && pg.panel.isConnected) pgPanelClose(); else pgPanelOpen(); } }, "My tools"));
+    }).catch(function () { /* the Work page shows as it always has */ });
   }
 
   function communityView() {
@@ -32093,6 +32765,7 @@
     else if (wrongSideTab(tab)) main.appendChild(wrongSideView(tab));
     else if (SECTIONS[tab]) main.appendChild(sectionSoon(SECTIONS[tab][0], SECTIONS[tab][1] + (me.side === "attorney" && (tab === "projects" || tab === "talent") && (sideInfo() || {}).verification_state !== "verified" ? " Posting work and hiring need a verified license: open Profile and verification from your account menu." : "")));
     else { tab = "home"; main.appendChild(NL() ? homeDash() : me.side === "attorney" ? attorneyHome() : freelancerHome()); }
+    pgWorkBar(main); // step 148: "My tools" on the freelancer's Work screens
     // Step 63: Home asks once whether the member already uses ChatGPT or Claude
     if (tab === "home" && me.key_ask && !keyAsk.hide && main.firstChild && main.firstChild.firstChild) { var kh = main.firstChild; var kc = ST() ? keyHaveCard() : keyAskCard(); if (kc) kh.insertBefore(kc, window.innerWidth < 700 ? null : (kh.children[1] || null)); } // on a phone it goes under Home's own cards, so the first screen keeps the greeting and the next step (step 33)
     // Step 103: the Refer and earn card on Home
@@ -32903,6 +33576,9 @@
     // A community reply notice names its discussion (dela?tab=community&topic=ID)
     var wantTopic = new URLSearchParams(location.search).get("topic");
     if (tab === "community" && wantTopic && /^[0-9a-f-]{36}$/.test(wantTopic)) { com.topic = wantTopic; com.board = ""; }
+    // Step 148: an enrollment notice names its program (dela?tab=community&program=ID)
+    var wantProgram = new URLSearchParams(location.search).get("program");
+    if (tab === "community" && wantProgram && /^[0-9a-f-]{36}$/.test(wantProgram)) pgWant(wantProgram);
     // Step 96d: a reminder email or notice names the one next thing (dela?tab=home&next=KEY&side=SIDE)
     var wantNext = new URLSearchParams(location.search).get("next"), wantSide = new URLSearchParams(location.search).get("side");
     if (tab === "home" && wantNext && /^[a-z0-9_-]{2,40}$/.test(wantNext)) { nudge.want = wantNext; nudge.side = wantSide === "attorney" || wantSide === "freelancer" ? wantSide : ""; }

@@ -24,7 +24,7 @@
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
   var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["help", "Help Center"], ["training", "Dela AI training"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
-    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["audit", "Audit log"], ["jobs", "Jobs"]];
+    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["discussions", "Discussions"], ["resources", "Resources"], ["vault", "Member Vault"], ["programs", "Programs"], ["audit", "Audit log"], ["jobs", "Jobs"]];
   // Someone whose only team role is "growth" starts on the one page they may open
   // Step 98: the Team opens on To do (what waits on them); finance staff, who do no checks, on Release Control
   var mayCheck = (me.staff || []).some(function (x) { return x === "owner" || x === "reviewer" || x === "support"; });
@@ -107,7 +107,7 @@
   // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
   var NLA = !!((me.switches || {}).new_layout);
   var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "referrals", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "training", "aifiles", "catalog", "trials", "usage", "code"]],
-    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "audit", "jobs"]]];
+    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "discussions", "resources", "vault", "programs", "audit", "jobs"]]];
   var LABEL = { account: "My account" };
   TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
   function pref(key, val) {
@@ -307,7 +307,7 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
+    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, discussions: discussions, resources: resourcesTab, vault: vaultTab, programs: programs, audit: audit, jobs: jobs })[tab]();
   }
 
   // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
@@ -1735,6 +1735,414 @@
             } }, "Release")));
         })))) : h("p", { class: "muted", text: "No active holds." })));
     }).catch(fail);
+  }
+
+  // Step 145: every Community discussion in one place, with the Lawfecta Team's actions and the label list
+  var dq = { board: "", state: "", label: "", q: "", offset: 0, open: "" };
+  var DQ_STATES = [["", "Every state"], ["needs_answer", "Needs an answer"], ["solved", "Solved"], ["reported", "Reported"], ["pinned", "Pinned"], ["closed", "Closed"], ["removed", "Removed"], ["images", "Has images"]];
+  var DQ_ERR = { reason_needed: "Write the reason first (at least 5 letters). The member is told.", too_many_pins: "This space already has its full number of pinned discussions. Unpin one first.",
+    author_cannot_read: "The member who started this discussion cannot read that space, so it cannot be moved there.", has_replies: "Other members replied in this private space, for its readers only. It cannot be moved to another space.", not_open: "That is turned off.", not_found: "That is not there any more. Reload the list.",
+    name_needed: "Write a label name of 2 to 40 letters.", name_taken: "A label with that name is already on the list.", label_not_found: "That label is not on the list any more.", forbidden: "Only the Lawfecta Team can do that." };
+  function discussions() {
+    var say = function (e) { var r = e && (e.reason || e.message); D.toast(app, DQ_ERR[r] || "That did not work. Try again.", true); };
+    var good = function (r) { if (!r || r.ok === false) { var e = new Error((r && r.reason) || "no"); e.reason = r && r.reason; throw e; } return r; };
+    var qs = Object.keys(dq).filter(function (k) { return k !== "open" && dq[k] !== "" && dq[k] !== 0; }).map(function (k) { return k + "=" + encodeURIComponent(dq[k]); }).join("&");
+    api.get("/admin/discussions" + (qs ? "?" + qs : "")).then(good).then(function (r) {
+      var st = r.stats || {}, labels = r.labels || [], spaces = r.spaces || [];
+      var tile = function (id, label, n) { return h("div", { class: "tile col", id: id }, h("div", { class: "muted small", text: label }), h("div", { class: "stat", text: String(n || 0) })); };
+      var act = function (bodyOf, text) { return function () { api.post("/community/manage", bodyOf()).then(good).then(function () { ok(text); discussions(); }).catch(say); }; };
+      var q = h("input", { id: "dq-q", type: "search", "aria-label": "Words to find", maxlength: "80", placeholder: "Words in a title, a post or a reply", value: dq.q, style: "flex:1;min-width:200px" });
+      var pick = function (id, label, list, cur) { return h("select", { id: id, "aria-label": label }, list.map(function (x) { return h("option", { value: x[0], text: x[1], selected: x[0] === cur }); })); };
+      var sBoard = pick("dq-board", "Space", [["", "Every space"]].concat(spaces.map(function (x) { return [x.key, x.name]; })), dq.board);
+      var sLabel = pick("dq-label", "Label", [["", "Every label"]].concat(labels.map(function (l) { return [l.id, l.name + (l.hidden ? " (hidden)" : "")]; })), dq.label);
+      var sState = pick("dq-state", "State", DQ_STATES, dq.state);
+      var go = function () { dq.q = q.value.trim(); dq.board = sBoard.value; dq.label = sLabel.value; dq.state = sState.value; dq.offset = 0; dq.open = ""; discussions(); };
+      q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+      var badge = function (text, cls) { return h("span", { class: "badge" + (cls ? " " + cls : ""), style: "margin:0 4px 4px 0", text: text }); };
+      function panel(x) {
+        var why = h("input", { "aria-label": "Reason", maxlength: "500", placeholder: "Reason, for closing or removing. The member is told.", style: "flex:1;min-width:220px" });
+        var lab = pick("dq-m-label", "Label for this discussion", [["", "No label"]].concat(labels.map(function (l) { return [l.id, l.name + (l.hidden ? " (hidden)" : "")]; })), x.label_id || "");
+        var mv = pick("dq-m-space", "Space to move to", spaces.filter(function (sp) { return sp.key !== x.board; }).map(function (sp) { return [sp.key, sp.name]; }), "");
+        var edits = h("div", { id: "dq-edits" });
+        var showEdits = function () {
+          D.clear(edits); edits.appendChild(h("p", { class: "muted", text: "Loading..." }));
+          api.get("/admin/discussions/edits?id=" + x.id).then(good).then(function (e) {
+            D.clear(edits);
+            if (!e.edits.length) { edits.appendChild(h("p", { class: "muted", text: "No post in this discussion was edited." })); return; }
+            e.edits.forEach(function (d) {
+              edits.appendChild(h("div", { class: "tile", style: "margin:6px 0" }, h("div", { class: "muted small", text: (d.what === "reply" ? "A reply" : "The discussion") + ", edited by " + (d.editor || "a member") + " on " + D.dateTime(d.created_at) + ". Before the edit it said:" }),
+                d.cleared_at ? h("p", { class: "muted", text: "Cleared by the Lawfecta Team on " + D.dateTime(d.cleared_at) + "." }) : h("div", null, d.old_title ? h("p", { style: "margin:6px 0 0;font-weight:700", text: d.old_title }) : null, h("p", { style: "margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere", text: d.old_body }))));
+            });
+            if (e.can_clear && e.edits.some(function (d) { return !d.cleared_at; })) edits.appendChild(h("button", { class: "ghost small", type: "button", id: "dq-clear", onclick: function () {
+              var ids = {}, calls = [];
+              e.edits.forEach(function (d) { if (!d.cleared_at) ids[d.reply_id ? "r:" + d.reply_id : "t:" + d.topic_id] = 1; });
+              Object.keys(ids).forEach(function (k) { calls.push(api.post("/community/manage", k.charAt(0) === "r" ? { action: "clear_edits", reply_id: k.slice(2) } : { action: "clear_edits", topic_id: k.slice(2) }).then(good)); });
+              Promise.all(calls).then(function () { ok("Earlier wording cleared."); showEdits(); }).catch(say);
+            } }, "Clear earlier wording"));
+          }).catch(say);
+        };
+        var gone = x.status === "removed";
+        return h("div", { id: "dq-manage", class: "col", style: "gap:10px;padding:6px 0" },
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+            gone ? null : h("button", { class: "ghost small", type: "button", id: "dq-pin", onclick: act(function () { return { action: x.pinned ? "unpin" : "pin", topic_id: x.id }; }, x.pinned ? "Unpinned." : "Pinned to the top of its space.") }, x.pinned ? "Unpin" : "Pin to the top"),
+            gone ? null : x.closed ? h("button", { class: "ghost small", type: "button", id: "dq-reopen", onclick: act(function () { return { action: "reopen", topic_id: x.id }; }, "Reopened.") }, "Reopen discussion") : null,
+            h("button", { class: "ghost small", type: "button", id: "dq-edits-show", onclick: showEdits }, "Earlier wording" + (x.edits ? " (" + x.edits + ")" : ""))),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, lab, h("button", { class: "ghost small", type: "button", id: "dq-label-save", onclick: act(function () { return { action: "label", topic_id: x.id, label_id: lab.value }; }, "Label saved.") }, "Save label"),
+            mv.options.length ? mv : null, mv.options.length ? h("button", { class: "ghost small", type: "button", id: "dq-move", onclick: act(function () { return { action: "move", topic_id: x.id, board: mv.value }; }, "Moved. The member who started it was told.") }, "Move to this space") : null),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, gone ? null : why,
+            gone || x.closed ? null : h("button", { class: "ghost small", type: "button", id: "dq-close", onclick: act(function () { return { action: "close", topic_id: x.id, reason: why.value }; }, "Closed. The member who started it was told why.") }, "Close discussion"),
+            gone ? h("button", { class: "ghost small", type: "button", id: "dq-back", onclick: function () { api.post("/community/moderate", { topic_id: x.id, remove: false }).then(good).then(function () { ok("Put back."); discussions(); }).catch(say); } }, "Put back")
+              : h("button", { class: "ghost small", type: "button", id: "dq-remove", onclick: function () { api.post("/community/moderate", { topic_id: x.id, remove: true, reason: why.value }).then(good).then(function () { ok("Removed. The author was told why."); discussions(); }).catch(say); } }, "Remove discussion")),
+          x.closed && x.closed_reason ? h("p", { class: "muted small", style: "margin:0", text: "Closed. Reason: " + x.closed_reason }) : null,
+          gone && x.removed_reason ? h("p", { class: "muted small", style: "margin:0", text: "Removed. Reason: " + x.removed_reason }) : null, edits);
+      }
+      var rows = [];
+      (r.rows || []).forEach(function (x) {
+        rows.push(h("tr", { "data-topic": x.id }, h("td", null, h("strong", { style: "overflow-wrap:anywhere", text: x.title }), h("div", { class: "muted small", text: (x.author.name || "A member") + ", " + (x.author.role || "") })),
+          h("td", { text: x.board_name }), h("td", { text: x.label || "" }), h("td", { text: String(x.replies) }), h("td", { text: D.dateTime(x.last_at) }),
+          h("td", null, x.reports ? badge("Reported " + x.reports, "bad") : null, x.status === "removed" ? badge("Removed", "held") : null, x.pinned ? badge("Pinned") : null, x.closed ? badge("Closed") : null,
+            x.status === "open" && x.solved ? badge("Solved") : null, x.status === "open" && !x.replies ? badge("Needs an answer") : null, x.images ? badge(x.images + (x.images === 1 ? " image" : " images")) : null,
+            x.status === "open" && !x.reports && !x.pinned && !x.closed && !x.solved && x.replies && !x.images ? badge("Open") : null),
+          h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("a", { class: "btn ghost small", href: "/dela?tab=community&topic=" + x.id, target: "_blank", rel: "noopener" }, "Open"),
+            h("button", { class: "ghost small", type: "button", "aria-expanded": String(dq.open === x.id), onclick: function () { dq.open = dq.open === x.id ? "" : x.id; discussions(); } }, "Manage")))));
+        if (dq.open === x.id) rows.push(h("tr", null, h("td", { colspan: "7" }, panel(x))));
+      });
+      var to = r.offset + (r.rows || []).length;
+      var newName = h("input", { id: "dq-l-new", "aria-label": "Name of a new label", maxlength: "40", placeholder: "A new label", style: "flex:1;min-width:180px" });
+      var saveLabel = function (b, text) { api.post("/admin/discussions/label", b).then(good).then(function () { ok(text); discussions(); }).catch(say); };
+      body(h("div", null, pageHead("Discussions", "discussions"),
+        h("p", { class: "muted", text: "Every Community discussion. Reported ones come first, then the newest activity. A member sees these changes in Community at once." }),
+        h("div", { class: "grid", id: "dq-stats" }, tile("dq-s-needs", "Need an answer", st.needs_answer), tile("dq-s-reported", "Reported posts waiting", st.reported), tile("dq-s-topics", "New discussions, last 7 days", st.week_topics), tile("dq-s-replies", "New replies, last 7 days", st.week_replies)),
+        h("p", { class: "muted small", id: "dq-spaces", text: "Open discussions by space: " + spaces.map(function (x) { return x.name + " " + x.open; }).join(" · ") + ". Up to " + r.pins_per_space + " pinned in one space." }),
+        h("div", { class: "card" }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, q, sBoard, sLabel, sState, h("button", { class: "small", type: "button", id: "dq-go", onclick: go }, "Show"))),
+        rows.length ? h("div", { class: "card scroll" }, h("table", { id: "dq-table" }, h("thead", null, h("tr", null, ["Discussion", "Space", "Label", "Replies", "Last activity", "State", "Actions"].map(function (x) { return h("th", { text: x }); }))), h("tbody", null, rows)))
+          : h("p", { class: "muted", id: "dq-none", text: "No discussion matches." }),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin:8px 0" }, h("span", { class: "grow small muted", id: "dq-count", text: r.total ? "Showing " + (r.offset + 1) + " to " + to + " of " + r.total + "." : "" }),
+          r.offset > 0 ? h("button", { class: "ghost small", type: "button", onclick: function () { dq.offset = Math.max(0, r.offset - r.limit); dq.open = ""; discussions(); } }, "Previous") : null,
+          to < r.total ? h("button", { class: "ghost small", type: "button", onclick: function () { dq.offset = r.offset + r.limit; dq.open = ""; discussions(); } }, "Next") : null),
+        h("div", { class: "card", id: "dq-labels" }, h("h2", { style: "margin-top:0", text: "Labels" }),
+          h("p", { class: "muted small", text: "One list for every space. A member picks one label when posting and can filter a space by it. A hidden label stays on the discussions that carry it and is no longer offered." }),
+          h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["Label", "Order", "Discussions", ""].map(function (x) { return h("th", { text: x }); }))), h("tbody", null, labels.map(function (l) {
+            var nm = h("input", { "aria-label": "Name of the label " + l.name, maxlength: "40", value: l.name }), so = h("input", { "aria-label": "Order of the label " + l.name, type: "number", value: String(l.sort), style: "width:90px" });
+            return h("tr", { "data-label": l.name }, h("td", null, nm, l.hidden ? h("span", { class: "badge held", style: "margin-left:6px", text: "Hidden" }) : null), h("td", null, so), h("td", { text: String(l.used) }),
+              h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "ghost small", type: "button", onclick: function () { saveLabel({ id: l.id, name: nm.value, sort: so.value }, "Label saved."); } }, "Save"),
+                h("button", { class: "ghost small", type: "button", onclick: function () { saveLabel({ id: l.id, hidden: !l.hidden }, l.hidden ? "The label is offered again." : "The label is hidden."); } }, l.hidden ? "Show" : "Hide"))));
+          })))),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, newName, h("button", { class: "small", type: "button", id: "dq-l-add", onclick: function () { saveLabel({ name: newName.value }, "Label added."); } }, "Add label")))));
+    }).catch(fail);
+  }
+
+  // Step 146: the Community catalog "Resources & templates". Only the Lawfecta Team publishes to it, here: add, edit,
+  // hide, order, audience, category and who may open it. A resource is a link or a file kept in private storage.
+  var rq = { q: "", audience: "", state: "", open: "", fileOk: false };
+  var RQ_SENSITIVE = "Never upload sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. A resource is a template or a guide, never a client's file. Take out every client name and case number first.";
+  var RQ_AUD = [["both", "Attorneys, freelancers and agencies"], ["attorneys", "Attorneys"], ["freelancers", "Freelancers and agencies"]];
+  var RQ_ACCESS = [["everyone", "Everyone"], ["team", "Lawfecta Team only"]];
+  var RQ_STATES = [["", "Every state"], ["shown", "Not hidden"], ["hidden", "Hidden"], ["team", "Lawfecta Team only"], ["no_file", "Waiting for a file"]];
+  var RQ_TYPES = ["pdf", "docx", "xlsx", "csv", "txt", "png", "jpg"];
+  var RQ_ERR = { title_needed: "Write a title of 3 to 120 letters.", summary_too_long: "The description is too long. Keep it to 400 letters.", category_needed: "Write a category of 2 to 40 letters.", format_needed: "Choose a format from the list.",
+    kind_needed: "Choose a link or a file.", link_needed: "Write the full link. It starts with https:// and has no spaces.", audience_needed: "Choose who the resource is for.", access_not_available: "That access rule cannot be chosen yet. Choose \"Everyone\" or \"Lawfecta Team only\".",
+    order_needed: "The order is a number from 0 to 100000.", not_found: "That resource is not there any more. Reload the list.", not_a_file: "This resource is a link. Change its type to \"A file\" and save first.", no_file: "This resource has no file yet.",
+    wrong_type: "That file is not a type Dela AI takes here, or its contents are not what its name says. Use PDF, DOCX, XLSX, CSV, TXT, PNG or JPG.", active_content: "That file holds scripts, macros or files hidden inside it. Save a clean copy and try again.",
+    damaged: "That file could not be read. It may be damaged.", not_checked: "That file could not be checked for sensitive data, so it was not taken. Save it again as a PDF or DOCX and try once more.", file_too_big: "That file is too big.", sensitive_data: "That looks like sensitive data. Take it out and try again.", looks_like_client_info: "This looks like it holds client information. Take it out: a resource is never about a client.",
+    tick_needed: "Tick the box first: the file must hold no client or sensitive data.", forbidden: "Only the Lawfecta Team can do that." };
+  function resourcesTab() {
+    var good = function (r) { if (!r || r.ok === false) { var e = new Error((r && r.reason) || "no"); e.reason = r && r.reason; e.note = r && r.message; e.max_kb = r && r.max_kb; throw e; } return r; };
+    var qs = ["q", "audience", "state"].filter(function (k) { return rq[k] !== ""; }).map(function (k) { return k + "=" + encodeURIComponent(rq[k]); }).join("&");
+    api.get("/admin/resources" + (qs ? "?" + qs : "")).then(good).then(function (r) {
+      var st = r.stats || {}, maxMb = Math.floor((r.max_kb || 0) / 1024);
+      var why = function (e) { var k = e && (e.reason || e.message); return k === "file_too_big" ? "That file is too big. The largest is " + (e.max_kb ? Math.floor(e.max_kb / 1024) : maxMb) + " MB." : (k === "sensitive_data" && e.note) || RQ_ERR[k] || "That did not work. Try again."; };
+      var say = function (e) { D.toast(app, why(e), true); };
+      var tile = function (id, label, n) { return h("div", { class: "tile col", id: id }, h("div", { class: "muted small", text: label }), h("div", { class: "stat", text: String(n || 0) })); };
+      var pick = function (id, label, list, cur) { return h("select", { id: id, "aria-label": label }, list.map(function (x) { return h("option", { value: x[0], text: x[1], selected: x[0] === cur }); })); };
+      var badge = function (text, cls) { return h("span", { class: "badge" + (cls ? " " + cls : ""), style: "margin:0 4px 4px 0", text: text }); };
+      var field = function (label, node, hint, alone) { return h("label", { style: "display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;font-weight:700" + (alone ? "" : ";flex:1 1 200px") }, label, node, hint ? h("span", { class: "muted small", style: "font-weight:400", text: hint }) : null); };
+      var nameOf = function (list, k) { var f = list.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : k; };
+      // Sends the chosen file for one resource; answers with a promise
+      var sendFile = function (id, f) {
+        var ext = String(f.name || "").split(".").pop().toLowerCase();
+        if (RQ_TYPES.indexOf(ext === "jpeg" ? "jpg" : ext) < 0) return Promise.reject({ reason: "wrong_type" });
+        if (r.max_kb && f.size > r.max_kb * 1024) return Promise.reject({ reason: "file_too_big" });
+        return api.raw("/admin/resources/file?id=" + id + "&name=" + encodeURIComponent(f.name), f, f.type || "application/octet-stream").then(good);
+      };
+      // The part of a form that takes the file: the notice, the tick, the chooser
+      function filePart(idp, have) {
+        var file = h("input", { type: "file", id: idp + "-file", "aria-label": "File of the resource", accept: ".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg" });
+        var sure = h("input", { type: "checkbox", id: idp + "-sure" });
+        sure.checked = !!rq.fileOk;
+        sure.addEventListener("change", function () { rq.fileOk = sure.checked; });
+        var el = h("div", { id: idp + "-filebox", style: "display:flex;flex-direction:column;gap:8px" },
+          h("p", { class: "notice", role: "note", id: idp + "-sensitive", style: "margin:0", text: RQ_SENSITIVE }),
+          field(have ? "Replace the file" : "File", file, "PDF, DOCX, XLSX, CSV, TXT, PNG or JPG, up to " + maxMb + " MB. Files with scripts or macros are refused. It is kept privately; a member gets a download link that works for " + r.link_minutes + (r.link_minutes === 1 ? " minute." : " minutes."), true),
+          h("label", { class: "row", for: idp + "-sure", style: "gap:8px;align-items:flex-start;font-weight:400" }, sure, h("span", { text: "This file holds no client or sensitive data." })));
+        return { el: el, chosen: function () { return file.files && file.files[0]; }, sure: function () { return sure.checked; } };
+      }
+      // The fields of one resource, for a new one (x empty) or an existing one
+      function form(x, idp) {
+        var title = h("input", { id: idp + "-title", maxlength: "120", value: x.title || "", placeholder: "For example: Delegation readiness checklist" });
+        var sum = h("textarea", { id: idp + "-summary", rows: "2", maxlength: "400", placeholder: "One or two lines on what it is and when to use it." });
+        sum.value = x.summary || "";
+        var cat = h("input", { id: idp + "-category", maxlength: "40", value: x.category || "", list: idp + "-cats", placeholder: "For example: Delegation" });
+        var cats = h("datalist", { id: idp + "-cats" }, (r.categories || []).map(function (c) { return h("option", { value: c }); }));
+        var fmt = pick(idp + "-format", "Format", (r.formats || []).map(function (f) { return [f.key, f.name]; }), x.format || "guide");
+        var kind = pick(idp + "-kind", "Type", [["link", "A link"], ["file", "A file"]], x.kind || "link");
+        var url = h("input", { id: idp + "-url", type: "url", maxlength: "500", value: x.url || "", placeholder: "https://" });
+        var aud = pick(idp + "-audience", "Who it is for", RQ_AUD, x.audience || "both");
+        var acc = pick(idp + "-access", "Who may open it", RQ_ACCESS, x.access || "everyone");
+        var sort = h("input", { id: idp + "-sort", type: "number", min: "0", max: "100000", step: "1", value: x.sort === undefined ? "" : String(x.sort), style: "width:110px" });
+        var fp = filePart(idp, !!x.has_file);
+        var urlF = field("Link", url, "The full address, starting with https://. It opens in a new tab.", true);
+        var swap = function () { urlF.style.display = kind.value === "link" ? "flex" : "none"; fp.el.style.display = kind.value === "file" ? "flex" : "none"; };
+        kind.addEventListener("change", swap); swap();
+        var el = h("div", { style: "display:flex;flex-direction:column;gap:10px" },
+          h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:flex-start" }, field("Title", title), field("Category", h("span", { style: "display:flex;flex-direction:column" }, cat, cats), "Members filter by it. Pick one in use or type a new one.")),
+          field("Description", sum, "", true),
+          h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:flex-start" }, field("Format", fmt), field("Type", kind), field("Who it is for", aud), field("Who may open it", acc, "\"Lawfecta Team only\" keeps it off the members' page while you prepare it."),
+            field("Order", sort, "Lower numbers come first. Empty puts it last.")),
+          urlF, fp.el);
+        return { el: el, file: fp, kind: function () { return kind.value; },
+          values: function () { var v = { title: title.value, summary: sum.value, category: cat.value, format: fmt.value, kind: kind.value, url: kind.value === "link" ? url.value.trim() : "", audience: aud.value, access: acc.value }; if (sort.value !== "") v.sort = sort.value; return v; } };
+      }
+      // Saves the fields, then sends the file if one was chosen
+      function save(f, id, doneText, msg, btn) {
+        var chosen = f.kind() === "file" ? f.file.chosen() : null;
+        msg.textContent = "";
+        if (chosen && !f.file.sure()) { msg.textContent = RQ_ERR.tick_needed; return; }
+        btn.disabled = true;
+        var v = f.values();
+        if (id) v.id = id;
+        api.post("/admin/resources/save", v).then(good).then(function (s) {
+          if (!chosen) { ok(doneText + (f.kind() === "file" && !id ? " It shows to members once it has a file." : "")); rq.open = ""; resourcesTab(); return; }
+          return sendFile(s.id, chosen).then(function () { ok(doneText + " The file is in place."); rq.open = ""; resourcesTab(); })
+            .catch(function (e) { rq.open = s.id; resourcesTab(); D.toast(app, "The resource is saved, but the file was not taken. " + why(e), true); });
+        }).catch(function (e) { btn.disabled = false; msg.textContent = why(e); });
+      }
+      var q = h("input", { id: "rq-q", type: "search", "aria-label": "Words to find", maxlength: "80", placeholder: "Words in a title, a description or a category", value: rq.q, style: "flex:1;min-width:200px" });
+      var sAud = pick("rq-audience", "Audience", [["", "Every audience"]].concat(RQ_AUD), rq.audience), sState = pick("rq-state", "State", RQ_STATES, rq.state);
+      var go = function () { rq.q = q.value.trim(); rq.audience = sAud.value; rq.state = sState.value; rq.open = ""; resourcesTab(); };
+      q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+      var openIt = function (x) { return function () { api.get("/admin/resources/link?id=" + x.id).then(good).then(function (l) { window.open(l.url, "_blank", "noopener"); }).catch(say); }; };
+      function panel(x) {
+        var f = form(x, "rq-e"), msg = h("div", { id: "rq-e-msg", role: "alert", class: "small", style: "color:var(--bad)" });
+        var saveB = h("button", { class: "small", type: "button", id: "rq-e-save" }, "Save changes");
+        saveB.addEventListener("click", function () { save(f, x.id, "Saved.", msg, saveB); });
+        var hide = h("button", { class: "ghost small", type: "button", id: "rq-e-hide", onclick: function () { api.post("/admin/resources/save", { id: x.id, hidden: !x.hidden }).then(good).then(function () { ok(x.hidden ? "It shows again." : "Hidden. Members no longer see it."); resourcesTab(); }).catch(say); } }, x.hidden ? "Show" : "Hide");
+        return h("div", { id: "rq-manage", style: "display:flex;flex-direction:column;gap:10px;padding:6px 0" }, f.el, msg, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, saveB, hide,
+          h("button", { class: "ghost small", type: "button", id: "rq-e-cancel", onclick: function () { rq.open = ""; resourcesTab(); } }, "Cancel")),
+          x.kind === "file" && x.has_file ? h("p", { class: "muted small", style: "margin:0", text: "Current file: " + x.file_name + " (" + x.kb + " KB). A new file takes its place and the old one is deleted from storage." }) : null);
+      }
+      var rows = [];
+      (r.rows || []).forEach(function (x) {
+        var ready = x.kind === "link" || x.has_file;
+        rows.push(h("tr", { "data-resource": x.id }, h("td", null, h("strong", { style: "overflow-wrap:anywhere", text: x.title }), h("div", { class: "muted small", text: [x.category, x.format_name].filter(Boolean).join(" · ") })),
+          h("td", null, x.kind === "link" ? "Link" : x.has_file ? h("span", { style: "overflow-wrap:anywhere", text: x.file_name + " (" + x.kb + " KB)" }) : "File"),
+          h("td", { text: nameOf(RQ_AUD, x.audience) }), h("td", { text: nameOf(RQ_ACCESS, x.access) }), h("td", { text: String(x.sort) }), h("td", { text: String(x.opens) }),
+          h("td", null, x.hidden ? badge("Hidden", "held") : null, !ready ? badge("Waiting for a file", "held") : null, !x.hidden && ready && x.access === "team" ? badge("Lawfecta Team only") : null,
+            !x.hidden && ready && x.access === "everyone" ? badge("Showing", "ready") : null),
+          h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, ready ? h("button", { class: "ghost small", type: "button", "aria-label": "Open " + x.title, onclick: openIt(x) }, "Open") : null,
+            h("button", { class: "ghost small", type: "button", "aria-expanded": String(rq.open === x.id), "aria-label": "Edit " + x.title, onclick: function () { rq.open = rq.open === x.id ? "" : x.id; resourcesTab(); } }, "Edit")))));
+        if (rq.open === x.id) rows.push(h("tr", null, h("td", { colspan: "8" }, panel(x))));
+      });
+      var nf = form({}, "rq-n"), nMsg = h("div", { id: "rq-n-msg", role: "alert", class: "small", style: "color:var(--bad)" });
+      var addB = h("button", { class: "small", type: "button", id: "rq-n-add" }, "Add resource");
+      addB.addEventListener("click", function () { save(nf, "", "Added.", nMsg, addB); });
+      body(h("div", null, pageHead("Resources", "resources"),
+        h("p", { class: "muted", text: "The catalog members see in Community under \"Resources & templates\". Only the Lawfecta Team publishes here. A change shows to members at once." }),
+        r.switch_on ? null : h("p", { class: "notice", role: "note", id: "rq-off", text: "The switch \"community_market\" is off, so members do not see Resources yet. You can prepare the catalog now." }),
+        h("div", { class: "grid", id: "rq-stats" }, tile("rq-s-shown", "Showing to members", st.shown), tile("rq-s-team", "Lawfecta Team only", st.team), tile("rq-s-hidden", "Hidden", st.hidden), tile("rq-s-nofile", "Waiting for a file", st.no_file), tile("rq-s-opens", "Times opened", st.opens)),
+        h("div", { class: "card" }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, q, sAud, sState, h("button", { class: "small", type: "button", id: "rq-go", onclick: go }, "Show"))),
+        rows.length ? h("div", { class: "card scroll" }, h("table", { id: "rq-table" }, h("thead", null, h("tr", null, ["Resource", "Type", "Who it is for", "Who may open it", "Order", "Opened", "State", "Actions"].map(function (x) { return h("th", { text: x }); }))), h("tbody", null, rows)))
+          : h("p", { class: "muted", id: "rq-none", text: rq.q || rq.audience || rq.state ? "No resource matches." : "No resources yet. Add the first one below." }),
+        h("div", { class: "card", id: "rq-new" }, h("h2", { style: "margin-top:0", text: "Add a resource" }), nf.el, nMsg, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, addB))));
+    }).catch(fail);
+  }
+
+  // Step 147: the Member Vault. Two vaults that never mix, each with a source and its own on and off
+  // (docs/briefs/step-147-community-vault.md). The pasted embed code goes to the server once and is not kept: the
+  // server keeps only the address inside it, and this page shows that address as plain text.
+  var VT_NAMES = { attorney: "Attorney vault", freelancer: "Freelancer and agency vault" };
+  var VT_WHO = { attorney: "Attorneys see this vault, in their Attorney workspace.", freelancer: "Freelancers, agency owners and agency team members see this vault, in their Freelancer workspace." };
+  var VT_ERR = { no_address: "No address was found in what you pasted. Paste the whole embed code from Baseline, or the address that starts with https://.",
+    bad_address: "That address cannot be used. It must start with https:// and hold no spaces, quotes, port or login.",
+    host_not_allowed: "That embed code comes from a host that is not on the list of allowed hosts, so it was not saved.",
+    bad_path: "Type the page as the part after the website's address, starting with / (for example /member-vault-attorneys). Letters, digits, / - _ and . only.",
+    site_page_off: "The website page source is off. Turn on the setting \"A Member Vault may show a page of the Lawfecta website\" under Settings first.",
+    no_source: "A vault that is on needs a source that works. Save the embed code or the page first, or turn the vault off before taking its source away.",
+    not_found: "That vault is not there. Reload the page.", forbidden: "Only the owner and the support role of the Lawfecta Team can change a vault." };
+  function vaultTab() {
+    var say = function (e) { var r = e && (e.reason || e.message); D.toast(app, (VT_ERR[r] || "That did not work. Try again.") + (r === "host_not_allowed" && e.host ? " Host: " + e.host + "." : ""), true); };
+    var good = function (r) { if (!r || r.ok === false) { var e = new Error((r && r.reason) || "no"); e.reason = r && r.reason; e.host = r && r.host; throw e; } return r; };
+    api.get("/admin/vaults").then(good).then(function (r) {
+      var hosts = (r.hosts || []).join(", ") || "none", site = r.site_host || "the Lawfecta website";
+      var save = function (b, text) { return function () { api.post("/admin/vaults/save", b()).then(good).then(function (x) { ok((x.changed || []).length ? text : "Nothing changed."); vaultTab(); }).catch(say); }; };
+      var badge = function (text, cls, id) { return h("span", { class: "badge" + (cls ? " " + cls : ""), id: id, text: text }); };
+      function card(v) {
+        var a = v.audience, id = "vt-" + a, base = v.source_type === "baseline";
+        var type = h("select", { id: id + "-type", "aria-label": "Source of the " + VT_NAMES[a] }, h("option", { value: "baseline", text: "Baseline embed", selected: base }),
+          h("option", { value: "site_page", text: "Lawfecta website page" + (r.site_page_on ? "" : " (off for now)"), selected: !base, disabled: !r.site_page_on && base }));
+        var embed = h("textarea", { id: id + "-embed", "aria-label": "Baseline embed code for the " + VT_NAMES[a], rows: "4", maxlength: "4000", placeholder: "Paste the embed code from Baseline here", style: "width:100%" });
+        var path = h("input", { id: id + "-path", "aria-label": "Lawfecta website page for the " + VT_NAMES[a], maxlength: "200", placeholder: "/member-vault-" + (a === "attorney" ? "attorneys" : "freelancers"), value: v.site_path || "", style: "flex:1;min-width:220px" });
+        var state = v.shown ? badge("On: members see this vault", "ready", id + "-state") : v.enabled ? badge("On, but its source does not work: members see \"Coming soon\"", "held", id + "-state") : badge("Off: members see \"Coming soon\"", "held", id + "-state");
+        return h("div", { class: "card", id: id }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("h2", { style: "margin:0", text: VT_NAMES[a] }), state),
+          h("p", { class: "muted small", text: VT_WHO[a] }),
+          h("h3", { text: "Source" }),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, type, h("button", { class: "ghost small", type: "button", id: id + "-type-save", onclick: save(function () { return { audience: a, source_type: type.value }; }, "Source changed.") }, "Use this source")),
+          h("h3", { text: "Baseline embed code" }),
+          h("p", { class: "small", id: id + "-url", style: "overflow-wrap:anywhere" }, h("span", { class: "muted", text: v.embed_url ? "Address in use" + (v.embed_kind === "script" ? " (a script)" : "") + ": " : "No address saved yet." }), v.embed_url ? h("code", { text: v.embed_url }) : null,
+            v.embed_url && !v.embed_host_ok ? h("span", { class: "badge held", style: "margin-left:6px", text: "Its host is not on the list" }) : null),
+          embed,
+          h("p", { class: "muted small", text: "Dela AI keeps only the address inside the code, and only when its host is on this list: " + hosts + ". Nothing else of the code is kept or shown to members." }),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "small", type: "button", id: id + "-embed-save", onclick: function () { if (!embed.value.trim()) { D.toast(app, "Paste the embed code first.", true); embed.focus(); return; } save(function () { return { audience: a, embed: embed.value }; }, "Embed code saved.")(); } }, "Save embed code"),
+            v.embed_url ? h("button", { class: "ghost small", type: "button", id: id + "-embed-clear", onclick: save(function () { return { audience: a, embed: "" }; }, "Address removed.") }, "Remove address") : null),
+          h("h3", { text: "Lawfecta website page" }),
+          h("p", { class: "muted small", text: "For later, when the website plugin takes Baseline's place: a page on " + site + " that holds the plugin's shortcode. Type only the part after the website's address." + (r.site_page_on ? "" : " This source is off for now; you can save the page to have it ready.") }),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, path, h("button", { class: "ghost small", type: "button", id: id + "-path-save", onclick: save(function () { return { audience: a, site_path: path.value }; }, "Page saved.") }, "Save page")),
+          h("h3", { text: "On or off" }),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+            v.enabled ? h("button", { class: "ghost small", type: "button", id: id + "-off", onclick: save(function () { return { audience: a, enabled: false }; }, "Turned off. Members see \"Coming soon\".") }, "Turn off")
+              : h("button", { class: "small", type: "button", id: id + "-on", onclick: save(function () { return { audience: a, enabled: true }; }, "Turned on. Members see this vault now.") }, "Turn on for members"),
+            h("span", { class: "muted small", text: v.ready ? "To look at it first: open Community, \"Member Vault\", and pick \"" + (a === "attorney" ? "Attorney vault" : "Freelancer vault") + "\"." : "Nothing to show yet: save a source first." })),
+          v.updated_by ? h("p", { class: "muted small", id: id + "-by", style: "margin-bottom:0", text: "Last changed by " + v.updated_by + " on " + D.date(v.updated_at) + "." }) : null);
+      }
+      body(h("div", null, pageHead("Member Vault", "vault"),
+        h("p", { class: "muted", text: "Two vaults that never mix. A member sees only the vault of the workspace they are in. A vault that is off, or has no source, shows \"Coming soon\"." }),
+        r["switch"] === "off" || r.hub_switch === "off" ? h("p", { class: "notice", id: "vt-switch", role: "note", text: "Members do not see \"Member Vault\" in Community yet: " + (r["switch"] === "off" ? "its switch is off (Switches, \"Member Vault in Community\")." : "the new Community is off (Switches).") + " You can set up both vaults here in the meantime." }) : null,
+        (r.vaults || []).map(card),
+        h("p", { class: "muted small", id: "vt-open" }, h("a", { href: "/dela?tab=community", text: "Open Community" }), h("span", { text: " to look at a vault as members will see it. Every change on this page is written to the audit log." }))));
+    }).catch(fail);
+  }
+
+  // Step 148: Programs (docs/briefs/step-148-community-programs.md). A program is sold on the website as a digital
+  // product; its course is on Heights Platform; Dela AI shows the member the program and its tools. Here the Team
+  // creates a program, sets its tools under headings, and enrolls or removes members by hand. Purchases that could not
+  // be placed wait in "Purchases to look at". The purchase webhook and Heights are settings that start off.
+  var pgq = { open: "", fresh: false };
+  var PGA_ERR = { name_needed: "Write a name of 2 to 80 letters.", name_taken: "That name is already used.", summary_too_long: "The summary is too long. Keep it to 300 letters.", line_too_long: "The line is too long. Keep it to 200 letters.",
+    product_taken: "Another program already has that digital product id.", product_bad: "The digital product id can hold letters, numbers, a dot, a dash and an underscore, with no spaces.",
+    course_link_bad: "The course link must start with https:// and hold no spaces.", title_needed: "Write a title of 2 to 80 letters.", group_not_found: "That heading is not in this program any more. Reload the page.",
+    group_in_use: "Move or hide this heading's tools first. Only an empty heading can be removed.", note_needed: "Write a note first (at least 5 letters). It is kept in the history.",
+    member_not_found: "No member has that email or website member number in Dela AI. They must sign in to Dela AI once first.", member_not_clear: "More than one member matches. Use the website member number.",
+    not_found: "That is not there any more. Reload the page.", heights_off: "Heights is off. Turn on the setting \"Send program enrollments and removals to Heights Platform\" first (Settings, Community).", no_course: "This program has no Heights course or bundle id.",
+    bad_request: "Something in the form is missing or not allowed. Check each box.", forbidden: "Only the Lawfecta Team can do that." };
+  var PGA_AUD = [["freelancer", "Freelancers and agencies"], ["attorney", "Attorneys"], ["both", "Both"]];
+  var PGA_REFUND = [["keep", "Keep access"], ["remove", "Remove access"]];
+  var PGA_LOOK = { unknown_product: "No program has this digital product id", unknown_member: "No Dela AI member has this website member number" };
+  var PGA_HOW = { hand: "By hand", purchase: "Purchase", refund: "Refund" };
+  function programs() {
+    var good = function (r) { if (!r || r.ok === false) { var e = new Error((r && r.reason) || "no"); e.reason = r && r.reason; e.host = r && r.site_host; throw e; } return r; };
+    var say = function (e) { var r = e && (e.reason || e.message); D.toast(app, r === "page_not_on_site" ? "The page must be on " + (e.host || "the Lawfecta website") + ". Paste its path, such as /tools/intake-builder, or its full https address on that site." : PGA_ERR[r] || "That did not work. Try again.", true); };
+    var pick = function (id, label, list, cur) { return h("select", { id: id, "aria-label": label }, list.map(function (x) { return h("option", { value: x[0], text: x[1], selected: x[0] === cur }); })); };
+    var fld = function (label, el, hint) { return h("label", { class: "col", style: "gap:4px;margin:10px 0;display:flex" }, h("strong", { text: label }), el, hint ? h("span", { class: "muted small", text: hint }) : null); };
+    var badge = function (text, cls) { return h("span", { class: "badge" + (cls ? " " + cls : ""), style: "margin:0 4px 4px 0", text: text }); };
+    var th = function (list) { return h("thead", null, h("tr", null, list.map(function (x) { return h("th", { text: x }); }))); };
+    if (pgq.open) { one(); return; }
+    api.get("/admin/programs").then(good).then(function (r) {
+      var rows = (r.programs || []).map(function (p) {
+        return h("tr", { "data-program": p.name }, h("td", null, h("strong", { text: p.name }), h("div", null, badge(p.published ? "Published" : "Not published", p.published ? "ready" : "held"))),
+          h("td", { text: (PGA_AUD.filter(function (x) { return x[0] === p.audience; })[0] || ["", ""])[1] }), h("td", { text: p.bd_product_id || "None" }), h("td", { text: String(p.tools) }), h("td", { text: String(p.enrolled) }),
+          h("td", null, h("button", { class: "ghost small", type: "button", onclick: function () { pgq.open = p.id; programs(); } }, "Open")));
+      });
+      var nName = h("input", { id: "pga-new-name", "aria-label": "Name of the new program", maxlength: "80", placeholder: "Name of the new program", style: "flex:1;min-width:220px" });
+      var nAud = pick("pga-new-aud", "Who the new program is for", PGA_AUD, "freelancer");
+      var add = function () { api.post("/admin/programs/save", { name: nName.value, audience: nAud.value }).then(good).then(function (x) { ok("Program created. Fill in the rest, then publish it."); pgq.open = x.id; pgq.fresh = true; programs(); }).catch(say); };
+      var look = (r.look || []).map(function (u) {
+        var note = h("input", { "aria-label": "Note for purchase " + u.purchase_id, maxlength: "500", placeholder: "Note, when marking it handled", style: "min-width:180px" });
+        var act = function (b, text) { return function () { api.post("/admin/programs/purchase", b()).then(good).then(function (x) { ok(x.state === "look" ? "Still not placed: " + (PGA_LOOK[x.reason] || "it could not be matched") + "." : text); programs(); }).catch(say); }; };
+        return h("tr", { "data-purchase": u.purchase_id }, h("td", null, D.dateTime(u.created_at), h("div", { class: "muted small", text: u.event === "refund" ? "Refund" : "Purchase" })), h("td", { text: u.purchase_id }),
+          h("td", { text: u.product_id || "None given" }), h("td", { text: u.bd_member_id || "None given" }), h("td", { text: PGA_LOOK[u.reason] || u.reason || "" }),
+          h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "ghost small", type: "button", onclick: act(function () { return { id: u.id, action: "retry" }; }, "Placed.") }, "Try again"), note,
+            h("button", { class: "ghost small", type: "button", onclick: act(function () { return { id: u.id, action: "handled", note: note.value }; }, "Marked as handled.") }, "Mark handled"))));
+      });
+      body(h("div", null, pageHead("Programs", "programs"),
+        h("p", { class: "muted", text: "A program is sold on the Lawfecta website as a digital product. Its course is on Heights Platform. Dela AI shows each enrolled member the program and its tools, under Community, Learning, \"My Programs\"." }),
+        rows.length ? h("div", { class: "card scroll" }, h("table", { id: "pga-table" }, th(["Program", "For", "Digital product id", "Tools", "Enrolled", ""]), h("tbody", null, rows))) : h("p", { class: "muted", id: "pga-none", text: "No program yet. Create the first one below." }),
+        h("div", { class: "card", id: "pga-new" }, h("h2", { style: "margin-top:0", text: "Create a program" }), h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, nName, nAud, h("button", { class: "small", type: "button", id: "pga-add", onclick: add }, "Create program"))),
+        h("div", { class: "card", id: "pga-look" }, h("h2", { style: "margin-top:0", text: "Purchases to look at" }),
+          h("p", { class: "muted small", text: "A purchase or refund the website reported that Dela AI could not place. Nothing is dropped. After you add the program or the member signs in to Dela AI, choose \"Try again\"." }),
+          look.length ? h("div", { class: "scroll" }, h("table", { id: "pga-look-table" }, th(["Reported", "Purchase id", "Digital product id", "Website member number", "Why", ""]), h("tbody", null, look))) : h("p", { class: "muted", id: "pga-look-none", text: "Nothing to look at." }),
+          r.look_total > look.length ? h("p", { class: "muted small", text: "Showing the newest " + look.length + " of " + r.look_total + "." }) : null),
+        h("div", { class: "card", id: "pga-links" }, h("h2", { style: "margin-top:0", text: "Connections" }),
+          h("p", { id: "pga-hook" }, h("strong", { text: "Purchases from the website: " }), badge(r.purchase_webhook ? "On" : "Off", r.purchase_webhook ? "ready" : "held"), badge(r.webhook_secret_set ? "Secret is set" : "Secret is not set", r.webhook_secret_set ? "ready" : "held")),
+          h("p", { class: "muted small", text: "The setting \"Enroll a member in a program when the website reports that they bought its digital product\" (Settings, Community). While it is off, a purchase report is refused and nothing is stored. Enrolling by hand always works." + (r.webhook_address ? " Webhook address: " + r.webhook_address : "") }),
+          h("p", { id: "pga-heights" }, h("strong", { text: "Heights Platform: " }), badge(r.heights_sync ? "On" : "Off", r.heights_sync ? "ready" : "held"), badge(r.heights_connected ? "Connected" : "Not connected yet", r.heights_connected ? "ready" : "held")),
+          h("p", { class: "muted small", text: "The setting \"Send program enrollments and removals to Heights Platform\" (Settings, Community). While it is off, each enrollment shows \"Heights: not sent\" and you enroll the student in Heights yourself." }))));
+    }).catch(fail);
+
+    function one() {
+      api.get("/admin/programs/one?id=" + pgq.open).then(good).then(function (r) {
+        var p = r.program, groups = r.groups || [], tools = r.tools || [], host = r.site_host || "the Lawfecta website";
+        var fresh = pgq.fresh; pgq.fresh = false;
+        var busy = false; // one save at a time: a double click must not add the same heading or tool twice
+        var post = function (path, b, text) { if (busy) return; busy = true; api.post(path, b).then(good).then(function () { ok(text); programs(); }).catch(function (e) { busy = false; say(e); }); };
+        var text = function (id, label, value, max, ph) { return h("input", { id: id, "aria-label": label, maxlength: String(max), value: value || "", placeholder: ph || "", style: "width:100%" }); };
+        var fName = text("pga-name", "Name", p.name, 80), fSum = h("textarea", { id: "pga-summary", "aria-label": "Summary", maxlength: "300", rows: "2", style: "width:100%" }, p.summary || "");
+        var fAud = pick("pga-aud", "Who it is for", PGA_AUD, p.audience), fProd = text("pga-product", "Website digital product id", p.bd_product_id, 40, "The id of the digital product in the website's admin");
+        var fCourse = text("pga-course-id", "Heights course or bundle id", p.heights_course_id, 80), fKind = pick("pga-kind", "Course or bundle", [["course", "Course"], ["bundle", "Bundle"]], p.heights_kind);
+        var fUrl = text("pga-course-url", "Course link", p.course_url, 400, "https://"), fRule = pick("pga-refund", "After a refund", PGA_REFUND, p.refund_rule);
+        var fPub = h("input", { id: "pga-published", type: "checkbox", checked: p.published ? "checked" : null });
+        var save = function () { post("/admin/programs/save", { id: p.id, name: fName.value, summary: fSum.value, audience: fAud.value, bd_product_id: fProd.value, heights_course_id: fCourse.value, heights_kind: fKind.value, course_url: fUrl.value, refund_rule: fRule.value, published: fPub.checked }, "Program saved."); };
+        // Headings
+        var gNew = h("input", { id: "pga-g-new", "aria-label": "Name of a new heading", maxlength: "60", placeholder: "A new heading, such as Client onboarding", style: "flex:1;min-width:200px" });
+        var gRows = groups.map(function (g) {
+          var nm = h("input", { "aria-label": "Name of the heading " + g.name, maxlength: "60", value: g.name }), so = h("input", { "aria-label": "Order of the heading " + g.name, type: "number", value: String(g.sort), style: "width:90px" });
+          return h("tr", { "data-group": g.name }, h("td", null, nm), h("td", null, so), h("td", { text: String(g.tools) }), h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+            h("button", { class: "ghost small", type: "button", onclick: function () { post("/admin/programs/group", { id: g.id, program_id: p.id, name: nm.value, sort: so.value }, "Heading saved."); } }, "Save"),
+            g.tools ? null : h("button", { class: "ghost small", type: "button", onclick: function () { post("/admin/programs/group", { id: g.id, program_id: p.id, remove: true }, "Heading removed."); } }, "Remove"))));
+        });
+        // Tools
+        var gPick = function (id, label, cur) { return pick(id, label, [["", "No heading"]].concat(groups.map(function (g) { return [g.id, g.name]; })), cur || ""); };
+        var tRows = tools.map(function (t) {
+          var ti = h("input", { "aria-label": "Title of the tool " + t.title, maxlength: "80", value: t.title, style: "width:100%;min-width:150px" }), li = h("input", { "aria-label": "Line of the tool " + t.title, maxlength: "200", value: t.line || "", placeholder: "One line about it", style: "width:100%;min-width:150px;margin-top:4px" });
+          var pa = h("input", { "aria-label": "Page of the tool " + t.title, maxlength: "400", value: t.path, style: "width:100%;min-width:150px" }), gp = gPick(null, "Heading of the tool " + t.title, t.group_id), so = h("input", { "aria-label": "Order of the tool " + t.title, type: "number", value: String(t.sort), style: "width:80px" });
+          return h("tr", { "data-tool": t.title }, h("td", null, ti, li, t.hidden ? h("div", null, badge("Hidden", "held")) : null), h("td", null, gp), h("td", null, pa, t.url ? h("div", { class: "small" }, h("a", { href: t.url, target: "_blank", rel: "noopener", text: "Open the page" })) : null), h("td", null, so),
+            h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "ghost small", type: "button", onclick: function () { post("/admin/programs/tool", { id: t.id, program_id: p.id, title: ti.value, line: li.value, path: pa.value, group_id: gp.value, sort: so.value }, "Tool saved."); } }, "Save"),
+              h("button", { class: "ghost small", type: "button", onclick: function () { post("/admin/programs/tool", { id: t.id, program_id: p.id, hidden: !t.hidden }, t.hidden ? "The tool shows again." : "The tool is hidden."); } }, t.hidden ? "Show" : "Hide"))));
+        });
+        var tTitle = h("input", { id: "pga-t-title", "aria-label": "Title of a new tool", maxlength: "80", placeholder: "Title", style: "flex:1;min-width:180px" }), tLine = h("input", { id: "pga-t-line", "aria-label": "Line of a new tool", maxlength: "200", placeholder: "One line about it", style: "flex:2;min-width:200px" });
+        var tPath = h("input", { id: "pga-t-path", "aria-label": "Page of a new tool", maxlength: "400", placeholder: "Page on " + host + ", such as /tools/intake-builder", style: "flex:2;min-width:220px" }), tGroup = gPick("pga-t-group", "Heading of a new tool", "");
+        // Enrollments
+        var eWho = h("input", { id: "pga-e-who", "aria-label": "Member's email or website member number", maxlength: "200", placeholder: "Member's email or website member number", style: "flex:1;min-width:220px" });
+        var eNote = h("input", { id: "pga-e-note", "aria-label": "Note for the enrollment", maxlength: "500", placeholder: "Note, such as: paid by invoice", style: "flex:1;min-width:220px" });
+        var enroll = function () { api.post("/admin/programs/enroll", { program_id: p.id, action: "enroll", member: eWho.value, note: eNote.value }).then(good).then(function (x) {
+          ok(x.unchanged ? "That member is already enrolled." : x.right_side === false ? "Enrolled. Note: this member has no workspace this program is for, so they will not see it yet." : "Member enrolled."); programs(); }).catch(say); };
+        var HS = { not_sent: "Heights: not sent", sent: "Heights: sent", problem: "Heights: problem" };
+        var eRows = (r.enrollments || []).map(function (e) {
+          var note = h("input", { "aria-label": "Note for " + (e.name || e.email), maxlength: "500", placeholder: "Note", style: "min-width:160px" });
+          var set = function (action, text) { return function () { api.post("/admin/programs/enroll", { program_id: p.id, action: action, person_id: e.person_id, note: note.value }).then(good).then(function () { ok(text); programs(); }).catch(say); }; };
+          return h("tr", { "data-member": e.email }, h("td", null, h("strong", { text: e.name || "(no name)" }), h("div", { class: "muted small", text: e.email + " · website member " + e.bd_member_id }), e.right_side ? null : h("div", null, badge("No workspace for this program", "held"))),
+            h("td", null, badge(e.active ? "Enrolled" : "Removed", e.active ? "ready" : "held")), h("td", null, PGA_HOW[e.source] || e.source, h("div", { class: "muted small", text: D.dateTime(e.since) })),
+            h("td", null, p.heights_course_id ? [badge(HS[e.heights_state] || e.heights_state, e.heights_state === "sent" ? "ready" : e.heights_state === "problem" ? "bad" : ""), e.heights_want === "unenroll" ? h("div", { class: "muted small", text: "To send: removal" }) : null,
+              e.heights_state === "problem" && e.heights_reason ? h("div", { class: "muted small", text: e.heights_reason }) : null,
+              r.heights_sync && e.heights_state !== "sent" ? h("button", { class: "ghost small", type: "button", onclick: function () { post("/admin/programs/heights", { program_id: p.id, person_id: e.person_id }, "Queued for Heights."); } }, "Send to Heights again") : null] : h("span", { class: "muted small", text: "No Heights course" })),
+            h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, note, e.active ? h("button", { class: "ghost small", type: "button", onclick: set("remove", "Member removed. The history keeps both records.") }, "Remove")
+              : h("button", { class: "ghost small", type: "button", onclick: set("enroll", "Member enrolled again.") }, "Enroll again"))));
+        });
+        var hRows = (r.events || []).map(function (v) { return h("tr", null, h("td", { text: D.dateTime(v.created_at) }), h("td", { text: v.name }), h("td", { text: v.action === "enroll" ? "Enrolled" : "Removed" }), h("td", { text: PGA_HOW[v.source] || v.source }), h("td", { text: v.note || "" }), h("td", { text: v.by || "" })); });
+        body(h("div", null, pageHead("Programs", "programs"),
+          h("button", { class: "ghost small", type: "button", id: "pga-back", onclick: function () { pgq.open = ""; programs(); } }, "Back to all programs"),
+          fresh ? h("p", { class: "notice", text: "The program is created and not published yet. Members see it after you tick \"Published\" and save." }) : null,
+          h("div", { class: "card", id: "pga-form" }, h("h2", { style: "margin-top:0", text: p.name }),
+            fld("Name", fName), fld("Summary", fSum, "One or two sentences the member reads on the program's card. Up to 300 letters."), fld("Who it is for", fAud, "The program shows only in that workspace."),
+            fld("Website digital product id", fProd, "The id of the digital product on " + host + " that sells this program. A purchase of it enrolls the buyer once purchases are turned on."),
+            fld("Heights course or bundle id", h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, fCourse, fKind), "Used only when Heights is turned on."),
+            fld("Course link", fUrl, "Where \"Go to course\" takes the member, in a new tab. It must start with https://."),
+            fld("After a refund", fRule, "\"Keep access\" leaves the member enrolled. \"Remove access\" takes the member out when the website reports a refund."),
+            h("label", { class: "row", style: "gap:8px;margin:10px 0" }, fPub, h("span", null, h("strong", { text: "Published" }), h("span", { class: "muted small", text: " Enrolled members see the program only while this is ticked." }))),
+            h("button", { class: "small", type: "button", id: "pga-save", onclick: save }, "Save program")),
+          h("div", { class: "card", id: "pga-groups" }, h("h2", { style: "margin-top:0", text: "Headings" }), h("p", { class: "muted small", text: "The tools show under these headings on the member's program page, in this order." }),
+            gRows.length ? h("div", { class: "scroll" }, h("table", null, th(["Heading", "Order", "Tools", ""]), h("tbody", null, gRows))) : null,
+            h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, gNew, h("button", { class: "small", type: "button", id: "pga-g-add", onclick: function () { post("/admin/programs/group", { program_id: p.id, name: gNew.value }, "Heading added."); } }, "Add heading"))),
+          h("div", { class: "card", id: "pga-tools" }, h("h2", { style: "margin-top:0", text: "Tools" }),
+            h("p", { class: "muted small", text: "A tool is a page on " + host + " that you build on the website and protect there with the digital product. Dela AI lists it only for members enrolled in this program, and the page keeps its own protection." }),
+            tRows.length ? h("div", { class: "scroll" }, h("table", { id: "pga-tools-table" }, th(["Tool", "Heading", "Page", "Order", ""]), h("tbody", null, tRows))) : h("p", { class: "muted", text: "No tools yet." }),
+            h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, tTitle, tLine, tPath, tGroup, h("button", { class: "small", type: "button", id: "pga-t-add", onclick: function () { post("/admin/programs/tool", { program_id: p.id, title: tTitle.value, line: tLine.value, path: tPath.value, group_id: tGroup.value }, "Tool added."); } }, "Add tool"))),
+          h("div", { class: "card", id: "pga-enroll" }, h("h2", { style: "margin-top:0", text: "Enrollments" }), h("p", { class: "muted small", text: "Add a member by hand with a note. The member gets a notice in Dela AI. Removing a member ends their access at once and adds a record: nothing in the history is changed or deleted." }),
+            h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-bottom:10px" }, eWho, eNote, h("button", { class: "small", type: "button", id: "pga-e-add", onclick: enroll }, "Enroll member")),
+            eRows.length ? h("div", { class: "scroll" }, h("table", { id: "pga-e-table" }, th(["Member", "State", "How and when", "Heights", ""]), h("tbody", null, eRows))) : h("p", { class: "muted", id: "pga-e-none", text: "Nobody is enrolled yet." })),
+          h("div", { class: "card", id: "pga-history" }, h("h2", { style: "margin-top:0", text: "Enrollment history" }),
+            hRows.length ? h("div", { class: "scroll" }, h("table", { id: "pga-h-table" }, th(["When", "Member", "What", "How", "Note", "By"]), h("tbody", null, hRows))) : h("p", { class: "muted", text: "No records yet." }))));
+      }).catch(function (e) { if (e && e.reason === "not_found") { pgq.open = ""; programs(); } else fail(e); });
+    }
   }
 
   function audit(before, acc) {
@@ -3975,6 +4383,11 @@
     ai_connector: "Members who connected Dela AI to ChatGPT or Claude. The connector reads documents, saves drafts and suggests changes; changes are accepted on the Dela AI website. Stop ends one connection at once. To stop all of them, use the emergency pause (ChatGPT and Claude connector) or the mcp_connector switch.",
     ai_recorder: "Recordings by month: started, finished uploading, ready for review, failed analysis, abandoned (never finished after a day), and built into a document. Use this to judge whether a desktop helper is worth building later.",
     ai_refused: "Files Dela AI did not keep, with the reason. These are deleted from storage straight away.",
+    discussions: "Every Community discussion in one list, reported ones first. \"Manage\" on a row pins it to the top of its space, closes it (it stays readable and takes no more replies), changes its label, moves it to another space, removes it or puts it back, and shows what its posts said before each edit. The \"Labels\" card at the bottom is the list members pick from.",
+    // Step 146
+    resources: "The Community catalog \"Resources & templates\". Add a link or a file, say who it is for (attorneys, freelancers and agencies, or everyone) and who may open it, set its order and its category, and hide it when it is out of date. A file is checked, kept privately and reaches a member only as a download link that works for a few minutes. Never upload a client's file or any sensitive data.",
+    vault: "The Member Vault in Community. There are two vaults that never mix: one for attorneys, one for freelancers and agencies. Each has a source (the Baseline embed code now; later a page of the Lawfecta website) and its own on and off. While a vault is off or has no source, members see \"Coming soon\". Dela AI keeps only the address inside an embed code, and only from a host on the list shown on the page. Every change is written to the audit log.",
+    programs: "The programs sold on the website as digital products, with the course on Heights Platform. \"Create program\" starts one; \"Open\" on a row shows its details, its headings and tools, and its enrollments. A tool is a page on the Lawfecta website: paste its path. \"Enroll member\" adds a member by hand with a note, and \"Remove\" ends their access and adds a record to the history. \"Purchases to look at\" holds a purchase or refund the website reported that could not be placed. Members see their programs in Community, under Learning, when the switches community_hub and community_programs are on.",
     jobs: "Background work Dela AI does on its own, such as sending emails, reminders and the daily summary. It runs every minute and retries problems with longer waits.",
     health: "Dela AI asks Stripe, the website and the email service whether they answer, asks Stripe how recent refunds ended, and looks in its own database for failed jobs, emails, payments, payouts and refunds. Change how often in Settings, \"Hours between two checks\".",
     jobs_problems: "About background jobs only, not about the six-hour check above. Jobs that are waiting to retry (delayed), failed for good (dead) or failed once. The last error says why. Dead jobs count in Problems, last 24 hours on Release Control.",

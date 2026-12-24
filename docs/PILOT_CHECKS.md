@@ -642,6 +642,57 @@ Stacey 2026-12-22: the agent check on the site (docs/tests/reports/step-143-ai-o
 |---|---|---|---|---|
 | ART-1 | An article that showed "Held by the Lawfecta Team" shows "Published" after the Team publishes it on the website | The test freelancer opens Profile, "Articles": "Sample Article: How I Build a Case Chronology Attorneys Can Use at Trial" (website post 80) reads "Published" | Not yet | Released 2026-12-23, record 74. |
 
+## The new Community, release 1 (step 144, released 2026-12-24, record 75, switch community_hub)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 144-1 | The new Community page on the site, for an attorney, a freelancer, an agency owner and the Team: the right spaces for each, asking, replying, editing, marking the answer, search and filters | The report of docs/tests/step-144-community-hub-chatgpt-prompt.md | Confirmed 2026-12-23 | 36 of 36 steps passed in Stacey's agent report. Switch on "list". |
+| 144-2 | The notice "Your reply was marked as the answer" reaches the member, and its link opens the discussion | The test agency owner sees the notice under the bell after the owner's step 31 | Not yet | |
+| 144-3 | Real members use the spaces without posting in the wrong one | After the switch goes to Everyone: the Team reads the first discussions in each space | Not yet | Only real use can show it. |
+
+## Community discussions managed (step 145, 2026-12-24, switch community_hub)
+
+| # | What to confirm | How | State | Note |
+|---|---|---|---|---|
+| 145-1 | Labels, a reply to a reply, Pin, Close discussion, Reopen and the admin page "Discussions" on the site | The report of docs/tests/step-145-community-manage-chatgpt-prompt.md | Not yet | |
+| 145-2 | A member adds a JPG or PNG to a post on the site, it shows as a small picture, opens larger, and "Remove image" takes it out | By hand, or the first real post with an image: the agent test uploads no file | Not yet | Storage on the site is only proven by a real upload. |
+| 145-3 | Community on a real phone: the row of links and the spaces scroll sideways, the pop-ups fill the screen, nested replies stay readable | A member or Stacey opens Community on a phone | Not yet | Claude's test checks a 390 wide screen in a desktop browser only. |
+| 145-4 | The Team uses "Discussions" in the admin area for real moderation and finds what it needs | After the switch goes to Everyone | Not yet | Only real use can show it. |
+
+## Marketplace and Resources in Community (step 146, built 2026-12-24, switch community_market)
+
+| # | What to confirm | How | State | Note |
+|---|---|---|---|---|
+| 146-1 | A real resource file the Team uploads downloads for an attorney and for a freelancer with its own file name | The Team adds one PDF on the admin page "Resources"; one look with each test account | Not yet | Storage on the site is only proven by a real upload. |
+| 146-2 | A download link stops working after the minutes in community.resource_link_minutes | Open a copied link after the time | Not yet | |
+| 146-3 | Member Services and Member Promotions in Community show the same real listings as the pages under Talent | The report of docs/tests/step-146-community-market-chatgpt-prompt.md | Not yet | |
+| 146-4 | The "Learning" and "Marketplace" menus work on a real phone | A member or Stacey opens Community on a phone | Not yet | Claude's test checks a 390 wide desktop browser only. |
+| 146-5 | Members use the catalog: the "Opened" numbers on the admin page "Resources" grow | After the switch goes to Everyone | Not yet | Only real use can show it. |
+
+## Member Vault in Community (step 147, built 2026-12-24, switch community_vault)
+
+| # | What to confirm | How | State | Note |
+|---|---|---|---|---|
+| 147-1 | "Member Vault" shows "Coming soon" for an attorney, a freelancer and an agency owner, the owner sees both vaults, and the admin page refuses a wrong embed code | The report of docs/tests/step-147-community-vault-chatgpt-prompt.md | Not yet | |
+| 147-2 | The real Baseline embed codes save on the admin page and each vault shows its content inside the frame on the site | Stacey sends or pastes both codes; one look at each vault | Not yet | Baseline's embed format and whether it allows a frame on www.lawfecta.co could not be checked without the codes. |
+| 147-3 | An attorney sees only the attorney vault and a freelancer only the freelancer vault, with real content | After both vaults are on, one look with each test account | Not yet | Local tests prove it with stand-in pages only. |
+| 147-4 | The vault on a real phone: the frame scrolls, "Open in a new tab" works | A member or Stacey opens it on a phone | Not yet | |
+| 147-5 | The move to the website plugin page ("Lawfecta website page" source) works with the real page | When Stacey's plugin page exists | Not yet | Tested with a stand-in page only. |
+| 147-6 | When a vault moves to a Lawfecta website page: the test freelancer is refused on the attorney vault page's address on www.lawfecta.co, and the test attorney on the freelancer page's | Open each address directly with the other account | Not yet | Dela AI only hides the address from the other side; the page's own plan protection on the website does the locking (AI review, issue 147). |
+
+## My Programs and program tools (step 148, built 2026-12-24, switch community_programs)
+
+| # | What to confirm | How | State | Note |
+|---|---|---|---|---|
+| 148-1 | A real tool page on www.lawfecta.co shows inside Dela AI's frame for an enrolled, signed-in member with no second sign-in | Stacey builds one tool page protected by the digital product; the test freelancer opens it from "My Programs" | Not yet | Only the real site shows whether the frame keeps the sign-in. Tool pages hold only what the Lawfecta Team put there: no member-written content, no outside script that is not trusted (AI review, issue 147). |
+| 148-2 | The framed tool page looks right: the website's own header and footer do not crowd the tool | Same page, in the frame and in "My tools" | Not yet | May need a page layout without header on the website. |
+| 148-3 | A member who is removed, or never enrolled, cannot open the tool page by its address on the website | Open the tool's address as the second test freelancer | Not yet | The website's protection is outside Dela AI. |
+| 148-4 | One test purchase of the digital product reaches the purchase webhook, with the field names recorded | After Stacey enters PROGRAMS_WEBHOOK_SECRET and sets up the webhook; then programs.webhook_fields and programs.purchase_webhook | Not yet | Field names are unproven. |
+| 148-5 | A refund on the website is reported and follows the program's rule | One test refund under each rule | Not yet | Not known whether the website reports refunds. |
+| 148-6 | One real Heights enroll and unenroll for the program's course; whether Heights emails the student | After the live adapter is written and the key is entered | Not yet | No single sign-on was found. |
+| 148-7 | "My tools" on a real gig's page, beside real work | The first enrolled freelancer with a gig | Not yet | Claude's test covers the Work list only. |
+| 148-8 | The Team creates a real program and enrolls real members from the admin page "Programs" | After the switch goes to the Team | Not yet | Only real use can show it. |
+
 
 ## Step 149: Profile audit by Dela AI (switch profile_audit on for the Lawfecta Team and the test accounts; profile_audit_score off; check file docs/tests/profile-audit-chatgpt-prompt.md)
 
