@@ -7927,6 +7927,59 @@ async function communityManage(ctx: Ctx) {
   if (r?.ok && r.path) { await comDrop(ctx, r.path); delete r.path; }
   return json(ctx, r);
 }
+// ---------- Step 147: the Member Vault (docs/briefs/step-147-community-vault.md) ----------
+// The Team pastes an embed code or an address on the admin page. Nothing of the pasted code is kept or shown except
+// one address: the src of its first <iframe>, or else of its first <script> (with that tag's data- values, which
+// are names and plain words). The address must be https, with no name, password or port in it. The database then
+// holds its host to the list in the setting community.vault_hosts (dela_admin_vault_save) and decides.
+export type VaultEmbed = { url: string; kind: "frame" | "script"; data: Record<string, string> };
+const VAULT_ATTR = /\s([a-zA-Z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+function vaultAttrs(tag: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of tag.matchAll(VAULT_ATTR)) { const k = m[1].toLowerCase(); if (!(k in out)) out[k] = (m[2] ?? m[3] ?? m[4] ?? "").replace(/&amp;/gi, "&").trim(); }
+  return out;
+}
+function vaultAddress(src: string): string | null {
+  const raw = src.trim();
+  if (!raw || raw.length > 600 || /[\s"'<>\\`]/.test(raw) || /[\u0000-\u001f\u007f]/.test(raw)) return null;
+  let u: URL;
+  try { u = new URL(raw.startsWith("//") ? "https:" + raw : raw); } catch { return null; }
+  if (u.protocol !== "https:" || u.username || u.password || u.port || !u.hostname.includes(".")) return null;
+  return u.href.length <= 600 ? u.href : null;
+}
+export function vaultEmbed(pasted: string): { ok: true; embed: VaultEmbed } | { ok: false; reason: "no_address" | "bad_address" } {
+  const text = pasted.trim();
+  if (!text) return { ok: false, reason: "no_address" };
+  if (!text.includes("<")) { const url = vaultAddress(text); return url ? { ok: true, embed: { url, kind: "frame", data: {} } } : { ok: false, reason: "bad_address" }; }
+  const first = (name: string) => { for (const m of text.matchAll(new RegExp("<" + name + "\\b[^>]*>", "gi"))) { const a = vaultAttrs(m[0]); if (a.src) return a; } return null; };
+  const frame = first("iframe"), script = frame ? null : first("script");
+  const a = frame ?? script;
+  if (!a) return { ok: false, reason: "no_address" };
+  const url = vaultAddress(a.src);
+  if (!url) return { ok: false, reason: "bad_address" };
+  const data: Record<string, string> = {};
+  if (script) for (const [k, v] of Object.entries(script)) { if (/^data-[a-z0-9-]{1,40}$/.test(k) && /^[A-Za-z0-9_.:/ -]{0,200}$/.test(v) && Object.keys(data).length < 8) data[k] = v; }
+  return { ok: true, embed: { url, kind: frame ? "frame" : "script", data } };
+}
+// The admin page saves one vault. The pasted code never reaches the database or a log: only the address taken out.
+async function vaultSave(ctx: Ctx) {
+  const s = await staff(ctx);
+  const b = ctx.body;
+  const p: Record<string, unknown> = { audience: str(b.audience, 20) };
+  if (typeof b.embed === "string") {
+    if (b.embed.length > 4000) return json(ctx, { ok: false, reason: "bad_address" });
+    if (b.embed.trim() === "") p.embed_url = "";
+    else {
+      const e = vaultEmbed(b.embed);
+      if (!e.ok) return json(ctx, { ok: false, reason: e.reason });
+      p.embed_url = e.embed.url; p.embed_kind = e.embed.kind; p.embed_data = e.embed.data;
+    }
+  }
+  if (typeof b.site_path === "string") p.site_path = str(b.site_path, 220).trim();
+  if (typeof b.source_type === "string") p.source_type = str(b.source_type, 20);
+  if (typeof b.enabled === "boolean") p.enabled = b.enabled;
+  return json(ctx, await rpc(ctx, "dela_admin_vault_save", { p_actor: s.person_id, p }));
+}
 // Recent activity: the newest promotions and community articles from freelancers, read from the website at most every
 // community.refresh_minutes and kept. Attorneys see both; freelancers see articles. If the website does not answer,
 // the last good copy is shown with its time.
@@ -13036,6 +13089,10 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /community/image": return await communityImage(ctx);
       case "POST /community/image/remove": return await communityImageRemove(ctx);
       case "POST /community/manage": return await communityManage(ctx);
+      // Step 147: the Member Vault (switch community_vault). The member's side is checked in the database before any source is sent.
+      case "GET /community/vault": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_vault_get", { p_person: s.person_id, p_side: s.side, p_preview: str(ctx.url.searchParams.get("preview"), 20) })); }
+      case "GET /admin/vaults": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_vaults", { p_actor: s.person_id })); }
+      case "POST /admin/vaults/save": return await vaultSave(ctx);
       case "GET /admin/discussions": { const s = await staff(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_admin_discussions", { p_actor: s.person_id, p: { board: str(q.get("board"), 20), state: str(q.get("state"), 20), label: uuid(q.get("label")) ?? "", q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } })); }
       case "GET /admin/discussions/edits": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_discussion_edits", { p_actor: s.person_id, p_topic: need(uuid(ctx.url.searchParams.get("id"))) })); }
       case "POST /admin/discussions/label": {

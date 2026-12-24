@@ -50,6 +50,9 @@ export const SHOTS = [
   { id: "community-hub/2", as: ATT, tab: "community", prep: "hub", tight: true, click: ["#hb-ask"], boxes: ["Choose a space", "#hb-c-audience", "#hb-c-label", "Question or discussion title", "Details", "Add image", "Post discussion"] },
   { id: "community-hub/3", as: ATT, tab: "community", prep: "hub", tight: true, click: ['#hb-nav [data-view="discussions"]'], boxes: ["#hb-spacetabs", "#hb-local", "#hb-label", "#hb-chips", "New discussion"] },
   { id: "community-hub/4", as: ATT, tab: "community", prep: "hub", tight: true, tall: 1000, height: 900, click: ['#hb-nav [data-view="discussions"]', "#hb-results .hb-title"], boxes: ["Mark as the answer", ".hb-a-reply", ".hb-kids", "#hb-reply", "Post reply"] },
+  // Step 147: the Member Vault (switch community_vault), while it says "Coming soon": no vault has a source yet
+  { id: "community-vault/1", as: ATT, tab: "community", prep: "vault", tight: true, tall: 1180, height: 1040, boxes: ['#hb-nav [data-view="vault"]', "#hb-vaultcard"] },
+  { id: "community-vault/2", as: ATT, tab: "community", prep: "vault", tight: true, click: ['#hb-nav [data-view="vault"]'], boxes: ["#hb-v-title", ".hb-vault-bar", "#hb-v-soon"] },
   { id: "webhooks/1", as: ATT, tab: "ai", boxes: ["Advanced: webhooks"], scroll: "text=Advanced: webhooks" },
   { id: "quick-start-attorney/1", as: ATT, tab: "setup", boxes: ["Get set up"] },
   { id: "quick-start-freelancer/1", as: FL, tab: "profile", click: ["Hide checklist"], scroll: "label:has-text(\"Summary\")", boxes: ["Headline", "Summary"] },
@@ -112,6 +115,11 @@ const PREP = {
       update community_replies set parent_id = null, reply_to = null where topic_id in (select id from community_topics where request_id like 'help-hub-%');
       delete from community_replies where topic_id in (select id from community_topics where request_id like 'help-hub-%');
       delete from community_topics where request_id like 'help-hub-%'; select 1`),
+  ],
+  // Step 147: the new Community with the Member Vault on. No vault has a source, so the page says "Coming soon"
+  vault: [
+    async () => { await PREP.hub[0](); await sql("update feature_switches set state = 'everyone' where key = 'community_vault'; select 1"); },
+    async () => { await sql("update feature_switches set state = 'off' where key = 'community_vault'; select 1"); await PREP.hub[1](); },
   ],
   keyOn: [
     () => sql(`delete from ai_keys where scope = 'person' and person_id = ${person(ATT)} and side = 'attorney';
