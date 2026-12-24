@@ -621,6 +621,10 @@ const SEARCH = "Search roles, specialties, tasks and software";
       t = await waitFor(p, "Recent activity");
       t = await waitFor(p, "Five intake mistakes");
       ok(t.includes("New promotions and articles from freelancers on Lawfecta.") && t.includes("Article") && t.includes("Promotion") && t.includes("10% off the first project") && !t.includes("555-0199"), "step 69: the attorney's Home shows Recent activity with a promotion and an article, without contact details");
+      // Step 152 fix: "View profile" beside an article opens the member's Articles tab (it opened Overview)
+      await dela(p).locator("#home-activity-list > div", { hasText: "Five intake mistakes" }).getByRole("button", { name: /^View the profile of / }).click();
+      await dela(p).locator("#tp-tab-articles[aria-selected=true]").waitFor({ timeout: 10000 }).catch(() => {});
+      ok(await dela(p).locator("#tp-tab-articles").getAttribute("aria-selected") === "true" && p.url().includes("person="), "step 152 fix: \"View profile\" beside an article on Home opens that member's Articles tab, and the address names the member: " + (await dela(p).getByRole("tab").allInnerTexts()).join("|"));
       await s.ctx.close();
       s = await open(browser, "DELA-App", ATT, "&tab=community"); p = s.page;
       t = await waitFor(p, "Talk with other members.");

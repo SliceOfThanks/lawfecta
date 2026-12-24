@@ -18713,7 +18713,7 @@
           h("div", { class: "grow" }, h("div", null, h("span", { class: "badge" + (x.kind === "promotion" ? " ready" : ""), text: x.kind === "promotion" ? "Promotion" : "Article" }), " ", h("b", { text: x.title })),
             h("div", { class: "small muted", text: x.name + (x.headline ? ", " + x.headline : "") + (x.at ? " | " + D.date(x.at) : "") + (x.ends ? " | until " + D.date(x.ends) : "") }),
             x.text ? h("div", { class: "small", style: "margin-top:2px", text: x.text }) : null),
-          att && (me.switches || {}).talent_search ? h("button", { class: "ghost small", type: "button", "aria-label": "View the profile of " + x.name, onclick: function () { talentTab = x.kind === "promotion" ? "overview" : "articles"; tab = "talent"; openTalentProfile(x.person_id); } }, "View profile") : null));
+          att && (me.switches || {}).talent_search ? h("button", { class: "ghost small", type: "button", "aria-label": "View the profile of " + x.name, onclick: mpOpenProfile(x, x.kind === "promotion" ? "overview" : "articles") }, "View profile") : null));
       });
       if (r.website_ok === false) list.appendChild(h("p", { class: "small muted", text: "The website did not answer just now. This is the list as last read" + (r.fetched_at ? ", " + D.dateTime(r.fetched_at) : "") + "." }));
     }).catch(function () { card.hidden = true; });
