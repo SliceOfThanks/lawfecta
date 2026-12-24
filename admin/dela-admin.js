@@ -24,7 +24,7 @@
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
   var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["help", "Help Center"], ["training", "Dela AI training"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
-    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["audit", "Audit log"], ["jobs", "Jobs"]];
+    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["discussions", "Discussions"], ["audit", "Audit log"], ["jobs", "Jobs"]];
   // Someone whose only team role is "growth" starts on the one page they may open
   // Step 98: the Team opens on To do (what waits on them); finance staff, who do no checks, on Release Control
   var mayCheck = (me.staff || []).some(function (x) { return x === "owner" || x === "reviewer" || x === "support"; });
@@ -107,7 +107,7 @@
   // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
   var NLA = !!((me.switches || {}).new_layout);
   var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "referrals", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "training", "aifiles", "catalog", "trials", "usage", "code"]],
-    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "audit", "jobs"]]];
+    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "discussions", "audit", "jobs"]]];
   var LABEL = { account: "My account" };
   TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
   function pref(key, val) {
@@ -307,7 +307,7 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
+    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, discussions: discussions, audit: audit, jobs: jobs })[tab]();
   }
 
   // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
@@ -1698,6 +1698,101 @@
               api.post("/admin/holds/release", { id: x.id, evidence: ev }).then(check).then(function () { ok("Released"); holds(); }).catch(fail);
             } }, "Release")));
         })))) : h("p", { class: "muted", text: "No active holds." })));
+    }).catch(fail);
+  }
+
+  // Step 145: every Community discussion in one place, with the Lawfecta Team's actions and the label list
+  var dq = { board: "", state: "", label: "", q: "", offset: 0, open: "" };
+  var DQ_STATES = [["", "Every state"], ["needs_answer", "Needs an answer"], ["solved", "Solved"], ["reported", "Reported"], ["pinned", "Pinned"], ["closed", "Closed"], ["removed", "Removed"], ["images", "Has images"]];
+  var DQ_ERR = { reason_needed: "Write the reason first (at least 5 letters). The member is told.", too_many_pins: "This space already has its full number of pinned discussions. Unpin one first.",
+    author_cannot_read: "The member who started this discussion cannot read that space, so it cannot be moved there.", not_found: "That is not there any more. Reload the list.",
+    name_needed: "Write a label name of 2 to 40 letters.", name_taken: "A label with that name is already on the list.", label_not_found: "That label is not on the list any more.", forbidden: "Only the Lawfecta Team can do that." };
+  function discussions() {
+    var say = function (e) { var r = e && (e.reason || e.message); D.toast(app, DQ_ERR[r] || "That did not work. Try again.", true); };
+    var good = function (r) { if (!r || r.ok === false) { var e = new Error((r && r.reason) || "no"); e.reason = r && r.reason; throw e; } return r; };
+    var qs = Object.keys(dq).filter(function (k) { return k !== "open" && dq[k] !== "" && dq[k] !== 0; }).map(function (k) { return k + "=" + encodeURIComponent(dq[k]); }).join("&");
+    api.get("/admin/discussions" + (qs ? "?" + qs : "")).then(good).then(function (r) {
+      var st = r.stats || {}, labels = r.labels || [], spaces = r.spaces || [];
+      var tile = function (id, label, n) { return h("div", { class: "tile col", id: id }, h("div", { class: "muted small", text: label }), h("div", { class: "stat", text: String(n || 0) })); };
+      var act = function (bodyOf, text) { return function () { api.post("/community/manage", bodyOf()).then(good).then(function () { ok(text); discussions(); }).catch(say); }; };
+      var q = h("input", { id: "dq-q", type: "search", "aria-label": "Words to find", maxlength: "80", placeholder: "Words in a title, a post or a reply", value: dq.q, style: "flex:1;min-width:200px" });
+      var pick = function (id, label, list, cur) { return h("select", { id: id, "aria-label": label }, list.map(function (x) { return h("option", { value: x[0], text: x[1], selected: x[0] === cur }); })); };
+      var sBoard = pick("dq-board", "Space", [["", "Every space"]].concat(spaces.map(function (x) { return [x.key, x.name]; })), dq.board);
+      var sLabel = pick("dq-label", "Label", [["", "Every label"]].concat(labels.map(function (l) { return [l.id, l.name + (l.hidden ? " (hidden)" : "")]; })), dq.label);
+      var sState = pick("dq-state", "State", DQ_STATES, dq.state);
+      var go = function () { dq.q = q.value.trim(); dq.board = sBoard.value; dq.label = sLabel.value; dq.state = sState.value; dq.offset = 0; dq.open = ""; discussions(); };
+      q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+      var badge = function (text, cls) { return h("span", { class: "badge" + (cls ? " " + cls : ""), style: "margin:0 4px 4px 0", text: text }); };
+      function panel(x) {
+        var why = h("input", { "aria-label": "Reason", maxlength: "500", placeholder: "Reason, for closing or removing. The member is told.", style: "flex:1;min-width:220px" });
+        var lab = pick("dq-m-label", "Label for this discussion", [["", "No label"]].concat(labels.map(function (l) { return [l.id, l.name + (l.hidden ? " (hidden)" : "")]; })), x.label_id || "");
+        var mv = pick("dq-m-space", "Space to move to", spaces.filter(function (sp) { return sp.key !== x.board; }).map(function (sp) { return [sp.key, sp.name]; }), "");
+        var edits = h("div", { id: "dq-edits" });
+        var showEdits = function () {
+          D.clear(edits); edits.appendChild(h("p", { class: "muted", text: "Loading..." }));
+          api.get("/admin/discussions/edits?id=" + x.id).then(good).then(function (e) {
+            D.clear(edits);
+            if (!e.edits.length) { edits.appendChild(h("p", { class: "muted", text: "No post in this discussion was edited." })); return; }
+            e.edits.forEach(function (d) {
+              edits.appendChild(h("div", { class: "tile", style: "margin:6px 0" }, h("div", { class: "muted small", text: (d.what === "reply" ? "A reply" : "The discussion") + ", edited by " + (d.editor || "a member") + " on " + D.dateTime(d.created_at) + ". Before the edit it said:" }),
+                d.cleared_at ? h("p", { class: "muted", text: "Cleared by the Lawfecta Team on " + D.dateTime(d.cleared_at) + "." }) : h("div", null, d.old_title ? h("p", { style: "margin:6px 0 0;font-weight:700", text: d.old_title }) : null, h("p", { style: "margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere", text: d.old_body }))));
+            });
+            if (e.edits.some(function (d) { return !d.cleared_at; })) edits.appendChild(h("button", { class: "ghost small", type: "button", id: "dq-clear", onclick: function () {
+              var ids = {}, calls = [];
+              e.edits.forEach(function (d) { if (!d.cleared_at) ids[d.reply_id ? "r:" + d.reply_id : "t:" + d.topic_id] = 1; });
+              Object.keys(ids).forEach(function (k) { calls.push(api.post("/community/manage", k.charAt(0) === "r" ? { action: "clear_edits", reply_id: k.slice(2) } : { action: "clear_edits", topic_id: k.slice(2) }).then(good)); });
+              Promise.all(calls).then(function () { ok("Earlier wording cleared."); showEdits(); }).catch(say);
+            } }, "Clear earlier wording"));
+          }).catch(say);
+        };
+        var gone = x.status === "removed";
+        return h("div", { id: "dq-manage", class: "col", style: "gap:10px;padding:6px 0" },
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+            gone ? null : h("button", { class: "ghost small", type: "button", id: "dq-pin", onclick: act(function () { return { action: x.pinned ? "unpin" : "pin", topic_id: x.id }; }, x.pinned ? "Unpinned." : "Pinned to the top of its space.") }, x.pinned ? "Unpin" : "Pin to the top"),
+            gone ? null : x.closed ? h("button", { class: "ghost small", type: "button", id: "dq-reopen", onclick: act(function () { return { action: "reopen", topic_id: x.id }; }, "Reopened.") }, "Reopen discussion") : null,
+            h("button", { class: "ghost small", type: "button", id: "dq-edits-show", onclick: showEdits }, "Earlier wording" + (x.edits ? " (" + x.edits + ")" : ""))),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, lab, h("button", { class: "ghost small", type: "button", id: "dq-label-save", onclick: act(function () { return { action: "label", topic_id: x.id, label_id: lab.value }; }, "Label saved.") }, "Save label"),
+            mv.options.length ? mv : null, mv.options.length ? h("button", { class: "ghost small", type: "button", id: "dq-move", onclick: act(function () { return { action: "move", topic_id: x.id, board: mv.value }; }, "Moved. The member who started it was told.") }, "Move to this space") : null),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, gone ? null : why,
+            gone || x.closed ? null : h("button", { class: "ghost small", type: "button", id: "dq-close", onclick: act(function () { return { action: "close", topic_id: x.id, reason: why.value }; }, "Closed. The member who started it was told why.") }, "Close discussion"),
+            gone ? h("button", { class: "ghost small", type: "button", id: "dq-back", onclick: function () { api.post("/community/moderate", { topic_id: x.id, remove: false }).then(good).then(function () { ok("Put back."); discussions(); }).catch(say); } }, "Put back")
+              : h("button", { class: "ghost small", type: "button", id: "dq-remove", onclick: function () { api.post("/community/moderate", { topic_id: x.id, remove: true, reason: why.value }).then(good).then(function () { ok("Removed. The author was told why."); discussions(); }).catch(say); } }, "Remove discussion")),
+          x.closed && x.closed_reason ? h("p", { class: "muted small", style: "margin:0", text: "Closed. Reason: " + x.closed_reason }) : null,
+          gone && x.removed_reason ? h("p", { class: "muted small", style: "margin:0", text: "Removed. Reason: " + x.removed_reason }) : null, edits);
+      }
+      var rows = [];
+      (r.rows || []).forEach(function (x) {
+        rows.push(h("tr", { "data-topic": x.id }, h("td", null, h("strong", { style: "overflow-wrap:anywhere", text: x.title }), h("div", { class: "muted small", text: (x.author.name || "A member") + ", " + (x.author.role || "") })),
+          h("td", { text: x.board_name }), h("td", { text: x.label || "" }), h("td", { text: String(x.replies) }), h("td", { text: D.dateTime(x.last_at) }),
+          h("td", null, x.reports ? badge("Reported " + x.reports, "bad") : null, x.status === "removed" ? badge("Removed", "held") : null, x.pinned ? badge("Pinned") : null, x.closed ? badge("Closed") : null,
+            x.status === "open" && x.solved ? badge("Solved") : null, x.status === "open" && !x.replies ? badge("Needs an answer") : null, x.images ? badge(x.images + (x.images === 1 ? " image" : " images")) : null,
+            x.status === "open" && !x.reports && !x.pinned && !x.closed && !x.solved && x.replies && !x.images ? badge("Open") : null),
+          h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("a", { class: "btn ghost small", href: "/dela?tab=community&topic=" + x.id, target: "_blank", rel: "noopener" }, "Open"),
+            h("button", { class: "ghost small", type: "button", "aria-expanded": String(dq.open === x.id), onclick: function () { dq.open = dq.open === x.id ? "" : x.id; discussions(); } }, "Manage")))));
+        if (dq.open === x.id) rows.push(h("tr", null, h("td", { colspan: "7" }, panel(x))));
+      });
+      var to = r.offset + (r.rows || []).length;
+      var newName = h("input", { id: "dq-l-new", "aria-label": "Name of a new label", maxlength: "40", placeholder: "A new label", style: "flex:1;min-width:180px" });
+      var saveLabel = function (b, text) { api.post("/admin/discussions/label", b).then(good).then(function () { ok(text); discussions(); }).catch(say); };
+      body(h("div", null, pageHead("Discussions", "discussions"),
+        h("p", { class: "muted", text: "Every Community discussion. Reported ones come first, then the newest activity. A member sees these changes in Community at once." }),
+        h("div", { class: "grid", id: "dq-stats" }, tile("dq-s-needs", "Need an answer", st.needs_answer), tile("dq-s-reported", "Reported posts waiting", st.reported), tile("dq-s-topics", "New discussions, last 7 days", st.week_topics), tile("dq-s-replies", "New replies, last 7 days", st.week_replies)),
+        h("p", { class: "muted small", id: "dq-spaces", text: "Open discussions by space: " + spaces.map(function (x) { return x.name + " " + x.open; }).join(" · ") + ". Up to " + r.pins_per_space + " pinned in one space." }),
+        h("div", { class: "card" }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, q, sBoard, sLabel, sState, h("button", { class: "small", type: "button", id: "dq-go", onclick: go }, "Show"))),
+        rows.length ? h("div", { class: "card scroll" }, h("table", { id: "dq-table" }, h("thead", null, h("tr", null, ["Discussion", "Space", "Label", "Replies", "Last activity", "State", "Actions"].map(function (x) { return h("th", { text: x }); }))), h("tbody", null, rows)))
+          : h("p", { class: "muted", id: "dq-none", text: "No discussion matches." }),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin:8px 0" }, h("span", { class: "grow small muted", id: "dq-count", text: r.total ? "Showing " + (r.offset + 1) + " to " + to + " of " + r.total + "." : "" }),
+          r.offset > 0 ? h("button", { class: "ghost small", type: "button", onclick: function () { dq.offset = Math.max(0, r.offset - r.limit); dq.open = ""; discussions(); } }, "Previous") : null,
+          to < r.total ? h("button", { class: "ghost small", type: "button", onclick: function () { dq.offset = r.offset + r.limit; dq.open = ""; discussions(); } }, "Next") : null),
+        h("div", { class: "card", id: "dq-labels" }, h("h2", { style: "margin-top:0", text: "Labels" }),
+          h("p", { class: "muted small", text: "One list for every space. A member picks one label when posting and can filter a space by it. A hidden label stays on the discussions that carry it and is no longer offered." }),
+          h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["Label", "Order", "Discussions", ""].map(function (x) { return h("th", { text: x }); }))), h("tbody", null, labels.map(function (l) {
+            var nm = h("input", { "aria-label": "Name of the label " + l.name, maxlength: "40", value: l.name }), so = h("input", { "aria-label": "Order of the label " + l.name, type: "number", value: String(l.sort), style: "width:90px" });
+            return h("tr", { "data-label": l.name }, h("td", null, nm, l.hidden ? h("span", { class: "badge held", style: "margin-left:6px", text: "Hidden" }) : null), h("td", null, so), h("td", { text: String(l.used) }),
+              h("td", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("button", { class: "ghost small", type: "button", onclick: function () { saveLabel({ id: l.id, name: nm.value, sort: so.value }, "Label saved."); } }, "Save"),
+                h("button", { class: "ghost small", type: "button", onclick: function () { saveLabel({ id: l.id, hidden: !l.hidden }, l.hidden ? "The label is offered again." : "The label is hidden."); } }, l.hidden ? "Show" : "Hide"))));
+          })))),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, newName, h("button", { class: "small", type: "button", id: "dq-l-add", onclick: function () { saveLabel({ name: newName.value }, "Label added."); } }, "Add label")))));
     }).catch(fail);
   }
 
@@ -3939,6 +4034,7 @@
     ai_connector: "Members who connected Dela AI to ChatGPT or Claude. The connector reads documents, saves drafts and suggests changes; changes are accepted on the Dela AI website. Stop ends one connection at once. To stop all of them, use the emergency pause (ChatGPT and Claude connector) or the mcp_connector switch.",
     ai_recorder: "Recordings by month: started, finished uploading, ready for review, failed analysis, abandoned (never finished after a day), and built into a document. Use this to judge whether a desktop helper is worth building later.",
     ai_refused: "Files Dela AI did not keep, with the reason. These are deleted from storage straight away.",
+    discussions: "Every Community discussion in one list, reported ones first. \"Manage\" on a row pins it to the top of its space, closes it (it stays readable and takes no more replies), changes its label, moves it to another space, removes it or puts it back, and shows what its posts said before each edit. The \"Labels\" card at the bottom is the list members pick from.",
     jobs: "Background work Dela AI does on its own, such as sending emails, reminders and the daily summary. It runs every minute and retries problems with longer waits.",
     health: "Dela AI asks Stripe, the website and the email service whether they answer, asks Stripe how recent refunds ended, and looks in its own database for failed jobs, emails, payments, payouts and refunds. Change how often in Settings, \"Hours between two checks\".",
     jobs_problems: "About background jobs only, not about the six-hour check above. Jobs that are waiting to retry (delayed), failed for good (dead) or failed once. The last error says why. Dead jobs count in Problems, last 24 hours on Release Control.",

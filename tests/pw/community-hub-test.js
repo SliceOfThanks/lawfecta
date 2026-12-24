@@ -94,7 +94,7 @@ const TAG = "Hub" + Date.now(); // this run's own word, so an earlier run or ano
     st = await sr(p, `var m = r.querySelector("#hb-compose"); return { title: m.querySelector("h2").textContent, note: m.querySelector(".hb-callout").textContent, labels: [...m.querySelectorAll("label")].map((l) => l.textContent).join(","), spaces: [...m.querySelectorAll("#hb-c-space option")].map((o) => o.textContent).join(","),
       aud: m.querySelector("#hb-c-audience").textContent, ph: m.querySelector("#hb-c-title").placeholder + "|" + m.querySelector("#hb-c-text").placeholder, btns: [...m.querySelectorAll(".modal-foot button")].map((b) => b.textContent).join(","), ai: /Improve with Dela AI/.test(m.textContent) }`);
     ok(st.title === "Ask the Community" && st.note === "Do not include confidential client information or case identifiers.", "the composer opens as a pop-up with its notice");
-    ok(st.labels === "Choose a space,Question or discussion title,Details" && st.spaces === "Everyone,Attorney Room,Help with Lawfecta", "its boxes, and only the attorney's spaces: " + st.spaces);
+    ok(st.labels === "Choose a space,Label (optional),Question or discussion title,Details,This image shows no client or sensitive data. Blur or crop anything that names a client." && st.spaces === "Everyone,Attorney Room,Help with Lawfecta", "its boxes, and only the attorney's spaces: " + st.spaces);
     ok(st.aud === "Who reads it: All Lawfecta members" && st.ph === "What would you like to discuss?|Give the community a little more context.", "who reads it, and the hints");
     ok(st.btns === "Post discussion,Cancel" && !st.ai, "Post discussion and Cancel, and no Improve with Dela AI in this release");
     await dela(p).locator("#hb-c-space").selectOption("attorneys");
@@ -112,7 +112,7 @@ const TAG = "Hub" + Date.now(); // this run's own word, so an earlier run or ano
       n: m.querySelector("#hb-replies-h").textContent, first: (m.querySelector("#hb-first") || {}).textContent, lab: m.querySelector("label[for=hb-reply]").textContent, ph: m.querySelector("#hb-reply").placeholder, send: m.querySelector("#hb-reply-send").textContent, nav: [...r.querySelectorAll("#hb-nav button[aria-selected=true]")].map((b) => b.textContent).join("") }`);
     ok(st.title === `How do you brief a new freelancer? ${TAG}` && st.space === "Everyone" && st.needs, "posting opens the discussion as a pop-up, in its space, marked Needs an answer");
     ok(!/555-201-3344/.test(st.body) && /What goes in your first message/.test(st.body), "the phone number was taken out: " + st.body);
-    ok(st.acts === "Edit", "its author can edit it and cannot report it: " + st.acts);
+    ok(st.acts === "Reply,Edit", "its author can reply and edit it and cannot report it: " + st.acts);
     ok(await sr(p, `return [...r.querySelectorAll("#hb-thread .hb-tools")].every((x) => getComputedStyle(x).display === "none")`), "the reason box stays closed until Report or Remove is clicked");
     ok(st.n === "0 replies" && st.first === "Be the first to answer." && st.lab === "Your reply" && st.ph === "Share helpful, non-confidential advice" && st.send === "Post reply", "the reply box as the mockup writes it");
     ok(st.nav === "Discussions", "behind the pop-up the page moved to Discussions");
@@ -140,13 +140,13 @@ const TAG = "Hub" + Date.now(); // this run's own word, so an earlier run or ano
     ok(st.offer === "Build your professional business" && st.tiles === "Professional Articles", "the freelancer's card, without Member Services or Member Promotions");
     await dela(p).locator("#hb-recent-list .hb-title", { hasText: TAG }).first().click();
     await dela(p).locator("#hb-thread #hb-t-title").waitFor();
-    ok((await sr(p, `return [...r.querySelectorAll("#hb-thread .hb-post.first .hb-acts button")].map((b) => b.textContent).join(",")`)) === "Report", "another member can report the post and cannot edit it or mark an answer");
+    ok((await sr(p, `return [...r.querySelectorAll("#hb-thread .hb-post.first .hb-acts button")].map((b) => b.textContent).join(",")`)) === "Reply,Report", "another member can reply to and report the post and cannot edit it or mark an answer");
     ok((await sr(p, `var n = r.querySelector("#hb-thread #hb-reply-note"); return n && n.getBoundingClientRect().height > 0 ? n.textContent : ""`)) === "Do not include confidential client information or case identifiers.", "the confidential-data notice shows above the reply box");
     await dela(p).locator("#hb-reply").fill("A short goal, the deadline and one example.");
     await dela(p).locator("#hb-reply-send").click();
     await dela(p).locator("#hb-thread .hb-post[data-reply]").waitFor();
     st = await sr(p, `var m = r.querySelector("#hb-thread"); return { n: m.querySelector("#hb-replies-h").textContent, acts: [...m.querySelectorAll(".hb-post[data-reply] .hb-acts button")].map((b) => b.textContent).join(","), needs: !!m.querySelector("#hb-t-needs") }`);
-    ok(st.n === "1 reply" && st.acts === "Edit" && !st.needs, "the reply shows, its author can edit it, and the discussion no longer needs an answer");
+    ok(st.n === "1 reply" && st.acts === "Reply,Edit" && !st.needs, "the reply shows, its author can edit it, and the discussion no longer needs an answer");
     await dela(p).locator("#hb-thread .hb-post[data-reply] .hb-acts button", { hasText: "Edit" }).click();
     await dela(p).locator("#hb-thread .hb-e-text").fill("A short goal, the deadline, and one good example " + TAG + ".");
     ok((await sr(p, `var n = r.querySelector("#hb-thread .hb-post[data-reply] .hb-callout"); return n && n.getBoundingClientRect().height > 0 ? n.textContent : ""`)) === "Do not include confidential client information or case identifiers.", "and above the edit box");
@@ -168,7 +168,7 @@ const TAG = "Hub" + Date.now(); // this run's own word, so an earlier run or ano
     await dela(p).locator("#hb-thread .hb-post[data-reply] .hb-acts button", { hasText: "Mark as the answer" }).click();
     await dela(p).locator("#hb-thread #hb-t-solved").waitFor();
     st = await sr(p, `var m = r.querySelector("#hb-thread"); return { tag: m.querySelector(".hb-post.answer .hb-tag.green").textContent, acts: [...m.querySelectorAll(".hb-post[data-reply] .hb-acts button")].map((b) => b.textContent).join(",") }`);
-    ok(st.tag === "Answer" && st.acts === "Not the answer,Report", "the reply is the Answer, and the author can take the mark back: " + st.acts);
+    ok(st.tag === "Answer" && st.acts === "Reply,Not the answer,Report", "the reply is the Answer, and the author can take the mark back: " + st.acts);
     await shot(p, "thread-solved");
     await dela(p).locator("#hb-t-close").click();
     await dela(p).locator("#hb-recent-list .hb-row").first().waitFor();

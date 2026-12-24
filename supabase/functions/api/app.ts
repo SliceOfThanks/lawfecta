@@ -7826,9 +7826,11 @@ async function communityWrite(ctx: Ctx, kind: "post" | "reply") {
   const body = stripContact(str(ctx.body.body, 6500).trim());
   const warn = await sensitive(ctx, s, title.text + "\n" + body.text, "public");
   if (warn) return json(ctx, warn);
+  // Step 145: the label, the reply answered and the images travel with the post (the database ignores them while the new page is off)
+  const images = comImageIds(ctx.body.images);
   const r = kind === "post"
-    ? await rpc<Record<string, any>>(ctx, "dela_community_post", { p_person: s.person_id, p_side: s.side, p: { board: str(ctx.body.board, 20), title: title.text, body: body.text, request_id: str(ctx.body.request_id, 80) } })
-    : await rpc<Record<string, any>>(ctx, "dela_community_reply", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.body.topic_id)), p_body: body.text, p_request: str(ctx.body.request_id, 80) });
+    ? await rpc<Record<string, any>>(ctx, "dela_hub_post", { p_person: s.person_id, p_side: s.side, p: { board: str(ctx.body.board, 20), title: title.text, body: body.text, request_id: str(ctx.body.request_id, 80), label_id: uuid(ctx.body.label_id) ?? "", images } })
+    : await rpc<Record<string, any>>(ctx, "dela_hub_reply", { p_person: s.person_id, p_side: s.side, p: { topic_id: need(uuid(ctx.body.topic_id)), body: body.text, request_id: str(ctx.body.request_id, 80), reply_to: uuid(ctx.body.reply_to) ?? "", images } });
   const kinds = [...new Set([...title.kinds, ...body.kinds])];
   if (r?.ok && kinds.length) r.removed = { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") };
   return json(ctx, r);
@@ -7842,9 +7844,87 @@ async function communityEdit(ctx: Ctx) {
   const body = stripContact(str(ctx.body.body, 6500).trim());
   const warn = await sensitive(ctx, s, title.text + "\n" + body.text, "public");
   if (warn) return json(ctx, warn);
-  const r = await rpc<Record<string, any>>(ctx, "dela_community_edit", { p_person: s.person_id, p_side: s.side, p: { topic_id: topic ?? "", reply_id: reply ?? "", title: title.text, body: body.text } });
+  const p: Record<string, unknown> = { topic_id: topic ?? "", reply_id: reply ?? "", title: title.text, body: body.text, images: comImageIds(ctx.body.images) };
+  // Step 145: the label changes only when the page sends one (an empty one takes it off)
+  if (!reply && "label_id" in ctx.body) p.label_id = uuid(ctx.body.label_id) ?? "";
+  const r = await rpc<Record<string, any>>(ctx, "dela_hub_edit", { p_person: s.person_id, p_side: s.side, p });
   const kinds = [...new Set([...title.kinds, ...body.kinds])];
   if (r?.ok && kinds.length) r.removed = { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") };
+  return json(ctx, r);
+}
+// ---------- Step 145: images on Community posts, and the Lawfecta Team's actions ----------
+function comImageIds(v: unknown): string[] {
+  return (Array.isArray(v) ? v : []).map((x) => uuid(x)).filter((x): x is string => !!x).slice(0, 10);
+}
+const COM_IMAGE_PATH = /^community\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg)$/;
+async function comDrop(ctx: Ctx, paths: unknown) {
+  const list = (Array.isArray(paths) ? paths : [paths]).filter((x): x is string => typeof x === "string" && COM_IMAGE_PATH.test(x));
+  if (list.length && ctx.deps.storage) await ctx.deps.storage.remove(list).catch((e) => console.error("community_image_remove", String(e).slice(0, 120)));
+}
+// A member sends one image (the file is the request's body). Only a JPG or PNG is kept, with its hidden details
+// dropped. It goes into private storage and waits, unseen, until the member posts.
+async function communityImage(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const lim = await rpc<Record<string, any>>(ctx, "dela_hub_limits", {});
+  const maxKb = Number(lim?.image_max_kb) || 5120, max = maxKb * 1024;
+  if (Number(ctx.req.headers.get("content-length") ?? 0) > max) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: maxKb });
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = ctx.req.body?.getReader();
+  if (reader) for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel().catch(() => undefined); return json(ctx, { ok: false, reason: "photo_too_big", max_kb: maxKb }); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  { let at = 0; for (const c of chunks) { bytes.set(c, at); at += c.length; } }
+  if (!bytes.length) return json(ctx, { ok: false, reason: "bad_request" });
+  const clean = stripImage(bytes);
+  if (!clean) return json(ctx, { ok: false, reason: "not_an_image" });
+  const storage = storageOf(ctx);
+  const file = `${crypto.randomUUID()}.${clean.type}`;
+  const r = await rpc<Record<string, any>>(ctx, "dela_community_image_add", { p_person: s.person_id, p_side: s.side, p_file: file, p_bytes: clean.bytes.length });
+  await comDrop(ctx, r?.stale);
+  if (r) delete r.stale;
+  if (!r?.ok) return json(ctx, r);
+  try { await storage.put(String(r.path), clean.bytes, clean.type === "png" ? "image/png" : "image/jpeg"); }
+  catch (e) { await rpc(ctx, "dela_community_image_drop", { p_person: s.person_id, p_side: s.side, p_id: r.id }).catch(() => undefined); throw e; }
+  return json(ctx, { ok: true, id: r.id, url: await storage.signDownload(String(r.path), 600) });
+}
+async function communityImageRemove(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const r = await rpc<Record<string, any>>(ctx, "dela_community_image_drop", { p_person: s.person_id, p_side: s.side, p_id: need(uuid(ctx.body.id)) });
+  if (r?.ok) { await comDrop(ctx, r.path); delete r.path; }
+  return json(ctx, r);
+}
+// One discussion: each image's place in storage becomes a link that lasts ten minutes. The link is made only here,
+// after the database agreed that this member may read the discussion, and the place itself is never sent.
+async function communityHubTopic(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const r = await rpc<Record<string, any>>(ctx, "dela_hub_topic", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.url.searchParams.get("id"))) });
+  if (r?.ok) {
+    const sign = async (list: unknown) => {
+      const out: Array<Record<string, unknown>> = [];
+      for (const im of (Array.isArray(list) ? list : []) as Array<Record<string, any>>) {
+        const at = String(im.path ?? "");
+        const url = COM_IMAGE_PATH.test(at) && ctx.deps.storage ? await ctx.deps.storage.signDownload(at, 600).catch(() => "") : "";
+        if (url) out.push({ id: im.id, mine: im.mine === true, url });
+      }
+      return out;
+    };
+    r.topic.images = await sign(r.topic.images);
+    for (const x of (r.replies ?? []) as Array<Record<string, any>>) x.images = await sign(x.images);
+  }
+  return json(ctx, r);
+}
+async function communityManage(ctx: Ctx) {
+  const s = await staff(ctx);
+  const b = ctx.body;
+  const r = await rpc<Record<string, any>>(ctx, "dela_community_manage", { p_actor: s.person_id, p: { action: str(b.action, 20), topic_id: uuid(b.topic_id) ?? "", reply_id: uuid(b.reply_id) ?? "",
+    image_id: uuid(b.image_id) ?? "", label_id: uuid(b.label_id) ?? "", board: str(b.board, 20), reason: str(b.reason, 500) } });
+  if (r?.ok && r.path) { await comDrop(ctx, r.path); delete r.path; }
   return json(ctx, r);
 }
 // Recent activity: the newest promotions and community articles from freelancers, read from the website at most every
@@ -12850,7 +12930,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
   try {
     let body: Record<string, unknown> = {};
     // Speech and profile photos arrive as the file itself, not JSON; their handlers read them with their own size limits
-    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/import" && path !== "/profile/image" && path !== "/articles/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
+    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/import" && path !== "/profile/image" && path !== "/articles/image" && path !== "/community/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
       const text = await req.text();
       // A tech catalog upload is the whole CSV, so it may be larger than other requests
       if (text.length > (path === "/admin/catalog/preview" ? 1024 * 1024 : MAX_BODY)) throw new HttpError(413, "too_large");
@@ -12951,8 +13031,21 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /community/feed": return await communityFeed(ctx);
       // Step 144: the new Community (switch community_hub)
       case "GET /community/hub": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_hub_home", { p_person: s.person_id, p_side: s.side })); }
-      case "GET /community/hub/topics": { const s = await memberSide(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_hub_topics", { p_person: s.person_id, p_side: s.side, p: { board: str(q.get("board"), 20), filter: str(q.get("filter"), 20), q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } })); }
-      case "GET /community/hub/topic": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_hub_topic", { p_person: s.person_id, p_side: s.side, p_topic: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "GET /community/hub/topics": { const s = await memberSide(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_hub_topics", { p_person: s.person_id, p_side: s.side, p: { board: str(q.get("board"), 20), filter: str(q.get("filter"), 20), label: uuid(q.get("label")) ?? "", q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } })); }
+      case "GET /community/hub/topic": return await communityHubTopic(ctx);
+      case "POST /community/image": return await communityImage(ctx);
+      case "POST /community/image/remove": return await communityImageRemove(ctx);
+      case "POST /community/manage": return await communityManage(ctx);
+      case "GET /admin/discussions": { const s = await staff(ctx); const q = ctx.url.searchParams; return json(ctx, await rpc(ctx, "dela_admin_discussions", { p_actor: s.person_id, p: { board: str(q.get("board"), 20), state: str(q.get("state"), 20), label: uuid(q.get("label")) ?? "", q: str(q.get("q"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } })); }
+      case "GET /admin/discussions/edits": { const s = await staff(ctx); return json(ctx, await rpc(ctx, "dela_admin_discussion_edits", { p_actor: s.person_id, p_topic: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "POST /admin/discussions/label": {
+        const s = await staff(ctx);
+        const p: Record<string, unknown> = { id: uuid(ctx.body.id) ?? "" };
+        if (typeof ctx.body.name === "string") p.name = str(ctx.body.name, 60);
+        if (typeof ctx.body.hidden === "boolean") p.hidden = ctx.body.hidden;
+        if (ctx.body.sort !== undefined && ctx.body.sort !== "") p.sort = int(ctx.body.sort) ?? "";
+        return json(ctx, await rpc(ctx, "dela_admin_label_save", { p_actor: s.person_id, p }));
+      }
       case "GET /community/hub/articles": {
         const s = await memberSide(ctx);
         const r = await rpc<Record<string, any>>(ctx, "dela_hub_articles", { p_person: s.person_id, p_side: s.side, p: { q: str(ctx.url.searchParams.get("q"), 80), limit: int(ctx.url.searchParams.get("limit")) ?? "" } });

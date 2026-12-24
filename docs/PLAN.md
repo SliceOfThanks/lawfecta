@@ -2,7 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-24): new Community, Release 1 (step 144) released to the Lawfecta Team and the access list, switch community_hub (record 75)
+## Newest (2026-12-24): Community discussions managed (step 145), behind community_hub with Release 1
+- Testing: Stacey's agent runs docs/tests/step-145-community-manage-chatgpt-prompt.md (four logins, each once). The step 144 check passed 36 of 36 on 2026-12-23.
+- Needs work: whatever the check reports; an image upload seen on the site (pilot check 145-2); Stacey's word on the three test discussions and the two help posts with the old name.
+- Next: on Stacey's word, community_hub to Everyone (old guide to draft, change log entry, release hand-off). Then Release 2 of the Community roadmap: Marketplace and Resources, and the help guide for Services and Promotions.
+
+## Earlier (2026-12-24): new Community, Release 1 (step 144) released to the Lawfecta Team and the access list, switch community_hub (record 75)
 - Testing: Stacey's agent runs docs/tests/step-144-community-hub-chatgpt-prompt.md (five logins, each once).
 - Needs work: whatever the check reports; the open items of the AI review (STATUS, step 144).
 - Waiting on Stacey: her check report; her answers if she wants any of the 12 brief answers changed; her word to open community_hub to Everyone (then: old guide "community" to draft, change log entry, release hand-off); whether the Team needs a way to clear the kept earlier wording of an edited post. Before Release 3: the two Baseline.is embed codes.

@@ -47,9 +47,9 @@ export const SHOTS = [
   { id: "dela-in-chatgpt-claude/1", as: ATT, tab: "connect", boxes: ["ChatGPT"] },
   // Step 144: the new Community (switch community_hub), with two made-up discussions
   { id: "community-hub/1", as: ATT, tab: "community", prep: "hub", tight: true, tall: 1180, height: 1040, boxes: ["#hb-search", "#hb-nav", "Ask the Community", "#hb-recent", "#hb-spaces"] },
-  { id: "community-hub/2", as: ATT, tab: "community", prep: "hub", tight: true, click: ["#hb-ask"], boxes: ["Choose a space", "#hb-c-audience", "Question or discussion title", "Details", "Post discussion"] },
-  { id: "community-hub/3", as: ATT, tab: "community", prep: "hub", tight: true, click: ['#hb-nav [data-view="discussions"]'], boxes: ["#hb-spacetabs", "#hb-local", "#hb-chips", "New discussion"] },
-  { id: "community-hub/4", as: ATT, tab: "community", prep: "hub", tight: true, tall: 1000, height: 900, click: ['#hb-nav [data-view="discussions"]', "#hb-results .hb-title"], boxes: ["Mark as the answer", "#hb-reply", "Post reply"] },
+  { id: "community-hub/2", as: ATT, tab: "community", prep: "hub", tight: true, click: ["#hb-ask"], boxes: ["Choose a space", "#hb-c-audience", "#hb-c-label", "Question or discussion title", "Details", "Add image", "Post discussion"] },
+  { id: "community-hub/3", as: ATT, tab: "community", prep: "hub", tight: true, click: ['#hb-nav [data-view="discussions"]'], boxes: ["#hb-spacetabs", "#hb-local", "#hb-label", "#hb-chips", "New discussion"] },
+  { id: "community-hub/4", as: ATT, tab: "community", prep: "hub", tight: true, tall: 1000, height: 900, click: ['#hb-nav [data-view="discussions"]', "#hb-results .hb-title"], boxes: ["Mark as the answer", ".hb-a-reply", ".hb-kids", "#hb-reply", "Post reply"] },
   { id: "webhooks/1", as: ATT, tab: "ai", boxes: ["Advanced: webhooks"], scroll: "text=Advanced: webhooks" },
   { id: "quick-start-attorney/1", as: ATT, tab: "setup", boxes: ["Get set up"] },
   { id: "quick-start-freelancer/1", as: FL, tab: "profile", click: ["Hide checklist"], scroll: "label:has-text(\"Summary\")", boxes: ["Headline", "Summary"] },
@@ -102,9 +102,14 @@ const PREP = {
       select dela_community_post(${person(ATT)}, 'attorney', '{"board":"everyone","title":"How do you brief a new freelancer on a first project?","body":"What do you put in the first message so the work starts well?","request_id":"help-hub-1"}');
       select dela_community_post(${person(FL)}, 'freelancer', '{"board":"everyone","title":"What makes a gig description easy to say yes to?","body":"Attorneys, what do you wish freelancers asked before they send a proposal?","request_id":"help-hub-2"}');
       select dela_community_reply(${person(FL)}, 'freelancer', (select id from community_topics where request_id = 'help-hub-1'), 'A short goal, the deadline, who decides, and one example of finished work.', 'help-hub-3');
+      select dela_hub_reply(${person(ATT)}, 'attorney', jsonb_build_object('topic_id', (select id from community_topics where request_id = 'help-hub-1'), 'reply_to', (select id from community_replies where request_id = 'help-hub-3'), 'body', 'Do you send the example before or after the first call?', 'request_id', 'help-hub-4'));
+      select dela_hub_reply(${person(FL)}, 'freelancer', jsonb_build_object('topic_id', (select id from community_topics where request_id = 'help-hub-1'), 'reply_to', (select id from community_replies where request_id = 'help-hub-4'), 'body', 'Before, so the call is about questions.', 'request_id', 'help-hub-5'));
+      update community_topics set label_id = (select id from community_labels where name = 'Working together') where request_id = 'help-hub-1';
+      update community_replies set created_at = now() + interval '2 seconds' where request_id = 'help-hub-5';
       update community_topics set last_at = now() + interval '1 second' where request_id = 'help-hub-1'; select 1`),
     () => sql(`update feature_switches set state = 'off' where key in ('community_hub', 'master_pages');
       delete from notifications where link in (select '/dela?tab=community&topic=' || id from community_topics where request_id like 'help-hub-%');
+      update community_replies set parent_id = null, reply_to = null where topic_id in (select id from community_topics where request_id like 'help-hub-%');
       delete from community_replies where topic_id in (select id from community_topics where request_id like 'help-hub-%');
       delete from community_topics where request_id like 'help-hub-%'; select 1`),
   ],

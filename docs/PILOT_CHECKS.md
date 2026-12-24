@@ -646,6 +646,15 @@ Stacey 2026-12-22: the agent check on the site (docs/tests/reports/step-143-ai-o
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
-| 144-1 | The new Community page on the site, for an attorney, a freelancer, an agency owner and the Team: the right spaces for each, asking, replying, editing, marking the answer, search and filters | The report of docs/tests/step-144-community-hub-chatgpt-prompt.md | Not yet | Switch on "list". |
+| 144-1 | The new Community page on the site, for an attorney, a freelancer, an agency owner and the Team: the right spaces for each, asking, replying, editing, marking the answer, search and filters | The report of docs/tests/step-144-community-hub-chatgpt-prompt.md | Confirmed 2026-12-23 | 36 of 36 steps passed in Stacey's agent report. Switch on "list". |
 | 144-2 | The notice "Your reply was marked as the answer" reaches the member, and its link opens the discussion | The test agency owner sees the notice under the bell after the owner's step 31 | Not yet | |
 | 144-3 | Real members use the spaces without posting in the wrong one | After the switch goes to Everyone: the Team reads the first discussions in each space | Not yet | Only real use can show it. |
+
+## Community discussions managed (step 145, 2026-12-24, switch community_hub)
+
+| # | What to confirm | How | State | Note |
+|---|---|---|---|---|
+| 145-1 | Labels, a reply to a reply, Pin, Close discussion, Reopen and the admin page "Discussions" on the site | The report of docs/tests/step-145-community-manage-chatgpt-prompt.md | Not yet | |
+| 145-2 | A member adds a JPG or PNG to a post on the site, it shows as a small picture, opens larger, and "Remove image" takes it out | By hand, or the first real post with an image: the agent test uploads no file | Not yet | Storage on the site is only proven by a real upload. |
+| 145-3 | Community on a real phone: the row of links and the spaces scroll sideways, the pop-ups fill the screen, nested replies stay readable | A member or Stacey opens Community on a phone | Not yet | Claude's test checks a 390 wide screen in a desktop browser only. |
+| 145-4 | The Team uses "Discussions" in the admin area for real moderation and finds what it needs | After the switch goes to Everyone | Not yet | Only real use can show it. |

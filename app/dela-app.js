@@ -17046,14 +17046,18 @@
   // the composer as pop-ups. The left menu and the top bar are not touched. The Articles and Events links show the
   // pages of steps 83 and 84 as they are.
   function hubOn() { var sw = me.switches || {}; return !!sw.community && !!sw.community_hub; }
-  var hub = { view: "overview", space: "", filter: "latest", local: "", find: "", offset: 0 };
+  var hub = { view: "overview", space: "", filter: "latest", local: "", find: "", offset: 0, label: "", imgOk: false };
   var HUB_WHO = {
     attorney: { sub: "Connect, learn and grow your law firm.", welcome: "Build a stronger law firm, together.", desc: "Find practical advice, trusted legal support and resources to make delegation easier." },
     freelancer: { sub: "Connect with peers, share expertise and grow your business.", welcome: "Grow your freelance legal business.", desc: "Get support from your peers, share what you know and build your professional visibility." },
     agency: { sub: "Connect with peers and build a stronger agency.", welcome: "Build an agency that can grow with you.", desc: "Exchange ideas with other agency owners, support the freelancer community and develop your team." } };
   var HUB_FILTERS = [["latest", "Latest"], ["unanswered", "Needs an answer"], ["solved", "Solved"]];
   var HUB_ERR = Object.assign({}, COM_ERR, { not_found: "That is not there any more, or this space is not open to you.", not_open: "The new Community is not open for your account yet.", not_yours: "Only the member who started the discussion can mark the answer.",
-    too_many_edits: "You reached the number of edits for one day. You can edit again 24 hours after your earlier edits." });
+    too_many_edits: "You reached the number of edits for one day. You can edit again 24 hours after your earlier edits.",
+    closed: "The Lawfecta Team closed this discussion. To continue, start a new discussion.", label_not_found: "That label is not on the list any more. Pick another one.",
+    photo_too_big: "That image is too big.", not_an_image: "Choose a JPG or PNG image.", too_many_images: "You reached the number of images for one day. You can add more tomorrow.", images_off: "Images are off in Community right now.",
+    too_many_pins: "This space already has its full number of pinned discussions. Unpin one first.", author_cannot_read: "The member who started this discussion cannot read that space, so it cannot be moved there." });
+  var HUB_NOTE = "Do not include confidential client information or case identifiers.";
   function hubFail(e) { var r = e && (e.reason || e.message); D.toast(app, (e && e.note) || HUB_ERR[r] || "That did not work. Try again.", true); }
   function hubAgo(at) {
     var ms = Date.now() - new Date(at).getTime();
@@ -17076,7 +17080,9 @@
   function hubRow(t, open, withSpace) {
     return h("div", { class: "hb-row" }, hubAvatar(t.author),
       h("div", { class: "hb-row-main" }, h("button", { class: "hb-title", type: "button", onclick: function () { open(t.id); } }, t.title),
-        h("div", { class: "hb-meta" }, h("span", { text: [(t.author.name || "A member") + (t.mine ? " (you)" : ""), t.author.role, withSpace ? t.board_name : "", hubAgo(t.last_at)].filter(Boolean).join(" · ") }),
+        h("div", { class: "hb-meta" }, h("span", { text: [(t.author.name || "A member") + (t.mine ? " (you)" : ""), t.author.role, withSpace ? t.board_name : "", "Last activity " + String(hubAgo(t.last_at)).replace(/^J/, "j")].filter(Boolean).join(" · ") }),
+          t.pinned ? h("span", { class: "hb-tag pin", text: "Pinned" }) : null, t.label ? h("span", { class: "hb-tag neutral", text: t.label }) : null,
+          t.closed ? h("span", { class: "hb-tag neutral", text: "Closed" }) : null,
           t.solved ? h("span", { class: "hb-tag green", text: "Solved" }) : t.needs_answer ? h("span", { class: "hb-tag", text: "Needs an answer" }) : null,
           t.edited ? h("span", { class: "hb-tag neutral", text: "Edited" }) : null, t.reported ? h("span", { class: "hb-tag bad", text: "Reported" }) : null)),
       h("span", { class: "hb-count", "aria-label": t.replies + (t.replies === 1 ? " reply" : " replies") }, icon("chat"), " " + t.replies));
@@ -17110,8 +17116,10 @@
       var main = h("div", { class: "hb-main", id: "hb-main" });
       el.appendChild(head); el.appendChild(main);
 
-      function openTopic(id) { hubTopic(id, function () { paint(); }); }
-      function compose(space) { hubCompose(spaces, space || hub.space, function (r, key) { hub.view = "discussions"; hub.space = key; hub.filter = "latest"; hub.local = ""; hub.offset = 0; paint(); openTopic(r.id); }); }
+      var kit = { spaces: spaces, labels: v.labels || [], limits: v.limits || {} };
+      if (hub.label && !kit.labels.some(function (l) { return l.id === hub.label; })) hub.label = "";
+      function openTopic(id) { hubTopic(id, function () { paint(); }, kit); }
+      function compose(space) { hubCompose(kit, space || hub.space, function (r, key) { hub.view = "discussions"; hub.space = key; hub.filter = "latest"; hub.local = ""; hub.offset = 0; paint(); openTopic(r.id); }); }
 
       function listInto(box, query, o) {
         D.clear(box); box.appendChild(h("p", { class: "muted", text: "Loading..." }));
@@ -17200,13 +17208,14 @@
         })));
         var local = h("input", { id: "hb-local", type: "search", "aria-label": "Search this space", maxlength: "80", placeholder: "Search this space", value: hub.local });
         var results = h("div", { id: "hb-results" });
-        var load = function () { listInto(results, { board: cur.key, filter: hub.filter === "latest" ? "" : hub.filter, q: hub.local, offset: hub.offset }, { none: hub.local || hub.filter !== "latest" ? "No discussions match this view." : "No discussions yet. Start the first one with \"New discussion\".", pager: true }); };
+        var load = function () { listInto(results, { board: cur.key, filter: hub.filter === "latest" ? "" : hub.filter, label: hub.label, q: hub.local, offset: hub.offset }, { none: hub.local || hub.label || hub.filter !== "latest" ? "No discussions match this view." : "No discussions yet. Start the first one with \"New discussion\".", pager: true }); };
         var timer = null;
         local.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(function () { hub.local = local.value.trim(); hub.offset = 0; load(); }, 350); });
         local.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); hub.local = local.value.trim(); hub.offset = 0; load(); } });
         var chips = hubChips("hb-chips", hub.filter, function (f) { hub.filter = f; hub.offset = 0; Array.prototype.forEach.call(chips.children, function (b, i) { b.setAttribute("aria-pressed", String(HUB_FILTERS[i][0] === f)); }); load(); });
         main.appendChild(h("section", { class: "hb-panel", id: "hb-space" }, h("div", { class: "hb-panel-h" }, h("div", null, h("h2", { id: "hb-space-name", text: cur.name }), h("small", { id: "hb-space-about", text: cur.about })),
-          h("span", { class: "hb-tag neutral", id: "hb-space-kind", text: cur.kind === "private" ? "Private space" : "Member space" })), h("div", { class: "hb-toolbar" }, local), chips, results));
+          h("span", { class: "hb-tag neutral", id: "hb-space-kind", text: cur.kind === "private" ? "Private space" : "Member space" })), h("div", { class: "hb-toolbar" }, local, kit.labels.length ? h("select", { id: "hb-label", "aria-label": "Show one label", onchange: function (e) { hub.label = e.target.value; hub.offset = 0; load(); } },
+            [h("option", { value: "", text: "All labels" })].concat(kit.labels.map(function (l) { return h("option", { value: l.id, text: l.name, selected: l.id === hub.label }); }))) : null), chips, results));
         load();
       }
 
@@ -17239,116 +17248,245 @@
     return el;
   }
 
-  // The composer, a pop-up: the notice, the space with who reads it, the title, the details
-  function hubCompose(spaces, start, done) {
-    var m = modal("Ask the Community");
+  // Step 145: images on a post. "Add image", the notice, one tick per visit, and the pictures waiting to be posted.
+  // have: how many images the post already carries. Returns the part of the form and the ids to send with the post.
+  function hubImagePicker(limits, have, idp) {
+    var per = (limits || {}).images_per_post || 0, max = Math.max(0, per - (have || 0)), maxKb = (limits || {}).image_max_kb || 0;
+    var ids = [], busy = 0;
+    if (!per) return { el: null, ids: function () { return []; }, busy: function () { return false; } };
+    var thumbs = h("div", { class: "hb-thumbs" }), msg = h("div", { class: "small hb-msg", role: "alert" });
+    var file = h("input", { type: "file", accept: "image/png,image/jpeg", class: "hb-file", "aria-label": "Image file", tabindex: "-1" });
+    var sure = h("input", { type: "checkbox", id: idp + "-img-ok" });
+    sure.checked = !!hub.imgOk;
+    sure.addEventListener("change", function () { hub.imgOk = sure.checked; msg.textContent = ""; });
+    var add = h("button", { class: "ghost small", type: "button", id: idp + "-img-add" }, "Add image");
+    add.addEventListener("click", function () {
+      msg.textContent = "";
+      if (!sure.checked) { msg.textContent = "Tick the box first: the image must show no client or sensitive data."; sure.focus(); return; }
+      if (ids.length >= max) { msg.textContent = "A post takes up to " + per + (per === 1 ? " image." : " images."); return; }
+      file.click();
+    });
+    file.addEventListener("change", function () {
+      var f = file.files && file.files[0];
+      file.value = "";
+      if (!f) return;
+      if (f.type !== "image/png" && f.type !== "image/jpeg") { msg.textContent = HUB_ERR.not_an_image; return; }
+      if (maxKb && f.size > maxKb * 1024) { msg.textContent = "That image is too big. The largest is " + Math.floor(maxKb / 1024) + " MB."; return; }
+      busy++; add.disabled = true; add.textContent = "Adding...";
+      api.raw("/community/image", f, f.type).then(comOk).then(function (r) {
+        ids.push(r.id);
+        var t = h("span", { class: "hb-thumb" }, h("img", { src: r.url, alt: "Image to post" }));
+        t.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () {
+          ids = ids.filter(function (x) { return x !== r.id; }); t.remove(); msg.textContent = "";
+          api.post("/community/image/remove", { id: r.id }).catch(function () {});
+        } }, "Remove"));
+        thumbs.appendChild(t);
+      }).catch(function (e) { msg.textContent = e && e.reason === "photo_too_big" && maxKb ? "That image is too big. The largest is " + Math.floor(maxKb / 1024) + " MB." : HUB_ERR[e && e.reason] || "The image could not be added. Try again."; })
+        .then(function () { busy--; add.disabled = false; add.textContent = "Add image"; });
+    });
+    var el = h("div", { class: "hb-imgs-add", id: idp + "-imgs" }, thumbs, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, add, file,
+        h("span", { class: "small muted", text: "JPG or PNG, up to " + per + (per === 1 ? " image" : " images") + (maxKb ? ", " + Math.floor(maxKb / 1024) + " MB each" : "") + "." })),
+      h("label", { class: "hb-sure", for: idp + "-img-ok" }, sure, h("span", { text: "This image shows no client or sensitive data. Blur or crop anything that names a client." })), msg);
+    return { el: el, ids: function () { return ids.slice(); }, busy: function () { return busy > 0; } };
+  }
+  function hubLabelSelect(id, labels, cur, curName) {
+    var list = labels.slice();
+    if (cur && !list.some(function (l) { return l.id === cur; })) list.push({ id: cur, name: curName || "Label" });
+    return h("select", { id: id }, [h("option", { value: "", text: "No label" })].concat(list.map(function (l) { return h("option", { value: l.id, text: l.name, selected: l.id === cur }); })));
+  }
+
+  // The composer, a pop-up: the notice, the space with who reads it, the label, the title, the details, images
+  function hubCompose(kit, start, done) {
+    var spaces = kit.spaces, m = modal("Ask the Community");
     m.box.id = "hb-compose"; m.box.classList.add("hb-modal");
     var pick = h("select", { id: "hb-c-space" }, spaces.map(function (s) { return h("option", { value: s.key, text: s.name, selected: s.key === start }); }));
     var aud = h("small", { id: "hb-c-audience", class: "hb-aud" });
     var setAud = function () { var s = spaces.filter(function (x) { return x.key === pick.value; })[0]; aud.textContent = s ? "Who reads it: " + s.about : ""; };
     pick.addEventListener("change", setAud); setAud();
+    var label = kit.labels.length ? hubLabelSelect("hb-c-label", kit.labels, "", "") : null;
     var title = h("input", { id: "hb-c-title", maxlength: "160", placeholder: "What would you like to discuss?" });
     var text = h("textarea", { id: "hb-c-text", rows: "6", maxlength: "6000", placeholder: "Give the community a little more context." });
     var msg = h("div", { id: "hb-c-msg", role: "alert", class: "small hb-msg" });
+    var imgs = hubImagePicker(kit.limits, 0, "hb-c");
     var id = newId(), send = h("button", { class: "small", type: "button", id: "hb-c-post" }, "Post discussion");
     send.addEventListener("click", function () {
+      if (imgs.busy()) { msg.textContent = "Wait for the image to finish, then post."; return; }
       send.disabled = true; msg.textContent = "";
-      api.post("/community/post", { board: pick.value, title: title.value, body: text.value, request_id: id }).then(comOk).then(function (r) { m.close(); D.toast(app, "Posted." + comRemovedNote(r)); done(r, pick.value); })
+      api.post("/community/post", { board: pick.value, title: title.value, body: text.value, request_id: id, label_id: label ? label.value : "", images: imgs.ids() }).then(comOk).then(function (r) { m.close(); D.toast(app, "Posted." + comRemovedNote(r)); done(r, pick.value); })
         .catch(function (e) { send.disabled = false; msg.textContent = (e && e.note) || HUB_ERR[e && e.reason] || "That did not work. Try again."; });
     });
-    m.body.appendChild(h("div", { class: "hb-callout", role: "note" }, icon("lock"), h("span", { text: "Do not include confidential client information or case identifiers." })));
+    m.body.appendChild(h("div", { class: "hb-callout", role: "note" }, icon("lock"), h("span", { text: HUB_NOTE })));
     m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-space", text: "Choose a space" }), pick, aud));
+    if (label) m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-label", text: "Label (optional)" }), label));
     m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-title", text: "Question or discussion title" }), title));
     m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-c-text", text: "Details" }), text));
+    if (imgs.el) m.body.appendChild(imgs.el);
     m.body.appendChild(h("p", { class: "small muted", style: "margin:0", text: "No email addresses, phone numbers or links. Dela AI takes contact details out before posting." }));
     m.body.appendChild(msg);
     m.foot.appendChild(send); m.foot.appendChild(h("button", { class: "ghost small", type: "button", id: "hb-c-cancel", onclick: m.close }, "Cancel"));
     title.focus();
   }
 
-  // One discussion, a pop-up: the post, the replies, "Your reply". The author edits their own words and marks the
-  // answer; members report; the Lawfecta Team removes with a reason and puts back.
-  function hubTopic(id, changed) {
+  // One discussion, a pop-up: the post, the replies with their own replies under them, "Your reply". The author edits
+  // their own words and marks the answer; members report; the Lawfecta Team pins, closes, labels, moves and removes.
+  function hubTopic(id, changed, kit) {
     var m = modal("Discussion");
     m.box.id = "hb-thread"; m.box.classList.add("hb-modal");
-    var dirty = false, shut = m.close;
+    var dirty = false, shut = m.close, openB = {};
     m.close = function () { shut(); if (dirty) changed(); };
     m.box.firstChild.appendChild(h("button", { class: "ghost small", type: "button", id: "hb-t-close", onclick: function () { m.close(); } }, "Close"));
     function load() {
       D.clear(m.body); D.clear(m.foot); m.body.appendChild(h("p", { class: "muted", text: "Loading..." }));
       api.get("/community/hub/topic?id=" + id).then(comOk).then(function (r) {
-        var t = r.topic;
+        var t = r.topic, limits = r.limits || kit.limits;
         D.clear(m.body);
         m.box.setAttribute("aria-label", t.title);
-        function again(text) { return function (x) { dirty = true; load(); D.toast(app, text + comRemovedNote(x)); }; }
+        // The list behind the pop-up is redrawn at once (the step 144 check: a removed discussion stayed there until Close)
+        function again(text) { return function (x) { dirty = false; changed(); load(); D.toast(app, text + comRemovedNote(x)); }; }
+        var byId = {}; (r.replies || []).forEach(function (x) { byId[x.id] = x; });
+        // The member a nested reply answers, named as this reader sees them (a freelancer's last name stays short)
+        function toName(rid) { var x = rid && byId[rid]; return x && x.author ? (x.author.name || "A member") : ""; }
+        function manage(body, text) { return api.post("/community/manage", Object.assign({ topic_id: t.id }, body)).then(comOk).then(again(text)).catch(hubFail); }
         function post(p, isTopic) {
           var key = isTopic ? { topic_id: t.id } : { reply_id: p.id }, gone = p.status === "removed";
           var card = h("div", { class: "hb-post" + (isTopic ? " first" : "") + (p.is_answer ? " answer" : "") + (gone ? " gone" : ""), "data-reply": isTopic ? null : p.id });
-          var words = h("div", { class: "hb-words" });
+          var words = h("div", { class: "hb-words" }), slot = h("div", { class: "hb-slot" });
           var acts = h("div", { class: "hb-acts" }), tools = h("div", { class: "row hb-tools", hidden: true });
+          var why = h("input", { "aria-label": isTopic ? "Reason, for the discussion" : "Reason, for this reply", maxlength: "500", placeholder: "Reason", style: "flex:1;min-width:160px" });
+          var toolBtn = h("span", { class: "hb-toolbtn" });
+          tools.appendChild(why); tools.appendChild(toolBtn);
+          // One reason box serves each of the Team's actions on this post: the button beside it says which
+          function ask(label, run) {
+            D.clear(toolBtn);
+            toolBtn.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { run(why.value); } }, label));
+            tools.hidden = false; why.focus();
+          }
           function show() {
             D.clear(words);
-            if (gone) words.appendChild(h("p", { class: "notice", text: "Removed by the Lawfecta Team. Reason: " + (p.removed_reason || "not written") }));
-            else words.appendChild(h("p", { class: "hb-body", text: p.body }));
+            if (gone) { words.appendChild(h("p", { class: "notice", text: "Removed by the Lawfecta Team. Reason: " + (p.removed_reason || "not written") })); return; }
+            words.appendChild(h("p", { class: "hb-body" }, toName(p.to) ? h("span", { class: "hb-to", text: "@" + toName(p.to) + " " }) : null, h("span", { text: p.body })));
+            if ((p.images || []).length) words.appendChild(h("div", { class: "hb-imgs" }, p.images.map(function (im, i) {
+              var box = h("span", { class: "hb-img" }, h("a", { href: im.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "Open image " + (i + 1) + " larger, in a new tab" }, h("img", { src: im.url, alt: "Image " + (i + 1) + " from " + (p.author.name || "a member"), loading: "lazy" })));
+              if (im.mine && p.can_edit) box.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/image/remove", { id: im.id }).then(comOk).then(again("Image removed.")).catch(hubFail); } }, "Remove image"));
+              else if (r.team) box.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { ask("Remove this image", function (reason) { manage({ action: "image_remove", image_id: im.id, reason: reason }, "Image removed. Its owner was told why."); }); } }, "Remove image"));
+              return box;
+            })));
           }
           function edit() {
-            D.clear(words); acts.hidden = true;
+            D.clear(words); D.clear(slot); acts.hidden = true;
             var et = isTopic ? h("input", { "aria-label": "Title", maxlength: "160", value: t.title, class: "hb-e-title" }) : null;
+            var el = isTopic && (kit.labels.length || t.label_id) ? hubLabelSelect("hb-e-label", kit.labels, t.label_id || "", t.label || "") : null;
             var eb = h("textarea", { "aria-label": isTopic ? "Details" : "Your reply", rows: "5", maxlength: "6000", class: "hb-e-text" }); eb.value = p.body;
+            var imgs = hubImagePicker(limits, (p.images || []).length, "hb-e");
             var save = h("button", { class: "small", type: "button" }, "Save changes");
             save.addEventListener("click", function () {
+              if (imgs.busy()) return;
               save.disabled = true;
-              api.post("/community/edit", Object.assign({ title: et ? et.value : "", body: eb.value }, key)).then(comOk).then(again(isTopic ? "Discussion saved." : "Reply saved.")).catch(function (e) { save.disabled = false; hubFail(e); });
+              var body = Object.assign({ title: et ? et.value : "", body: eb.value, images: imgs.ids() }, key);
+              if (el) body.label_id = el.value;
+              api.post("/community/edit", body).then(comOk).then(again(isTopic ? "Discussion saved." : "Reply saved.")).catch(function (e) { save.disabled = false; hubFail(e); });
             });
-            words.appendChild(h("div", { class: "hb-callout hb-callout-s", role: "note" }, icon("lock"), h("span", { text: "Do not include confidential client information or case identifiers." })));
+            words.appendChild(h("div", { class: "hb-callout hb-callout-s", role: "note" }, icon("lock"), h("span", { text: HUB_NOTE })));
             if (et) words.appendChild(et);
+            if (el) { el.setAttribute("aria-label", "Label"); words.appendChild(el); }
             words.appendChild(eb);
+            if (imgs.el && (p.images || []).length < (limits.images_per_post || 0)) words.appendChild(imgs.el);
             words.appendChild(h("div", { class: "row", style: "gap:8px;margin-top:8px" }, save, h("button", { class: "ghost small", type: "button", onclick: function () { acts.hidden = false; show(); } }, "Cancel")));
             eb.focus();
           }
+          // "Reply" under a reply: a small box right there, marked with the name of the member answered
+          function replyHere() {
+            D.clear(slot);
+            var box = h("textarea", { "aria-label": "Your reply to " + (p.author.name || "this member"), rows: "3", maxlength: "6000", placeholder: "Share helpful, non-confidential advice", class: "hb-r-text" });
+            var imgs = hubImagePicker(limits, 0, "hb-r");
+            var rid = newId(), send = h("button", { class: "small", type: "button" }, "Post reply");
+            send.className = "small hb-r-send";
+            send.addEventListener("click", function () {
+              if (imgs.busy()) return;
+              send.disabled = true;
+              api.post("/community/reply", { topic_id: t.id, body: box.value, request_id: rid, reply_to: p.id, images: imgs.ids() }).then(comOk).then(function (x) { openB[p.parent_id || p.id] = true; again("Reply posted.")(x); })
+                .catch(function (e) { send.disabled = false; hubFail(e); });
+            });
+            slot.appendChild(h("div", { class: "hb-replybox" }, h("div", { class: "hb-meta", style: "margin:0 0 6px" }, h("span", { text: "Replying to " }), h("strong", { text: p.author.name || "a member" })),
+              h("div", { class: "hb-callout hb-callout-s", role: "note" }, icon("lock"), h("span", { text: HUB_NOTE })), box, imgs.el,
+              h("div", { class: "row", style: "gap:8px;margin-top:8px" }, send, h("button", { class: "ghost small", type: "button", onclick: function () { D.clear(slot); } }, "Cancel"))));
+            box.focus();
+          }
           show();
-          var why = h("input", { "aria-label": isTopic ? "Reason, for the discussion" : "Reason, for this reply", maxlength: "500", placeholder: "Reason", style: "flex:1;min-width:160px" });
-          tools.appendChild(why);
-          var toggle = function () { tools.hidden = !tools.hidden; if (!tools.hidden) why.focus(); };
+          if (!gone && t.can_reply) acts.appendChild(h("button", { class: "hb-link hb-a-reply", type: "button", onclick: isTopic ? function () { var b = m.body.querySelector("#hb-reply"); if (b) { b.scrollIntoView({ block: "center" }); b.focus(); } } : replyHere }, "Reply"));
           if (!gone && !isTopic && t.can_solve) {
             if (p.is_answer) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/solve", { topic_id: t.id }).then(comOk).then(again("The mark was taken back.")).catch(hubFail); } }, "Not the answer"));
             else acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/solve", { topic_id: t.id, reply_id: p.id }).then(comOk).then(again("Marked as the answer.")).catch(hubFail); } }, "Mark as the answer"));
           }
           if (p.can_edit) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: edit }, "Edit"));
           if (r.team) {
-            if (gone) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/moderate", Object.assign({ remove: false }, key)).then(comOk).then(again("Put back")).catch(hubFail); } }, "Put back"));
-            else {
-              tools.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/community/moderate", Object.assign({ remove: true, reason: why.value }, key)).then(comOk).then(again("Removed. The author was told why.")).catch(hubFail); } }, "Remove this post"));
-              acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: toggle }, "Remove"));
+            if (isTopic && !gone) {
+              acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-pin", onclick: function () { manage({ action: t.pinned ? "unpin" : "pin" }, t.pinned ? "Unpinned." : "Pinned to the top of its space."); } }, t.pinned ? "Unpin" : "Pin"));
+              if (t.closed) acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-reopen", onclick: function () { manage({ action: "reopen" }, "Reopened."); } }, "Reopen discussion"));
+              else acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-close", onclick: function () { ask("Close this discussion", function (reason) { manage({ action: "close", reason: reason }, "Closed. The member who started it was told why."); }); } }, "Close discussion"));
+              acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-label", onclick: function () {
+                D.clear(slot);
+                var sel = hubLabelSelect("hb-m-label-pick", kit.labels, t.label_id || "", t.label || ""); sel.setAttribute("aria-label", "Label");
+                slot.appendChild(h("div", { class: "row hb-tools" }, sel, h("button", { class: "ghost small", type: "button", onclick: function () { manage({ action: "label", label_id: sel.value }, "Label saved."); } }, "Save label")));
+              } }, "Change label"));
+              acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-move", onclick: function () {
+                D.clear(slot);
+                var sel = h("select", { id: "hb-m-move-pick", "aria-label": "Space to move to" }, kit.spaces.filter(function (x) { return x.key !== t.board; }).map(function (x) { return h("option", { value: x.key, text: x.name }); }));
+                slot.appendChild(h("div", { class: "row hb-tools" }, sel, h("button", { class: "ghost small", type: "button", onclick: function () { manage({ action: "move", board: sel.value }, "Moved. The member who started it was told."); } }, "Move here")));
+              } }, "Move"));
             }
+            if (gone) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/moderate", Object.assign({ remove: false }, key)).then(comOk).then(again("Put back")).catch(hubFail); } }, "Put back"));
+            else acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { ask("Remove this post", function (reason) { api.post("/community/moderate", Object.assign({ remove: true, reason: reason }, key)).then(comOk).then(again("Removed. The author was told why.")).catch(hubFail); }); } }, "Remove"));
           } else if (!p.mine && !gone) {
-            tools.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/community/report", Object.assign({ reason: why.value }, key)).then(comOk).then(function () { tools.hidden = true; D.toast(app, "Reported to the Lawfecta Team. Thank you."); }).catch(hubFail); } }, "Send report"));
-            acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: toggle }, "Report"));
+            acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { ask("Send report", function (reason) { api.post("/community/report", Object.assign({ reason: reason }, key)).then(comOk).then(function () { tools.hidden = true; D.toast(app, "Reported to the Lawfecta Team. Thank you."); }).catch(hubFail); }); } }, "Report"));
           }
           card.appendChild(h("div", { class: "hb-post-h" }, hubAvatar(p.author), h("div", { class: "grow", style: "min-width:0" }, h("strong", { text: (p.author.name || "A member") + (p.mine ? " (you)" : "") }),
             hubMeta([p.author.role, hubAgo(p.created_at), p.edited_at ? "Edited" : "", p.reported ? "reported " + p.reported + (p.reported === 1 ? " time" : " times") : ""])),
             p.is_answer ? h("span", { class: "hb-tag green", text: "Answer" }) : null));
           card.appendChild(words);
           if (acts.children.length) card.appendChild(acts);
-          card.appendChild(tools);
+          card.appendChild(tools); card.appendChild(slot);
           return card;
         }
-        m.body.appendChild(h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-bottom:6px" }, h("span", { class: "hb-tag neutral", id: "hb-t-space", text: t.board_name }),
+        m.body.appendChild(h("div", { class: "row", id: "hb-t-tags", style: "gap:6px;flex-wrap:wrap;margin-bottom:6px" }, h("span", { class: "hb-tag neutral", id: "hb-t-space", text: t.board_name }),
+          t.label ? h("span", { class: "hb-tag neutral", id: "hb-t-label", text: t.label }) : null, t.pinned ? h("span", { class: "hb-tag pin", id: "hb-t-pinned", text: "Pinned" }) : null,
+          t.closed ? h("span", { class: "hb-tag neutral", id: "hb-t-closed-tag", text: "Closed" }) : null,
           t.solved ? h("span", { class: "hb-tag green", id: "hb-t-solved", text: "Solved" }) : !r.replies.some(function (x) { return x.status === "open"; }) && t.status === "open" ? h("span", { class: "hb-tag", id: "hb-t-needs", text: "Needs an answer" }) : null));
         m.body.appendChild(h("h2", { class: "hb-t-title", id: "hb-t-title", text: t.title }));
         m.body.appendChild(post(t, true));
         var n = r.replies.filter(function (x) { return x.status === "open"; }).length;
         m.body.appendChild(h("h3", { class: "hb-replies-h", id: "hb-replies-h", text: n + (n === 1 ? " reply" : " replies") }));
-        if (!r.replies.length) m.body.appendChild(h("p", { class: "muted", id: "hb-first", text: "Be the first to answer." }));
-        r.replies.forEach(function (p) { m.body.appendChild(post(p, false)); });
+        if (!r.replies.length) m.body.appendChild(h("p", { class: "muted", id: "hb-first", text: t.closed ? "Nobody answered." : "Be the first to answer." }));
+        // First-level replies, each with the replies to it underneath (oldest first). A long branch is folded.
+        var byId = {}, kids = {};
+        r.replies.forEach(function (p) { byId[p.id] = p; });
+        r.replies.forEach(function (p) { if (p.parent_id && byId[p.parent_id]) (kids[p.parent_id] = kids[p.parent_id] || []).push(p); });
+        r.replies.forEach(function (p) {
+          if (p.parent_id && byId[p.parent_id]) return;
+          var card = post(p, false), under = kids[p.id] || [];
+          m.body.appendChild(card);
+          if (!under.length) return;
+          var branch = h("div", { class: "hb-kids", "data-under": p.id });
+          var fill = function () { D.clear(branch); under.forEach(function (c) { branch.appendChild(post(c, false)); }); };
+          if (under.length > 2 && !openB[p.id]) branch.appendChild(h("button", { class: "hb-link hb-more", type: "button", onclick: function () { openB[p.id] = true; fill(); } }, "Show " + under.length + " replies"));
+          else fill();
+          card.appendChild(branch);
+        });
         if (t.status !== "open") return;
+        if (t.closed) {
+          m.body.appendChild(h("div", { class: "hb-closed", id: "hb-t-closed", role: "note" }, h("strong", { text: "The Lawfecta Team closed this discussion." }),
+            h("span", { text: (t.closed_reason ? " Reason: " + t.closed_reason + (/[.!?]$/.test(t.closed_reason) ? "" : ".") : "") + " You can still read it. To continue, start a new discussion." })));
+          return;
+        }
         var text = h("textarea", { id: "hb-reply", rows: "3", maxlength: "6000", placeholder: "Share helpful, non-confidential advice" });
+        var imgs = hubImagePicker(limits, 0, "hb-y");
         var rid = newId(), send = h("button", { class: "small", type: "button", id: "hb-reply-send" }, "Post reply");
         send.addEventListener("click", function () {
+          if (imgs.busy()) return;
           send.disabled = true;
-          api.post("/community/reply", { topic_id: t.id, body: text.value, request_id: rid }).then(comOk).then(again("Reply posted.")).catch(function (e) { send.disabled = false; hubFail(e); });
+          api.post("/community/reply", { topic_id: t.id, body: text.value, request_id: rid, images: imgs.ids() }).then(comOk).then(again("Reply posted.")).catch(function (e) { send.disabled = false; hubFail(e); });
         });
-        m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-reply", text: "Your reply" }), h("div", { class: "hb-callout hb-callout-s", id: "hb-reply-note", role: "note" }, icon("lock"), h("span", { text: "Do not include confidential client information or case identifiers." })), text));
+        m.body.appendChild(h("div", { class: "hb-field" }, h("label", { for: "hb-reply", text: "Your reply" }), h("div", { class: "hb-callout hb-callout-s", id: "hb-reply-note", role: "note" }, icon("lock"), h("span", { text: HUB_NOTE })), text, imgs.el));
         m.body.appendChild(h("div", { class: "row" }, send));
       }).catch(function (e) { D.clear(m.body); m.body.appendChild(h("p", { class: "notice", role: "alert", id: "hb-t-gone", text: HUB_ERR[e.reason] || "This discussion could not load just now." })); });
     }

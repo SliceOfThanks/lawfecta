@@ -124,7 +124,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # 0761 to 0764 are left free for other chats
          "98": ROOT / "supabase" / "migrations" / "0767_help_gen_fix1.sql",
          # Wave 99: the new Community (step 144, switch community_hub)
-         "99": ROOT / "supabase" / "migrations" / "0771_help_community_hub.sql"}
+         "99": ROOT / "supabase" / "migrations" / "0771_help_community_hub.sql",
+         # Wave 100: the Community guide revised for labels, images, replies to a reply, pinned and closed (step 145)
+         "100": ROOT / "supabase" / "migrations" / "0773_help_community_manage.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
