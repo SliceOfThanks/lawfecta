@@ -17102,6 +17102,7 @@
       var pagesOn = !!(me.switches || {}).master_pages;
       var views = [["overview", "Overview"], ["discussions", "Discussions"]].concat(pagesOn ? [["articles", "Articles"], ["events", "Events"]] : []);
       if (hubMarketOn()) views = hubMarketViews(views, pagesOn); // Step 146: Learning (Resources, Events) and, for attorneys, Marketplace
+      if (vaultOn()) views.push(["vault", "Member Vault"]); // Step 147
       if (hub.view !== "search" && !views.some(function (x) { return x[0] === hub.view; })) hub.view = "overview";
       if (!spaces.some(function (s) { return s.key === hub.space; })) hub.space = spaces.length ? spaces[0].key : "";
       var spaceOf = function (k) { return spaces.filter(function (s) { return s.key === k; })[0] || null; };
@@ -17196,6 +17197,7 @@
             eb.appendChild(h("div", { class: "hb-eventline" }, evDateBlock(e), h("div", { style: "min-width:0" }, h("h3", { text: e.title }), h("p", { class: "hb-meta", text: [evWhen(e), evWhere(e)].filter(Boolean).join(" · ") }), hubLink("View event", open, "hb-view-event"))));
           }).catch(function () { if (eb.isConnected) { D.clear(eb); eb.appendChild(h("p", { class: "muted hb-none", text: "The events could not load just now." })); } });
         }
+        if (vaultOn()) right.appendChild(hubVaultCard(function () { go("vault"); })); // Step 147
         main.appendChild(h("div", { class: "hb-overview" }, left, right));
       }
 
@@ -17241,6 +17243,7 @@
         else if (hub.view === "articles" && pagesOn) { var ab = h("div", { id: "com-body" }); main.appendChild(ab); blogView(ab); }
         else if (hub.view === "events" && pagesOn) { var eb2 = h("div", { id: "com-body" }); main.appendChild(eb2); eventsView(eb2); }
         else if (hubMarketOn() && hubMarketPage(hub.view, main)) { /* Step 146: Resources, Member Services, Member Promotions */ }
+        else if (hub.view === "vault" && vaultOn()) hubVault(main); // Step 147
         else { hub.view = "overview"; overview(); }
       }
       paint();
@@ -17717,6 +17720,86 @@
       head.textContent = "Resources (" + r.total + ")";
       r.resources.forEach(function (x) { list.appendChild(hubResRow(x)); });
     }).catch(function () { if (list.isConnected) { D.clear(list); list.appendChild(h("p", { class: "muted hb-none", text: "The resources could not load just now." })); } });
+  }
+
+  // ---------- Step 147: the Member Vault (docs/briefs/step-147-community-vault.md; the mockups' "Member Vault" page) ----------
+  // Behind the switch community_vault, inside the new Community. One link, two vaults that never mix: the server picks
+  // the vault from the workspace the member is in and sends its source only then. Until a vault has a source the page
+  // says "Coming soon", never an empty frame. A source is shown in a sandboxed frame; nothing the Lawfecta Team pasted
+  // is ever written into this page. The Team can look at both vaults.
+  function vaultOn() { return hubOn() && !!(me.switches || {}).community_vault; }
+  var hubV = { preview: "" };
+  var HUB_VAULT = {
+    attorney: { title: "Attorney Member Vault", sub: "Member benefits curated for attorneys.", who: "For attorneys", hero: "Your practice benefits",
+      tiles: [["work", "Law firm tools", "Software and operational benefits"], ["book", "Professional development", "Educational opportunities"], ["target", "Member offers", "Curated partner benefits"], ["layers", "Practice growth", "Tools for efficient operations"]] },
+    freelancer: { title: "Freelancer Member Vault", sub: "Member benefits for freelancers and agencies.", who: "For freelancers and agencies", hero: "Your professional benefits",
+      tiles: [["screen", "Freelance business tools", "Tools and software benefits"], ["book", "Career development", "Learning opportunities"], ["target", "Member offers", "Curated partner benefits"], ["earnings", "Business growth", "Support for growing your business"]] } };
+  var VAULT_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads";
+  // The card on the Overview, as the mockups draw it
+  function hubVaultCard(open) {
+    var w = HUB_VAULT[me.side === "attorney" ? "attorney" : "freelancer"], p = hubPanel("Member Vault", null, "hb-vaultcard");
+    p.appendChild(h("div", { class: "hb-eventline" }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("lock")),
+      h("div", { style: "min-width:0" }, h("h3", { text: w.title }), h("p", { class: "hb-meta", text: "Benefits, tools and curated content." }), hubLink("Open vault", open, "hb-open-vault"))));
+    return p;
+  }
+  // A script embed gets a page of our own making inside the frame: the script's address and its data- values (names
+  // and plain words, checked again here), and nothing else. The frame has no access to this page or to the login.
+  function vaultDoc(src) {
+    var esc = function (t) { return String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+    var data = Object.keys(src.data || {}).filter(function (k) { return /^data-[a-z0-9-]{1,40}$/.test(k) && /^[A-Za-z0-9_.:\/ -]{0,200}$/.test(String(src.data[k])); })
+      .map(function (k) { return " " + k + "=\"" + esc(src.data[k]) + "\""; }).join("");
+    return "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><base target=\"_blank\"><style>html,body{margin:0;font-family:system-ui,sans-serif}</style></head><body>" +
+      "<script src=\"" + esc(src.url) + "\"" + data + "></scr" + "ipt></body></html>";
+  }
+  function hubVault(main) {
+    var box = h("div", { id: "hb-vault" }, h("p", { class: "muted", text: "Loading..." }));
+    main.appendChild(box);
+    function load() {
+      api.get("/community/vault" + (hubV.preview ? "?preview=" + encodeURIComponent(hubV.preview) : "")).then(function (r) {
+        if (!box.isConnected) return;
+        D.clear(box);
+        if (!r || r.ok === false || !r.on || !HUB_VAULT[r.audience]) { box.appendChild(h("p", { class: "notice", role: "alert", id: "hb-v-none", text: "The Member Vault is not open for your account yet." })); return; }
+        var w = HUB_VAULT[r.audience], src = r.source || null;
+        var ready = r.state === "ready" && !!src && /^https:\/\/[^\s"'<>]+$/.test(String(src.url || ""));
+        box.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: "hb-v-title", text: w.title }), h("p", { id: "hb-v-sub", text: w.sub }))));
+        if (r.team) {
+          var pick = function (a) { return h("button", { type: "button", class: "hb-chip", "aria-pressed": String(r.audience === a), "data-vault": a, onclick: function () { hubV.preview = a; load(); } }, a === "attorney" ? "Attorney vault" : "Freelancer vault"); };
+          box.appendChild(h("div", { class: "hb-vault-team", id: "hb-v-team" }, h("div", { class: "hb-chips", role: "group", "aria-label": "Which vault to look at" }, pick("attorney"), pick("freelancer")),
+            h("p", { class: "muted small", id: "hb-v-team-note" }, h("span", { text: "You are on the Lawfecta Team, so you can look at both vaults. A member sees only the vault of their own workspace. " + (ready && !r.live ? "This vault is not turned on yet: members see \"Coming soon\". " : !ready ? "This vault has no source yet. " : "") }),
+              h("a", { href: "/dela-admin?tab=vault", id: "hb-v-admin", text: "Set up the vaults in the admin area" }))));
+        }
+        var frame = h("section", { class: "hb-vault", id: "hb-v-frame", "aria-label": w.title });
+        var tab = function (id) { return h("a", { class: "hb-vault-tab", id: id, href: src.url, target: "_blank", rel: "noopener noreferrer", text: "Open in a new tab" }); };
+        var canTab = ready && src.kind !== "script";
+        frame.appendChild(h("div", { class: "hb-vault-bar" }, h("span", { id: "hb-v-who" }, icon("lock"), w.who), canTab ? tab("hb-v-newtab") : !ready ? h("span", { id: "hb-v-state", text: "Coming soon" }) : null));
+        if (!ready) {
+          frame.appendChild(h("div", { class: "hb-vault-hero" }, icon("lock"), h("h3", { text: w.hero }), h("p", { text: "Explore curated tools, learning and member benefits." })));
+          frame.appendChild(h("div", { class: "hb-vault-body" }, h("div", { class: "hb-vault-tiles" }, w.tiles.map(function (t) { return h("div", { class: "hb-vault-tile" }, icon(t[0]), h("h4", { text: t[1] }), h("p", { text: t[2] })); }))));
+          box.appendChild(frame);
+          box.appendChild(h("div", { class: "hb-callout", id: "hb-v-soon", role: "note" }, icon("clock"), h("span", { text: "Coming soon. The Lawfecta Team is setting up this vault. Your member benefits will show here when it is ready." })));
+          return;
+        }
+        var done = false, timer = null;
+        var status = h("div", { class: "hb-vault-status", id: "hb-v-status", role: "status" }, h("span", { class: "gen-spin", "aria-hidden": "true" }), h("span", { text: "Loading your vault..." }));
+        var slow = h("div", { class: "notice hb-vault-slow", id: "hb-v-slow", role: "alert", hidden: true }, h("p", { style: "margin:0 0 8px", text: "The vault is taking longer than usual to load." }),
+          h("div", { class: "row", style: "gap:8px 14px;flex-wrap:wrap;align-items:center" }, h("button", { class: "small", type: "button", id: "hb-v-retry", onclick: function () { clearTimeout(timer); load(); } }, "Try again"), canTab ? tab("hb-v-slow-tab") : null));
+        var px = Math.min(Math.max(Number(r.height_px) || 900, 400), 3000);
+        var fr = h("iframe", { id: "hb-v-iframe", title: w.title, referrerpolicy: "strict-origin", allow: "fullscreen", style: "height:min(" + px + "px,calc(100vh - 120px));min-height:min(420px,calc(100vh - 120px))",
+          sandbox: src.kind === "script" ? "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" : VAULT_SANDBOX });
+        // The address goes on before the frame is in the page, so its first "load" is the vault and not an empty frame
+        if (src.kind === "script") fr.setAttribute("srcdoc", vaultDoc(src)); else fr.setAttribute("src", src.url);
+        fr.addEventListener("load", function () { done = true; clearTimeout(timer); status.hidden = true; slow.hidden = true; });
+        timer = setTimeout(function () { if (!done && box.isConnected) { status.hidden = true; slow.hidden = false; } }, Math.min(Math.max(Number(r.wait_seconds) || 12, 3), 60) * 1000);
+        frame.appendChild(status); frame.appendChild(slow); frame.appendChild(fr);
+        box.appendChild(frame);
+        box.appendChild(h("div", { class: "hb-vault-foot", id: "hb-v-foot" }, h("span", { text: "Is the vault empty or not loading?" }), hubLink("Reload the vault", function () { clearTimeout(timer); load(); }, "hb-v-reload"), canTab ? tab("hb-v-foot-tab") : null));
+      }).catch(function () {
+        if (!box.isConnected) return;
+        D.clear(box);
+        box.appendChild(h("div", { class: "notice", role: "alert", id: "hb-v-error" }, h("p", { style: "margin:0 0 8px", text: "The Member Vault could not load just now." }), h("button", { class: "small", type: "button", id: "hb-v-again", onclick: load }, "Try again")));
+      });
+    }
+    load();
   }
 
   function communityView() {
