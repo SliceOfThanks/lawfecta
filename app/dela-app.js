@@ -17433,7 +17433,7 @@
             if (isTopic && !gone) {
               acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-pin", onclick: function () { manage({ action: t.pinned ? "unpin" : "pin" }, t.pinned ? "Unpinned." : "Pinned to the top of its space."); } }, t.pinned ? "Unpin" : "Pin"));
               if (t.closed) acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-reopen", onclick: function () { manage({ action: "reopen" }, "Reopened."); } }, "Reopen discussion"));
-              else acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-close", onclick: function () { ask("Close this discussion", function (reason) { manage({ action: "close", reason: reason }, "Closed. The member who started it was told why."); }); } }, "Close discussion"));
+              else acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-close", onclick: function () { ask("Close this discussion", function (reason) { manage({ action: "close", reason: reason }, "Closed. The author was told why."); }); } }, "Close discussion"));
               acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-label", onclick: function () {
                 D.clear(slot);
                 var sel = hubLabelSelect("hb-m-label-pick", kit.labels, t.label_id || "", t.label || ""); sel.setAttribute("aria-label", "Label");
@@ -17442,7 +17442,7 @@
               acts.appendChild(h("button", { class: "hb-link", type: "button", id: "hb-m-move", onclick: function () {
                 D.clear(slot);
                 var sel = h("select", { id: "hb-m-move-pick", "aria-label": "Space to move to" }, kit.spaces.filter(function (x) { return x.key !== t.board; }).map(function (x) { return h("option", { value: x.key, text: x.name }); }));
-                slot.appendChild(h("div", { class: "row hb-tools" }, sel, h("button", { class: "ghost small", type: "button", onclick: function () { manage({ action: "move", board: sel.value }, "Moved. The member who started it was told."); } }, "Move here")));
+                slot.appendChild(h("div", { class: "row hb-tools" }, sel, h("button", { class: "ghost small", type: "button", onclick: function () { manage({ action: "move", board: sel.value }, "Moved. The author was told."); } }, "Move here")));
               } }, "Move"));
             }
             if (gone) acts.appendChild(h("button", { class: "hb-link", type: "button", onclick: function () { api.post("/community/moderate", Object.assign({ remove: false }, key)).then(comOk).then(again("Put back")).catch(hubFail); } }, "Put back"));

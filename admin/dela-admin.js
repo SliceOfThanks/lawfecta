@@ -1704,7 +1704,7 @@
   // Step 145: every Community discussion in one place, with the Lawfecta Team's actions and the label list
   var dq = { board: "", state: "", label: "", q: "", offset: 0, open: "" };
   var DQ_STATES = [["", "Every state"], ["needs_answer", "Needs an answer"], ["solved", "Solved"], ["reported", "Reported"], ["pinned", "Pinned"], ["closed", "Closed"], ["removed", "Removed"], ["images", "Has images"]];
-  var DQ_ERR = { reason_needed: "Write the reason first (at least 5 letters). The member is told.", too_many_pins: "This space already has its full number of pinned discussions. Unpin one first.",
+  var DQ_ERR = { reason_needed: "Write the reason first (at least 5 letters). The author is told.", too_many_pins: "This space already has its full number of pinned discussions. Unpin one first.",
     author_cannot_read: "The member who started this discussion cannot read that space, so it cannot be moved there.", has_replies: "Other members replied in this private space, for its readers only. It cannot be moved to another space.", not_open: "That is turned off.", not_found: "That is not there any more. Reload the list.",
     name_needed: "Write a label name of 2 to 40 letters.", name_taken: "A label with that name is already on the list.", label_not_found: "That label is not on the list any more.", forbidden: "Only the Lawfecta Team can do that." };
   function discussions() {
@@ -1724,7 +1724,7 @@
       q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
       var badge = function (text, cls) { return h("span", { class: "badge" + (cls ? " " + cls : ""), style: "margin:0 4px 4px 0", text: text }); };
       function panel(x) {
-        var why = h("input", { "aria-label": "Reason", maxlength: "500", placeholder: "Reason, for closing or removing. The member is told.", style: "flex:1;min-width:220px" });
+        var why = h("input", { "aria-label": "Reason", maxlength: "500", placeholder: "Reason, for closing or removing. The author is told.", style: "flex:1;min-width:220px" });
         var lab = pick("dq-m-label", "Label for this discussion", [["", "No label"]].concat(labels.map(function (l) { return [l.id, l.name + (l.hidden ? " (hidden)" : "")]; })), x.label_id || "");
         var mv = pick("dq-m-space", "Space to move to", spaces.filter(function (sp) { return sp.key !== x.board; }).map(function (sp) { return [sp.key, sp.name]; }), "");
         var edits = h("div", { id: "dq-edits" });
@@ -1752,9 +1752,9 @@
             gone ? null : x.closed ? h("button", { class: "ghost small", type: "button", id: "dq-reopen", onclick: act(function () { return { action: "reopen", topic_id: x.id }; }, "Reopened.") }, "Reopen discussion") : null,
             h("button", { class: "ghost small", type: "button", id: "dq-edits-show", onclick: showEdits }, "Earlier wording" + (x.edits ? " (" + x.edits + ")" : ""))),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, lab, h("button", { class: "ghost small", type: "button", id: "dq-label-save", onclick: act(function () { return { action: "label", topic_id: x.id, label_id: lab.value }; }, "Label saved.") }, "Save label"),
-            mv.options.length ? mv : null, mv.options.length ? h("button", { class: "ghost small", type: "button", id: "dq-move", onclick: act(function () { return { action: "move", topic_id: x.id, board: mv.value }; }, "Moved. The member who started it was told.") }, "Move to this space") : null),
+            mv.options.length ? mv : null, mv.options.length ? h("button", { class: "ghost small", type: "button", id: "dq-move", onclick: act(function () { return { action: "move", topic_id: x.id, board: mv.value }; }, "Moved. The author was told.") }, "Move to this space") : null),
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, gone ? null : why,
-            gone || x.closed ? null : h("button", { class: "ghost small", type: "button", id: "dq-close", onclick: act(function () { return { action: "close", topic_id: x.id, reason: why.value }; }, "Closed. The member who started it was told why.") }, "Close discussion"),
+            gone || x.closed ? null : h("button", { class: "ghost small", type: "button", id: "dq-close", onclick: act(function () { return { action: "close", topic_id: x.id, reason: why.value }; }, "Closed. The author was told why.") }, "Close discussion"),
             gone ? h("button", { class: "ghost small", type: "button", id: "dq-back", onclick: function () { api.post("/community/moderate", { topic_id: x.id, remove: false }).then(good).then(function () { ok("Put back."); discussions(); }).catch(say); } }, "Put back")
               : h("button", { class: "ghost small", type: "button", id: "dq-remove", onclick: function () { api.post("/community/moderate", { topic_id: x.id, remove: true, reason: why.value }).then(good).then(function () { ok("Removed. The author was told why."); discussions(); }).catch(say); } }, "Remove discussion")),
           x.closed && x.closed_reason ? h("p", { class: "muted small", style: "margin:0", text: "Closed. Reason: " + x.closed_reason }) : null,
