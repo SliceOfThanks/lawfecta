@@ -130,7 +130,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 101: Resources and the Marketplace in Community (step 146, switch community_market)
          "101": ROOT / "supabase" / "migrations" / "0789_help_community_market.sql",
          # Wave 102: the Member Vault in Community (step 147, switch community_vault)
-         "102": ROOT / "supabase" / "migrations" / "0799_help_community_vault.sql"}
+         "102": ROOT / "supabase" / "migrations" / "0799_help_community_vault.sql",
+         # Step 148 (release 3b): My Programs and program tools
+         "103": ROOT / "supabase" / "migrations" / "0809_help_community_programs.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

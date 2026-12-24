@@ -17103,6 +17103,7 @@
       var views = [["overview", "Overview"], ["discussions", "Discussions"]].concat(pagesOn ? [["articles", "Articles"], ["events", "Events"]] : []);
       if (hubMarketOn()) views = hubMarketViews(views, pagesOn); // Step 146: Learning (Resources, Events) and, for attorneys, Marketplace
       if (vaultOn()) views.push(["vault", "Member Vault"]); // Step 147
+      hubLearnNav(views); // step 148: "Learning", when one of its sections is open to this member
       if (hub.view !== "search" && !views.some(function (x) { return x[0] === hub.view; })) hub.view = "overview";
       if (!spaces.some(function (s) { return s.key === hub.space; })) hub.space = spaces.length ? spaces[0].key : "";
       var spaceOf = function (k) { return spaces.filter(function (s) { return s.key === k; })[0] || null; };
@@ -17244,6 +17245,7 @@
         else if (hub.view === "events" && pagesOn) { var eb2 = h("div", { id: "com-body" }); main.appendChild(eb2); eventsView(eb2); }
         else if (hubMarketOn() && hubMarketPage(hub.view, main)) { /* Step 146: Resources, Member Services, Member Promotions */ }
         else if (hub.view === "vault" && vaultOn()) hubVault(main); // Step 147
+        else if (hub.view === "learning" && hubLearnSections().length) hubLearning(main, paint, nav); // step 148
         else { hub.view = "overview"; overview(); }
       }
       paint();
@@ -17800,6 +17802,229 @@
       });
     }
     load();
+  }
+
+  // ---------- Step 148: My Programs and program tools (docs/briefs/step-148-community-programs.md) ----------
+  // Behind the switches community_hub and community_programs. "Learning" in Community's row of links holds
+  // "My Programs": a card for each program the member is in, a program page with "Go to course" and its tools, and a
+  // tool opened inside Dela AI (a page of the Lawfecta website in a frame; the left menu stays). On the freelancer's
+  // Work screens the button "My tools" opens a side panel with the member's own tools. The server lists a tool only
+  // for a member in its program and gives its address one tool at a time.
+  function pgOn() { return hubOn() && !!(me.switches || {}).community_programs; }
+  var pg = { open: "", tool: "", part: "tools", toolsP: null, toolsAt: 0, panel: null, panelKey: null };
+  var PG_ERR = { not_found: "This is not open to you, or it is not there any more.", not_open: "Programs are not open for your account yet." };
+  // Learning is a list of sections, so a second one ("Resources") can sit beside "My Programs". A section is
+  // { key, name, sort, on(): whether it shows for this member, draw(box, repaint): draws itself into box,
+  //   reset(): optional, called when the member clicks a link in Community's row }.
+  // With one section on, it fills the page. With two or more, a row of buttons (#hb-learn-tabs) switches between them.
+  var HUB_LEARN = [];
+  HUB_LEARN.push({ key: "programs", name: "My Programs", sort: 10, on: pgOn, draw: pgSection, reset: function () { pg.open = ""; pg.tool = ""; } });
+  function hubLearnSections() { return HUB_LEARN.filter(function (s) { return s.on(); }).sort(function (a, b) { return a.sort - b.sort; }); }
+  // Adds "Learning" to Community's row of links, after "Articles" (or after "Discussions" when Articles is not there)
+  function hubLearnNav(views) {
+    if (!hubLearnSections().length) return;
+    // With step 146 on, "Learning" is already a group in the row (Resources, Events): My Programs joins it, first
+    if (hubMarketOn()) {
+      var g = -1;
+      views.forEach(function (x, i) { if (g < 0 && x[2] === "learning") g = i; });
+      if (g >= 0) { views.splice(g, 0, ["learning", "My Programs", "learning"]); return; }
+    }
+    var at = -1;
+    views.forEach(function (x, i) { if (x[0] === "articles") at = i; });
+    if (at < 0) views.forEach(function (x, i) { if (x[0] === "discussions") at = i; });
+    views.splice(at + 1, 0, ["learning", "Learning"]);
+  }
+  function hubLearning(main, repaint, nav) {
+    var secs = hubLearnSections();
+    if (!secs.length) { main.appendChild(h("p", { class: "muted", text: "Nothing is open here for your account yet." })); return; }
+    if (!secs.some(function (s) { return s.key === hub.learn; })) hub.learn = secs[0].key;
+    // A click on any link of the row goes back to the first page of each section
+    if (nav && !nav._learn) { nav._learn = true; nav.addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("button[data-view]")) HUB_LEARN.forEach(function (s) { if (s.reset) s.reset(); }); }, true); }
+    if (secs.length > 1) main.appendChild(h("div", { class: "hb-spacetabs", id: "hb-learn-tabs", role: "tablist", "aria-label": "Learning" }, secs.map(function (s) {
+      return h("button", { type: "button", role: "tab", "aria-selected": String(s.key === hub.learn), "data-learn": s.key, onclick: function () { hub.learn = s.key; if (s.reset) s.reset(); repaint(); } }, s.name);
+    })));
+    var box = h("div", { id: "hb-learn-body" });
+    main.appendChild(box);
+    secs.filter(function (s) { return s.key === hub.learn; })[0].draw(box, repaint);
+  }
+  // A notice's link (/dela?tab=community&program=ID) opens that program
+  function pgWant(id) { hub.view = "learning"; hub.learn = "programs"; pg.open = id; pg.tool = ""; pg.part = "tools"; }
+  function pgFail(box, e, crumb) {
+    D.clear(box);
+    if (crumb) box.appendChild(crumb);
+    box.appendChild(h("p", { class: "notice", role: "alert", id: "pg-gone", text: PG_ERR[e && e.reason] || "This could not load just now. Try again." }));
+  }
+  function pgCrumb(text, id, onclick) { return h("button", { class: "hb-link pg-crumb", type: "button", id: id, onclick: onclick }, "‹ " + text); }
+  function pgSection(box, repaint) {
+    if (pg.tool) pgToolPage(box, repaint);
+    else if (pg.open) pgProgram(box, repaint);
+    else pgList(box, repaint);
+  }
+  // Screen 1: a card for each program the member is in
+  function pgList(box, repaint) {
+    box.appendChild(h("div", { class: "hb-heading" }, h("div", null, h("h2", { id: "pg-h", text: "My Programs" }), h("p", { text: "The programs you are enrolled in, with the course and the tools for each." }))));
+    var list = h("div", { id: "pg-list" }, h("p", { class: "muted", text: "Loading..." }));
+    box.appendChild(list);
+    api.get("/community/programs").then(comOk).then(function (r) {
+      if (!list.isConnected) return;
+      D.clear(list);
+      if (!r.on) { list.appendChild(h("p", { class: "notice", text: PG_ERR.not_open })); return; }
+      if (!r.programs.length) {
+        list.appendChild(h("section", { class: "hb-panel pg-empty", id: "pg-empty" }, h("span", { class: "hb-ico", "aria-hidden": "true" }, icon("library")),
+          h("div", null, h("h3", { text: "You are not enrolled in a program yet" }), h("p", { text: "When you join a Lawfecta program, its course and its tools show here." }))));
+        return;
+      }
+      r.programs.forEach(function (p) {
+        var facts = [p.course ? "Course on Heights" : "", p.tools + (p.tools === 1 ? " tool" : " tools")].filter(Boolean).join(" · ");
+        var go = function () { pg.open = p.id; pg.tool = ""; pg.part = "tools"; repaint(); window.scrollTo(0, 0); };
+        list.appendChild(h("section", { class: "hb-panel pg-card", "data-program": p.id }, h("div", { class: "pg-row" }, h("span", { class: "pg-ico", "aria-hidden": "true", text: initials(p.name) }),
+          h("div", { class: "pg-grow" }, h("h3", { class: "pg-name", text: p.name }), h("div", { class: "hb-meta", text: facts })), h("span", { class: "hb-tag green", text: "Enrolled" })),
+          p.summary ? h("p", { class: "pg-sum", text: p.summary }) : null, h("div", null, h("button", { class: "small", type: "button", onclick: go }, "Open program space"))));
+      });
+    }).catch(function (e) { if (list.isConnected) pgFail(list, e); });
+  }
+  // Screen 2: one program, with "Course" and "Tools"
+  function pgProgram(box, repaint) {
+    var back = pgCrumb("My Programs", "pg-back", function () { pg.open = ""; pg.tool = ""; repaint(); });
+    box.appendChild(back); box.appendChild(h("p", { class: "muted", text: "Loading..." }));
+    api.get("/community/programs/one?id=" + encodeURIComponent(pg.open)).then(comOk).then(function (r) {
+      if (!box.isConnected) return;
+      D.clear(box); box.appendChild(back);
+      var p = r.program, groups = r.groups || [], course = /^https:\/\//.test(p.course_url || "");
+      box.appendChild(h("div", { class: "pg-row pg-head" }, h("div", { class: "pg-grow" }, h("h2", { id: "pg-name", text: p.name }), p.summary ? h("p", { class: "hb-sub", id: "pg-summary", text: p.summary }) : null), h("span", { class: "hb-tag green", text: "Enrolled" })));
+      var parts = (course ? [["course", "Course"]] : []).concat([["tools", "Tools"]]);
+      if (!parts.some(function (x) { return x[0] === pg.part; })) pg.part = "tools";
+      var body = h("div", { id: "pg-part" });
+      function show() {
+        D.clear(body);
+        if (pg.part === "course") {
+          body.appendChild(h("section", { class: "hb-panel pg-card", id: "pg-course" }, h("div", { class: "pg-row" }, h("span", { class: "pg-ico", "aria-hidden": "true" }, icon("library")),
+            h("div", { class: "pg-grow" }, h("h3", { class: "pg-name", text: "Your course" }), h("div", { class: "hb-meta", text: "On the Lawfecta course site" }))),
+            h("p", { class: "pg-sum", text: "The lessons are on the Lawfecta course site, which has its own sign-in under your Lawfecta email. It opens in a new tab. Your tools stay here." }),
+            h("div", null, h("a", { class: "pg-btn", id: "pg-course-go", href: p.course_url, target: "_blank", rel: "noopener noreferrer" }, "Go to course"))));
+          return;
+        }
+        if (!groups.length) { body.appendChild(h("p", { class: "muted hb-none", id: "pg-no-tools", text: "No tools have been added to this program yet." })); return; }
+        groups.forEach(function (g) {
+          if (g.name) body.appendChild(h("h3", { class: "pg-grp", text: g.name }));
+          body.appendChild(h("div", { class: "pg-grid" }, g.tools.map(function (t) {
+            return h("div", { class: "pg-tool", "data-tool": t.id }, h("strong", { text: t.title }), t.line ? h("span", { class: "pg-line", text: t.line }) : null,
+              h("div", null, h("button", { class: "small", type: "button", onclick: function () { pg.tool = t.id; repaint(); window.scrollTo(0, 0); } }, "Open tool")));
+          })));
+        });
+        body.appendChild(h("p", { class: "pg-hint", id: "pg-hint", text: "Each tool opens here, inside Dela AI. You stay signed in." }));
+      }
+      var tabs = h("div", { class: "hb-spacetabs", id: "pg-parts", role: "tablist", "aria-label": "Parts of the program" }, parts.map(function (x) {
+        return h("button", { type: "button", role: "tab", "aria-selected": String(pg.part === x[0]), "data-part": x[0], onclick: function () { pg.part = x[0]; Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute("aria-selected", String(b.getAttribute("data-part") === pg.part)); }); show(); } }, x[1]);
+      }));
+      box.appendChild(tabs); box.appendChild(body);
+      show();
+    }).catch(function (e) { if (box.isConnected) pgFail(box, e, back); });
+  }
+  // The frame a tool shows in: only an https address is shown; while it loads a line says so; if it has not shown
+  // after the wait from settings, a clear fallback offers "Open in a new tab" and "Try again"
+  function pgFrame(r) {
+    var wrap = h("div", { class: "pg-frame" });
+    var ok = /^https:\/\//.test(r.url || "");
+    function fallback() {
+      D.clear(wrap);
+      wrap.appendChild(h("div", { class: "pg-fall", role: "alert" }, h("h3", { text: "This tool did not open here" }), h("p", { text: "It may need a moment, or your browser may have stopped it. You can open it in its own tab." }),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;justify-content:center" }, ok ? h("a", { class: "pg-btn", href: r.url, target: "_blank", rel: "noopener" }, "Open in a new tab") : null,
+          ok ? h("button", { class: "ghost small", type: "button", onclick: load }, "Try again") : null)));
+    }
+    function load() {
+      D.clear(wrap);
+      var wait = h("p", { class: "muted pg-wait", text: "Opening the tool..." });
+      var fr = h("iframe", { class: "pg-if", title: r.tool.title, src: r.url, referrerpolicy: "strict-origin-when-cross-origin", allow: "clipboard-write; fullscreen" });
+      var timer = setTimeout(function () { if (fr.isConnected) fallback(); }, Math.max(3, Number(r.wait_seconds) || 0) * 1000);
+      fr.addEventListener("load", function () { clearTimeout(timer); wait.remove(); fr.classList.add("on"); });
+      fr.addEventListener("error", function () { clearTimeout(timer); fallback(); });
+      wrap.appendChild(wait); wrap.appendChild(fr);
+    }
+    if (ok) load(); else fallback();
+    return wrap;
+  }
+  function pgNewTab(r) { return /^https:\/\//.test(r.url || "") ? h("a", { class: "pg-btn o", href: r.url, target: "_blank", rel: "noopener" }, "Open in a new tab") : null; }
+  // Screen 3: a tool open inside Dela AI
+  function pgToolPage(box, repaint) {
+    var back = pgCrumb("Back to the program", "pg-tool-back", function () { pg.tool = ""; repaint(); });
+    box.appendChild(back); box.appendChild(h("p", { class: "muted", text: "Loading..." }));
+    api.get("/community/programs/tool?id=" + encodeURIComponent(pg.tool)).then(comOk).then(function (r) {
+      if (!box.isConnected) return;
+      D.clear(box);
+      pg.open = r.tool.program_id;
+      var newTab = pgNewTab(r);
+      if (newTab) newTab.id = "pg-tool-tab";
+      box.appendChild(h("div", { class: "pg-toolbar" }, back, newTab));
+      box.appendChild(h("div", { class: "pg-head" }, h("h2", { id: "pg-tool-name", text: r.tool.title }), h("p", { class: "hb-sub", text: r.tool.program + " · Tool" })));
+      box.appendChild(pgFrame(r));
+      box.appendChild(h("p", { class: "pg-hint", id: "pg-tool-hint", text: "If the tool stays blank or asks you to sign in again, choose \"Open in a new tab\"." }));
+    }).catch(function (e) { if (box.isConnected) pgFail(box, e, back); });
+  }
+  // "My tools" on the freelancer's Work screens (the Work page and a gig's page). One request, kept for two minutes.
+  function pgTools() {
+    if (!pg.toolsP || Date.now() - pg.toolsAt > 120000) { pg.toolsAt = Date.now(); pg.toolsP = api.get("/community/programs/tools").then(comOk); pg.toolsP.catch(function () { pg.toolsP = null; }); }
+    return pg.toolsP;
+  }
+  function pgPanelClose() { if (pg.panel) { pg.panel.remove(); pg.panel = null; } if (pg.panelKey) { document.removeEventListener("keydown", pg.panelKey, true); pg.panelKey = null; } if (pg.panelPlace) { window.removeEventListener("scroll", pg.panelPlace); window.removeEventListener("resize", pg.panelPlace); pg.panelPlace = null; } var b = app.querySelector("#pg-mt"); if (b) b.setAttribute("aria-expanded", "false"); }
+  // The panel sits over the right side of the page and is not part of it: the work underneath is not redrawn, so the
+  // member keeps their place. It shows only this member's own tools; the attorney on a project has no such button.
+  function pgPanelOpen() {
+    pgPanelClose();
+    var body = h("div", { class: "pg-panel-b" }), head = h("div", { class: "pg-panel-h" });
+    var panel = h("aside", { class: "pg-panel", id: "pg-panel", "aria-label": "My tools" }, head, body);
+    var shut = function () { return h("button", { class: "ghost small", type: "button", id: "pg-panel-close", onclick: pgPanelClose }, "Close"); };
+    function list() {
+      panel.classList.remove("wide");
+      D.clear(head); D.clear(body);
+      head.appendChild(h("div", { class: "pg-grow" }, h("strong", { class: "pg-panel-t", text: "My tools" }), h("small", { text: "From your programs" }))); head.appendChild(shut());
+      body.appendChild(h("p", { class: "muted", text: "Loading..." }));
+      pgTools().then(function (r) {
+        if (!panel.isConnected) return;
+        D.clear(body);
+        (r.programs || []).forEach(function (p) {
+          body.appendChild(h("h3", { class: "pg-grp", text: p.name }));
+          if (!p.tools.length) body.appendChild(h("p", { class: "muted small", text: "No tools in this program yet." }));
+          p.tools.forEach(function (t) { body.appendChild(h("div", { class: "pg-t", "data-tool": t.id }, h("strong", { text: t.title }), h("button", { class: "hb-link", type: "button", "aria-label": "Open " + t.title, onclick: function () { one(t.id); } }, "Open"))); });
+        });
+        if (!(r.programs || []).length) body.appendChild(h("p", { class: "muted", text: "You are not enrolled in a program yet." }));
+        body.appendChild(h("div", { class: "pg-t" }, h("button", { class: "hb-link", type: "button", id: "pg-panel-all", onclick: function () { pgPanelClose(); hub.view = "learning"; hub.learn = "programs"; pg.open = ""; pg.tool = ""; goTab("community"); } }, "See all in My Programs")));
+      }).catch(function (e) { if (panel.isConnected) pgFail(body, e); });
+    }
+    function one(id) {
+      D.clear(body); body.appendChild(h("p", { class: "muted", text: "Loading..." }));
+      api.get("/community/programs/tool?id=" + encodeURIComponent(id)).then(comOk).then(function (r) {
+        if (!panel.isConnected) return;
+        panel.classList.add("wide");
+        D.clear(head); D.clear(body);
+        head.appendChild(pgCrumb("My tools", "pg-panel-back", list));
+        head.appendChild(h("div", { class: "pg-grow pg-panel-name" }, h("strong", { class: "pg-panel-t", id: "pg-panel-tool", text: r.tool.title }), h("small", { text: r.tool.program })));
+        var nt = pgNewTab(r); if (nt) { nt.id = "pg-panel-tab"; head.appendChild(nt); }
+        head.appendChild(shut());
+        body.appendChild(pgFrame(r));
+      }).catch(function (e) { if (panel.isConnected) { pgFail(body, e); body.appendChild(pgCrumb("My tools", "pg-panel-back", list)); } });
+    }
+    pg.panel = panel;
+    pg.panelKey = function (e) { if (e.key === "Escape" && !app.querySelector(".dela-modal")) pgPanelClose(); };
+    document.addEventListener("keydown", pg.panelKey, true);
+    app.appendChild(panel);
+    // The panel starts below the website's own header while that header is on screen
+    pg.panelPlace = function () { panel.style.top = Math.max(0, Math.round(app.getBoundingClientRect().top)) + "px"; };
+    window.addEventListener("scroll", pg.panelPlace, { passive: true }); window.addEventListener("resize", pg.panelPlace);
+    pg.panelPlace();
+    var b = app.querySelector("#pg-mt"); if (b) b.setAttribute("aria-expanded", "true");
+    list();
+  }
+  // Called once for each drawing of a page. On the freelancer's Work screens, for a member with at least one program,
+  // it puts the button "My tools" at the top right. On every other page it closes the panel.
+  function pgWorkBar(main) {
+    if (!(tab === "work" && me.side === "freelancer" && pgOn())) { pgPanelClose(); return; }
+    var bar = h("div", { class: "pg-mt-bar", id: "pg-mt-bar" });
+    main.insertBefore(bar, main.lastChild);
+    pgTools().then(function (r) {
+      if (!bar.isConnected || !(r.programs || []).length) return;
+      bar.appendChild(h("button", { class: "small", type: "button", id: "pg-mt", "aria-expanded": String(!!(pg.panel && pg.panel.isConnected)), "aria-controls": "pg-panel", onclick: function () { if (pg.panel && pg.panel.isConnected) pgPanelClose(); else pgPanelOpen(); } }, "My tools"));
+    }).catch(function () { /* the Work page shows as it always has */ });
   }
 
   function communityView() {
@@ -32003,6 +32228,7 @@
     else if (wrongSideTab(tab)) main.appendChild(wrongSideView(tab));
     else if (SECTIONS[tab]) main.appendChild(sectionSoon(SECTIONS[tab][0], SECTIONS[tab][1] + (me.side === "attorney" && (tab === "projects" || tab === "talent") && (sideInfo() || {}).verification_state !== "verified" ? " Posting work and hiring need a verified license: open Profile and verification from your account menu." : "")));
     else { tab = "home"; main.appendChild(NL() ? homeDash() : me.side === "attorney" ? attorneyHome() : freelancerHome()); }
+    pgWorkBar(main); // step 148: "My tools" on the freelancer's Work screens
     // Step 63: Home asks once whether the member already uses ChatGPT or Claude
     if (tab === "home" && me.key_ask && !keyAsk.hide && main.firstChild && main.firstChild.firstChild) { var kh = main.firstChild; var kc = ST() ? keyHaveCard() : keyAskCard(); if (kc) kh.insertBefore(kc, window.innerWidth < 700 ? null : (kh.children[1] || null)); } // on a phone it goes under Home's own cards, so the first screen keeps the greeting and the next step (step 33)
     // Step 103: the Refer and earn card on Home
@@ -32813,6 +33039,9 @@
     // A community reply notice names its discussion (dela?tab=community&topic=ID)
     var wantTopic = new URLSearchParams(location.search).get("topic");
     if (tab === "community" && wantTopic && /^[0-9a-f-]{36}$/.test(wantTopic)) { com.topic = wantTopic; com.board = ""; }
+    // Step 148: an enrollment notice names its program (dela?tab=community&program=ID)
+    var wantProgram = new URLSearchParams(location.search).get("program");
+    if (tab === "community" && wantProgram && /^[0-9a-f-]{36}$/.test(wantProgram)) pgWant(wantProgram);
     // Step 96d: a reminder email or notice names the one next thing (dela?tab=home&next=KEY&side=SIDE)
     var wantNext = new URLSearchParams(location.search).get("next"), wantSide = new URLSearchParams(location.search).get("side");
     if (tab === "home" && wantNext && /^[a-z0-9_-]{2,40}$/.test(wantNext)) { nudge.want = wantNext; nudge.side = wantSide === "attorney" || wantSide === "freelancer" ? wantSide : ""; }
