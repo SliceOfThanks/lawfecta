@@ -201,3 +201,4 @@ The check file, grouped by login (logins read from the sessions table before it 
 ## Records
 - 2026-12-24: brief written. Base: the code the site ran (ebde5650, record 78), with claude/youthful-shannon-azursm merged. Step 151 belongs to the profile audit chat (profile growth from completed gigs). Steps 150 and migrations 0830 and 0831 are each used by two other chats.
 - No release from this chat without Stacey's word here. Before it: read code_version, merge what the site runs.
+- The stored copies of the prompt and the mockup in docs/briefs/step-152-sources have their 11 em dashes replaced by hyphens, so the project's writing rule passes. Nothing else in them is changed. The PDF is as Stacey sent it.

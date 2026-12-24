@@ -45,7 +45,7 @@ The primary visible changes are:
 
 **Out of scope unless separately approved:** Changes to subscription prices, platform fees, payment/redemption logic, hiring eligibility, search ranking, Dela AI matching algorithms, public visibility policies, existing gig/meeting/message systems, article moderation governance, unrelated Community redesign, automatic profile text rewriting, AI scoring, new ratings/verification claims or a new marketplace shell.
 
-# 3. Phase 0 — mandatory read-only audit and preservation gate
+# 3. Phase 0 - mandatory read-only audit and preservation gate
 
 **STOP. Do not edit production, deployment configuration, code, routes, schema, records, permissions or content until the audit is completed and the preservation plan is approved.** Do not run destructive migrations, seed real member accounts, send invitations/messages/emails, change membership, publish posts or use confidential client files to test.
 
@@ -129,7 +129,7 @@ Before building, return an audit packet containing:
 
 **Wait for explicit approval of the audit, preservation map and material design/data decisions.** Continue only when the product owner approves the next phase. Do not make changes while approval is pending. A visual match is not a completed audit.
 
-# 4. Phase 1 — shared profile architecture and UX
+# 4. Phase 1 - shared profile architecture and UX
 
 After the audit gate is approved, implement the profile inside the real Talent route using existing app architecture and design system. Do not build a parallel app or copy mockup CSS/JavaScript wholesale. Reuse authorized data and action handlers.
 
@@ -189,7 +189,7 @@ Keep the same authorized sidebar across tabs to support the attorney's decision.
 
 Respect existing Lawfecta contact restrictions. No direct exposure of phone, email, website, external booking URL, LinkedIn URL or other hidden contact fields in attorney profile, cards, previews, client payloads, direct routes or rendered excerpts. Preserve the established lawful in-app communication options and current policy for legitimately authorized exceptions; resolve any conflicts explicitly.
 
-# 5. Phase 2 — Services and Experience tabs
+# 5. Phase 2 - Services and Experience tabs
 
 ## Services
 
@@ -203,7 +203,7 @@ Preserve both free-form professional experience and structured work history. Ren
 
 Test lengthy history, no history but skills/tools, no skills but narrative, no certifications, long employers, old records, partially populated values and non-paralegal roles. Keep every historical record and existing relevant category; hiding an empty or inaccessible section never migrates or deletes data.
 
-# 6. Phase 3 — Promotions redesign
+# 6. Phase 3 - Promotions redesign
 
 Implement the compact promotion sidebar and full Promotions tab with the same canonical active offer records. Preserve existing directory visibility, navigation and eligible owner management.
 
@@ -226,7 +226,7 @@ The Lauren design reference contains a 20-minute consultation title and 30-minut
 
 Promotion code display/copy is not a new coupon redemption or payment system. No discount/fee calculation, automated purchase, financial commitment or automatic acceptance. The scope/price are confirmed in the actual proposal/agreement.
 
-# 7. Phase 4 — shared article reader and article lifecycle
+# 7. Phase 4 - shared article reader and article lifecycle
 
 Implement a common reader component and canonical data flow, not separate copies of article content for profile and Community. The profile should provide professional insights that help establish expertise, not become a long-form blog screen.
 
@@ -256,7 +256,7 @@ Preserve eligibility for freelancer/agency authoring, current plan gates and act
 - Preserve sensitive-data warning and contact detail removal. Apply consistent redaction to text, metadata, excerpts, author information and accessible media under verified policy. Do not expose drafts, unpublished versions or private media in counts, URLs, previews, search or client payloads.
 - Do not copy sample prototype paragraphs, simulated media thumbnails or invented article content into any existing member record.
 
-# 8. Phase 5 — Portfolio, owner metadata, preview and deliberate download
+# 8. Phase 5 - Portfolio, owner metadata, preview and deliberate download
 
 Rename the **attorney-facing** Work samples navigation to **Portfolio** while preserving the existing Profile documents feature and existing sample identifiers. Support résumés, certificates, work samples and other allowed professional evidence for any role. Existing eligible documents must remain accessible; no reset of owner metadata, visibility, ownership or underlying files.
 
@@ -298,7 +298,7 @@ Treat this as a high-consequence part of the change, because sample files can co
 - Consider sensitive data and off-platform contact information in titles, descriptions, filenames, document body/metadata and generated previews. Preserve and evaluate existing privacy policy and controls; escalate gaps to product owner. Do not claim automatic confidentiality detection if none exists.
 - Never use actual client or confidential material for fixtures. Real sample content from prototype is not available; demonstrate rendering using authorized sanitized test documents across each supported format.
 
-# 9. Phase 6 — Reviews, source distinctions and trust
+# 9. Phase 6 - Reviews, source distinctions and trust
 
 The stakeholder explicitly requested that attorneys see one **Reviews** concept on the profile, and learn the source on the Reviews page itself.
 
@@ -333,7 +333,7 @@ Enforce role, entitlement and record-level authorization server-side on list and
 
 Establish pre-change performance baseline for profile/reader/document flows and monitor the effect of extra content queries, file conversion and shared components. Avoid unnecessary queries and media loading; use safe pagination/bounded previews/lazy loading where justified and compatible with current behavior. Do not make arbitrary latency or cost promises. Define realistic guardrails and alerts with owner based on current data. Preserve existing analytics/integrations; if adding event instrumentation, specify approved event names and non-sensitive metadata, never log documents, article private content, message text, or contact details.
 
-# 11. Phase 7 — testing and explicit acceptance criteria
+# 11. Phase 7 - testing and explicit acceptance criteria
 
 Maintain traceability from audit entries and handoff requirements to executable tests and evidence. Run baseline tests before changes and again after implementation. Add unit tests for eligibility/count/date/predicate logic, component tests, API/authorization and integration tests, end-to-end flows, migrations/legacy compatibility, accessibility and visual checks. Use existing toolchain and test naming conventions. Run lint, type checks, build, test suite and dependency/security checks appropriate to code changes. Record actual command, environment, commit, result, screenshot or trace. Do not mark blocked/unverified checks passed.
 
@@ -382,7 +382,7 @@ Ask targeted questions if the verified implementation conflicts with requirement
 
 Record each decision: ID, evidence, options, recommendation, affected data/permissions, owner, approval date and resulting changes/tests. If no answer is necessary because the existing implementation can be preserved and requirements are clear, record evidence rather than manufacturing a decision.
 
-# 13. Phase 8 — phased delivery, deployment and rollback
+# 13. Phase 8 - phased delivery, deployment and rollback
 
 After the mandatory discovery gate, work in scoped, reviewable increments. Proposed sequence may be revised with approved dependency evidence:
 
