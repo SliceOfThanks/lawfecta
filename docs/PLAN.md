@@ -2,11 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-24): step 149, Profile audit by Dela AI. PLAN ONLY (docs/briefs/step-149-profile-audit.md)
+## Newest (2026-12-24): step 149, Profile audit by Dela AI. BUILT AND REVIEWED, NOT RELEASED (docs/briefs/step-149-profile-audit.md)
 - Later step, from Stacey 2026-12-24 (not numbered yet): after a freelancer completes gigs, Dela AI recommends experience or services to add and skills to keep learning. See "Stacey's answers" in docs/briefs/step-149-profile-audit.md.
-- The current freelancer Profile page keeps its layout; the audit is added to it. Nothing built.
-- Waiting on Stacey: the eight questions in the brief and her word to build.
-- Next after her word: release 1 (the button, the card, running, suggestions under the boxes), then release 2 (compare before use, "Use this", "Undo"), under the switch profile_audit.
+- The current freelancer Profile page keeps its layout; the audit is added to it. Built and reviewed (commit 5ebb62e4), both switches off.
+- Needs testing: the audit against a real AI (the trial: 3 runs each on sample profiles and the test accounts, every rewrite used and re-audited, the score spread and the real cost per audit and per rewrite), then Stacey's agent check with docs/tests/profile-audit-chatgpt-prompt.md.
+- Next: GitHub Tests, the one AI review, merge what the site runs, release with both switches off, profile_audit on for the Lawfecta Team and the test accounts, profile_audit_score for the Team only during the trial. To everyone only on Stacey's word, with the change log entry then.
 
 ## Newest (2026-12-23): new Community, plan approved step by step, Step 0 (audit) done. Nothing built (docs/briefs/community-hub-plan.md)
 - Done: the plan with Stacey's decisions, her mockups and the programs mockup (docs/mockups/community), the audit and preservation register (docs/audits/community-2026-12/AUDIT.md), the public roadmap hand-off (docs/handoff/roadmap-community-all-releases.md).
