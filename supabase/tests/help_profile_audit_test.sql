@@ -12,7 +12,7 @@ end $$;
 
 begin;
 
--- 1. What 0821 wrote, and 0823 revised (fix 1: the guide is at version 2, see help_profile_audit_fix1_test.sql)
+-- 1. What 0821 wrote, and 0832 revised (fix 1: the guide is at version 2, see help_profile_audit_fix1_test.sql)
 select t_ok((select count(*) from help_articles where slug = 'profile-audit' and audience = 'freelancer'
     and switch_key = 'profile_audit' and status = 'published' and kind = 'article' and screen = 'profile' and version = 2
     and plans = '{}'::text[] and title = 'Get a profile audit from Dela AI') = 1,

@@ -5,6 +5,20 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 ## Newest (2026-12-24): step 149, Profile audit by Dela AI. RELEASED in record 77 (commit 90d8a80a), profile_audit on for the Lawfecta Team and the access list, profile_audit_score for the Team only (docs/briefs/step-149-profile-audit.md)
 - Next, in order: Stacey's word to release (held 2026-12-24): one release with the trial tool (149b) and fix 1 of step 149, after its one AI review; then the score trial with a real AI (tools/profile_audit_trial/start_sql.py; report spread, rewrite lift, cost); then her word for Everyone, with the change log entry and the hand-off at that point.
 - To fix later: the timing check in tests/pw/usage-test.js (admin Trials) that failed once on GitHub.
+## Newest (2026-12-24): step 150, "Courses & Products" in Community's Learning menu. BUILT, NOT RELEASED (docs/briefs/step-150-community-products.md)
+- Done: the page for attorneys and for freelancers and agencies (two lists that never mix), the admin page "Products", the help article, the tests and the check file. Switch community_products, off.
+- Needs work before the release: merge onto the code the site runs, GitHub Tests, the one AI review, the release record. Then, with the switch still off, the Team opens the admin page "Products" and chooses "Read from the website now" to see the real field names (pilot check 150-1), and the setting community.products_fields is corrected if the price or the link was not read.
+- Needs testing: docs/tests/step-150-community-products-chatgpt-prompt.md, after the switch is on for the Lawfecta Team and the test accounts and the logins are confirmed in the sessions table.
+- Next: on Stacey's word the switch goes to everyone (change log entry and release hand-off then). Later: a product card that shows "You have this" for a purchase that has no program.
+
+## Newest (2026-12-24): the Community rebuild is on the site (release record 76, steps 145 to 148), open to the Lawfecta Team and the test accounts
+- Testing: Stacey's agents run two check files at the same time, track A (discussions and Member Vault) and track B (Marketplace, Resources and My Programs).
+- Needs work: what the two reports find; the two Baseline embed codes; a migration that sets community.edits_clear to true (Stacey's word of 2026-12-24; today it is set on the site only); the open items of AI review issue 147 listed in STATUS.md; the three "TEST please ignore" discussions and the two help posts with the old name still wait for Stacey's answer.
+- Next: on Stacey's word each switch goes to Everyone (community_hub first), with the change log entry and the release hand-off then. For programs: one test tool page protected by a digital product, one test purchase, the Heights key and one real call. Later: a discussion space and resources per program, locks on resources, partner areas (2027).
+
+## Earlier (2026-12-24): steps 146 (Marketplace and Resources), 147 (Member Vault) and 148 (My Programs and tools) built and merged, not released
+
+## Newest (2026-12-24): step 149, Profile audit by Dela AI. BUILT AND REVIEWED, NOT RELEASED (docs/briefs/step-149-profile-audit.md)
 - Later step, from Stacey 2026-12-24 (not numbered yet): after a freelancer completes gigs, Dela AI recommends experience or services to add and skills to keep learning. See "Stacey's answers" in docs/briefs/step-149-profile-audit.md.
 - The current freelancer Profile page keeps its layout; the audit is added to it. Built and reviewed (commit 5ebb62e4), both switches off.
 - Needs testing: the audit against a real AI (the trial: 3 runs each on sample profiles and the test accounts, every rewrite used and re-audited, the score spread and the real cost per audit and per rewrite), then Stacey's agent check with docs/tests/profile-audit-chatgpt-prompt.md.

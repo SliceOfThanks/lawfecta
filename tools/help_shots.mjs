@@ -113,6 +113,9 @@ export const SHOTS = [
   { id: "community-programs/1", as: FL, tab: "community", prep: "programs", tight: true, click: ['#hb-nav [data-view="learning"]'], boxes: ["#hb-nav [data-view=learning]", "#pg-h", ".pg-card .hb-tag", "Open program space"] },
   { id: "community-programs/2", as: FL, tab: "community", prep: "programs", tight: true, click: ['#hb-nav [data-view="learning"]', ".pg-card button"], boxes: ["#pg-back", "#pg-parts [data-part=course]", "#pg-parts [data-part=tools]", ".pg-grp", "Open tool"] },
   { id: "community-programs/3", as: FL, tab: "work", prep: "programs", tight: true, click: ["#pg-mt"], boxes: [".pg-panel-t", ".pg-t .hb-link", "#pg-panel-all", "#pg-panel-close"] },
+  // Step 150: Courses & Products. The products are the test server's stand-in for the website's two post types
+  { id: "community-products/1", as: ATT, tab: "community", query: "&view=products", prep: "products", tight: true, tall: 1000, height: 900, boxes: ["#hb-g-learning", "#hb-prod-q", "#hb-prod-cat", ".pr-card .pr-price", ".pr-card .pr-go"] },
+  { id: "community-products/2", as: FL, tab: "community", query: "&view=products", prep: "products", tight: true, tall: 1000, height: 900, boxes: [".pr-card .pr-have", ".pr-card button"] },
   // "audit" gives both test freelancers a filled profile. Picture 1 is the second one, who never runs an audit, so the
   // card always shows "Run profile audit". Pictures 2 to 4 are the first one: the audit is run with the button (the
   // test server's stand-in AI answers), then the Headline row is opened, the rewrite is asked for and it is used. A stored
@@ -179,6 +182,14 @@ const PREP = {
       delete from program_tool_groups where program_id in (select id from programs where name = 'Paratechnologist Program');
       delete from programs where name = 'Paratechnologist Program'; select 1`),
   ],
+  // Step 150: Courses & Products on, with the Learning menu and My Programs; the made-up program of step 148 is the
+  // one the stand-in website's product 7401 sells, so the freelancer's card reads "You have this"
+  products: [
+    async () => { await PREP.programs[0](); await sql(`update feature_switches set state = 'everyone' where key in ('community_products', 'community_market');
+      update programs set bd_product_id = '7401' where name = 'Paratechnologist Program'; select 1`); },
+    async () => { await sql(`update feature_switches set state = 'off' where key in ('community_products', 'community_market');
+      delete from bd_posts where kind in ('product_attorney', 'product_freelancer'); delete from bd_products_state; select 1`); await PREP.programs[1](); },
+  ],
   // Step 149: a filled profile for the two test freelancers (made-up people), so the audit can be run. The profile each
   // had is kept in the same row under "help_shots_was" and put back afterwards.
   audit: [
@@ -225,6 +236,9 @@ async function open(browser, bd, tab, query, tall, wide, say) {
     route.fulfill({ path: file, contentType: f.endsWith(".png") ? "image/png" : "application/javascript" });
   });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  // Step 150: a product's picture lives on the website. Here a plain made-up picture answers, so nothing leaves this machine
+  await page.route("https://www.lawfecta.co/images/products/**", (route) => route.fulfill({ contentType: "image/svg+xml",
+    body: "<svg xmlns='http://www.w3.org/2000/svg' width='600' height='280'><rect width='600' height='280' fill='#f3e3e8'/><circle cx='300' cy='140' r='54' fill='#8a1c3c' opacity='.85'/><rect x='270' y='122' width='60' height='36' rx='4' fill='#fff'/></svg>" }));
   // say: the stand-in AI's words in what the page reads from the test server, replaced for the picture only
   if (say) await page.route((u) => u.pathname.includes("/profile/audit"), async (route) => {
     const res = await route.fetch();

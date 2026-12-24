@@ -212,7 +212,7 @@ The report is docs/tests/reports/step-149-profile-audit-report-2026-12-24.txt: o
 - Beside "Write it" the grey line says what the draft uses (cost.draft of GET /profile/audit, the setting ai.credits.chat that POST /profile/draft counts), only with the audit on.
 - While a run works the card adds "This can take up to a minute."
 - docs/tests/AGENT-RULES.md and the check file describe the menus, the tabs and the admin menu as the code builds them today.
-The help article changed with wave 111 (migration 0823_help_profile_audit_fix1.sql). No help picture changed.
+The help article changed with wave 112 (migration 0832_help_profile_audit_fix1.sql). No help picture changed.
 
 ## Fix 2, after the independent review of 2026-12-24
 An independent review of the code of fix 1 and of the trial tool, before either was released. What changed in the audit (the trial's part is in docs/briefs/step-149b-profile-audit-trial.md):

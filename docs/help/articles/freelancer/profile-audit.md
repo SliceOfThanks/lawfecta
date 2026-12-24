@@ -3,7 +3,7 @@ slug: profile-audit
 title: Get a profile audit from Dela AI
 audience: freelancer
 wave: 110
-revised: 111
+revised: 112
 kind: article
 switch: profile_audit
 screen: profile

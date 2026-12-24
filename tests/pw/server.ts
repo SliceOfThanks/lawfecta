@@ -483,6 +483,15 @@ const HELP_SITES: Record<string, string> = {
   "https://help.docusign.example/": HELP_PAGE("DocuSign Support", "Send an envelope for signature.", [["/envelopes", "Send documents for e-signature"]]),
   "https://help.docusign.example/envelopes": HELP_PAGE("Send an envelope", "Click Start, then Send an Envelope."),
 };
+// Step 150: the website's digital products, as its API might send them. The field names are a guess that the setting
+// community.products_fields holds; the real names are not proven (docs/PILOT_CHECKS.md, 150-1).
+const BD_PRODUCTS: Array<Record<string, string>> = [
+  { post_id: "7501", data_id: "75", user_id: "1", post_status: "1", post_title: "Firm Intake Toolkit", post_caption: "", post_content: "<p>Checklists &amp; scripts for a firm's intake.</p><script>window.hacked = 1</script><p>Ready to edit.</p>", post_price: "$49.00", post_category: "Templates", post_image: "/images/products/intake.png", post_filename: "attorney-resources/firm-intake-toolkit", post_live_date: "20261201090000" },
+  { post_id: "7502", data_id: "75", user_id: "1", post_status: "1", post_title: "Delegation Masterclass", post_caption: "A short course on handing work over well.", post_content: "The long text.", post_price: "", post_category: "Courses", post_image: "", post_filename: "attorney-resources/delegation-masterclass", post_live_date: "20261210090000" },
+  { post_id: "7503", data_id: "75", user_id: "1", post_status: "0", post_title: "Attorney draft product", post_price: "$5", post_filename: "attorney-resources/draft", post_live_date: "20261211090000" },
+  { post_id: "7401", data_id: "74", user_id: "1", post_status: "1", post_title: "Paratechnologist Course", post_caption: "Learn the tools law firms use, step by step.", post_price: "$199", post_category: "Courses", post_image: "/images/products/para.png", post_filename: "freelancer-resources/paratechnologist-course", post_live_date: "20261215090000" },
+  { post_id: "7402", data_id: "74", user_id: "1", post_status: "1", post_title: "Proposal Templates for Legal Freelancers", post_caption: "Ten proposal templates.", post_price: "From $19", post_category: "Templates", post_filename: "freelancer-resources/proposal-templates", post_live_date: "20261202090000" }];
+let bdProducts = BD_PRODUCTS.map((x) => ({ ...x })), bdProductsDown = false;
 // The Tech catalog's Google Sheet (catalog-sheet-test.js): the published link answers with a redirect to
 // googleusercontent.com and the CSV set by POST /test/sheet; the Apps Script records what DELA sends it.
 let sheetCsv = "";
@@ -531,6 +540,12 @@ const deps = {
     }
     // The website's posts of a member (step 18 part 2): one live promotion (post type 7) and one blog article
     if (u.includes("/api/v2/data_posts/get")) { const uid = new URL(u).searchParams.get("property_value");
+      // Step 150 (community-products-test.js): the two digital product post types, 75 for attorneys and 74 for
+      // freelancers and agencies. POST /test/products changes what the website answers (down, or another list).
+      if (new URL(u).searchParams.get("property") === "data_id" && (uid === "75" || uid === "74")) {
+        if (bdProductsDown) return Response.json({ status: "error", message: "The website is busy" }, { status: 500 });
+        return Response.json({ status: "success", message: bdProducts.filter((x) => x.data_id === uid) });
+      }
       // Step 69: every member's posts of one type, for Recent activity (the two freelancers of categories-test.js)
       // Step 84 (master-test.js): events of the Event post type, as the website sends its days and times
       if (new URL(u).searchParams.get("property") === "data_id" && uid === "8") { const dd = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10).split("-").join("");
@@ -641,6 +656,9 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
   if (url.pathname === "/test/bd-articles") return Response.json(bdArts);
   // Step 117: the Team approves a post in Manage Posts (it goes live on the website)
   if (url.pathname === "/test/bd-approve") { const row = bdArts.find((x) => x.post_id === url.searchParams.get("post_id")); if (row) row.post_status = "1"; return Response.json({ ok: !!row }); }
+  // Step 150: {} puts the sample products back; { down: true } makes the website refuse; { posts: [...] } is another list;
+  // { extra: [...] } adds posts to the samples
+  if (url.pathname === "/test/products" && req.method === "POST") { const b = await req.json().catch(() => ({})); bdProductsDown = b.down === true; bdProducts = Array.isArray(b.posts) ? b.posts : BD_PRODUCTS.map((x) => ({ ...x })).concat(Array.isArray(b.extra) ? b.extra : []); return Response.json({ ok: true, n: bdProducts.length }); }
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);

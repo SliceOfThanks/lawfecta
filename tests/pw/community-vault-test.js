@@ -84,6 +84,7 @@ const goVault = async (p) => { await dela(p).locator('#hb-nav button[data-view="
     was = await sql("select key, state from feature_switches where key in ('" + SW.join("','") + "')");
     setWas = await sql("select key, value from settings where key in ('" + SET.join("','") + "')");
     rowsWas = await sql("select * from community_vaults");
+    await sql(`update settings set value = '["baseline.is", "*.baseline.is"]'::jsonb where key = 'community.vault_hosts'`); // the stand-in hosts of this test
     await sql("update feature_switches set state = 'everyone' where key in ('" + SW.join("','") + "'); update feature_switches set state = 'off' where key = 'community_vault'; select 1");
     await sql(`update community_vaults set enabled = false, source_type = 'baseline', embed_kind = 'frame', embed_url = '', embed_data = '{}', site_path = '';
       update settings set value = '["baseline.is", "*.baseline.is"]' where key = 'community.vault_hosts'; update settings set value = 'false' where key = 'community.vault_site_page';
@@ -141,7 +142,7 @@ const goVault = async (p) => { await dela(p).locator('#hb-nav button[data-view="
       return { h: r.querySelector("h1").textContent.trim(), a: c("#vt-attorney"), f: c("#vt-freelancer"), menu: [...r.querySelectorAll("button, a")].some((b) => b.textContent.trim() === "Member Vault"), notice: !!r.querySelector("#vt-switch"), text: r.querySelector("#vt-attorney").textContent }`);
     ok(/^Member Vault/.test(st.h) && st.menu && !st.notice, "the admin page \"Member Vault\" is in the menu and opens");
     ok(st.a.h === "Attorney vault" && st.f.h === "Freelancer and agency vault" && st.a.state === "Off: members see \"Coming soon\"" && st.a.url === "No address saved yet.", "two cards, both off and empty: " + st.a.h + " / " + st.f.h);
-    ok(st.a.heads === "Source|Baseline embed code|Lawfecta website page|On or off" && st.a.buttons === "Use this source|Save embed code|Save page|Turn on for members" && st.a.opts === "Baseline embed|Lawfecta website page (off for now) [disabled]", "each card: its source, the embed code, the website page (off for now) and on or off: " + st.a.buttons);
+    ok(st.a.heads === "Source|Beacon embed code|Lawfecta website page|On or off" && st.a.buttons === "Use this source|Save embed code|Save page|Turn on for members" && st.a.opts === "Beacon embed|Lawfecta website page (off for now) [disabled]", "each card: its source, the embed code, the website page (off for now) and on or off: " + st.a.buttons);
     ok(/only when its host is on this list: baseline\.is, \*\.baseline\.is\./.test(st.text), "the page names the allowed hosts from settings");
     await dela(p).locator("#vt-attorney-on").click();
     await toast(p, "A vault that is on needs a source that works.");
@@ -301,7 +302,7 @@ const goVault = async (p) => { await dela(p).locator('#hb-nav button[data-view="
     await sql(`update settings set value = 'true' where key = 'community.vault_site_page'; select dela_admin_vault_save(${team}, '{"audience":"attorney","site_path":"/member-vault-attorneys"}'::jsonb)`);
     s = await open(browser, TEAM, "&tab=vault", null, "DELA-Admin"); p = s.page;
     await dela(p).locator("#vt-attorney").waitFor({ timeout: 20000 });
-    ok((await sr(p, `return [...r.querySelectorAll("#vt-attorney-type option")].map((x) => x.textContent + (x.disabled ? " [disabled]" : "")).join("|")`)) === "Baseline embed|Lawfecta website page", "with its setting on, \"Lawfecta website page\" can be chosen");
+    ok((await sr(p, `return [...r.querySelectorAll("#vt-attorney-type option")].map((x) => x.textContent + (x.disabled ? " [disabled]" : "")).join("|")`)) === "Beacon embed|Lawfecta website page", "with its setting on, \"Lawfecta website page\" can be chosen");
     await dela(p).locator("#vt-attorney-type").selectOption("site_page");
     await dela(p).locator("#vt-attorney-type-save").click();
     await toast(p, "Source changed.");

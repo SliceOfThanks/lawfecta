@@ -1,4 +1,4 @@
--- Step 149 fix 1 (after the live check of 2026-12-24): migration 0823 (help wave 111) must change the guide "Get a
+-- Step 149 fix 1 (after the live check of 2026-12-24): migration 0832 (help wave 112) must change the guide "Get a
 -- profile audit from Dela AI" from the text of migration 0821 (wave 110) to the text of fix 1: "Part missing" on a row,
 -- the waiting line under "Reviewing your profile...", one "High priority" mark in a row, proposals shown as the profile
 -- shows them, the Education line after the next run, and what "Write it" uses. The guide stays behind the switch
@@ -23,7 +23,7 @@ select t_ok(a.version = 2 and a.switch_key = 'profile_audit' and a.screen = 'pro
   and a.body like '%the row says "Education is left out of your audit from the next run." Click **Rerun audit**.%'
   and a.body like '%The grey line beside **Write it** says what it uses.%'
   and a.body not like '%—%',
-  '0823 writes the text of fix 1 as version 2, still behind the switch profile_audit')
+  '0832 writes the text of fix 1 as version 2, still behind the switch profile_audit')
 from help_articles a where a.slug = 'profile-audit';
 
 select t_ok((select count(*) from help_article_versions where slug = 'profile-audit') = 2
@@ -34,15 +34,15 @@ select t_ok((select count(*) from help_article_versions where slug = 'profile-au
   'the text of the first release stays in the history and the new one is saved as version 2');
 
 -- Run again: nothing changes
-\ir ../migrations/0823_help_profile_audit_fix1.sql
-select t_ok(version = 2 and (select count(*) from help_article_versions where slug = 'profile-audit') = 2, '0823 run again changes nothing')
+\ir ../migrations/0832_help_profile_audit_fix1.sql
+select t_ok(version = 2 and (select count(*) from help_article_versions where slug = 'profile-audit') = 2, '0832 run again changes nothing')
 from help_articles where slug = 'profile-audit';
 
 -- A guide the Lawfecta Team changed is left alone. The history is append-only, so the guide takes a version number
 -- with no history yet (9).
 update help_articles set version = 9, body = body || E'\n\nA line the Lawfecta Team added.' where slug = 'profile-audit';
-\ir ../migrations/0823_help_profile_audit_fix1.sql
-select t_ok(version = 9 and body like '%A line the Lawfecta Team added.', '0823 run again leaves a guide the Lawfecta Team changed as it is')
+\ir ../migrations/0832_help_profile_audit_fix1.sql
+select t_ok(version = 9 and body like '%A line the Lawfecta Team added.', '0832 run again leaves a guide the Lawfecta Team changed as it is')
 from help_articles where slug = 'profile-audit';
 
 rollback;

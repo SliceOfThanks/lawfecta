@@ -137,10 +137,13 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # migration numbers 0772 to 0819 are left free for other chats (one holds waves up to 103 and numbers up to
          # 0809); 0820 is this step's own feature migration
          "110": ROOT / "supabase" / "migrations" / "0821_help_profile_audit.sql",
-         # Wave 111 adds no article (step 149 fix 1, after the live check of 2026-12-24): the same guide with "Part
+         # Wave 111: "Courses & Products" in Community's Learning menu (step 150, switch community_products); 0830 is
+         # the step's feature migration
+         "111": ROOT / "supabase" / "migrations" / "0831_help_community_products.sql",
+         # Wave 112 adds no article (step 149 fix 1, after the live check of 2026-12-24): the same guide with "Part
          # missing" on a row, the waiting line, one "High priority" mark in a row, proposals shown as the profile shows
          # them, the Education line after the next run and what "Write it" uses
-         "111": ROOT / "supabase" / "migrations" / "0823_help_profile_audit_fix1.sql"}
+         "112": ROOT / "supabase" / "migrations" / "0832_help_profile_audit_fix1.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
