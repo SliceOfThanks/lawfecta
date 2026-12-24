@@ -3,6 +3,7 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 ## Newest (2026-12-24): step 149, Profile audit by Dela AI. PLAN ONLY (docs/briefs/step-149-profile-audit.md)
+- Later step, from Stacey 2026-12-24 (not numbered yet): after a freelancer completes gigs, Dela AI recommends experience or services to add and skills to keep learning. See "Stacey's answers" in docs/briefs/step-149-profile-audit.md.
 - The current freelancer Profile page keeps its layout; the audit is added to it. Nothing built.
 - Waiting on Stacey: the eight questions in the brief and her word to build.
 - Next after her word: release 1 (the button, the card, running, suggestions under the boxes), then release 2 (compare before use, "Use this", "Undo"), under the switch profile_audit.
