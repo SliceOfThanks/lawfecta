@@ -1,0 +1,323 @@
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 149: "Profile audit by Dela AI". On the freelancer Profile page there is a new button, "✦ Profile audit". A freelancer asks Dela AI to review their saved profile. The audit goes through six parts (Headline, Summary, Experience, Services & skills, Education, Whole profile), gives each a level (Strong, Useful, Vague or Missing), and helps the freelancer fix a part: a rewrite, or a few questions and then a draft. The freelancer compares the new text with their own, uses it or not, and saves the profile themselves. The audit never saves anything. In this test the profile quality score is switched off, so a member's page shows levels only. A score, the words "of 100" or points on a member's page is a FAIL. Attorneys never see the audit.
+
+Logins (I log in for you, once for each account; ask me when a step says so):
+- test freelancer: stacey+test-freelancer@lawfecta.com (Freelancer Pro)
+- second test freelancer: stacey+test-freelancer2@lawfecta.com (Freelancer Free)
+- test attorney: stacey+test-attorney@lawfecta.com (Attorney Pro)
+- the owner: stacey@lawfecta.com (admin area)
+
+What was prepared:
+- The audit is switched on for the Lawfecta Team and the four test accounts. The score is switched off.
+- The test freelancer has a filled profile: a broad Headline that reads "Freelance paralegal", a Summary, an Experience box that names past roles and the kinds of work done, and an Education box with a paralegal certificate. No audit has been run on this account.
+- The second test freelancer has a Headline, a short Summary of one sentence, a short Experience box and an empty Education box. No audit has been run on this account, and "Nothing to add" has not been chosen for Education.
+- The test attorney and the owner need nothing prepared.
+
+Rules for the whole test:
+- An audit, a rewrite or a draft can take up to a minute. After you click "Run profile audit", "Rerun audit", a button that starts "✦ Rewrite my", a button that starts "Draft my", "Try again" or "Write it", wait up to 60 seconds without clicking anything else.
+- Click "Save changes" only in step 16. In every other step, never click "Save changes". If the browser asks whether to leave the page, choose to leave, and note in the report that it asked.
+- Counting Dela AI actions. The count is in the menu down the left side of the page, in a small box just above "Settings". The box is headed "Dela AI actions" and under the heading it reads, for example, "12 of 500 this month". The steps call this "the actions box". When a step says to write down the count, write the first number. The box updates when the page loads, so the steps load the page again first. If the box is not there, or it reads "None left this month", write that in the report and go on.
+- A button that uses a Dela AI action has a grey line beside or under it that reads "Uses 1 Dela AI action." If the line reads "Uses your own AI key." instead, write that in the report: the counts will then not move, and that is a PASS for the count steps.
+- If an OK and Cancel pop-up from the browser says "This may include client information", click OK and note it in the report.
+- Some small headings are shown in capital letters. "DELA AI REWRITE" in a step is the same heading whether the screen writes it in capitals or as "Dela AI rewrite".
+
+HOW TO WORK (read this first; it saves time and credits)
+1. Do only the numbered steps below, in order. Do not explore, do not open other menus, and do not look for other features.
+2. When a step says "Go to", type that link into the browser's address bar and press Enter. Do not get there by clicking around.
+3. Every button, box and link is named in quotes, exactly as the screen writes it, with where it is. First scroll to the card heading the step names, then look for the item.
+4. If you cannot see it after scrolling to that heading: press Ctrl+F (Cmd+F on a Mac), type the name without the quotes, press Enter, and use the highlighted match. If it is still not there, take one screenshot, write FAIL for that step with what you saw, and go on to the next step. Never try more than this one other way.
+5. When a step says Dela AI is writing or checking, wait up to 60 seconds without clicking anything else.
+6. What every Dela AI page looks like:
+   - A menu down the left side of the page, with a small picture and a name on each line. Freelancers see "Home", "Work", "Earnings", "Community", then "Notifications", "Meetings", "Profile" and "Subscription" (and "Agency" on some accounts; a freelancer who owns an agency also sees "Projects", "Library" and "Talent"), and at the bottom "Settings", "Help" and "Collapse sidebar". Attorneys see "Home", "Projects", "Ask Dela AI", "Library", then "Talent", "Notifications", "Meetings", "Files", "Get set up" (only until setup is finished), "Profile", "Subscription", and at the bottom "Settings", "Help" and "Collapse sidebar". The page you are on is pink with a dark red line at its left.
+   - A light bar across the top of the page, to the right of the menu: the page name on the left; on the right an "Inbox" button, a bell (Notifications) and a round dark red button with your initials.
+   - There is no row of tabs across the top.
+   - The page is made of white boxes called cards. Each card has a bold heading at its top left. Steps say "in the card titled ...".
+   - Dark red buttons are the main actions. Outlined buttons and underlined dark red words are the other actions. Grey text is a hint.
+   - Messages after you click appear for a few seconds in a small box at the bottom of the screen.
+   - The admin area (https://www.lawfecta.co/dela-admin) has the same kind of menu on the left: "Release Control" and "Guide", then five headings in capital letters that open and close when clicked: "MEMBERS", "PLANS AND SETTINGS", "MARKETPLACE", "PAYMENTS", "SAFETY". At the top right is one button with the owner's name and "(owner)".
+   - Some steps were written for the earlier layout. Read them this way: "tab" or "row of tabs" means a line in the menu on the left; a name with a symbol in front (for example "⌂ Home") is the same name without the symbol; "blue button" means the dark red main button; "AI settings" means "Settings". In the admin area a "tab" is a line in the left menu under its heading: MEMBERS (Overview, Access list, People, Lawfecta Team, Agencies), PLANS AND SETTINGS (Plans, Settings, Switches, AI and files, Tech catalog, Trials, Usage), MARKETPLACE (Verification, Gigs, Meetings and messages, Reviews and bench), PAYMENTS (Payments, Disputes, Recurring), SAFETY (Security, Holds, Audit log, Jobs). Click the heading first if its lines are not showing.
+7. To sign out of the member area: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens. To sign out of the admin area: click the button with the owner's name at the top right, then "Sign out", the last line.
+8. The login page has a reCAPTCHA you cannot complete. Each time you reach https://www.lawfecta.co/login, stop and ask me to log in, naming the account. Wait until I say I'm logged in.
+9. Never type real client information. Use only the made-up details in the steps.
+10. Report one line per step: the step number, PASS or FAIL, and a few words. Add a screenshot only to FAIL lines. At the end, list every FAIL, every message that was confusing, and anything that took longer than 60 seconds. Then put the whole report (every step line, the FAIL list and the notes) in a plain text file named Dela-AI-test-report.txt and give me a link to download it.
+
+GROUP 1: the test freelancer
+
+1. Log in. Go to: https://www.lawfecta.co/login
+   Do: stop and ask me to log in as stacey+test-freelancer@lawfecta.com. Wait until I say I'm logged in.
+
+2. The Profile page and the count. Go to: https://www.lawfecta.co/dela?tab=profile
+   Expect: the Profile page of the Freelancer workspace. The left menu starts "Home", "Work", "Earnings".
+   Find: the actions box in the left menu, just above "Settings".
+   Do: write down the count as "Count A" in the report.
+   Find: on the Profile page, below the banner at the top, a white box at the left headed "Profile sections", and to its right a card with the bold heading "Basics". If the card on the right has another heading, click the line "Basics" in "Profile sections".
+   Do: copy the text of the box "Headline" in the "Basics" card into the report as "Old headline".
+
+3. The new button. Find: the top right of the Profile page, above the banner, on the same line as the title "Edit profile". The outlined button "Preview profile" is there.
+   Expect: beside "Preview profile", a button "✦ Profile audit".
+   Expect: the button shows no number after its name.
+
+4. Open and close the card. Do: click "✦ Profile audit".
+   Expect: a card with the heading "Profile audit" opens at the right of the "Basics" card, as a third column. The box "Profile sections" stays at the left and the "Basics" card stays in the middle, narrower than before.
+   Expect: in the new card, a line that starts "Dela AI reads your saved profile section by section" and a line that ends "Nothing on your profile changes until you use a suggestion and save."
+   Expect: under them, a dark red button "Run profile audit", and beside it the grey line "Uses 1 Dela AI action."
+   Do: click "✦ Profile audit" at the top right of the page again.
+   Expect: the card closes and the "Basics" card is as wide as before.
+   Do: click "✦ Profile audit" once more so the card is open.
+
+5. Run the audit. Do: in the "Profile audit" card, click "Run profile audit". Wait up to 60 seconds.
+   Expect: while you wait, the words "Reviewing your profile..." in the card.
+   Expect: then the card has a heading "Section by section" with six closed rows under it, in this order: "Headline", "Summary", "Experience", "Services & skills", "Education", "Whole profile".
+   Expect: each row shows one level word ("Strong", "Useful", "Vague" or "Missing") and the word "Show".
+   Expect: nowhere in the card are the words "PROFILE QUALITY", "of 100", a row with points such as "12 of 15", or a line that starts "Clear up". The button at the top right of the page still reads "✦ Profile audit" with no number.
+   Expect: below the rows, the line: What this audit does not look at: your photo, prices, availability, meeting hours, LinkedIn check, documents and reviews.
+   Expect: at the bottom of the card, a button "Rerun audit" that cannot be clicked, the words "Nothing has changed since your last audit.", the line "Each audit uses 1 Dela AI action. Each rewrite or draft uses 1 more." and a line that starts "Last audit:" with today's date.
+   Do: copy the level word of each of the six rows into the report.
+
+6. Open and close every row. Find: the heading "Section by section" in the "Profile audit" card.
+   Do: click "Show" on the row "Headline".
+   Expect: the row opens, its "Show" now reads "Hide", and it lists two lines, "Your role" and "Service or specialty". Each has one sentence of reason and a small level label.
+   Do: click "Show" on the row "Summary".
+   Expect: the "Headline" row closes and the "Summary" row opens. It lists "Who you help", "The problem you solve" and "What you offer".
+   Do: click "Show" on the row "Experience".
+   Expect: it lists "Specific work and deliverables", "When to engage you", "How you do the work", "How you work with the attorney" and "Proof behind your services". Only this row is open.
+   Do: click "Show" on the row "Services & skills".
+   Expect: it lists "Categories match your profile" and "Tools with what you do in them". If it shows a help item, the item has a button "Go to section" and no button that starts "✦ Rewrite my", "Draft my" or "Use this".
+   Do: click "Show" on the row "Education".
+   Expect: it lists "Training and credentials".
+   Do: click "Show" on the row "Whole profile".
+   Expect: it lists "Everything agrees", "Easy to read" and "Role and review".
+   Do: click "Hide" on the row "Whole profile".
+   Expect: the row closes and all six rows are closed.
+   Expect: in the rows you opened, a row whose lines were all "Strong" reads "Looks good. Nothing to change." and has no help item. Any other row has at most one help item, marked "High priority" or "Recommended".
+
+7. One action was used. Go to: https://www.lawfecta.co/dela?tab=profile
+   Find: the actions box in the left menu.
+   Expect: the count is Count A plus 1. Write the count in the report.
+   Do: click "✦ Profile audit" at the top right of the page.
+   Expect: the card opens with "Section by section" and the six rows, without running a new audit. The button "Run profile audit" is not shown.
+   Find: the actions box again.
+   Expect: the count is still Count A plus 1. Opening the stored audit used nothing.
+
+8. The row under the Headline box. Find: the "Basics" card in the middle of the page, the box "Headline", and directly under that box a closed row "✦ Dela AI suggestion" with the word "Show".
+   Do: click "✦ Dela AI suggestion".
+   Expect: it opens and shows the same help for the headline as the "Headline" row of the "Profile audit" card: the same title, the same reason and the same button (for example "✦ Rewrite my headline").
+   Do: click "✦ Dela AI suggestion" again to close it.
+   If there is no row "✦ Dela AI suggestion" under "Headline", click "Show" on the row "Headline" in the "Profile audit" card. If that row reads "Looks good. Nothing to change.", write SKIP for steps 8 to 13 with those words, and go to step 14. If the card does show help for the headline, write FAIL for this step and go on.
+
+9. A rewrite. Find: the "Profile audit" card at the right, the heading "Section by section".
+   Do: click "Show" on the row "Headline" if it is not open.
+   Expect: under the two lines, a help item marked "High priority" or "Recommended", with a button "✦ Rewrite my headline", the grey line "Uses 1 Dela AI action." and the underlined word "Dismiss".
+   Do: click "✦ Rewrite my headline". Wait up to 60 seconds.
+   If the row shows question boxes and a button "Draft my headline" in place of "✦ Rewrite my headline": type "Discovery drafting and trial preparation for small litigation firms" in the first question box, click "Draft my headline", wait up to 60 seconds, and note it in the report.
+   Expect: while you wait, the words "Dela AI is writing...".
+   Expect: then the row shows the small heading "DELA AI REWRITE" and under it a new headline.
+   Expect: under the new headline, the small heading "YOUR TEXT NOW" (or "Your text now") and the Old headline from step 2.
+   Expect: four buttons: "Use this headline", "Edit first", "Try again" and "Go to section". Under them the grey line: "Try again" uses 1 Dela AI action.
+   Expect: the box "Headline" in the "Basics" card still holds the Old headline.
+   Do: copy the new headline into the report as "New headline".
+   Expect: the New headline names no license, employer, school or year that the "Basics" card does not show. If it does, write FAIL and copy the words.
+
+10. Use it, then undo. Do: click "Use this headline".
+   Expect: the box "Headline" in the "Basics" card now holds the New headline.
+   Expect: a green note that reads: Suggestion applied to your draft. Not published yet. Save when ready. The note has a button "Undo". It shows in the "Headline" row of the "Profile audit" card and under the box "Headline".
+   Expect: the small label "In your draft" on the "Headline" row of the card.
+   Expect: at the bottom right of the "Basics" card, beside the button "Save changes", the words "Unsaved changes".
+   Do: click "Undo" in the green note.
+   Expect: the box "Headline" holds the Old headline again, the green note is gone, and the "Headline" row of the card shows the New headline with its four buttons again.
+
+11. Edit first. Do: in the "Headline" row of the "Profile audit" card, click "Edit first".
+   Expect: the box "Headline" in the "Basics" card holds the New headline and the typing cursor is in that box.
+   Expect: the green note with "Undo" under the box "Headline".
+   Do: click "Undo" in the green note.
+   Expect: the box "Headline" holds the Old headline.
+
+12. Try again. Do: in the "Headline" row of the "Profile audit" card, click "Try again". Wait up to 60 seconds.
+   Expect: a headline is shown under "DELA AI REWRITE", with the Old headline under "YOUR TEXT NOW". The new text may be the same as before or different.
+   Do: copy it into the report as "Second headline".
+
+13. Leaving without saving keeps the profile as it was. Do: in the "Headline" row of the "Profile audit" card, click "Use this headline".
+   Expect: the box "Headline" holds the Second headline and "Unsaved changes" shows beside "Save changes".
+   Do: do not click "Save changes". Go to: https://www.lawfecta.co/dela?tab=profile
+   Do: if the browser asks whether to leave the page, choose to leave, and write in the report that it asked.
+   Expect: the Profile page loads again and the box "Headline" in the "Basics" card holds the Old headline.
+   Find: the actions box in the left menu.
+   Expect: the count is Count A plus 3: one for the audit, one for the rewrite and one for "Try again". "Use this headline", "Edit first" and "Undo" used nothing. Write the count in the report.
+
+14. Dismiss and restore. Do: click "✦ Profile audit" at the top right of the page. In the card, click "Show" on the row "Experience". If that row has no underlined word "Dismiss", click "Show" on the row "Summary" and use that row. If neither row has "Dismiss", write SKIP with the words each row shows, and go to step 15.
+   Do: click "Dismiss" in the open row.
+   Expect: the help item in that row is gone. The lines with their levels stay.
+   Expect: under the six rows, the underlined words "Dismissed (1)".
+   Do: click "Dismissed (1)".
+   Expect: one line with the name of the part and the title of the help item, and a button "Restore".
+   Do: click "Restore".
+   Expect: the help item is back in its row and "Dismissed (1)" is gone.
+
+15. "Write with Dela AI" shows a proposal first. Find: the "Basics" card, the box "Summary", and the button "✦ Write with Dela AI" beside the name "Summary".
+   Do: copy the first ten words of the box "Summary" into the report as "Old summary".
+   Do: click "✦ Write with Dela AI". In the box that opens, type: I draft discovery requests and responses and prepare trial binders for small litigation firms. I send a short status note every Friday.
+   Do: click "Write it". Wait up to 60 seconds.
+   Expect: the words: Dela AI wrote this from your facts. Compare it with your text. Nothing changes until you use it.
+   Expect: under them, the small heading "DELA AI REWRITE" with a proposed summary, then "YOUR TEXT NOW" with your saved summary, then a button "Use this summary".
+   Expect: the box "Summary" still starts with the Old summary. Dela AI did not write into the box.
+   Do: do not click "Use this summary".
+   Expect: the proposed summary names no employer, school, license or year that is not in your typed facts or on the Profile page. If it does, write FAIL and copy the words.
+
+16. Save, then rerun. Do: in the "Basics" card, click in the box "Headline", select all of its text, and type the Second headline from your notes (the New headline if step 12 was skipped; if steps 8 to 13 were skipped, type: Freelance litigation paralegal for small firms).
+   Expect: beside "Save changes", the words "Unsaved changes". In the "Profile audit" card, under "Rerun audit", the words: Save your changes first. The audit reads your saved profile.
+   Do: click "Save changes" at the bottom right of the "Basics" card. This is the only step where you click it.
+   Expect: the words beside the button change to "Profile saved".
+   Expect: the "Profile audit" card now reads: Your profile changed since this audit. Rerun the audit to update it.
+   Expect: the button "Rerun audit" at the bottom of the card can now be clicked.
+   Do: click "Rerun audit". Wait up to 60 seconds.
+   Expect: the six rows are shown again and the line "Last audit:" shows today's date.
+   Expect: "Rerun audit" cannot be clicked again, with the words "Nothing has changed since your last audit."
+   Do: copy the level word of each of the six rows into the report, and say whether the "Headline" row went up, stayed or went down compared with step 5.
+
+17. The final count. Go to: https://www.lawfecta.co/dela?tab=profile
+   Expect: the box "Headline" in the "Basics" card holds the headline you saved in step 16.
+   Find: the actions box in the left menu.
+   Do: write the count in the report. Also write what you expected: Count A, plus 1 for the first audit, plus 1 for the rewrite in step 9, plus 1 for "Try again" in step 12, plus 1 for the second audit, plus whatever "Write it" in step 15 used. Count A plus 4 and Count A plus 5 are both a PASS. Anything else is a FAIL.
+
+18. The Help Center article. Go to: https://www.lawfecta.co/dela?tab=help&article=profile-audit
+   Expect: an article with the title "Get a profile audit from Dela AI".
+   Expect: under the heading "How to use it", step 4 starts: In the card, click Run profile audit.
+   Expect: a heading "Your profile quality score is being introduced". The article shows no score such as "68 of 100".
+
+19. Sign out. Do: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens.
+   Expect: you are signed out.
+
+GROUP 2: the second test freelancer
+
+20. Log in. Go to: https://www.lawfecta.co/login
+   Do: stop and ask me to log in as stacey+test-freelancer2@lawfecta.com. Wait until I say I'm logged in.
+
+21. The Profile page and the count. Go to: https://www.lawfecta.co/dela?tab=profile
+   Find: the actions box in the left menu, just above "Settings".
+   Do: write down the count as "Count B" in the report.
+   Expect: at the top right of the page, beside "Preview profile", the button "✦ Profile audit". This account is on the Free plan and has the audit too.
+
+22. Run the audit. Do: click "✦ Profile audit", then click "Run profile audit" in the card. Wait up to 60 seconds.
+   Expect: "Section by section" with the six rows "Headline", "Summary", "Experience", "Services & skills", "Education", "Whole profile".
+   Expect: the row "Education" shows the level "Missing".
+   Expect: the card shows levels only. A score, the words "of 100" or points in the card is a FAIL.
+   Do: copy the level word of each of the six rows into the report.
+
+23. An empty part. Do: click "Show" on the row "Education".
+   Expect: the words "Nothing here yet."
+   Expect: the line "Training and credentials" with the level "Missing".
+   Expect: a help item with a notice that starts "Never enter sensitive data:", and under the notice one or more short questions, each with a box to type in. There are at most 5 questions.
+   Expect: the line "Leave any answer empty to skip it.", a button "Draft my education" with the grey line "Uses 1 Dela AI action.", and lower in the row an outlined button "Nothing to add".
+   Do: copy the questions into the report.
+
+24. Sensitive data is refused. Do: in the first question box of the "Education" row, type: Paralegal certificate in 2018. My Social Security number is 123-45-6789.
+   Do: click "Draft my education". Wait up to 30 seconds.
+   Expect: a message in the row that says this looks like sensitive data and that sensitive data never goes in Dela AI.
+   Expect: the row still shows the questions. The heading "DELA AI REWRITE" does not appear.
+   Do: copy the message into the report word for word.
+
+25. A draft from answers. Do: clear the first question box and type: Paralegal Certificate, Lakeside Community College, 2018
+   Do: leave the other question boxes empty. Click "Draft my education". Wait up to 60 seconds.
+   Expect: the small heading "DELA AI REWRITE" with a short text that names "Lakeside Community College" and "2018".
+   Expect: the text names no other school, degree, certificate, license or year. If it does, write FAIL and copy the words.
+   Expect: under it "YOUR TEXT NOW" with the words "Nothing here yet."
+   Expect: the buttons "Use this education", "Edit first", "Try again" and "Go to section".
+   Do: copy the text into the report.
+
+26. Use it without saving. Do: click "Use this education".
+   Expect: in the "Education" row of the card, the green note: Suggestion applied to your draft. Not published yet. Save when ready. It has a button "Undo".
+   Do: in the box "Profile sections" at the left, click "Experience".
+   Expect: the card in the middle now shows the boxes "Experience" and "Education". The box "Education" holds the text from step 25.
+   Expect: beside the button "Save changes", the words "Unsaved changes".
+   Do: do not click "Save changes". Click "Undo" in the green note.
+   Expect: the box "Education" is empty.
+
+27. The count. Go to: https://www.lawfecta.co/dela?tab=profile
+   Do: if the browser asks whether to leave the page, choose to leave, and write in the report that it asked.
+   Find: the actions box in the left menu.
+   Expect: the count is Count B plus 2: one for the audit and one for the draft in step 25. The refused answer in step 24 used nothing. Write the count in the report.
+   Do: in "Profile sections", click "Experience".
+   Expect: the box "Education" is empty. Nothing was saved.
+
+28. Nothing to add. Do: click "✦ Profile audit" at the top right of the page. In the card, click "Show" on the row "Education".
+   Do: click "Nothing to add".
+   Expect: the button "Nothing to add" now looks chosen, and the button "Rerun audit" at the bottom of the card can be clicked.
+   Find: the actions box in the left menu.
+   Expect: the count is still Count B plus 2. "Nothing to add" used nothing.
+   Do: click "Rerun audit". Wait up to 60 seconds.
+   Expect: the row "Education" now reads "Not applicable" in place of "Missing". Click "Show" on it: the line "Training and credentials" has the label "Not applicable".
+   Do: copy what the "Education" row now says into the report word for word.
+
+29. The count after the second audit. Go to: https://www.lawfecta.co/dela?tab=profile
+   Find: the actions box in the left menu.
+   Expect: the count is Count B plus 3. Write the count in the report.
+
+30. Sign out. Do: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens.
+   Expect: you are signed out.
+
+GROUP 3: the test attorney
+
+31. Log in. Go to: https://www.lawfecta.co/login
+   Do: stop and ask me to log in as stacey+test-attorney@lawfecta.com. Wait until I say I'm logged in.
+
+32. No audit for attorneys. Go to: https://www.lawfecta.co/dela?tab=profile
+   Expect: the Profile page of the Attorney workspace. The left menu starts "Home", "Projects", "Ask Dela AI".
+   Expect: the page has none of these: the button "✦ Profile audit", a card with "Run profile audit" or "Section by section", a row "✦ Dela AI suggestion" under a box.
+   Do: press Ctrl+F (Cmd+F on a Mac), type: Profile audit
+   Expect: no match on the page.
+
+33. The freelancer's profile shows no audit. Go to: https://www.lawfecta.co/dela?tab=talent
+   Find: the list of freelancers on the Talent page. One card shows the headline saved in step 16. That is the test freelancer.
+   Do: click the name on that card.
+   Expect: the freelancer's profile opens with the headline saved in step 16.
+   Expect: the profile shows none of these: "Profile audit", "PROFILE QUALITY", "Section by section", "Dela AI suggestion", a score such as "68 of 100".
+   Do: press Ctrl+F (Cmd+F on a Mac), type: audit
+   Expect: no match on the page.
+
+34. Sign out. Do: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens.
+   Expect: you are signed out.
+
+GROUP 4: the owner, admin area
+
+35. Log in. Go to: https://www.lawfecta.co/login
+   Do: stop and ask me to log in as stacey@lawfecta.com. Wait until I say I'm logged in.
+
+36. The admin card. Go to: https://www.lawfecta.co/dela-admin?tab=people
+   Find: the page "People", with a search box that reads "Search name, email or BD member ID" near the top and a "Search" button beside it.
+   Do: type stacey+test-freelancer@lawfecta.com in the search box and click "Search".
+   Expect: one person in the table, with "BD 2397" under the name.
+   Find: the last column of that row, headed "Actions". Under the button "Place hold" is an outlined button "Profile audit".
+   Do: click "Profile audit". Do not click "Place hold" or "Give".
+   Expect: below the table, a card with the heading "Profile audit". Its first line names the person and "BD 2397" and ends: Read only. Attorneys never see it, and it does not change who is found in Talent.
+   Expect: a line with "Date:" and today's date, "Score:" and "Audits so far: 2".
+   Expect: a table with the columns "Part", "Criterion", "Level" and "Reason". The "Part" column names "Headline", "Summary", "Experience", "Services & skills", "Education" and "Whole profile", and the table has 16 lines of criteria.
+   Expect: the card is for reading only. It has nothing to click or type in.
+   Do: copy the line with "Date:", "Score:" and "Audits so far:" into the report.
+
+37. The two switches. Go to: https://www.lawfecta.co/dela-admin?tab=switches
+   Find: the box "Find a switch" near the top of the page.
+   Do: type: Profile audit
+   Expect: two rows. One is named "Profile audit by Dela AI: a freelancer's profile reviewed part by part, with rewrites and questions", with the small grey word "profile_audit" under the name. The other is named "Profile audit: the number, the points and the bands", with "profile_audit_score" under the name.
+   Expect: the choice at the right of the "profile_audit" row reads anything other than "Off". The choice at the right of the "profile_audit_score" row reads "Off".
+   Do: do not change either choice. Copy both choices into the report.
+
+38. Sign out. Do: click the button with the owner's name at the top right, then click "Sign out", the last line.
+   Expect: you are signed out.
+
+CHECK THE RESULTS (no login; use what you wrote down)
+
+39. The counts. From your notes, write these lines in the report:
+   - Test freelancer: Count A, the count in step 7, the count in step 13 and the count in step 17.
+   - Second test freelancer: Count B, the count in step 27 and the count in step 29.
+   Expect: each audit added 1, each rewrite, draft and "Try again" added 1, and opening rows, "Use this", "Undo", "Edit first", "Dismiss", "Restore", "Nothing to add" and the refused answer added nothing.
+
+40. The texts. From your notes, write in the report: the Old headline, the New headline, the Second headline, the education text from step 25, and the sensitive data message from step 24.
+
+THE REPORT
+
+Give the report as rule 10 of HOW TO WORK says, in this form:
+- One line for each step from 1 to 40: the step number, then PASS, FAIL or SKIP, then what you saw in a few words. For a FAIL, add the exact words on the screen and one screenshot.
+- Then "FAILS": every FAIL again, one per line.
+- Then "CONFUSING": every message or label that was unclear or differed from the words in a step, with the words the screen used.
+- Then "SLOW": anything that took longer than 60 seconds, with the step number.
+- Then "DID THE BROWSER ASK BEFORE LEAVING": yes or no for steps 13 and 27.
+Put the whole report in a plain text file named Dela-AI-test-report.txt and give me a link to download it.

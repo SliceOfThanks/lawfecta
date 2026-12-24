@@ -91,7 +91,12 @@ export const SHOTS = [
   { id: "dela-ai-mcp-connector/1", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, boxes: ["Which app do you use?", "#aw-chatgpt", "#aw-claude", ".aiow-explain|What is MCP?"] },
   { id: "dela-ai-mcp-connector/2", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, click: ["#aw-chatgpt"], blur: ["#aw-addr"], boxes: ["Copy your Dela AI MCP address", "Copy MCP address", "Next"] },
   { id: "dela-ai-mcp-connector/3", as: ATT, tab: "aioptions", query: "&open=app", sw: "settings_tabs", tight: true, click: ["#aw-chatgpt", "#aw-next"], boxes: ["Add the Dela AI MCP connector in ChatGPT", ".aiow-todo", ".aiow-explain|Can't find the menu in step 2?", "I approved it"] },
-  { id: "settings-three-tabs/1", as: ATT, tab: "ai", sw: "settings_tabs", tight: true, boxes: [".nl-sub-b|General", ".nl-sub-b|Subscription", ".nl-sub-b|AI options", "Account and security"] },
+  { id: "settings-three-tabs/1", as: ATT, tab: "ai", sw: "settings_tabs", tight: true, boxes: [".nl-sub-b|General", ".nl-sub-b|Subscription", ".nl-sub-b|AI options", "Account and security"] },  // Step 149: the profile audit (switch profile_audit). Pictures 2 to 4 need a stored audit for the test freelancer, with a
+  // rewrite on the Headline part and that rewrite used: add a set-up to PREP for them when the pictures are taken
+  { id: "profile-audit/1", as: FL, tab: "profile", sw: "profile_audit", tight: true, click: ["Hide checklist", "✦ Profile audit"], boxes: ["✦ Profile audit", "Run profile audit"] },
+  { id: "profile-audit/2", as: FL, tab: "profile", sw: "profile_audit", tight: true, click: ["Hide checklist", "✦ Profile audit"], boxes: ["Section by section", "Show"] },
+  { id: "profile-audit/3", as: FL, tab: "profile", sw: "profile_audit", tight: true, click: ["Hide checklist", "✦ Profile audit"], boxes: ["Your text now", "Use this headline", "Edit first", "Try again"] },
+  { id: "profile-audit/4", as: FL, tab: "profile", sw: "profile_audit", tight: true, click: ["Hide checklist", "✦ Profile audit"], boxes: ["Suggestion applied to your draft. Not published yet. Save when ready.", "Undo", "Save changes"] },
 ];
 const DOCS = {};
 // Set-ups for one picture: [make, take back]. The key is a made-up row that no company ever sees.

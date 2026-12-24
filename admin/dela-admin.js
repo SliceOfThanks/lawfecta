@@ -664,6 +664,37 @@
         })))));
     }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Firm logos" })); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
+  // Step 149: the card "Profile audit" on the People page. The latest audit of one member by Dela AI: the date, the
+  // score and the level of each criterion. Read only: the Lawfecta Team reads it for support and changes nothing.
+  function profileAuditCard(card, p) {
+    D.clear(card);
+    card.style.display = "";
+    card.appendChild(h("h2", { text: "Profile audit" }));
+    card.appendChild(h("p", { class: "muted", text: "Loading..." }));
+    api.get("/admin/profile-audit?bd=" + encodeURIComponent(p.bd_member_id)).then(function (res) {
+      var d = res.data || {};
+      D.clear(card);
+      card.appendChild(h("h2", { text: "Profile audit" }));
+      card.appendChild(h("p", { class: "muted small", text: (p.name || "(no name)") + ", BD " + p.bd_member_id + ". The latest audit of this member's freelancer profile by Dela AI. Read only. Attorneys never see it, and it does not change who is found in Talent." }));
+      var a = d.ok ? d.audit : null;
+      if (!a) { card.appendChild(h("p", { text: d.ok ? "No profile audit yet." : D.errorText(d.reason || "not_found") })); return; }
+      var open = (a.integrity || []).filter(function (g) { return g.status === "review"; });
+      card.appendChild(h("p", null, h("strong", { text: "Date: " }), D.dateTime(a.created_at), " | ", h("strong", { text: "Score: " }),
+        a.held ? "Held until " + open.length + (open.length === 1 ? " item is" : " items are") + " cleared up" : a.score === null || a.score === undefined ? "None" : a.score + " of 100" + (a.band ? " (" + a.band + ")" : ""),
+        " | ", h("strong", { text: "Audits so far: " }), String(d.audits || 1)));
+      if (open.length) card.appendChild(h("ul", null, open.map(function (g) { return h("li", { text: "To clear up, " + g.label + ": " + (g.note || "no note") }); })));
+      card.appendChild(h("div", { class: "scroll" }, h("table", null,
+        h("thead", null, h("tr", null, h("th", { text: "Part" }), h("th", { text: "Criterion" }), h("th", { text: "Level" }), h("th", { text: "Reason" }))),
+        h("tbody", null, [].concat.apply([], (a.parts || []).map(function (part) {
+          return (part.criteria || []).map(function (c, i) {
+            return h("tr", null,
+              h("td", { "data-label": "Part", text: i ? "" : part.label + (part.max !== undefined ? " (" + part.points + " of " + part.max + ")" : "") }),
+              h("td", { "data-label": "Criterion", text: c.label }), h("td", { "data-label": "Level", text: c.na ? c.level_label : c.level + " " + c.level_label }),
+              h("td", { "data-label": "Reason", class: "small", text: c.reason || "" }));
+          });
+        }))))));
+    }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Profile audit" })); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
   function people(q) {
     peopleQ = q || "";
     Promise.all([api.get("/admin/people?q=" + encodeURIComponent(q || "")), loadPlans()]).then(function (res) {
@@ -672,6 +703,7 @@
       var qIn = h("input", { placeholder: "Search name, email or BD member ID", value: q || "", "aria-label": "Search" });
       var logos = h("div", { class: "card", id: "firm-logos" }, h("h2", { text: "Firm logos" }), h("p", { class: "muted", text: "Loading..." }));
       firmLogosCard(logos);
+      var auditCard = h("div", { class: "card", id: "profile-audit", style: "display:none" });
       body(h("div", null,
         pageHead("People", "people"),
         h("div", { class: "row" }, qIn, h("button", { onclick: function () { people(qIn.value); } }, "Search")),
@@ -687,9 +719,13 @@
                 var why = prompt("Why are you placing a hold? Members see a short notice that some actions are paused.");
                 if (!why) return;
                 api.post("/admin/holds", { bd_member_id: p.bd_member_id, reason: why, severity: "medium" }).then(check).then(function () { ok("Hold placed"); }).catch(fail);
-              } }, "Place hold")));
+              } }, "Place hold"),
+              p.profile_audit ? h("button", { class: "ghost small", style: "margin-top:6px", type: "button", "aria-label": "Profile audit of " + (p.name || "this member"), onclick: function () {
+                profileAuditCard(auditCard, p);
+                if (auditCard.scrollIntoView) auditCard.scrollIntoView({ block: "nearest" });
+              } }, "Profile audit") : null));
           })))),
-        h("p", { class: "muted small", text: "Showing up to 50 people, most recently seen first." }), logos));
+        h("p", { class: "muted small", text: "Showing up to 50 people, most recently seen first." }), auditCard, logos));
     }).catch(fail);
   }
 

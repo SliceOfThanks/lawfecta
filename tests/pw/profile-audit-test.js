@@ -1,0 +1,436 @@
+// Browser test of step 149 (docs/briefs/step-149-profile-audit.md, switches profile_audit and profile_audit_score): the
+// profile audit by Dela AI on the freelancer Profile page. Switch off: nothing new on the page, and "Write with Dela AI"
+// writes straight into the box as before. Switch on: the button beside "Preview profile", the card (a third column on a
+// wide page, a folded card above "Profile sections" on a narrow one), a run, the six rows that open one at a time, a
+// rewrite beside "Your text now", "Use this" (the box, "Unsaved changes", "In your draft"), "Undo", the member's own save,
+// the line about a changed profile and "Rerun audit", the rerun that is off when nothing changed, "Dismiss" and
+// "Restore", questions and a draft, "Nothing to add" on Education, the row under a box, "Go to section", "Try again",
+// compare before use for "Write with Dela AI", the score block only with profile_audit_score on, the held score, an
+// empty profile, an attorney who sees none of it, and a 390-wide screen where nothing runs off the side.
+// The AI is the stand-in of tests/pw/server.ts (playbookAnswer, "Step 149").
+// Needs tools/dbtest.sh, then tests/pw/server.ts on port 8787.   node tests/pw/profile-audit-test.js
+const { chromium } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
+const ROOT = path.join(__dirname, "..", "..");
+const SHOTS = process.env.SHOTS || path.join(ROOT, "shots");
+fs.mkdirSync(SHOTS, { recursive: true });
+// Paula (Freelancer Pro) has a thin profile and no education; Hal's summary promises a result; Emmy's profile is empty;
+// Ada is an attorney
+// Stored audits are append-only, so a second run on the same database (a local rerun) takes the next four members
+let FL = 14901, ATT = 14902, HOLD = 14903, EMPTY = 14904;
+let passed = 0;
+const failed = [];
+// A failed check is reported and the run goes on, so one run lists every difference; the run fails at the end
+function ok(cond, msg) { if (!cond) { failed.push(msg); console.log("FAILED:", msg); return; } passed++; console.log("ok", msg); }
+async function sql(q) {
+  const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) });
+  const j = await r.json();
+  if (!j.rows) throw new Error("SQL failed: " + JSON.stringify(j).slice(0, 400) + "\n" + q.slice(0, 300));
+  return j.rows;
+}
+const PID = (bd) => `(select id from people where bd_member_id = ${bd})`;
+const SWITCHES = ["profile_audit", "profile_audit_score", "profile_menu", "profile_header", "profile_tabs", "skills_layout", "profiles", "ai_generation", "help_center", "new_layout", "bd_profile_sync", "guided_onboarding", "onboarding_nudges"];
+const HEADLINE = "Paralegal", SUMMARY = "I help attorneys with many things.", EXPERIENCE = "Senior paralegal, family law firm, 2019 to now.";
+const BODY = { first_name: "Paula", last_name: "Audit", headline: HEADLINE, summary: SUMMARY, practice_areas: ["Family law"], experience: EXPERIENCE, timezone: "Central", capacity_hours_week: 20, linkedin: "https://www.linkedin.com/in/paula-audit", acknowledged: true };
+const BODY_HOLD = { first_name: "Hal", last_name: "Hold", headline: "Bookkeeper for law firms", summary: "I keep trust accounts in order with guaranteed results.", practice_areas: ["Family law"], experience: "Bookkeeper, two small firms, 2018 to now.", timezone: "Central", capacity_hours_week: 10, linkedin: "https://www.linkedin.com/in/hal-hold", acknowledged: true };
+const BODY_EMPTY = { first_name: "Emmy", last_name: "Empty" };
+// The stand-in's texts (tests/pw/server.ts)
+const NEW_HEADLINE = "Family law paralegal for solo attorneys: discovery and e-filing";
+const NEW_SUMMARY = "I help solo family law attorneys keep discovery on schedule. I draft the responses and you review them. I work with solo attorneys in Texas.";
+const PARTS = ["Headline", "Summary", "Experience", "Services & skills", "Education", "Whole profile"];
+const KEYS = ["headline", "summary", "experience", "services", "education", "whole"];
+
+async function text(page) {
+  await page.waitForFunction(() => { const h = document.querySelector(".dela-host"); return h && h.shadowRoot && h.shadowRoot.querySelector(".dela") && h.shadowRoot.querySelector(".dela").textContent.length > 20; });
+  await page.waitForTimeout(150);
+  return page.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText);
+}
+async function waitFor(page, words, ms) {
+  const end = Date.now() + (ms || 10000);
+  let t = "";
+  while (Date.now() < end) { t = await text(page); if (t.includes(words)) return t; await page.waitForTimeout(250); }
+  throw new Error("FAILED: did not see \"" + words + "\". Page says:\n" + t.slice(0, 1500));
+}
+async function until(fn, ms = 10000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 150)); } return false; }
+const dela = (page) => page.locator(".dela-host");
+const $ = (page, sel) => dela(page).locator(sel);
+// Runs in the page: r is the shadow root of the app
+const sr = (page, body) => page.evaluate(new Function("const r = document.querySelector('.dela-host').shadowRoot; " + body));
+const shown = (page, sel) => sr(page, `const e = r.querySelector(${JSON.stringify(sel)}); return !!e && e.getClientRects().length > 0;`);
+const has = (page, sel) => sr(page, `return !!r.querySelector(${JSON.stringify(sel)});`);
+const txt = (page, sel) => sr(page, `const e = r.querySelector(${JSON.stringify(sel)}); return e ? e.innerText.trim() : null;`);
+const val = (page, key) => sr(page, `const e = r.querySelector("[data-pf=${key}]"); return e ? e.value : null;`);
+const attr = (page, sel, a) => sr(page, `const e = r.querySelector(${JSON.stringify(sel)}); return e ? e.getAttribute(${JSON.stringify(a)}) : null;`);
+const off = (page, sel) => sr(page, `const e = r.querySelector(${JSON.stringify(sel)}); return e ? !!e.disabled : null;`);
+// Which rows of the card are open
+const openRows = (page) => sr(page, `return [...r.querySelectorAll("#pa-card .pa-row-h")].filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.id.replace("pa-row-", "")).join(",");`);
+const rowText = (page, key) => txt(page, "#pa-row-" + key);
+// Nothing of the audit, the card or a row under a box reaches past the side of the screen, and the page has no sideways scroll
+const sideways = (page) => sr(page, `const w = document.documentElement.clientWidth, out = [];
+  r.querySelectorAll("#pa-btn, #pa-card, #pa-card *, .pa-under, .pa-under *, .pa-prop, .pa-prop *").forEach((e) => { const b = e.getBoundingClientRect(); if (b.width > 0 && (b.right > w + 1 || b.left < -1)) out.push((e.id || e.className || e.tagName) + ":" + Math.round(b.left) + "-" + Math.round(b.right)); });
+  return { width: w, scroll: document.documentElement.scrollWidth, out: out.slice(0, 6) };`);
+const fits = (s) => s.out.length === 0 && s.scroll <= s.width + 1;
+const audits = async (bd) => Number((await sql(`select count(*)::int n from profile_audits where person_id = ${PID(bd)}`))[0].n);
+const saved = async (bd) => (await sql(`select body from member_profiles where person_id = ${PID(bd)} and side = 'freelancer'`))[0].body;
+const itemState = async (bd, part) => ((await sql(`select i.state from profile_audit_items i where i.person_id = ${PID(bd)} and i.part = '${part}' and i.audit_id = (select id from profile_audits where person_id = ${PID(bd)} order by created_at desc limit 1)`))[0] || {}).state;
+
+async function open(browser, uid, opts) {
+  opts = opts || {};
+  const ctx = await browser.newContext({ viewport: { width: opts.width || 1500, height: opts.height || 950 }, timezoneId: "UTC" });
+  await ctx.addInitScript(() => { try { localStorage.removeItem("dela_pf_all"); } catch (e) { /* no storage */ } });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
+  page.on("dialog", (d) => d.accept());
+  await page.route("https://cdn.jsdelivr.net/**", (route) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ path: path.join(ROOT, u.pathname.split("@")[1].split("/").slice(1).join("/")), contentType: "application/javascript" });
+  });
+  await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  await page.route("https://www.lawfecta.co/**", (r) => r.fulfill({ status: 404, body: "" }));
+  // What the page sends to the audit routes, so the checks can read the request ids and the attempt
+  const sent = [];
+  page.on("request", (q) => { if (q.method() === "POST" && q.url().includes("/profile/audit/")) { try { sent.push({ path: new URL(q.url()).pathname.split("/profile/audit/")[1], body: JSON.parse(q.postData() || "{}") }); } catch (e) { /* not JSON */ } } });
+  // slowRun: the run answers a little later (the real server's answer, only later), so the waiting words can be read
+  if (opts.slowRun) await page.route((u) => u.pathname.endsWith("/profile/audit/run"), async (route) => { await new Promise((r) => setTimeout(r, opts.slowRun)); route.continue(); });
+  await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=&tab=profile`);
+  await text(page);
+  return { ctx, page, sent };
+}
+// The page with the audit's button on it (the audit is read after the profile)
+async function openOn(browser, uid, opts) {
+  const s = await open(browser, uid, opts);
+  await $(s.page, "#pa-btn").waitFor({ timeout: 10000 });
+  return s;
+}
+async function openCard(page) {
+  if ((await attr(page, "#pa-card", "class") || "").indexOf("pa-open") < 0) await $(page, "#pa-btn").click();
+  await until(() => shown(page, "#pa-body"));
+}
+async function openRow(page, key) {
+  if ((await attr(page, "#pa-row-" + key, "aria-expanded")) !== "true") await $(page, "#pa-row-" + key).click();
+  await until(() => has(page, "#pa-part-" + key));
+}
+async function save(page) {
+  // The form's own "Save changes" is at the foot of a section of the form; Basics is one
+  await sr(page, `r.querySelector("#pf-go-basics").click();`);
+  await $(page, "#sec-profile button.pf-save-m").click();
+  await waitFor(page, "Profile saved");
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const before = await sql(`select key, state from feature_switches where key in (${SWITCHES.map((k) => `'${k}'`).join(", ")})`);
+  let s = null, p = null;
+  try {
+    while (Number((await sql(`select count(*)::int n from profile_audits a join people p on p.id = a.person_id where p.bd_member_id in (${FL}, ${HOLD}, ${EMPTY})`))[0].n) > 0) { FL += 10; ATT += 10; HOLD += 10; EMPTY += 10; }
+    console.log("members of this run: " + [FL, ATT, HOLD, EMPTY].join(", "));
+    const sw = await sql("select key from feature_switches where key in ('profile_audit', 'profile_audit_score')");
+    ok(sw.length === 2, "(the two switches of the profile audit are in the database)");
+    await sql(`update feature_switches set state = 'everyone' where key in ('profile_menu', 'profile_header', 'profile_tabs', 'skills_layout', 'profiles', 'ai_generation');
+      update feature_switches set state = 'off' where key in ('profile_audit', 'profile_audit_score', 'help_center', 'new_layout', 'bd_profile_sync', 'guided_onboarding', 'onboarding_nudges');
+      insert into people (bd_member_id, display_name, email) values (${FL}, 'Paula Audit', 'paula${FL}@login.invalid'), (${ATT}, 'Ada Attorney', 'ada${ATT}@login.invalid'), (${HOLD}, 'Hal Hold', 'hal${HOLD}@login.invalid'), (${EMPTY}, 'Emmy Empty', 'emmy${EMPTY}@login.invalid') on conflict do nothing;
+      select dela_ensure_side(${PID(FL)}, 'freelancer', 'fl_pro', 'staff_grant');
+      select dela_ensure_side(${PID(HOLD)}, 'freelancer', 'fl_pro', 'staff_grant');
+      select dela_ensure_side(${PID(EMPTY)}, 'freelancer', 'fl_free', 'staff_grant');
+      select dela_ensure_side(${PID(ATT)}, 'attorney', 'att_pro', 'staff_grant');
+      delete from profile_audit_items where person_id in (${PID(FL)}, ${PID(HOLD)}, ${PID(EMPTY)});
+      delete from profile_audit_prefs where person_id in (${PID(FL)}, ${PID(HOLD)}, ${PID(EMPTY)});
+      insert into member_profiles (person_id, side, body, missing, score, availability) values (${PID(FL)}, 'freelancer', '${JSON.stringify(BODY)}', '{}', 0, 'available')
+        on conflict (person_id, side) do update set body = excluded.body;
+      insert into member_profiles (person_id, side, body, missing, score, availability) values (${PID(HOLD)}, 'freelancer', '${JSON.stringify(BODY_HOLD)}', '{}', 0, 'available')
+        on conflict (person_id, side) do update set body = excluded.body;
+      insert into member_profiles (person_id, side, body, missing, score, availability) values (${PID(EMPTY)}, 'freelancer', '${JSON.stringify(BODY_EMPTY)}', '{}', 0, 'available')
+        on conflict (person_id, side) do update set body = excluded.body;
+      select dela_profile_refresh(${PID(FL)}, 'freelancer'); select dela_profile_refresh(${PID(HOLD)}, 'freelancer'); select dela_profile_refresh(${PID(EMPTY)}, 'freelancer');
+      insert into access_list (bd_member_id, channel) select x, 'access' from unnest(array[${FL}, ${ATT}, ${HOLD}, ${EMPTY}]) x where not exists (select 1 from access_list a where a.bd_member_id = x and a.channel = 'access' and a.revoked_at is null); select 1`);
+    const cost = { audit: Number((await sql("select value::text v from settings where key = 'ai.credits.profile_audit'"))[0].v), rewrite: Number((await sql("select value::text v from settings where key = 'ai.credits.profile_audit_rewrite'"))[0].v) };
+    const uses = (n) => "Uses " + n + " Dela AI action" + (n === 1 ? "" : "s") + ".";
+    console.log("cost from settings: " + JSON.stringify(cost));
+
+    // ---------- Switch off: the page is as before, and "Write with Dela AI" writes straight into the box ----------
+    s = await open(browser, FL); p = s.page;
+    await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    await p.waitForTimeout(600);
+    ok(!(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, ".pa-under")), "switch off: no \"Profile audit\" button, no card and no row under a box");
+    ok(!(await text(p)).includes("Profile audit") && !(await text(p)).includes("Dela AI suggestion"), "switch off: the page never says \"Profile audit\" or \"Dela AI suggestion\"");
+    ok(await sr(p, `const g = r.querySelector(".pf-mgrid"); return !!g && !g.classList.contains("pa-grid") && getComputedStyle(g).gridTemplateColumns.split(" ").length === 2;`), "switch off: the menu and the form are the two columns they were");
+    await $(p, "#pf-sec-basics .pf-ai-link").first().click();
+    await $(p, "#pf-sec-basics .helpbox textarea").fill("Family law paralegal, eight years.");
+    await $(p, "#pf-sec-basics .helpbox button.blue").click();
+    ok(await until(async () => (await val(p, "headline")) !== HEADLINE), "switch off: \"Write with Dela AI\" writes straight into the Headline box, as before: " + JSON.stringify(await val(p, "headline")));
+    ok(!(await has(p, ".pa-prop")) && !(await text(p)).includes("Your text now"), "switch off: no proposal and no \"Your text now\"");
+    await s.ctx.close();
+
+    // ---------- Switch on, the number off ----------
+    await sql("update feature_switches set state = 'everyone' where key = 'profile_audit'; select 1");
+    s = await openOn(browser, FL, { slowRun: 900 }); p = s.page;
+    ok((await txt(p, "#pa-btn")) === "✦ Profile audit" && (await attr(p, "#pa-btn", "aria-expanded")) === "false", "switch on: the button \"✦ Profile audit\" is there, closed: " + JSON.stringify(await txt(p, "#pa-btn")));
+    ok(await sr(p, `const a = r.querySelector("#pa-btn"), b = r.querySelector("#prof-live"); if (!a || !b) return false; const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return a.parentNode === b.parentNode && Math.abs(x.top - y.top) < 12 && x.right <= y.left + 1;`), "the button sits beside \"Preview profile\", at the top right");
+    ok(!(await shown(p, "#pa-card")) && !(await has(p, ".pa-under")), "before the card is opened it takes no room, and there is no row under a box before an audit");
+    const colsBefore = await sr(p, `const m = r.querySelector("#pf-menu").getBoundingClientRect(), f = r.querySelector("#sec-profile").getBoundingClientRect(); return { menu: Math.round(m.left), form: Math.round(f.left), formW: Math.round(f.width) };`);
+    await $(p, "#pa-btn").click();
+    ok(await until(() => shown(p, "#pa-body")) && (await attr(p, "#pa-btn", "aria-expanded")) === "true", "the button opens the card");
+    const cols = await sr(p, `const m = r.querySelector("#pf-menu").getBoundingClientRect(), f = r.querySelector("#sec-profile").getBoundingClientRect(), c = r.querySelector("#pa-card").getBoundingClientRect();
+      return { menu: Math.round(m.left), form: Math.round(f.left), formW: Math.round(f.width), formR: Math.round(f.right), card: Math.round(c.left), cardTop: Math.round(c.top), menuTop: Math.round(m.top) };`);
+    ok(cols.card >= cols.formR && Math.abs(cols.cardTop - cols.menuTop) < 4 && cols.menu === colsBefore.menu && cols.form === colsBefore.form && cols.formW < colsBefore.formW,
+      "wide page: the card is a third column right of the form; the menu and the form keep their places and the form narrows: " + JSON.stringify([colsBefore, cols]));
+    const t0 = await text(p);
+    ok(t0.includes("Run profile audit") && (await txt(p, "#pa-run-cost")) === uses(cost.audit), "before the first audit: \"Run profile audit\" and the cost from settings: " + JSON.stringify(await txt(p, "#pa-run-cost")));
+    ok(!(await shown(p, "#pa-card .pa-dirty")) && (await off(p, "#pa-run")) === false, "with nothing unsaved, the line about saving first is not shown and the run is on");
+    await $(p, "[data-pf=headline]").fill(HEADLINE + " x");
+    ok(await until(() => shown(p, "#pa-card .pa-dirty")) && (await txt(p, "#pa-card .pa-dirty")) === "Save your changes first. The audit reads your saved profile." && (await off(p, "#pa-run")) === true, "with unsaved changes: \"Save your changes first. The audit reads your saved profile.\" and the run is off");
+    await s.ctx.close();
+    ok((await audits(FL)) === 0, "(no audit yet)");
+
+    s = await openOn(browser, FL, { slowRun: 900 }); p = s.page;
+    await openCard(p);
+    await $(p, "#pa-run").click();
+    ok(await until(async () => (await txt(p, "#pa-msg")) === "Reviewing your profile...", 3000) && (await off(p, "#pa-run")) === true, "while it runs: \"Reviewing your profile...\" and the button is off");
+    ok(await until(() => has(p, "#pa-rows"), 20000), "the audit arrives");
+    ok((await audits(FL)) === 1, "one audit is stored");
+    const rows = await sr(p, `return [...r.querySelectorAll("#pa-card .pa-row-h")].map((b) => ({ name: b.querySelector(".grow").textContent, open: b.getAttribute("aria-expanded"), show: b.querySelector(".pa-show").textContent, meta: (b.querySelector(".pa-meta") || {}).textContent }));`);
+    ok(JSON.stringify(rows.map((x) => x.name)) === JSON.stringify(PARTS) && rows.every((x) => x.open === "false" && x.show === "Show"), "\"Section by section\": six closed rows in the page's order, each with \"Show\": " + JSON.stringify(rows.map((x) => x.name)));
+    ok(rows.every((x) => ["Missing", "Vague", "Useful", "Strong", "Not applicable"].indexOf(x.meta) >= 0) && rows[0].meta === "Vague" && rows[5].meta === "Strong", "with the number off each row shows its lowest level: " + JSON.stringify(rows.map((x) => x.meta)));
+    const t1 = await text(p);
+    ok(!(await has(p, "#pa-score")) && !/PROFILE QUALITY/i.test(t1) && !/ of 100/.test(t1) && !/\d+ of \d+/.test(await txt(p, "#pa-rows")) && (await txt(p, "#pa-btn")) === "✦ Profile audit", "with profile_audit_score off: no score block, no points and no number on the button");
+    ok(t1.includes("What this audit does not look at: your photo, prices, availability, meeting hours, LinkedIn check, documents and reviews."), "the card says what the audit does not look at");
+    ok((await txt(p, "#pa-cost")) === "Each audit uses " + cost.audit + " Dela AI action" + (cost.audit === 1 ? "" : "s") + ". Each rewrite or draft uses " + cost.rewrite + " more." && /^Last audit: /.test(await txt(p, "#pa-date")), "the foot of the card: the cost of an audit and of a rewrite, and \"Last audit: <date>\": " + JSON.stringify([await txt(p, "#pa-cost"), await txt(p, "#pa-date")]));
+    ok((await off(p, "#pa-rerun")) === true && (await txt(p, "#pa-unchanged")) === "Nothing has changed since your last audit." && !(await has(p, "#pa-stale")), "right after an audit \"Rerun audit\" is off: \"Nothing has changed since your last audit.\"");
+
+    // One row open at a time
+    await $(p, "#pa-row-headline").click();
+    ok((await openRows(p)) === "headline" && (await txt(p, "#pa-row-headline .pa-show")) === "Hide", "a click opens the Headline row");
+    const crit = await sr(p, `return [...r.querySelectorAll("#pa-part-headline .pa-crit[data-crit]")].map((c) => ({ id: c.getAttribute("data-crit"), label: c.querySelector("b").textContent, reason: (c.querySelector("p") || {}).textContent, pill: c.querySelector(".pa-pill").textContent }));`);
+    ok(crit.length === 2 && crit[0].label === "Your role" && crit[0].pill === "Useful" && crit[1].label === "Service or specialty" && crit[1].pill === "Vague" && crit.every((c) => !!c.reason), "the open row lists its criteria with a reason and a level pill: " + JSON.stringify(crit));
+    await $(p, "#pa-row-summary").click();
+    ok((await openRows(p)) === "summary", "opening Summary closes Headline: one row open at a time");
+    await $(p, "#pa-row-summary").click();
+    ok((await openRows(p)) === "", "a second click closes the row");
+    await openRow(p, "whole");
+    ok((await txt(p, "#pa-part-whole")).includes("Looks good. Nothing to change.") && !(await has(p, "#pa-part-whole .pa-item")), "a part where everything is Strong says \"Looks good. Nothing to change.\" and has no help item");
+
+    // A rewrite, the comparison, "Use this", "Undo"
+    await openRow(p, "headline");
+    const hid = await attr(p, "#pa-part-headline .pa-item", "data-item");
+    ok((await txt(p, "#pa-write-c-" + hid)) === "✦ Rewrite my headline" && (await txt(p, "#pa-part-headline .pa-cost")) === uses(cost.rewrite) && (await txt(p, "#pa-part-headline .pa-item-h .pa-pill")) === "High priority", "the Headline help: \"High priority\", \"✦ Rewrite my headline\" and its cost from settings");
+    await $(p, "#pa-write-c-" + hid).click();
+    ok(await until(() => has(p, "#pa-new-c-" + hid), 20000), "the rewrite arrives");
+    const prop = await txt(p, "#pa-item-c-" + hid);
+    ok(/Dela AI rewrite/i.test(prop) && (await txt(p, "#pa-new-c-" + hid)) === NEW_HEADLINE && prop.includes("Your text now") && (await txt(p, "#pa-now-c-" + hid)) === HEADLINE, "the proposal: the heading \"Dela AI rewrite\" (set in capitals) with the new text, and \"Your text now\" with the box's text: " + JSON.stringify([await txt(p, "#pa-new-c-" + hid), await txt(p, "#pa-now-c-" + hid)]));
+    ok((await txt(p, "#pa-use-c-" + hid)) === "Use this headline" && (await txt(p, "#pa-edit-c-" + hid)) === "Edit first" && (await txt(p, "#pa-again-c-" + hid)) === "Try again" && (await txt(p, "#pa-go-c-" + hid)) === "Go to section" && prop.includes("\"Try again\" uses " + cost.rewrite + " Dela AI action"), "its buttons: \"Use this headline\", \"Edit first\", \"Try again\" (with its cost) and \"Go to section\"");
+    ok((await val(p, "headline")) === HEADLINE && (await txt(p, "#pf-unsaved")) === "", "the rewrite alone changes nothing in the form");
+    // "Try again" sends attempt + 1 and its own request id
+    await $(p, "#pa-again-c-" + hid).click();
+    ok(await until(() => s.sent.filter((x) => x.path === "rewrite").length === 2) && await until(() => has(p, "#pa-use-c-" + hid), 20000), "\"Try again\" asks for another rewrite");
+    const rw = s.sent.filter((x) => x.path === "rewrite").map((x) => x.body);
+    ok(rw[0].attempt === 0 && rw[1].attempt === 1 && rw[0].item_id === hid && !!rw[0].request_id && !!rw[1].request_id && rw[0].request_id !== rw[1].request_id, "the first rewrite sends attempt 0, \"Try again\" attempt 1, each with its own request id: " + JSON.stringify(rw.map((x) => [x.attempt, x.request_id])));
+    ok(s.sent.filter((x) => x.path === "run").length === 1 && !!s.sent.filter((x) => x.path === "run")[0].body.request_id, "the run sent a request id");
+    await $(p, "#pa-use-c-" + hid).click();
+    ok(await until(async () => (await val(p, "headline")) === NEW_HEADLINE), "\"Use this headline\" puts the text into the Headline box");
+    ok((await txt(p, "#pf-unsaved")) === "Unsaved changes", "the page has unsaved changes: " + JSON.stringify(await txt(p, "#pf-unsaved")));
+    ok((await txt(p, "#pa-item-c-" + hid + " .pa-applied")).includes("Suggestion applied to your draft. Not published yet. Save when ready.") && (await txt(p, "#pa-undo-c-" + hid)) === "Undo", "the green note: \"Suggestion applied to your draft. Not published yet. Save when ready.\" with \"Undo\"");
+    ok((await rowText(p, "headline")).includes("In your draft"), "the row's pill reads \"In your draft\"");
+    ok((await txt(p, ".pa-under[data-under=headline]")).includes("Suggestion applied to your draft.") && await has(p, "#pa-undo-u-headline"), "the same note sits under the Headline box, with its own \"Undo\"");
+    ok((await saved(FL)).headline === HEADLINE, "nothing is saved: the stored headline is still the old one");
+    ok(await until(async () => (await itemState(FL, "headline")) === "used"), "the item is marked as used");
+    ok(await until(() => shown(p, "#pa-card .pa-dirty")) && (await off(p, "#pa-rerun")) === true, "with the suggestion in the draft, the card says to save first");
+    await $(p, "#pa-undo-c-" + hid).click();
+    ok(await until(async () => (await val(p, "headline")) === HEADLINE) && !(await has(p, ".pa-applied")), "\"Undo\" puts the earlier text back and the note goes");
+    ok(!(await rowText(p, "headline")).includes("In your draft") && await until(async () => (await itemState(FL, "headline")) === "new"), "after \"Undo\" the pill is gone and the item is new again");
+    ok(await sr(p, `return (r.activeElement || {}).id === ${JSON.stringify("pa-use-c-" + hid)};`), "after \"Undo\" the cursor is on \"Use this headline\"");
+
+    // The row under the box opens the same item
+    ok((await attr(p, "#pa-under-h-headline", "aria-expanded")) === "false" && (await txt(p, "#pa-under-h-headline")).startsWith("✦ Dela AI suggestion"), "under the Headline box: a closed row \"✦ Dela AI suggestion\"");
+    ok(await has(p, "#pa-under-h-experience") && !(await has(p, "#pa-under-h-education .x")) && await has(p, "#pa-under-h-summary"), "Summary and Experience have their rows too");
+    await $(p, "#pa-under-h-headline").click();
+    ok((await attr(p, "#pa-under-h-headline", "aria-expanded")) === "true" && (await attr(p, ".pa-under[data-under=headline] .pa-item", "data-item")) === hid && (await txt(p, "#pa-new-u-" + hid)) === NEW_HEADLINE && (await txt(p, "#pa-use-u-" + hid)) === "Use this headline",
+      "the row opens the same item as the card (the same record, its rewrite and the same buttons)");
+    await $(p, "#pa-use-u-" + hid).click();
+    ok(await until(async () => (await val(p, "headline")) === NEW_HEADLINE) && await has(p, "#pa-undo-u-headline"), "\"Use this headline\" under the box fills the box");
+
+    // The member's own save; the profile changed; rerun
+    await save(p);
+    ok((await saved(FL)).headline === NEW_HEADLINE, "\"Save changes\" writes the profile");
+    ok(await until(() => has(p, "#pa-stale"), 10000) && (await txt(p, "#pa-stale")) === "Your profile changed since this audit. Rerun the audit to update it.", "after the save the card says \"Your profile changed since this audit. Rerun the audit to update it.\"");
+    ok((await off(p, "#pa-rerun")) === false && !(await has(p, "#pa-unchanged")) && !(await has(p, ".pa-applied")), "\"Rerun audit\" is on, and the note of the applied suggestion is gone");
+    ok((await attr(p, "#pa-card", "class")).indexOf("pa-open") >= 0, "the card stays open across the save");
+    await $(p, "#pa-rerun").click();
+    ok(await until(async () => (await audits(FL)) === 2, 20000) && await until(async () => (await off(p, "#pa-rerun")) === true && (await has(p, "#pa-unchanged")), 10000), "the rerun stores a second audit, and then \"Rerun audit\" is off again with \"Nothing has changed since your last audit.\"");
+    ok(!(await has(p, "#pa-stale")), "the line about a changed profile is gone after the rerun");
+
+    // "Dismiss" and "Restore"
+    await openRow(p, "services");
+    const kid = await attr(p, "#pa-part-services .pa-item", "data-item");
+    ok((await txt(p, "#pa-part-services .pa-item")).includes("Go to section") && !(await has(p, "#pa-write-c-" + kid)), "Services & skills gets advice with \"Go to section\" and no one-click change");
+    await $(p, "#pa-dismiss-c-" + kid).click();
+    ok(await until(() => has(p, "#pa-dismissed")) && (await txt(p, "#pa-dismissed")) === "Dismissed (1)" && !(await has(p, "#pa-part-services .pa-item")), "\"Dismiss\" hides the help item, and the foot of the card says \"Dismissed (1)\"");
+    ok((await itemState(FL, "services")) === "dismissed", "the item is stored as dismissed");
+    await $(p, "#pa-dismissed").click();
+    ok((await txt(p, "#pa-restore-" + kid)) === "Restore", "\"Dismissed (1)\" opens the list with \"Restore\"");
+    await $(p, "#pa-restore-" + kid).click();
+    ok(await until(() => has(p, "#pa-part-services .pa-item")) && !(await has(p, "#pa-dismissed")) && (await itemState(FL, "services")) === "new", "\"Restore\" brings the item back in its part");
+
+    // Questions and a draft
+    await openRow(p, "summary");
+    const sid = await attr(p, "#pa-part-summary .pa-item", "data-item");
+    const qs = await sr(p, `return [...r.querySelectorAll("#pa-part-summary .pa-q")].map((q) => ({ label: q.querySelector("label").textContent, forId: q.querySelector("label").getAttribute("for"), boxId: q.querySelector("textarea").id }));`);
+    const st = await txt(p, "#pa-part-summary");
+    ok(qs.length === 2 && qs.every((q) => q.label && q.forId === q.boxId) && st.includes("Leave any answer empty to skip it.") && st.includes("Never enter sensitive data") && (await txt(p, "#pa-write-c-" + sid)) === "Draft my summary",
+      "Summary asks its questions, each box with its label, with the sensitive-data notice, \"Leave any answer empty to skip it.\" and \"Draft my summary\": " + JSON.stringify(qs.map((q) => q.label)));
+    await $(p, "#" + qs[0].boxId).fill("Solo attorneys in Texas");
+    await $(p, "#pa-write-c-" + sid).click();
+    ok(await until(() => has(p, "#pa-new-c-" + sid), 20000) && (await txt(p, "#pa-new-c-" + sid)) === NEW_SUMMARY && (await txt(p, "#pa-now-c-" + sid)) === SUMMARY, "the draft is written from the answers and shown beside \"Your text now\": " + JSON.stringify(await txt(p, "#pa-new-c-" + sid)));
+    const dr = s.sent.filter((x) => x.path === "rewrite").pop().body;
+    ok(JSON.stringify(dr.answers) === JSON.stringify(["Solo attorneys in Texas", ""]) && dr.item_id === sid, "the answers were sent in the order of the questions, an empty one included: " + JSON.stringify(dr.answers));
+    ok((await txt(p, "#pa-use-c-" + sid)) === "Use this summary", "the button reads \"Use this summary\"");
+    // "Edit first" puts the text in the box and the cursor in it
+    await $(p, "#pa-edit-c-" + sid).click();
+    ok(await until(async () => (await val(p, "summary")) === NEW_SUMMARY && await sr(p, `const a = r.activeElement; return !!a && a.getAttribute("data-pf") === "summary";`), 5000) && await has(p, "#pa-undo-u-summary"), "\"Edit first\" puts the draft in the Summary box, with the cursor in the box and \"Undo\" under it");
+    await $(p, "#pa-undo-u-summary").click();
+    ok(await until(async () => (await val(p, "summary")) === SUMMARY), "\"Undo\" brings the earlier summary back");
+
+    // Experience: "Go to section", and the tools Dela AI moved out of the text
+    await openRow(p, "experience");
+    const eid = await attr(p, "#pa-part-experience .pa-item", "data-item");
+    await $(p, "#pa-write-c-" + eid).click();
+    ok(await until(() => has(p, "#pa-new-c-" + eid), 20000), "the Experience rewrite arrives");
+    const newExp = await txt(p, "#pa-new-c-" + eid);
+    ok(newExp.includes("I draft discovery responses") && !/Tools:/.test(newExp), "a line that only lists tools is not in the Experience proposal: " + JSON.stringify(newExp));
+    await $(p, "#pa-go-c-" + eid).click();
+    ok(await until(async () => (await attr(p, "#pf-go-experience", "aria-current")) === "true" && await sr(p, `const a = r.activeElement; return !!a && a.getAttribute("data-pf") === "experience";`), 5000), "\"Go to section\" chooses \"Experience\" in the \"Profile sections\" menu and puts the cursor in the Experience box");
+    await $(p, "#pa-use-c-" + eid).click();
+    ok(await until(async () => (await val(p, "experience")) === newExp), "\"Use this experience\" fills the Experience box");
+    // The tools Dela AI moved out of the text go to "Tech tools", as with "Write with Dela AI"; "Undo" takes them out again
+    const toolsText = () => sr(p, `const t = r.querySelector("#pf-tools"); return t ? t.textContent : "";`);
+    ok(await until(async () => /Clio/.test(await toolsText()) && /MyCase/.test(await toolsText()), 5000), "the tools named in the rewrite (Clio, MyCase) are in the \"Tech tools\" box of the draft: " + JSON.stringify((await toolsText()).slice(0, 160)));
+    ok((await saved(FL)).software === undefined || (await saved(FL)).software.length === 0, "the tools are in the draft only: none is saved");
+    await $(p, ".pa-under[data-under=experience] button").click();
+    ok(await until(async () => (await val(p, "experience")) === EXPERIENCE), "\"Undo\" under the Experience box restores its text");
+    ok(await until(async () => !/2 chosen/.test(await toolsText()), 5000), "and \"Undo\" takes the two tools out of the draft again: " + JSON.stringify((await toolsText()).slice(0, 160)));
+    await openRow(p, "services");
+    await $(p, "#pa-go-c-" + kid).click();
+    ok(await until(async () => (await attr(p, "#pf-go-services", "aria-current")) === "true" && await shown(p, "#pf-sec-services"), 5000), "\"Go to section\" on Services & skills opens that section");
+
+    // Education: "Nothing here yet." and "Nothing to add"
+    await openRow(p, "education");
+    const et = await txt(p, "#pa-part-education");
+    ok(et.includes("Nothing here yet.") && (await txt(p, "#pa-edu-none")) === "Nothing to add" && (await attr(p, "#pa-edu-none", "aria-pressed")) === "false" && await has(p, "#pa-part-education .pa-q"), "an empty Education says \"Nothing here yet.\", asks its questions and offers \"Nothing to add\"");
+    await $(p, "#pa-edu-none").click();
+    ok(await until(async () => (await attr(p, "#pa-edu-none", "aria-pressed")) === "true") && (await sql(`select education_none from profile_audit_prefs where person_id = ${PID(FL)}`))[0].education_none === true, "\"Nothing to add\" is stored");
+    ok(await until(async () => !(await has(p, "#pa-unchanged"))), "the choice counts from the next audit: \"Nothing has changed since your last audit.\" is gone");
+    // The experience "Undo" left the page with unsaved changes, so the card asks for a save before the rerun
+    ok(await shown(p, "#pa-card .pa-dirty") && (await off(p, "#pa-rerun")) === true, "with unsaved changes left, the card asks to save before the rerun");
+    await save(p);
+    ok(await until(async () => (await off(p, "#pa-rerun")) === false), "after the save \"Rerun audit\" is on");
+    await openCard(p);
+    await $(p, "#pa-rerun").click();
+    ok(await until(async () => (await audits(FL)) === 3, 20000), "the rerun after \"Nothing to add\"");
+    await until(() => has(p, "#pa-unchanged"));
+    await openRow(p, "education");
+    ok(await until(async () => ((await txt(p, "#pa-part-education .pa-crit[data-crit=d1] .pa-pill")) || "") === "Not applicable") && (await rowText(p, "education")).includes("Not applicable"), "after the rerun, Education's criterion reads \"Not applicable\"");
+
+    // "Write with Dela AI" with the audit on: a proposal first
+    const headNow = await val(p, "headline");
+    await sr(p, `r.querySelector("#pf-go-basics").click();`);
+    await $(p, "#pf-sec-basics .pf-ai-link").first().click();
+    await $(p, "#pf-sec-basics .helpbox textarea").fill("Family law paralegal, eight years.");
+    await $(p, "#pf-sec-basics .helpbox button.blue").first().click();
+    ok(await until(() => has(p, "#pa-wwd-headline"), 20000), "switch on: \"Write with Dela AI\" shows a proposal");
+    const wNew = await txt(p, "#pa-wwd-new-headline");
+    ok((await val(p, "headline")) === headNow && (await txt(p, "#pa-wwd-now-headline")) === headNow && !!wNew && (await txt(p, "#pa-wwd-use-headline")) === "Use this headline" && (await txt(p, "#pa-wwd-headline")).includes("Your text now"),
+      "the result is not written into the box: it is shown with \"Your text now\" and \"Use this headline\": " + JSON.stringify([wNew, headNow]));
+    await $(p, "#pa-wwd-use-headline").click();
+    ok(await until(async () => (await val(p, "headline")) === wNew) && await has(p, "#pa-undo-u-headline") && (await txt(p, "#pf-unsaved")) === "Unsaved changes", "\"Use this headline\" fills the box, with the note and \"Undo\" under it, and the page has unsaved changes");
+    await $(p, "#pa-undo-u-headline").click();
+    ok(await until(async () => (await val(p, "headline")) === headNow) && !(await has(p, "#pa-undo-u-headline")), "\"Undo\" puts the earlier headline back");
+    ok((await saved(FL)).headline === NEW_HEADLINE, "none of it saved the profile");
+    // The button closes the card again
+    await $(p, "#pa-btn").click();
+    ok(!(await shown(p, "#pa-card")) && (await attr(p, "#pa-btn", "aria-expanded")) === "false", "the button closes the card");
+    await p.screenshot({ path: path.join(SHOTS, "profile-audit-wide.png"), fullPage: false });
+    await s.ctx.close();
+
+    // ---------- The number: only with profile_audit_score on ----------
+    await sql("update feature_switches set state = 'everyone' where key = 'profile_audit_score'; select 1");
+    s = await openOn(browser, FL); p = s.page;
+    const stored = (await sql(`select score from profile_audits where person_id = ${PID(FL)} order by created_at desc limit 1`))[0].score;
+    const n = Math.round(Number(stored));
+    ok((await txt(p, "#pa-btn")) === "✦ Profile audit: " + n, "with profile_audit_score on the button reads \"✦ Profile audit: " + n + "\": " + JSON.stringify(await txt(p, "#pa-btn")));
+    await openCard(p);
+    const sc = await txt(p, "#pa-score");
+    ok(/PROFILE QUALITY/.test(sc) && (await txt(p, "#pa-num")) === n + " of 100" && !!(await txt(p, "#pa-band")) && /^Last audit: \d+$/.test(await txt(p, "#pa-prev") || ""), "the score block: \"PROFILE QUALITY\", \"" + n + " of 100\", the band and the previous score: " + JSON.stringify([await txt(p, "#pa-num"), await txt(p, "#pa-band"), await txt(p, "#pa-prev")]));
+    ok(sc.includes("This rates how clearly your profile reads, not your skills.") && sc.includes("Only you see this. Attorneys never see it, and it does not change who can find you in Talent.") && sc.includes("Your checklist above shows what Talent needs. This shows how clearly your profile reads."), "the three lines under the number");
+    ok(await sr(p, `const b = r.querySelector("#pa-score .pa-bar"), f = b && b.firstElementChild; return !!f && Math.abs(f.getBoundingClientRect().width / b.getBoundingClientRect().width * 100 - ${n}) < 2 && b.getAttribute("aria-label") === "${n} of 100";`), "the bar is as long as the score");
+    ok(/^Headline\s*\d+ of \d+\s*Show$/.test((await rowText(p, "headline")).replace(/\n/g, " ")) && (await rowText(p, "education")).includes("Not applicable"), "each row shows its points; Education, out of the total, says \"Not applicable\": " + JSON.stringify([await rowText(p, "headline"), await rowText(p, "education")]));
+    await s.ctx.close();
+
+    // A check in review: the number is held, and the item comes first as "High priority"
+    s = await openOn(browser, HOLD); p = s.page;
+    await openCard(p);
+    await $(p, "#pa-run").click();
+    ok(await until(() => has(p, "#pa-rows"), 20000), "(Hal's audit arrives)");
+    ok((await txt(p, "#pa-held")) === "Clear up 1 item to see your score." && !(await has(p, "#pa-num")) && (await txt(p, "#pa-btn")) === "✦ Profile audit", "an integrity check in review: \"Clear up 1 item to see your score.\", no number in the card or on the button");
+    await openRow(p, "summary");
+    ok(await sr(p, `const part = r.querySelector("#pa-part-summary"), first = part && part.firstElementChild; return !!first && first.classList.contains("pa-int") && first.querySelector(".pa-pill").textContent === "High priority" && /promises a result/.test(first.textContent);`), "the check in review is the first thing in its part, as \"High priority\", with its note");
+    await s.ctx.close();
+
+    // An empty profile: no audit
+    s = await openOn(browser, EMPTY); p = s.page;
+    await openCard(p);
+    ok(await has(p, "#pa-empty") && (await off(p, "#pa-run")) === true && (await txt(p, "#pa-empty")).includes("Fill in your headline, your summary or your experience first"), "an empty profile: the card says there is nothing to review yet and the run is off: " + JSON.stringify(await txt(p, "#pa-empty")));
+    await $(p, "#pa-empty-go").click();
+    ok(await until(() => sr(p, `const a = r.activeElement; return !!a && a.getAttribute("data-pf") === "headline";`), 5000), "its \"Go to section\" puts the cursor in the Headline box");
+    ok((await audits(EMPTY)) === 0, "no audit was stored for the empty profile");
+    await s.ctx.close();
+
+    // An attorney sees none of it
+    s = await open(browser, ATT); p = s.page;
+    await p.waitForTimeout(1200);
+    ok(!(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, ".pa-under")) && !(await text(p)).includes("Profile audit"), "an attorney sees no button, no card and no row");
+    ok(s.sent.length === 0 && await sr(p, `return performance.getEntriesByType("resource").every((e) => e.name.indexOf("/profile/audit") < 0);`), "the attorney's page never asks for an audit");
+    await s.ctx.close();
+
+    // ---------- A 390-wide screen: nothing runs off the side ----------
+    s = await openOn(browser, FL, { width: 390, height: 844 }); p = s.page;
+    const fold = await sr(p, `const c = r.querySelector("#pa-card"), m = r.querySelector("#pf-menu"), f = r.querySelector("#pa-fold"); return { above: c.getBoundingClientRect().bottom <= m.getBoundingClientRect().top + 1, folded: !r.querySelector("#pa-body").getClientRects().length, fold: f.getClientRects().length > 0 && f.getAttribute("aria-expanded") === "false", h: Math.round(f.getBoundingClientRect().height) };`);
+    let side = await sideways(p);
+    ok(fold.above && fold.folded && fold.fold && fits(side), "390 wide: the card sits above \"Profile sections\", folded, and nothing runs off the side: " + JSON.stringify([fold, side]));
+    await $(p, "#pa-fold").click();
+    await until(() => shown(p, "#pa-body"));
+    side = await sideways(p);
+    ok((await attr(p, "#pa-fold", "aria-expanded")) === "true" && await sr(p, `return r.querySelector("#pa-card").getBoundingClientRect().bottom <= r.querySelector("#pf-menu").getBoundingClientRect().top + 1;`) && fits(side), "390 wide: the card opens in place, still above the menu, with the score block inside the screen: " + JSON.stringify(side));
+    await openRow(p, "headline");
+    const hid2 = await attr(p, "#pa-part-headline .pa-item", "data-item");
+    await $(p, "#pa-write-c-" + hid2).click();
+    await until(() => has(p, "#pa-new-c-" + hid2), 20000);
+    side = await sideways(p);
+    ok(await has(p, "#pa-new-c-" + hid2) && fits(side), "390 wide: an open row with a rewrite, the comparison and its buttons stays inside the screen: " + JSON.stringify(side));
+    const small = await sr(p, `return [...r.querySelectorAll("#pa-card button, #pa-btn")].filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < 44).map((b) => b.id + ":" + Math.round(b.getBoundingClientRect().height));`);
+    ok(small.length === 0, "390 wide: every button of the card is at least 44 high: " + JSON.stringify(small));
+    await p.screenshot({ path: path.join(SHOTS, "profile-audit-390.png"), fullPage: true });
+    await $(p, "#pa-fold").click();
+    await sr(p, `r.querySelector("[data-pf=headline]").scrollIntoView({ block: "center" });`);
+    await $(p, "#pa-under-h-headline").click();
+    await until(() => has(p, "#pa-new-u-" + hid2));
+    side = await sideways(p);
+    ok(await has(p, "#pa-new-u-" + hid2) && fits(side) && await sr(p, `return r.querySelector("#pa-under-h-headline").getBoundingClientRect().height >= 44;`), "390 wide: the row under the Headline box opens the same item inside the screen: " + JSON.stringify(side));
+    await s.ctx.close();
+
+    // ---------- The switch goes off again: everything of the audit disappears, the stored audits stay ----------
+    await sql("update feature_switches set state = 'off' where key = 'profile_audit'; select 1");
+    s = await open(browser, FL); p = s.page;
+    await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    await p.waitForTimeout(800);
+    ok(!(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, ".pa-under")) && (await audits(FL)) === 3, "with the switch off again the button, the card and the rows are gone, and the stored audits stay");
+    await s.ctx.close();
+
+    if (failed.length) throw new Error(failed.length + " checks failed:\n- " + failed.join("\n- "));
+    console.log("\nALL PROFILE AUDIT CHECKS PASSED (" + passed + " checks)");
+  } finally {
+    for (const r of before) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`).catch(() => {});
+    await browser.close();
+  }
+})().catch((e) => { console.error(e.message || e); process.exit(1); });

@@ -641,3 +641,10 @@ Stacey 2026-12-22: the agent check on the site (docs/tests/reports/step-143-ai-o
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
 | ART-1 | An article that showed "Held by the Lawfecta Team" shows "Published" after the Team publishes it on the website | The test freelancer opens Profile, "Articles": "Sample Article: How I Build a Case Chronology Attorneys Can Use at Trial" (website post 80) reads "Published" | Not yet | Released 2026-12-23, record 74. |
+
+
+## Step 149: Profile audit by Dela AI (switch profile_audit on for the Lawfecta Team and the test accounts; profile_audit_score off; check file docs/tests/profile-audit-chatgpt-prompt.md)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 149-1 | A real freelancer's audit and rewrite read true: the levels fit the profile as an attorney would read it, and a rewrite or a draft holds only facts from the member's own profile and answers, with no invented license, employer, school, date, number, tool or result | A member of the Lawfecta Team with a real freelancer profile opens Profile (https://www.lawfecta.co/dela?tab=profile), clicks "✦ Profile audit", runs an audit, asks for one rewrite, and says whether every sentence is true and whether the levels are fair; the "Dela AI actions" box in the left menu goes up by 1 for the audit and 1 for the rewrite | Not yet | The agent check uses made-up test profiles, so only a real profile shows whether Dela AI stays with the facts. The score stays off until the trial in the step 149 brief is done. |

@@ -124,7 +124,11 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # 0761 to 0764 are left free for other chats
          "98": ROOT / "supabase" / "migrations" / "0767_help_gen_fix1.sql",
          # Wave 99: the new Community (step 144, switch community_hub)
-         "99": ROOT / "supabase" / "migrations" / "0771_help_community_hub.sql"}
+         "99": ROOT / "supabase" / "migrations" / "0771_help_community_hub.sql",
+         # Wave 110: "Get a profile audit from Dela AI" (step 149, switch profile_audit). Waves 100 to 109 and the
+         # migration numbers 0772 to 0819 are left free for other chats (one holds waves up to 103 and numbers up to
+         # 0809); 0820 is this step's own feature migration
+         "110": ROOT / "supabase" / "migrations" / "0821_help_profile_audit.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

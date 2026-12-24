@@ -283,6 +283,32 @@ function playbookAnswer(system: string, user: string): unknown {
     software: ["Clio", "LawPay", "CaseTool Pro"], headline: "Family law for Texas parents", summary: "We help parents in Texas with divorce and custody.", questions: ["Which counties do you practice in?"] };
   if (system.includes("write their whole profile")) return { headline: "Litigation paralegal for small Texas firms", summary: "I draft discovery and prepare e-filings for small firms in Texas.", experience: "Litigation paralegal, small firms in Texas, eight years", practice_areas: ["Family law", "Space law"], software: ["Clio"], skills: ["Discovery", "E-filing"],
     services: [{ title: "Draft discovery responses", for_whom: "Solo litigators", price_from: 45, price_to: 60, unit: "hour" }, { title: "Prepare e-filings", for_whom: "Small firms", price_from: null, price_to: null, unit: "job" }], questions: ["Which courts do you file in?"] };
+  // Step 149: the profile audit (tests/pw/profile-audit-test.js). Every criterion the api asks about gets a level, and a
+  // help item comes only for the parts the api allows: a rewrite for Headline and Experience, questions for Summary,
+  // advice for Services & skills, nothing for Whole profile (all Strong). A summary that says "guaranteed results" puts
+  // the first integrity check in review. The stray "score" must never be read.
+  if (system.includes("Never give a score, a number of points")) {
+    const ask149 = ((user.match(/Judge these criteria: ([a-z0-9, ]+)/) ?? [])[1] ?? "").split(", ").filter(Boolean);
+    const parts149 = ((user.match(/You may give a help item for these parts: ([a-z, ]+)/) ?? [])[1] ?? "").split(", ");
+    const lv: Record<string, number> = { h1: 2, h2: 1, s1: 1, s2: 1, s3: 1, e1: 2, e2: 2, e3: 1, e4: 2, e5: 2, k1: 2, k2: 2, d1: 0, p1: 3, p2: 3, p3: 3 };
+    const helps = [{ part: "headline", kind: "rewrite", priority: "high", title: "Say your specialty", reason: "An attorney should see at once what you take on.", questions: [] },
+      { part: "summary", kind: "questions", priority: "recommended", title: "Say who you help", reason: "The summary does not say which firms you work for.", questions: ["Which kinds of firms do you usually work for?", "What do you take off an attorney's plate?"] },
+      { part: "experience", kind: "rewrite", priority: "recommended", title: "Show what you deliver", reason: "Your roles are listed, but not what you hand back.", questions: [] },
+      { part: "services", kind: "advice", priority: "recommended", title: "Check your categories", reason: "Your categories name family law; your summary does not. Make them agree.", questions: [] }];
+    const flag = user.includes("guaranteed results");
+    return { score: 99, levels: Object.fromEntries(ask149.map((id) => [id, { level: lv[id] ?? 2, reason: "Stand-in reason for " + id + "." }])),
+      integrity: { g1: flag ? { status: "review", note: "The summary promises a result. Say what you do instead.", part: "summary" } : { status: "clear", note: "", part: "" } },
+      help: helps.filter((x) => parts149.includes(x.part)) };
+  }
+  // Step 149: a rewrite or a draft for one box of the audit. The experience text ends with a line that only lists tools.
+  if (system.includes("You write one box of a freelancer's profile, the ")) {
+    const f149 = (system.match(/You write one box of a freelancer's profile, the ([a-z]+)/) ?? [])[1] ?? "";
+    const t149: Record<string, string> = { headline: "Family law paralegal for solo attorneys: discovery and e-filing",
+      summary: "I help solo family law attorneys keep discovery on schedule. I draft the responses and you review them." + (user.includes("Solo attorneys in Texas") ? " I work with solo attorneys in Texas." : ""),
+      experience: "Senior paralegal, family law firm, 2019 to now. I draft discovery responses and prepare e-filings for attorney review.\nTools: Clio, MyCase",
+      education: "Paralegal certificate, Austin Community College, 2018." };
+    return { text: t149[f149] ?? "A clearer text." };
+  }
   if (system.includes("write one box")) return { text: "Senior paralegal, family law firm, 2019 to now.", questions: ["Which courts do you file in?"] };
   if (system.includes("write their profile")) return { headline: "Litigation paralegal for solo attorneys", summary: "I support solo attorneys with e-filing and discovery in Texas courts.", skills: ["E-filing", "Discovery"], software: ["Clio"], services: [{ title: "E-filing", for_whom: "Solo attorneys" }], questions: ["How many years have you done this?"] };
   // "What am I missing?": more than the server keeps (step 109e: the setting playbooks.suggest_missing_max, 5)
