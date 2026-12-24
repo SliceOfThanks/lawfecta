@@ -2,7 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-24): steps 146 (Marketplace and Resources), 147 (Member Vault) and 148 (My Programs and tools) built and merged, not released
+## Newest (2026-12-24): the Community rebuild is on the site (release record 76, steps 145 to 148), open to the Lawfecta Team and the test accounts
+- Testing: Stacey's agents run two check files at the same time, track A (discussions and Member Vault) and track B (Marketplace, Resources and My Programs).
+- Needs work: what the two reports find; the two Baseline embed codes; a migration that sets community.edits_clear to true (Stacey's word of 2026-12-24; today it is set on the site only); the open items of AI review issue 147 listed in STATUS.md; the three "TEST please ignore" discussions and the two help posts with the old name still wait for Stacey's answer.
+- Next: on Stacey's word each switch goes to Everyone (community_hub first), with the change log entry and the release hand-off then. For programs: one test tool page protected by a digital product, one test purchase, the Heights key and one real call. Later: a discussion space and resources per program, locks on resources, partner areas (2027).
+
+## Earlier (2026-12-24): steps 146 (Marketplace and Resources), 147 (Member Vault) and 148 (My Programs and tools) built and merged, not released
 - Testing: nothing for Stacey yet. Each gets its check file when it is on the site.
 - Needs work before each release: 146, prepare three "Test 146" resources on the site; 147, the two Baseline embed codes from Stacey, then confirm the host and that Baseline shows inside the frame; 148, a test program "Test 148 Paratechnologist" with a tool page on www.lawfecta.co and the test freelancer enrolled, the two marked values in its check file. Later for 148: one test purchase (field names, then programs.purchase_webhook), the live Heights call (then programs.heights_sync), and whether a framed website page keeps the member signed in.
 - Next: release 146, 147 and 148 one after the other after step 145, each switch to the Lawfecta Team and test accounts. On Stacey's word each goes to Everyone (change log entry and release hand-off then). Later parts of the program page (a private discussion space and resources per program), locking a resource to a plan or product, partner areas (2027).
