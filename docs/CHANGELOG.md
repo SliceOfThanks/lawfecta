@@ -23,6 +23,38 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-25 · Version step 152 (open to everyone) · A new look for the freelancer profile that attorneys open from Talent
+For: both. Attorneys read the page. Freelancers and agency owners see their own page the same way with "Preview profile".
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: The profile an attorney opens from Talent has a new layout: one top card, a row of tabs, and a right column with the contact buttons that stays in place on every tab. It shows the same profile information as before, arranged so an attorney can judge fit in one pass. Freelancers do not have to fill in anything new.
+
+What is new:
+- The top card. It shows the photo, the name, the headline, the LinkedIn check, the time zone and the hours a week. Under them are links to the reviews and to any current promotion. "☆ Bookmark" is at its top right. To open a profile, go to "Talent" in the left menu (https://www.lawfecta.co/dela?tab=talent), search, and click "View profile".
+- Tabs with counts. Under the top card: "Overview", "Services", "Promotions", "Experience", "Portfolio", "Articles" and "Reviews". A tab shows only when the member has something in it, and a number beside a tab counts what is in it. Why it helps: no empty headings, and you see at a glance what a profile holds.
+- The Overview. It starts with the member's own introduction, then their first 3 services, a short look at their experience, their skills and software, work samples, their newest 2 articles and the review count. Each part links to its full tab.
+- The right column, on every tab. The first card, "Connect with" and the member's first name, holds "Book a call", "Send message" and "Invite to gig". Under it are "Availability & working details" (hours, usual hours, time zone), "Trust & reviews" (the LinkedIn check, with "What the check covers") and the current promotion. On a narrow screen the column sits under the top card. Why it helps: the way to reach the member is always in view.
+- If a button cannot do its work, the card says why. For example, when a freelancer is not taking new conversations, the sentence "This freelancer is not taking new conversations right now." stays under the buttons.
+- Preview a work sample without downloading it. On the "Portfolio" tab, click "Preview" beside a sample. A PDF or a picture opens in a window on the page. Nothing is saved to your computer unless you click "Download original". Click "Close" or press Escape to go back.
+- Read an article inside the profile. On the "Articles" tab, click "Read article". The link above the article takes you back to the list.
+- Copy a promotion code. On the "Promotions" tab, click "Copy" beside the code.
+- Reviews in one place. The "Reviews" tab shows reviews from Lawfecta engagements and reviews from past clients outside Lawfecta. One number counts both.
+- The page remembers the tab. The address of the page keeps the tab you have open, so a reload or a copied link opens the same tab.
+- For freelancers and agencies: see your page as an attorney gets it. Open "Profile" in the left menu (https://www.lawfecta.co/dela?tab=profile) and click "Preview profile" at the top right. The three contact buttons are shown switched off, because they are for attorneys. Click "Edit profile" in the bar at the top to change something, and "Preview as attorney" to come back.
+
+Things to know:
+- The profile holds the same information as before. Nothing new is asked of freelancers, and a part left empty is left out of the page.
+- A Word file has no preview. Use "Download original" to open it. A PDF is the better choice for a work sample.
+- Some phones and browsers cannot show a PDF inside the page. The window then says so and offers "Download original".
+- Work samples may be open only to members who hire. The Portfolio tab then says so.
+- A freelancer's last name shows as an initial until both sides have signed an agreement. Phone numbers, email addresses and websites are not shown.
+- Experience, education and skills are provided by the member. Lawfecta's check covers the member's identity and LinkedIn profile.
+- Messaging and calls need a verified bar license. A freelancer whose profile is hidden from Talent cannot be written to.
+- The public profile page on the Lawfecta website keeps its earlier design.
+- Prices, fees and plans did not change.
+
+Help Center: "Read a freelancer's profile" for attorneys (https://www.lawfecta.co/dela?tab=help&article=read-a-freelancer-profile) and "How attorneys see your profile" for freelancers (https://www.lawfecta.co/dela?tab=help&article=how-attorneys-see-your-profile), in the Help Center of Dela AI.
+
 ## 2026-12-25 · Version step 149 fix 2 · Profile audit by Dela AI: clearer text, proposals that keep up with your edits, and better drafts from "Write it"
 For: freelancers, on every freelancer plan (Free, Plus, Pro and Business). Agency owners get it for their own freelancer profile.
 Where: Live, on Lawfecta (www.lawfecta.co), for every freelancer.
