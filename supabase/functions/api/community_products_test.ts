@@ -147,6 +147,33 @@ Deno.test("a freelancer sees only the freelancer products, and the other side is
   assertEquals((await get("/community/products", team)).audience, "attorney");
 });
 
+// Step 150b (docs/briefs/step-150b-product-inline.md): one product, for the page that shows it inside Dela AI
+Deno.test("one product opens for a member of its side only, and only with a page on the website", async () => {
+  const r = await get("/community/products/one?id=" + P(1), att);
+  assertEquals([r.ok, r.audience, r.site_host], [true, "attorney", "www.lawfecta.co"], JSON.stringify(r));
+  assertEquals([r.product.id, r.product.title, r.product.price, r.product.category, r.product.url], [P(1), "Firm Intake Toolkit", "$49.00", "Templates", "https://www.lawfecta.co/attorney-resources/firm-intake-toolkit"]);
+  assert(Number.isInteger(r.wait_seconds) && r.wait_seconds >= 3 && r.wait_seconds <= 120, "the wait before the fallback comes from settings");
+  assert(!JSON.stringify(r).includes("should-not-be-kept") && !("raw" in r.product), "what the website sent is not in a member's answer");
+  assertEquals((await get("/community/products/one?id=" + P(5), fl)).product.title, "Paratechnologist Course");
+  // The other side, an unpublished product, a product with no page on the website, an unknown id, no id, a bad id
+  for (const [who, id, why] of [[att, P(5), "the other side"], [fl, P(1), "the other side"], [att, P(3), "unpublished"], [att, P(2), "a link on another site"], [att, P(4), "a script link"], [att, P(99), "unknown"], [att, "", "no id"],
+    [att, "abc", "not a number"], [att, P(1) + "%27%20or%201=1", "not a number"]] as Array<[M, string, string]>) {
+    const x = await get("/community/products/one?id=" + id, who);
+    assertEquals([x.ok, x.reason, x.product], [false, "not_found", undefined], why + " does not open");
+  }
+  // Naming the other side is refused, except for the Lawfecta Team
+  for (const [who, side] of [[fl, "attorney"], [att, "freelancer"], [att, "both"]] as Array<[M, string]>) {
+    const x = await call("GET", "/community/products/one?id=" + P(5) + "&side=" + side, who);
+    assertEquals([x.status, x.body.reason, x.body.product], [403, "forbidden", undefined], "a member naming " + side + " is refused");
+  }
+  const t = await get("/community/products/one?id=" + P(5) + "&side=freelancer", team);
+  assertEquals([t.ok, t.audience, t.product.title], [true, "freelancer", "Paratechnologist Course"], "the Lawfecta Team may open a product of the other side");
+  // Closed with the switch
+  await sw("community_products", "off");
+  assertEquals((await get("/community/products/one?id=" + P(1), att)).reason, "not_open");
+  await sw("community_products", "everyone");
+});
+
 Deno.test("a product that is a program the member is enrolled in says so", async () => {
   const pid = (await one("insert into programs (name, audience, bd_product_id, published) values ($1, 'freelancer', $2, true) returning id", ["Paratechnologist " + BD, P(5)])).id;
   await pool.query("select dela_program_enroll_set($1, $2, true, 'hand', 'Test enrollment', null, null)", [pid, fl.id]);
