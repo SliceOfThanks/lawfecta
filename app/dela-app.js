@@ -18635,7 +18635,13 @@
       var wait = h("p", { class: "muted pg-wait", text: w.wait || "Opening the tool..." });
       var fr = h("iframe", { class: "pg-if", title: r.tool.title, src: r.url, referrerpolicy: "strict-origin-when-cross-origin", allow: w.allow || "clipboard-write; fullscreen" });
       var timer = setTimeout(function () { if (fr.isConnected) fallback(); }, Math.max(3, Number(r.wait_seconds) || 0) * 1000);
-      fr.addEventListener("load", function () { clearTimeout(timer); wait.remove(); fr.classList.add("on"); });
+      fr.addEventListener("load", function () {
+        clearTimeout(timer);
+        // A product's page is the website's whole page: its own header bar and footer are left out, so the page
+        // inside Dela AI shows the product only. Every page the frame loads gets this, also after a link in it
+        if (w.hide) { try { var fd = fr.contentDocument; if (fd && fd.head && !fd.getElementById("dela-hide")) { var st = fd.createElement("style"); st.id = "dela-hide"; st.textContent = w.hide + "{display:none!important}body{padding-top:0!important;margin-top:0!important}"; fd.head.appendChild(st); } } catch (eh) { /* a page of another site keeps its own look */ } }
+        wait.remove(); fr.classList.add("on");
+      });
       fr.addEventListener("error", function () { clearTimeout(timer); fallback(); });
       wrap.appendChild(wait); wrap.appendChild(fr);
     }
@@ -19069,7 +19075,7 @@
       box.appendChild(h("div", { class: "pg-toolbar" }, back, h("a", { class: "pg-btn o", id: "pr-site", href: x.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "Open on the Lawfecta website: " + x.title + " (opens in a new tab)" }, "Open on the Lawfecta website")));
       box.appendChild(h("div", { class: "pg-head" }, h("h2", { id: "pr-name", text: x.title }), h("p", { class: "hb-sub", id: "pr-sub", text: ["Lawfecta", x.category, x.price].filter(Boolean).join(" · ") })));
       var frame = pgFrame({ url: x.url, tool: { title: x.title }, wait_seconds: r.wait_seconds }, { wait: "Opening the page...", failed: "This page did not open here",
-        why: "It may need a moment, or your browser may have stopped it. You can open it on the Lawfecta website.", out: "Open on the Lawfecta website", allow: "payment; clipboard-write; fullscreen" });
+        why: "It may need a moment, or your browser may have stopped it. You can open it on the Lawfecta website.", out: "Open on the Lawfecta website", allow: "payment; clipboard-write; fullscreen", hide: /^[a-zA-Z0-9 ,.#_>-]{1,300}$/.test(r.hide || "") ? r.hide : "" });
       frame.id = "pr-frame";
       box.appendChild(frame);
       box.appendChild(h("p", { class: "pg-hint", id: "pr-hint", text: "This is the product's page from Lawfecta. You enroll or buy on it. If it stays blank, choose \"Open on the Lawfecta website\"." }));

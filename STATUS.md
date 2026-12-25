@@ -7,6 +7,10 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## 2026-12-25 (UTC) BUILT, NOT RELEASED: step 150b fix 1, the website's header bar is left out of a product shown inside Dela AI
+- Stacey 2026-12-25, with screenshots: "shows a my account link / header bar needs to be removed". Dela AI now adds one style to the page inside the frame (same site, so it may) that hides the parts named in the new setting community.products_frame_hide (migration 0852_community_product_frame_hide; default: .header, .mobile-main-menu, .footer, .footer-clear-element, read from the public product page). The setting can be corrected on the site without a release. "Open on the Lawfecta website" still shows the whole page.
+- Test: tests/pw/community-products-test.js, in a browser started without the wall between the two test addresses, as on the real site; it fails without the fix. Release: migration 0852, api deploy. Waits for Stacey's OK and GitHub Tests.
+
 ## 2026-12-25 (UTC) RELEASED: record 83, step 150b and the products read fix
 - Site runs e7a7f7b81cb53c5e2e85163a1961024362bd5afa (on top of record 82). Migrations applied: 0848_community_products_groups, 0850_community_product_inline, 0851_help_product_inline. Api function version 278. Health 200, sealed. GitHub Tests run 51719554973 passed. AI review: issue 154, no must fix.
 - Both products now read and published: 9000000000011 "Law Firm Growth Sprint: January 2027" (attorney, no price and no picture on the website) and 9000000000012 "The Paratechnologist Program" (freelancer, $997.00, no picture).

@@ -483,6 +483,23 @@ async function readNow(browser, expect) {
     ok((await p.evaluate(() => document.documentElement.scrollWidth)) <= 391, "the admin page Products has no sideways scroll on a phone");
     await shot(p, "13-phone-admin");
     await s.ctx.close();
+    // Step 150b fix 1: the website's own header bar ("My Account") and footer are not shown inside Dela AI.
+    // On the real site the product's page and Dela AI share one address (www.lawfecta.co), so Dela AI may reach into
+    // the frame. Here the two addresses differ, so this browser is started without that wall, as on the real site.
+    {
+      const same = await chromium.launch({ args: ["--disable-web-security", "--disable-site-isolation-trials"] });
+      try {
+        const s2 = await open(same, ATT, "&tab=community&view=products&product=7501"), p2 = s2.page;
+        await frameOf(p2).locator("#enroll").waitFor({ state: "visible", timeout: 15000 });
+        await dela(p2).locator("#pr-frame iframe.on").waitFor({ timeout: 15000 });
+        ok(!(await frameOf(p2).locator("#bd-account").isVisible()) && !(await frameOf(p2).locator("#bd-head").isVisible()), "inside Dela AI the website's header bar with \"My Account\" is not shown");
+        ok(!(await frameOf(p2).locator("#bd-foot").isVisible()), "inside Dela AI the website's footer is not shown");
+        ok(await frameOf(p2).locator("#product-h").isVisible() && await frameOf(p2).getByRole("button", { name: "Enroll Now" }).isVisible(), "the product's own part of the page, with \"Enroll Now\", is still shown");
+        await frameOf(p2).getByRole("button", { name: "Enroll Now" }).click();
+        ok(await frameOf(p2).locator("#review").isVisible(), "with the header left out, \"Enroll Now\" still opens \"Review Order\" inside the frame");
+        await s2.ctx.close();
+      } finally { await same.close(); }
+    }
     console.log("community products browser tests passed:", passed);
   } finally {
     await website({}).catch(() => null);

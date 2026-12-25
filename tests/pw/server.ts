@@ -669,8 +669,8 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
     const esc = (t: unknown) => String(t ?? "").split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split('"').join("&quot;");
     return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(row.group_name ?? row.post_title)}</title>
 <style>body{margin:0;font-family:sans-serif}header,footer{padding:10px;background:#222;color:#fff}main{padding:16px;min-height:900px}.pop{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}.pop[hidden]{display:none}.pop>div{background:#fff;padding:20px;max-width:90%;border-radius:8px}</style></head>
-<body><header>Lawfecta site header (BD)</header><main><h1 id="product-h">${esc(row.group_name ?? row.post_title)}</h1><p id="product-price">${esc(row.post_promo ?? row.post_price)}</p>
-<button type="button" id="enroll">Enroll Now</button> <button type="button" id="bookmark">BOOKMARK</button></main><footer>BD footer</footer>
+<body><div class="header"><header id="bd-head">Lawfecta site header (BD) <a id="bd-account" href="#">My Account</a></header></div><main><h1 id="product-h">${esc(row.group_name ?? row.post_title)}</h1><p id="product-price">${esc(row.post_promo ?? row.post_price)}</p>
+<button type="button" id="enroll">Enroll Now</button> <button type="button" id="bookmark">BOOKMARK</button></main><div class="footer"><footer id="bd-foot">BD footer</footer></div>
 <div class="pop" id="review" role="dialog" aria-label="Review Order" hidden><div><h2>Review Order</h2><form id="order"><label>Have a Promo Code? <input name="promo" id="promo"></label>
 <p><button type="submit" id="buy-yes">Yes, continue with purchase</button> <button type="button" id="buy-no">No, cancel</button></p></form></div></div>
 <div class="pop" id="card" role="dialog" aria-label="Add Credit Card" hidden><div><h2>Add Credit Card</h2><form id="card-form"><label>Name on card <input name="name" id="card-name"></label>

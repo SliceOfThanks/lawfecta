@@ -8902,6 +8902,9 @@ async function productsOne(ctx: Ctx) {
   if (await rpc<boolean>(ctx, "dela_products_on", { p_person: s.person_id }).catch(() => false)) await productsFresh(ctx);
   const r = await rpc<Record<string, any>>(ctx, "dela_products_one", { p_person: s.person_id, p_side: s.side, p_post: /^[0-9]{1,15}$/.test(id) ? id : null, p_want: side === "attorney" || side === "freelancer" ? side : side ? "other" : "" });
   if (r?.reason === "other_side") return json(ctx, { ok: false, reason: "forbidden" }, 403);
+  // The parts of the website's page that are left out inside Dela AI (its header bar and footer): selectors only,
+  // so the setting can never carry a style rule of its own
+  if (r?.ok) { const hide = String(await setting(ctx, "community.products_frame_hide", "") ?? "").trim(); r.hide = /^[a-zA-Z0-9 ,.#_>-]{1,300}$/.test(hide) ? hide : ""; }
   return json(ctx, r);
 }
 async function adminProducts(ctx: Ctx) {
