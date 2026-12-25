@@ -2285,13 +2285,16 @@ D.openTab = function (getUrl, onFail, opts) {
         v = String(v || "").trim(); var key = v.toLowerCase();
         if (v && !seen[key]) { seen[key] = true; out.push(v); }
       });
-      return out;
+      // A name that is also one of the member's software tools or skills is left to that row, so nothing shows twice
+      var other = {}; (x.software || []).concat(x.skills || []).forEach(function (v) { other[String(v || "").trim().toLowerCase()] = true; });
+      return out.filter(function (v) { return !other[v.toLowerCase()]; });
     })();
     var hasExpertise = special.length > 0 || (x.skills || []).length > 0 || (x.software || []).length > 0;
     var hasExperience = D.lineList(x.experience).length > 0 || D.lineList(x.education).length > 0 || hasExpertise;
 
     // ---------- The top card ----------
-    var links = [total ? go(reviewWords, "reviews", "tp2-top-reviews") : h("span", { class: "muted", text: "No reviews yet" }),
+    // With no review yet the top card says nothing about reviews: "Trust & reviews" and the Reviews tab say it once each
+    var links = [total ? go(reviewWords, "reviews", "tp2-top-reviews") : null,
       promos.length ? go(plural(promos.length, "current promotion", "current promotions"), promoTab ? "promotions" : "services", "tp2-top-promos") : null];
     var top = h("section", { class: "card tp2-top", "aria-label": "About " + x.name },
       x.photo_url ? h("img", { class: "talent-photo tp2-photo", src: x.photo_url, alt: "Photo of " + x.name }) : h("span", { class: "talent-photo tp2-photo none", "aria-hidden": "true", text: String(x.name || "?").trim().charAt(0).toUpperCase() }),
@@ -2305,7 +2308,7 @@ D.openTab = function (getUrl, onFail, opts) {
           x.timezone ? h("li", null, icon("clock"), D.tzLabel(x.timezone)) : null,
           x.capacity_hours_week ? h("li", null, icon("clock"), x.capacity_hours_week + " hours/week") : null,
           notTaking ? h("li", null, h("span", { class: "badge held", text: "Not taking new work right now" })) : null),
-        h("div", { class: "tp2-links" }, links)),
+        links.some(Boolean) ? h("div", { class: "tp2-links" }, links) : null),
       acts.bookmark ? h("div", { class: "tp2-bm", id: "tp-bookmark" }, acts.bookmark) : null);
 
     // ---------- Tabs ----------
@@ -2496,6 +2499,9 @@ D.openTab = function (getUrl, onFail, opts) {
     act.forEach(function (b, i) { b.className = "tp2-btn " + (i === 0 ? "tp2-primary" : "tp2-ghost"); });
     if (act.length) side.appendChild(h("section", { class: "card tp2-connect" }, h("h2", { text: agency ? "Connect with this agency" : "Connect with " + first }),
       h("div", { class: "tp2-acts" }, act),
+      // What the server answered when a button could not do its work (a member who is not taking new conversations, for
+      // one). It stays here; the short notice at the bottom of the screen goes after a few seconds.
+      preview ? null : h("p", { class: "small", id: "tp2-connect-say", style: "margin:12px 0 0;font-weight:700", hidden: true }),
       h("p", { class: "small muted", id: preview ? "tp2-preview-note" : null, style: "margin:12px 0 0", text: preview ? "Attorneys use these to reach you." : "Connect and arrange engagements through Lawfecta." })));
     var rows = [["Hours", x.capacity_hours_week ? x.capacity_hours_week + " hours/week" + (x.availability === "limited" ? " (limited right now)" : "") : "", "Reported capacity"],
       ["Usual hours", x.hours || ""], ["Time zone", x.timezone ? D.tzLabel(x.timezone) : ""], [(x.agencies || []).length ? "Agency" : "Company", org], ["Location", x.state ? "Based in " + x.state : ""]].filter(function (r) { return r[1]; });
@@ -2505,7 +2511,7 @@ D.openTab = function (getUrl, onFail, opts) {
       h("p", { class: "tp2-check" }, liMark(), checkWords),
       h("p", { class: "small", style: "margin:8px 0 0", text: (verified ? "Lawfecta completed the LinkedIn check." : checking ? "Lawfecta is checking this member's LinkedIn profile." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }),
       h("details", { class: "small", style: "margin-top:8px" }, h("summary", { style: "cursor:pointer;font-weight:700", text: "What the check covers" }),
-        h("p", { text: D.HELP && D.HELP.verified ? D.HELP.verified : "The Lawfecta Team checked that this member is who they say they are. The Help page says what is checked." }),
+        h("p", { text: "The Lawfecta Team checked this member's identity and LinkedIn profile. It does not rate the quality of their work." }),
         h("p", { text: "It does not mean Lawfecta checked a license, a certificate or each job listed, and it does not promise the member fits your project." })),
       h("div", { class: "tp2-side-rev" }, h("p", { class: total ? null : "muted", style: "margin:0;font-weight:700", id: "tp2-side-count", text: reviewWords }), total ? go("Read reviews", "reviews", "tp2-side-reviews") : null)));
     if (promos.length) side.appendChild(h("section", { class: "card tp2-promo-side" }, h("h2", { text: promos.length === 1 ? "Current promotion" : "Current promotions" }),

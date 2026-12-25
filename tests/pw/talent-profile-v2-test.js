@@ -92,7 +92,7 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
       select dela_profile_refresh(${pid(ATT)}, 'attorney');
       insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) select id, 'freelancer', '{"first_name":"Lena","last_name":"Lane","headline":"Family law paralegal for small firms","firm_name":"Lane Legal Support","state":"CA",
         "summary":"## What I do\\nI prepare family law filings and keep the file in order.\\n- Discovery responses\\n- Financial disclosures","experience":"I have ten years in family law firms. I draft discovery responses and disclosures. I keep a document index for every matter.\\n\\n## Earlier\\nLegal assistant at a two-attorney firm.",
-        "education":"Paralegal certificate, ABA approved program","timezone":"Pacific","hours":"9am to 3pm","capacity_hours_week":15,"practice_areas":["Family law"],"skills":["Discovery responses","Calendaring"],"software":["Clio","MyCase"],
+        "education":"Paralegal certificate, ABA approved program","timezone":"Pacific","hours":"9am to 3pm","capacity_hours_week":15,"practice_areas":["Family law","Clio"],"skills":["Discovery responses","Calendaring"],"software":["Clio","MyCase"],
         "services":[{"title":"Discovery responses","for_whom":"Family law firms","price_from_cents":25000,"price_to_cents":40000,"unit":"fixed"},{"title":"Financial disclosures","for_whom":"Solo attorneys","price_from_cents":30000,"price_to_cents":30000,"unit":"fixed"},
           {"title":"Calendar clean-up","for_whom":"","price_from_cents":6000,"unit":"hour"},{"title":"File audit","for_whom":"Small firms"}],"phone":"512-555-0100","website":"https://lena.example.com"}', '{}', 100, now() from people where bd_member_id = ${FL} on conflict do nothing;
       insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) select id, 'freelancer', '{"first_name":"Sam","last_name":"Sparse","headline":"Bookkeeper"}', '{}', 100, now() from people where bd_member_id = ${SPARSE} on conflict do nothing;
@@ -150,6 +150,12 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     ok(mn.includes("I have ten years in family law firms. I draft discovery responses and disclosures. I keep a document index for every matter.") && mn.includes("Member-reported experience.") && !mn.includes("Legal assistant at a two-attorney firm."), "\"Experience at a glance\" is the first paragraph only");
     ok(mn.includes("Specializes in") && mn.includes("Family law") && mn.includes("Professional skills") && mn.includes("Calendaring") && mn.includes("Software & tools") && mn.includes("Clio"), "\"Expertise & capabilities\" has its three rows");
     ok(mn.includes("Discovery checklist.pdf") && mn.includes("PDF · ") && mn.includes("How I organize a family law file") && mn.includes("Read article"), "the Overview shows samples with \"Preview\" and the newest article with \"Read article\"");
+    // Step 152 fix 2 (Stacey's check of 2026-12-24): a name the member gave as a specialty and as a software tool shows once
+    const exp = await main(p).locator(".card", { hasText: "Expertise & capabilities" }).first().innerText();
+    ok(exp.split("Clio").length === 2 && exp.indexOf("Clio") > exp.indexOf("Software & tools"), "a tool that is also listed as a specialty shows once, under \"Software & tools\": " + exp.replace(/\s+/g, " "));
+    await side(p).locator("summary", { hasText: "What the check covers" }).click();
+    sd = await side(p).innerText();
+    ok(sd.includes("The Lawfecta Team checked this member's identity and LinkedIn profile.") && !sd.includes("bar license"), "\"What the check covers\" on a freelancer's profile speaks of the LinkedIn check, not of a bar license");
     await axe(p, ".tp", "the new profile page, Overview");
     await p.screenshot({ path: path.join(SHOTS, "tp2-overview.png"), fullPage: true });
 
@@ -314,6 +320,8 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     const bo = (await sql(`select id from people where bd_member_id = ${BARE}`))[0].id;
     s = await open(browser, ATT, "att_pro", `tab=talent&person=${bo}`); p = s.page;
     t = await waitFor(p, "Connect with Bo");
+    // Step 152 fix 2: with no review, "No reviews yet" is not in the top card as well (it was on the page three times)
+    ok(!(await dela(p).locator(".tp2-top").innerText()).includes("No reviews yet") && (await side(p).innerText()).includes("No reviews yet") && (await text(p)).split("No reviews yet").length === 3, "with no review the top card does not say \"No reviews yet\"; the right column and the Overview say it once each");
     ok(await tabNames(p) === "Overview|Reviews", "a profile with nothing but a headline has the tabs Overview and Reviews only: " + await tabNames(p));
     ok(!(await side(p).innerText()).includes("promotion") && !(await dela(p).locator(".tp2-top").innerText()).includes("promotion"), "with no promotion there is no promotion card and no promotion link");
 
@@ -403,6 +411,21 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     t = await text(p);
     ok(Number((await sql(`select count(*)::int as n from threads where intro_attorney = ${pid(ATT2)}`))[0].n) === made0 && made0 === 0 && /license|License/.test(t), "an attorney without a verified license gets no conversation from \"Send message\", and the page speaks of the license");
     await s.ctx.close();
+
+    // Step 152 fix 2 (Stacey's check of 2026-12-24, step 15): a freelancer who is hidden from Talent cannot be written
+    // to. "Send message" then says why in the "Connect with" card and the words stay; before, only a notice at the
+    // bottom of the screen said it, for four seconds.
+    await sql(`update side_profiles set readiness_state = 'incomplete' where person_id = '${sam}' and side = 'freelancer'; select 1`);
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${sam}`); p = s.page;
+    await waitFor(p, "Connect with Sam");
+    ok(await dela(p).locator("#tp2-connect-say").isHidden(), "the \"Connect with\" card says nothing extra before a button is used");
+    await side(p).getByRole("button", { name: "Send message" }).click();
+    await dela(p).locator("#tp2-connect-say").waitFor({ state: "visible" });
+    await p.waitForTimeout(5000);
+    ok(await dela(p).locator(".toast").count() === 0 && await dela(p).locator("#tp2-connect-say").innerText() === "This freelancer is not taking new conversations right now." && (await side(p).innerText()).includes("Connect with Sam"), "when the freelancer cannot be written to, the reason stays in the \"Connect with\" card after the short notice is gone");
+    ok(Number((await sql(`select count(*)::int as n from threads where freelancer_person = '${sam}'`))[0].n) === 0, "and no conversation was made");
+    await s.ctx.close();
+    await sql(`update side_profiles set readiness_state = 'match_ready' where person_id = '${sam}' and side = 'freelancer'; select 1`);
 
     // The switch at "staff" (the Lawfecta Team only): a member outside the Team keeps today's page
     await sql("update feature_switches set state = 'staff' where key = 'talent_profile_v2'; select 1");

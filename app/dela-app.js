@@ -20890,9 +20890,17 @@
         });
         return;
       }
-      if (!r.ok) { D.toast(app, r.reason === "limit_reached" ? "You have started " + r.limit + " new conversations in the last day, which is the limit. Try again tomorrow, or write in one you already have." : INTRO_ERR[r.reason] || D.errorText(r.reason), true); return; }
+      if (!r.ok) { introSay(r.reason === "limit_reached" ? "You have started " + r.limit + " new conversations in the last day, which is the limit. Try again tomorrow, or write in one you already have." : INTRO_ERR[r.reason] || D.errorText(r.reason)); return; }
       talentInviteFor = null; talentPerson = null; talentAddress(null); talk.thread = r.thread_id; tab = "inbox"; draw();
-    }).catch(function (e) { if (btn) btn.disabled = false; D.toast(app, D.errorText(e.message), true); });
+    }).catch(function (e) { if (btn) btn.disabled = false; introSay(D.errorText(e.message)); });
+  }
+  // Step 152 fix 2 (Stacey's check of 2026-12-24, step 15): why "Send message" or "Book a call" did not open a
+  // conversation is said in the short notice as before, and on the new profile page it also stays in the "Connect
+  // with" card, where the button is. The notice alone was gone after four seconds and was missed.
+  function introSay(text) {
+    D.toast(app, text, true);
+    var el = app.querySelector("#tp2-connect-say");
+    if (el) { el.textContent = text; el.hidden = false; }
   }
   function openThread(gigId, freelancer) {
     api.post("/threads/open", { gig_id: gigId, freelancer: freelancer || null }).then(gigOk).then(function (r) { talk.thread = r.id; tab = "inbox"; draw(); }).catch(talkFail);
