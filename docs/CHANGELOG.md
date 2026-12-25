@@ -59,6 +59,33 @@ Things to know:
 
 Help Center: "Get a profile audit from Dela AI" (https://www.lawfecta.co/dela?tab=help&article=profile-audit).
 
+## 2026-12-24 · Version step 150b · Courses & Products: a product opens inside Dela AI, and Lawfecta's products now show
+For: attorneys, freelancers and agencies
+Where: Live, on Lawfecta (www.lawfecta.co), for every member
+
+Summary: The Courses & Products page in Community now lists the courses and products Lawfecta has published, and a product opens inside Dela AI. You read it and enroll without leaving Dela AI and without a new browser tab.
+
+What changed:
+- Lawfecta's products now show. The page was empty because Dela AI was reading the wrong list on the Lawfecta website. It now reads the right one. Attorneys see the products for attorneys. Freelancers and agencies see theirs.
+- "View details" replaces "View on Lawfecta". Click "View details" on a product card and the product's own page opens inside Dela AI, under the Community heading. The menu on the left and the row of links stay where they are. This helps because you keep your place in Dela AI while you read about a course.
+- Enroll or buy on that page. Use the button on the product's page, for example "Enroll Now". The order and payment boxes open on the same page. They belong to the Lawfecta website; Dela AI itself never asks for a card.
+- "Back to Courses & Products", at the top left of an open product, returns to the list with your search words and category still there. The browser's Back button does the same.
+- "Open on the Lawfecta website", at the top right of an open product, opens the same page in a new tab. Use it if the page does not load inside Dela AI.
+- A link to an open product can be saved or shared. It opens that product for a member of the same kind of workspace.
+- A product you already have still shows "You have this" and "Open in My Programs", now with "View details" beside it.
+
+How to use it: open Community in the left menu, click "Learning" in the row of links, then "Courses & Products". Click "View details" on a card.
+Page: https://www.lawfecta.co/dela?tab=community&view=products
+
+Things to know:
+- The product's page scrolls inside its own area. Scroll inside it to reach the bottom.
+- Going to another part of Community, or switching workspace, closes the open product.
+- "That course or product is not available." means the link names a product that is not in the list of your workspace, or one Lawfecta took off the website.
+- The price on a card is the one written on the website. A product with no price there shows none on its card.
+- If the page asks you to sign in, sign in there with your Lawfecta account, or click "Open on the Lawfecta website".
+
+Help Center: "Courses & Products: find a Lawfecta course, template or tool" (https://www.lawfecta.co/dela?tab=help&article=community-products).
+
 ## 2026-12-24 · Version step 150 (open to everyone) · Courses & Products: Lawfecta's courses, templates and tools, inside Community
 For: both. Attorneys see the products for attorneys. Freelancers and agencies see the products for freelancers and agencies.
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.

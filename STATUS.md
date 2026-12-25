@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## 2026-12-25 (UTC) RELEASED: record 83, step 150b and the products read fix
+- Site runs e7a7f7b81cb53c5e2e85163a1961024362bd5afa (on top of record 82). Migrations applied: 0848_community_products_groups, 0850_community_product_inline, 0851_help_product_inline. Api function version 278. Health 200, sealed. GitHub Tests run 51719554973 passed. AI review: issue 154, no must fix.
+- Both products now read and published: 9000000000011 "Law Firm Growth Sprint: January 2027" (attorney, no price and no picture on the website) and 9000000000012 "The Paratechnologist Program" (freelancer, $997.00, no picture).
+- "View details" opens a product inside Dela AI for every member (switch community_products is on everyone). The real product pages send no header that forbids a frame. The attorney product's page has no "Enroll Now" button.
+- Check file docs/tests/step-150b-product-inline-chatgpt-prompt.md sent to Stacey; the agent never clicks "Enroll Now" (review 154: the website's checkout is real). Stacey tests the buying steps herself (pilot checks 150b-1 to 150b-5).
+- Open from review 154, each with its test: a group product (long number) in the one-product tests and "You have this" with product id "11"; a test that fails without the date fix; a product left open when the member leaves Community by the left menu; errors and expired sign-in on the one-product read; double click on "View details"; groups list answering an error; 0848 leaves an edited field list alone; closed workspace on dela_products_one; help article "up to an hour".
+
 ## Step 150b, 2026-12-25: a course or product opens inside Dela AI. BUILT, NOT RELEASED, waits for Stacey's OK. Local branch step-150b-product-inline (not pushed), on top of claude/youthful-shannon-azursm at 111bcf93. No new switch (part of community_products)
 - Stacey 2026-12-24, on the line that said a product's page opens in a new tab: "however i want them to open on th epage not in a new tab". 2026-12-25: "payment : runs via BD and this is what it looks like on the screen - let me test it when we add it inline on th epage". And: "do not release yet".
 - Brief: docs/briefs/step-150b-product-inline.md (12 questions answered by Claude).

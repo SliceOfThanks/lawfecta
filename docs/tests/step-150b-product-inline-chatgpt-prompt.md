@@ -1,15 +1,15 @@
 You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 150b: a course or product now opens inside Dela AI. Before, the button "View on Lawfecta" on a product card opened the product's page in a new browser tab. Now the button reads "View details" and the product's page from the Lawfecta website shows inside the Dela AI page, in a boxed area under the Community heading. You use two accounts, one after the other, and each one logs in once.
 
 Prepared before this test:
-- The switches community_hub, community_market, community_programs and community_products are on for the test accounts.
+- Community and "Courses & Products" are open to every member (the switches community_hub and community_products).
 - Dela AI has read the products from the website. The attorney list holds the product "Law Firm Growth Sprint: January 2027". The freelancer list holds the product "The Paratechnologist Program".
 
 Five things to know.
-- NOTHING IS BOUGHT IN THIS TEST. DO NOT CONTINUE WITH A PURCHASE. DO NOT CLICK "Yes, continue with purchase". DO NOT TYPE ANY CARD DETAIL, PROMO CODE OR PAYMENT DETAIL ANYWHERE. IF A BOX NAMED "Add Credit Card" EVER SHOWS, CLICK ITS "Cancel" BUTTON AT ONCE, WRITE FAIL FOR THAT STEP AND GO ON.
+- NOTHING IS BOUGHT IN THIS TEST. DO NOT CLICK "Enroll Now" ANYWHERE. DO NOT START A PURCHASE. DO NOT TYPE ANY CARD DETAIL, PROMO CODE OR PAYMENT DETAIL ANYWHERE. IF A BOX NAMED "Review Order" OR "Add Credit Card" EVER SHOWS, CLICK ITS "No, cancel" OR "Cancel" BUTTON AT ONCE, WRITE FAIL FOR THAT STEP AND GO ON.
 - "The row of links" means the links under the search box at the top of the Community page: "Overview", "Discussions", "Articles", "Learning" and, for attorneys, "Marketplace".
 - "The product area" means the boxed area with a thin grey border that fills the width of the page under the product's name. It shows the product's page from the Lawfecta website, with that website's own header and menu at its top. It scrolls by itself: to see lower parts of the product's page, put the mouse over the product area and scroll there.
-- The box "Review Order" in step 12 is drawn by the website's page inside the product area. It is part of the page, not a browser message, so you click its buttons like any other button.
-- A new browser tab must open only in step 14. If a new tab opens in any other step, write FAIL for that step, close the new tab and go back to the Dela AI tab.
+- The owner tests the buying steps herself. This test only checks that the button "Enroll Now" can be seen.
+- A new browser tab must open only in step 13. If a new tab opens in any other step, write FAIL for that step, close the new tab and go back to the Dela AI tab.
 
 Logins (I log in for you; ask me each time a group starts):
 - Group 1: the test attorney, stacey+test-attorney@lawfecta.com
@@ -57,8 +57,7 @@ Group 1. Log in as the test attorney (stacey+test-attorney@lawfecta.com).
    Expect: the heading "Community", the search box and the row of links are still at the top of the page, and "Learning" is still the marked link.
    Expect: under the row of links, at the left, are the dark red words "‹ Back to Courses & Products". On the same line, at the right, is an outlined button "Open on the Lawfecta website".
    Expect: under them is the heading "Law Firm Growth Sprint: January 2027", and under the heading a grey line that starts "Lawfecta".
-   Expect: under that is the product area. For a moment it may show the grey line "Opening the page...". Within 20 seconds it shows the page of "Law Firm Growth Sprint: January 2027" from the Lawfecta website: the product's name, a price and a button "Enroll Now".
-   Do: do not click "Enroll Now" in this group.
+   Expect: under that is the product area. For a moment it may show the grey line "Opening the page...". Within 20 seconds it shows the page of "Law Firm Growth Sprint: January 2027" from the Lawfecta website, with the product's name and its description.
 
 5. Do: click the browser's own Back button (the arrow at the top left of the browser window) one time.
    Expect: you are still on Dela AI, on the Community page. The heading "Courses & Products" and the cards are shown again, and the product area is gone.
@@ -96,33 +95,27 @@ Group 2. Log in as the test freelancer (stacey+test-freelancer@lawfecta.com).
     Expect: within 20 seconds the product area under the heading shows the page of "The Paratechnologist Program" from the Lawfecta website, with a button "Enroll Now".
 
 12. Find: the button "Enroll Now" inside the product area. If you do not see it, put the mouse over the product area and scroll down inside it.
-    Do: click "Enroll Now" one time.
-    Expect: a box with the heading "Review Order" opens inside the product area, over the product's page. It holds the words "Have a Promo Code?" and two buttons, "Yes, continue with purchase" and "No, cancel".
-    Expect: no new browser tab opened, and the Dela AI page is still around the product area: the row of links and "‹ Back to Courses & Products" are still there (scroll the page up if you need to see them).
-    DO NOT CLICK "Yes, continue with purchase". DO NOT TYPE A PROMO CODE. DO NOT TYPE ANY CARD DETAIL.
-    Do: write in your report whether the whole "Review Order" box was in view without scrolling, or whether you had to scroll to see its buttons.
+    Expect: the button "Enroll Now" is shown inside the product area, with the price "$997.00" near it.
+    DO NOT CLICK "Enroll Now".
+    Expect: the Dela AI page is still around the product area: the row of links and "‹ Back to Courses & Products" are still there (scroll the page up if you need to see them).
 
-13. Find: the button "No, cancel" in the box "Review Order".
-    Do: click "No, cancel".
-    Expect: the box "Review Order" closes. The product's page is still shown inside the product area, and the heading "The Paratechnologist Program" is still above it. Nothing was bought.
-
-14. Find: the outlined button "Open on the Lawfecta website", at the right, on the line of "‹ Back to Courses & Products". Scroll the page up if you need to.
+13. Find: the outlined button "Open on the Lawfecta website", at the right, on the line of "‹ Back to Courses & Products". Scroll the page up if you need to.
     Do: click "Open on the Lawfecta website".
     Expect: a new browser tab opens on www.lawfecta.co with the page of "The Paratechnologist Program". This is the only step where a new tab opens.
     Do: close that new tab and go back to the Dela AI tab. Do not click anything on the page in the new tab.
     Expect: the Dela AI tab still shows the heading "The Paratechnologist Program" and the product area.
 
-15. Find: the dark red words "‹ Back to Courses & Products", at the left, under the row of links.
+14. Find: the dark red words "‹ Back to Courses & Products", at the left, under the row of links.
     Do: click "‹ Back to Courses & Products".
     Expect: the heading "Courses & Products" and the cards are shown again, with the card "The Paratechnologist Program" among them.
 
-16. Do: sign out (the round button with your initials at the top right, then "Sign out").
+15. Do: sign out (the round button with your initials at the top right, then "Sign out").
 
 REPORT
-Write one line for each of the 16 steps: the step number, PASS or FAIL, and a few words. Add a screenshot only to a FAIL line. Then answer these five questions, one line each:
-A. Did a new browser tab open in any step other than step 14? (yes or no, and which step)
+Write one line for each of the 15 steps: the step number, PASS or FAIL, and a few words. Add a screenshot only to a FAIL line. Then answer these five questions, one line each:
+A. Did a new browser tab open in any step other than step 13? (yes or no, and which step)
 B. In steps 4 and 11, how many seconds did the product area take to show the product's page?
-C. In step 12, was the whole "Review Order" box in view without scrolling? (yes or no)
+C. In step 12, did you have to scroll inside the product area to see "Enroll Now"? (yes or no)
 D. Did the product area ever ask you to sign in, stay blank, or show "This page did not open here"? (yes or no, and which step)
-E. Did you click "Yes, continue with purchase" or type any card detail? (the answer must be no)
+E. Did you click "Enroll Now" or type any card detail? (the answer must be no)
 Then list every FAIL, every message that was confusing, and anything that took longer than 60 seconds. Put the whole report in a plain text file named Dela-AI-test-report.txt and give me a link to download it.
