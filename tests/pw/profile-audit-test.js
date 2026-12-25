@@ -760,6 +760,29 @@ async function save(page) {
     await $(p, "#pf-menu").waitFor({ timeout: 10000 });
     ok(await until(async () => s.lag.audDone > 0 && !(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")), 6000), "fix 1 (7c): an answer that the audit is not open takes the button and the card away again");
     await s.ctx.close();
+    // Step 149b fix 1 (AI review 151): the same with the button drawn from the sign-in answer and the card opened
+    // while the audit is still being read. The answer is held back until the card says it is loading; then it says
+    // the audit is not open, and in a second round the server fails. Each time the button and the card leave, so no
+    // card stays on "Loading your audit...".
+    for (const [what, answer] of [["says it is not open", { json: { ok: true, on: false } }], ["fails with a server error", { status: 500, json: { error: "server_error" } }]]) {
+      s = await open(browser, FIX); p = s.page;
+      let letGo = () => {};
+      const held = new Promise((r) => { letGo = r; });
+      let answered = 0;
+      await p.route((u) => u.pathname.endsWith("/profile/audit"), async (route) => { await held; answered++; await route.fulfill(answer); });
+      await p.reload(); await text(p);
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      ok(await until(() => has(p, "#pa-btn"), 3000) && answered === 0 && (await txt(p, "#pa-btn")) === "✦ Profile audit", "149b fix 1: \"✦ Profile audit\" is drawn from the sign-in answer, before the audit has answered (the audit then " + what + ")");
+      await $(p, "#pa-btn").click();
+      ok(answered === 0 && (await txt(p, "#pa-loading")) === "Loading your audit..." && (await attr(p, "#pa-card", "class")).indexOf("pa-open") >= 0, "149b fix 1: opened meanwhile, the card says \"Loading your audit...\"");
+      letGo();
+      ok(await until(async () => answered > 0 && !(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, "#pa-loading")), 6000),
+        "149b fix 1: when the audit " + what + ", the button and the open card are gone, and nothing says \"Loading your audit...\"");
+      await p.waitForTimeout(600);
+      ok(!(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, ".pa-under")) && !(await has(p, ".pa-grid")) && !(await has(p, ".pa-shown")) && !(await has(p, ".wrap.pa-room")) && (await has(p, "#pf-menu")),
+        "149b fix 1: and they stay gone: no button, no card, no row under a box, the page back at its own width, the profile form still there (" + what + ")");
+      await s.ctx.close();
+    }
     // The switch off: no button at any moment, and "Write it" keeps its old line
     await sql("update feature_switches set state = 'off' where key = 'profile_audit'; select 1");
     s = await open(browser, FIX, { slowAudit: 1500 }); p = s.page;

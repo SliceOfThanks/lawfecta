@@ -6940,8 +6940,11 @@ async function profileAuditRewriteOnce(ctx: Ctx, s: Session, L: AuditLoad, it: R
 // asked again (one more AI call), at most profile_audit.trial_attempts times in all; after that it ends as failed
 // with no AI call. A step that has been running for longer than the job lease is taken over the same way.
 type TrialUse = { input_tokens: number; output_tokens: number; duration_ms: number; provider: string; model: string };
-type TrialEnd = { failed: string; retry: boolean } | { skipped: string } | { output: Record<string, unknown>; score?: number | null; band?: string };
+// redact: the sensitive data check stopped the step, so what the trial stored of the sample is cleared (fix 1)
+type TrialEnd = { failed: string; retry: boolean; redact?: boolean } | { skipped: string } | { output: Record<string, unknown>; score?: number | null; band?: string };
 // How often one step may ask the AI in all: the setting, a whole number from 1 to 10. Missing or unusable: once.
+// "Save a setting" in the admin area refuses a value outside 1 to 10 (migration 0834), so the limits here only hold
+// for a value that got into the table another way.
 async function auditTrialAttempts(ctx: Ctx): Promise<number> {
   const n = Math.trunc(Number(await setting(ctx, "profile_audit.trial_attempts", "1")));
   return Number.isFinite(n) ? Math.min(Math.max(n, 1), 10) : 1;
@@ -6974,6 +6977,9 @@ async function auditTrialJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: bo
     }
     let stored: Record<string, any> | null;
     if ("failed" in end) {
+      // Fix 1 (AI review 151): a sample the sensitive data check stopped is not kept either. Its text is cleared from
+      // every step of the sample before the step is ended, and the sample's steps that have not ended are ended.
+      if (end.redact) await rpc(ctx, "dela_profile_audit_trial_step_redact", { p_step: step.id });
       again = end.retry && Number(step.attempts) < most;
       stored = await rpc<Record<string, any>>(ctx, "dela_profile_audit_trial_step_failed", { p_step: step.id, p_error: end.failed, p_retry: again, p_usage: use });
     }
@@ -7016,7 +7022,8 @@ async function auditTrialAsk<T>(ctx: Ctx, person: string, use: TrialUse, system:
   }
 }
 // The same check as a member's run and rewrite (the whole profile, and the answers of a rewrite): a sample it stops
-// is never sent to the AI. Asked for the owner who started the trial, as a text other members could read.
+// is never sent to the AI, and its text is cleared from the trial's steps (dela_profile_audit_trial_step_redact).
+// Asked for the owner who started the trial, as a text other members could read.
 async function auditTrialSensitive(ctx: Ctx, person: string, texts: Record<string, string>, more: string[] = []): Promise<string> {
   const warn = await sensitive(ctx, { person_id: person, side: "freelancer" }, [...more, texts.headline, texts.summary, texts.experience, texts.education, texts.services, texts.skills].filter(Boolean).join("\n"), "public") as Record<string, any> | null;
   return warn ? "sensitive: " + String(warn.reason ?? "") + (Array.isArray(warn.kinds) && warn.kinds.length ? " (" + warn.kinds.join(", ") + ")" : "") : "";
@@ -7025,6 +7032,8 @@ async function auditTrialStep(ctx: Ctx, n: Record<string, any>, use: TrialUse): 
   const step = n.step as Record<string, any>;
   const person = String(n.started_by ?? "");
   const input = (step.input ?? {}) as Record<string, any>;
+  // The sample's text was cleared after the sensitive data check stopped one of its steps: nothing is left to send
+  if (input.redacted === true) return { failed: "sensitive_data", retry: false };
   const profile = normalizeProfile(input.profile);
   const prefs = { education_none: input.prefs?.education_none === true };
   const categories = (Array.isArray(input.categories) ? input.categories : []).map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 40) as string[];
@@ -7034,7 +7043,7 @@ async function auditTrialStep(ctx: Ctx, n: Record<string, any>, use: TrialUse): 
   const audit = async (p: typeof profile, prev: StoredAudit | null, more: Record<string, unknown> = {}): Promise<TrialEnd> => {
     if (auditEmptyProfile(p)) return { failed: "empty_profile", retry: false };
     const stop = await auditTrialSensitive(ctx, person, boxTexts(p, categories));
-    if (stop) return { failed: stop, retry: false };
+    if (stop) return { failed: stop, retry: false, redact: true };
     const now = boxHashes(p, prefs);
     const plan = planRun(p, prefs, now, prev);
     const levels: AuditLevels = { ...plan.levels };
@@ -7066,7 +7075,7 @@ async function auditTrialStep(ctx: Ctx, n: Record<string, any>, use: TrialUse): 
     // An item that asks questions is drafted from the answers; a sample with none for this box has nothing to draft from
     if (item.kind === "questions" && !answers.some(Boolean)) return { skipped: "no_answers" };
     const stop = await auditTrialSensitive(ctx, person, boxTexts(profile, categories), answers);
-    if (stop) return { failed: stop, retry: false };
+    if (stop) return { failed: stop, retry: false, redact: true };
     const now = String(profile[field] ?? "").trim();
     const notes = AUDIT_CRITERIA.filter((c) => c.part === item.part).map((c) => { const l = firstLevels[c.id]; return l && typeof l.level === "number" && l.level < 3 && l.reason ? c.label + ": " + l.reason : ""; }).filter(Boolean);
     const ai = await auditTrialAsk(ctx, person, use, rewriteSystem(field), rewriteUser({ field, profile, prefs, categories, item: { reason: String(item.reason ?? ""), questions }, answers, notes }),
