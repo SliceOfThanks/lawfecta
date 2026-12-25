@@ -934,6 +934,74 @@ Deno.test("fix 1: Part missing on a row, a whole Left out line, no list dash on 
   auditAnswer = okAnswer; rewriteAnswer = { text: "A proposal." }; draftAnswer = { text: "I help small firms with discovery.", questions: ["Which firms?"] };
 });
 
+// Fix 3, after the second live check of 2026-12-24 (docs/tests/reports/step-149-profile-audit-fix1-report-2026-12-24.txt)
+Deno.test("fix 3: no text is cut in a word; a proposal for an earlier saved text is put away; Write it gets the box's criteria", async () => {
+  const fz = await member(21, "fl_pro", "Fitz Fixthree");
+  const body = { ...FULL, summary: "I help law firms with operations, workflow automation and document systems." };
+  await save(fz, body);
+  // Finding 1: the reason the check read stopped at "already ma". Through the api and the database it ends whole.
+  const live = "Your categories list \"Bookkeeping\" and \"Payroll\", but your headline, summary and experience describe operations, workflow automation and document systems today. An attorney who filters by category would not find you. In the categories box, replace them with ones that fit that work; \"Clio\" already matches the tools you name, so the tools need no change, and your skills can stay as they are for now too.";
+  const longQ = "Which kinds of law firms do you help most often, and " + "what do they usually ask you to take over ".repeat(8) + "first?";
+  auditAnswer = (ask) => ({ levels: Object.fromEntries(ask.map((id) => [id, { level: id === "s2" || id === "k1" ? 1 : 2, reason: id === "s2" ? live : "Reason for " + id + "." }])),
+    integrity: { g2: { status: "review", note: live, part: "services" } },
+    help: [{ part: "summary", kind: "rewrite", priority: "recommended", title: "Say which firms you help and what you take off their plate, " + "in plain words ".repeat(10), reason: live, questions: [] },
+      { part: "experience", kind: "questions", priority: "recommended", title: "Show what an engagement looks like", reason: "The box does not say how the work goes.", questions: [longQ, "What do you hand back?"] },
+      { part: "services", kind: "advice", priority: "recommended", title: "Fix the mismatched categories", reason: live, questions: [] }] });
+  const r = (await call("POST", "/profile/audit/run", fz.token, { request_id: rid() })).body;
+  assertEquals(r.ok, true, JSON.stringify(r).slice(0, 300));
+  const part = (x: any, key: string) => x.audit.parts.find((p: any) => p.key === key);
+  const sentence = "Your categories list \"Bookkeeping\" and \"Payroll\", but your headline, summary and experience describe operations, workflow automation and document systems today. An attorney who filters by category would not find you.";
+  const texts = [part(r, "services").item.reason, part(r, "summary").item.reason, part(r, "services").integrity[0].note, part(r, "summary").criteria.find((c: any) => c.id === "s2").reason];
+  assertEquals(texts.slice(0, 2), [sentence, sentence], "a help item's reason ends at its last whole sentence inside the limit");
+  for (const t of texts) assert(!t.endsWith("already ma") && (/[.!?]$/.test(t) || t.endsWith("...")) && live.startsWith(t.replace(/\.\.\.$/, "")), "cut in a word: " + JSON.stringify(t.slice(-50)));
+  const title = part(r, "summary").item.title, q0 = part(r, "experience").item.questions[0];
+  assert(title.length <= 120 && title.endsWith("...") && /in plain( words)?\.\.\.$/.test(title), "the title is cut at a word: " + title);
+  assert(q0.length <= 200 && q0.endsWith("...") && longQ.startsWith(q0.slice(0, -3)) && /\s/.test(longQ.charAt(q0.length - 3)), "the question is cut at a word: " + q0);
+  assertEquals(part(r, "experience").item.questions[1], "What do you hand back?");
+  // What the database keeps is what the api answered: nothing is cut a second time on the way in
+  const kept = (await pool.query("select part, title, reason from profile_audit_items where person_id = $1 order by part", [fz.id])).rows;
+  assertEquals(kept.map((k: any) => [k.part, k.reason, k.title]), ["experience", "services", "summary"].map((k) => [k, part(r, k).item.reason, part(r, k).item.title]));
+  assert(prompts.at(-1)!.system.includes("characters in all; a longer reason is cut off"), "the AI is told the limit");
+
+  // Finding 2: a proposal is written for the saved text of its box
+  const item = part(r, "summary").item;
+  rewriteAnswer = { text: "I help solo and small law firms keep intake moving.", left_out: "Nothing was left out." };
+  const w = (await call("POST", "/profile/audit/rewrite", fz.token, { item_id: item.id, request_id: rid() })).body;
+  assertEquals([w.ok, w.item.rewrite], [true, "I help solo and small law firms keep intake moving."]);
+  assert((await one("select rewrite_for f from profile_audit_items where id = $1", [item.id])).f.length > 0, "the item keeps which text the proposal was written for");
+  // Another box is saved with other text: the proposal for the summary stays
+  await save(fz, { ...body, headline: "Legal operations consultant" });
+  assertEquals(part((await call("GET", "/profile/audit", fz.token)).body, "summary").item.rewrite, w.item.rewrite, "a proposal for a box whose saved text did not change stays");
+  // The summary is saved with other text (the member used a draft of "Write it"): the proposal is put away
+  const other2 = "I review a firm's intake and document workflows and set up the systems behind them.";
+  await save(fz, { ...body, headline: "Legal operations consultant", summary: other2 });
+  const g = part((await call("GET", "/profile/audit", fz.token)).body, "summary").item;
+  assertEquals([g.rewrite, g.left_out, g.kind, g.state, g.text_changed, g.id], ["", "", "rewrite", "new", true, item.id], "put away: the item is back to its button, with no proposal beside a text it was not written for");
+  assertEquals((await one("select rewrite r from profile_audit_items where id = $1", [item.id])).r, w.item.rewrite, "nothing is deleted: the item still holds it");
+  // A new proposal, written for the text the box holds now, shows again, although the audit itself is older than the text
+  const second = "I review intake and document workflows for small law firms.";
+  rewriteAnswer = { text: second };
+  const w2 = (await call("POST", "/profile/audit/rewrite", fz.token, { item_id: item.id, request_id: rid() })).body;
+  assertEquals([w2.ok, w2.item.rewrite, part((await call("GET", "/profile/audit", fz.token)).body, "summary").item.rewrite], [true, second, second]);
+  // The member uses it and saves: the box holds the proposal, so it stays (the row says "You used this suggestion.")
+  await save(fz, { ...body, headline: "Legal operations consultant", summary: second });
+  assertEquals(part((await call("GET", "/profile/audit", fz.token)).body, "summary").item.rewrite, second);
+
+  // Finding 6: "Write it" for a member who has the audit is told what the audit judges that box on, from the rubric itself
+  draftAnswer = { text: "I help small law firms with intake.", questions: [longQ, "Which practice areas?"] };
+  const d = (await call("POST", "/profile/draft", fz.token, { field: "summary", notes: "I review intake and document workflows for small firms.", body })).body;
+  const sys = prompts.at(-1)!.system;
+  for (const c of CRITERIA.filter((x) => x.part === "summary")) assert(sys.includes("- " + c.label + ": " + c.anchors[3]), "the draft prompt holds " + c.id);
+  assert(sys.includes("The profile audit judges the summary on these") && sys.includes("the new text never says less about them than the box says now") && !sys.includes("- Your role: "), "the summary's criteria and no other part's");
+  // and a question of the draft is cut at a word too
+  assertEquals([d.ok, d.questions.length, d.questions[1]], [true, 2, "Which practice areas?"]);
+  assert(d.questions[0].length <= 200 && d.questions[0].endsWith("...") && /\s/.test(longQ.charAt(d.questions[0].length - 3)), d.questions[0]);
+  // An attorney has no audit: no criteria in the prompt
+  await call("POST", "/profile/draft", att.token, { field: "summary", notes: "I run a small family law practice in Ohio, still.", body: { headline: "Family law attorney" } });
+  assert(!prompts.at(-1)!.system.includes("The profile audit judges"), "an attorney's draft is as before");
+  auditAnswer = okAnswer; rewriteAnswer = { text: "A proposal." }; draftAnswer = { text: "I help small firms with discovery.", questions: ["Which firms?"] };
+});
+
 Deno.test("the Lawfecta Team reads the latest audit; a member cannot", async () => {
   const r = await call("GET", "/admin/profile-audit?bd=" + fl.bd, team.token);
   assertEquals(r.status, 200);

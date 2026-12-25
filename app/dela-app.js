@@ -6719,6 +6719,38 @@
     return b;
   }
   function paFocus(id) { var n = id ? profEl.querySelector("#" + id) : null; if (n && n.focus) n.focus({ preventScroll: true }); }
+  // Fix 3 (live check of 2026-12-24): with a long row open, "Show" on a row below it closes the long one, the page gets
+  // shorter and the row that was clicked is left above the screen. After a row opens, its heading is brought into
+  // view: only when it is out of view (above the sticky top bar or the website's own header, or below the screen or
+  // the bottom menu), with one jump and no animation, so nothing chases the page while it settles. The page itself
+  // scrolls in both layouts (the folded card and the third column), or the nearest box that scrolls when there is one.
+  function paTopEdge() {
+    var edge = 0;
+    try {
+      edge = parseFloat(getComputedStyle(app).getPropertyValue("--dela-top")) || 0;
+      var bar = app.querySelector(".top"), cs = bar ? getComputedStyle(bar) : null;
+      if (cs && (cs.position === "sticky" || cs.position === "fixed") && bar.getClientRects().length) edge = (parseFloat(cs.top) || 0) + bar.offsetHeight;
+    } catch (e) { /* the page's own top is used */ }
+    return edge;
+  }
+  function paSee(id) {
+    var n = id && profEl ? profEl.querySelector("#" + id) : null;
+    if (!n || !n.getClientRects || !n.getClientRects().length) return;
+    var top = paTopEdge() + 8, b = n.getBoundingClientRect(), low = window.innerHeight || document.documentElement.clientHeight;
+    var nav = app.querySelector(".nl-bar"), nb = nav && nav.getClientRects().length ? nav.getBoundingClientRect() : null;
+    if (nb && nb.top > 0 && nb.top < low) low = nb.top;
+    var box = null;
+    for (var e = n.parentNode; e && !box; e = e.parentNode || e.host) {
+      if (e.nodeType !== 1 || e === document.body || e === document.documentElement) continue;
+      var oy = getComputedStyle(e).overflowY;
+      if ((oy === "auto" || oy === "scroll") && e.scrollHeight > e.clientHeight + 1) box = e;
+    }
+    if (box) { var bb = box.getBoundingClientRect(); top = Math.max(top, bb.top + 8); low = Math.min(low, bb.bottom); }
+    if (b.top >= top - 1 && b.bottom <= low + 1) return;
+    var by = Math.round(b.top - top);
+    if (box) { box.scrollTop += by; return; }
+    try { window.scrollBy({ top: by, left: 0, behavior: "instant" }); } catch (e2) { window.scrollBy(0, by); }
+  }
   function paParts() { var s = prof.pa, a = s && s.data && s.data.audit; return (a && a.parts) || []; }
   function paFind(id) { var hit = null; paParts().forEach(function (p) { if (p.item && p.item.id === id) hit = p.item; }); return hit; }
   function paPartOf(id) { var hit = null; paParts().forEach(function (p) { if (p.item && p.item.id === id) hit = p; }); return hit; }
@@ -6956,7 +6988,7 @@
       body.appendChild(h("p", { class: "pa-gone" }, gBtn));
       if (s.dismissedOpen) body.appendChild(h("ul", { class: "pa-gone-list", id: "pa-dismissed-list" }, gone.map(function (p) {
         var name = p.label + (p.item.title ? ": " + p.item.title : "");
-        return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, disabled: paPosting(p.item) ? "" : null, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); } }, "Restore"));
+        return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, disabled: paPosting(p.item) ? "" : null, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); paSee("pa-row-" + p.key); } }, "Restore"));
       })));
     }
     return card;
@@ -6971,7 +7003,7 @@
     var meta = d.score_on === true && !(d.audit && d.audit.held) && typeof p.points === "number" && typeof p.max === "number" ? (p.max > 0 ? p.points + " of " + p.max : "Not applicable") : paLowest(p);
     var inDraft = !!(it && it.target_field && s.applied[it.target_field] && s.applied[it.target_field].itemId === it.id);
     var row = h("div", { class: "pa-row", "data-part": p.key });
-    row.appendChild(h("button", { type: "button", class: "pa-row-h", id: "pa-row-" + p.key, "aria-expanded": String(open), "aria-controls": open ? "pa-part-" + p.key : null, onclick: function () { s.part = open ? "" : p.key; paMount("pa-row-" + p.key); } },
+    row.appendChild(h("button", { type: "button", class: "pa-row-h", id: "pa-row-" + p.key, "aria-expanded": String(open), "aria-controls": open ? "pa-part-" + p.key : null, onclick: function () { s.part = open ? "" : p.key; paMount("pa-row-" + p.key); if (!open) paSee("pa-row-" + p.key); } },
       h("span", { class: "grow", text: p.label }), inDraft ? h("span", { class: "pa-pill pa-draft", text: "In your draft" }) : null, h("span", { class: "pa-meta", text: meta }), h("span", { class: "pa-show", text: open ? "Hide" : "Show" })));
     if (!open) return row;
     var part = h("div", { class: "pa-part", id: "pa-part-" + p.key, role: "region", "aria-labelledby": "pa-row-" + p.key });
@@ -7224,7 +7256,19 @@
         a.stale = true;
         if (t(now.headline) || t(now.summary) || t(now.experience)) { s.data.can_run = true; s.data.cannot_reason = ""; }
       }
-      paParts().forEach(function (p) { var f = p.item && p.item.target_field; if (f && t(now[f]) !== t(was[f])) p.item.text_changed = true; });
+      paParts().forEach(function (p) {
+        var it = p.item, f = it && it.target_field;
+        if (!f || t(now[f]) === t(was[f])) return;
+        it.text_changed = true;
+        // Fix 3 (live check of 2026-12-24): a proposal was written for the text the box held before this save. The box is
+        // saved with other text now, so the proposal is put away: the row in the card and the row under the box go back
+        // to the button ("Rewrite my summary", or the questions). A proposal the member used (the box holds it) stays,
+        // and so does one for a box whose saved text did not change. The server answers the same way on the next read.
+        if (it.rewrite && t(now[f]) !== paFit(f, it.rewrite).trim()) {
+          it.rewrite = ""; it.left_out = ""; delete it.software;
+          delete s.soft[it.id]; delete s.itemMsg[it.id]; delete s.itemBad[it.id];
+        }
+      });
     }
     paMount();
   }

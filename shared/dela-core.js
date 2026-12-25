@@ -53,6 +53,12 @@
     var d = new Date(iso);
     return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   };
+  // A day and a time with the year, for records that stay on a page past the turn of a year: "Dec 24, 2026, 5:49 PM"
+  D.dateTimeYear = function (iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  };
   D.firstName = function (name) { return String(name || "").split(" ")[0] || "there"; };
   // A profile time zone in words: "Eastern time", or for "Outside the US: Asia/Manila" the city and its offset,
   // "Manila time (UTC+8)" (Michelle's sign-up test, 2026-12-04)
