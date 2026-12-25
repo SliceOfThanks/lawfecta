@@ -4,7 +4,7 @@
 // the help items the server allows, the cleaned proposal, and the shape the card reads.
 //   deno test -A supabase/functions/api/profile_audit_model_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { cutAtSentence, partEmpty, FORMAT_RULES, LEFT_OUT_MAX, PART_MISSING_LABEL, rowLabel, tidyMarks, attachPictures, auditSystem, auditUser, AUDIT_FIELD_GUIDE, bandOf, boxHashes, BOXES, buildItems, cleanRewrite, CRITERIA, DATA_RULE, DEFAULT_QUESTIONS, draftRules, draftUser, emptyProfile, hashText, held, INTEGRITY, LEVEL_LABELS,
+import { draftCriteria, proposalAway, TEXT_MAX, TEXT_WORDS, cutAtSentence, partEmpty, FORMAT_RULES, LEFT_OUT_MAX, PART_MISSING_LABEL, rowLabel, tidyMarks, attachPictures, auditSystem, auditUser, AUDIT_FIELD_GUIDE, bandOf, boxHashes, BOXES, buildItems, cleanRewrite, CRITERIA, DATA_RULE, DEFAULT_QUESTIONS, draftRules, draftUser, emptyProfile, hashText, held, INTEGRITY, LEVEL_LABELS,
   levelLabel, mergeIntegrity, notApplicable, PARTS, planRun, points, profileHash, readAudit, readBands, readLeftOut, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, textChanged, TOOLS_QUESTION, WRITING_RULES,
   type Integrity, type Levels, type StoredAudit } from "./lib/profiles/audit.ts";
 import { FIELD_GUIDE, FIELD_SYSTEM, normalize } from "./lib/profiles/model.ts";
@@ -268,7 +268,8 @@ Deno.test("reading the AI's answer: only what is on the server's lists is kept; 
   assertEquals(good.integrity.g4, { status: "clear", note: "", part: "summary" }, "decision E: a check in review with no note counts as clear");
   assertEquals(good.help.map((x) => [x.part, x.kind, x.priority]), [["summary", "questions", "high"], ["whole", "advice", "recommended"]], "one for a part; unknown parts and kinds are dropped");
   assertEquals(good.help[0].questions, ["A?", "B?", "C?", "D?", "E?"].slice(0, QMAX), "no more questions than the setting allows");
-  assertEquals([good.help[1].title.length, good.help[1].reason.length], [120, 300]);
+  // Fix 3: one word of 300 or 900 letters has no place to cut but the limit itself (with "..."), and the limits are TEXT_MAX
+  assertEquals([good.help[1].title.length, good.help[1].reason.length], [TEXT_MAX.title, TEXT_MAX.help]);
   // A failed run: a level outside 0 to 3, a level that is no whole number, or a criterion left out
   const R = { reason: "r" };
   assert(readAudit({ levels: { h1: { level: 3, ...R }, h2: { level: 2, ...R }, s1: { level: 1, ...R } } }, ask, QMAX), "with a reason for each, the same answer is usable");
@@ -638,4 +639,102 @@ Deno.test("review finding 7b: Services & skills with no service, skill or tool a
   const w: Levels = { ...allLevels(2), p2: { level: 0, reason: "r", carried: false } };
   const wholeRow = ((shapeAudit({ ...audit, levels: w }, { scoreOn: false, weights: W, bands: BANDS, now: h, prevScore: null, profile: empty }) as any).parts as Array<Record<string, any>>).find((p) => p.key === "whole")!;
   assertEquals(wholeRow.lowest_label, "Part missing");
+});
+
+// ---------- Fix 3, after the second live check of 2026-12-24 (docs/tests/reports/step-149-profile-audit-fix1-report-2026-12-24.txt) ----------
+
+// A text that was cut ends at a whole sentence, or with "..." after a whole word of the source (the comma or the
+// like that followed the word is dropped): never in a word
+const wholeCut = (src: string, cut: string, max: number) => {
+  const flat = src.replace(/\s+/g, " ").trim();
+  if (cut.length > max) return false;
+  if (cut === flat) return true;
+  if (cut.endsWith("...")) { const head = cut.slice(0, -3); return flat.startsWith(head) && /^[,;:(\[\-.!?]*\s/.test(flat.slice(head.length)); }
+  return flat.startsWith(cut) && /[.!?]["')\]]*$/.test(cut) && /\s/.test(flat.charAt(cut.length));
+};
+
+Deno.test("fix 3, finding 1: no text of an audit is cut in the middle of a word (criterion reason, check note, item title, item reason, question, fallback advice)", () => {
+  // The reason the check read: it stopped at "already ma" (the old limit of 300 fell inside "matches")
+  const live = "Your categories list \"Bookkeeping\" and \"Payroll\", but your headline, summary and experience describe operations, workflow automation and document systems today. An attorney who filters by category would not find you. In the categories box, replace them with ones that fit that work; \"Clio\" already matches the tools you name, so the tools need no change, and your skills can stay as they are for now too.";
+  assert(live.length > TEXT_MAX.help && live.slice(0, 300).endsWith("already ma"), "the test text is cut inside a word at the old limit: " + JSON.stringify(live.slice(280, 300)));
+  // Long texts with no full stop inside the limit (cut at a word) and with one (cut at the sentence)
+  const run = (n: number) => Array.from({ length: n }, (_x, i) => ["categories", "matching", "the", "paralegal", "work", "described", "in", "experience"][i % 8]).join(" ");
+  const twoSentences = (n: number) => "This first sentence stands whole and is long enough to stay. " + run(n);
+  const ask = ["h1"];
+  for (const long of [live, run(120), twoSentences(120), "Short. " + run(120)]) {
+    const got = readAudit({ levels: { h1: { level: 1, reason: long } }, integrity: { g1: { status: "review", note: long, part: "summary" } },
+      help: [{ part: "summary", kind: "questions", priority: "recommended", title: long, reason: long, questions: [long + "?", "Short one?"] },
+        { part: "services", kind: "advice", priority: "recommended", title: "Fix the mismatched categories", reason: long, questions: [] }] }, ask, QMAX)!;
+    const kinds: Array<[string, string, number]> = [["criterion reason", got.levels.h1.reason, TEXT_MAX.reason], ["check note", got.integrity.g1.note, TEXT_MAX.note],
+      ["item title", got.help[0].title, TEXT_MAX.title], ["item reason", got.help[0].reason, TEXT_MAX.help], ["advice", got.help[1].reason, TEXT_MAX.help], ["question", got.help[0].questions[0], TEXT_MAX.question]];
+    for (const [kind, cut, max] of kinds) assert(cut.length > 0 && wholeCut(kind === "question" ? long + "?" : long, cut, max), kind + " is cut in a word or over its limit (" + max + "): " + JSON.stringify(cut.slice(-60)));
+    assertEquals(got.help[0].questions[1], "Short one?", "a short text is never touched");
+  }
+  const cutLive = readAudit({ levels: { h1: { level: 1, reason: "r" } }, help: [{ part: "services", kind: "advice", priority: "recommended", title: "Fix the mismatched categories", reason: live, questions: [] }] }, ask, QMAX)!.help[0].reason;
+  assertEquals(cutLive, "Your categories list \"Bookkeeping\" and \"Payroll\", but your headline, summary and experience describe operations, workflow automation and document systems today. An attorney who filters by category would not find you.",
+    "the reason of the live check ends at its last whole sentence inside the limit");
+  // The fallback advice the server writes itself for Services & skills (the lowest line's reason and where to change it)
+  const lv = allLevels(2);
+  lv.k1 = { level: 1, reason: run(60).slice(0, TEXT_MAX.reason), carried: false };
+  const fb = buildItems({ profile: FULL, levels: lv, integrity: clear, help: [], partsChanged: new Set(PARTS.map((p) => p.key)), prev: null, questionsMax: QMAX }).find((i) => i.part === "services")!;
+  assert(fb.kind === "advice" && fb.reason.length <= TEXT_MAX.help && (/[.!?]$/.test(fb.reason) || fb.reason.endsWith("...")), "the fallback advice ends whole: " + JSON.stringify(fb.reason.slice(-80)));
+  const long1 = "Categories match your profile: " + "word ".repeat(120).trim() + " Change your categories.";
+  assert(wholeCut(long1, cutAtSentence(long1, TEXT_MAX.help), TEXT_MAX.help));
+  // The database keeps at least as much as the server lets through (0820: title 160, reason 400), so it never cuts a text
+  assert(TEXT_MAX.title <= 160 && TEXT_MAX.help <= 400 && TEXT_MAX.reason <= TEXT_MAX.help, JSON.stringify(TEXT_MAX));
+  // The AI is told every limit, so a text rarely needs cutting
+  const sys = auditSystem(QMAX);
+  for (const words of [`one reason of at most ${TEXT_WORDS.reason} words and ${TEXT_MAX.reason} characters`, `each of at most ${TEXT_WORDS.question} words`, `title: a few plain words, at most ${TEXT_WORDS.title}.`,
+    `at most ${TEXT_WORDS.help} words and ${TEXT_MAX.help} characters in all; a longer reason is cut off`, `note is one sentence of at most ${TEXT_WORDS.note} words`, "one or two whole sentences"]) assert(sys.includes(words), "the audit prompt says: " + words);
+});
+
+Deno.test("fix 3, finding 2: a proposal written for an earlier saved text of its box is put away; one for the same text, or one the member used, stays", () => {
+  const p = normalize({ ...FULL, summary: "I help law firms with operations." });
+  const audited = boxHashes(p, NO);
+  const it = { id: "i1", part: "summary" as const, target_field: "summary" as const, kind: "rewrite" as const, priority: "recommended" as const, title: "t", reason: "r", questions: [],
+    rewrite: "I help solo and small law firms run intake.", left_out: "Nothing.", software: ["Clio"], rewrite_for: hashText("I help law firms with operations."), state: "new" };
+  // The box holds the text the proposal was written for: it shows
+  assertEquals([proposalAway(it, p), shapeItem(it, audited, p).rewrite, shapeItem(it, audited, p).left_out, shapeItem(it, audited, p).software], [false, it.rewrite, "Nothing.", ["Clio"]]);
+  // The box was saved with other text (the member used another draft): the proposal, its "Left out" line and its tools are put away
+  const moved = normalize({ ...p, summary: "I review a firm's intake and document workflows." });
+  const away = shapeItem(it, audited, moved);
+  assertEquals([proposalAway(it, moved), away.rewrite, away.left_out, "software" in away, away.text_changed, away.kind, away.state], [true, "", "", false, true, "rewrite", "new"], "put away: the row goes back to its button");
+  // The box holds the proposal itself (the member used it and saved): it stays, so the row can say "You used this suggestion."
+  const used = normalize({ ...p, summary: it.rewrite + "\n" });
+  assertEquals([proposalAway({ ...it, state: "used" }, used), shapeItem({ ...it, state: "used" }, audited, used).rewrite], [false, it.rewrite]);
+  // A proposal written after the box had already changed since the audit (a stale audit) is for the text of that moment: it stays
+  const stale = { ...it, rewrite_for: hashText("I review a firm's intake and document workflows.") };
+  assertEquals([shapeItem(stale, audited, moved).rewrite, shapeItem(stale, audited, moved).text_changed], [it.rewrite, true], "the audit is older than the text, the proposal is not");
+  // Another box changed: the proposal for this box stays
+  assertEquals(shapeItem(it, audited, normalize({ ...p, headline: "Another headline", experience: "New words." })).rewrite, it.rewrite);
+  // Spaces around the saved text are not a change; a proposal stored before migration 0835 (no rewrite_for) stays; an item with no proposal has nothing to put away
+  assertEquals(proposalAway(it, normalize({ ...p, summary: "  I help law firms with operations.  " })), false);
+  assertEquals([proposalAway({ ...it, rewrite_for: "" }, moved), proposalAway({ ...it, rewrite_for: undefined }, moved), proposalAway({ ...it, rewrite: "" }, moved)], [false, false, false]);
+  // The card's answer carries it the same way, and an item carried over to the next audit keeps what it was written for
+  const a = stored(p); a.items = [it];
+  const part = (prof: typeof p) => (shapeAudit(a, { scoreOn: false, weights: W, bands: BANDS, now: boxHashes(prof, NO), prevScore: null, profile: prof }).parts as Array<Record<string, any>>).find((x) => x.key === "summary")!;
+  assertEquals([part(p).item.rewrite, part(moved).item.rewrite], [it.rewrite, ""]);
+  const kept = buildItems({ profile: p, levels: allLevels(2), integrity: clear, help: [], partsChanged: new Set(), prev: a, questionsMax: QMAX });
+  assertEquals(kept[0].rewrite_for, it.rewrite_for, "carried over with rewrite_for");
+});
+
+Deno.test("fix 3, finding 6: a draft of \"Write with Dela AI\" is written to the criteria the audit judges that box on", () => {
+  for (const key of ["headline", "summary", "experience", "education"]) {
+    const cs = CRITERIA.filter((c) => c.part === key);
+    const on = draftRules(key, true).system, block = draftCriteria(key);
+    assert(cs.length > 0 && on.includes(block) && block.startsWith("What an attorney looks for in this box."), key);
+    // Each criterion of the box, by its label and its Strong level, word for word from the rubric
+    for (const c of cs) assert(block.includes("- " + c.label + ": " + c.anchors[3]), key + " " + c.id);
+    // And no criterion of another part
+    for (const c of CRITERIA.filter((x) => x.part !== key)) assert(!block.includes("- " + c.label + ": "), key + " holds " + c.id);
+    assert(block.includes("Never invent a fact to meet one") && block.includes("ask for that fact in \"questions\"") && block.includes("the new text never says less about them than the box says now"), key);
+    // After the writing rules and before the formatting rule; with the audit off nothing of it is sent
+    assert(on.indexOf(WRITING_RULES) < on.indexOf(block) && on.indexOf(block) < on.indexOf(FORMAT_RULES[key as "summary"]), key);
+    assertEquals(draftRules(key, false).system, FIELD_SYSTEM);
+    assert(!block.includes(" 0 = ") && !/\b(level|score|points)\b/i.test(block), "no level numbers and no score in a writing prompt: " + key);
+  }
+  // The summary is judged on who, the problem and the offer: the three lines of the live check
+  const s = draftCriteria("summary");
+  assert(s.includes("- Who you help: Says which kind: a firm size, a practice area, a team or a function. One is enough.") && s.includes("- The problem you solve: ") && s.includes("- What you offer: "), s);
+  assertEquals([draftCriteria("services"), draftCriteria("whole"), draftCriteria("nope")], ["", "", ""], "only the four text boxes have a draft");
 });

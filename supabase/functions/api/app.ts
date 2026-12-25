@@ -38,7 +38,7 @@ import { categoryList, fileName as nameInFile, importPrompt, importSystem, IMPOR
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AUDIT_INFLIGHT, auditSystem, auditUser, bandOf, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, held as auditHeld, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, tidyMarks, TRIAL as AUDIT_TRIAL, trialAnswers, trialCompare, trialWaitsMax, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
+import { AUDIT_INFLIGHT, cutAtSentence, hashText as auditHashText, TEXT_MAX as AUDIT_TEXT_MAX, auditSystem, auditUser, bandOf, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, held as auditHeld, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, tidyMarks, TRIAL as AUDIT_TRIAL, trialAnswers, trialCompare, trialWaitsMax, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
 import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, toolCategory, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
@@ -6690,7 +6690,9 @@ async function profileDraftField(ctx: Ctx, s: Session & { side: "attorney" | "fr
   // Step 149: with the audit on, a list dash that changes nothing for the reader leaves the text (tidyMarks)
   if (auditOn && text) text = tidyMarks(key as TextField, text);
   if (!text) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
-  return json(ctx, { ok: true, source: ai.source, field: key, text, ...(software ? { software } : {}), ...(auditOn ? { left_out: readLeftOut(out) } : {}), questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 3) });
+  return json(ctx, { ok: true, source: ai.source, field: key, text, ...(software ? { software } : {}), ...(auditOn ? { left_out: readLeftOut(out) } : {}),
+    // Fix 3 of step 149: a question longer than the limit ends at a whole sentence or at a word with "...", never mid-word
+    questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => cutAtSentence(str(q, 2000), AUDIT_TEXT_MAX.question)).filter(Boolean).slice(0, 3) });
 }
 
 // ---------- Step 149: the profile audit by Dela AI (docs/briefs/step-149-profile-audit.md) ----------
@@ -6915,7 +6917,9 @@ async function profileAuditRewriteOnce(ctx: Ctx, s: Session, L: AuditLoad, it: R
   let out: ReturnType<typeof finish> = { text: "", left_out: "" };
   const store = auditStore((text) => {
     out = finish(text);
-    return rpc<Record<string, any>>(ctx, "dela_profile_audit_rewrite_set", { p_person: s.person_id, p_item: itemId, p_text: out.text, p_request_id: requestId, p_software: out.software ?? null, p_left_out: out.left_out });
+    return rpc<Record<string, any>>(ctx, "dela_profile_audit_rewrite_set", { p_person: s.person_id, p_item: itemId, p_text: out.text, p_request_id: requestId, p_software: out.software ?? null, p_left_out: out.left_out,
+      // Fix 3: the saved text of the box this proposal was written for, so it is put away once the box is saved with other text
+      p_for: auditHashText(now) });
   });
   const ai = await runAi(ctx, s, idem, rewriteSystem(field), [{ role: "user", content: rewriteUser({ field, profile: L.profile, prefs: L.prefs, categories: L.categories,
     item: { reason: String(item.reason ?? ""), questions }, answers, notes }) }],
