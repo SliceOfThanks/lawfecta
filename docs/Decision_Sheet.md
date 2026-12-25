@@ -411,8 +411,10 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 
 | Item | Suggested value | Status | Where it comes from | Your decision |
 |---|---|---|---|---|
-| Freelancer profile, new design: how many services the Overview shows before "All services". Between 1 and 6. The Services tab always shows every service. | 3 services | Confirmed | Stacey 2026-12-24 (step 152 brief; suggested by Claude) | |
-| Freelancer profile, new design: how many articles the Overview shows before "All articles". Between 1 and 4. The newest come first. The Articles tab always shows every article. | 2 articles | Confirmed | Stacey 2026-12-24 (step 152 brief; suggested by Claude) | |
+| Freelancer profile, new design: how many services the Overview shows before "All services". A whole number from 1 to 6. The Services tab always shows every service. | 3 services | Confirmed | Stacey 2026-12-24 (step 152 brief; suggested by Claude) | |
+| Freelancer profile, new design: how many articles the Overview shows before "All articles". A whole number from 1 to 4. The newest come first. The Articles tab always shows every article. | 2 articles | Confirmed | Stacey 2026-12-24 (step 152 brief; suggested by Claude) | |
+| Freelancer profile, new design: how many work samples the Overview shows before "View portfolio". A whole number from 1 to 6. The Portfolio tab always shows every sample. | 2 samples | Confirmed | Stacey 2026-12-25 (step 152, AI review 152; suggested by Claude) | |
+| Freelancer profile, new design: how many promotions the right column shows. A whole number from 1 to 4. The Promotions tab always shows every promotion. | 2 promotions | Confirmed | Stacey 2026-12-25 (step 152, AI review 152; suggested by Claude) | |
 
 ## 20. Profile audit
 

@@ -28,12 +28,12 @@ async function member(k: number, plan: string, name: string): Promise<M> {
 }
 const KEYS = ["talent_profile_v2", "profiles", "talent_search", "reviews", "past_client_reviews"];
 let att: M, fl: M, agency: M;
-let was: Array<{ key: string; state: string }> = [], settingsWas: Array<{ key: string; value: unknown }> = [];
+let was: Array<{ key: string; state: string }> = [], settingsWas: Array<Record<string, unknown>> = [];
 const profile = async (who: M) => (await call("GET", "/freelancers/profile?person=" + who.id, att.token)).body;
 
 Deno.test("setup: an attorney, a freelancer with two past-client reviews, an agency", async () => {
   was = (await pool.query("select key, state from feature_switches where key = any($1)", [KEYS])).rows;
-  settingsWas = (await pool.query("select key, value from settings where key like 'profile.overview_%'")).rows;
+  settingsWas = (await pool.query("select key, value, label, section, unit, status, source, note from settings where key like 'profile.overview_%' or key = 'profile.side_promotions'")).rows;
   await pool.query("update feature_switches set state = 'everyone' where key = any($1) and key <> 'talent_profile_v2'", [KEYS]);
   await pool.query("update feature_switches set state = 'off' where key = 'talent_profile_v2'");
   att = await member(1, "att_pro", "Ann Attorney"); fl = await member(2, "fl_pro", "Fay Freelancer"); agency = await member(3, "fl_business", "Gus Group");
@@ -61,7 +61,7 @@ Deno.test("switch on: the past-client review count, the Overview limits from set
   assertEquals(p.past_client_reviews, 2);
   assertEquals(p.is_agency, false);
   const want = async (k: string) => Number((await one("select value from settings where key = $1", [k])).value);
-  assertEquals(p.overview, { services: await want("profile.overview_services"), articles: await want("profile.overview_articles") });
+  assertEquals(p.overview, { services: await want("profile.overview_services"), articles: await want("profile.overview_articles"), samples: await want("profile.overview_samples"), promotions: await want("profile.side_promotions") });
   assertEquals((await profile(agency)).is_agency, true);
   assertEquals((await profile(agency)).past_client_reviews, 0);
 });
@@ -69,7 +69,31 @@ Deno.test("switch on: the past-client review count, the Overview limits from set
 Deno.test("switch on: the Overview limits follow the settings, and a value out of range falls back to one", async () => {
   await pool.query("update settings set value = '5' where key = 'profile.overview_services'");
   await pool.query("update settings set value = '99' where key = 'profile.overview_articles'");
-  assertEquals((await profile(fl)).overview, { services: 5, articles: 1 });
+  await pool.query("update settings set value = '6' where key = 'profile.overview_samples'");
+  await pool.query("update settings set value = '0' where key = 'profile.side_promotions'");
+  assertEquals((await profile(fl)).overview, { services: 5, articles: 1, samples: 6, promotions: 1 });
+});
+
+// AI review 152: a setting that is not there (the migration not applied) or holds text must not break the page. The
+// page then shows the smallest number, one, and never none.
+Deno.test("switch on: a missing setting, or one that holds text, falls back to one", async () => {
+  await pool.query("delete from settings where key in ('profile.overview_services', 'profile.overview_samples')");
+  await pool.query("update settings set value = '\"many\"' where key = 'profile.overview_articles'");
+  const p = await profile(fl);
+  assertEquals(p.ok, true);
+  assertEquals(p.overview, { services: 1, articles: 1, samples: 1, promotions: 1 });
+});
+
+// AI review 152: the rollout goes Team first. A member outside the Team then keeps today's answer.
+Deno.test("switch at staff only: an attorney who is not on the Team gets none of the additions", async () => {
+  await pool.query("update feature_switches set state = 'staff' where key = 'talent_profile_v2'");
+  const p = await profile(fl);
+  assertEquals(p.ok, true);
+  assert(!("past_client_reviews" in p) && !("overview" in p) && !("is_agency" in p), "nothing is added for a member outside the Team");
+  await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [att.id]);
+  assert("overview" in (await profile(fl)), "a Team member gets the additions");
+  await pool.query("delete from staff_roles where person_id = $1", [att.id]);
+  await pool.query("update feature_switches set state = 'everyone' where key = 'talent_profile_v2'");
 });
 
 Deno.test("switch on: with past-client reviews switched off for the reader, the count is zero", async () => {
@@ -79,6 +103,6 @@ Deno.test("switch on: with past-client reviews switched off for the reader, the 
 
 Deno.test("teardown", async () => {
   for (const s of was) await pool.query("update feature_switches set state = $2 where key = $1", [s.key, s.state]);
-  for (const s of settingsWas) await pool.query("update settings set value = $2 where key = $1", [s.key, JSON.stringify(s.value)]);
+  for (const s of settingsWas) await pool.query("insert into settings (key, value, label, section, unit, status, source, note) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (key) do update set value = excluded.value", [s.key, JSON.stringify(s.value), s.label, s.section, s.unit, s.status, s.source, s.note]);
   await pool.end();
 });

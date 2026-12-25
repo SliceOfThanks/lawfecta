@@ -8080,10 +8080,12 @@ async function freelancerProfile(ctx: Ctx) {
   const past = v2 ? await rpc<Record<string, any>>(ctx, "dela_reviews_of", { p_viewer: s.person_id, p_subject: String(r.person_id), p_side: "freelancer" }).catch(() => null) : null;
   if (v2) {
     r.past_client_reviews = past?.ok !== false && Array.isArray(past?.past_clients) ? past.past_clients.length : 0;
-    // How much the Overview shows before "All services" and "All articles" (settings profile.overview_services and
-    // profile.overview_articles). A value outside its range falls back to the smallest, so the page never shows none.
+    // How much the Overview shows before "All services", "All articles" and "View portfolio", and how many promotions
+    // the right column shows (settings profile.overview_services, profile.overview_articles, profile.overview_samples,
+    // profile.side_promotions). The ranges are enforced when a setting is saved (migration 0842); a value that is
+    // missing or outside its range still falls back to the smallest here, so the page never shows none.
     const lim = async (key: string, max: number) => { const n = Number(await setting(ctx, key, "")); return Number.isInteger(n) && n >= 1 && n <= max ? n : 1; };
-    r.overview = { services: await lim("profile.overview_services", 6), articles: await lim("profile.overview_articles", 4) };
+    r.overview = { services: await lim("profile.overview_services", 6), articles: await lim("profile.overview_articles", 4), samples: await lim("profile.overview_samples", 6), promotions: await lim("profile.side_promotions", 4) };
     // "Agency" above the name and "Connect with this agency": the member's freelancer side is an agency organization
     const org = await rpc<string | null>(ctx, "dela_side_org", { p_person: String(r.person_id), p_side: "freelancer" }).catch(() => null);
     r.is_agency = org ? await isAgencyLib(ctx, org) : false;

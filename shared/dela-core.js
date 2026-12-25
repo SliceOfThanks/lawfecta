@@ -2264,7 +2264,7 @@ D.openTab = function (getUrl, onFail, opts) {
     var checkWords = verified ? "LinkedIn check completed" : checking ? "LinkedIn check in progress" : "LinkedIn check not completed";
     var notTaking = x.availability !== undefined && x.availability !== null && x.availability !== "" ? x.availability === "unavailable" : !x.available_now;
     var promos = x.promotions || [], arts = x.articles || [], samples = x.samples_allowed ? (x.samples || []) : [], services = x.services || [];
-    var promoTab = x.promotions_tab === true, lim = x.overview || {}, svcMax = lim.services || 1, artMax = lim.articles || 1;
+    var promoTab = x.promotions_tab === true, lim = x.overview || {}, svcMax = lim.services || 1, artMax = lim.articles || 1, sampMax = lim.samples || 1, promoMax = lim.promotions || 1;
     var plural = function (k, one, many) { return k + " " + (k === 1 ? one : many); };
     var reviewWords = total ? plural(total, "review", "reviews") : "No reviews yet";
     var liMark = function () { return h("span", { class: "tp-li", "aria-hidden": "true", text: "in" }); };
@@ -2414,7 +2414,7 @@ D.openTab = function (getUrl, onFail, opts) {
         var eg = experienceGlance();
         if (eg) { var ec = card("Experience at a glance", "experience", "Full experience"); ec.appendChild(eg); ec.appendChild(h("p", { class: "small muted", style: "margin:10px 0 0", text: "Member-reported experience." })); }
         expertise();
-        if (samples.length) card("Portfolio", "portfolio", "View portfolio").appendChild(h("ul", { class: "tp2-list" }, samples.slice(0, 2).map(fileRow)));
+        if (samples.length) card("Portfolio", "portfolio", "View portfolio").appendChild(h("ul", { class: "tp2-list" }, samples.slice(0, sampMax).map(fileRow)));
         if (arts.length) {
           var ac = card("Professional insights", "articles", "All articles");
           ac.appendChild(h("ul", { class: "tp2-list" }, arts.slice(0, artMax).map(function (a, i) {
@@ -2509,7 +2509,7 @@ D.openTab = function (getUrl, onFail, opts) {
         h("p", { text: "It does not mean Lawfecta checked a license, a certificate or each job listed, and it does not promise the member fits your project." })),
       h("div", { class: "tp2-side-rev" }, h("p", { class: total ? null : "muted", style: "margin:0;font-weight:700", id: "tp2-side-count", text: reviewWords }), total ? go("Read reviews", "reviews", "tp2-side-reviews") : null)));
     if (promos.length) side.appendChild(h("section", { class: "card tp2-promo-side" }, h("h2", { text: promos.length === 1 ? "Current promotion" : "Current promotions" }),
-      promos.slice(0, 2).map(function (pr) {
+      promos.slice(0, promoMax).map(function (pr) {
         return h("div", { class: "tp2-ps" }, h("p", { class: "tp2-ps-t", text: pr.title }),
           pr.code ? h("div", { class: "tp2-ps-code" }, h("span", { class: "tp2-ps-k", text: "Promotion code" }), h("span", { class: "tp2-code", text: pr.code })) : null,
           pr.ends ? h("p", { class: "tp2-ps-end" }, h("span", { class: "tp2-ps-k", text: "Offer ends" }), " " + D.date(pr.ends)) : null);

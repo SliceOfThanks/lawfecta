@@ -2689,7 +2689,7 @@
           "unit": "services",
           "status": "C",
           "source": "Stacey 2026-12-24 (step 152 brief; suggested by Claude)",
-          "note": "Between 1 and 6. The Services tab always shows every service."
+          "note": "A whole number from 1 to 6. The Services tab always shows every service."
         },
         {
           "key": "profile.overview_articles",
@@ -2698,7 +2698,25 @@
           "unit": "articles",
           "status": "C",
           "source": "Stacey 2026-12-24 (step 152 brief; suggested by Claude)",
-          "note": "Between 1 and 4. The newest come first. The Articles tab always shows every article."
+          "note": "A whole number from 1 to 4. The newest come first. The Articles tab always shows every article."
+        },
+        {
+          "key": "profile.overview_samples",
+          "label": "Freelancer profile, new design: how many work samples the Overview shows before \"View portfolio\"",
+          "value": 2,
+          "unit": "samples",
+          "status": "C",
+          "source": "Stacey 2026-12-25 (step 152, AI review 152; suggested by Claude)",
+          "note": "A whole number from 1 to 6. The Portfolio tab always shows every sample."
+        },
+        {
+          "key": "profile.side_promotions",
+          "label": "Freelancer profile, new design: how many promotions the right column shows",
+          "value": 2,
+          "unit": "promotions",
+          "status": "C",
+          "source": "Stacey 2026-12-25 (step 152, AI review 152; suggested by Claude)",
+          "note": "A whole number from 1 to 4. The Promotions tab always shows every promotion."
         }
       ]
     },
