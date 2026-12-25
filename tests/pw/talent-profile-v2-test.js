@@ -424,8 +424,27 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await p.waitForTimeout(5000);
     ok(await dela(p).locator(".toast").count() === 0 && await dela(p).locator("#tp2-connect-say").innerText() === "This freelancer is not taking new conversations right now." && (await side(p).innerText()).includes("Connect with Sam"), "when the freelancer cannot be written to, the reason stays in the \"Connect with\" card after the short notice is gone");
     ok(Number((await sql(`select count(*)::int as n from threads where freelancer_person = '${sam}'`))[0].n) === 0, "and no conversation was made");
+    // A new try clears the line while the answer is on its way, and an answer about another person is not written here
+    let held = null;
+    await p.route("**/intro/open", (route) => { held = route; });
+    await side(p).getByRole("button", { name: "Send message" }).click();
+    await p.waitForTimeout(500);
+    ok(await dela(p).locator("#tp2-connect-say").isHidden(), "a second click clears the earlier reason while the new answer is on its way");
+    await dela(p).locator("#tp2-connect-say").evaluate((el) => el.setAttribute("data-person", "someone-else"));
+    await held.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, reason: "freelancer_not_available" }) });
+    await p.waitForTimeout(800);
+    ok(await dela(p).locator("#tp2-connect-say").isHidden(), "an answer about one freelancer is not written into another freelancer's \"Connect with\" card");
+    await p.unroute("**/intro/open");
     await s.ctx.close();
-    await sql(`update side_profiles set readiness_state = 'match_ready' where person_id = '${sam}' and side = 'freelancer'; select 1`);
+    // "What the check covers" does not say the check was done on a profile whose check is not completed
+    await sql(`update side_profiles set readiness_state = 'match_ready', verification_state = 'not_started' where person_id = '${sam}' and side = 'freelancer'; select 1`);
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${sam}`); p = s.page;
+    await waitFor(p, "Connect with Sam");
+    await side(p).locator("summary", { hasText: "What the check covers" }).click();
+    const cov = await side(p).innerText();
+    ok(cov.includes("LinkedIn check not completed") && cov.includes("When the check is completed, the Lawfecta Team has checked the member's identity and LinkedIn profile.") && !cov.includes("The Lawfecta Team checked this member's identity"), "on a profile whose check is not completed, \"What the check covers\" does not say the check was done");
+    await s.ctx.close();
+    await sql(`update side_profiles set verification_state = 'verified' where person_id = '${sam}' and side = 'freelancer'; select 1`);
 
     // The switch at "staff" (the Lawfecta Team only): a member outside the Team keeps today's page
     await sql("update feature_switches set state = 'staff' where key = 'talent_profile_v2'; select 1");

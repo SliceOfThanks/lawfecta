@@ -2507,7 +2507,7 @@ D.openTab = function (getUrl, onFail, opts) {
       h("div", { class: "tp2-acts" }, act),
       // What the server answered when a button could not do its work (a member who is not taking new conversations, for
       // one). It stays here; the short notice at the bottom of the screen goes after a few seconds.
-      preview ? null : h("p", { class: "small", id: "tp2-connect-say", style: "margin:12px 0 0;font-weight:700", hidden: true }),
+      preview ? null : h("p", { class: "small", id: "tp2-connect-say", "data-person": x.person_id || "", style: "margin:12px 0 0;font-weight:700", hidden: true }),
       h("p", { class: "small muted", id: preview ? "tp2-preview-note" : null, style: "margin:12px 0 0", text: preview ? "Attorneys use these to reach you." : "Connect and arrange engagements through Lawfecta." })));
     var rows = [["Hours", x.capacity_hours_week ? x.capacity_hours_week + " hours/week" + (x.availability === "limited" ? " (limited right now)" : "") : "", "Reported capacity"],
       ["Usual hours", x.hours || ""], ["Time zone", x.timezone ? D.tzLabel(x.timezone) : ""], [(x.agencies || []).length ? "Agency" : "Company", org], ["Location", x.state ? "Based in " + x.state : ""]].filter(function (r) { return r[1]; });
@@ -2517,7 +2517,7 @@ D.openTab = function (getUrl, onFail, opts) {
       h("p", { class: "tp2-check" }, liMark(), checkWords),
       h("p", { class: "small", style: "margin:8px 0 0", text: (verified ? "Lawfecta completed the LinkedIn check." : checking ? "Lawfecta is checking this member's LinkedIn profile." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }),
       h("details", { class: "small", style: "margin-top:8px" }, h("summary", { style: "cursor:pointer;font-weight:700", text: "What the check covers" }),
-        h("p", { text: "The Lawfecta Team checked this member's identity and LinkedIn profile. It does not rate the quality of their work." }),
+        h("p", { text: (verified ? "The Lawfecta Team checked this member's identity and LinkedIn profile." : "When the check is completed, the Lawfecta Team has checked the member's identity and LinkedIn profile.") + " It does not rate the quality of their work." }),
         h("p", { text: "It does not mean Lawfecta checked a license, a certificate or each job listed, and it does not promise the member fits your project." })),
       h("div", { class: "tp2-side-rev" }, h("p", { class: total ? null : "muted", style: "margin:0;font-weight:700", id: "tp2-side-count", text: reviewWords }), total ? go("Read reviews", "reviews", "tp2-side-reviews") : null)));
     if (promos.length) side.appendChild(h("section", { class: "card tp2-promo-side" }, h("h2", { text: promos.length === 1 ? "Current promotion" : "Current promotions" }),
