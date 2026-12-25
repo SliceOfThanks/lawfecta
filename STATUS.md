@@ -7,7 +7,8 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-## 2026-12-25 (UTC) BUILT, NOT RELEASED: Events is its own link in Community's row
+## 2026-12-25 (UTC) RELEASED: record 86, Events is its own link in Community's row
+- Site runs 8cbc2fcd35b5d4a61da86d7caecf47a93f003ab7 (on top of record 85, d780b1fe, merged first on Stacey's word "Merge most recent commit and release"). Migration 0853 applied, api function version 281, health 200, sealed. GitHub Tests run 51810371319 passed on attempt 2; attempt 1 failed only in tests/pw/gen-bg-test.js ("the first writing ends, and the SOP opens by itself"), not touched by this change. AI review issue 157: no must fix; open: a test that clicks the Events link, the menu check that was removed, picture community-market/1.png (2027 roadmap).
 - Stacey 2026-12-25, with a phone screenshot: "Events should be its own tab not under learning". app/dela-app.js hubMarketViews: Events no longer joins the "Learning" group; it is a plain link right after it. "Learning" keeps My Programs, Courses & Products and Resources (with one page only it is a plain link named after that page). Help article community-market.md revised (wave 115, migration 0853_help_community_events_tab). Tests: community-market 53, community-products 109, programs 59, hub 58, vault 54, master 48, dbtest exit 0. Release: migration 0853, no api change needed beyond the pin. Waits for Stacey's OK and GitHub Tests.
 
 ## Step 152, 2026-12-24: the profile as an attorney sees it, redesigned. RELEASED as record 81 (see the next line), switch talent_profile_v2 off, branch claude/gracious-einstein-nudpv6

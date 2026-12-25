@@ -81,6 +81,25 @@ Things to know:
 
 Help Center: "Get a profile audit from Dela AI" (https://www.lawfecta.co/dela?tab=help&article=profile-audit).
 
+## 2026-12-25 · Version Community Events link · Community: "Events" is its own link
+For: attorneys, freelancers and agencies
+Where: Live, on Lawfecta (www.lawfecta.co), for every member
+
+Summary: In Community, "Events" is now a link of its own in the row of links under the search box. Before, it was inside the "Learning" menu.
+
+What changed:
+- The row of links now reads: Overview, Discussions, Articles, Learning, Events, then Marketplace (attorneys only) and Member Vault.
+- Click "Events" once to open the Events page. You no longer open "Learning" first. This helps because events are easier to find, on a phone as well as on a computer.
+- The Events page itself is the same: the "Category" and "When" boxes, the "Cards" and "List" views, and the events.
+- "Learning" still holds "My Programs" (where it is open for you), "Courses & Products" and "Resources".
+
+How to use it: open Community in the left menu (on a phone: "More", then "Community"), then click "Events" in the row of links.
+Page: https://www.lawfecta.co/dela?tab=community&view=events
+
+Things to know: links to the Events page that you saved before still work.
+
+Help Center: "Resources and the Marketplace in Community" (https://www.lawfecta.co/dela?tab=help&article=community-market).
+
 ## 2026-12-24 · Version step 150b fix 1 · Courses & Products: the product page inside Dela AI shows the product only
 For: attorneys, freelancers and agencies
 Where: Live, on Lawfecta (www.lawfecta.co), for every member
