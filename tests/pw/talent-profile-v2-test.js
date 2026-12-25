@@ -348,7 +348,8 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await dela(p).getByRole("tab", { name: "Promotions" }).click();
     await waitFor(p, "What attorneys get");
     ok(!(await main(p).innerText()).includes("Offer ends") && (await main(p).innerText()).includes("FIRST10"), "and on the Promotions tab without \"Offer ends\"");
-    const invites = async () => Number((await sql("select count(*)::int as n from notifications where created_at > now() - interval '20 seconds'"))[0].n);
+    // AI review 156, gap 1: only what reached this agency is counted, with no time window
+    const invites = async () => Number((await sql(`select count(*)::int as n from notifications where person_id = '${gia}'`))[0].n);
     const before = await invites();
     await side(p).getByRole("button", { name: "Invite to gig" }).dblclick();
     await waitFor(p, "to submit a proposal");
@@ -430,11 +431,34 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await side(p).getByRole("button", { name: "Send message" }).click();
     await p.waitForTimeout(500);
     ok(await dela(p).locator("#tp2-connect-say").isHidden(), "a second click clears the earlier reason while the new answer is on its way");
-    await dela(p).locator("#tp2-connect-say").evaluate((el) => el.setAttribute("data-person", "someone-else"));
+    // AI review 156, gap 5: the other profile is really opened while the answer is held
+    await dela(p).getByRole("button", { name: "← Back to Talent search" }).click();
+    await waitFor(p, "freelancers found");
+    await dela(p).locator(".talent-who", { hasText: "Lena" }).first().locator("xpath=ancestor::*[.//button[normalize-space()='View profile']][1]").getByRole("button", { name: "View profile" }).first().click();
+    await waitFor(p, "Connect with Lena");
     await held.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, reason: "freelancer_not_available" }) });
     await p.waitForTimeout(800);
-    ok(await dela(p).locator("#tp2-connect-say").isHidden(), "an answer about one freelancer is not written into another freelancer's \"Connect with\" card");
+    ok((await side(p).innerText()).includes("Connect with Lena") && await dela(p).locator("#tp2-connect-say").isHidden(), "a slow answer about one freelancer is not written into the \"Connect with\" card of the freelancer opened meanwhile");
     await p.unroute("**/intro/open");
+    await s.ctx.close();
+    // AI review 156, gap 4: no answer at all, a server error and the daily limit each leave their reason in the card,
+    // and the button can be used again
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${sam}`); p = s.page;
+    await waitFor(p, "Connect with Sam");
+    const sayEl = dela(p).locator("#tp2-connect-say"), sendBtn = side(p).getByRole("button", { name: "Send message" });
+    const failWith = async (how, what) => {
+      await p.route("**/intro/open", how);
+      await sendBtn.click();
+      await sayEl.waitFor({ state: "visible" });
+      const said = await sayEl.innerText();
+      ok(said.length > 10 && await sendBtn.isEnabled(), what + ": the card says \"" + said + "\" and \"Send message\" can be clicked again");
+      await p.unroute("**/intro/open");
+      return said;
+    };
+    await failWith((route) => route.abort(), "a dropped connection");
+    await failWith((route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "error_500" }) }), "a server error");
+    const lim = await failWith((route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, reason: "limit_reached", limit: 7 }) }), "the daily limit");
+    ok(lim === "You have started 7 new conversations in the last day, which is the limit. Try again tomorrow, or write in one you already have.", "the daily limit message carries the number the server sent");
     await s.ctx.close();
     // "What the check covers" does not say the check was done on a profile whose check is not completed
     await sql(`update side_profiles set readiness_state = 'match_ready', verification_state = 'not_started' where person_id = '${sam}' and side = 'freelancer'; select 1`);
@@ -447,12 +471,14 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await sql(`update side_profiles set verification_state = 'verified' where person_id = '${sam}' and side = 'freelancer'; select 1`);
 
     // The switch at "staff" (the Lawfecta Team only): a member outside the Team keeps today's page
+    // (AI review 156, gap 6: the switch is put back even when a check in between fails)
     await sql("update feature_switches set state = 'staff' where key = 'talent_profile_v2'; select 1");
-    s = await open(browser, ATT, "att_pro", `tab=talent&person=${lena}&ptab=reviews`); p = s.page;
-    await waitFor(p, "At a glance");
-    ok(await dela(p).locator(".tp2").count() === 0 && await dela(p).locator(".tp-head").count() === 1, "with the switch on for the Lawfecta Team only, a member outside the Team gets today's page");
-    await s.ctx.close();
-    await sql("update feature_switches set state = 'everyone' where key = 'talent_profile_v2'; select 1");
+    try {
+      s = await open(browser, ATT, "att_pro", `tab=talent&person=${lena}&ptab=reviews`); p = s.page;
+      await waitFor(p, "At a glance");
+      ok(await dela(p).locator(".tp2").count() === 0 && await dela(p).locator(".tp-head").count() === 1, "with the switch on for the Lawfecta Team only, a member outside the Team gets today's page");
+      await s.ctx.close();
+    } finally { await sql("update feature_switches set state = 'everyone' where key = 'talent_profile_v2'; select 1"); }
 
     // The Overview's counts come from the settings: one sample before "View portfolio", one promotion in the right column
     const counts = await sql("select key, value::text as value from settings where key in ('profile.overview_samples', 'profile.side_promotions')");
@@ -466,7 +492,16 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await waitFor(p, "How I can help your firm");
     ok(await main(p).locator(".card", { hasText: "View portfolio" }).locator(".tp2-file").count() === 3, "and 3 when the setting says 3");
     await s.ctx.close();
-    for (const c of counts) await sql(`update settings set value = '${c.value}'::jsonb where key = '${c.key}'; select 1`);
+    // AI review 156, gap 2: the agency has three promotions; the right column shows as many as profile.side_promotions says
+    try {
+      for (const n of [1, 2]) {
+        await sql(`update settings set value = '${n}' where key = 'profile.side_promotions'; select 1`);
+        s = await open(browser, ATT, "att_pro", `tab=talent&person=${gia}`); p = s.page;
+        await waitFor(p, "Connect with this agency");
+        ok(await side(p).locator(".tp2-ps").count() === n && (await tabNames(p)).includes("Promotions 3"), "with three promotions and profile.side_promotions at " + n + ", the right column shows " + n + " and the tab counts all 3");
+        await s.ctx.close();
+      }
+    } finally { for (const c of counts) await sql(`update settings set value = '${c.value}'::jsonb where key = '${c.key}'; select 1`); }
 
     // ---------- The owner: editing stays on today's page, "Preview as attorney" is the new one ----------
     s = await open(browser, FL, "fl_pro", "tab=profile"); p = s.page;

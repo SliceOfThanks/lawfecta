@@ -86,14 +86,18 @@ Deno.test("switch on: a missing setting, or one that holds text, falls back to o
 
 // AI review 152: the rollout goes Team first. A member outside the Team then keeps today's answer.
 Deno.test("switch at staff only: an attorney who is not on the Team gets none of the additions", async () => {
+  // AI review 156, gap 6: the Team role and the switch are put back even when a check in between fails
   await pool.query("update feature_switches set state = 'staff' where key = 'talent_profile_v2'");
-  const p = await profile(fl);
-  assertEquals(p.ok, true);
-  assert(!("past_client_reviews" in p) && !("overview" in p) && !("is_agency" in p), "nothing is added for a member outside the Team");
-  await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [att.id]);
-  assert("overview" in (await profile(fl)), "a Team member gets the additions");
-  await pool.query("delete from staff_roles where person_id = $1", [att.id]);
-  await pool.query("update feature_switches set state = 'everyone' where key = 'talent_profile_v2'");
+  try {
+    const p = await profile(fl);
+    assertEquals(p.ok, true);
+    assert(!("past_client_reviews" in p) && !("overview" in p) && !("is_agency" in p), "nothing is added for a member outside the Team");
+    await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [att.id]);
+    assert("overview" in (await profile(fl)), "a Team member gets the additions");
+  } finally {
+    await pool.query("delete from staff_roles where person_id = $1", [att.id]);
+    await pool.query("update feature_switches set state = 'everyone' where key = 'talent_profile_v2'");
+  }
 });
 
 Deno.test("switch on: with past-client reviews switched off for the reader, the count is zero", async () => {

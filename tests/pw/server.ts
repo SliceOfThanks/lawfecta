@@ -575,7 +575,10 @@ const deps = {
       .filter((x) => !(uid === "2702" && (x as { post_id?: string }).post_id === "1"))
       // Step 152 fix 1 (talent-profile-v2-test.js): member 6524 has no post at all, and member 6523's promotion has no end date
       .filter(() => uid !== "6524")
-      .map((x) => uid === "6523" && (x as { post_id?: string }).post_id === "1" ? { ...x, post_expire_date: "" } : x) }); }
+      .map((x) => uid === "6523" && (x as { post_id?: string }).post_id === "1" ? { ...x, post_expire_date: "" } : x)
+      // Step 152 fix 3 (AI review 156, gap 2): member 6523 has three promotions, so the right column's count can be checked
+      .concat(uid === "6523" ? [{ post_id: "61", data_id: "7", user_id: uid, post_status: "1", post_title: "Second matter discount", post_content: "<p>5% off a second project.</p>", post_promo: "SECOND5", post_expire_date: "" },
+        { post_id: "62", data_id: "7", user_id: uid, post_status: "1", post_title: "Rush review offer", post_content: "<p>A free rush review.</p>", post_promo: "RUSH1", post_expire_date: "" }] : []) }); }
     // Step 83: the article post type's settings, where the Blog's topics come from
     if (u.includes("/api/v2/data_categories/get/8")) return Response.json({ status: "success", message: [{ data_id: "8", data_name: "Event", feature_categories: "Category 1, Webinars, Meetups" }] });
     if (u.includes("/api/v2/data_categories/get/15")) return Response.json({ status: "success", message: [{ data_id: "15", data_name: "Community Article", feature_categories: "Category 1, Family Law Tips, Trial Prep" }] });

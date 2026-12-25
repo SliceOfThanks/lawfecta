@@ -12,6 +12,16 @@ end $$;
 
 begin;
 
+-- AI review 156, gap 3: the test database also gets the two settings from 0003. On the site only 0842 adds them, so
+-- they are taken away here and 0842 runs again: its own insert must put them back, and a second run changes nothing.
+delete from settings where key in ('profile.overview_samples', 'profile.side_promotions');
+\ir ../migrations/0842_talent_profile_v2_fix1.sql
+select t_ok((select count(*) from settings where key in ('profile.overview_samples', 'profile.side_promotions') and value = '2'::jsonb) = 2, 'migration 0842 itself adds the two settings with the value 2');
+\ir ../migrations/0842_talent_profile_v2_fix1.sql
+select t_ok((select count(*) from settings where key in ('profile.overview_samples', 'profile.side_promotions')) = 2
+  and (length(pg_get_functiondef('dela_admin_set_setting'::regproc)) - length(replace(pg_get_functiondef('dela_admin_set_setting'::regproc), 'profile.side_promotions', ''))) / length('profile.side_promotions') = 1,
+  'a second run of 0842 adds nothing twice');
+
 do $$
 declare boss uuid; k text; hi text; bad text; v_hist bigint;
 begin
