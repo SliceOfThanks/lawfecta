@@ -59,6 +59,24 @@ Things to know:
 
 Help Center: "Get a profile audit from Dela AI" (https://www.lawfecta.co/dela?tab=help&article=profile-audit).
 
+## 2026-12-24 · Version step 150b fix 1 · Courses & Products: the product page inside Dela AI shows the product only
+For: attorneys, freelancers and agencies
+Where: Live, on Lawfecta (www.lawfecta.co), for every member
+
+Summary: When you open a course or product inside Dela AI, the Lawfecta website's own header bar, menu and footer no longer show around it.
+
+What changed:
+- Before, a product opened with "View details" showed the whole website page inside Dela AI, including the website's dark bar with "My Account" at the top and the website's footer at the bottom. That was a second menu under Dela AI's own menu.
+- Now the page inside Dela AI starts with the product itself. You read it and use its button, for example "Enroll Now", as before.
+- "Open on the Lawfecta website", at the top right of an open product, still opens the whole page with the website's header and footer in a new tab.
+
+How to use it: open Community in the left menu, click "Learning", then "Courses & Products", then "View details" on a card.
+Page: https://www.lawfecta.co/dela?tab=community&view=products
+
+Things to know: nothing changes on the Lawfecta website itself, and nothing changes about how you enroll or buy.
+
+Help Center: "Courses & Products: find a Lawfecta course, template or tool" (https://www.lawfecta.co/dela?tab=help&article=community-products).
+
 ## 2026-12-24 · Version step 150b · Courses & Products: a product opens inside Dela AI, and Lawfecta's products now show
 For: attorneys, freelancers and agencies
 Where: Live, on Lawfecta (www.lawfecta.co), for every member
