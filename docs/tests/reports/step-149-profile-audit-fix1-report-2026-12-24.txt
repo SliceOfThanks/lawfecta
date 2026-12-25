@@ -1,0 +1,76 @@
+AI TEST REPORT
+Step 149, "Profile audit by Dela AI", second check
+Site: [www.lawfecta.co](https://www.lawfecta.co)
+Run: Thu Dec 24, 2026, about 5:44 PM to 5:56 PM Pacific
+Browser: the built-in browser of the Claude desktop app
+
+HOW THIS RUN WAS DONE (read first)
+- The browser window was narrow the whole run: 496 to 635 pixels wide. The width changed by itself a few times between those two values. I did not resize it.
+- At this width the site shows its phone layout. There is no menu down the left side. A bar at the bottom of the screen has "Home", "Work", "Earnings", "Meetings" and "More". The "Dela AI actions" box is inside the sheet that opens from "More", headed "Freelancer workspace". I read every count there.
+- The audit card was the folded line above "Profile sections" on both freelancer accounts.
+- Times for "at once" steps were measured inside the page with a timer that started on my click and stopped when the words appeared.
+- No OK and Cancel pop-up from the browser appeared at any step.
+
+STEP LINES
+
+1. PASS. Stacey logged in as stacey+test-freelancer@lawfecta.com.
+2. PASS. "✦ Profile audit" was on the screen together with "Edit profile" and "Preview profile", just left of "Preview profile", with no number after its name. Count A = 7 ("7 of 600 this month"). The box was in the "More" sheet, not in a left menu (see CONFUSING).
+3. PASS. Folded layout. "Show" opened the card in place with "Section by section" and the word became "Hide". "Hide" closed it and the word became "Show". The top right button "✦ Profile audit" opened the same card, word "Hide". Card is as wide as the page, above "Profile sections". Nothing cut off at the right edge, but the pink "Support" tab sits over the right end of some lines (see CONFUSING). Window width 635 px at this step.
+4. PASS. Six closed rows in the right order, each with a level and "Show". Levels: Headline = Useful. Summary = Useful. Experience = Part missing. Services & skills = Vague. Education = Strong. Whole profile = Useful. No "PROFILE QUALITY", no "of 100", no points. "Rerun audit" could not be clicked, with "Nothing has changed since your last audit." under it. Experience opened to five lines: Specific work and deliverables = Useful. When to engage you = Vague. How you do the work = Vague. How you work with the attorney = Missing. Proof behind your services = Strong.
+5. PASS. "Services & skills" opened and "Experience" closed. One box marked "High priority", bold name "Scope, role and categories", with a sentence, above "Categories match your profile" and "Tools with what you do in them". The help item "Fix the mismatched categories" under the two lines is marked "Recommended" and has "Go to section". "High priority" shows 1 time.
+6. PASS. Used the Experience row. Help item title: "Show what an engagement looks like". "Dismiss": item gone and "Dismissed (1)" shown under "Last audit: Dec 24, 2026" in under 0.1 second. The five lines stayed. "Dismissed (1)" opened to "Experience: Show what an engagement looks like" with "Restore" at its right. "Restore": item back, row open, "Dismissed (1)" gone in under 0.1 second.
+7. PASS. Old summary: "I help law firms with operations, workflow automation and document". Row had "✦ Rewrite my summary" with "Uses 1 Dela AI action." beside it. "Dela AI is writing..." showed while waiting. Result after about 24 seconds: "DELA AI REWRITE" with a proposal, then "Your text now" with the saved summary starting with the Old summary. No "##", no dash lines, no stars. The proposal had a list (4 items) and bold words ("solo and small law firms"), no heading. "Left out:" line ends with a full stop. Wide dark red "Use this summary", then "Edit first", "Try again", "Go to section", then the grey line "Try again" uses 1 Dela AI action. The "Summary" box still started with the Old summary. No pop-up.
+8. PASS. "✦ Write with Dela AI" on the Summary line opened a box with "Write it" and "Uses 1 Dela AI action." beside it. "Uses Dela AI actions like Ask Dela AI." not shown. After "Write it" (about 13 seconds): the line "Dela AI wrote this from your facts. Compare it with your text. Nothing changes until you use it." followed by "Dela AI asks:" and three questions, then "DELA AI REWRITE", "Your text now", "Use this summary". Proposal was plain paragraphs: no heading, no list, no bold, no marks. No "Left out:" line. No employer, school, license or year that is not in the typed facts or on the profile. After "Use this summary": the box holds the proposal (no marks), green note shown with "Undo", no sentence about marks (right, since the box has none). "Unsaved changes" shows just left of "Save changes". "Rerun audit" cannot be clicked, with "Save your changes first. The audit reads your saved profile." No pop-up.
+   Green note, whole: "Suggestion applied to your draft. Not published yet. Save when ready."
+9. PASS. "Save changes" clicked once. "Profile saved" showed 1.6 seconds after the click, and "Unsaved changes" went away. The notice "Your profile changed since this audit. Rerun the audit to update it." showed above "Section by section" at the same moment as "Profile saved": 0 seconds apart. At the same moment "Rerun audit" became clickable and "Save your changes first." went away.
+10. PASS. "Reviewing your profile..." showed right away with the grey line "This can take up to a minute." directly under it. The audit took 45 seconds. Then six rows, the changed-profile notice gone, "Your audit is ready." shown, "Rerun audit" not clickable with "Nothing has changed since your last audit." Levels: Headline = Useful. Summary = Vague. Experience = Useful. Services & skills = Vague. Education = Strong. Whole profile = Useful. No score, no "of 100". No pop-up.
+11. PASS. The browser did not ask whether to leave. The "Summary" box holds the summary saved in step 9 (starts "I help law firms with operations, workflow automation and document systems. I review a firm's intake and document workflows..."). Count = 10 ("10 of 600 this month"), which is Count A plus 3.
+12. PASS. Signed out from the round "TF" button, "Sign out" is the last line. Landed on the login page.
+13. PASS. Stacey logged in as stacey+test-freelancer2@lawfecta.com.
+14. PASS. "Edit profile", "Preview profile" and "✦ Profile audit" came onto the screen at the same moment (measured, 0 seconds apart). Button is just left of "Preview profile". Count B = 3 ("3 of 50 this month").
+15. PASS. Same folded layout as step 3. Closed row "Education" reads "Not applicable". Open row, word for word: "Education is left out of your audit." then the outlined button "Nothing to add: on". The words "from the next run" are not there. No questions, no "Draft my education". Other rows on this account: Headline = Strong. Summary = Vague. Experience = Part missing. Services & skills = Missing. Whole profile = Vague. No score shown.
+16. PASS. Count is still 3 ("3 of 50 this month").
+17. PASS. Signed out from the round "TT" button. Landed on the login page.
+18. PASS. Stacey logged in as stacey@lawfecta.com.
+19. PASS. People page, search box "Search name, email or BD member ID", searched 2397. One row: Test Freelancer, "BD 2397 | stacey+test-freelancer@lawfecta.com". Columns "Person", "Workspaces and plans", "Flags", "Actions" (shown as labels down the row at this width). "Profile audit" is to the right of "Place hold". The card "Profile audit" opened below "Showing up to 50 people, most recently seen first." "Read only." is nowhere in the card. Table with "Part", "Criterion", "Level", "Reason", 16 rows, nothing in it can be clicked or typed in. At the foot: the line starting "A member's audits hold short quotes from their profile.", the box "Reason (kept in the activity log)" and the button "Erase this member's audits". Not touched.
+   First line of the card: "Test Freelancer, BD 2397. The latest audit of this member's freelancer profile by Dela AI. Attorneys never see it, and it does not change who is found in Talent. Nothing here can be edited. The one action is erasing this member's audits, at the foot of this card."
+   Date line: "Date: Dec 24, 5:49 PM | Score: Held until 1 item is cleared up | Audits so far: 3"
+20. PASS. Signed out from the button "Stacey Lake (owner)", "Sign out" is the last line. Landed on the login page.
+21. PASS. Test freelancer: Count A = 7, step 11 = 10. Second test freelancer: Count B = 3, step 16 = 3. Total used this run on both accounts = 3 (step 7 proposal, step 8 "Write it", step 10 audit). Nothing else added anything.
+22. PASS. Texts and times:
+   - "Left out:" lines. Step 7: "Left out: Nothing from the current summary was dropped. How the work goes is not described because the profile holds no facts about your process." Step 8: no "Left out:" line.
+   - Green note, step 8: "Suggestion applied to your draft. Not published yet. Save when ready."
+   - Proposed summaries. Step 7: a list and bold words, no heading. Step 8: plain paragraphs, no heading, list or bold.
+   - Education row, step 15: "Education is left out of your audit." and the button "Nothing to add: on".
+   - Admin card first line, step 19: "Test Freelancer, BD 2397. The latest audit of this member's freelancer profile by Dela AI. Attorneys never see it, and it does not change who is found in Talent. Nothing here can be edited. The one action is erasing this member's audits, at the foot of this card."
+   - Times. "Dismiss": under 0.1 second. "Restore": under 0.1 second. Notice after "Save changes": 0 seconds after "Profile saved" (the save itself took 1.6 seconds). Audit in step 10: 45 seconds.
+
+FAILS
+None.
+
+CONFUSING
+- Steps 2, 11, 14, 16. No left menu at this window width, so there is no actions box "just above Settings". The box is in the sheet that opens from "More" in the bottom bar. It reads "Dela AI actions", a percent such as "1% used", and "7 of 600 this month".
+- Steps 3 to 8. The pink "Support" tab at the right edge sits over the right end of whatever line is behind it as the page scrolls. It covered part of "Hide" on the line "✦ Profile audit" (it read "Hid"), the end of "✦ Write with Dela AI" on the Summary line (it read "Write with Dela A"), and the right side of the "Restore" button. Each could still be clicked a little to the left.
+- Step 5. In the open "Services & skills" row, the reason under "Fix the mismatched categories" stops in the middle of a word. It ends: In the categories box, replace them with ones that fit that work; "Clio" already ma
+- Step 5. With the long "Experience" row open, clicking "Show" on "Services & skills" closed "Experience" and the screen ended up far down the page in "Profile sections". I had to scroll back up to see the row I opened.
+- Steps 4 and 10. After the Summary was replaced with Dela AI's own text and the audit was rerun, the "Summary" row went from "Useful" to "Vague". "Experience" went from "Part missing" to "Useful".
+- Step 8. Under the boxes "Headline" and "Summary" there is a line "✦ Dela AI suggestion" with "Show" at its right. The steps do not mention it. Under "Summary" it went away after "Use this summary".
+- Steps 9 and 10. After "Save changes", the open "Summary" row in the audit card still showed the step 7 proposal with "Use this summary", "Edit first" and "Try again", next to a "Your text now" that was no longer the saved text. It cleared when the audit was rerun.
+- Step 19. At this width the page title "People" is half hidden under the bar that holds "Menu", "Live" and "Stacey Lake (owner)". The table is drawn as labels down the row ("Person:", "Workspaces and plans:", "Flags:", "Actions:"), not as columns.
+- Step 19. The date reads "Dec 24, 5:49 PM" with no year.
+
+SLOW
+- Nothing took longer than 60 seconds.
+- Nothing that should happen at once took longer than 2 seconds.
+- For reference: step 7 rewrite about 24 seconds, step 8 "Write it" about 13 seconds, step 10 audit 45 seconds.
+
+LAYOUT
+- Test freelancer: folded line "✦ Profile audit" above "Profile sections".
+- Second test freelancer: the same folded line.
+- Window width: 496 to 635 pixels, 763 pixels high. Phone layout with a bottom bar, no left menu.
+
+POP-UPS
+None. No OK and Cancel pop-up starting "This may include client" appeared in steps 7, 8 or 10. The browser did not ask about leaving the page in step 11.
+
+ACTIONS USED
+3 in total. Test freelancer 3 (7 to 10). Second test freelancer 0 (3 to 3).
