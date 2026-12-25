@@ -46,8 +46,8 @@ begin
   perform t_ok(dela_int_setting('profile_audit.trial_attempts', 0) = 3 and dela_int_setting('profile_audit.trial_stuck_minutes', 0) = 10
     and (select bool_and(status = 'C' and source like 'Stacey 2026-12-24%' and section = 'Profile audit' and label <> '' and note <> '') and count(*) = 2 from settings
       where key in ('profile_audit.trial_attempts', 'profile_audit.trial_stuck_minutes')), 'three tries for a step and ten minutes before a stuck trial is queued again: both are settings');
-  perform t_ok((select count(*) = 10 and bool_and(has_function_privilege('service_role', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute'))
-    from pg_proc p where p.proname like 'dela_profile_audit_trial%'), 'ten functions, none of them callable from a browser');
+  perform t_ok((select count(*) = 11 and bool_and(has_function_privilege('service_role', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute'))
+    from pg_proc p where p.proname like 'dela_profile_audit_trial%'), 'eleven functions (ten of migration 0822 and the one of fix 1), none of them callable from a browser');
 
   insert into people (bd_member_id, display_name, email) values (9149101, 'Olive Owner', 'olive149b@login.invalid') returning id into boss;
   insert into people (bd_member_id, display_name, email) values (9149102, 'Tess Team', 'tess149b@login.invalid') returning id into team;
