@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-25): step 141 fix, "Import from LinkedIn" seemed to change nothing. BUILT AND TESTED, NOT RELEASED (docs/briefs/step-141-import-from-linkedin.md, "Fix of 2026-12-25")
+- Done: the cause found (the import worked; three sections were unticked, four were added to the form and never saved); the fix in the browser code; the test (tests/pw/linkedin-import-test.js, part 7b).
+- Waiting on Stacey: her word to release.
+- At release, in this order: merge what the site runs; GitHub Tests; the one AI review; record the version. Browser code only.
+- Needs testing after the release: Stacey imports her LinkedIn PDF again on the second test freelancer (docs/PILOT_CHECKS.md, 141-5).
+
 ## Newest (2026-12-25): step 150b, a course or product opens inside Dela AI. BUILT, NOT RELEASED (docs/briefs/step-150b-product-inline.md)
 - Done: "View details" on a product card opens the product's website page in a frame inside Dela AI (no new tab), with "Back to Courses & Products" and "Open on the Lawfecta website"; a direct link; the browser's Back button; search results; the revised help article (wave 114); the tests; the check file.
 - Waiting on Stacey: her OK to release. She said "do not release yet" (another release is running).
