@@ -116,6 +116,8 @@ export const SHOTS = [
   // Step 150: Courses & Products. The products are the test server's stand-in for the website's two post types
   { id: "community-products/1", as: ATT, tab: "community", query: "&view=products", prep: "products", tight: true, tall: 1000, height: 900, boxes: ["#hb-g-learning", "#hb-prod-q", "#hb-prod-cat", ".pr-card .pr-price", ".pr-card .pr-go"] },
   { id: "community-products/2", as: FL, tab: "community", query: "&view=products", prep: "products", tight: true, tall: 1000, height: 900, boxes: [".pr-card .pr-have", ".pr-card button"] },
+  // Step 150b: a product open inside Dela AI. The page in the frame is the test server's stand-in for the website's own
+  { id: "community-products/3", as: ATT, tab: "community", query: "&view=products&product=7501", prep: "products", tight: true, tall: 1000, height: 900, boxes: ["#pr-back", "#pr-site", "#pr-name", "#pr-frame"] },
   // "audit" gives both test freelancers a filled profile. Picture 1 is the second one, who never runs an audit, so the
   // card always shows "Run profile audit". Pictures 2 to 4 are the first one: the audit is run with the button (the
   // test server's stand-in AI answers), then the Headline row is opened, the rewrite is asked for and it is used. A stored
@@ -239,6 +241,11 @@ async function open(browser, bd, tab, query, tall, wide, say) {
   // Step 150: a product's picture lives on the website. Here a plain made-up picture answers, so nothing leaves this machine
   await page.route("https://www.lawfecta.co/images/products/**", (route) => route.fulfill({ contentType: "image/svg+xml",
     body: "<svg xmlns='http://www.w3.org/2000/svg' width='600' height='280'><rect width='600' height='280' fill='#f3e3e8'/><circle cx='300' cy='140' r='54' fill='#8a1c3c' opacity='.85'/><rect x='270' y='122' width='60' height='36' rx='4' fill='#fff'/></svg>" }));
+  // Step 150b: a product's own page lives on the website too. The test server's stand-in page answers for it
+  await page.route((u) => u.host === "www.lawfecta.co" && !u.pathname.startsWith("/images/"), async (route) => {
+    const r = await fetch(BASE + "/test/site" + new URL(route.request().url()).pathname);
+    await route.fulfill({ status: r.status, contentType: "text/html; charset=utf-8", body: await r.text() });
+  });
   // say: the stand-in AI's words in what the page reads from the test server, replaced for the picture only
   if (say) await page.route((u) => u.pathname.includes("/profile/audit"), async (route) => {
     const res = await route.fetch();

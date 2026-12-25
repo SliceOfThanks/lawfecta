@@ -2,6 +2,13 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-25): step 150b, a course or product opens inside Dela AI. BUILT, NOT RELEASED (docs/briefs/step-150b-product-inline.md)
+- Done: "View details" on a product card opens the product's website page in a frame inside Dela AI (no new tab), with "Back to Courses & Products" and "Open on the Lawfecta website"; a direct link; the browser's Back button; search results; the revised help article (wave 114); the tests; the check file.
+- Waiting on Stacey: her OK to release. She said "do not release yet" (another release is running).
+- At release, in this order: merge what the site runs; GitHub Tests; the one AI review; apply migrations 0850 and 0851 and deploy the api function; record the version. It rides on the switch community_products, so it shows to whoever has that switch.
+- Needs testing after the release: docs/tests/step-150b-product-inline-chatgpt-prompt.md (logins proven in the sessions table that day), then Stacey's own test of "Enroll Now", "Review Order" and "Add Credit Card" inside the page, and one purchase (docs/PILOT_CHECKS.md, 150b-1 to 150b-5).
+- If the real pop-ups or the card field do not work inside the frame: the fallback is already there ("Open on the Lawfecta website"). The next step would be a product page drawn by Dela AI with one button to the website's checkout.
+
 ## Newest (2026-12-24): step 152, the profile as an attorney sees it, redesigned. BUILT, NOT RELEASED (docs/briefs/step-152-attorney-profile-redesign.md)
 - Done: the brief; the new page behind the switch talent_profile_v2 (off); the browser suite talent-profile-v2 and the server test; two help articles (wave 113); the fix for Home's "Recent activity" link to a member's articles.
 - Waiting on Stacey: her word to release. No release without her word in that chat.

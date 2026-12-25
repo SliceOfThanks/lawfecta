@@ -8890,6 +8890,16 @@ async function productsList(ctx: Ctx) {
   if (r?.reason === "other_side") return json(ctx, { ok: false, reason: "forbidden" }, 403);
   return json(ctx, r);
 }
+// Step 150b: one product, for the page that shows it inside Dela AI. The same rules as the list: the member's own side
+// only (the Lawfecta Team may name the other one), published only, and only with a page on the website's own host.
+async function productsOne(ctx: Ctx) {
+  const s = await memberSide(ctx), q = ctx.url.searchParams;
+  const id = String(q.get("id") ?? ""), side = String(q.get("side") ?? "");
+  if (await rpc<boolean>(ctx, "dela_products_on", { p_person: s.person_id }).catch(() => false)) await productsFresh(ctx);
+  const r = await rpc<Record<string, any>>(ctx, "dela_products_one", { p_person: s.person_id, p_side: s.side, p_post: /^[0-9]{1,15}$/.test(id) ? id : null, p_want: side === "attorney" || side === "freelancer" ? side : side ? "other" : "" });
+  if (r?.reason === "other_side") return json(ctx, { ok: false, reason: "forbidden" }, 403);
+  return json(ctx, r);
+}
 async function adminProducts(ctx: Ctx) {
   const s = await staff(ctx);
   const post = String(ctx.url.searchParams.get("post") ?? "");
@@ -13970,6 +13980,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /community/programs/tools": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_tools", { p_person: s.person_id, p_side: s.side })); }
       // Step 150: Courses & Products (switches community_hub and community_products)
       case "GET /community/products": return await productsList(ctx);
+      case "GET /community/products/one": return await productsOne(ctx);
       case "GET /admin/products": return await adminProducts(ctx);
       case "POST /admin/products/sync": return await adminProductsSync(ctx);
       case "GET /admin/programs": return await adminPrograms(ctx);
