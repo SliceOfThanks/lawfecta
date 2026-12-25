@@ -662,6 +662,31 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
   // Step 150: {} puts the sample products back; { down: true } makes the website refuse; { posts: [...] } is another list;
   // { extra: [...] } adds posts to the samples
   if (url.pathname === "/test/products" && req.method === "POST") { const b = await req.json().catch(() => ({})); bdProductsDown = b.down === true; bdProducts = Array.isArray(b.posts) ? b.posts : BD_PRODUCTS.map((x) => ({ ...x })).concat(Array.isArray(b.extra) ? b.extra : []); return Response.json({ ok: true, n: bdProducts.length }); }
+  // Step 150b (community-products-test.js): a product's own page on the website, as the browser test shows it in the
+  // frame inside Dela AI. Like the real page it has "Enroll Now", which opens a pop-up drawn on the page itself
+  // ("Review Order", with a form), and then "Add Credit Card". Nothing is bought: the stand-in only shows the pop-ups.
+  if (url.pathname.startsWith("/test/site/")) {
+    const want = url.pathname.slice("/test/site/".length);
+    const row = bdProducts.find((x) => [x.group_filename, x.post_filename].some((f) => f && String(f).split("/").filter(Boolean).join("/") === want) && (x.post_status ?? x.group_status) === "1");
+    if (!row) return new Response("<!doctype html><title>Not found</title><h1 id='product-none'>Page not found</h1>", { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });
+    const esc = (t: unknown) => String(t ?? "").split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split('"').join("&quot;");
+    return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(row.group_name ?? row.post_title)}</title>
+<style>body{margin:0;font-family:sans-serif}header,footer{padding:10px;background:#222;color:#fff}main{padding:16px;min-height:900px}.pop{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}.pop[hidden]{display:none}.pop>div{background:#fff;padding:20px;max-width:90%;border-radius:8px}</style></head>
+<body><div class="header"><header id="bd-head">Lawfecta site header (BD) <a id="bd-account" href="#">My Account</a></header></div><main><h1 id="product-h">${esc(row.group_name ?? row.post_title)}</h1><p id="product-price">${esc(row.post_promo ?? row.post_price)}</p>
+<button type="button" id="enroll">Enroll Now</button> <button type="button" id="bookmark">BOOKMARK</button></main><div class="footer"><footer id="bd-foot">BD footer</footer></div>
+<div class="pop" id="review" role="dialog" aria-label="Review Order" hidden><div><h2>Review Order</h2><form id="order"><label>Have a Promo Code? <input name="promo" id="promo"></label>
+<p><button type="submit" id="buy-yes">Yes, continue with purchase</button> <button type="button" id="buy-no">No, cancel</button></p></form></div></div>
+<div class="pop" id="card" role="dialog" aria-label="Add Credit Card" hidden><div><h2>Add Credit Card</h2><form id="card-form"><label>Name on card <input name="name" id="card-name"></label>
+<p><button type="submit" id="card-save">Save credit card &amp; continue</button> <button type="button" id="card-cancel">Cancel</button></p></form></div></div>
+<script>
+var review = document.getElementById("review"), card = document.getElementById("card");
+document.getElementById("enroll").addEventListener("click", function () { review.hidden = false; });
+document.getElementById("buy-no").addEventListener("click", function () { review.hidden = true; });
+document.getElementById("order").addEventListener("submit", function (e) { e.preventDefault(); review.hidden = true; card.hidden = false; });
+document.getElementById("card-cancel").addEventListener("click", function () { card.hidden = true; });
+document.getElementById("card-form").addEventListener("submit", function (e) { e.preventDefault(); });
+</script></body></html>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+  }
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);

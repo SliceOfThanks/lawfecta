@@ -3,7 +3,8 @@
 // calling the worker until it is done: fresh audits, the rewrite steps of run 1's help items (one drafted from the
 // profile, one from the sample's answers, one left out for lack of answers), and the audit of the changed copy, which
 // carries over what no draft touched. A job started twice never does a step twice. A bad AI answer is tried again and
-// then fails; an AI that is down fails the same way. A sample with a number shaped like an SSN fails with no AI call.
+// then fails; an AI that is down fails the same way. A sample with a number shaped like an SSN fails with no AI call,
+// and its text is cleared from the trial's steps (fix 1). The file puts dela_worker_ok back as it found it.
 // Every AI call is in the AI usage records with 0 actions; no Dela AI action, no member audit and no saved profile is
 // touched. The report's numbers. The samples file of the Lawfecta Team is accepted as it is.
 //   deno test -A supabase/functions/api/profile_audit_trial_test.ts
@@ -129,15 +130,23 @@ const memberState = async () => ({
   profiles: String((await one("select coalesce(md5(string_agg(person_id::text || side || version::text || updated_at::text, '|' order by person_id, side)), '') h from member_profiles")).h),
 });
 let trialA = "";
+// Fix 1 (AI review 151): what dela_worker_ok was before this file put its own in (null: there was none), so the
+// last test can put it back
+let workerOkBefore: string | null = null;
+// A trial left open by this file: one started by a person this file (or an earlier run of it) made up
+const OPEN_TEST_TRIALS = "status in ('queued', 'running') and started_by in (select id from people where email like 'pat%@test.invalid')";
 // After a try that failed the worker waits before the next one. The tests do not: they make that job due at once.
 const dueNow = () => pool.query("update jobs set run_at = now() where kind = 'profile_audit_trial' and status = 'queued' and run_at > now()");
 
 Deno.test("setup: an owner, the worker's secret, and no trial left open", async () => {
+  workerOkBefore = (await one("select case when to_regprocedure('dela_worker_ok(text)') is null then null else pg_get_functiondef(to_regprocedure('dela_worker_ok(text)')) end d")).d;
   await pool.query(`create or replace function dela_worker_ok(p_secret text) returns boolean language sql as $$ select p_secret = '${WORKER}' $$`);
   owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Olive Owner', $2) returning id", [BD + 1, `pat${BD + 1}@test.invalid`])).id;
   await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [owner]);
-  // A run of this file that stopped half way may have left a trial open: only one may be open at a time
-  await pool.query("update profile_audit_trials set status = 'cancelled', finished_at = now() where status in ('queued', 'running')");
+  // A run of this file that stopped half way may have left a trial open: only one may be open at a time. Only such
+  // a trial is closed here (its owner is one of this file's made-up people), never a trial somebody else started.
+  await pool.query("update profile_audit_trials set status = 'cancelled', finished_at = now() where " + OPEN_TEST_TRIALS);
+  assertEquals((await rows("select id from profile_audit_trials where status in ('queued', 'running')")).length, 0, "a trial that this file did not start is open: it is left alone, and this file cannot run beside it");
   W = readWeights((await one("select dela_setting('profile_audit.weights') w")).w)!;
   assert(W, "the weights are a setting");
   before = await memberState();
@@ -460,7 +469,7 @@ Deno.test("a trial whose jobs all died is queued again by the worker and goes on
     [{ trial_id: r.trial_id, turn: 2 }, [["audit", "done", 1], ["audit", "done", 1], ["reaudit", "skipped", 1]], 2]);
   assertEquals((await one("select requeues from profile_audit_trials where id = $1", [r.trial_id])).requeues, 1);
   assertEquals((await start("No longer blocked", BOOKS, 1)).ok, true);
-  await pool.query("update profile_audit_trials set status = 'cancelled', finished_at = now() where status in ('queued', 'running')");
+  await pool.query("update profile_audit_trials set status = 'cancelled', finished_at = now() where status in ('queued', 'running') and started_by = $1", [owner]);
 });
 
 Deno.test("cancel stops a running step, and the answer that comes back late is not stored but its tokens are (findings 2 and 3)", async () => {
@@ -484,26 +493,72 @@ Deno.test("cancel stops a running step, and the answer that comes back late is n
   assertEquals(aiCalls, 1);
 });
 
-Deno.test("a sample with a number shaped like an SSN is failed with no AI call; the other sample runs", async () => {
-  aiCalls = 0; audits.length = 0;
+// Fix 1 (AI review 151): the start stores every sample as it is given, and the check that stops a sample runs in the
+// worker. A stopped sample was never sent to the AI, but its text stayed in the trial's steps. Now the worker clears it.
+const SSN = ["123", "45", "6789"].join("-"); // rules-ok: a made-up number in the shape the check stops
+// Every place a trial writes to: its steps (what was sent, what came back, the reason), its own row, its jobs, the
+// audit log and the AI usage records
+const storedWith = async (text: string) => Number((await one(`select
+  (select count(*) from profile_audit_trial_steps where input::text like $1 or output::text like $1 or error like $1 or sample_label like $1)
+  + (select count(*) from profile_audit_trials where name like $1 or note like $1)
+  + (select count(*) from jobs where kind = 'profile_audit_trial' and (payload::text like $1 or coalesce(last_error, '') like $1))
+  + (select count(*) from audit_log where object_type = 'profile_audit_trial' and detail::text like $1)
+  + (select count(*) from ai_usage where task = 'profile_audit_trial' and coalesce(error, '') like $1) n`, ["%" + text + "%"])).n);
+
+Deno.test("a sample with a number shaped like an SSN is failed with no AI call and its text is cleared; the other sample runs", async () => {
+  aiCalls = 0; audits.length = 0; rpcNames.length = 0;
   auditAnswer = (ask) => ({ levels: allAt(ask, 2) });
-  const ssn = ["123", "45", "6789"].join("-"); // rules-ok: a made-up number in the shape the check stops
-  const r = await start("Trial sensitive", [{ key: "ssn", profile: { ...PARALEGAL, experience: PARALEGAL.experience + " My number is " + ssn + "." } }, { key: "clean", profile: BOOKKEEPER, prefs: { education_none: true } }], 1);
+  const r = await start("Trial sensitive", [{ key: "ssn", label: "With a number", profile: { ...PARALEGAL, experience: PARALEGAL.experience + " My number is " + SSN + "." } }, { key: "clean", profile: BOOKKEEPER, prefs: { education_none: true } }], 1);
   assertEquals(r.ok, true);
+  assertEquals(await storedWith(SSN), 1, "until the worker reaches it, the step holds the sample as it was given");
   assertEquals(await work(r.trial_id), "done");
   const st = await steps(r.trial_id);
   assertEquals(st.map((s) => [s.sample_key, s.kind, s.status, s.attempts]), [["ssn", "audit", "failed", 1], ["clean", "audit", "done", 1], ["clean", "reaudit", "skipped", 1]]);
   assert(String(st[0].error).startsWith("sensitive: "), st[0].error);
   assertEquals([st[0].input_tokens, st[0].output, aiCalls, audits.length], [0, {}, 1, 1]);
-  assert(!audits.some((a) => a.user.includes(ssn)), "the number never reached the AI");
+  assert(!audits.some((a) => a.user.includes(SSN)), "the number never reached the AI");
+  // Fix 1: nothing of the sample is left but its key and its label, and the clean sample keeps its text
+  assertEquals(st[0].input, { key: "ssn", label: "With a number", redacted: true });
+  assertEquals([st[1].input.profile.headline, st[1].input.redacted ?? false], [BOOKKEEPER.headline, false]);
+  assertEquals(await storedWith(SSN), 0, "the number is stored nowhere");
+  assertEquals(rpcNames.filter((x) => x === "dela_profile_audit_trial_step_redact").length, 1);
+  assertEquals((await rows("select detail from audit_log where action = 'profile_audit_trial_redacted' and object_id = $1", [r.trial_id])).map((x) => x.detail), [{ sample: "ssn", steps_cleared: 1, steps_ended: 0 }]);
   // An answer of the sample that holds such a number stops the rewrite the same way
   aiCalls = 0; rewrites.length = 0;
   auditAnswer = (ask) => ({ levels: allAt(ask, 2), help: [HELP[1]] });
-  const r2 = await start("Trial sensitive answer", [{ key: "ans", profile: PARALEGAL, answers: { experience: ["My number is " + ssn + "."] } }], 1);
+  const r2 = await start("Trial sensitive answer", [{ key: "ans", profile: PARALEGAL, answers: { experience: ["My number is " + SSN + "."] } }], 1);
   assertEquals(await work(r2.trial_id), "done");
   const st2 = await steps(r2.trial_id);
-  assertEquals(st2.map((s) => [s.kind, s.status, s.error.split(" ")[0]]), [["audit", "done", ""], ["rewrite", "failed", "sensitive:"], ["reaudit", "skipped", "no_rewrites"]]);
+  // Fix 1: the sample's text is cleared from the finished audit too (it held the same answers), and no audit of a
+  // changed copy is made for it. The audit's result stays: it judged a profile that passed the check.
+  assertEquals(st2.map((s) => [s.kind, s.status, s.error.split(" ")[0], s.input]), [["audit", "done", "", { key: "ans", label: "ans", redacted: true }], ["rewrite", "failed", "sensitive:", { key: "ans", label: "ans", redacted: true }]]);
+  assert(typeof st2[0].score === "number" && Object.keys(st2[0].output.levels).length > 0, "the result of the finished audit stays");
   assertEquals([aiCalls, rewrites.length], [1, 0]);
+  assertEquals(await storedWith(SSN), 0, "the answer with the number is stored nowhere");
+});
+
+Deno.test("fix 1: the other steps of a stopped sample end with no check and no AI call, and a cleared step that is handed out again ends the same way", async () => {
+  aiCalls = 0; audits.length = 0; rpcNames.length = 0;
+  auditAnswer = (ask) => ({ levels: allAt(ask, 2) });
+  // Three fresh audits of one sample: the check stops the first, and the two that wait never start
+  const r = await start("Trial sensitive runs", [{ key: "ssn", profile: { ...PARALEGAL, summary: "Reach me with " + SSN + "." }, answers: { summary: ["Also " + SSN] } }], 3);
+  assertEquals(await storedWith(SSN), 3);
+  assertEquals(await work(r.trial_id), "failed");
+  const st = await steps(r.trial_id);
+  assertEquals(st.map((s) => [s.run_no, s.status, s.error.split(" ")[0], s.attempts, s.input]),
+    [[1, "failed", "sensitive:", 1, { key: "ssn", label: "ssn", redacted: true }], [2, "failed", "sensitive_data", 0, { key: "ssn", label: "ssn", redacted: true }], [3, "failed", "sensitive_data", 0, { key: "ssn", label: "ssn", redacted: true }]]);
+  assertEquals([aiCalls, await storedWith(SSN)], [0, 0]);
+  const rep = await report(r.trial_id);
+  assertEquals([rep.trial.status, rep.not_done.length, JSON.stringify(rep).includes(SSN)], ["failed", 3, false]);
+  // A step whose text was cleared while it was running (the worker stopped right after clearing) is handed out again
+  // to its job: the worker ends it as failed, and asks nothing
+  const r2 = await start("Trial cleared and left", [{ key: "left", profile: { ...PARALEGAL, summary: "Reach me with " + SSN + "." } }], 1);
+  const n = (await one("select dela_profile_audit_trial_next($1, 1) r", [r2.trial_id])).r;
+  assertEquals((await one("select dela_profile_audit_trial_step_redact($1) r", [n.step.id])).r, { ok: true, steps_cleared: 1, steps_ended: 0 });
+  assertEquals(await work(r2.trial_id), "failed");
+  const st2 = await steps(r2.trial_id);
+  assertEquals(st2.map((s) => [s.status, s.error, s.attempts, s.input]), [["failed", "sensitive_data", 2, { key: "left", label: "left", redacted: true }]]);
+  assertEquals([aiCalls, await storedWith(SSN)], [0, 0]);
 });
 
 Deno.test("the Lawfecta Team's samples file: eight made-up profiles, accepted as they are, with nothing the checks stop", async () => {
@@ -550,5 +605,8 @@ Deno.test("after all of it: still no Dela AI action, no member audit and no save
 });
 
 Deno.test("cleanup", async () => {
+  // Fix 1 (AI review 151): dela_worker_ok goes back to what it was before this file (or away, if there was none)
+  if (workerOkBefore) await pool.query(workerOkBefore);
+  else await pool.query("drop function if exists dela_worker_ok(text)");
   await pool.end();
 });

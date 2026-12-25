@@ -136,3 +136,22 @@ Part of the Community plan (docs/briefs/community-hub-plan.md, "Member Vault"). 
 4. Until then: nothing that must stay members-only goes in a vault, and no vault address is written in the code repository, which is public.
 5. When it is built: a switch that starts off, the Help Center article "Member Vault" revised, one check for each side, and new library addresses if the old ones were shared.
 Hand-off for the public roadmap: docs/handoff/roadmap-2027-member-vault-private.md.
+
+## 2027 evaluation: the profile quality score, where "Strong" starts and stricter Experience scoring (Stacey 2026-12-25: "Add to 2027 roadmap to reevaluate: move Strong to 90 and build the stricter Experience scoring")
+Where it stands: the profile audit (step 149) is open to every freelancer as release record 80. The score sits behind its own switch, profile_audit_score, which is on for the Lawfecta Team only; members see levels and help, no number. Two score trials on made-up sample profiles ran on 2026-12-24 and 2026-12-25 (docs/tests/reports/step-149-score-trial-2026-12-24.md). They showed the order is right (thin 20 to 26, middling 39 to 60, decent 74 to 76, clear 97 to 100) and found the two points below. Nothing here is built. Reevaluate both in 2027 before the score opens to members.
+1. Move the start of "Strong" from 85 to 90. Why: in the second trial every profile that used its drafts landed at 89 to 94, so "Strong" at 85 is reached in one sitting. The bands are the setting profile_audit.bands (today: below 40 "Getting started", 40 to 64 "Taking shape", 65 to 84 "Clear", 85 and up "Strong"). It is a business number, so it changes on Stacey's word, in settings, with the help article "Get a profile audit from Dela AI" checked for any band it names.
+2. Stricter Experience scoring. Why: a sample whose whole Experience was "Five years of bookkeeping." scored 83 to 93, because its clear Summary earned the Experience lines that the rubric credits "wherever they appear". Evaluate: an Experience box with one short line cannot score above "Vague" on the Experience lines; what counts as "short" is a setting; the lines credited from the Summary are capped at "Useful". Experience is 40 of the 100 points.
+3. To do with it:
+   - A third trial with the same samples (tools/profile_audit_trial/samples.json and samples2.json) to compare before and after, with the trial tool of step 149b.
+   - Look again at how far a first audit of a middling profile moves between runs (up to 10 points in the second trial, enough to cross a band). Members do not see it move, because a line is judged again only when its box changed.
+   - The client information reminder stops a profile whose own work is health related (a medical records summarizer in the second trial). Check it against real members (pilot check 149-3).
+   - Then Stacey decides whether profile_audit_score opens to members.
+
+## 2027: Community and Courses & Products, the non-critical follow-ups (Stacey 2026-12-25: "onlt build critical things otherwise add to 2027 roadmap")
+Left open by AI reviews 149, 150 and 154 and by the agent reports. None stops a member from using Community. Each fix ships with its test.
+1. Courses & Products, behaviour: an open product closes when the member leaves Community by the left menu; a second click on "View details" does not add a second Back step; "Try again" on a failed one-product read; the last list is kept when the website briefly answers "not found"; ordinary posts are still read when the groups list answers an error.
+2. Courses & Products, tests only: a group product (long number) on the one-product read and "You have this" with the group's own product id; a test that fails without the date fix; a closed workspace on dela_products_one; migration 0848 leaves an edited field list alone; the finance role and audit row on the admin "Products" read; more than one page of products.
+3. Help articles and pictures: "up to an hour" reworded from the setting; community-hub.md row of links; community-vault.md steps 1, 4 and 5 and picture 2; the older community.md; the Courses & Products pictures retaken with real products.
+4. Community, smaller items: the label count sent to members covers every space; a closed discussion in the label count; reworded messages; steadier gen-bg-test.js.
+5. A product page template on the website without the site header and footer, so the page inside Dela AI shows the product only.
+Built sooner only if Stacey or a member reports that one of these blocks real use.

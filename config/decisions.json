@@ -2827,7 +2827,7 @@
           "unit": "tries",
           "status": "C",
           "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
-          "note": "The first try and the tries after an AI error, an unusable answer or a worker that stopped. A step that has used them all ends as failed. This is the most AI calls one step can cost."
+          "note": "A whole number from 1 to 10. The first try and the tries after an AI error, an unusable answer or a worker that stopped. A step that has used them all ends as failed. This is the most AI calls one step can cost."
         },
         {
           "key": "profile_audit.trial_stuck_minutes",
@@ -2836,7 +2836,7 @@
           "unit": "minutes",
           "status": "C",
           "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
-          "note": "A trial whose background jobs all died would otherwise stay running and block every new trial. 0 turns this off."
+          "note": "A whole number from 0 to 1440. A trial whose background jobs all died would otherwise stay running and block every new trial. 0 turns this off."
         }
       ]
     }

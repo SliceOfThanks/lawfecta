@@ -15,12 +15,17 @@ const BD = await numberBlock();
 const TYPE_ATT = BD + 900, TYPE_FL = BD + 901; // made-up post type ids, this file's own
 let site: "ok" | "refuse" = "ok";
 let posts: Array<Record<string, unknown>> = [];
+let groups: Array<Record<string, unknown>> = []; // multi-image posts, which is where the website keeps a digital product
 const calls: string[] = [];
 const fakeFetch = (async (input: string | URL | Request) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
   calls.push(url.pathname + url.search);
   if (url.hostname !== "www.lawfecta.co") return new Response("{}", { status: 404 });
   if (site === "refuse") return Response.json({ status: "error", message: "The website is busy" }, { status: 500 });
+  if (url.pathname === "/api/v2/users_portfolio_groups/get" && url.searchParams.get("property") === "data_id") {
+    const g = groups.filter((x) => String(x.data_id) === url.searchParams.get("property_value"));
+    return g.length ? Response.json({ status: "success", total: String(g.length), message: g }) : Response.json({ status: "error", message: "No records found" });
+  }
   if (url.pathname === "/api/v2/data_posts/get" && url.searchParams.get("property") === "data_id") return Response.json({ status: "success", message: posts.filter((x) => String(x.data_id) === url.searchParams.get("property_value")) });
   return new Response("{}", { status: 404 });
 }) as typeof fetch;
@@ -113,7 +118,7 @@ Deno.test("an attorney sees only the attorney products, as the website gives the
   assertEquals(r.categories, ["Courses", "Templates"]);
   assert(r.fetched_at && r.website_ok === true);
   const n = productCalls();
-  assertEquals(n, 2, "the website was asked once for each post type");
+  assertEquals(n, 4, "the website was asked once for each post type: its groups list, then its posts list when no group is there");
   await get("/community/products", att);
   assertEquals(productCalls(), n, "a second visit reads Dela AI's copy");
   assertEquals(titles(await get("/community/products?q=intake", att)), ["Firm Intake Toolkit"]);
@@ -140,6 +145,33 @@ Deno.test("a freelancer sees only the freelancer products, and the other side is
   const t = await get("/community/products?side=freelancer", team);
   assertEquals([t.audience, t.team, titles(t).length], ["freelancer", true, 2]);
   assertEquals((await get("/community/products", team)).audience, "attorney");
+});
+
+// Step 150b (docs/briefs/step-150b-product-inline.md): one product, for the page that shows it inside Dela AI
+Deno.test("one product opens for a member of its side only, and only with a page on the website", async () => {
+  const r = await get("/community/products/one?id=" + P(1), att);
+  assertEquals([r.ok, r.audience, r.site_host], [true, "attorney", "www.lawfecta.co"], JSON.stringify(r));
+  assertEquals([r.product.id, r.product.title, r.product.price, r.product.category, r.product.url], [P(1), "Firm Intake Toolkit", "$49.00", "Templates", "https://www.lawfecta.co/attorney-resources/firm-intake-toolkit"]);
+  assert(Number.isInteger(r.wait_seconds) && r.wait_seconds >= 3 && r.wait_seconds <= 120, "the wait before the fallback comes from settings");
+  assert(!JSON.stringify(r).includes("should-not-be-kept") && !("raw" in r.product), "what the website sent is not in a member's answer");
+  assertEquals((await get("/community/products/one?id=" + P(5), fl)).product.title, "Paratechnologist Course");
+  // The other side, an unpublished product, a product with no page on the website, an unknown id, no id, a bad id
+  for (const [who, id, why] of [[att, P(5), "the other side"], [fl, P(1), "the other side"], [att, P(3), "unpublished"], [att, P(2), "a link on another site"], [att, P(4), "a script link"], [att, P(99), "unknown"], [att, "", "no id"],
+    [att, "abc", "not a number"], [att, P(1) + "%27%20or%201=1", "not a number"]] as Array<[M, string, string]>) {
+    const x = await get("/community/products/one?id=" + id, who);
+    assertEquals([x.ok, x.reason, x.product], [false, "not_found", undefined], why + " does not open");
+  }
+  // Naming the other side is refused, except for the Lawfecta Team
+  for (const [who, side] of [[fl, "attorney"], [att, "freelancer"], [att, "both"]] as Array<[M, string]>) {
+    const x = await call("GET", "/community/products/one?id=" + P(5) + "&side=" + side, who);
+    assertEquals([x.status, x.body.reason, x.body.product], [403, "forbidden", undefined], "a member naming " + side + " is refused");
+  }
+  const t = await get("/community/products/one?id=" + P(5) + "&side=freelancer", team);
+  assertEquals([t.ok, t.audience, t.product.title], [true, "freelancer", "Paratechnologist Course"], "the Lawfecta Team may open a product of the other side");
+  // Closed with the switch
+  await sw("community_products", "off");
+  assertEquals((await get("/community/products/one?id=" + P(1), att)).reason, "not_open");
+  await sw("community_products", "everyone");
 });
 
 Deno.test("a product that is a program the member is enrolled in says so", async () => {
@@ -213,6 +245,23 @@ Deno.test("the field names are one setting, and the Team sees what the website s
   // A post type of 0 turns a side off
   await setTo("community.products_attorney_post_type", 0);
   assertEquals((await get("/community/products", att)).total, 0);
+});
+
+Deno.test("a digital product is read from the website's groups list, under the names it uses there", async () => {
+  // Fix 2026-12-25: the real products were in users_portfolio_groups; data_posts answered with no row and the page stayed empty
+  await setTo("community.products_attorney_post_type", TYPE_ATT);
+  await setTo("community.products_fields", { title: ["group_name", "post_title"], description: ["group_desc"], price: ["post_promo"], link: ["group_filename"], image: ["post_image"], category: ["group_category"], product_id: ["post_id"] });
+  posts = [];
+  groups = [{ group_id: "11", data_id: String(TYPE_ATT), data_type: "4", group_status: "1", group_name: "Law Firm Growth Sprint: January 2027", group_desc: "<h2>Who it is for</h2><p>Firms &mdash; small &#8217;uns &ldquo;too&rdquo;</p>", revision_timestamp: "1766600000", post_promo: "", group_filename: "attorney-resources/law-firm-growth-sprint-january-2027", post_image: "", group_category: "", group_token: "tok-1" },
+    { group_id: "12", data_id: String(TYPE_ATT), data_type: "4", group_status: "0", group_name: "A draft", group_filename: "attorney-resources/a-draft" }];
+  const s = await call("POST", "/admin/products/sync", team, {});
+  assertEquals([s.status, s.body.read_ok], [200, true], JSON.stringify(s.body));
+  const r = await get("/community/products", att);
+  assertEquals(titles(r), ["Law Firm Growth Sprint: January 2027"], "the published group shows; the draft does not");
+  assertEquals([r.products[0].text, r.products[0].price, r.products[0].url, r.products[0].image_url], ["Who it is for Firms - small 'uns \"too\"", "", "https://www.lawfecta.co/attorney-resources/law-firm-growth-sprint-january-2027", null], "a heading ends its line and the editor's entities read as letters; a number that is no date does not stop the read");
+  const row = await one("select post_id::text as id, product_ref, raw->>'group_token' as tok from bd_posts where kind = 'product_attorney' and title like 'Law Firm%'");
+  assertEquals([row.id, row.product_ref, row.tok], ["9000000000011", "11", "(not kept)"], "kept apart from a post with the same number; the product number is the group's own; the token is not kept");
+  groups = [];
 });
 
 Deno.test("a row of another kind is never overwritten by a product", async () => {

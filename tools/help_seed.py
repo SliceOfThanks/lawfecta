@@ -146,7 +146,11 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "112": ROOT / "supabase" / "migrations" / "0832_help_profile_audit_fix1.sql",
          # Wave 113: the freelancer profile as an attorney sees it, new design (step 152, switch talent_profile_v2);
          # 0840 is the step's feature migration. (Written as wave 112; the profile audit's fix 1 released first.)
-         "113": ROOT / "supabase" / "migrations" / "0841_help_talent_profile_v2.sql"}
+         "113": ROOT / "supabase" / "migrations" / "0841_help_talent_profile_v2.sql",
+         # Wave 114 adds no article (step 150b): "Courses & Products" with a product opening inside Dela AI ("View
+         # details", "Back to Courses & Products", "Open on the Lawfecta website"). 0850 is the step's feature
+         # migration; 0842 is the fix that reads products from the website's groups list
+         "114": ROOT / "supabase" / "migrations" / "0851_help_product_inline.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

@@ -652,7 +652,7 @@
       var wsWant = dwOnAsk() && v2() && dw.page !== "chat" ? dw.page : "", wsKeep = dwOnAsk() && !chat.ws;
       var docWant = wsWant === "opportunities" && dw.pb ? dw.pb : wsWant === "changes" && dw.chg ? dw.chg : "", handWant = wsWant === "handoff" && dw.hand ? dw.hand : "", draftWant = (wsWant === "gig" || wsWant === "preview") && dw.gig ? dw.gig : "";
       if (u.searchParams.get("tab") === tab && (wsKeep || ((u.searchParams.get("ws") || "") === wsWant && (u.searchParams.get("doc") || "") === docWant && (u.searchParams.get("handoff") || "") === handWant && (u.searchParams.get("draft") || "") === draftWant))) return;
-      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "ptab", "article", "write", "open"].forEach(function (k) { u.searchParams.delete(k); });
+      if (u.searchParams.get("tab") !== tab) ["gig", "view", "product", "pb", "thread", "meeting", "person", "ptab", "article", "write", "open"].forEach(function (k) { u.searchParams.delete(k); });
       u.searchParams.set("tab", tab);
       if (!wsKeep) [["ws", wsWant], ["doc", docWant], ["handoff", handWant], ["draft", draftWant]].forEach(function (kv) { if (kv[1]) u.searchParams.set(kv[0], kv[1]); else u.searchParams.delete(kv[0]); });
       history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -6719,6 +6719,38 @@
     return b;
   }
   function paFocus(id) { var n = id ? profEl.querySelector("#" + id) : null; if (n && n.focus) n.focus({ preventScroll: true }); }
+  // Fix 3 (live check of 2026-12-24): with a long row open, "Show" on a row below it closes the long one, the page gets
+  // shorter and the row that was clicked is left above the screen. After a row opens, its heading is brought into
+  // view: only when it is out of view (above the sticky top bar or the website's own header, or below the screen or
+  // the bottom menu), with one jump and no animation, so nothing chases the page while it settles. The page itself
+  // scrolls in both layouts (the folded card and the third column), or the nearest box that scrolls when there is one.
+  function paTopEdge() {
+    var edge = 0;
+    try {
+      edge = parseFloat(getComputedStyle(app).getPropertyValue("--dela-top")) || 0;
+      var bar = app.querySelector(".top"), cs = bar ? getComputedStyle(bar) : null;
+      if (cs && (cs.position === "sticky" || cs.position === "fixed") && bar.getClientRects().length) edge = (parseFloat(cs.top) || 0) + bar.offsetHeight;
+    } catch (e) { /* the page's own top is used */ }
+    return edge;
+  }
+  function paSee(id) {
+    var n = id && profEl ? profEl.querySelector("#" + id) : null;
+    if (!n || !n.getClientRects || !n.getClientRects().length) return;
+    var top = paTopEdge() + 8, b = n.getBoundingClientRect(), low = window.innerHeight || document.documentElement.clientHeight;
+    var nav = app.querySelector(".nl-bar"), nb = nav && nav.getClientRects().length ? nav.getBoundingClientRect() : null;
+    if (nb && nb.top > 0 && nb.top < low) low = nb.top;
+    var box = null;
+    for (var e = n.parentNode; e && !box; e = e.parentNode || e.host) {
+      if (e.nodeType !== 1 || e === document.body || e === document.documentElement) continue;
+      var oy = getComputedStyle(e).overflowY;
+      if ((oy === "auto" || oy === "scroll") && e.scrollHeight > e.clientHeight + 1) box = e;
+    }
+    if (box) { var bb = box.getBoundingClientRect(); top = Math.max(top, bb.top + 8); low = Math.min(low, bb.bottom); }
+    if (b.top >= top - 1 && b.bottom <= low + 1) return;
+    var by = Math.round(b.top - top);
+    if (box) { box.scrollTop += by; return; }
+    try { window.scrollBy({ top: by, left: 0, behavior: "instant" }); } catch (e2) { window.scrollBy(0, by); }
+  }
   function paParts() { var s = prof.pa, a = s && s.data && s.data.audit; return (a && a.parts) || []; }
   function paFind(id) { var hit = null; paParts().forEach(function (p) { if (p.item && p.item.id === id) hit = p.item; }); return hit; }
   function paPartOf(id) { var hit = null; paParts().forEach(function (p) { if (p.item && p.item.id === id) hit = p; }); return hit; }
@@ -6956,7 +6988,7 @@
       body.appendChild(h("p", { class: "pa-gone" }, gBtn));
       if (s.dismissedOpen) body.appendChild(h("ul", { class: "pa-gone-list", id: "pa-dismissed-list" }, gone.map(function (p) {
         var name = p.label + (p.item.title ? ": " + p.item.title : "");
-        return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, disabled: paPosting(p.item) ? "" : null, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); } }, "Restore"));
+        return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, disabled: paPosting(p.item) ? "" : null, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); paSee("pa-row-" + p.key); } }, "Restore"));
       })));
     }
     return card;
@@ -6971,7 +7003,7 @@
     var meta = d.score_on === true && !(d.audit && d.audit.held) && typeof p.points === "number" && typeof p.max === "number" ? (p.max > 0 ? p.points + " of " + p.max : "Not applicable") : paLowest(p);
     var inDraft = !!(it && it.target_field && s.applied[it.target_field] && s.applied[it.target_field].itemId === it.id);
     var row = h("div", { class: "pa-row", "data-part": p.key });
-    row.appendChild(h("button", { type: "button", class: "pa-row-h", id: "pa-row-" + p.key, "aria-expanded": String(open), "aria-controls": open ? "pa-part-" + p.key : null, onclick: function () { s.part = open ? "" : p.key; paMount("pa-row-" + p.key); } },
+    row.appendChild(h("button", { type: "button", class: "pa-row-h", id: "pa-row-" + p.key, "aria-expanded": String(open), "aria-controls": open ? "pa-part-" + p.key : null, onclick: function () { s.part = open ? "" : p.key; paMount("pa-row-" + p.key); if (!open) paSee("pa-row-" + p.key); } },
       h("span", { class: "grow", text: p.label }), inDraft ? h("span", { class: "pa-pill pa-draft", text: "In your draft" }) : null, h("span", { class: "pa-meta", text: meta }), h("span", { class: "pa-show", text: open ? "Hide" : "Show" })));
     if (!open) return row;
     var part = h("div", { class: "pa-part", id: "pa-part-" + p.key, role: "region", "aria-labelledby": "pa-row-" + p.key });
@@ -7224,7 +7256,19 @@
         a.stale = true;
         if (t(now.headline) || t(now.summary) || t(now.experience)) { s.data.can_run = true; s.data.cannot_reason = ""; }
       }
-      paParts().forEach(function (p) { var f = p.item && p.item.target_field; if (f && t(now[f]) !== t(was[f])) p.item.text_changed = true; });
+      paParts().forEach(function (p) {
+        var it = p.item, f = it && it.target_field;
+        if (!f || t(now[f]) === t(was[f])) return;
+        it.text_changed = true;
+        // Fix 3 (live check of 2026-12-24): a proposal was written for the text the box held before this save. The box is
+        // saved with other text now, so the proposal is put away: the row in the card and the row under the box go back
+        // to the button ("Rewrite my summary", or the questions). A proposal the member used (the box holds it) stays,
+        // and so does one for a box whose saved text did not change. The server answers the same way on the next read.
+        if (it.rewrite && t(now[f]) !== paFit(f, it.rewrite).trim()) {
+          it.rewrite = ""; it.left_out = ""; delete it.software;
+          delete s.soft[it.id]; delete s.itemMsg[it.id]; delete s.itemBad[it.id];
+        }
+      });
     }
     paMount();
   }
@@ -17755,7 +17799,7 @@
       if (hub.view !== "search" && !views.some(function (x) { return x[0] === hub.view; })) hub.view = "overview";
       if (!spaces.some(function (s) { return s.key === hub.space; })) hub.space = spaces.length ? spaces[0].key : "";
       var spaceOf = function (k) { return spaces.filter(function (s) { return s.key === k; })[0] || null; };
-      function go(view) { hub.view = view; hub.offset = 0; blogOpen = null; evOpen = null; paint(); }
+      function go(view) { hub.view = view; hub.offset = 0; blogOpen = null; evOpen = null; prodShut(); paint(); }
 
       // The heading, the search box and the row of links
       var find = h("input", { id: "hb-find", type: "search", "aria-label": "Search Community", maxlength: "80", placeholder: "Search discussions and articles", value: hub.find });
@@ -18575,21 +18619,29 @@
   }
   // The frame a tool shows in: only an https address is shown; while it loads a line says so; if it has not shown
   // after the wait from settings, a clear fallback offers "Open in a new tab" and "Try again"
-  function pgFrame(r) {
+  // Step 150b: a product's page on the website shows in the same frame, with its own words (w). A tool passes none.
+  function pgFrame(r, w) {
+    w = w || {};
     var wrap = h("div", { class: "pg-frame" });
     var ok = /^https:\/\//.test(r.url || "");
     function fallback() {
       D.clear(wrap);
-      wrap.appendChild(h("div", { class: "pg-fall", role: "alert" }, h("h3", { text: "This tool did not open here" }), h("p", { text: "It may need a moment, or your browser may have stopped it. You can open it in its own tab." }),
-        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;justify-content:center" }, ok ? h("a", { class: "pg-btn", href: r.url, target: "_blank", rel: "noopener" }, "Open in a new tab") : null,
+      wrap.appendChild(h("div", { class: "pg-fall", role: "alert" }, h("h3", { text: w.failed || "This tool did not open here" }), h("p", { text: w.why || "It may need a moment, or your browser may have stopped it. You can open it in its own tab." }),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;justify-content:center" }, ok ? h("a", { class: "pg-btn", href: r.url, target: "_blank", rel: "noopener" }, w.out || "Open in a new tab") : null,
           ok ? h("button", { class: "ghost small", type: "button", onclick: load }, "Try again") : null)));
     }
     function load() {
       D.clear(wrap);
-      var wait = h("p", { class: "muted pg-wait", text: "Opening the tool..." });
-      var fr = h("iframe", { class: "pg-if", title: r.tool.title, src: r.url, referrerpolicy: "strict-origin-when-cross-origin", allow: "clipboard-write; fullscreen" });
+      var wait = h("p", { class: "muted pg-wait", text: w.wait || "Opening the tool..." });
+      var fr = h("iframe", { class: "pg-if", title: r.tool.title, src: r.url, referrerpolicy: "strict-origin-when-cross-origin", allow: w.allow || "clipboard-write; fullscreen" });
       var timer = setTimeout(function () { if (fr.isConnected) fallback(); }, Math.max(3, Number(r.wait_seconds) || 0) * 1000);
-      fr.addEventListener("load", function () { clearTimeout(timer); wait.remove(); fr.classList.add("on"); });
+      fr.addEventListener("load", function () {
+        clearTimeout(timer);
+        // A product's page is the website's whole page: its own header bar and footer are left out, so the page
+        // inside Dela AI shows the product only. Every page the frame loads gets this, also after a link in it
+        if (w.hide) { try { var fd = fr.contentDocument; if (fd && fd.head && !fd.getElementById("dela-hide")) { var st = fd.createElement("style"); st.id = "dela-hide"; st.textContent = w.hide + "{display:none!important}body{padding-top:0!important;margin-top:0!important}"; fd.head.appendChild(st); } } catch (eh) { /* a page of another site keeps its own look */ } }
+        wait.remove(); fr.classList.add("on");
+      });
       fr.addEventListener("error", function () { clearTimeout(timer); fallback(); });
       wrap.appendChild(wait); wrap.appendChild(fr);
     }
@@ -18930,13 +18982,16 @@
   // ---------- Step 150: Courses & Products (docs/briefs/step-150-community-products.md) ----------
   // Behind the switches community_hub and community_products. The website sells Lawfecta's courses and products; this
   // page lists the ones for the member's own workspace (attorneys, or freelancers and agencies: the server picks, and
-  // refuses the other side) and each card opens the product's own page on the website in a new tab. Nothing is bought
-  // in Dela AI. The price is the website's own text. With step 146 on, the page is an entry of the "Learning" menu,
+  // refuses the other side) and each card opens the product's own page (since step 150b inside Dela AI, below). Dela AI
+  // itself sells nothing and takes no card. The price is the website's own text. With step 146 on, the page is an entry of the "Learning" menu,
   // after "My Programs"; without it, "Learning" is one link and the page is a section there, as step 148 does.
+  // Step 150b (docs/briefs/step-150b-product-inline.md, Stacey 2026-12-24: "i want them to open on th epage not in a
+  // new tab"): "View details" opens the product's website page in a frame inside Dela AI (pr.open), the frame of the
+  // program tools. Buying stays the website's own: its pop-ups and its card field run inside that frame.
   function prodOn() { return hubOn() && !!(me.switches || {}).community_products; }
-  var pr = { q: "", category: "", side: "", read: false };
+  var pr = { q: "", category: "", side: "", read: false, open: "", mine: "", gone: false, backOn: false };
   var PR_NAME = "Courses & Products";
-  HUB_LEARN.push({ key: "products", name: PR_NAME, sort: 20, on: function () { return prodOn() && !hubMarketOn(); }, draw: function (box, repaint) { hubProducts(box, repaint); } });
+  HUB_LEARN.push({ key: "products", name: PR_NAME, sort: 20, on: function () { return prodOn() && !hubMarketOn(); }, draw: function (box, repaint) { hubProducts(box, repaint); }, reset: prodShut });
   function hubProductsNav(views) {
     if (!prodOn()) return;
     if (hubMarketOn()) {
@@ -18950,8 +19005,37 @@
       pr.read = true;
       var want = "";
       try { want = new URLSearchParams(location.search).get("view") || ""; } catch (e) { want = ""; }
-      if (want === "products") prodGo();
+      if (want === "products") {
+        prodGo();
+        // Step 150b: the link can name one product (&product=ID), which opens inside Dela AI
+        var one = "";
+        try { one = new URLSearchParams(location.search).get("product") || ""; } catch (e2) { one = ""; }
+        if (one) { if (/^[0-9]{1,15}$/.test(one)) { pr.open = one; pr.mine = me.side; } else { pr.gone = true; prodAddress("", false); } }
+      }
     }
+    prodBack();
+  }
+  // The open product is part of the address, so a reload or a shared link opens it. push: opening one adds a step to
+  // the browser's history, so the browser's Back button returns to the list (as a profile in Talent does).
+  function prodAddress(id, push) {
+    try {
+      var u = new URL(location.href);
+      if (id) { u.searchParams.set("tab", "community"); u.searchParams.set("view", "products"); u.searchParams.set("product", id); } else u.searchParams.delete("product");
+      history[push ? "pushState" : "replaceState"](null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* the address stays */ }
+  }
+  function prodOpen(id, repaint) { pr.open = String(id); pr.mine = me.side; pr.gone = false; prodAddress(pr.open, true); prodGo(); repaint(); window.scrollTo(0, 0); }
+  // Close the open product without drawing: another link of Community's row, or another workspace
+  function prodShut() { if (!pr.open) return; pr.open = ""; prodAddress("", false); }
+  function prodBack() {
+    if (pr.backOn) return; pr.backOn = true;
+    window.addEventListener("popstate", function () {
+      if (tab !== "community" || !prodOn()) return;
+      var want = ""; try { want = new URLSearchParams(location.search).get("product") || ""; } catch (e) { want = ""; }
+      if (!/^[0-9]{1,15}$/.test(want)) want = "";
+      if (want === pr.open) return;
+      pr.open = want; pr.mine = me.side; if (want) prodGo(); draw();
+    });
   }
   // Where the page lives depends on whether the Learning menu of step 146 is there
   function prodGo() { if (hubMarketOn()) hub.view = "products"; else { hub.view = "learning"; hub.learn = "products"; } }
@@ -18966,11 +19050,43 @@
   function prodOnSite(url, host) {
     try { var u = new URL(String(url || "")); return !!host && u.protocol === "https:" && u.host === host && !u.username && !u.password; } catch (e) { return false; }
   }
-  // The button of a product: "Open in My Programs" for a member who has it, or the product's page on the website
+  // The button of a product: "View details" opens its website page inside Dela AI (step 150b). A member who has the
+  // product gets "Open in My Programs" first, and "View details" as a quieter link beside it. Only a product with a
+  // page on the website's own host can open.
   function prodAction(x, host, repaint) {
-    if (x.program_id && pgOn()) return h("button", { class: "small", type: "button", "aria-label": "Open in My Programs: " + x.title, onclick: function () { pgWant(x.program_id); repaint(); window.scrollTo(0, 0); } }, "Open in My Programs");
-    if (!prodOnSite(x.url, host)) return h("span", { class: "muted small pr-nolink", text: "The page for this one is not ready yet." });
-    return h("a", { class: "pg-btn o pr-go", href: x.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "View on Lawfecta: " + x.title + " (opens in a new tab)" }, "View on Lawfecta");
+    var page = prodOnSite(x.url, host), view = function () { prodOpen(x.id, repaint); };
+    if (x.program_id && pgOn()) return h("span", { class: "pr-acts" }, h("button", { class: "small", type: "button", "aria-label": "Open in My Programs: " + x.title, onclick: function () { prodShut(); pgWant(x.program_id); repaint(); window.scrollTo(0, 0); } }, "Open in My Programs"),
+      page ? h("button", { class: "hb-link pr-go", type: "button", "aria-label": "View details: " + x.title, onclick: view }, "View details") : null);
+    if (!page) return h("span", { class: "muted small pr-nolink", text: "The page for this one is not ready yet." });
+    return h("button", { class: "small pr-go", type: "button", "aria-label": "View details: " + x.title, onclick: view }, "View details");
+  }
+  // Step 150b: one product open inside Dela AI. "Back to Courses & Products" at the top left, "Open on the Lawfecta
+  // website" at the top right (the one link that opens a new tab), the product's name, and its website page in the
+  // frame of the program tools. A product this member may not see closes to the list, which says so once.
+  function prodPage(box, repaint) {
+    var shut = function (gone) { pr.open = ""; pr.gone = !!gone; prodAddress("", false); repaint(); window.scrollTo(0, 0); };
+    var back = pgCrumb("Back to Courses & Products", "pr-back", function () { shut(false); });
+    box.appendChild(back); box.appendChild(h("p", { class: "muted", text: "Loading..." }));
+    api.get(mpQuery("/community/products/one", { id: pr.open, side: pr.side })).then(comOk).then(function (r) {
+      if (!box.isConnected) return;
+      var x = r.product;
+      if (!x || !prodOnSite(x.url, r.site_host || "")) { shut(true); return; }
+      D.clear(box);
+      box.appendChild(h("div", { class: "pg-toolbar" }, back, h("a", { class: "pg-btn o", id: "pr-site", href: x.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "Open on the Lawfecta website: " + x.title + " (opens in a new tab)" }, "Open on the Lawfecta website")));
+      box.appendChild(h("div", { class: "pg-head" }, h("h2", { id: "pr-name", text: x.title }), h("p", { class: "hb-sub", id: "pr-sub", text: ["Lawfecta", x.category, x.price].filter(Boolean).join(" · ") })));
+      var frame = pgFrame({ url: x.url, tool: { title: x.title }, wait_seconds: r.wait_seconds }, { wait: "Opening the page...", failed: "This page did not open here",
+        why: "It may need a moment, or your browser may have stopped it. You can open it on the Lawfecta website.", out: "Open on the Lawfecta website", allow: "payment; clipboard-write; fullscreen", hide: /^[a-zA-Z0-9 ,.#_>-]{1,300}$/.test(r.hide || "") ? r.hide : "" });
+      frame.id = "pr-frame";
+      box.appendChild(frame);
+      box.appendChild(h("p", { class: "pg-hint", id: "pr-hint", text: "This is the product's page from Lawfecta. You enroll or buy on it. If it stays blank, choose \"Open on the Lawfecta website\"." }));
+      // The website centres its pop-ups ("Review Order", "Add Credit Card") on its own page, so the whole frame is
+      // brought into the window: a pop-up is then in view without the member scrolling
+      try { frame.scrollIntoView({ block: "nearest" }); } catch (e2) { /* an older browser keeps its place */ }
+    }).catch(function (e) {
+      if (!box.isConnected) return;
+      if (e && (e.reason === "not_found" || e.reason === "forbidden" || e.reason === "not_open" || e.status === 403 || e.status === 404)) { shut(true); return; }
+      D.clear(box); box.appendChild(back); box.appendChild(h("p", { class: "notice", role: "alert", id: "pr-fail", text: "This could not load just now. Try again." }));
+    });
   }
   function prodCard(x, host, repaint) {
     var have = !!(x.program_id && pgOn());
@@ -18985,6 +19101,10 @@
         x.text ? h("p", { class: "pr-text", text: x.text }) : null, x.price ? h("strong", { class: "hb-price pr-price", text: x.price }) : null, h("div", { class: "hb-lacts" }, prodAction(x, host, repaint))));
   }
   function hubProducts(main, repaint) {
+    // Step 150b: a product opened in one workspace does not stay open in the other
+    if (pr.open && pr.mine !== me.side) prodShut();
+    if (pr.open) { prodPage(main, repaint); return; }
+    if (pr.gone) { pr.gone = false; main.appendChild(h("p", { class: "notice", role: "status", id: "pr-gone", text: "That course or product is not available." })); }
     var S = pr, team = h("div", { id: "hb-prod-team" });
     hubCatalog(main, { id: "hb-prod", title: PR_NAME, desc: "Courses, templates and tools from Lawfecta.", find: "Search courses and products", state: S, key: "products", one: "product", many: "products",
       none: "No courses or products yet. New ones show here when Lawfecta publishes them.", noneF: "No course or product matches your search.",
@@ -19004,7 +19124,7 @@
             h("a", { href: "/dela-admin?tab=products", id: "hb-prod-admin", text: "See what was read from the website in the admin area" })));
         }
       },
-      after: function (r, box) { box.appendChild(h("p", { class: "small muted", id: "hb-prod-note", role: "note", text: "You buy on the Lawfecta website (" + (r.site_host || "www.lawfecta.co") + "). \"View on Lawfecta\" opens the product's page there in a new tab." })); box.appendChild(mpRefreshed(r)); },
+      after: function (r, box) { box.appendChild(h("p", { class: "small muted", id: "hb-prod-note", role: "note", text: "You buy from Lawfecta. \"View details\" opens the product here, and you can enroll or buy on that page." })); box.appendChild(mpRefreshed(r)); },
       card: function (x) { return prodCard(x, main._prHost || "", repaint); } });
     var tools = main.querySelector("#hb-prod-tools");
     if (tools) tools.parentNode.insertBefore(team, tools);

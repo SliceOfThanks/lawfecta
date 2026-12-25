@@ -187,7 +187,7 @@ export type Level = { level: number | null; reason: string; carried: boolean };
 export type Levels = Record<string, Level>;
 export type Integrity = Record<string, { status: "clear" | "review"; note: string; part: PartKey }>;
 export type StoredItem = { id?: string; part: PartKey; target_field: TextField | null; kind: "rewrite" | "questions" | "advice"; priority: "high" | "recommended";
-  title: string; reason: string; questions: string[]; rewrite?: string; rewrite_at?: string | null; rewrite_request_id?: string; rewrite_request_ids?: string[]; left_out?: string; software?: string[] | null; state?: string; state_at?: string | null };
+  title: string; reason: string; questions: string[]; rewrite?: string; rewrite_at?: string | null; rewrite_request_id?: string; rewrite_request_ids?: string[]; rewrite_for?: string; left_out?: string; software?: string[] | null; state?: string; state_at?: string | null };
 export type StoredAudit = { id: string; created_at: string; profile_hash: string; box_hashes: Record<string, string>; levels: Levels; integrity: Integrity; score: number | null; items: StoredItem[] };
 
 const okLevel = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 3;
@@ -318,6 +318,13 @@ export const AUDIT_FIELD_GUIDE: Record<string, string> = {
 };
 // What Dela AI says it left out: one or two short sentences, within LEFT_OUT_MAX characters on the screen
 export const LEFT_OUT_MAX = 300;
+// The longest each short text of an audit may be, in characters, and the words the AI is asked to stay within
+// (TEXT_WORDS), so a text rarely needs cutting. A longer one is cut by cutLine, never in the middle of a word. Each
+// is within what the database keeps (migration 0820: an item's title 160, its reason 400), so the database never
+// cuts a text itself. reason: a criterion's reason. note: the sentence of a check in review. title, help: a help
+// item's title and its reason (for Services & skills and Whole profile the reason is the advice). question: one question.
+export const TEXT_MAX = { reason: 240, note: 240, title: 120, help: 400, question: 200 };
+export const TEXT_WORDS = { reason: 30, note: 30, title: 8, help: 50, question: 25 };
 const LEFT_OUT_SHAPE = "one or two short sentences, at most 40 words in all, each ending with a period";
 const LEFT_OUT_RULE = `Add to your JSON answer "left_out": ${LEFT_OUT_SHAPE}, on what you left out of the box and why (a rule forbade it, or it was not a fact), or an empty text when you left nothing out.`;
 // The formatting each box takes (step 50: the long boxes hold plain text with a few marks, and the profile shows a
@@ -332,9 +339,21 @@ export const FORMAT_RULES: Record<TextField, string> = {
   experience: "Formatting: plain lines, in one of the two ways the profile shows this box. (1) Only past roles: one role on each line, as the title, then \" at \" and the employer, then \" - \" and the dates, each in the member's own words (for example \"Paralegal at Hart Law - 2019 to 2023\"; a piece the member did not give is left out with its \" at \" or \" - \"). A role line has no period at the end and no sentence on it, and there is no empty line between role lines: the profile shows such a text as a timeline. (2) Roles and sentences about the work: the sentences are short paragraphs of full sentences, each ending with a period, with an empty line between paragraphs, and each past role keeps a line of its own, written as in (1), with an empty line before and after the roles: the profile shows such a text as paragraphs. Never put a role and a sentence on the same line. Lines that start with \"- \" only for a list of three or more like things, and a heading (a line that starts with \"## \") only to part current services from past roles. Never a list of one item. No other marks. No links, no pictures, no HTML, no tables.",
   education: "Formatting: none. One entry on each line, as plain words, with no dash, no number and no heading in front: the profile shows each line as its own point.",
 };
+// Fix 3 (the live check of 2026-12-24: a summary from "Write it" was judged lower than the text it replaced): a draft
+// for a box is written to the same criteria the audit judges that box on. The lines are the rubric's own (CRITERIA:
+// each criterion's label and what its Strong level asks), so the two can never drift apart. The draft may not invent
+// a fact to meet one, and it never says less about them than the box does now.
+export function draftCriteria(key: string): string {
+  const cs = FORMAT_RULES[key as TextField] ? CRITERIA.filter((c) => c.part === key) : [];
+  if (!cs.length) return "";
+  return `What an attorney looks for in this box. The profile audit judges the ${key} on these, and each line says what a clear text gives:
+${cs.map((c) => "- " + c.label + ": " + c.anchors[3]).join("\n")}
+Write the box so that each of these is met wherever the member's facts allow it. Never invent a fact to meet one: where the facts for one are missing, leave it out and ask for that fact in "questions". Keep every fact in what the box says now that already meets one of these, unless the member's notes correct it: the new text never says less about them than the box says now.`;
+}
 export function draftRules(key: string, auditOn: boolean): { system: string; guide: string } {
   if (!auditOn) return { system: FIELD_SYSTEM, guide: FIELD_GUIDE[key] };
-  return { system: FIELD_SYSTEM + "\n" + DATA_RULE + "\n" + WRITING_RULES + "\n" + (FORMAT_RULES[key as TextField] ? FORMAT_RULES[key as TextField] + " This replaces the formatting advice above.\n" : "") + LEFT_OUT_RULE, guide: AUDIT_FIELD_GUIDE[key] ?? FIELD_GUIDE[key] };
+  const criteria = draftCriteria(key);
+  return { system: FIELD_SYSTEM + "\n" + DATA_RULE + "\n" + WRITING_RULES + "\n" + (criteria ? criteria + "\n" : "") + (FORMAT_RULES[key as TextField] ? FORMAT_RULES[key as TextField] + " This replaces the formatting advice above.\n" : "") + LEFT_OUT_RULE, guide: AUDIT_FIELD_GUIDE[key] ?? FIELD_GUIDE[key] };
 }
 // The message of a draft when the audit is on for the member: the same facts as today, fenced as data
 export function draftUser(o: { side: string; key: string; guide: string; now: string; rest: string; notes: string }): string {
@@ -367,19 +386,19 @@ Four integrity checks, outside the levels. "clear" means nothing in the text loo
 ${checks}
 You are given each check's earlier status when there is one. Keep a check's earlier status unless the words that caused it changed.
 
-You will be told which criteria to judge. Judge only those, each on the boxes it reads. For each give a level and one reason of at most 30 words. Below 3: quote the words you judged and name the one thing that is missing. At 3: quote the words that earned it. A reason is never empty. Levels already settled are given to you for context: do not judge them again.
+You will be told which criteria to judge. Judge only those, each on the boxes it reads. For each give a level and one reason of at most ${TEXT_WORDS.reason} words and ${TEXT_MAX.reason} characters. Below 3: quote the words you judged and name the one thing that is missing. At 3: quote the words that earned it. A reason is never empty. Levels already settled are given to you for context: do not judge them again.
 
 Help: for each part you are told you may help, give at most one help item, and only when a criterion of that part is below 3 and the improvement is material. A part where everything is Strong gets no help item. A stylistic preference alone is never a help item. Do not repeat the same advice in two parts.
 Which kind, for the parts headline, summary, experience and education: if every criterion of the part below 3 could reach 3 from facts written anywhere in the profile, give "rewrite". If any is below 3 because the fact is nowhere in the profile, give "questions" and ask for exactly those facts. A headline that lists several unrelated areas gets "questions" asking which one or two to lead with; never choose for the member.
 - kind "rewrite": the profile already holds the facts for a better text of that box.
-- kind "questions": give up to ${questionsMax} short questions. Each asks for one fact, aims at a criterion of that part that is below 3 (the largest gaps first), skips what the profile already answers, and uses the member's own kind of work: month-end close or trust reconciliation for a bookkeeper, a system rollout for an IT consultant, a content calendar for a marketer, an intake script for an intake specialist; case stages only for litigation support. A question may end with two or three examples marked "for example". If k2 is below 3, one question in the experience or the summary item names a tool the member listed and asks what they do in it. Never ask for a client's name, a case or a document.
-- kind "advice": only for the parts services and whole, and the only kind for them. Its "reason" is the advice itself: one or two sentences naming the exact skill, tool, category or words that are missing or that disagree, and which box the member can change. Never suggest a price. Dela AI never changes a category: say which category and which words disagree.
+- kind "questions": give up to ${questionsMax} short questions, each of at most ${TEXT_WORDS.question} words. Each asks for one fact, aims at a criterion of that part that is below 3 (the largest gaps first), skips what the profile already answers, and uses the member's own kind of work: month-end close or trust reconciliation for a bookkeeper, a system rollout for an IT consultant, a content calendar for a marketer, an intake script for an intake specialist; case stages only for litigation support. A question may end with two or three examples marked "for example". If k2 is below 3, one question in the experience or the summary item names a tool the member listed and asks what they do in it. Never ask for a client's name, a case or a document.
+- kind "advice": only for the parts services and whole, and the only kind for them. Its "reason" is the advice itself: one or two whole sentences naming the exact skill, tool, category or words that are missing or that disagree, and which box the member can change. Never suggest a price. Dela AI never changes a category: say which category and which words disagree.
 priority "high": an integrity item, or a major lack of clarity about who the member is or what can be delegated. Otherwise "recommended". A low level alone does not make it high.
-title: a few plain words. reason, for "rewrite" and "questions": what this profile's text lacks or buries, in the member's own words, and what an attorney cannot tell because of it; never a general statement about profiles. Never promise more matches, work or income.
+title: a few plain words, at most ${TEXT_WORDS.title}. reason, of every kind: whole sentences, at most ${TEXT_WORDS.help} words and ${TEXT_MAX.help} characters in all; a longer reason is cut off. reason, for "rewrite" and "questions": what this profile's text lacks or buries, in the member's own words, and what an attorney cannot tell because of it; never a general statement about profiles. Never promise more matches, work or income.
 
 Answer only with JSON, in this shape, and nothing else:
 {"levels": {"<criterion id>": {"level": 0, "reason": "..."}}, "integrity": {"g1": {"status": "clear", "note": "", "part": ""}, "g2": {"status": "clear", "note": "", "part": ""}, "g3": {"status": "clear", "note": "", "part": ""}, "g4": {"status": "clear", "note": "", "part": ""}}, "help": [{"part": "summary", "kind": "rewrite", "priority": "recommended", "title": "...", "reason": "...", "questions": []}]}
-For a check in "review": note is one sentence naming the words to clear up, and part is the part it concerns (headline, summary, experience, services, education or whole). A check with no note is "clear".
+For a check in "review": note is one sentence of at most ${TEXT_WORDS.note} words naming the words to clear up, and part is the part it concerns (headline, summary, experience, services, education or whole). A check with no note is "clear".
 Never give a score, a number of points, a percentage, a rank or a prediction.`;
 }
 
@@ -423,6 +442,10 @@ ${fenced({ box_to_write: o.field, profile: profileData(o.profile, o.prefs, o.cat
 // ---------- Reading the AI's answers (strict: only what is on the server's own lists is kept) ----------
 
 const line = (v: unknown, max: number) => (typeof v === "string" ? plainText(v).split(/\s*\n+\s*/).join(" ").trim().slice(0, max) : "");
+// A short text of the AI as one line within its limit (TEXT_MAX), never cut in the middle of a word: a longer text
+// ends at its last whole sentence, or at a word with "..." (cutAtSentence). Fix 3: the live check of 2026-12-24 read a
+// help item's reason that stopped at "already ma".
+const cutLine = (v: unknown, max: number) => cutAtSentence(line(v, 4000), max);
 
 export type AiHelp = { part: PartKey; kind: "rewrite" | "questions" | "advice"; priority: "high" | "recommended"; title: string; reason: string; questions: string[] };
 export type AuditAnswer = { levels: Record<string, { level: number; reason: string }>; integrity: Integrity; help: AiHelp[] };
@@ -441,7 +464,7 @@ export function readAudit(raw: Record<string, unknown> | null, ask: string[], qu
     const o = (v && typeof v === "object" && !Array.isArray(v) ? v : { level: v }) as Record<string, unknown>;
     const n = typeof o.level === "string" && /^[0-3]$/.test(o.level.trim()) ? Number(o.level.trim()) : o.level;
     if (!okLevel(n)) return null;
-    const reason = line(o.reason, 240);
+    const reason = cutLine(o.reason, TEXT_MAX.reason);
     if (!reason) return null;
     levels[id] = { level: n, reason };
   }
@@ -449,7 +472,7 @@ export function readAudit(raw: Record<string, unknown> | null, ask: string[], qu
   const integrity: Integrity = {};
   for (const g of INTEGRITY_IDS) {
     const o = (ig[g] && typeof ig[g] === "object" ? ig[g] : {}) as Record<string, unknown>;
-    const note = o.status === "review" ? line(o.note, 240) : "";
+    const note = o.status === "review" ? cutLine(o.note, TEXT_MAX.note) : "";
     integrity[g] = { status: note ? "review" : "clear", note, part: isPart(o.part) ? o.part : "whole" };
   }
   const help: AiHelp[] = [];
@@ -457,8 +480,8 @@ export function readAudit(raw: Record<string, unknown> | null, ask: string[], qu
     const o = (h && typeof h === "object" ? h : {}) as Record<string, unknown>;
     if (!isPart(o.part) || help.some((x) => x.part === o.part)) continue;
     if (o.kind !== "rewrite" && o.kind !== "questions" && o.kind !== "advice") continue;
-    help.push({ part: o.part, kind: o.kind, priority: o.priority === "high" ? "high" : "recommended", title: line(o.title, 120), reason: line(o.reason, 300),
-      questions: (Array.isArray(o.questions) ? o.questions : []).map((q) => line(q, 200)).filter(Boolean).filter((q, i, a) => a.indexOf(q) === i).slice(0, Math.max(questionsMax, 0)) });
+    help.push({ part: o.part, kind: o.kind, priority: o.priority === "high" ? "high" : "recommended", title: cutLine(o.title, TEXT_MAX.title), reason: cutLine(o.reason, TEXT_MAX.help),
+      questions: (Array.isArray(o.questions) ? o.questions : []).map((q) => cutLine(q, TEXT_MAX.question)).filter(Boolean).filter((q, i, a) => a.indexOf(q) === i).slice(0, Math.max(questionsMax, 0)) });
   }
   return { levels, integrity, help };
 }
@@ -537,7 +560,7 @@ export function buildItems(o: { profile: Profile; levels: Levels; integrity: Int
       if (low > 1 && !open) continue;
       const worst = cs.find((c) => o.levels[c.id].level === low)!;
       const why = low <= 1 ? worst.label + ": " + String(o.levels[worst.id].reason ?? "").trim() + " " + (WHERE[worst.id] ?? "") : openCheck!.label + ": " + o.integrity[openCheck!.id].note;
-      out.push({ part: part.key, target_field: null, kind: "advice", priority: open ? "high" : "recommended", title: "Check your " + part.noun, reason: why.replace(/\s{2,}/g, " ").trim().slice(0, 400), questions: [] });
+      out.push({ part: part.key, target_field: null, kind: "advice", priority: open ? "high" : "recommended", title: "Check your " + part.noun, reason: cutAtSentence(why, TEXT_MAX.help), questions: [] });
       continue;
     }
     const empty = !texts[part.target];
@@ -681,11 +704,23 @@ export function textChanged(field: TextField, auditHash: string | undefined, tex
 }
 
 export type ShownItem = { id: string; kind: string; priority: string; title: string; reason: string; target_field: string | null; questions: string[]; rewrite: string; left_out: string; state: string; text_changed: boolean; software?: string[] };
+// Fix 3: a proposal is written for the text its box held when it was written (rewrite_for, the hash of that saved
+// text; migration 0835). Once the box is saved with other text the proposal is put away: the item is shown without it,
+// so the row goes back to its button ("Rewrite my summary", or the questions) and nothing stands beside a "Your text
+// now" it was not written for. It stays when the box holds the same text as then, and when the box holds the proposal
+// itself (the member used it). A proposal stored before 0835 has no rewrite_for and stays.
+export function proposalAway(i: StoredItem, profile: Profile): boolean {
+  const f = i.target_field;
+  if (!f || !i.rewrite || !i.rewrite_for) return false;
+  const now = String(profile[f] ?? "").trim();
+  return i.rewrite_for !== hashText(now) && now !== String(i.rewrite).trim();
+}
 export function shapeItem(i: StoredItem, auditHashes: Record<string, string>, profile: Profile): ShownItem {
   const f = i.target_field;
+  const rewrite = proposalAway(i, profile) ? "" : i.rewrite ?? "";
   return { id: String(i.id ?? ""), kind: i.kind, priority: i.priority, title: i.title, reason: i.reason, target_field: f, questions: Array.isArray(i.questions) ? i.questions : [],
-    rewrite: i.rewrite ?? "", left_out: i.rewrite ? String(i.left_out ?? "") : "", state: i.state ?? "new", text_changed: !!f && textChanged(f, auditHashes?.[f], String(profile[f] ?? "")),
-    ...(Array.isArray(i.software) && i.software.length ? { software: i.software } : {}) };
+    rewrite, left_out: rewrite ? String(i.left_out ?? "") : "", state: i.state ?? "new", text_changed: !!f && textChanged(f, auditHashes?.[f], String(profile[f] ?? "")),
+    ...(rewrite && Array.isArray(i.software) && i.software.length ? { software: i.software } : {}) };
 }
 
 const shownCriteria = (cs: Criterion[], levels: Levels) => cs.map((c) => {

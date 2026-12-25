@@ -38,7 +38,7 @@ import { categoryList, fileName as nameInFile, importPrompt, importSystem, IMPOR
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AUDIT_INFLIGHT, auditSystem, auditUser, bandOf, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, held as auditHeld, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, tidyMarks, TRIAL as AUDIT_TRIAL, trialAnswers, trialCompare, trialWaitsMax, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
+import { AUDIT_INFLIGHT, cutAtSentence, hashText as auditHashText, TEXT_MAX as AUDIT_TEXT_MAX, auditSystem, auditUser, bandOf, boxHashes, attachPictures, boxTexts, buildItems, draftRules, draftUser, held as auditHeld, mergeIntegrity, readLeftOut, emptyProfile as auditEmptyProfile, PARTS as AUDIT_PARTS, CRITERIA as AUDIT_CRITERIA, planRun, profileHash, readAudit, readBands, readRewrite, readWeights, rewriteSystem, rewriteUser, scoreOf, shapeAdmin, shapeAudit, shapeItem, tidyMarks, TRIAL as AUDIT_TRIAL, trialAnswers, trialCompare, trialWaitsMax, type Levels as AuditLevels, type StoredAudit, type TextField } from "./lib/profiles/audit.ts";
 import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, toolCategory, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
@@ -6690,7 +6690,9 @@ async function profileDraftField(ctx: Ctx, s: Session & { side: "attorney" | "fr
   // Step 149: with the audit on, a list dash that changes nothing for the reader leaves the text (tidyMarks)
   if (auditOn && text) text = tidyMarks(key as TextField, text);
   if (!text) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
-  return json(ctx, { ok: true, source: ai.source, field: key, text, ...(software ? { software } : {}), ...(auditOn ? { left_out: readLeftOut(out) } : {}), questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 3) });
+  return json(ctx, { ok: true, source: ai.source, field: key, text, ...(software ? { software } : {}), ...(auditOn ? { left_out: readLeftOut(out) } : {}),
+    // Fix 3 of step 149: a question longer than the limit ends at a whole sentence or at a word with "...", never mid-word
+    questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => cutAtSentence(str(q, 2000), AUDIT_TEXT_MAX.question)).filter(Boolean).slice(0, 3) });
 }
 
 // ---------- Step 149: the profile audit by Dela AI (docs/briefs/step-149-profile-audit.md) ----------
@@ -6915,7 +6917,9 @@ async function profileAuditRewriteOnce(ctx: Ctx, s: Session, L: AuditLoad, it: R
   let out: ReturnType<typeof finish> = { text: "", left_out: "" };
   const store = auditStore((text) => {
     out = finish(text);
-    return rpc<Record<string, any>>(ctx, "dela_profile_audit_rewrite_set", { p_person: s.person_id, p_item: itemId, p_text: out.text, p_request_id: requestId, p_software: out.software ?? null, p_left_out: out.left_out });
+    return rpc<Record<string, any>>(ctx, "dela_profile_audit_rewrite_set", { p_person: s.person_id, p_item: itemId, p_text: out.text, p_request_id: requestId, p_software: out.software ?? null, p_left_out: out.left_out,
+      // Fix 3: the saved text of the box this proposal was written for, so it is put away once the box is saved with other text
+      p_for: auditHashText(now) });
   });
   const ai = await runAi(ctx, s, idem, rewriteSystem(field), [{ role: "user", content: rewriteUser({ field, profile: L.profile, prefs: L.prefs, categories: L.categories,
     item: { reason: String(item.reason ?? ""), questions }, answers, notes }) }],
@@ -6940,8 +6944,11 @@ async function profileAuditRewriteOnce(ctx: Ctx, s: Session, L: AuditLoad, it: R
 // asked again (one more AI call), at most profile_audit.trial_attempts times in all; after that it ends as failed
 // with no AI call. A step that has been running for longer than the job lease is taken over the same way.
 type TrialUse = { input_tokens: number; output_tokens: number; duration_ms: number; provider: string; model: string };
-type TrialEnd = { failed: string; retry: boolean } | { skipped: string } | { output: Record<string, unknown>; score?: number | null; band?: string };
+// redact: the sensitive data check stopped the step, so what the trial stored of the sample is cleared (fix 1)
+type TrialEnd = { failed: string; retry: boolean; redact?: boolean } | { skipped: string } | { output: Record<string, unknown>; score?: number | null; band?: string };
 // How often one step may ask the AI in all: the setting, a whole number from 1 to 10. Missing or unusable: once.
+// "Save a setting" in the admin area refuses a value outside 1 to 10 (migration 0834), so the limits here only hold
+// for a value that got into the table another way.
 async function auditTrialAttempts(ctx: Ctx): Promise<number> {
   const n = Math.trunc(Number(await setting(ctx, "profile_audit.trial_attempts", "1")));
   return Number.isFinite(n) ? Math.min(Math.max(n, 1), 10) : 1;
@@ -6974,6 +6981,9 @@ async function auditTrialJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: bo
     }
     let stored: Record<string, any> | null;
     if ("failed" in end) {
+      // Fix 1 (AI review 151): a sample the sensitive data check stopped is not kept either. Its text is cleared from
+      // every step of the sample before the step is ended, and the sample's steps that have not ended are ended.
+      if (end.redact) await rpc(ctx, "dela_profile_audit_trial_step_redact", { p_step: step.id });
       again = end.retry && Number(step.attempts) < most;
       stored = await rpc<Record<string, any>>(ctx, "dela_profile_audit_trial_step_failed", { p_step: step.id, p_error: end.failed, p_retry: again, p_usage: use });
     }
@@ -7016,7 +7026,8 @@ async function auditTrialAsk<T>(ctx: Ctx, person: string, use: TrialUse, system:
   }
 }
 // The same check as a member's run and rewrite (the whole profile, and the answers of a rewrite): a sample it stops
-// is never sent to the AI. Asked for the owner who started the trial, as a text other members could read.
+// is never sent to the AI, and its text is cleared from the trial's steps (dela_profile_audit_trial_step_redact).
+// Asked for the owner who started the trial, as a text other members could read.
 async function auditTrialSensitive(ctx: Ctx, person: string, texts: Record<string, string>, more: string[] = []): Promise<string> {
   const warn = await sensitive(ctx, { person_id: person, side: "freelancer" }, [...more, texts.headline, texts.summary, texts.experience, texts.education, texts.services, texts.skills].filter(Boolean).join("\n"), "public") as Record<string, any> | null;
   return warn ? "sensitive: " + String(warn.reason ?? "") + (Array.isArray(warn.kinds) && warn.kinds.length ? " (" + warn.kinds.join(", ") + ")" : "") : "";
@@ -7025,6 +7036,8 @@ async function auditTrialStep(ctx: Ctx, n: Record<string, any>, use: TrialUse): 
   const step = n.step as Record<string, any>;
   const person = String(n.started_by ?? "");
   const input = (step.input ?? {}) as Record<string, any>;
+  // The sample's text was cleared after the sensitive data check stopped one of its steps: nothing is left to send
+  if (input.redacted === true) return { failed: "sensitive_data", retry: false };
   const profile = normalizeProfile(input.profile);
   const prefs = { education_none: input.prefs?.education_none === true };
   const categories = (Array.isArray(input.categories) ? input.categories : []).map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 40) as string[];
@@ -7034,7 +7047,7 @@ async function auditTrialStep(ctx: Ctx, n: Record<string, any>, use: TrialUse): 
   const audit = async (p: typeof profile, prev: StoredAudit | null, more: Record<string, unknown> = {}): Promise<TrialEnd> => {
     if (auditEmptyProfile(p)) return { failed: "empty_profile", retry: false };
     const stop = await auditTrialSensitive(ctx, person, boxTexts(p, categories));
-    if (stop) return { failed: stop, retry: false };
+    if (stop) return { failed: stop, retry: false, redact: true };
     const now = boxHashes(p, prefs);
     const plan = planRun(p, prefs, now, prev);
     const levels: AuditLevels = { ...plan.levels };
@@ -7066,7 +7079,7 @@ async function auditTrialStep(ctx: Ctx, n: Record<string, any>, use: TrialUse): 
     // An item that asks questions is drafted from the answers; a sample with none for this box has nothing to draft from
     if (item.kind === "questions" && !answers.some(Boolean)) return { skipped: "no_answers" };
     const stop = await auditTrialSensitive(ctx, person, boxTexts(profile, categories), answers);
-    if (stop) return { failed: stop, retry: false };
+    if (stop) return { failed: stop, retry: false, redact: true };
     const now = String(profile[field] ?? "").trim();
     const notes = AUDIT_CRITERIA.filter((c) => c.part === item.part).map((c) => { const l = firstLevels[c.id]; return l && typeof l.level === "number" && l.level < 3 && l.reason ? c.label + ": " + l.reason : ""; }).filter(Boolean);
     const ai = await auditTrialAsk(ctx, person, use, rewriteSystem(field), rewriteUser({ field, profile, prefs, categories, item: { reason: String(item.reason ?? ""), questions }, answers, notes }),
@@ -8800,6 +8813,23 @@ function productPath(v: string): string {
 }
 // What the website sent for one product, for the Team's eyes only (the admin page Products): the field names, and
 // each value as text cut short. A value whose field name looks like a secret is not kept.
+const PRODUCT_GROUP_BASE = 9_000_000_000_000;
+// A product's description is a whole web page of text: headings and table rows end a line too, and the entities an editor
+// writes (a dash, curly quotes, a number) become their letters. Used for products only, so other texts read as before.
+const PRODUCT_ENTITIES: Record<string, string> = { mdash: "-", ndash: "-", hellip: "...", ldquo: '"', rdquo: '"', lsquo: "'", rsquo: "'", apos: "'", bull: "-", trade: "", reg: "", copy: "" };
+function productText(html: unknown, max: number): string {
+  const pre = String(html ?? "").replace(/<\s*\/(h[1-6]|tr|ul|ol|blockquote|section|header)\s*>/gi, "</p>")
+    .replace(/&#(x[0-9a-f]{1,6}|[0-9]{1,7});/gi, (_m, n: string) => { const c = n[0].toLowerCase() === "x" ? parseInt(n.slice(1), 16) : parseInt(n, 10); return c === 8212 || c === 8211 ? "-" : c === 8216 || c === 8217 ? "'" : c === 8220 || c === 8221 ? '"' : c >= 32 && c <= 0x10ffff && c !== 60 && c !== 62 ? String.fromCodePoint(c) : " "; })
+    .replace(/&([a-z]{2,8});/gi, (m, n: string) => Object.prototype.hasOwnProperty.call(PRODUCT_ENTITIES, n.toLowerCase()) ? PRODUCT_ENTITIES[n.toLowerCase()] : m);
+  return htmlToText(pre, max);
+}
+// The day a product was posted, only when it is a real day: a number that is not a date must not stop the whole read
+function productDay(x: Record<string, unknown>): string {
+  const d = bdPostDay(x) || bdDay(x.date_updated);
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)) return "";
+  const t = new Date(d + "T00:00:00Z");
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d && d >= "2000-01-01" && d <= "2100-12-31" ? d : "";
+}
 const PRODUCT_NO_NAME = "(no name read from the website)";
 function productRaw(x: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
@@ -8824,19 +8854,27 @@ async function productsSync(ctx: Ctx, force: boolean): Promise<Record<string, an
     const id = Math.trunc(Number(await setting(ctx, "community.products_" + side + "_post_type", "0"))) || 0;
     if (id <= 0) { sides[side] = { ok: true, post_type: 0, error: "" }; continue; }
     if (!fields) { sides[side] = { ok: false, post_type: id, error: "the setting community.products_fields is not a list of field names" }; continue; }
-    const r = await bdList(ff, site, key, "/api/v2/data_posts/get?property=data_id&property_value=" + id, 30);
+    // Fix 2026-12-25: a digital product is a multi-image post. The website keeps those in users_portfolio_groups (id
+    // group_id, status group_status), and data_posts answers "success" with no row for them, so the page stayed empty.
+    // The groups list is asked first; a post type that has nothing there is asked from data_posts as before.
+    let r = await bdList(ff, site, key, "/api/v2/users_portfolio_groups/get?property=data_id&property_value=" + id, 30);
+    const grouped = r.ok && r.data.length > 0;
+    if (!grouped && (r.ok || r.status === 404)) r = await bdList(ff, site, key, "/api/v2/data_posts/get?property=data_id&property_value=" + id, 30);
     if (!r.ok && r.status !== 404) { sides[side] = { ok: false, post_type: id, error: r.error.slice(0, 200) }; console.error("bd_products", r.error.slice(0, 120)); continue; }
     sides[side] = { ok: true, post_type: id, error: "" };
     // Field names only, never a value: what the website calls things, for matching community.products_fields
     console.log("bd_products_read", side, r.ok ? r.data.length : "status " + r.status, r.ok && r.data[0] ? Object.keys(r.data[0]).slice(0, 80).join(",").slice(0, 900) : "");
     for (const x of r.ok ? r.data : []) {
-      if (String(x.data_id) !== String(id) || !/^[0-9]{1,15}$/.test(String(x.post_id ?? ""))) continue;
+      // A group's number and a post's number are counted apart on the website, so a group is kept under its own range
+      const gid = String((grouped ? x.group_id : x.post_id) ?? "");
+      if (String(x.data_id) !== String(id) || !/^[0-9]{1,12}$/.test(gid)) continue;
+      const pid = grouped ? String(PRODUCT_GROUP_BASE + Number(gid)) : gid;
       // A row whose name is not under a mapped field is kept, never shown to members, so the Team's page can show what the website sent
       const named = htmlToText(productField(x, fields.title), 160), title = named || PRODUCT_NO_NAME;
-      const ref = productField(x, fields.product_id).trim();
-      products.push({ side, post_id: String(x.post_id), title, body: htmlToText(productField(x, fields.description), 2000).split("\n").join(" "), category: htmlToText(productField(x, fields.category), 80),
+      const ref = productField(x, fields.product_id).trim() || (grouped ? gid : "");
+      products.push({ side, post_id: pid, title, body: productText(productField(x, fields.description), 2000).split("\n").join(" "), category: htmlToText(productField(x, fields.category), 80),
         price: htmlToText(productField(x, fields.price), 60).split("\n").join(" "), image: productPath(productField(x, fields.image)), link: productPath(productField(x, fields.link)),
-        product_ref: /^[A-Za-z0-9_-]{1,40}$/.test(ref) ? ref : "", published: !!named && String(x.post_status) === "1", posted: bdPostDay(x), raw: productRaw(x) });
+        product_ref: /^[A-Za-z0-9_-]{1,40}$/.test(ref) ? ref : "", published: !!named && String(grouped ? x.group_status : x.post_status) === "1", posted: productDay(x), raw: productRaw(x) });
     }
   }
   return await rpc<Record<string, any>>(ctx, "dela_products_sync", { p: { sides, products } }) ?? { ok: false };
@@ -8856,6 +8894,19 @@ async function productsList(ctx: Ctx) {
   const side = String(q.get("side") ?? "");
   const r = await rpc<Record<string, any>>(ctx, "dela_products_list", { p_person: s.person_id, p_side: s.side, p: { side: side === "attorney" || side === "freelancer" ? side : side ? "other" : "", q: str(q.get("q"), 80), category: str(q.get("category"), 80), offset: int(q.get("offset")) ?? 0, limit: int(q.get("limit")) ?? "" } });
   if (r?.reason === "other_side") return json(ctx, { ok: false, reason: "forbidden" }, 403);
+  return json(ctx, r);
+}
+// Step 150b: one product, for the page that shows it inside Dela AI. The same rules as the list: the member's own side
+// only (the Lawfecta Team may name the other one), published only, and only with a page on the website's own host.
+async function productsOne(ctx: Ctx) {
+  const s = await memberSide(ctx), q = ctx.url.searchParams;
+  const id = String(q.get("id") ?? ""), side = String(q.get("side") ?? "");
+  if (await rpc<boolean>(ctx, "dela_products_on", { p_person: s.person_id }).catch(() => false)) await productsFresh(ctx);
+  const r = await rpc<Record<string, any>>(ctx, "dela_products_one", { p_person: s.person_id, p_side: s.side, p_post: /^[0-9]{1,15}$/.test(id) ? id : null, p_want: side === "attorney" || side === "freelancer" ? side : side ? "other" : "" });
+  if (r?.reason === "other_side") return json(ctx, { ok: false, reason: "forbidden" }, 403);
+  // The parts of the website's page that are left out inside Dela AI (its header bar and footer): selectors only,
+  // so the setting can never carry a style rule of its own
+  if (r?.ok) { const hide = String(await setting(ctx, "community.products_frame_hide", "") ?? "").trim(); r.hide = /^[a-zA-Z0-9 ,.#_>-]{1,300}$/.test(hide) ? hide : ""; }
   return json(ctx, r);
 }
 async function adminProducts(ctx: Ctx) {
@@ -13938,6 +13989,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /community/programs/tools": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_my_tools", { p_person: s.person_id, p_side: s.side })); }
       // Step 150: Courses & Products (switches community_hub and community_products)
       case "GET /community/products": return await productsList(ctx);
+      case "GET /community/products/one": return await productsOne(ctx);
       case "GET /admin/products": return await adminProducts(ctx);
       case "POST /admin/products/sync": return await adminProductsSync(ctx);
       case "GET /admin/programs": return await adminPrograms(ctx);

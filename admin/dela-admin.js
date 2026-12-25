@@ -721,7 +721,8 @@
       card.appendChild(h("p", { class: "muted small", text: (p.name || "(no name)") + ", BD " + p.bd_member_id + PA_INTRO + (a && PA_MAY_ERASE ? PA_ERASE_LINE : "") }));
       if (!a) { card.appendChild(h("p", { text: d.ok ? "No profile audit yet." : D.errorText(d.reason || "not_found") })); return; }
       var open = (a.integrity || []).filter(function (g) { return g.status === "review"; });
-      card.appendChild(h("p", null, h("strong", { text: "Date: " }), D.dateTime(a.created_at), " | ", h("strong", { text: "Score: " }),
+      // Fix 3 of step 149: the date carries its year ("Dec 24, 2026, 5:49 PM"): an audit stays on this card past the turn of a year
+      card.appendChild(h("p", { id: "pa-admin-date" }, h("strong", { text: "Date: " }), D.dateTimeYear(a.created_at), " | ", h("strong", { text: "Score: " }),
         a.held ? "Held until " + open.length + (open.length === 1 ? " item is" : " items are") + " cleared up" : a.score === null || a.score === undefined ? "None" : a.score + " of 100" + (a.band ? " (" + a.band + ")" : ""),
         " | ", h("strong", { text: "Audits so far: " }), String(d.audits || 1)));
       if (open.length) card.appendChild(h("ul", null, open.map(function (g) { return h("li", { text: "To clear up, " + g.label + ": " + (g.note || "no note") }); })));
