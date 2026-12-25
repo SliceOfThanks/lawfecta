@@ -23,6 +23,28 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-25 · Version step 149 fix 2 · Profile audit by Dela AI: clearer text, proposals that keep up with your edits, and better drafts from "Write it"
+For: freelancers, on every freelancer plan (Free, Plus, Pro and Business). Agency owners get it for their own freelancer profile.
+Where: Live, on Lawfecta (www.lawfecta.co), for every freelancer.
+
+Summary: Five fixes to the Profile audit by Dela AI, found in a second full check of the feature on the live site. The audit's texts now always end at a full sentence, a proposal no longer stays on screen after you saved different text, the part you open is brought into view, and "Write it" now writes to the same points the audit looks at.
+
+What is new:
+- Reasons and tips end at a full sentence. In the "✦ Profile audit" card on your Profile page (https://www.lawfecta.co/dela?tab=profile), every level reason, tip and question from Dela AI now ends at a full sentence. Before, a long one could stop in the middle of a word. Why it helps: you can read the whole point.
+- A proposal goes away once it no longer fits your text. When Dela AI wrote a proposal for a part (under "DELA AI REWRITE") and you then change that box yourself and click "Save changes", the proposal is put away and the part shows its button again, for example "✦ Rewrite my summary". Before, the old proposal stayed beside a "Your text now" that was no longer your saved text. A proposal you used, and a proposal for a box you did not change, stay as they are.
+- The part you open comes into view. When you click "Show" on a part of the audit while a long part above it is open, the page now moves so the heading of the part you opened is at the top of the screen. The same happens when you click "Restore" in the "Dismissed" list. Before, the page could leave you far down in your profile form.
+- "Write it" writes to what the audit looks at. Under a box of your profile form, "✦ Write with Dela AI" and then "Write it" now gives Dela AI the same points the audit checks for that box (for the Summary: who you help, when to bring you in and how you help). Dela AI keeps the facts in your box that already meet a point, never invents a fact, and asks you for what is missing under "Dela AI asks:". Why it helps: a draft from "Write it" should no longer read weaker to the audit than the text it replaces. This works for Headline, Summary, Experience and Education.
+- How to use it: nothing changes in the steps. Open "Profile" in the left menu, click "✦ Profile audit" at the top right, beside "Preview profile", and work through the parts as before.
+
+Things to know:
+- A proposal written before this release stays on screen until your next audit, even if you changed the box since.
+- Each audit, each rewrite or draft, each "Try again" and each "Write it" still uses 1 Dela AI action. Nothing about the count changed.
+- Nothing goes on your profile until you click "Save changes".
+- On a narrow window or a phone, the website's pink "Support" tab at the right edge can still sit over the end of a line. The button under it still works a little to the left.
+- The profile quality score is still not shown to members.
+
+Help Center: "Get a profile audit from Dela AI", in the Help Center of Dela AI (https://www.lawfecta.co/dela?tab=help). The article's steps did not change.
+
 ## 2026-12-24 · Version step 149 (open to everyone) · Profile audit by Dela AI: see how clearly your profile reads, and let Dela AI help you rewrite it
 For: freelancers, on every freelancer plan (Free, Plus, Pro and Business). Agency owners get it for their own freelancer profile.
 Where: Live, on Lawfecta (www.lawfecta.co), for every freelancer.

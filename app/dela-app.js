@@ -21000,6 +21000,7 @@
   var introBook = false;
   function startChat(person, name, btn, book) {
     if (btn) { btn.disabled = true; }
+    introSay("", person);
     api.post("/intro/open", { freelancer: person }).then(function (r) {
       if (btn) btn.disabled = false;
       if (r.ok) introBook = book === true;
@@ -21012,9 +21013,20 @@
         });
         return;
       }
-      if (!r.ok) { D.toast(app, r.reason === "limit_reached" ? "You have started " + r.limit + " new conversations in the last day, which is the limit. Try again tomorrow, or write in one you already have." : INTRO_ERR[r.reason] || D.errorText(r.reason), true); return; }
+      if (!r.ok) { introSay(r.reason === "limit_reached" ? "You have started " + r.limit + " new conversations in the last day, which is the limit. Try again tomorrow, or write in one you already have." : INTRO_ERR[r.reason] || D.errorText(r.reason), person); return; }
       talentInviteFor = null; talentPerson = null; talentAddress(null); talk.thread = r.thread_id; tab = "inbox"; draw();
-    }).catch(function (e) { if (btn) btn.disabled = false; D.toast(app, D.errorText(e.message), true); });
+    }).catch(function (e) { if (btn) btn.disabled = false; introSay(D.errorText(e.message), person); });
+  }
+  // Step 152 fix 2 (Stacey's check of 2026-12-24, step 15): why "Send message" or "Book a call" did not open a
+  // conversation is said in the short notice as before, and on the new profile page it also stays in the "Connect
+  // with" card, where the button is. The notice alone was gone after four seconds and was missed.
+  // An empty text clears the line (a new try starts). The line is written only on the profile of the person the
+  // answer is about: a slow answer must not land in the card of a profile opened meanwhile.
+  function introSay(text, person) {
+    if (text) D.toast(app, text, true);
+    var el = app.querySelector("#tp2-connect-say");
+    if (!el || (el.getAttribute("data-person") || "") !== String(person || "")) return;
+    el.textContent = text; el.hidden = !text;
   }
   function openThread(gigId, freelancer) {
     api.post("/threads/open", { gig_id: gigId, freelancer: freelancer || null }).then(gigOk).then(function (r) { talk.thread = r.id; tab = "inbox"; draw(); }).catch(talkFail);
