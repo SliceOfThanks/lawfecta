@@ -8807,6 +8807,7 @@ function productPath(v: string): string {
 }
 // What the website sent for one product, for the Team's eyes only (the admin page Products): the field names, and
 // each value as text cut short. A value whose field name looks like a secret is not kept.
+const PRODUCT_GROUP_BASE = 9_000_000_000_000;
 const PRODUCT_NO_NAME = "(no name read from the website)";
 function productRaw(x: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
@@ -8831,19 +8832,27 @@ async function productsSync(ctx: Ctx, force: boolean): Promise<Record<string, an
     const id = Math.trunc(Number(await setting(ctx, "community.products_" + side + "_post_type", "0"))) || 0;
     if (id <= 0) { sides[side] = { ok: true, post_type: 0, error: "" }; continue; }
     if (!fields) { sides[side] = { ok: false, post_type: id, error: "the setting community.products_fields is not a list of field names" }; continue; }
-    const r = await bdList(ff, site, key, "/api/v2/data_posts/get?property=data_id&property_value=" + id, 30);
+    // Fix 2026-12-25: a digital product is a multi-image post. The website keeps those in users_portfolio_groups (id
+    // group_id, status group_status), and data_posts answers "success" with no row for them, so the page stayed empty.
+    // The groups list is asked first; a post type that has nothing there is asked from data_posts as before.
+    let r = await bdList(ff, site, key, "/api/v2/users_portfolio_groups/get?property=data_id&property_value=" + id, 30);
+    const grouped = r.ok && r.data.length > 0;
+    if (!grouped && (r.ok || r.status === 404)) r = await bdList(ff, site, key, "/api/v2/data_posts/get?property=data_id&property_value=" + id, 30);
     if (!r.ok && r.status !== 404) { sides[side] = { ok: false, post_type: id, error: r.error.slice(0, 200) }; console.error("bd_products", r.error.slice(0, 120)); continue; }
     sides[side] = { ok: true, post_type: id, error: "" };
     // Field names only, never a value: what the website calls things, for matching community.products_fields
     console.log("bd_products_read", side, r.ok ? r.data.length : "status " + r.status, r.ok && r.data[0] ? Object.keys(r.data[0]).slice(0, 80).join(",").slice(0, 900) : "");
     for (const x of r.ok ? r.data : []) {
-      if (String(x.data_id) !== String(id) || !/^[0-9]{1,15}$/.test(String(x.post_id ?? ""))) continue;
+      // A group's number and a post's number are counted apart on the website, so a group is kept under its own range
+      const gid = String((grouped ? x.group_id : x.post_id) ?? "");
+      if (String(x.data_id) !== String(id) || !/^[0-9]{1,12}$/.test(gid)) continue;
+      const pid = grouped ? String(PRODUCT_GROUP_BASE + Number(gid)) : gid;
       // A row whose name is not under a mapped field is kept, never shown to members, so the Team's page can show what the website sent
       const named = htmlToText(productField(x, fields.title), 160), title = named || PRODUCT_NO_NAME;
-      const ref = productField(x, fields.product_id).trim();
-      products.push({ side, post_id: String(x.post_id), title, body: htmlToText(productField(x, fields.description), 2000).split("\n").join(" "), category: htmlToText(productField(x, fields.category), 80),
+      const ref = productField(x, fields.product_id).trim() || (grouped ? gid : "");
+      products.push({ side, post_id: pid, title, body: htmlToText(productField(x, fields.description), 2000).split("\n").join(" "), category: htmlToText(productField(x, fields.category), 80),
         price: htmlToText(productField(x, fields.price), 60).split("\n").join(" "), image: productPath(productField(x, fields.image)), link: productPath(productField(x, fields.link)),
-        product_ref: /^[A-Za-z0-9_-]{1,40}$/.test(ref) ? ref : "", published: !!named && String(x.post_status) === "1", posted: bdPostDay(x), raw: productRaw(x) });
+        product_ref: /^[A-Za-z0-9_-]{1,40}$/.test(ref) ? ref : "", published: !!named && String(grouped ? x.group_status : x.post_status) === "1", posted: bdPostDay(x), raw: productRaw(x) });
     }
   }
   return await rpc<Record<string, any>>(ctx, "dela_products_sync", { p: { sides, products } }) ?? { ok: false };
