@@ -225,13 +225,13 @@ Deno.test("a digital product is read from the website's groups list, under the n
   await setTo("community.products_attorney_post_type", TYPE_ATT);
   await setTo("community.products_fields", { title: ["group_name", "post_title"], description: ["group_desc"], price: ["post_promo"], link: ["group_filename"], image: ["post_image"], category: ["group_category"], product_id: ["post_id"] });
   posts = [];
-  groups = [{ group_id: "11", data_id: String(TYPE_ATT), data_type: "4", group_status: "1", group_name: "Law Firm Growth Sprint: January 2027", group_desc: "<p>Grow your firm.</p>", post_promo: "", group_filename: "attorney-resources/law-firm-growth-sprint-january-2027", post_image: "", group_category: "", group_token: "tok-1" },
+  groups = [{ group_id: "11", data_id: String(TYPE_ATT), data_type: "4", group_status: "1", group_name: "Law Firm Growth Sprint: January 2027", group_desc: "<h2>Who it is for</h2><p>Firms &mdash; small &#8217;uns &ldquo;too&rdquo;</p>", revision_timestamp: "1766600000", post_promo: "", group_filename: "attorney-resources/law-firm-growth-sprint-january-2027", post_image: "", group_category: "", group_token: "tok-1" },
     { group_id: "12", data_id: String(TYPE_ATT), data_type: "4", group_status: "0", group_name: "A draft", group_filename: "attorney-resources/a-draft" }];
   const s = await call("POST", "/admin/products/sync", team, {});
   assertEquals([s.status, s.body.read_ok], [200, true], JSON.stringify(s.body));
   const r = await get("/community/products", att);
   assertEquals(titles(r), ["Law Firm Growth Sprint: January 2027"], "the published group shows; the draft does not");
-  assertEquals([r.products[0].text, r.products[0].price, r.products[0].url, r.products[0].image_url], ["Grow your firm.", "", "https://www.lawfecta.co/attorney-resources/law-firm-growth-sprint-january-2027", null]);
+  assertEquals([r.products[0].text, r.products[0].price, r.products[0].url, r.products[0].image_url], ["Who it is for Firms - small 'uns \"too\"", "", "https://www.lawfecta.co/attorney-resources/law-firm-growth-sprint-january-2027", null], "a heading ends its line and the editor's entities read as letters; a number that is no date does not stop the read");
   const row = await one("select post_id::text as id, product_ref, raw->>'group_token' as tok from bd_posts where kind = 'product_attorney' and title like 'Law Firm%'");
   assertEquals([row.id, row.product_ref, row.tok], ["9000000000011", "11", "(not kept)"], "kept apart from a post with the same number; the product number is the group's own; the token is not kept");
   groups = [];

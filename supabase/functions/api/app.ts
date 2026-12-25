@@ -8808,6 +8808,22 @@ function productPath(v: string): string {
 // What the website sent for one product, for the Team's eyes only (the admin page Products): the field names, and
 // each value as text cut short. A value whose field name looks like a secret is not kept.
 const PRODUCT_GROUP_BASE = 9_000_000_000_000;
+// A product's description is a whole web page of text: headings and table rows end a line too, and the entities an editor
+// writes (a dash, curly quotes, a number) become their letters. Used for products only, so other texts read as before.
+const PRODUCT_ENTITIES: Record<string, string> = { mdash: "-", ndash: "-", hellip: "...", ldquo: '"', rdquo: '"', lsquo: "'", rsquo: "'", apos: "'", bull: "-", trade: "", reg: "", copy: "" };
+function productText(html: unknown, max: number): string {
+  const pre = String(html ?? "").replace(/<\s*\/(h[1-6]|tr|ul|ol|blockquote|section|header)\s*>/gi, "</p>")
+    .replace(/&#(x[0-9a-f]{1,6}|[0-9]{1,7});/gi, (_m, n: string) => { const c = n[0].toLowerCase() === "x" ? parseInt(n.slice(1), 16) : parseInt(n, 10); return c === 8212 || c === 8211 ? "-" : c === 8216 || c === 8217 ? "'" : c === 8220 || c === 8221 ? '"' : c >= 32 && c <= 0x10ffff && c !== 60 && c !== 62 ? String.fromCodePoint(c) : " "; })
+    .replace(/&([a-z]{2,8});/gi, (m, n: string) => Object.prototype.hasOwnProperty.call(PRODUCT_ENTITIES, n.toLowerCase()) ? PRODUCT_ENTITIES[n.toLowerCase()] : m);
+  return htmlToText(pre, max);
+}
+// The day a product was posted, only when it is a real day: a number that is not a date must not stop the whole read
+function productDay(x: Record<string, unknown>): string {
+  const d = bdPostDay(x) || bdDay(x.date_updated);
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)) return "";
+  const t = new Date(d + "T00:00:00Z");
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d && d >= "2000-01-01" && d <= "2100-12-31" ? d : "";
+}
 const PRODUCT_NO_NAME = "(no name read from the website)";
 function productRaw(x: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
@@ -8850,9 +8866,9 @@ async function productsSync(ctx: Ctx, force: boolean): Promise<Record<string, an
       // A row whose name is not under a mapped field is kept, never shown to members, so the Team's page can show what the website sent
       const named = htmlToText(productField(x, fields.title), 160), title = named || PRODUCT_NO_NAME;
       const ref = productField(x, fields.product_id).trim() || (grouped ? gid : "");
-      products.push({ side, post_id: pid, title, body: htmlToText(productField(x, fields.description), 2000).split("\n").join(" "), category: htmlToText(productField(x, fields.category), 80),
+      products.push({ side, post_id: pid, title, body: productText(productField(x, fields.description), 2000).split("\n").join(" "), category: htmlToText(productField(x, fields.category), 80),
         price: htmlToText(productField(x, fields.price), 60).split("\n").join(" "), image: productPath(productField(x, fields.image)), link: productPath(productField(x, fields.link)),
-        product_ref: /^[A-Za-z0-9_-]{1,40}$/.test(ref) ? ref : "", published: !!named && String(grouped ? x.group_status : x.post_status) === "1", posted: bdPostDay(x), raw: productRaw(x) });
+        product_ref: /^[A-Za-z0-9_-]{1,40}$/.test(ref) ? ref : "", published: !!named && String(grouped ? x.group_status : x.post_status) === "1", posted: productDay(x), raw: productRaw(x) });
     }
   }
   return await rpc<Record<string, any>>(ctx, "dela_products_sync", { p: { sides, products } }) ?? { ok: false };
