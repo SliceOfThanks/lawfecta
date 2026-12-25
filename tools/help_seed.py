@@ -143,7 +143,10 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 112 adds no article (step 149 fix 1, after the live check of 2026-12-24): the same guide with "Part
          # missing" on a row, the waiting line, one "High priority" mark in a row, proposals shown as the profile shows
          # them, the Education line after the next run and what "Write it" uses
-         "112": ROOT / "supabase" / "migrations" / "0832_help_profile_audit_fix1.sql"}
+         "112": ROOT / "supabase" / "migrations" / "0832_help_profile_audit_fix1.sql",
+         # Wave 113: the freelancer profile as an attorney sees it, new design (step 152, switch talent_profile_v2);
+         # 0840 is the step's feature migration. (Written as wave 112; the profile audit's fix 1 released first.)
+         "113": ROOT / "supabase" / "migrations" / "0841_help_talent_profile_v2.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

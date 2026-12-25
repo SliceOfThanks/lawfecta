@@ -407,7 +407,14 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Latest end date of a promotion, in days from today. Every promotion has an end date, so none stays up forever. | 365 days | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
 | Current promotions one freelancer can have at a time. Ended and removed promotions do not count. | 5 promotions | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
 
-## 19. Profile audit
+## 19. Talent profile
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Freelancer profile, new design: how many services the Overview shows before "All services". Between 1 and 6. The Services tab always shows every service. | 3 services | Confirmed | Stacey 2026-12-24 (step 152 brief; suggested by Claude) | |
+| Freelancer profile, new design: how many articles the Overview shows before "All articles". Between 1 and 4. The newest come first. The Articles tab always shows every article. | 2 articles | Confirmed | Stacey 2026-12-24 (step 152 brief; suggested by Claude) | |
+
+## 20. Profile audit
 
 | Item | Suggested value | Status | Where it comes from | Your decision |
 |---|---|---|---|---|
@@ -421,7 +428,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Profile audit trial: how often one step may ask the AI in all. A whole number from 1 to 10. The first try and the tries after an AI error, an unusable answer or a worker that stopped. A step that has used them all ends as failed. This is the most AI calls one step can cost. | 3 tries | Confirmed | Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude) | |
 | Profile audit trial: minutes with no progress and no job before the worker queues the trial again. A whole number from 0 to 1440. A trial whose background jobs all died would otherwise stay running and block every new trial. 0 turns this off. | 10 minutes | Confirmed | Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude) | |
 
-## 20. On and off switches
+## 21. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 
@@ -476,3 +483,4 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | From the chat to a finished draft: who the document is written for, quick answers before the draft and one finishing pass (step 142) | Stacey checks it on the site, then opens it to everyone |
 | Profile audit by Dela AI: a freelancer's profile reviewed part by part, with rewrites and questions (step 149) | Stacey's agent check of step 149, then her word |
 | Profile audit: the number, the points and the bands (step 149; needs profile_audit) | The trial of the score in the step 149 brief, then Stacey's word |
+| Talent: the freelancer profile as an attorney sees it, new design (step 152) | Stacey 2026-12-24: UX/UI redesign; release only on her word, then the Lawfecta Team, the access list, everyone |

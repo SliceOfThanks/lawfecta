@@ -178,13 +178,17 @@ Deno.test("the copy follows the website: unpublished, deleted, not answering", a
 
 Deno.test("the field names are one setting, and the Team sees what the website sent", async () => {
   // The website turns out to use other names: nothing is guessed, the setting is corrected and the Team reads again
-  posts = [{ post_id: P(8), data_id: String(TYPE_ATT), post_status: "1", name: "Renamed fields", short_description: "Mapped by the setting.", cost: "USD 12", url_path: "attorney-resources/renamed", cover: "/images/c.png", group_category: "Guides", sku: "SKU-8", download_password: "hunter2" }];
+  posts = [{ post_id: P(8), data_id: String(TYPE_ATT), post_status: "1", name: "Renamed fields", short_description: "Mapped by the setting.", cost: "USD 12", url_path: "attorney-resources/renamed", cover: "/images/c.png", group_category: "Guides", sku: "SKU-8", download_password: "hunter2", license_key: "LK-1", download_url: "https://www.lawfecta.co/files/paid.zip" }];
   const refused = await call("POST", "/admin/products/sync", att, {});
   assertEquals(refused.status, 403, "a member cannot read from the website on demand");
   assertEquals((await call("GET", "/admin/products", fl)).status, 403, "nor open the Team's page");
   const s1 = await call("POST", "/admin/products/sync", team, {});
   assertEquals([s1.status, s1.body.ok, s1.body.read_ok], [200, true, true], JSON.stringify(s1.body));
   assertEquals(titles(await get("/community/products", att)), [], "no title field found: the product is not shown, and nothing is invented");
+  // Fix 2026-12-24: such a row was dropped, so the Team's page had nothing to show and the names could not be matched
+  const a0 = (await call("GET", "/admin/products?post=" + P(8), team)).body;
+  const side0 = a0.sides.find((x: Record<string, any>) => x.side === "attorney");
+  assertEquals([side0.total, side0.published, a0.one?.title, a0.one?.fields?.name], [1, 0, "(no name read from the website)", "Renamed fields"], "the row is kept for the Team, not published, with the fields as sent");
   await setTo("community.products_fields", { title: ["name"], description: ["short_description"], price: ["cost"], link: ["url_path"], image: ["cover"], category: ["group_category"], product_id: ["sku"] });
   await call("POST", "/admin/products/sync", team, {});
   const r = await get("/community/products", att);
@@ -193,7 +197,7 @@ Deno.test("the field names are one setting, and the Team sees what the website s
   assertEquals(a.ok, true, JSON.stringify(a));
   const sideA = a.sides.find((x: Record<string, any>) => x.side === "attorney"), sideF = a.sides.find((x: Record<string, any>) => x.side === "freelancer");
   assertEquals([sideA.post_type, sideA.total, sideA.published, sideA.ok, sideF.post_type], [TYPE_ATT, 1, 1, true, TYPE_FL]);
-  assertEquals([a.one.title, a.one.fields.cost, a.one.fields.download_password, a.one.read.product_id], ["Renamed fields", "USD 12", "(not kept)", "SKU-8"], "the fields as sent; a value under a password-like name is not kept");
+  assertEquals([a.one.title, a.one.fields.cost, a.one.fields.download_password, a.one.fields.license_key, a.one.fields.download_url, a.one.read.product_id], ["Renamed fields", "USD 12", "(not kept)", "(not kept)", "(not kept)", "SKU-8"], "the fields as sent; a value under a password-like name is not kept");
   // A setting that is not a list of names stops the read and keeps the last list
   await setTo("community.products_fields", "nonsense");
   const s2 = await call("POST", "/admin/products/sync", team, {});
