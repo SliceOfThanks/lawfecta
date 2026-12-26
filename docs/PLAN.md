@@ -4,9 +4,10 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-26): step 154, the bar license pop-up fix and the link to the state bar profile. RELEASED as record 90, the site runs b31b4e28, license_bar_link on for everyone (docs/briefs/step-154-license-form-and-bar-link.md)
 - Needs testing: Stacey's agent runs docs/tests/step-154-license-form-chatgpt-prompt.md (13 steps, the owner login only). docs/PILOT_CHECKS.md 154-1 and 154-2.
-- Needs work: the two "Should fix soon" items and the tests of AI review 161 (STATUS.md, step 154).
-- Waiting on Stacey: her agent's report; whether the link box needs the sensitive data notice.
-- Next: the follow-up above as one small release. Every later release from any chat must contain b31b4e28.
+- Done 2026-12-26: Stacey's agent ran the check, 13 of 13 steps pass; step 154b released as record 92 (the site runs 3bacb381).
+- Needs work: the open items of AI review 163 (STATUS.md, step 154).
+- Waiting on Stacey: whether the link box needs the sensitive data notice; whether a link that names a workspace should switch to it by itself.
+- Next: the follow-up above as one small release. Every later release from any chat must contain 3bacb381.
 
 ## Newest (2026-12-24): step 153, hired on the Free plan at 7.5% (paid plans 5%). BUILT AND TESTED, NOT RELEASED (docs/briefs/step-153-free-freelancer-fee.md)
 - Done: the fee by plan, the old rule off, the note and "Update my fee to 5%" on the agreement page, the Subscription page, the proposal form, the admin Plans page, the pricing widgets, eight help guides, the tests.

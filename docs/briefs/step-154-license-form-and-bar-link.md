@@ -68,6 +68,6 @@ From AI review 161 ("Should fix soon") and the agent's check of 2026-12-26 (13 o
 - verify.link_changes_per_day (10, suggested) is listed in config/decisions.json, section "Profiles, reviews and risk".
 - In the pop-up "Add your bar license" a refusal is written in the error color (note F of the check: it looked like the grey hint).
 - Tests added: the pop-up opened from "Book a call" while a license is being checked, with "OK" inside the pop-up; the history lines; a freelancer and a member on hold cannot save a link; the fixed wait in the browser test replaced.
-- Question, answered by Claude: does the link box need the sensitive data notice? No. A state bar profile address is public and holds none of the sensitive kinds; the box refuses a link that carries a name and password. Stacey can ask for the notice.
+- Question, waiting for Stacey (asked 2026-12-26): does the link box need the sensitive data notice? Claude suggests no. A state bar profile address is public and holds none of the sensitive kinds; the box refuses a link that carries a name and password. Stacey can ask for the notice.
 - Not changed, for Stacey to decide: a link that names a side (side=attorney) offers the switch to that workspace with a card instead of switching by itself (step 113), and on the Profile page it shows no card at all (note A of the check).
 
