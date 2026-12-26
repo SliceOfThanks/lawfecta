@@ -8,7 +8,7 @@ end $$;
 
 do $$
 declare
-  att uuid; other uuid; staff uuid; r jsonb; lic uuid; lic2 uuid; n int; before jsonb;
+  att uuid; other uuid; staff uuid; fl uuid; r jsonb; lic uuid; lic2 uuid; n int; before jsonb;
 begin
   select jsonb_object_agg(key, state) into before from feature_switches where key in ('profiles', 'attorney_verification', 'license_bar_link');
   insert into people (bd_member_id, display_name, email) values (8351, 'Lena Link', 'lena@login.invalid') returning id into att;
@@ -50,6 +50,8 @@ begin
   perform t_ok((r->>'ok')::boolean and (select profile_url from licenses where id = lic) = 'https://apps.calbar.ca.gov/attorney/Licensee/Detail/300002', 'a good link is saved with the license');
   perform t_ok((select status from licenses where id = lic) = 'pending' and dela_profile_get(att, 'attorney')->'state'->>'verification' = 'pending', 'the link verifies nothing: the license still waits for the Lawfecta Team');
   perform t_ok((select (detail->>'bar_link')::boolean from verification_events where subject_id = lic and action = 'added'), 'the history says a link came with the license');
+  -- Step 154b (migration 0872, AI review 161): the history keeps the link itself
+  perform t_ok((select detail->>'profile_url' from verification_events where subject_id = lic and action = 'added') = 'https://apps.calbar.ca.gov/attorney/Licensee/Detail/300002', 'the history of "added" keeps the full link');
   r := dela_license_add(att, jsonb_build_object('request_id', 'k3', 'region', 'TX', 'bar_number', '24000002', 'name_on_record', 'Lena Link', 'method', 'video'));
   lic2 := (r->>'id')::uuid;
   perform t_ok((r->>'ok')::boolean and (select profile_url from licenses where id = lic2) = '', 'the link is optional');
@@ -64,11 +66,21 @@ begin
   perform t_ok(dela_license_link(att, lic2, 'https://me:pw@www.texasbar.com/x')->>'reason' = 'bad_profile_link', 'a bad link is refused later too');
   r := dela_license_link(att, lic2, 'www.texasbar.com/attorney/24000002');
   perform t_ok((r->>'ok')::boolean and not (r->>'duplicate')::boolean and (select profile_url from licenses where id = lic2) = 'https://www.texasbar.com/attorney/24000002', 'a link is added to a license that is being checked');
+  perform t_ok((select detail->>'profile_url' = 'https://www.texasbar.com/attorney/24000002' and detail->>'was' = '' and detail->>'host' = 'www.texasbar.com' from verification_events where subject_id = lic2 and action = 'link_set'),
+    'the history of a link change keeps the new link, the one it replaced and the website name');
   r := dela_license_link(att, lic2, 'https://www.texasbar.com/attorney/24000002');
   select count(*) into n from verification_events where subject_id = lic2 and action = 'link_set';
   perform t_ok((r->>'duplicate')::boolean and n = 1, 'the same link twice is one change');
   r := dela_license_link(att, lic2, '');
   perform t_ok((r->>'ok')::boolean and (select profile_url from licenses where id = lic2) = '' and exists (select 1 from verification_events where subject_id = lic2 and action = 'link_removed'), 'the link can be cleared, and the history says so');
+  perform t_ok((select detail->>'was' = 'https://www.texasbar.com/attorney/24000002' and detail->>'profile_url' = '' from verification_events where subject_id = lic2 and action = 'link_removed'), 'the history of a removed link keeps the link that was taken off');
+  -- Step 154b (AI review 161): who may not save a link at all
+  insert into people (bd_member_id, display_name, email) values (8354, 'Finn Freelancer', 'finn@login.invalid') returning id into fl;
+  perform dela_ensure_side(fl, 'freelancer', 'fl_free', 'staff_grant');
+  perform t_ok(dela_license_link(fl, lic2, 'https://www.texasbar.com/f')->>'reason' = 'no_side', 'a freelancer cannot save a link');
+  insert into holds (scope_type, scope_id, rule, reason) values ('person', att::text, 'test_hold', 'For the test');
+  perform t_ok(dela_license_link(att, lic2, 'https://www.texasbar.com/h')->>'reason' = 'on_hold' and (select profile_url from licenses where id = lic2) = '', 'a member on hold cannot save a link');
+  delete from holds where scope_type = 'person' and scope_id = att::text and rule = 'test_hold';
   update settings set value = '2'::jsonb where key = 'verify.link_changes_per_day';
   perform t_ok(dela_license_link(att, lic2, 'https://www.texasbar.com/a')->>'reason' = 'too_many', 'the daily number of changes comes from the setting');
   update settings set value = '10'::jsonb where key = 'verify.link_changes_per_day';

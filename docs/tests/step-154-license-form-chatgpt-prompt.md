@@ -36,7 +36,7 @@ Group 1: the owner. Log in as the owner (stacey@lawfecta.com): ask me to log in 
 
 Step 1
 Go to: https://www.lawfecta.co/dela?tab=talent&side=attorney
-Find: the list of freelancer cards, in the middle of the page under the search card. Use the first card in the list.
+Find: the list of freelancer cards, in the middle of the page under the search card. If the page shows a card "This page is for attorneys" instead, click its button "Switch to the attorney workspace" first. Use the first card in the list.
 Do: click the outlined button "View profile" on that card.
 Expect: that freelancer's profile page opens. On the right side of the page, near the top, is a card whose heading starts "Connect with" followed by the freelancer's first name (or the words "this agency"). In it are buttons such as "Book a call", "Send message" and "Invite to gig".
 
@@ -62,7 +62,7 @@ Expect: the pop-up closes and the freelancer's profile shows again. No conversat
 
 Step 6
 Go to: https://www.lawfecta.co/dela?tab=profile&side=attorney
-Find: the page heading "Profile and verification". Under it are two tabs, "Firm & verification" and "Profile"; stay on "Firm & verification". Scroll down to the third card, titled "License verification". It is below the cards "Ready to post and hire" and "Firm details".
+Find: the page heading "Profile and verification". Under it are two tabs, "Firm & verification" and "Profile". Click "Firm & verification" if it is not the open one. If the page shows "Edit profile" for a freelancer instead, click "Attorney" in the top bar, then "Profile" in the left menu, then "Firm & verification". Scroll down to the fourth card, titled "License verification". It is below the cards "Ready to post and hire", "Firm details" and "Your firm's tools".
 Do: if the line "Add a license" at the bottom of that card is folded, click it to open it.
 Expect: under "Add a license" there are the boxes "State that issued the license", "Bar number", "Name exactly as on the state bar record" and "Link to your state bar profile (optional)", then "How to show the license is yours" with two round options, and the dark red button "Add the license".
 
@@ -84,17 +84,17 @@ Expect: next to the button the words "Link saved. The Lawfecta Team can open it.
 Step 10
 Find: the same box and button.
 Do: delete everything in the box and type https://me:secret@apps.calbar.ca.gov/x. Click "Save the link".
-Expect: next to the button a message that starts "That does not look like a link to a web page." appears.
+Expect: under the button, on its own line, a message that starts "That does not look like a link to a web page." appears.
 
 Step 11
 Go to: https://www.lawfecta.co/dela-admin?tab=verify
-Find: the card titled "Attorney licenses" followed by a number in brackets, at the top of the page. Inside it, the box whose bold first line ends with "CA bar number TEST150".
+Find: the card titled "Attorney licenses" followed by a number in brackets. It is the second card on the page, under the card "Verified on the website". Inside it, the box whose bold first line ends with "CA bar number TEST150".
 Do: nothing, only read that box. Do not click "Verify", "More needed" or "Not verified".
 Expect: the box has a line that starts "State bar profile the attorney pasted (website: apps.calbar.ca.gov):", then the link https://apps.calbar.ca.gov/attorney/Licensee/Detail/150150?v=2, then "Check that the website is the state bar's own before you rely on it. The link does not show the license is theirs." The link still ends with ?v=2, so the refused address from step 10 changed nothing.
 
 Step 12 (POP-UP)
 Go to: https://www.lawfecta.co/dela?tab=profile&side=attorney
-Find: the third card, "License verification", and in it the row "CA license TEST150". At the bottom of that row is the red button "Withdraw".
+Find: the fourth card, "License verification" (click the tab "Firm & verification" first if it is not the open one), and in it the row "CA license TEST150". At the bottom of that row is the red button "Withdraw".
 Do: click "Withdraw". A browser pop-up asks "Withdraw this license?": answer OK.
 Expect: the row "CA license TEST150" is gone from the card "License verification".
 

@@ -33207,10 +33207,12 @@
         var send = h("button", { class: "blue", type: "button", id: "lic-send" }, "Send for the check");
         send.addEventListener("click", function () {
           if (send.disabled) return;
-          send.disabled = true; msg.textContent = "Saving...";
+          send.disabled = true; msg.className = "small"; msg.textContent = "Saving...";
           api.post("/licenses/add", { request_id: req, country: "US", region: region.value, bar_number: num.value, name_on_record: name.value, method: mVideo.checked ? "video" : "email", contact_email: email.value, profile_url: link ? link.value : "" }).then(function (x) {
             send.disabled = false;
             if (!x || !x.ok) {
+              // Step 154b: a refusal is written in the error color, so it is not taken for the grey hint above it
+              msg.className = "small bad";
               msg.textContent = D.errorText(x && x.reason);
               if (["free_email", "bad_email", "bad_region", "bad_bar_number", "name_needed", "bad_profile_link"].indexOf(x && x.reason) >= 0) req = newId();
               // The line goes under the box it is about, the box is marked, and the keyboard is put in it
@@ -33219,7 +33221,7 @@
                 var row = bad; while (row.parentNode && row.parentNode !== body) row = row.parentNode;
                 if (row.parentNode === body) body.insertBefore(msg, row.nextSibling);
                 bad.setAttribute("aria-invalid", "true"); bad.setAttribute("aria-describedby", "lic-msg"); bad.focus();
-                var clear = function () { bad.removeAttribute("aria-invalid"); bad.removeAttribute("aria-describedby"); msg.textContent = ""; bad.removeEventListener("input", clear); bad.removeEventListener("change", clear); };
+                var clear = function () { bad.removeAttribute("aria-invalid"); bad.removeAttribute("aria-describedby"); msg.textContent = ""; msg.className = "small"; bad.removeEventListener("input", clear); bad.removeEventListener("change", clear); };
                 bad.addEventListener("input", clear); bad.addEventListener("change", clear);
               }
               return;

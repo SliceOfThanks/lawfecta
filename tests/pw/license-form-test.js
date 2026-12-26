@@ -61,7 +61,7 @@ const boxes = (p) => sr(p, `const R = (e) => { const x = e.getBoundingClientRect
   return { vh: innerHeight, dlg: R(d), send: R(s), cancel: R(c), hit: hit ? hit.id : '', bodyScrolls: b ? b.scrollHeight > b.clientHeight : false, bodyStyle: b ? getComputedStyle(b).overflowY : '' };`);
 
 const A = 6151, FLX = 6152, OWNER = 6153; // this suite's own numbers: the suites share one database on GitHub
-const KEYS = "'profiles', 'ai_generation', 'new_layout', 'attorney_verification', 'freelancer_verification', 'flex_gigs', 'guided_onboarding', 'talent_search', 'gig_chat', 'license_bar_link'";
+const KEYS = "'profiles', 'ai_generation', 'new_layout', 'attorney_verification', 'freelancer_verification', 'flex_gigs', 'guided_onboarding', 'talent_search', 'gig_chat', 'meetings', 'license_bar_link'";
 const LINK = "https://apps.calbar.ca.gov/attorney/Licensee/Detail/30" + A;
 
 (async () => {
@@ -104,7 +104,8 @@ const LINK = "https://apps.calbar.ca.gov/attorney/Licensee/Detail/30" + A;
     await axe(p, "the license pop-up on a laptop-size window", "#lic-ask");
     // A short phone-size window too
     await p.setViewportSize({ width: 390, height: 600 });
-    await p.waitForTimeout(300);
+    // Step 154b (AI review 161): wait for the pop-up to take its new size, not for a fixed time
+    await p.waitForFunction(() => { const d = document.querySelector(".dela-host").shadowRoot.querySelector("#lic-ask"); return innerWidth === 390 && d && d.getBoundingClientRect().right <= 390 && d.getBoundingClientRect().bottom <= innerHeight; }, null, { timeout: 8000 });
     m = await boxes(p);
     ok(m.dlg.bottom <= m.vh && m.send.bottom <= m.dlg.bottom && m.hit === "lic-send", "on a small window the buttons are still inside the pop-up: " + JSON.stringify(m));
     await dela(p).locator("#lic-cancel").click();
@@ -130,6 +131,8 @@ const LINK = "https://apps.calbar.ca.gov/attorney/Licensee/Detail/30" + A;
     t = await sr(p, "return r.querySelector('#lic-msg').textContent");
     ok(t.includes("That does not look like a link to a web page.") && (await focusId(p)) === "lic-link" && await sr(p, "return r.querySelector('#lic-link').getAttribute('aria-invalid') === 'true' && r.querySelector('#lic-msg').previousElementSibling.contains(r.querySelector('#lic-link'))"),
       "a bad link is refused, with the reason under the link box and the keyboard in it: " + t);
+    // Step 154b (the check of 2026-12-26, note F): the refusal is in the error color, not grey like the hint above it
+    ok(await sr(p, "const e = r.querySelector('#lic-msg'), hint = r.querySelector('#lic-body .hint, #lic-body .muted, #lic-body .small'); return e.className.split(' ').indexOf('bad') >= 0 && getComputedStyle(e).color !== getComputedStyle(r.querySelector('#lic-h')).color"), "the refusal in the pop-up is written in the error color");
     ok((await sql(`select count(*)::int n from licenses where person_id = ${person(A)} and status <> 'withdrawn'`))[0].n === 0, "no license was added with the bad link");
     await axe(p, "the license pop-up with a refused link", "#lic-ask");
     await p.screenshot({ path: path.join(SHOTS, "150-2-license-popup-link.png") });
@@ -138,6 +141,21 @@ const LINK = "https://apps.calbar.ca.gov/attorney/Licensee/Detail/30" + A;
     await p.waitForFunction(() => !document.querySelector(".dela-host").shadowRoot.querySelector("#lic-ask"), null, { timeout: 10000 });
     row = (await sql(`select status, profile_url from licenses where person_id = ${person(A)} and status <> 'withdrawn'`))[0];
     ok(row && row.status === "pending" && row.profile_url === LINK, "the license is sent with the link (https added), and still waits for the Lawfecta Team: " + JSON.stringify(row));
+    await s.ctx.close();
+
+    // ---------- Step 154b (AI review 161): the pop-up from "Book a call", while the license is being checked ----------
+    s = await open(browser, A, "&tab=talent&person=" + fid, null, { width: 751, height: 693 }); p = s.page;
+    await waitFor(p, "Book a call", 10000);
+    await dela(p).getByRole("button", { name: "Book a call" }).first().click();
+    await dela(p).locator("#lic-ask").waitFor({ timeout: 8000 });
+    t = await sr(p, "return r.querySelector('#lic-ask').innerText");
+    ok(t.includes("Your license is with the Lawfecta Team") && t.includes("Freelancers take calls only from verified attorneys."), "\"Book a call\" opens the pop-up for a license that is being checked: " + t.slice(0, 120));
+    m = await sr(p, `const R = (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, width: b.width, height: b.height }; };
+      const d = R(r.querySelector('#lic-ask')), o = R(r.querySelector('#lic-ok')), hit = r.elementFromPoint(o.left + o.width / 2, o.top + o.height / 2);
+      return { vh: innerHeight, dlg: d, ok: o, hit: hit ? hit.id : '' };`);
+    ok(m.dlg.bottom <= m.vh && m.ok.bottom <= m.dlg.bottom && m.ok.top >= m.dlg.top && m.hit === "lic-ok", "its \"OK\" button is inside the pop-up and can be clicked: " + JSON.stringify(m));
+    await dela(p).locator("#lic-ok").click();
+    await p.waitForFunction(() => !document.querySelector(".dela-host").shadowRoot.querySelector("#lic-ask"), null, { timeout: 8000 });
     await s.ctx.close();
 
     // ---------- The Profile page: the link on a license being checked, and the box in "Add a license" ----------
