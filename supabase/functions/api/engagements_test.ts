@@ -132,6 +132,10 @@ async function hook(ev: Record<string, unknown>, sign = true) {
   return { status: res.status, body: await res.json() };
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
+// A test that changes a setting reads it first and puts the same value back, never a typed number (AI review of step 153)
+type Kept = Array<{ key: string; value: unknown }>;
+const settingsNow = async (...keys: string[]): Promise<Kept> => (await pool.query("select key, value from settings where key = any($1)", [keys])).rows;
+const settingsBack = async (rows: Kept) => { for (const r of rows) await pool.query("update settings set value = $2::jsonb where key = $1", [r.key, JSON.stringify(r.value)]); };
 const paid = (id: string, pi: string, pm = "pm_card_1") => hook({ id: "evt_" + crypto.randomUUID(), type: "payment_intent.succeeded", livemode: false, data: { object: { id: pi, customer: "cus_1", payment_method: pm, metadata: { payment_id: id } } } });
 
 const RUN = Date.now() % 1000000;
@@ -649,6 +653,9 @@ Deno.test("step 68: free until hired. A freelancer on Free subscribes before sig
   await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', '{\"first_name\":\"Olga\",\"last_name\":\"Other\"}', '{}', 100, now()) on conflict do nothing", [other.id]);
   // The old rule is dormant since step 153. This test keeps it working as it was built: its agreement is from before
   // the Free plan's fee (the first day is set far ahead), so the fee in it does not move with the plan
+  const were = await settingsNow("fee.freelancer_free_from", "fl.hire_min_tier", "fl.hire_gate_from");
+  assertEquals(were.find((r) => r.key === "fl.hire_min_tier")?.value, "", "the rule is off as released (step 153)");
+  try {
   await set("fee.freelancer_free_from", "2099-01-01");
   const fg = await hire(other, 60000, "gate");
   // With the setting empty the rule is off: nothing about it anywhere
@@ -656,7 +663,6 @@ Deno.test("step 68: free until hired. A freelancer on Free subscribes before sig
   assertEquals([v.ok, v.hire_gate], [true, undefined], "off until the setting names a plan");
   assertEquals((await call("GET", "/me", other.token)).body.me.hire_gate, null);
   await set("fl.hire_min_tier", "plus");
-  try {
   // The freelancer on Free: told what to do, shown the plans from Plus up with their prices, and cannot sign
   assertEquals((await call("GET", "/me", other.token)).body.me.hire_gate, { on: true, min_plan: "Freelancer Plus", needs_plan: true });
   assertEquals((await call("GET", "/me", fl.token)).body.me.hire_gate.needs_plan, false, "a freelancer on Plus is ready");
@@ -678,7 +684,7 @@ Deno.test("step 68: free until hired. A freelancer on Free subscribes before sig
   // An agreement started before the rule's first day is untouched
   await set("fl.hire_gate_from", "2099-01-01");
   assertEquals((await call("GET", "/agreements/get?id=" + fg, other.token)).body.hire_gate, undefined, "agreements started before the first day are not gated");
-  await set("fl.hire_gate_from", "");
+  await settingsBack(were.filter((r) => r.key === "fl.hire_gate_from"));
   // They subscribe on the website; DELA reads the new plan; the gate is gone and they sign
   await pool.query("update side_profiles set plan_code = 'fl_plus' where person_id = $1 and side = 'freelancer'", [other.id]);
   v = (await call("GET", "/agreements/get?id=" + fg, other.token)).body;
@@ -689,7 +695,7 @@ Deno.test("step 68: free until hired. A freelancer on Free subscribes before sig
   v = (await call("GET", "/agreements/get?id=" + fg, other.token)).body;
   assertEquals([v.agreement.status, v.hire_gate], ["signed", undefined], "a signed engagement is never stopped by a lapsed plan");
   assertEquals((await pool.query("select (dela_hire_gate($1)->>'needed')::boolean n", [fg])).rows[0].n, false);
-  } finally { await set("fl.hire_min_tier", ""); await set("fl.hire_gate_from", ""); await set("fee.freelancer_free_from", ""); }
+  } finally { await settingsBack(were); }
 });
 
 // Step 153 (Stacey 2026-12-24): "I want to remove that requirement and ... their transaction fee ... to be 7.5% instead
@@ -700,9 +706,11 @@ Deno.test("step 153: a freelancer on Free is hired with no subscription and pays
   const sign = (m: M, id: string, version: number, name: string) => call("POST", "/agreements/sign", m.token, { id, version, typed_name: name, consent: true });
   const d = (k: number) => new Date(Date.now() + k * 86400000).toISOString().slice(0, 10);
   await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', '{\"first_name\":\"Olga\",\"last_name\":\"Other\"}', '{}', 100, now()) on conflict do nothing", [other.id]);
+  const were = await settingsNow("fee.freelancer_free_from", "fee.freelancer_free_bps");
+  const back = (k: string) => settingsBack(were.filter((r) => r.key === k));
+  try {
   await set("fee.freelancer_free_from", "");
   await plan(other, "fl_free");
-  try {
   // The numbers come from settings: Free 7.5%, paid 5%, and the Free plan shows its own fee
   assertEquals((await one("select dela_fee_free_bps() f, dela_fee_charged('freelancer') p, dela_fee_standard('freelancer', 'free') a, dela_fee_standard('freelancer', 'plus') b, dela_fee_standard('attorney', 'free') c")), { f: 750, p: 500, a: 750, b: 500, c: 500 });
   assertEquals((await pool.query("select plan_code, fee_bps from plan_versions where status = 'approved' and plan_code like 'fl_%' order by plan_code")).rows.map((r: any) => r.plan_code + ":" + r.fee_bps), ["fl_business:500", "fl_free:750", "fl_plus:500", "fl_pro:500"]);
@@ -710,7 +718,7 @@ Deno.test("step 153: a freelancer on Free is hired with no subscription and pays
   // The Free plan never pays less than a paid plan, whatever the setting holds
   await set("fee.freelancer_free_bps", 300);
   assertEquals((await one("select dela_fee_free_bps() f")).f, 500);
-  await set("fee.freelancer_free_bps", 750);
+  await back("fee.freelancer_free_bps");
   // What each freelancer is told on their own pages
   const meFree = (await call("GET", "/me", other.token)).body.me;
   assertEquals([meFree.hire_gate, meFree.fl_fee.bps, meFree.fl_fee.paid_bps, meFree.fl_fee.on_free, meFree.fl_fee.min_plan], [null, 750, 500, true, "Freelancer Plus"]);
@@ -818,7 +826,7 @@ Deno.test("step 153: a freelancer on Free is hired with no subscription and pays
   await set("fee.freelancer_free_from", "2099-01-01");
   v = (await call("GET", "/agreements/get?id=" + a3, other.token)).body;
   assertEquals([v.current.body.fees.freelancer_bps, v.current.body.fees.freelancer_fee_cents, v.fee_note], [500, 4000, undefined]);
-  await set("fee.freelancer_free_from", "");
+  await set("fee.freelancer_free_from", ""); // back to this test's own state; the value found is put back at the end
 
   // D. The smallest job allowed: both amounts stay above the minimum fee per side, and the note shows the difference
   const a4 = await hire(other, 25000, "fee-d");
@@ -835,7 +843,7 @@ Deno.test("step 153: a freelancer on Free is hired with no subscription and pays
   assertEquals(JSON.stringify((await one("select dela_health_db() h")).h).includes("fees_mismatch"), false);
   // F. The rule that asked for a subscription is off
   assertEquals((await one("select value from settings where key = 'fl.hire_min_tier'")).value, "");
-  } finally { await set("fee.freelancer_free_from", ""); await set("fee.freelancer_free_bps", 750); await plan(other, "fl_free"); }
+  } finally { await settingsBack(were); await plan(other, "fl_free"); }
 });
 
 Deno.test("every day: agreements not signed in time close and the attorney can choose again", async () => {
@@ -1007,6 +1015,190 @@ Deno.test("Home: an attorney's spend and a freelancer's earnings are the recorde
   assertEquals((await call("GET", "/home/spend", "ds_madeup")).status, 401);
   const stranger = (await call("GET", "/home/earnings?period=year", other.token)).body;
   assertEquals([stranger.received_cents, stranger.pending_cents], [0, 0], "another freelancer sees none of it");
+});
+
+// Step 153, asked for by the AI review of the release: the Free plan's fee on monthly work. The fee each month is
+// worked out from the agreement both signed (dela_monthly_units, dela_monthly_freelancer_fee_for read the body's
+// freelancer_bps), so the plan held on signing day decides every later month.
+Deno.test("step 153, monthly work: signed on Free keeps the Free plan's fee every month; a paid plan started before signing lowers it; a later plan change moves nothing", async () => {
+  const set = (k: string, v: string) => pool.query("update settings set value = to_jsonb($2::text) where key = $1", [k, v]);
+  const plan = (m: M, code: string) => pool.query("update side_profiles set plan_code = $2 where person_id = $1 and side = 'freelancer'", [m.id, code]);
+  const sign = (m: M, id: string, version: number, name: string, more: Record<string, unknown> = {}) => call("POST", "/agreements/sign", m.token, { id, version, typed_name: name, consent: true, ...more });
+  const view = async (m: M, id: string) => (await call("GET", "/agreements/get?id=" + id, m.token)).body;
+  const TASKS = [{ task: "Intake calls and conflict checks", frequency: "weekly", quantity: 20, turnaround: "1 business day", exclusions: "Court filings" }];
+  const PRICE = 100000;
+  async function monthly(tag: string): Promise<string> {
+    const gig = (await one(`insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, status, opened_at, closes_at, request_id, kind)
+      values ($1, $2, $3, 1, $4, '{"task":"Intake support every month","outcome":"Every new client called"}', 30000, 200000, 'filled', now(), now() + interval '14 days', $5, 'monthly') returning id`, [org, att.id, pb, "Monthly intake " + tag, "egm" + tag + RUN])).id;
+    const prop = (await one(`insert into proposals (gig_id, freelancer_id, status, price_cents, included, schedule, days_to_deliver, sent_at) values ($1, $2, 'selected', $3, 'Intake calls; conflict checks', 'Monthly', 30, now()) returning id`, [gig, other.id, PRICE])).id;
+    return (await one("insert into agreements (gig_id, proposal_id, attorney_org, attorney_person, freelancer_person, total_cents) values ($1, $2, $3, $4, $5, $6) returning id", [gig, prop, org, att.id, other.id, PRICE])).id;
+  }
+  // The numbers are read from settings, never typed here
+  const fee = await one("select dela_fee_free_bps() free, dela_fee_charged('freelancer') paid, dela_int_setting('fees.floor_cents_per_party', 0) floor");
+  assert(fee.free > fee.paid && fee.paid >= 500, "the Free plan's fee is higher than a paid plan's, and no plan is below 5%: " + JSON.stringify(fee));
+  const at = (bps: number) => Math.min(Math.max(Math.round(PRICE * bps / 10000), fee.floor), PRICE);
+  const were = await settingsNow("fee.freelancer_free_from", "recurring.renewals_stopped");
+  const switchWas = (await one("select state from feature_switches where key = 'recurring_engagements'")).state;
+  const ownerWas = (await one("select count(*)::int n from staff_roles where person_id = $1 and role = 'owner' and revoked_at is null", [team.id])).n;
+  try {
+  await pool.query("update feature_switches set state = 'everyone' where key = 'recurring_engagements'");
+  await pool.query("update settings set value = 'false' where key = 'recurring.renewals_stopped'");
+  await set("fee.freelancer_free_from", "");
+  await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', '{\"first_name\":\"Olga\",\"last_name\":\"Other\"}', '{}', 100, now()) on conflict do nothing", [other.id]);
+  await plan(other, "fl_free");
+
+  // A. Written and signed on Free: the agreement holds the Free plan's fee, said for each month
+  const mA = await monthly("a");
+  let v = await view(other, mA);
+  assertEquals([v.current.body.kind, v.current.body.fees.freelancer_bps, v.current.body.fees.freelancer_plan_bps, v.current.body.fees.freelancer_fee_cents, v.current.body.fees.attorney_bps], ["monthly", fee.free, fee.free, at(fee.free), (await one("select dela_fee_charged('attorney') c")).c]);
+  assertEquals([v.fee_note.monthly, v.fee_note.bps, v.fee_note.fee_cents, v.fee_note.paid_bps, v.fee_note.paid_fee_cents, v.fee_note.can_update, v.fee_note.must_update], [true, fee.free, at(fee.free), fee.paid, at(fee.paid), false, false]);
+  const tA = (await call("POST", "/monthly/terms", att.token, { id: mA, tasks: TASKS, unit_mode: "weekly" })).body;
+  assert(tA.ok, JSON.stringify(tA));
+  v = await view(other, mA);
+  assertEquals([v.current.version, v.current.body.fees.freelancer_bps, v.current.body.monthly.tasks.length], [tA.version, fee.free, 1], "the monthly terms keep the Free plan's fee");
+  assertEquals(v.money_summary, [`You receive $${((PRICE - at(fee.free)) / 100).toLocaleString("en-US")} each month, after your $${(at(fee.free) / 100).toLocaleString("en-US")} platform fee.`]);
+  assertEquals((await sign(other, mA, tA.version, "Olga Other")).body.ok, true, "a freelancer on Free signs monthly work with no subscription");
+  assertEquals((await sign(att, mA, tA.version, "Ann Attorney", { recurring_consent: true })).body.both_signed, true);
+  const p1 = await one("select id, n, price_cents from monthly_periods where agreement_id = $1", [mA]);
+  assertEquals([p1.n, p1.price_cents], [1, PRICE]);
+  const feeOf = async (n: number) => (await one("select coalesce(sum(m.freelancer_fee_cents), 0)::int f, count(*)::int c from milestones m join monthly_periods p on p.id = m.period_id where p.agreement_id = $1 and p.n = $2", [mA, n]));
+  assertEquals((await feeOf(1)).f, at(fee.free), "month 1's units carry the Free plan's fee between them");
+  // Month 1 is paid
+  const pay1 = (await call("POST", "/engagements/pay", att.token, { id: mA })).body;
+  assertEquals(pay1.status, "requires_payment", JSON.stringify(pay1));
+  const pm1 = await one("select id from payments where agreement_id = $1 and kind = 'period' order by created_at desc limit 1", [mA]);
+  assert((await paid(pm1.id, "pi_mfee_" + RUN)).body.ok);
+  assertEquals((await one("select status from monthly_periods where id = $1", [p1.id])).status, "paid");
+
+  // After both signed, a paid plan changes nothing on this job: no note, no update, the same fee next month
+  await plan(other, "fl_pro");
+  v = await view(other, mA);
+  assertEquals(v.fee_note, undefined);
+  assertEquals((await call("POST", "/agreements/fee-update", other.token, { id: mA })).body.reason, "fee_update_not_needed");
+  assertEquals((await one("select dela_agreement_fl_rate($1) r, dela_monthly_freelancer_fee_for($1, $2) f", [mA, PRICE])), { r: fee.free, f: at(fee.free) });
+  assertEquals((await one("select version from agreements where id = $1", [mA])).version, tA.version, "nothing was written again");
+  // Month 2 (the owner's "Run the renewal now"): drafted, charged with the saved card, and its units carry the signed fee
+  if (!ownerWas) await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [team.id]);
+  const before = stripeCalls.filter((c) => c.path === "/payment_intents").length;
+  const run = (await call("POST", "/admin/monthly/run-now", team.token, { agreement_id: mA })).body;
+  assertEquals(run.data?.run?.succeeded ?? run.run?.succeeded, 1, JSON.stringify(run));
+  const charge = stripeCalls.filter((c) => c.path === "/payment_intents").slice(before);
+  const p2 = await one("select id, status, price_cents, fee_cents from monthly_periods where agreement_id = $1 and n = 2", [mA]);
+  assertEquals([charge.length, p2.status, p2.price_cents], [1, "paid", PRICE]);
+  assert(charge[0].body.includes("amount=" + (PRICE + p2.fee_cents)), "the attorney is charged the price and their own fee, which does not follow the freelancer's plan: " + charge[0].body);
+  assertEquals(p2.fee_cents, (await one("select dela_monthly_fee_for($1, $2) f", [mA, PRICE])).f);
+  const u2 = await feeOf(2);
+  assertEquals([u2.f, u2.c > 0], [at(fee.free), true], "month 2, after the freelancer started a paid plan: still the fee signed on Free");
+  // A unit of month 2 is accepted: the payout takes the unit's share of the signed fee
+  const unit = await one("select m.id, m.amount_cents, m.freelancer_fee_cents from milestones m where m.period_id = $1 order by m.seq limit 1", [p2.id]);
+  await pool.query("update milestones set status = 'submitted' where id = $1", [unit.id]);
+  const sub = (await one("insert into milestone_submissions (milestone_id, n, statement, status, request_id, submitted_by) values ($1, 1, 'Done and checked.', 'with_attorney', $2, $3) returning id", [unit.id, "mfee" + RUN, other.id])).id;
+  const acc = (await call("POST", "/milestones/decide", att.token, { submission_id: sub, accept: true })).body;
+  assertEquals(acc.ok, true, JSON.stringify(acc));
+  const po = await one("select person_id, amount_cents, fee_cents from payouts where milestone_id = $1", [unit.id]);
+  assertEquals([po.person_id, po.fee_cents, po.amount_cents], [other.id, unit.freelancer_fee_cents, unit.amount_cents - unit.freelancer_fee_cents], "the payout is the unit less its share of the signed fee");
+  assert(unit.freelancer_fee_cents * 10000 > unit.amount_cents * fee.paid, "more than a paid plan's share of this unit: " + JSON.stringify(unit));
+
+  // B. Written on Free, a paid plan started before signing: the update writes the paid plans' fee, and it stays
+  await plan(other, "fl_free");
+  const mB = await monthly("b");
+  await view(other, mB);
+  const tB = (await call("POST", "/monthly/terms", att.token, { id: mB, tasks: TASKS, unit_mode: "weekly" })).body;
+  assert(tB.ok, JSON.stringify(tB));
+  v = await view(other, mB);
+  assertEquals([v.current.body.fees.freelancer_bps, v.fee_note.can_update], [fee.free, false]);
+  await plan(other, "fl_plus");
+  v = await view(other, mB);
+  assertEquals([v.fee_note.monthly, v.fee_note.can_update, v.fee_note.must_update, v.fee_note.to_bps, v.fee_note.to_fee_cents], [true, true, true, fee.paid, at(fee.paid)]);
+  assertEquals((await sign(other, mB, tB.version, "Olga Other")).body.reason, "fee_out_of_date");
+  const up = (await call("POST", "/agreements/fee-update", other.token, { id: mB })).body;
+  assertEquals([up.ok, up.version], [true, tB.version + 1], JSON.stringify(up));
+  v = await view(other, mB);
+  assertEquals([v.fee_note, v.current.body.kind, v.current.body.fees.freelancer_bps, v.current.body.fees.freelancer_fee_cents, v.current.body.fees.freelancer_receives_cents], [undefined, "monthly", fee.paid, at(fee.paid), PRICE - at(fee.paid)]);
+  assertEquals(v.current.body.monthly.tasks.map((x: any) => [x.task, x.quantity]), [[TASKS[0].task, TASKS[0].quantity]], "the update keeps the monthly tasks as they were agreed");
+  assertEquals((await sign(other, mB, up.version, "Olga Other")).body.ok, true);
+  assertEquals((await sign(att, mB, up.version, "Ann Attorney", { recurring_consent: true })).body.both_signed, true);
+  assertEquals((await one("select coalesce(sum(m.freelancer_fee_cents), 0)::int f from milestones m join monthly_periods p on p.id = m.period_id where p.agreement_id = $1 and p.n = 1", [mB])).f, at(fee.paid));
+  // Back on Free after signing: this job keeps the lower fee, this month and the next
+  await plan(other, "fl_free");
+  assertEquals((await one("select dela_agreement_fl_rate($1) r, dela_monthly_freelancer_fee_for($1, $2) f", [mB, PRICE])), { r: fee.paid, f: at(fee.paid) });
+  assertEquals((await call("POST", "/agreements/fee-update", other.token, { id: mB })).body.reason, "fee_update_not_needed");
+  } finally {
+    await settingsBack(were);
+    await pool.query("update feature_switches set state = $1 where key = 'recurring_engagements'", [switchWas]);
+    if (!ownerWas) await pool.query("delete from staff_roles where person_id = $1 and role = 'owner'", [team.id]);
+    await plan(other, "fl_free");
+  }
+});
+
+// Step 153, asked for by the AI review: a custom plan (made by the owner in the admin area, Plans, "Custom plans") held
+// by a freelancer whose own plan is Free. dela_plan_fee_bps takes the lower of the custom plan's fee and the plan's fee.
+Deno.test("step 153, a custom plan on a Free freelancer: the custom plan's own fee is the one written, not the Free plan's; taken back before signing, the Free plan's fee returns", async () => {
+  const plan = (m: M, code: string) => pool.query("update side_profiles set plan_code = $2 where person_id = $1 and side = 'freelancer'", [m.id, code]);
+  const sign = (m: M, id: string, version: number, name: string) => call("POST", "/agreements/sign", m.token, { id, version, typed_name: name, consent: true });
+  const view = async (m: M, id: string) => (await call("GET", "/agreements/get?id=" + id, m.token)).body;
+  const fee = await one("select dela_fee_free_bps() free, dela_fee_charged('freelancer') paid, dela_int_setting('fees.floor_cents_per_party', 0) floor");
+  const PRICE = 80000, CUSTOM = fee.paid - 200; // a custom plan is only ever lower than the paid plans' fee (fee_not_lower)
+  const at = (bps: number) => Math.min(Math.max(Math.round(PRICE * bps / 10000), fee.floor), PRICE);
+  const were = await settingsNow("fee.freelancer_free_from");
+  const ownerWas = (await one("select count(*)::int n from staff_roles where person_id = $1 and role = 'owner' and revoked_at is null", [team.id])).n;
+  let code = "";
+  try {
+  await pool.query("update settings set value = '\"\"' where key = 'fee.freelancer_free_from'");
+  await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', '{\"first_name\":\"Olga\",\"last_name\":\"Other\"}', '{}', 100, now()) on conflict do nothing", [other.id]);
+  await plan(other, "fl_free");
+  if (!ownerWas) await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [team.id]);
+  const admin = async (path: string, b: Record<string, unknown>) => (await call("POST", "/admin/custom-plans/" + path, team.token, b)).body.data;
+  // A custom plan cannot sit between the paid plans' fee and the Free plan's fee: it is always below the paid plans' fee
+  assertEquals((await admin("create", { side: "freelancer", name: "Partner freelancers " + RUN, fee_bps: fee.paid })).reason, "fee_not_lower");
+  assertEquals((await admin("create", { side: "freelancer", name: "Partner freelancers " + RUN, fee_bps: fee.free - 50 })).reason, "fee_not_lower");
+  const mk = await admin("create", { side: "freelancer", name: "Partner freelancers " + RUN, fee_bps: CUSTOM });
+  assertEquals(mk.ok, true, JSON.stringify(mk));
+  code = mk.code;
+  assertEquals((await admin("approve", { code })).ok, true);
+  assertEquals((await one("select dela_plan_fee_bps($1, 'freelancer') f, dela_side_tier($1, 'freelancer') t", [other.id])), { f: fee.free, t: "free" }, "approved, but not given yet: the Free plan's fee");
+  assertEquals((await admin("give", { bd_member_id: other.bd, side: "freelancer", code })).ok, true);
+  // Their plan is still Free, and the fee they are charged is the custom plan's
+  assertEquals((await one("select dela_plan_fee_bps($1, 'freelancer') f, dela_side_tier($1, 'freelancer') t, dela_fee_standard('freelancer', dela_side_tier($1, 'freelancer')) s", [other.id])), { f: CUSTOM, t: "free", s: fee.free });
+  const me = (await call("GET", "/me", other.token)).body.me.fl_fee;
+  assertEquals([me.bps, me.on_free, me.free_bps, me.paid_bps], [CUSTOM, true, fee.free, fee.paid]);
+  const c1 = await hire(other, PRICE, "fee-custom");
+  let v = await view(other, c1);
+  assertEquals([v.current.body.fees.freelancer_bps, v.current.body.fees.freelancer_plan_bps, v.current.body.fees.freelancer_fee_cents, v.current.body.fees.freelancer_receives_cents], [CUSTOM, CUSTOM, at(CUSTOM), PRICE - at(CUSTOM)]);
+  assertEquals(v.fee_note, undefined, "no note about the Free plan's fee: this agreement is not written with it");
+  assertEquals((await call("POST", "/agreements/fee-update", other.token, { id: c1 })).body.reason, "fee_update_not_needed");
+  // A paid plan would not lower it further, and does not raise it either
+  await plan(other, "fl_plus");
+  assertEquals((await one("select dela_agreement_fl_rate($1) r", [c1])).r, CUSTOM);
+  await plan(other, "fl_free");
+  assertEquals((await sign(other, c1, 1, "Olga Other")).body.ok, true);
+  assertEquals((await sign(att, c1, 1, "Ann Attorney")).body.both_signed, true);
+  assertEquals((await one("select freelancer_fee_cents f from agreements where id = $1", [c1])).f, at(CUSTOM));
+  // A second job, not signed yet, when the custom plan is taken back: the agreement must be written again at the Free plan's fee
+  const c2 = await hire(other, PRICE, "fee-custom2");
+  v = await view(other, c2);
+  assertEquals(v.current.body.fees.freelancer_bps, CUSTOM);
+  assertEquals((await admin("give", { bd_member_id: other.bd, side: "freelancer", code: null })).ok, true);
+  v = await view(other, c2);
+  assertEquals([v.fee_note.bps, v.fee_note.to_bps, v.fee_note.to_fee_cents, v.fee_note.can_update, v.fee_note.must_update], [CUSTOM, fee.free, at(fee.free), true, true]);
+  assertEquals((await sign(other, c2, 1, "Olga Other")).body.reason, "fee_out_of_date", "an agreement written with the custom plan's fee cannot be signed once the plan is gone");
+  const up = (await call("POST", "/agreements/fee-update", other.token, { id: c2 })).body;
+  assertEquals([up.ok, up.version], [true, 2], JSON.stringify(up));
+  v = await view(other, c2);
+  assertEquals([v.current.body.fees.freelancer_bps, v.current.body.fees.freelancer_fee_cents], [fee.free, at(fee.free)]);
+  // The job both signed keeps the fee it was signed with
+  assertEquals((await one("select dela_agreement_fl_rate($1) r", [c1])).r, CUSTOM);
+  await pool.query("update agreements set status = 'canceled' where id = $1", [c2]);
+  } finally {
+    await settingsBack(were);
+    if (code) {
+      await pool.query("update side_profiles set custom_plan = null, custom_source = null where custom_plan = $1", [code]);
+      await pool.query("update custom_plans set status = 'retired', retired_at = now() where code = $1 and status = 'approved'", [code]);
+      await pool.query("delete from custom_plans where code = $1 and status = 'draft'", [code]);
+    }
+    if (!ownerWas) await pool.query("delete from staff_roles where person_id = $1 and role = 'owner'", [team.id]);
+    await plan(other, "fl_free");
+  }
 });
 
 Deno.test("teardown", async () => { await pool.end(); });

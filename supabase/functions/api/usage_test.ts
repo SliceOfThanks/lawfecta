@@ -94,7 +94,10 @@ Deno.test("the new numbers: Free 3 documents, 50 credits, 1 GB; Business unlimit
     att_business: 2500, att_free: 50, att_plus: 300, att_pro: 1000,
     fl_business: 1500, fl_free: 50, fl_plus: 200, fl_pro: 600,
   }, "AI credits per plan");
-  assert(ai.rows.every((r: any) => Number(r.f) === (r.c === "fl_free" ? 750 : 500)), "every plan keeps its fee: 5%, and 7.5% on the Free freelancer plan (step 153)");
+  // The fees are read from the settings (fee.client_bps, fee.freelancer_bps, fee.freelancer_free_bps), not typed here
+  const std = Object.fromEntries((await pool.query("select code, dela_fee_standard(side, tier) f from plans")).rows.map((r: any) => [r.code, Number(r.f)]));
+  assert(ai.rows.every((r: any) => Number(r.f) === std[r.c] && Number(r.f) >= 500), "every plan keeps its fee: the paid plans' fee, and the Free plan's own fee on the Free freelancer plan (step 153)");
+  assert(std.fl_free > std.fl_plus, "the Free freelancer plan's fee is the higher one");
   // The record on GitHub says the same as the plans (config/decisions.json, values_by_side)
   const dec = JSON.parse(await Deno.readTextFile(new URL("../../../config/decisions.json", import.meta.url)));
   const runs = dec.limits.find((l: any) => l.key === "ai.runs");

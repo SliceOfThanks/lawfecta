@@ -158,16 +158,20 @@ Deno.test("fees: a bench hire pays nothing and the agency pays both; an outside 
   // Step 153: on a bench hire the agency pays the freelancer's share at the paid plans' fee, whatever plan the bench
   // freelancer holds; a freelancer who is not on the bench pays the fee of their own plan
   const plansWere = (await pool.query("select person_id, plan_code from side_profiles where side = 'freelancer' and person_id = any($1)", [[pia.id, omar.id]])).rows;
-  await pool.query("update settings set value = '\"\"' where key = 'fee.freelancer_free_from'");
+  // The setting is read first and the same value is put back, never a typed one (AI review of step 153)
+  const fromWas = (await one("select value from settings where key = 'fee.freelancer_free_from'")).value;
+  const std = await one("select dela_fee_free_bps() free, dela_fee_charged('freelancer') paid");
   try {
+    await pool.query("update settings set value = '\"\"' where key = 'fee.freelancer_free_from'");
     await pool.query("update side_profiles set plan_code = 'fl_free' where side = 'freelancer' and person_id = any($1)", [[pia.id, omar.id]]);
     const rates = (await pool.query("select dela_agreement_fl_rate($1) bench, dela_agreement_fl_rate($2) other", [agPia, agOmar])).rows[0];
-    assertEquals([rates.bench, rates.other], [500, 750]);
+    assertEquals([rates.bench, rates.other], [std.paid, std.free]);
+    assert(std.paid >= 500 && std.free > std.paid, "never below 5%: " + JSON.stringify(std));
     // A first day that is not a real date is read as no first day, and nothing fails
     await pool.query("update settings set value = '\"2026-02-30\"' where key = 'fee.freelancer_free_from'");
-    assertEquals((await pool.query("select dela_agreement_fl_rate($1) r", [agOmar])).rows[0].r, 750);
+    assertEquals((await pool.query("select dela_agreement_fl_rate($1) r", [agOmar])).rows[0].r, std.free);
   } finally {
-    await pool.query("update settings set value = '\"\"' where key = 'fee.freelancer_free_from'");
+    await pool.query("update settings set value = $1::jsonb where key = 'fee.freelancer_free_from'", [JSON.stringify(fromWas)]);
     for (const r of plansWere) await pool.query("update side_profiles set plan_code = $2 where side = 'freelancer' and person_id = $1", [r.person_id, r.plan_code]);
   }
   const fl = (await call("GET", "/agreements/get?id=" + agPia, pia.token)).body;
@@ -209,6 +213,60 @@ Deno.test("attorneys are unchanged: their own gigs and fees", async () => {
   assertEquals([a.ok, a.agency ?? false], [true, false]);
   assertEquals(await rpc("dela_client_role", { p_person: att.id, p_side: "freelancer", p_org: org }), false);
   assertEquals(await rpc("dela_client_role", { p_person: owner.id, p_side: "attorney", p_org: org }), false, "an agency acts only from the freelancer side");
+});
+
+// Step 153, asked for by the AI review: an attorney's job done by the agency (not a bench hire). The agreement pays the
+// agency, so the fee is the one of the agency owner's plan (dela_agreement_fl_rate reads dela_agency_owner first). The
+// plan of the team member who does the work decides nothing.
+Deno.test("step 153, an attorney hires the agency: the owner's plan decides the fee, not the plan of the member who does the work; never below 5%", async () => {
+  const std = await one("select dela_fee_free_bps() free, dela_fee_charged('freelancer') paid, dela_int_setting('fees.floor_cents_per_party', 0) floor");
+  assert(std.paid >= 500 && std.free > std.paid, "never below 5%: " + JSON.stringify(std));
+  const PRICE = 150000;
+  const at = (bps: number) => Math.min(Math.max(Math.round(PRICE * bps / 10000), std.floor), PRICE);
+  const fromWas = (await one("select value from settings where key = 'fee.freelancer_free_from'")).value;
+  const plansWere = (await pool.query("select person_id, plan_code from side_profiles where side = 'freelancer' and person_id = any($1)", [[owner.id, mem.id]])).rows;
+  const setPlan = (m: M, code: string) => pool.query("update side_profiles set plan_code = $2 where side = 'freelancer' and person_id = $1", [m.id, code]);
+  const rate = async (id: string) => (await one("select dela_agreement_fl_rate($1) r", [id])).r;
+  try {
+    await pool.query("update settings set value = '\"\"' where key = 'fee.freelancer_free_from'");
+    // The member who will do the work is on Free; the owner is on Freelancer Business
+    await setPlan(mem, "fl_free");
+    assertEquals((await one("select dela_side_tier($1, 'freelancer') o, dela_side_tier($2, 'freelancer') m, dela_plan_fee_bps($2, 'freelancer') mf", [owner.id, mem.id])), { o: "business", m: "free", mf: std.free });
+    const aorg = (await one("select dela_side_org($1, 'attorney') o", [att.id])).o;
+    await pool.query("insert into member_profiles (person_id, side, body, missing, score) values ($1, 'attorney', '{\"firm_name\":\"Example Legal\"}', '{}', 100) on conflict do nothing", [att.id]);
+    const apb = (await one(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, request_id, created_by) values ($1, 'Intake', 'approved', 1, 1, 100, $2, $3) returning id`, [aorg, "gg-apb" + RUN, att.id])).id;
+    await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [apb, { title: "Intake", steps: [{ text: "a" }] }, att.id]);
+    const job = async (tag: string, person: M) => {
+      const g = (await one(`insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, status, opened_at, closes_at, request_id, visibility)
+        values ($1, $2, $3, 1, $4, '{"task":"Family intake packet","outcome":"A ready intake packet"}', 30000, 150000, 'filled', now(), now() + interval '14 days', $5, 'public') returning id`, [aorg, att.id, apb, "Family intake packet " + tag, "gg-" + tag + RUN])).id;
+      const pr = (await one("insert into proposals (gig_id, freelancer_id, status, price_cents, agency_org, included, schedule) values ($1, $2, 'selected', $3, $4, 'The intake packet', '10 days') returning id", [g, owner.id, PRICE, org])).id;
+      await pool.query("insert into proposal_team (proposal_id, person_id, role_text, position) values ($1, $2, 'Lead paralegal', 1)", [pr, mem.id]);
+      return (await one(`insert into agreements (gig_id, proposal_id, attorney_org, attorney_person, freelancer_person, total_cents, status, agency_org) values ($1, $2, $3, $4, $5, $6, 'draft', $7) returning id`, [g, pr, aorg, att.id, person.id, PRICE, org])).id;
+    };
+    // As the product writes it: the agreement pays the agency through its owner
+    const j1 = await job("a", owner);
+    assertEquals((await one("select dela_bench_hire($1) b", [j1])).b, false, "an attorney's job is not a bench hire");
+    let v = (await call("GET", "/agreements/get?id=" + j1, owner.token)).body;
+    assertEquals([v.ok, v.role], [true, "freelancer"], JSON.stringify(v).slice(0, 300));
+    const f = v.current.body.fees;
+    assertEquals([f.bench_waiver, f.freelancer_bps, f.freelancer_plan_bps, f.freelancer_fee_cents, f.freelancer_receives_cents], [false, std.paid, std.paid, at(std.paid), PRICE - at(std.paid)], "the owner's paid plan decides: the member on Free changes nothing");
+    assertEquals(v.fee_note, undefined, "nothing about the Free plan is said: the fee written is the paid plans' fee");
+    assertEquals(await rate(j1), std.paid);
+    // Even with the member on Free named as the one the agreement pays, the agency's owner decides
+    const j2 = await job("b", mem);
+    assertEquals(await rate(j2), std.paid, "an agency agreement reads the owner's plan first");
+    await pool.query("update agreements set status = 'canceled' where id = $1", [j2]);
+    // The other way round: every member on a paid plan does not lower the fee when the owner's own plan is Free
+    await setPlan(mem, "fl_pro");
+    await setPlan(owner, "fl_free");
+    assertEquals(await rate(j1), std.free, "the owner's plan decides in both directions");
+    assert((await rate(j1)) >= 500 && std.paid >= 500, "never below 5% for any mix of plans");
+    await setPlan(owner, "fl_business");
+    assertEquals(await rate(j1), std.paid);
+  } finally {
+    await pool.query("update settings set value = $1::jsonb where key = 'fee.freelancer_free_from'", [JSON.stringify(fromWas)]);
+    for (const r of plansWere) await pool.query("update side_profiles set plan_code = $2 where side = 'freelancer' and person_id = $1", [r.person_id, r.plan_code]);
+  }
 });
 
 Deno.test("teardown", async () => { await pool.end(); });

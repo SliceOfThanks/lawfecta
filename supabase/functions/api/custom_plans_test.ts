@@ -79,7 +79,8 @@ Deno.test("a draft lowers nothing and cannot be given; approved, it is really ch
   assertEquals((await call("POST", "/admin/custom-plans/give", support.token, { bd_member_id: att.bd, side: "attorney", code })).status, 403);
   const g = await give(att, code);
   assertEquals([g.ok, g.plan.members.length, Number(g.plan.members[0].bd_member_id), g.plan.members[0].source, g.plan.members[0].plan_name], [true, 1, att.bd, "staff", "Attorney Pro"]);
-  assertEquals([await fee(att), await fee(att2), await fee(fl), await fee(att, "freelancer")], [300, 500, 500, 750], "only this member, only on this side (with no freelancer plan, the Free plan's fee: step 153)");
+  const freeBps = (await one("select dela_fee_free_bps() f")).f; // read from the setting, not typed here
+  assertEquals([await fee(att), await fee(att2), await fee(fl), await fee(att, "freelancer")], [300, 500, 500, freeBps], "only this member, only on this side (with no freelancer plan, the Free plan's fee: step 153)");
   assertEquals((await one("select plan_code from side_profiles where person_id = $1 and side = 'attorney'", [att.id])).plan_code, "att_pro", "the member keeps their own standard plan");
   const a = await one("select action, detail from audit_log where action = 'custom_plan_given' and object_id = $1 order by id desc limit 1", [att.id]);
   assertEquals([a.detail.plan, a.detail.fee_bps], [code, 300]);
