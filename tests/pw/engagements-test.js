@@ -65,6 +65,7 @@ async function sign(page, name, version) {
 
 (async () => {
   const browser = await chromium.launch();
+  let freeFromWas; // the value of fee.freelancer_free_from found before the step 153 checks; the same value is put back at the end
   try {
     await sql("update feature_switches set state = 'everyone' where key in ('flex_gigs', 'engagements', 'milestone_funding', 'milestone_check', 'engagement_export', 'ai_generation', 'profiles', 'file_uploads', 'playbook_library', 'gig_chat')");
     await sql("update feature_switches set state = 'off' where key = 'live_payments'");
@@ -417,6 +418,7 @@ async function sign(page, name, version) {
     await sql("update feature_switches set state = 'off' where key = 'fee_per_milestone'");
     // ---------- Step 153: hired on the Free plan with no subscription, at the Free plan's fee; a paid plan lowers it before signing ----------
     await makeMember(2803, "freelancer", "fl_free");
+    freeFromWas = (await sql("select value from settings where key = 'fee.freelancer_free_from'"))[0].value;
     await sql(`insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) select id, 'freelancer', '{"first_name":"Fay","last_name":"Free"}', '{}', 100, now() from people where bd_member_id = 2803 on conflict do nothing;
       update settings set value = '""' where key = 'fee.freelancer_free_from'; select 1`);
     const ffGig = (await sql(`insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, status, opened_at, closes_at, request_id)
@@ -459,11 +461,119 @@ async function sign(page, name, version) {
     ok((await sql(`select (body->'fees'->>'freelancer_bps')::int b from agreement_versions where agreement_id = '${ffAg}' order by version desc limit 1`))[0].b === 500, "on the server version 2 holds the 5% fee");
     await p.screenshot({ path: path.join(SHOTS, "engagement-fee-updated.png"), fullPage: true });
     await s.ctx.close();
+
+    // ---------- Step 153, asked for by the AI review: the line under the proposal form, "Update the agreement" after leaving a
+    // paid plan, and the update after the freelancer's own signature. The percentages and dollars are worked out from the settings ----------
+    const fees = (await sql("select dela_fee_free_bps() free, dela_fee_charged('freelancer') paid, dela_int_setting('fees.floor_cents_per_party', 0) floor"))[0];
+    const pc = (bps) => (bps / 100) + "%";
+    const usd = (bps) => "$" + (Math.max(Math.round(60000 * bps / 10000), fees.floor) / 100);
+    const gets = (bps) => "$" + ((60000 - Math.max(Math.round(60000 * bps / 10000), fees.floor)) / 100);
+    ok(fees.free > fees.paid && fees.paid >= 500, "the Free plan's fee is higher than a paid plan's, and no plan is below 5%: " + JSON.stringify(fees));
+    const setPlan = (code) => sql(`update side_profiles set plan_code = '${code}' where side = 'freelancer' and person_id = (select id from people where bd_member_id = 2803); select 1`);
+    const openJob = async (title) => {
+      const o = await open(browser, "DELA-App", 2803, "&tab=work");
+      await waitFor(o.page, "Your engagements (");
+      await dela(o.page).getByText(title).first().click();
+      return o;
+    };
+    // 1. Where proposals are sent: an open gig the freelancer was invited to
+    const propGig = (await sql(`insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, status, opened_at, closes_at, request_id)
+      select org_id, created_by, playbook_id, playbook_version, 'Proposal fee line job', public, budget_min_cents, budget_max_cents, 'open', now(), now() + interval '14 days', 'pwfee153p' from gigs where id = '${gigId}' returning id`))[0].id;
+    await sql(`insert into gig_invitations (gig_id, freelancer_id, invited_by, message, status) select '${propGig}', id, (select created_by from gigs where id = '${propGig}'), '', 'sent' from people where bd_member_id = 2803; select 1`);
+    const openProposal = async () => {
+      const o = await open(browser, "DELA-App", 2803, "&tab=work");
+      await waitFor(o.page, "Invitations (1)");
+      await dela(o.page).locator(".work", { hasText: "Proposal fee line job" }).first().click();
+      await waitFor(o.page, "Your proposal");
+      await dela(o.page).getByRole("button", { name: "Send proposal (free: invited)", exact: true }).waitFor();
+      return o;
+    };
+    // On a paid plan (Fay started Freelancer Plus above): nothing about the Free plan's fee
+    s = await openProposal();
+    p = s.page;
+    t = await text(p);
+    ok(await dela(p).locator("#prop-fee-note").count() === 0 && !t.includes("On the Free plan the platform fee on a job is") && !t.includes("you do not need a subscription to be hired"), "freelancer on a paid plan: the proposal form says nothing about the Free plan's fee");
+    await s.ctx.close();
+    await setPlan("fl_free");
+    s = await openProposal();
+    p = s.page;
+    const propNote = await dela(p).locator("#prop-fee-note").innerText();
+    ok(propNote === "Sending proposals is free, and you do not need a subscription to be hired. On the Free plan the platform fee on a job is " + pc(fees.free) + ". On Freelancer Plus or higher it is " + pc(fees.paid) + ".", "freelancer on Free: the line under the proposal form says both fees: " + propNote);
+    ok(await dela(p).locator("#prop-free-note").count() === 0 && !(await text(p)).includes("subscription or higher only when you accept a job"), "the old line about subscribing before accepting a job is gone");
+    const below = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; const n = r.querySelector("#prop-fee-note"); const b = Array.from(r.querySelectorAll("button")).filter((x) => x.textContent.indexOf("Send proposal") === 0)[0]; return !!(n && b && (n.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)); });
+    ok(below, "the line sits under the form, just above the Send button");
+    await p.screenshot({ path: path.join(SHOTS, "proposal-free-plan-fee.png"), fullPage: true });
+    await s.ctx.close();
+
+    // 2. Written while on a paid plan, then back on Free before signing: the signing box waits and the note shows one button
+    await setPlan("fl_plus");
+    const upGig = (await sql(`insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, status, opened_at, closes_at, request_id)
+      select org_id, created_by, playbook_id, playbook_version, 'Left the plan job', public, budget_min_cents, budget_max_cents, 'filled', now(), now() + interval '14 days', 'pwfee153u' from gigs where id = '${gigId}' returning id`))[0].id;
+    const upProp = (await sql(`insert into proposals (gig_id, freelancer_id, status, price_cents, included, excluded, schedule, days_to_deliver, sent_at)
+      select '${upGig}', id, 'selected', 60000, 'Petition draft; Exhibit list', 'Filing with the court', 'Draft in a week', 10, now() from people where bd_member_id = 2803 returning id`))[0].id;
+    const upAg = (await sql(`insert into agreements (gig_id, proposal_id, attorney_org, attorney_person, freelancer_person, total_cents)
+      select '${upGig}', '${upProp}', attorney_org, attorney_person, (select id from people where bd_member_id = 2803), 60000 from agreements where gig_id = '${gigId}' returning id`))[0].id;
+    const bodyBps = async () => (await sql(`select a.version v, (av.body->'fees'->>'freelancer_bps')::int b from agreements a join agreement_versions av on av.agreement_id = a.id and av.version = a.version where a.id = '${upAg}'`))[0];
+    s = await openJob("Left the plan job");
+    p = s.page;
+    t = await waitFor(p, "Agreement, version 1");
+    ok(await dela(p).locator("#fee-note").count() === 0 && t.includes("Sign version 1") && t.includes("The freelancer receives: " + gets(fees.paid)), "on a paid plan the agreement is written with the paid plans' fee and has no note");
+    await s.ctx.close();
+    await setPlan("fl_free");
+    s = await openJob("Left the plan job");
+    p = s.page;
+    t = await waitFor(p, "Agreement, version 1");
+    note = await dela(p).locator("#fee-note").innerText();
+    ok(note.includes("Your plan changed since this agreement was written. It was written with a " + pc(fees.paid) + " platform fee (" + usd(fees.paid) + "). On your plan now the fee is " + pc(fees.free) + " (" + usd(fees.free) + "). Update the agreement, then sign it.") && !note.includes("The attorney signs the updated agreement again."), "after leaving the paid plan: the note says the fee it was written with and the fee of the plan held now: " + note);
+    ok(await dela(p).locator("#fee-note button").count() === 1 && (await dela(p).locator("#fee-note-update").innerText()) === "Update the agreement" && await dela(p).locator("#fee-note-plans").count() === 0, "the note shows one button, \"Update the agreement\"");
+    ok(!t.includes("Sign version 1") && await dela(p).getByLabel("Type your full name to sign", { exact: true }).count() === 0, "the signing box waits: an agreement written at the paid plans' fee cannot be signed on Free");
+    await p.screenshot({ path: path.join(SHOTS, "engagement-fee-update-needed.png"), fullPage: true });
+    await dela(p).locator("#fee-note-update").click();
+    await waitFor(p, "Updated. The agreement now has your " + pc(fees.free) + " platform fee. Read it and sign.");
+    t = await waitFor(p, "Agreement, version 2");
+    let row = await bodyBps();
+    ok(row.v === 2 && row.b === fees.free, "on the server version 2 holds the Free plan's fee");
+    ok(t.includes("The freelancer receives: " + gets(fees.free)) && t.includes("Sign version 2"), "version 2 says what they receive after the Free plan's fee, and the signing box is back");
+    note = await dela(p).locator("#fee-note").innerText();
+    ok(note.includes("Your platform fee on this job is " + pc(fees.free) + " (" + usd(fees.free) + ") on the Free plan.") && await dela(p).locator("#fee-note-update").count() === 0, "the note is now the plain one for the Free plan, with no update button");
+    await sign(p, "Fay Free", 2);
+    t = await waitFor(p, "You signed version 2. Waiting for the attorney to sign.");
+    ok(await dela(p).locator("#fee-note").count() === 0, "after signing on Free: waiting for the attorney, with no note");
+    ok((await sql(`select count(*)::int n from agreement_signatures where agreement_id = '${upAg}' and role = 'freelancer' and version = 2`))[0].n === 1, "the signature is on version 2");
+    await s.ctx.close();
+
+    // 3. After their own signature, before the attorney's: a paid plan can still lower the fee, with one button
+    await setPlan("fl_pro");
+    s = await openJob("Left the plan job");
+    p = s.page;
+    t = await waitFor(p, "You signed version 2. Waiting for the attorney to sign.");
+    note = await dela(p).locator("#fee-note").innerText();
+    ok(note.includes("You are on a paid plan now. This agreement was written with a " + pc(fees.free) + " platform fee (" + usd(fees.free) + "). On your plan the fee is " + pc(fees.paid) + " (" + usd(fees.paid) + "). Update the agreement, then sign it again.") && !note.includes("before you sign it") && (await dela(p).locator("#fee-note-update").innerText()) === "Update my fee to " + pc(fees.paid), "signed on Free, then a paid plan: the note offers the lower fee: " + note);
+    await dela(p).locator("#fee-note-update").click();
+    await waitFor(p, "Updated. The agreement now has your " + pc(fees.paid) + " platform fee. Read it and sign.");
+    t = await waitFor(p, "Agreement, version 3");
+    row = await bodyBps();
+    ok(row.v === 3 && row.b === fees.paid && t.includes("The freelancer receives: " + gets(fees.paid)) && t.includes("Sign version 3") && await dela(p).locator("#fee-note").count() === 0, "version 3 holds the paid plans' fee and waits for a new signature; the signature on version 2 does not carry over");
+    await sign(p, "Fay Free", 3);
+    await waitFor(p, "You signed version 3. Waiting for the attorney to sign.");
+    await s.ctx.close();
+    // Signed at the paid plans' fee, then back on Free before the attorney signs: their own signature fixes the fee, so nothing is offered
+    await setPlan("fl_free");
+    s = await openJob("Left the plan job");
+    p = s.page;
+    t = await waitFor(p, "You signed version 3. Waiting for the attorney to sign.");
+    ok(await dela(p).locator("#fee-note").count() === 0 && await dela(p).locator("#fee-note-update").count() === 0 && !t.includes("Your plan changed since this agreement was written"), "signed at the lower fee, then back on Free: no note and no button, the fee does not go up");
+    const fu = (await sql(`select dela_agreement_fee_update('${upAg}') u`))[0].u;
+    row = await bodyBps();
+    ok(fu.available === false && fu.must === false && fu.freelancer_signed === true && row.v === 3 && row.b === fees.paid, "the server agrees: no update is open and version 3 keeps the fee they signed");
+    await s.ctx.close();
     console.log("\nALL " + passed + " CHECKS PASSED");
   } catch (e) {
     console.error(e.message || e);
     process.exitCode = 1;
   } finally {
+    // The setting is put back as it was found, never as a typed value
+    if (freeFromWas !== undefined) await sql(`update settings set value = '${JSON.stringify(freeFromWas).replace(/'/g, "''")}'::jsonb where key = 'fee.freelancer_free_from'; select 1`).catch(() => {});
     await browser.close();
   }
 })();

@@ -22949,7 +22949,7 @@
       }
       else { head("Sign the agreement", "Needs your signature"); box.appendChild(h("p", { class: "small muted", text: "Read the agreement under \"Agreement and fees\" below, then sign here." })); if (!att && r.fee_note) box.appendChild(feeNoteCard(r)); if (att || !(r.fee_note && r.fee_note.must_update)) box.appendChild(signForm(r, theirSigned)); }
       // Step 153: one who signed already and then started a paid plan can still ask for the lower fee
-      if (!att && r.fee_note && r.fee_note.can_update && mySigned) box.appendChild(feeNoteCard(r));
+      if (!att && r.fee_note && r.fee_note.can_update && mySigned) box.appendChild(feeNoteCard(r, true));
     } else if ((a.status === "signed" || a.status === "active") && att) {
       var due = ms.filter(function (m) { return m.status === "pending" || m.status === "awaiting_funding"; })[0];
       var open = ms.some(function (m) { return ["funded", "in_progress", "submitted", "changes_requested", "disputed"].indexOf(m.status) >= 0; });
@@ -23056,7 +23056,7 @@
   // Step 153 (Stacey 2026-12-24): a freelancer on Free is hired without a subscription and pays a higher platform fee.
   // Shown above the signing box: the fee on this job, what a paid plan would make it, and, for one who started a paid
   // plan since the agreement was written, the button that writes the agreement again with the lower fee.
-  function feeNoteCard(r) {
+  function feeNoteCard(r, signed) {  // signed: the freelancer already signed this version (the update asks for their signature again)
     var n = r.fee_note || {}, a = r.agreement, per = n.monthly ? " each month" : "";
     var pc = function (bps) { return (bps / 100) + "%"; };
     var c = h("div", { class: "notice", id: "fee-note", role: "note", style: "margin:8px 0" });
@@ -23071,7 +23071,7 @@
       });
       c.appendChild(h("p", { style: "margin:0 0 8px", text: (up
         ? "Your plan changed since this agreement was written. It was written with a " + pc(n.bps) + " platform fee (" + D.money(n.fee_cents) + per + "). On your plan now the fee is " + pc(to) + " (" + D.money(toFee) + per + "). Update the agreement, then sign it."
-        : "You are on a paid plan now. This agreement was written with a " + pc(n.bps) + " platform fee (" + D.money(n.fee_cents) + per + "). On your plan the fee is " + pc(to) + " (" + D.money(toFee) + per + "). Update the agreement before you sign it.")
+        : "You are on a paid plan now. This agreement was written with a " + pc(n.bps) + " platform fee (" + D.money(n.fee_cents) + per + "). On your plan the fee is " + pc(to) + " (" + D.money(toFee) + per + "). " + (signed ? "Update the agreement, then sign it again." : "Update the agreement before you sign it."))
         + (n.attorney_signed ? " The attorney signs the updated agreement again." : "") }));
       c.appendChild(go);
       return c;
