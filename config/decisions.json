@@ -1126,6 +1126,15 @@
           "status": "C",
           "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
           "note": "A longer file is refused with the reason. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
+        },
+        {
+          "key": "verify.link_changes_per_day",
+          "label": "Bar license: how many times a day an attorney can change the state bar link on one license",
+          "value": 10,
+          "unit": "changes",
+          "status": "R",
+          "source": "Step 154 brief (suggested by Claude)",
+          "note": "Each change is written to the license history. The same link saved again does not count. Listed here after AI review 161."
         }
       ]
     },

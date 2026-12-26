@@ -188,6 +188,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Import from LinkedIn: imports a member may make in a day, for each side. Only imports that gave a draft are counted. The day is the last 24 hours. Stacey's "go" approved the brief's words: "first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages". | 5 a day | Confirmed | Stacey 2026-12-21 (approved with her "go" on the step 141 brief; suggested by Claude) | |
 | Import from LinkedIn: the largest PDF. A larger file is refused with the reason. Stacey's "go" approved the brief's words: "first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages". | 5 MB | Confirmed | Stacey 2026-12-21 (approved with her "go" on the step 141 brief; suggested by Claude) | |
 | Import from LinkedIn: the most pages a PDF may have. A longer file is refused with the reason. Stacey's "go" approved the brief's words: "first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages". | 15 pages | Confirmed | Stacey 2026-12-21 (approved with her "go" on the step 141 brief; suggested by Claude) | |
+| Bar license: how many times a day an attorney can change the state bar link on one license. Each change is written to the license history. The same link saved again does not count. Listed here after AI review 161. | 10 changes | Suggested | Step 154 brief (suggested by Claude) | |
 
 ## 9. Platform rules decided by Stacey
 
