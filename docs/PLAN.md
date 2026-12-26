@@ -2,11 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-24): step 153, hired on the Free plan at 7.5% (paid plans 5%). BUILT AND TESTED, NOT RELEASED (docs/briefs/step-153-free-freelancer-fee.md)
-- Done: the fee by plan, the old rule off, the note and "Update my fee to 5%" on the agreement page, the Subscription page, the proposal form, the admin Plans page, the pricing widgets, eight help guides, the tests.
-- Waiting on Stacey: her OK to release ("do not release until i confirm ok").
-- Needs work at the release: merge the branch the site runs, GitHub Tests, the one AI review, migrations 0880 and 0881, the api, the record; then prepare two test jobs and send the agent check file; Stacey installs the three pricing widgets on the website.
+## Newest (2026-12-26): step 153, hired on the Free plan at 7.5% (paid plans 5%). RELEASED for every member (record 91, 5baec022; docs/briefs/step-153-free-freelancer-fee.md)
+- Needs testing: the agent check docs/tests/step-153-free-plan-fee-chatgpt-prompt.md (two jobs are prepared; not run yet).
+- Waiting on Stacey: install the three pricing widgets (Freelancer, Agency, All); her answer on the free Pro trial (a job signed during the trial pays 5% today).
+- Needs work (AI review, issue 162; list in STATUS.md): the typed 5% in the help guide, the fee check tool per plan, fee.freelancer_free_from on the Decision Sheet, tests for monthly work, agency jobs, a custom plan on Free and three screen messages. Also the timing race in tests/pw/step98-check-test.js.
 - Next: pilot checks 153-1 to 153-3.
+
 ## Newest (2026-12-24): step 154, the bar license pop-up fix and the link to the state bar profile. Built and tested, NOT released: waiting for Stacey's OK (another chat is releasing) (docs/briefs/step-154-license-form-and-bar-link.md)
 - Testing: after the release, Stacey's agent runs docs/tests/step-154-license-form-chatgpt-prompt.md (13 steps, the owner login only).
 - Needs work: nothing known.

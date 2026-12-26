@@ -729,7 +729,7 @@ Check 150-3 now reads: "View details" opens the product's own page inside Dela A
 | 149-5 | The score spread, before profile_audit_score is turned on for members: real profiles land across the bands, a thin profile scores low, a clear one scores high, and the same profile gets the same score when nothing changed | The Lawfecta Team reads the card "Profile audit" on the admin People page (https://www.lawfecta.co/dela-admin?tab=people, the "Profile audit" button under "Place hold" in a member's "Actions" column), which shows "Score:" for every audited member also while the score is off for members, and compares the scores of the real profiles with how the Team would rank them | Not yet | The trial of the score in the step 149 brief. The score stays off for members until Stacey says so. The weights and bands are the settings profile_audit.weights and profile_audit.bands. |
 | 149-6 | A held score clears for real: when Dela AI asks a member to review something first ("High priority" at the top of a row), fixing the text and rerunning removes it | The first real audit that shows such a line: the member changes the text, saves, clicks "Rerun audit", and the line is gone | Not yet | Tested with a stand-in AI only. With the score on, the card reads "Clear up 1 item to see your score." until then. |
 
-## Step 153: hired on the Free plan at the Free plan's fee (built, not released on 2026-12-24)
+## Step 153: hired on the Free plan at the Free plan's fee (released 2026-12-26, record 91)
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
