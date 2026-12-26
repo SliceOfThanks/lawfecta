@@ -466,7 +466,7 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await waitFor(p, "Connect with Sam");
     await side(p).locator("summary", { hasText: "What the check covers" }).click();
     const cov = await side(p).innerText();
-    ok(cov.includes("LinkedIn check not completed") && cov.includes("In the LinkedIn check, Lawfecta confirms the member's identity and their LinkedIn profile.") && !cov.includes("checked this member's identity"), "on a profile whose check is not completed, \"What the check covers\" does not say the check was done");
+    ok(cov.includes("LinkedIn check not completed") && cov.includes("Lawfecta has not completed this member's LinkedIn check.") && !cov.includes("Lawfecta completed the LinkedIn check.") && cov.includes("In the LinkedIn check, Lawfecta confirms the member's identity and their LinkedIn profile."), "on a profile whose check is not completed, \"What the check covers\" does not say the check was done");
     await s.ctx.close();
     await sql(`update side_profiles set verification_state = 'verified' where person_id = '${sam}' and side = 'freelancer'; select 1`);
 
@@ -482,6 +482,7 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
     // The Overview's counts come from the settings: one sample before "View portfolio", one promotion in the right column
     const counts = await sql("select key, value::text as value from settings where key in ('profile.overview_samples', 'profile.side_promotions')");
+    try { // AI review 159, gap 3: the settings are put back whichever check fails
     await sql("update settings set value = '1' where key = 'profile.overview_samples'; select 1");
     s = await open(browser, ATT, "att_pro", `tab=talent&person=${lena}`); p = s.page;
     await waitFor(p, "How I can help your firm");
@@ -493,7 +494,6 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     ok(await main(p).locator(".card", { hasText: "View portfolio" }).locator(".tp2-file").count() === 3, "and 3 when the setting says 3");
     await s.ctx.close();
     // AI review 156, gap 2: the agency has three promotions; the right column shows as many as profile.side_promotions says
-    try {
       for (const n of [1, 2]) {
         await sql(`update settings set value = '${n}' where key = 'profile.side_promotions'; select 1`);
         s = await open(browser, ATT, "att_pro", `tab=talent&person=${gia}`); p = s.page;

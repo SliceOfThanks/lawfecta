@@ -23,6 +23,21 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-26 · Version step 152 fix 4 · Freelancer profile: "What the check covers" now matches the line above it
+For: attorneys. Freelancers and agency owners see the same text in "Preview profile".
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: One wording fix on the freelancer profile that attorneys open from Talent. The two sentences about Lawfecta's LinkedIn check, in the "Trust & reviews" card, now use the same words, so they no longer read as two different checks.
+
+What is new:
+- Clearer check wording. Open a freelancer's profile from "Talent" in the left menu (https://www.lawfecta.co/dela?tab=talent). In the right column, in the card "Trust & reviews", click "What the check covers". The text now reads: "In the LinkedIn check, Lawfecta confirms the member's identity and their LinkedIn profile. It does not rate the quality of their work." Before, it read "The Lawfecta Team checked this member's identity and LinkedIn profile.", while the line above it said "Lawfecta completed the LinkedIn check." Why it helps: you can tell at once that both lines describe one check, and what that check covers.
+
+Things to know:
+- Nothing about the check itself changed. It still covers the member's identity and LinkedIn profile, and not a license, a certificate or each job listed.
+- The line above, which says whether the check is completed, in progress or not completed, did not change.
+
+Help Center: "Read a freelancer's profile" (https://www.lawfecta.co/dela?tab=help&article=read-a-freelancer-profile), in the Help Center of Dela AI. The article's text did not change.
+
 ## 2026-12-25 · Version step 152 (open to everyone) · A new look for the freelancer profile that attorneys open from Talent
 For: both. Attorneys read the page. Freelancers and agency owners see their own page the same way with "Preview profile".
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.
