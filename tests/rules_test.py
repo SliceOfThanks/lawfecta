@@ -55,6 +55,16 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(self.rules({"config/decisions.json": cfg(500), "widgets/pricing/X.html": widget % "3.5%"}), ["one-platform-fee"])
         self.assertEqual(self.rules({"config/decisions.json": cfg(500), "docs/handoffs/X.md": "Pro $29 a month (4% fee)"}), ["one-platform-fee"])
         self.assertEqual(self.rules({"config/decisions.json": cfg(500), "widgets/pricing/X.html": widget % "5%"}), [])
+        # Step 153 (Stacey 2026-12-24): a freelancer on Free pays 7.5%, paid plans 5%. Free never pays less than a paid plan.
+        def cfg2(free_setting, fl_free, fl_pro=500):
+            return ('{"sections": [{"items": [{"key": "fee.client_bps", "value": 500}, {"key": "fee.freelancer_bps", "value": 500}, {"key": "fee.freelancer_free_bps", "value": %d}]}],'
+                    ' "plans": {"attorney": {"fee_bps": {"free": 500, "pro": 500}}, "freelancer": {"fee_bps": {"free": %d, "pro": %d}}}}' % (free_setting, fl_free, fl_pro))
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750)}), [])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 500)}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750, 750)}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(400, 400)}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Free the platform fee is 7.5%."}), [])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Plus the platform fee is 4%."}), ["one-platform-fee"])
 
     def test_helper_widget_shape(self):
         self.assertEqual(self.rules({"widgets/DELA-Auth.php": "<?php echo 1;"}), ["helper-widget"])

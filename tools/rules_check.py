@@ -84,11 +84,11 @@ FEE_TEXT_DIRS = ("widgets/", "docs/handoffs/", "docs/help/", "docs/briefs/", "do
 
 
 def one_fee_pcts():
-    """The platform fee is the same on every plan (Stacey 2026-12-01). Returns the allowed percents from config/decisions.json."""
+    """The platform fee is 5% on every plan, and 7.5% for a freelancer on Free (Stacey 2026-12-01, 2026-12-24). Returns the allowed percents from config/decisions.json."""
     try:
         d = json.loads(read("config/decisions.json"))
         items = {i["key"]: i["value"] for s in d.get("sections", []) for i in s.get("items", [])}
-        return {items["fee.client_bps"] / 100, items["fee.freelancer_bps"] / 100}
+        return {items["fee.client_bps"] / 100, items["fee.freelancer_bps"] / 100, items.get("fee.freelancer_free_bps", items["fee.freelancer_bps"]) / 100}
     except Exception:
         return set()
 
@@ -104,15 +104,19 @@ def check(files):
         text = read(f)
         lines = text.split("\n")
 
-        # One platform fee on every plan (Stacey 2026-12-01). Only a custom plan Stacey creates may differ, and it lives in the database.
+        # The platform fee (Stacey 2026-12-01 and 2026-12-24): 5% on every plan, and 7.5% for a freelancer on Free. Only a custom plan Stacey creates may differ, and it lives in the database.
         if f == "config/decisions.json":
             try:
                 d = json.loads(text)
                 items = {i["key"]: i["value"] for sec in d.get("sections", []) for i in sec.get("items", [])}
                 for side, key in (("attorney", "fee.client_bps"), ("freelancer", "fee.freelancer_bps")):
                     for tier, bps in (d.get("plans", {}).get(side, {}).get("fee_bps") or {}).items():
-                        if bps != items.get(key):
-                            add(f, 1, "one-platform-fee", f"The {side} {tier} plan lists a fee of {bps / 100:g}%. The platform fee is {items.get(key, 0) / 100:g}% on every plan ({key}); no standard plan lowers it.")
+                        # Stacey 2026-12-24 (step 153): a freelancer on Free pays fee.freelancer_free_bps, never less than the paid plans' fee
+                        k = "fee.freelancer_free_bps" if side == "freelancer" and tier == "free" and "fee.freelancer_free_bps" in items else key
+                        if bps != items.get(k):
+                            add(f, 1, "one-platform-fee", f"The {side} {tier} plan lists a fee of {bps / 100:g}%. Its platform fee is {items.get(k, 0) / 100:g}% ({k}); no standard plan lowers it.")
+                if items.get("fee.freelancer_free_bps", items.get("fee.freelancer_bps", 0)) < items.get("fee.freelancer_bps", 0):
+                    add(f, 1, "one-platform-fee", "fee.freelancer_free_bps is below fee.freelancer_bps. The Free plan never pays a lower platform fee than a paid plan.")
             except (ValueError, KeyError, TypeError):
                 pass
         if f.startswith(FEE_TEXT_DIRS) and fee_pcts:
@@ -122,7 +126,7 @@ def check(files):
                 for m in FEE_TEXT.finditer(line):
                     v = float(m.group(1) or m.group(2))
                     if v not in fee_pcts:
-                        add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}%. The fee is {', '.join(f'{x:g}%' for x in sorted(fee_pcts))} on every plan; no plan lowers it.")
+                        add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}%. The only platform fees are {', '.join(f'{x:g}%' for x in sorted(fee_pcts))} (7.5% is for a freelancer on Free); no plan lowers them.")
 
         # BD widget rules
         if f.startswith("widgets/") and f.endswith((".php", ".html")):  # .html: code pasted in the website's head box (same rules)

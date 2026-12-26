@@ -154,7 +154,11 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 115 adds no article (Stacey 2026-12-25: "Events should be its own tab not under learning"): the guide
          # "Marketplace and Resources" says Events is a link of its own in Community's row
          "115": ROOT / "supabase" / "migrations" / "0853_help_community_events_tab.sql",
-
+         # Wave 120 adds no article (step 153, Stacey 2026-12-24): a freelancer on Free is hired without a subscription
+         # and pays the Free plan's platform fee. "Start free, subscribe when hired" becomes "Get hired on the Free
+         # plan", and seven guides that named the old rule follow. 0880 is the
+         # feature migration (renumbered from 0860 so it follows step 154's 0870 and 0871, which the site got first)
+         "120": ROOT / "supabase" / "migrations" / "0881_help_free_fee.sql",
          # Wave 125: the link to the state bar profile (step 154, switch license_bar_link); 0870 is the feature migration
          "125": ROOT / "supabase" / "migrations" / "0871_help_license_bar_link.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"

@@ -8,6 +8,12 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Waiting on Stacey: her agent's report; whether the link box needs the sensitive data notice.
 - Next: the follow-up above as one small release. Every later release from any chat must contain b31b4e28.
 
+## Newest (2026-12-24): step 153, hired on the Free plan at 7.5% (paid plans 5%). BUILT AND TESTED, NOT RELEASED (docs/briefs/step-153-free-freelancer-fee.md)
+- Done: the fee by plan, the old rule off, the note and "Update my fee to 5%" on the agreement page, the Subscription page, the proposal form, the admin Plans page, the pricing widgets, eight help guides, the tests.
+- Waiting on Stacey: her OK to release ("do not release until i confirm ok").
+- Needs work at the release: merge the branch the site runs, GitHub Tests, the one AI review, migrations 0880 and 0881, the api, the record; then prepare two test jobs and send the agent check file; Stacey installs the three pricing widgets on the website.
+- Next: pilot checks 153-1 to 153-3.
+
 ## Newest (2026-12-24): step 149, Profile audit by Dela AI. RELEASED in record 77 (commit 90d8a80a), profile_audit on for the Lawfecta Team and the access list, profile_audit_score for the Team only (docs/briefs/step-149-profile-audit.md)
 - Next, in order: Stacey's report on the check file (sent 2026-12-24, the two test profiles prepared); the Team-only trial tool and the score trial with a real AI (spread, rewrite lift, cost); then her word for Everyone, with the change log entry and the hand-off at that point.
 - To fix later: the timing check in tests/pw/usage-test.js (admin Trials) that failed once on GitHub.

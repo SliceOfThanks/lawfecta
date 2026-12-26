@@ -155,6 +155,21 @@ Deno.test("fees: a bench hire pays nothing and the agency pays both; an outside 
   assertEquals(v.current.body.parties.client.firm, "Roe Support Group");
   const fo = (await call("GET", "/agreements/get?id=" + agOmar, owner.token)).body.current.body.fees;
   assertEquals([fo.bench_waiver, fo.attorney_fee_cents, fo.freelancer_fee_cents], [false, 3000, 3000]);
+  // Step 153: on a bench hire the agency pays the freelancer's share at the paid plans' fee, whatever plan the bench
+  // freelancer holds; a freelancer who is not on the bench pays the fee of their own plan
+  const plansWere = (await pool.query("select person_id, plan_code from side_profiles where side = 'freelancer' and person_id = any($1)", [[pia.id, omar.id]])).rows;
+  await pool.query("update settings set value = '\"\"' where key = 'fee.freelancer_free_from'");
+  try {
+    await pool.query("update side_profiles set plan_code = 'fl_free' where side = 'freelancer' and person_id = any($1)", [[pia.id, omar.id]]);
+    const rates = (await pool.query("select dela_agreement_fl_rate($1) bench, dela_agreement_fl_rate($2) other", [agPia, agOmar])).rows[0];
+    assertEquals([rates.bench, rates.other], [500, 750]);
+    // A first day that is not a real date is read as no first day, and nothing fails
+    await pool.query("update settings set value = '\"2026-02-30\"' where key = 'fee.freelancer_free_from'");
+    assertEquals((await pool.query("select dela_agreement_fl_rate($1) r", [agOmar])).rows[0].r, 750);
+  } finally {
+    await pool.query("update settings set value = '\"\"' where key = 'fee.freelancer_free_from'");
+    for (const r of plansWere) await pool.query("update side_profiles set plan_code = $2 where side = 'freelancer' and person_id = $1", [r.person_id, r.plan_code]);
+  }
   const fl = (await call("GET", "/agreements/get?id=" + agPia, pia.token)).body;
   assertEquals(fl.role, "freelancer");
 });

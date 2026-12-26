@@ -1,6 +1,6 @@
 # DELA Decision Sheet
 
-Version DS-1.1, updated 2026-11-30. Built from config/decisions.json.
+Version DS-1.1, updated 2026-12-24. Built from config/decisions.json.
 
 How to use this sheet: for each line, write Approve, or write the number you want instead. Every value can be changed later in the DELA admin area, and every change is saved with its history.
 
@@ -86,7 +86,8 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Payment provider | stripe connect | Confirmed | C-24 | |
 | Stripe mode. Stays test until Stacey turns on the live_payments switch. Stacey 2026-11-07: test mode for all testing; the pilot/beta runs with real payments, after the lawyer's review and the steps in docs/LIVE_READINESS.md section 6. | test | Needs a gate | Stacey 2026-10-25 | |
 | Client-side fee on every transaction. No plan lowers it. | 5% | Confirmed | Stacey 2026-11-05 | |
-| Freelancer-side fee on every transaction. No plan lowers it. | 5% | Confirmed | Stacey 2026-11-05 | |
+| Freelancer-side fee on every transaction, on a paid plan (Plus, Pro, Business). No paid plan lowers it. A freelancer on Free pays fee.freelancer_free_bps. | 5% | Confirmed | Stacey 2026-11-05 | |
+| Freelancer-side fee on every transaction, on the Free plan. A freelancer on Free is hired without a subscription and pays this fee. Never below fee.freelancer_bps. The fee is the one written in the agreement the freelancer signs and stays for that job. | 7.5% | Confirmed | Stacey 2026-12-24 (step 153) | |
 
 ## 4. Trials and allowances
 
