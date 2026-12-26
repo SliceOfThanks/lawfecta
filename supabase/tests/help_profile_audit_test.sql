@@ -12,14 +12,14 @@ end $$;
 
 begin;
 
--- 1. What 0821 wrote
+-- 1. What 0821 wrote, and 0832 revised (fix 1: the guide is at version 2, see help_profile_audit_fix1_test.sql)
 select t_ok((select count(*) from help_articles where slug = 'profile-audit' and audience = 'freelancer'
-    and switch_key = 'profile_audit' and status = 'published' and kind = 'article' and screen = 'profile' and version = 1
+    and switch_key = 'profile_audit' and status = 'published' and kind = 'article' and screen = 'profile' and version = 2
     and plans = '{}'::text[] and title = 'Get a profile audit from Dela AI') = 1,
-  'the guide is on the site for freelancers on every plan, published, tied to the switch profile_audit, at version 1');
+  'the guide is on the site for freelancers on every plan, published, tied to the switch profile_audit, at version 2');
 select t_ok((select count(*) from help_article_versions where slug = 'profile-audit' and action = 'created' and version = 1) = 1
-  and (select count(*) from help_article_versions where slug = 'profile-audit') = 1,
-  'the guide has exactly one line in its history, the text it was created with');
+  and (select count(*) from help_article_versions where slug = 'profile-audit') = 2,
+  'the guide has two lines in its history: the text it was created with and the text of fix 1');
 select t_ok(exists (select 1 from feature_switches where key = 'profile_audit'), 'the switch the guide waits on exists (migration 0820)');
 
 -- 2. The words that must be right
@@ -127,7 +127,7 @@ insert into help_article_versions (slug, version, snapshot, action)
 select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = 'profile-audit';
 \i supabase/migrations/0821_help_profile_audit.sql
 select t_ok((select body from help_articles where slug = 'profile-audit') like '%A line the Lawfecta Team added.'
-  and (select count(*) from help_article_versions where slug = 'profile-audit') = 2,
+  and (select count(*) from help_article_versions where slug = 'profile-audit') = 3,
   'a guide the Lawfecta Team changed keeps the Team''s text');
 
 rollback;

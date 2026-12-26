@@ -38,7 +38,8 @@ const SW = ["profiles", "talent_search", "new_layout", "community", "community_h
 const TAG = "Mk" + Date.now();
 const nav = (pg) => sr(pg, `return [...r.querySelectorAll("#hb-nav > button, #hb-nav > details > summary")].map((b) => b.textContent.trim() + (b.matches("button") ? (b.getAttribute("aria-selected") === "true" ? "*" : "") : (b.classList.contains("on") ? "*" : ""))).join(",")`);
 const menu = (pg, g) => sr(pg, `return [...r.querySelectorAll("#hb-nav details[data-group=" + a + "] .hb-menu button")].map((b) => b.textContent.trim()).join(",")`, g);
-const pick = async (pg, group, name) => { await dela(pg).locator("#hb-g-" + group).click(); await dela(pg).locator("#hb-nav .hb-menu").getByRole("tab", { name, exact: true }).click(); };
+// A page of a group opens from its menu; a group with one page (here "Learning", which holds Resources only) is a plain link
+const pick = async (pg, group, name) => { if (await dela(pg).locator("#hb-g-" + group).count()) { await dela(pg).locator("#hb-g-" + group).click(); await dela(pg).locator("#hb-nav .hb-menu").getByRole("tab", { name, exact: true }).click(); } else await dela(pg).locator("#hb-nav").getByRole("tab", { name, exact: true }).click(); };
 const titles = (pg, id) => sr(pg, `return [...r.querySelectorAll("#" + a + "-list .hb-listing h3")].map((x) => x.textContent)`, id);
 const wide = (p) => p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; const vw = document.documentElement.clientWidth; const bad = [...r.querySelectorAll("#community-page *, .dela-modal, .dela-modal *")].filter((e) => { const b = e.getBoundingClientRect(); const scroller = e.closest(".hb-spacetabs"); return b.width > 0 && !scroller && (b.right > vw + 1 || b.left < -1); }).map((e) => e.tagName + "." + e.className + "#" + e.id + ":" + Math.round(e.getBoundingClientRect().right)); return { vw, page: document.documentElement.scrollWidth, bad: bad.slice(0, 5) }; });
 
@@ -158,12 +159,13 @@ const wide = (p) => p.evaluate(() => { const r = document.querySelector(".dela-h
     // ---------- Attorney: the row of links, Resources, the Marketplace ----------
     s = await open(browser, ATT, "&tab=community"); p = s.page;
     await dela(p).locator("#hb-welcome").waitFor();
-    ok((await nav(p)) === "Overview*,Discussions,Articles,Learning,Marketplace", "an attorney's row of links: " + (await nav(p)));
-    await dela(p).locator("#hb-g-learning").click();
-    ok((await menu(p, "learning")) === "Resources,Events" && (await menu(p, "market")) === "Member Services,Member Promotions", "\"Learning\" holds Resources and Events; \"Marketplace\" holds Member Services and Member Promotions");
+    ok((await nav(p)) === "Overview*,Discussions,Articles,Resources,Events,Marketplace", "an attorney's row of links, with Events a link of its own: " + (await nav(p)));
+    // Stacey 2026-12-25: "Events should be its own tab not under learning"
+    ok(await sr(p, `return !r.querySelector("details[data-group=learning]") && r.querySelector("#hb-nav > button[data-view=events]").textContent.trim() === "Events"`), "Events is a link of its own in the row, in no menu");
+    ok((await menu(p, "market")) === "Member Services,Member Promotions", "\"Marketplace\" holds Member Services and Member Promotions");
     await shot(p, "3-attorney-nav-open");
     await dela(p).locator("#hb-g-market").click();
-    ok(await sr(p, `return !r.querySelector("details[data-group=learning]").open && r.querySelector("details[data-group=market]").open`), "opening one group closes the other");
+    ok(await sr(p, `return r.querySelector("details[data-group=market]").open`), "the Marketplace menu opens");
     await dela(p).locator("#hb-welcome").click();
     ok(await sr(p, `return !r.querySelector("details[data-group=market]").open`), "a click elsewhere closes the menu");
     // The Overview
@@ -174,7 +176,7 @@ const wide = (p) => p.evaluate(() => { const r = document.querySelector(".dela-h
     await dela(p).locator("#hb-res-all").click();
     await dela(p).locator("#hb-res-list .hb-listing").first().waitFor();
     st = await sr(p, `return { h: r.querySelector("#hb-res-h").textContent, sub: r.querySelector("#hb-res-h").nextSibling.textContent, count: r.querySelector("#hb-res-count").textContent, cats: [...r.querySelectorAll("#hb-res-cat option")].map((o) => o.textContent).join("|"), first: r.querySelector("#hb-res-list .hb-listing").innerText }`);
-    ok(st.h === "Resources & templates" && st.sub === "Curated and published by Lawfecta." && (await nav(p)) === "Overview,Discussions,Articles,Learning*,Marketplace", "\"View all\" opens Resources & templates, and \"Learning\" is marked: " + st.h);
+    ok(st.h === "Resources & templates" && st.sub === "Curated and published by Lawfecta." && (await nav(p)) === "Overview,Discussions,Articles,Resources*,Events,Marketplace", "\"View all\" opens Resources & templates, and \"Resources\" is marked: " + st.h);
     ok((await titles(p, "hb-res")).join("|") === `Readiness checklist ${TAG}|Kickoff guide ${TAG}` && st.count === "Showing 2 of 2 resources." && st.cats === "All categories|Delegation|Freelance business", "the attorney sees the two open resources and not the Team's own: " + st.count + " " + st.cats);
     ok(/Lawfecta · Checklist/.test(st.first) && /View resource/.test(st.first) && /Link/.test(st.first), "a card says who published it, its format and what it is: " + st.first.replace(/\n/g, " / "));
     await shot(p, "5-attorney-resources");
@@ -217,7 +219,7 @@ const wide = (p) => p.evaluate(() => { const r = document.querySelector(".dela-h
     await pick(p, "market", "Member Services");
     await dela(p).locator("#hb-services-list .hb-listing").first().waitFor({ timeout: 20000 });
     st = await sr(p, `return { h: r.querySelector("#hb-services-h").textContent, sub: r.querySelector("#hb-services-h").nextSibling.textContent, cards: [...r.querySelectorAll("#hb-services-list .hb-listing")].map((c) => c.innerText).filter((t) => /M83/.test(t)) }`);
-    ok(st.h === "Member Services" && st.sub === "Explore all eligible published services from freelancers and agencies." && (await nav(p)) === "Overview,Discussions,Articles,Learning,Marketplace*", "Member Services inside Community: " + st.h);
+    ok(st.h === "Member Services" && st.sub === "Explore all eligible published services from freelancers and agencies." && (await nav(p)) === "Overview,Discussions,Articles,Resources,Events,Marketplace*", "Member Services inside Community: " + st.h);
     ok(st.cards.length === 3 && st.cards.some((c) => /Nia C\./.test(c) && /M83 Medical chronology/.test(c) && /\$300/.test(c) && /View service/.test(c)), "the cards are the services of step 83, with the provider and the price: " + st.cards.length);
     await shot(p, "7-member-services");
     await dela(p).locator("#hb-services-q").fill("M83 Discovery");
@@ -259,7 +261,7 @@ const wide = (p) => p.evaluate(() => { const r = document.querySelector(".dela-h
     // ---------- Freelancer: Resources, and no Marketplace ----------
     s = await open(browser, FL, "&tab=community"); p = s.page;
     await dela(p).locator("#hb-welcome").waitFor();
-    ok((await nav(p)) === "Overview*,Discussions,Articles,Learning", "a freelancer's row of links has no Marketplace: " + (await nav(p)));
+    ok((await nav(p)) === "Overview*,Discussions,Articles,Resources,Events", "a freelancer's row of links has no Marketplace: " + (await nav(p)));
     await dela(p).locator("#hb-res-rec-list .hb-row").first().waitFor();
     st = await sr(p, `return { rec: [...r.querySelectorAll("#hb-res-rec-list .hb-title")].map((x) => x.textContent), tile: (r.querySelector("#hb-resources-tile") || {}).innerText || "", market: !!r.querySelector("#hb-services") }`);
     ok(st.rec.join("|") === `Kickoff guide ${TAG}` && /Resources/.test(st.tile) && /Lawfecta guides & templates/.test(st.tile) && !st.market, "a freelancer is recommended only their own resource, and has the \"Resources\" tile: " + JSON.stringify(st));
@@ -274,8 +276,7 @@ const wide = (p) => p.evaluate(() => { const r = document.querySelector(".dela-h
 
     // A locked resource (kept for a plan): shown as locked, and it does not open
     await sql(`update community_resources set access = 'plan', access_ref = '{"plans":["att_business"]}' where title = 'Kickoff guide ${TAG}'; select 1`);
-    await dela(p).locator("#hb-g-learning").click();
-    await dela(p).locator("#hb-nav .hb-menu").getByRole("tab", { name: "Resources", exact: true }).click();
+    await dela(p).locator("#hb-nav").getByRole("tab", { name: "Resources", exact: true }).click();
     await dela(p).locator("#hb-res-list .hb-listing", { hasText: "Locked" }).waitFor();
     await dela(p).locator("#hb-res-list").getByRole("button", { name: `View access options: Kickoff guide ${TAG}` }).click();
     await dela(p).locator("#hb-res-locked").waitFor();

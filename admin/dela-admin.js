@@ -667,7 +667,14 @@
   // Step 149: the card "Profile audit" on the People page. The latest audit of one member by Dela AI: the date, the
   // score and the level of each criterion. The Lawfecta Team reads it for support. The one thing it can change is at the
   // foot: the owner and the support role can erase every stored audit of the member, with a reason for the activity log.
-  var PA_INTRO = ". The latest audit of this member's freelancer profile by Dela AI. Read only. Attorneys never see it, and it does not change who is found in Talent.";
+  // The first line says what is true of the card: nothing in it can be edited, and when the erase box is on it
+  // (PA_ERASE_LINE, only on a card that shows an audit) that is the one action.
+  // Who may erase is decided by the database (dela_profile_audit_erase: the owner and support); the card may be opened
+  // by the owner, reviewer, support and finance (dela_profile_audit_admin). A role that may not erase sees no erase
+  // box, no line about it, and a card that ends at "Nothing here can be edited."
+  var PA_MAY_ERASE = (me.staff || []).some(function (x) { return x === "owner" || x === "support"; });
+  var PA_INTRO = ". The latest audit of this member's freelancer profile by Dela AI. Attorneys never see it, and it does not change who is found in Talent. Nothing here can be edited.";
+  var PA_ERASE_LINE = " The one action is erasing this member's audits, at the foot of this card.";
   // The card after an erase: no audit, and what was removed
   function profileAuditErased(card, p, d) {
     var n = function (k, one, many) { return k + " " + (k === 1 ? one : many); };
@@ -710,11 +717,12 @@
       var d = res.data || {};
       D.clear(card);
       card.appendChild(h("h2", { text: "Profile audit" }));
-      card.appendChild(h("p", { class: "muted small", text: (p.name || "(no name)") + ", BD " + p.bd_member_id + PA_INTRO }));
       var a = d.ok ? d.audit : null;
+      card.appendChild(h("p", { class: "muted small", text: (p.name || "(no name)") + ", BD " + p.bd_member_id + PA_INTRO + (a && PA_MAY_ERASE ? PA_ERASE_LINE : "") }));
       if (!a) { card.appendChild(h("p", { text: d.ok ? "No profile audit yet." : D.errorText(d.reason || "not_found") })); return; }
       var open = (a.integrity || []).filter(function (g) { return g.status === "review"; });
-      card.appendChild(h("p", null, h("strong", { text: "Date: " }), D.dateTime(a.created_at), " | ", h("strong", { text: "Score: " }),
+      // Fix 3 of step 149: the date carries its year ("Dec 24, 2026, 5:49 PM"): an audit stays on this card past the turn of a year
+      card.appendChild(h("p", { id: "pa-admin-date" }, h("strong", { text: "Date: " }), D.dateTimeYear(a.created_at), " | ", h("strong", { text: "Score: " }),
         a.held ? "Held until " + open.length + (open.length === 1 ? " item is" : " items are") + " cleared up" : a.score === null || a.score === undefined ? "None" : a.score + " of 100" + (a.band ? " (" + a.band + ")" : ""),
         " | ", h("strong", { text: "Audits so far: " }), String(d.audits || 1)));
       if (open.length) card.appendChild(h("ul", null, open.map(function (g) { return h("li", { text: "To clear up, " + g.label + ": " + (g.note || "no note") }); })));
@@ -728,7 +736,7 @@
               h("td", { "data-label": "Reason", class: "small", text: c.reason || "" }));
           });
         }))))));
-      profileAuditEraseForm(card, p);
+      if (PA_MAY_ERASE) profileAuditEraseForm(card, p);
     }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Profile audit" })); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
   function people(q) {
@@ -1105,7 +1113,7 @@
   // here shows under "Other".
   var SWITCH_GROUPS = [
     ["Accounts, profiles and plans", "Who members are and what their plan gives them: profiles, the checks of attorneys and freelancers, the link to the Lawfecta directory, trials and usage limits.",
-      ["profiles", "profile_tabs", "profile_header", "profile_menu", "profile_documents", "attorney_verification", "freelancer_verification", "bd_profile_sync", "bd_trial_downgrade", "trials", "usage_limits_enforced", "member_webhooks"]],
+      ["profiles", "profile_tabs", "profile_header", "profile_menu", "talent_profile_v2", "profile_documents", "attorney_verification", "freelancer_verification", "bd_profile_sync", "bd_trial_downgrade", "trials", "usage_limits_enforced", "member_webhooks"]],
     ["Agencies", "Freelancer agencies: their team, their bench of freelancers, their own gigs and handing work to subcontractors.",
       ["agency_team", "agency_bench", "agency_hiring", "agency_subcontracting", "agency_extra_seats"]],
     ["Dela AI", "What Dela AI may do for members: answers and drafts, talking, their own AI key, the connection to ChatGPT and Claude, and suggestions on Home.",
@@ -2334,7 +2342,7 @@
     return v >= 1000 ? String(Math.round(v / 100) / 10) + " GB" : (v < 10 ? v.toFixed(1) : Math.round(v)) + " MB";
   }
   var SOURCE = { lawfecta: "Lawfecta's key", own_key: "Member's own key", firm_key: "Firm key" };
-  var TASK = { chat: "Chat", file: "Chat with files", voice: "Talking (speech to text)", key_test: "Key test", client_check: "Client information check" };
+  var TASK = { chat: "Chat", file: "Chat with files", voice: "Talking (speech to text)", key_test: "Key test", client_check: "Client information check", profile_audit_trial: "Profile audit trial" };
 
   // ---------- Step 98 (Stacey 2026-11-28): To do, everything that waits on the Lawfecta Team ----------
   // A notice or the To do page can name one item (?item=<id>): when its page has drawn, the item is scrolled to and marked.
@@ -4179,7 +4187,7 @@
         isOwner ? aiModelsCard() : null,
         h("div", { class: "card" }, titled("h2", "AI use this month", "ai_usage"),
           table(["Workspace", "Plan", "Where it ran", "What", "Calls", "Failed", "Credits", "Tokens in / out"], d.usage.map(function (u) {
-            return h("tr", null, h("td", { text: D.SIDE[u.side] || u.side }), h("td", { text: u.plan || "" }), h("td", { text: SOURCE[u.source] || u.source }), h("td", { text: TASK[u.task] || u.task }),
+            return h("tr", null, h("td", { text: D.SIDE[u.side] || (u.side === "team" ? "Lawfecta Team" : u.side) }), h("td", { text: u.plan || "" }), h("td", { text: SOURCE[u.source] || u.source }), h("td", { text: TASK[u.task] || u.task }),
               h("td", { text: String(u.calls) }), h("td", { text: String(u.failed) }), h("td", { text: String(u.credits) }), h("td", { text: u.input_tokens + " / " + u.output_tokens }));
           }), "No AI use yet this month.")),
         h("div", { class: "card" }, titled("h2", "Members' own keys", "ai_keys"),

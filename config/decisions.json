@@ -2689,6 +2689,47 @@
       ]
     },
     {
+      "title": "Talent profile",
+      "items": [
+        {
+          "key": "profile.overview_services",
+          "label": "Freelancer profile, new design: how many services the Overview shows before \"All services\"",
+          "value": 3,
+          "unit": "services",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 152 brief; suggested by Claude)",
+          "note": "A whole number from 1 to 6. The Services tab always shows every service."
+        },
+        {
+          "key": "profile.overview_articles",
+          "label": "Freelancer profile, new design: how many articles the Overview shows before \"All articles\"",
+          "value": 2,
+          "unit": "articles",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 152 brief; suggested by Claude)",
+          "note": "A whole number from 1 to 4. The newest come first. The Articles tab always shows every article."
+        },
+        {
+          "key": "profile.overview_samples",
+          "label": "Freelancer profile, new design: how many work samples the Overview shows before \"View portfolio\"",
+          "value": 2,
+          "unit": "samples",
+          "status": "C",
+          "source": "Stacey 2026-12-25 (step 152, AI review 152; suggested by Claude)",
+          "note": "A whole number from 1 to 6. The Portfolio tab always shows every sample."
+        },
+        {
+          "key": "profile.side_promotions",
+          "label": "Freelancer profile, new design: how many promotions the right column shows",
+          "value": 2,
+          "unit": "promotions",
+          "status": "C",
+          "source": "Stacey 2026-12-25 (step 152, AI review 152; suggested by Claude)",
+          "note": "A whole number from 1 to 4. The Promotions tab always shows every promotion."
+        }
+      ]
+    },
+    {
       "title": "Profile audit",
       "items": [
         {
@@ -2769,6 +2810,42 @@
           "status": "C",
           "source": "Stacey 2026-12-24 (step 149 brief: \"Up to 5 short questions\"; suggested by Claude)",
           "note": "Between 1 and 8. Any answer may be left empty."
+        },
+        {
+          "key": "profile_audit.trial_profiles_max",
+          "label": "Profile audit trial: the most sample profiles in one trial",
+          "value": 12,
+          "unit": "profiles",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "A trial is started by the owner only and runs on Lawfecta's key. More samples than this are refused."
+        },
+        {
+          "key": "profile_audit.trial_runs_max",
+          "label": "Profile audit trial: the most fresh audits of each sample profile in one trial",
+          "value": 5,
+          "unit": "runs",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "Each run is one AI call for each sample. More runs than this are refused."
+        },
+        {
+          "key": "profile_audit.trial_attempts",
+          "label": "Profile audit trial: how often one step may ask the AI in all",
+          "value": 3,
+          "unit": "tries",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "A whole number from 1 to 10. The first try and the tries after an AI error, an unusable answer or a worker that stopped. A step that has used them all ends as failed. This is the most AI calls one step can cost."
+        },
+        {
+          "key": "profile_audit.trial_stuck_minutes",
+          "label": "Profile audit trial: minutes with no progress and no job before the worker queues the trial again",
+          "value": 10,
+          "unit": "minutes",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "A whole number from 0 to 1440. A trial whose background jobs all died would otherwise stay running and block every new trial. 0 turns this off."
         }
       ]
     }
@@ -3018,6 +3095,11 @@
       "key": "profile_audit_score",
       "label": "Profile audit: the number, the points and the bands (step 149; needs profile_audit)",
       "gate": "The trial of the score in the step 149 brief, then Stacey's word"
+    },
+    {
+      "key": "talent_profile_v2",
+      "label": "Talent: the freelancer profile as an attorney sees it, new design (step 152)",
+      "gate": "Stacey 2026-12-24: UX/UI redesign; release only on her word, then the Lawfecta Team, the access list, everyone"
     }
   ]
 }

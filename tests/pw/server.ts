@@ -298,6 +298,8 @@ function playbookAnswer(system: string, user: string): unknown {
     const flag = user.includes("guaranteed results");
     // The same profile gets level 0 on p1, one of the three criteria where 0 reads "Needs fixing"
     if (flag) lv.p1 = 0;
+    // Fix 1 (finding 6): an Experience box that says "Methods unknown" gets one Missing line among its five
+    if (user.includes("Methods unknown")) lv.e3 = 0;
     return { score: 99, levels: Object.fromEntries(ask149.map((id) => [id, { level: lv[id] ?? 2, reason: "Stand-in reason for " + id + "." }])),
       integrity: { g1: flag ? { status: "review", note: "The summary promises a result. Say what you do instead.", part: "summary" } : { status: "clear", note: "", part: "" } },
       help: helps.filter((x) => parts149.includes(x.part)) };
@@ -309,6 +311,8 @@ function playbookAnswer(system: string, user: string): unknown {
       summary: "I help solo family law attorneys keep discovery on schedule. I draft the responses and you review them." + (user.includes("Solo attorneys in Texas") ? " I work with solo attorneys in Texas." : ""),
       experience: "Senior paralegal, family law firm, 2019 to now. I draft discovery responses and prepare e-filings for attorney review.\nTools: Clio, MyCase",
       education: "Paralegal certificate, Austin Community College, 2018." };
+    // Fix 1 (finding 3): an answer that says "Use a list" brings a summary with a heading, a list and bold words
+    if (f149 === "summary" && user.includes("Use a list")) return { text: "## What I do\n- Discovery responses\n- E-filing\n- Trial binders\n\nI send a **status note** every Friday.", left_out: "" };
     return { text: t149[f149] ?? "A clearer text.", left_out: f149 === "headline" ? "The words \"best in Texas\", because a profile states facts only." : "" };
   }
   if (system.includes("write one box")) return { text: "Senior paralegal, family law firm, 2019 to now.", left_out: "Your years of practice, because you did not give them.", questions: ["Which courts do you file in?"] };
@@ -456,7 +460,9 @@ async function fakeDraftWait(u: string, opts: RequestInit): Promise<Response | n
   if (draftWait === "hold") {
     const until = Date.now() + 120000;
     while (draftWait === "hold" && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
-    return draftWait === "down" ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
+    // The mode is changed by POST /test/draftwait while this waits, so it is read as plain text here (the type checker
+    // still holds it to "hold" after the loop)
+    return (draftWait as string) === "down" ? Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 }) : null;
   }
   const [first, second] = draftWait.split(":"), down = first === "down", wait = Number(down ? second : first);
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -566,7 +572,13 @@ const deps = {
       { post_id: "1", data_id: "7", user_id: uid, post_status: "1", post_title: "New client discount", post_content: "<p>10% off the first fixed-fee project.</p>", post_promo: "FIRST10", post_expire_date: "20991231" },
       { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }]
       // Step 112 (promotions-card-test.js): member 2702 has no promotion of the samples (the ones it adds in DELA show)
-      .filter((x) => !(uid === "2702" && x.post_id === "1")) }); }
+      .filter((x) => !(uid === "2702" && (x as { post_id?: string }).post_id === "1"))
+      // Step 152 fix 1 (talent-profile-v2-test.js): member 6524 has no post at all, and member 6523's promotion has no end date
+      .filter(() => uid !== "6524")
+      .map((x) => uid === "6523" && (x as { post_id?: string }).post_id === "1" ? { ...x, post_expire_date: "" } : x)
+      // Step 152 fix 3 (AI review 156, gap 2): member 6523 has three promotions, so the right column's count can be checked
+      .concat(uid === "6523" ? [{ post_id: "61", data_id: "7", user_id: uid, post_status: "1", post_title: "Second matter discount", post_content: "<p>5% off a second project.</p>", post_promo: "SECOND5", post_expire_date: "" },
+        { post_id: "62", data_id: "7", user_id: uid, post_status: "1", post_title: "Rush review offer", post_content: "<p>A free rush review.</p>", post_promo: "RUSH1", post_expire_date: "" }] : []) }); }
     // Step 83: the article post type's settings, where the Blog's topics come from
     if (u.includes("/api/v2/data_categories/get/8")) return Response.json({ status: "success", message: [{ data_id: "8", data_name: "Event", feature_categories: "Category 1, Webinars, Meetups" }] });
     if (u.includes("/api/v2/data_categories/get/15")) return Response.json({ status: "success", message: [{ data_id: "15", data_name: "Community Article", feature_categories: "Category 1, Family Law Tips, Trial Prep" }] });
@@ -653,6 +665,31 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
   // Step 150: {} puts the sample products back; { down: true } makes the website refuse; { posts: [...] } is another list;
   // { extra: [...] } adds posts to the samples
   if (url.pathname === "/test/products" && req.method === "POST") { const b = await req.json().catch(() => ({})); bdProductsDown = b.down === true; bdProducts = Array.isArray(b.posts) ? b.posts : BD_PRODUCTS.map((x) => ({ ...x })).concat(Array.isArray(b.extra) ? b.extra : []); return Response.json({ ok: true, n: bdProducts.length }); }
+  // Step 150b (community-products-test.js): a product's own page on the website, as the browser test shows it in the
+  // frame inside Dela AI. Like the real page it has "Enroll Now", which opens a pop-up drawn on the page itself
+  // ("Review Order", with a form), and then "Add Credit Card". Nothing is bought: the stand-in only shows the pop-ups.
+  if (url.pathname.startsWith("/test/site/")) {
+    const want = url.pathname.slice("/test/site/".length);
+    const row = bdProducts.find((x) => [x.group_filename, x.post_filename].some((f) => f && String(f).split("/").filter(Boolean).join("/") === want) && (x.post_status ?? x.group_status) === "1");
+    if (!row) return new Response("<!doctype html><title>Not found</title><h1 id='product-none'>Page not found</h1>", { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });
+    const esc = (t: unknown) => String(t ?? "").split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split('"').join("&quot;");
+    return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(row.group_name ?? row.post_title)}</title>
+<style>body{margin:0;font-family:sans-serif}header,footer{padding:10px;background:#222;color:#fff}main{padding:16px;min-height:900px}.pop{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}.pop[hidden]{display:none}.pop>div{background:#fff;padding:20px;max-width:90%;border-radius:8px}</style></head>
+<body><div class="header"><header id="bd-head">Lawfecta site header (BD) <a id="bd-account" href="#">My Account</a></header></div><main><h1 id="product-h">${esc(row.group_name ?? row.post_title)}</h1><p id="product-price">${esc(row.post_promo ?? row.post_price)}</p>
+<button type="button" id="enroll">Enroll Now</button> <button type="button" id="bookmark">BOOKMARK</button></main><div class="footer"><footer id="bd-foot">BD footer</footer></div>
+<div class="pop" id="review" role="dialog" aria-label="Review Order" hidden><div><h2>Review Order</h2><form id="order"><label>Have a Promo Code? <input name="promo" id="promo"></label>
+<p><button type="submit" id="buy-yes">Yes, continue with purchase</button> <button type="button" id="buy-no">No, cancel</button></p></form></div></div>
+<div class="pop" id="card" role="dialog" aria-label="Add Credit Card" hidden><div><h2>Add Credit Card</h2><form id="card-form"><label>Name on card <input name="name" id="card-name"></label>
+<p><button type="submit" id="card-save">Save credit card &amp; continue</button> <button type="button" id="card-cancel">Cancel</button></p></form></div></div>
+<script>
+var review = document.getElementById("review"), card = document.getElementById("card");
+document.getElementById("enroll").addEventListener("click", function () { review.hidden = false; });
+document.getElementById("buy-no").addEventListener("click", function () { review.hidden = true; });
+document.getElementById("order").addEventListener("submit", function (e) { e.preventDefault(); review.hidden = true; card.hidden = false; });
+document.getElementById("card-cancel").addEventListener("click", function () { card.hidden = true; });
+document.getElementById("card-form").addEventListener("submit", function (e) { e.preventDefault(); });
+</script></body></html>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+  }
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);
