@@ -150,7 +150,10 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 114 adds no article (step 150b): "Courses & Products" with a product opening inside Dela AI ("View
          # details", "Back to Courses & Products", "Open on the Lawfecta website"). 0850 is the step's feature
          # migration; 0842 is the fix that reads products from the website's groups list
-         "114": ROOT / "supabase" / "migrations" / "0851_help_product_inline.sql"}
+         "114": ROOT / "supabase" / "migrations" / "0851_help_product_inline.sql",
+         # Wave 115 adds no article (Stacey 2026-12-25: "Events should be its own tab not under learning"): the guide
+         # "Marketplace and Resources" says Events is a link of its own in Community's row
+         "115": ROOT / "supabase" / "migrations" / "0853_help_community_events_tab.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

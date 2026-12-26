@@ -6,7 +6,7 @@ Prepared before this test:
 
 Five things to know.
 - NOTHING IS BOUGHT IN THIS TEST. DO NOT CLICK "Enroll Now" ANYWHERE. DO NOT START A PURCHASE. DO NOT TYPE ANY CARD DETAIL, PROMO CODE OR PAYMENT DETAIL ANYWHERE. IF A BOX NAMED "Review Order" OR "Add Credit Card" EVER SHOWS, CLICK ITS "No, cancel" OR "Cancel" BUTTON AT ONCE, WRITE FAIL FOR THAT STEP AND GO ON.
-- "The row of links" means the links under the search box at the top of the Community page: "Overview", "Discussions", "Articles", "Learning" and, for attorneys, "Marketplace".
+- "The row of links" means the links under the search box at the top of the Community page: "Overview", "Discussions", "Articles", "Learning", "Events", then "Marketplace" (attorneys only) and "Member Vault".
 - "The product area" means the boxed area with a thin grey border that fills the width of the page under the product's name. It shows the product's page from the Lawfecta website, without that website's own header bar, menu and footer: no dark bar with "My Account" is at its top. It scrolls by itself: to see lower parts of the product's page, put the mouse over the product area and scroll there.
 - The owner tests the buying steps herself. This test only checks that the button "Enroll Now" can be seen.
 - A new browser tab must open only in step 13. If a new tab opens in any other step, write FAIL for that step, close the new tab and go back to the Dela AI tab.

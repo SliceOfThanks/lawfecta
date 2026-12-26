@@ -105,10 +105,10 @@ async function readNow(browser, expect) {
     let s = await open(browser, ATT, "&tab=community"), p = s.page;
     await dela(p).locator("#hb-nav").waitFor();
     const navOff = await navNames(p);
-    ok(navOff.join("|") === "Overview|Discussions|Articles|Learning|Marketplace", "switch off: no \"Courses & Products\" in the row of links: " + navOff.join("|"));
+    ok(navOff.join("|") === "Overview|Discussions|Articles|Learning|Events|Marketplace", "switch off: no \"Courses & Products\" in the row of links: " + navOff.join("|"));
     await dela(p).locator("#hb-g-learning").click();
     const menuOff = await sr(p, "return [...r.querySelectorAll('details[data-group=learning] .hb-menu button')].map((b) => b.textContent.trim())");
-    ok(menuOff.join("|") === "My Programs|Resources|Events", "switch off: the Learning menu is as it was: " + menuOff.join("|"));
+    ok(menuOff.join("|") === "My Programs|Resources", "switch off: the Learning menu is as it was: " + menuOff.join("|"));
     ok(await sr(p, "return !r.querySelector('#hb-products-tile') && !r.querySelector('#hb-learn-offer')"), "switch off: no button on the Overview");
     await s.ctx.close();
     s = await open(browser, ATT, "&tab=community&view=products"); p = s.page;
@@ -325,7 +325,7 @@ async function readNow(browser, expect) {
     s = await open(browser, FL, "&tab=community"); p = s.page;
     await dela(p).locator("#hb-g-learning").click();
     const menu = await sr(p, "return [...r.querySelectorAll('details[data-group=learning] .hb-menu button')].map((b) => b.textContent.trim())");
-    ok(menu.join("|") === "My Programs|Courses & Products|Resources|Events", "in the Learning menu, \"Courses & Products\" sits after \"My Programs\" and before \"Resources\": " + menu.join("|"));
+    ok(menu.join("|") === "My Programs|Courses & Products|Resources" && (await navNames(p)).indexOf("Events") === (await navNames(p)).indexOf("Learning") + 1, "in the Learning menu, \"Courses & Products\" sits after \"My Programs\" and before \"Resources\", and Events is a link of its own right after \"Learning\": " + menu.join("|"));
     await shot(p, "05-learning-menu");
     // My Programs' empty state links to the page
     await dela(p).locator('#hb-nav button[data-view="learning"]').click();
