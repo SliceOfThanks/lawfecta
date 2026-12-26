@@ -4,7 +4,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-24): fix, the Admin plan opens the website's /account pages. INSTALLED ON THE WEBSITE 2026-12-25 (docs/briefs/fix-admin-plan-account-pages.md)
 - Website only: widget DELA-Plan-Flag 1.0.0 and head script DELA-No-Website-Dashboard 1.4.0. No Dela AI release.
-- Installed and checked on the site as a visitor. Still to see: the real "Login To Create Post" click as Team Lawfecta (pilot check ADMIN-ACCT-1).
+- Installed, checked on the site, and seen working by Stacey 2026-12-26 (pilot check ADMIN-ACCT-1 closed). Done.
 
 ## Newest (2026-12-24): step 149, Profile audit by Dela AI. BUILT AND REVIEWED, NOT RELEASED (docs/briefs/step-149-profile-audit.md)
 - Later step, from Stacey 2026-12-24 (not numbered yet): after a freelancer completes gigs, Dela AI recommends experience or services to add and skills to keep learning. See "Stacey's answers" in docs/briefs/step-149-profile-audit.md.
