@@ -13,6 +13,12 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - To fix later: the timing check in tests/pw/usage-test.js (admin Trials) that failed once on GitHub.
 
 
+## Newest (2026-12-25): step 141 fix, "Import from LinkedIn" seemed to change nothing. BUILT AND TESTED, NOT RELEASED (docs/briefs/step-141-import-from-linkedin.md, "Fix of 2026-12-25")
+- Done: the cause found (the import worked; three sections were unticked, four were added to the form and never saved); the fix in the browser code; the test (tests/pw/linkedin-import-test.js, part 7b).
+- Waiting on Stacey: her word to release.
+- At release, in this order: merge what the site runs; GitHub Tests; the one AI review; record the version. Browser code only.
+- Needs testing after the release: Stacey imports her LinkedIn PDF again on the second test freelancer (docs/PILOT_CHECKS.md, 141-5).
+
 ## Newest (2026-12-26): fix for the empty strip above the header. RELEASED as record 87, to everyone (docs/briefs/fix-space-above-header.md)
 - The 10 pixels the website's empty paragraph added above and below the app are gone (shared/dela-core.js, tests/pw/page-gap-test.js). The site runs 02cb483e.
 - Waiting on Stacey: a new picture of the top of the page from Safari on her phone, signed in. Her first picture showed about 60 pixels; the 50 beyond this fix are not from the website page (her computer picture shows none), so Safari is the candidate left, not confirmed (pilot check GAP-1).

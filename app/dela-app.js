@@ -7471,6 +7471,9 @@
     // drawn, and the directory listing lines stay above the Save button (design review, Phase C)
     if (pm) panels["public"].appendChild(form); else panels["public"].appendChild(h("div", { class: "pf-grid" }, nav, form, rail));
     form.pfGo(prof.sec || form.pfSecs[0][0], false);
+    // Fix (Stacey 2026-12-25): sections added by "Import from LinkedIn" stay named above the form, with their own Save
+    // button, until the profile is saved. A short message that fades was the only sign, and the form looked unchanged.
+    if (prof.imported && prof.dirty) profEl.insertBefore(importedNote(form), mGrid || bar);
     if (!att && !pt) {
       if (r.settings.documents_on) panels["public"].appendChild(section(docsCard(), "sec-docs"));
       if (r.prepared_posts) panels["public"].appendChild(section(preparedPostsCard(r.prepared_posts, r.prepared_posts_write), "sec-prepared"));
@@ -8307,10 +8310,16 @@
     if (impBtn) impBtn.addEventListener("click", function () {
       linkedinImport({ opener: impBtn, set: (r.settings || {}).import || {}, body: prof.body, linkedin: prof.body.linkedin, areas: r.practice_areas || [],
         saveName: function () { return save.textContent; },
-        done: function (n) {
+        done: function (n, added, left) {
           prof.dirty = true;
+          // Fix (Stacey 2026-12-25): the page opens on the part that holds the first added section, and a note that
+          // stays says what was added, what was left as it was, and that it is not saved yet
+          prof.imported = { added: (added || []).map(function (x) { return x.name; }), left: (left || []).map(function (x) { return x.name; }) };
+          if (added && added[0]) { prof.tab = "public"; prof.sec = impPart(added[0].key); }
           drawProfile();
-          var again = app.querySelector("#pf-import"); if (again) again.focus();
+          var note = app.querySelector("#pf-imported");
+          if (note) { note.scrollIntoView({ block: "start" }); note.focus({ preventScroll: true }); }
+          else { var again = app.querySelector("#pf-import"); if (again) again.focus(); }
           D.toast(app, "Added " + n + (n === 1 ? " section" : " sections") + " from LinkedIn. Check " + (n === 1 ? "it" : "them") + ", then click \"" + save.textContent + "\".");
         } });
     });
@@ -8539,14 +8548,14 @@
         if (!x.ok) { out.textContent = D.errorText(x.reason); if (prof.photoPending) D.toast(app, "Not saved. " + D.errorText(x.reason), true); return; }
         D.toast(app, x.removed ? contactRemovedText(x) : prof.photoPending ? "Profile saved, with your picture." : "Profile saved", !!x.removed);
         prof.removedNote = contactRemovedText(x);
-        prof.dirty = false; prof.photoPending = "";
+        prof.dirty = false; prof.photoPending = ""; prof.imported = null;
         // Step 149: the audit card follows the save at once, before the page's data is read again
         paSaved(r.body);
         loadProfile();
       }).catch(function (e) { save.disabled = false; btn.disabled = false; notSaved(); out.textContent = D.errorText(e.message); });
     }
     save.addEventListener("click", function () { doSave(false); });
-    wrap.pfSave = doSave;
+    wrap.pfSave = doSave; wrap.pfSaveName = save.textContent;
     cur = foot;
     card.appendChild(dirList);
     var unsaved = h("span", { class: "small muted", id: "pf-unsaved", role: "status" }), nextBtn = h("button", { class: "linkish", type: "button", id: "pf-next" });
@@ -8684,8 +8693,36 @@
     if (k === "ai_failed" || k === "ai_unclear" || k === "ai_busy" || k === "import_failed" || !k) return "Dela AI could not read it this time. Nothing was changed. Try again.";
     return failText(r);
   }
+  // "Headline, Summary and Experience"
+  function impList(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
+  // The part of the profile form that holds a section of the review (the form shows one part at a time)
+  function impPart(key) {
+    var fm = pfMenuOn(), attSide = me.side === "attorney";
+    if (key === "headline") return "basics";
+    if (key === "summary") return fm ? "basics" : "summary";
+    if (key === "experience" || key === "education") return "experience";
+    if (key === "firm") return "contact";
+    return attSide ? "practice" : "services";
+  }
+  // Fix (Stacey 2026-12-25, her import on the second test freelancer "didn't change anything"): what "Add to my
+  // profile" put in the form is named in a note that stays above the form until the profile is saved, with its own
+  // "Save changes" button. Before, the page stayed on Basics, which looked the same, and a message that fades was the
+  // only sign that four sections were waiting to be saved.
+  function importedNote(form) {
+    var im = prof.imported, n = im.added.length, saveWord = form.pfSaveName || "Save";
+    var out = h("span", { class: "small", role: "status", id: "pf-imported-msg" });
+    var btn = h("button", { class: "blue small", type: "button", id: "pf-imported-save" }, saveWord);
+    btn.addEventListener("click", function () { form.pfSave(false, btn, out); });
+    return h("div", { class: "notice", id: "pf-imported", role: "status", tabindex: "-1", style: "margin:0 0 14px" },
+      h("p", { style: "margin:0 0 6px" }, h("b", { text: "From LinkedIn, not saved yet: " }), impList(im.added) + ". " + (n === 1 ? "It is" : "They are") + " in the form below. Click \"" + saveWord + "\" to put " + (n === 1 ? "it" : "them") + " on your profile."),
+      im.left.length ? h("p", { id: "pf-imported-left", style: "margin:0 0 8px", text: "Not changed: " + impList(im.left) + ". " + (im.left.length === 1 ? "It was" : "They were") + " not ticked. To change " + (im.left.length === 1 ? "it" : "them") + ", click \"Import from LinkedIn\" again and tick " + (im.left.length === 1 ? "it" : "them") + "." }) : null,
+      h("div", { class: "row", style: "gap:12px;align-items:center;flex-wrap:wrap" }, btn, out));
+  }
+  // Leaving or reloading the page while imported sections are not saved asks first: they would be lost
+  window.addEventListener("beforeunload", function (e) { if (prof.imported && prof.dirty) { e.preventDefault(); e.returnValue = ""; } });
   // o: opener (the button), set (settings.import), body (the profile as it stands), linkedin (the saved address),
-  //    areas (Lawfecta's practice areas), saveName() (this page's save button), done(n) after "Add to my profile";
+  //    areas (Lawfecta's practice areas), saveName() (this page's save button), done(n, added, left) after "Add to
+  //    my profile" (added and left: the sections that were ticked and those that were not, each { key, name });
   //    or draft(d, questions) on "Get started", where the next screens are the review
   function linkedinImport(o) {
     var set = o.set || {}, att = me.side === "attorney", inStart = !!o.draft;
@@ -8951,8 +8988,18 @@
       // The server says whether the file is the one LinkedIn makes, so the mark is shown once it has been read
       if (r.linkedin === true && st.mode === "pdf" && st.file) body.appendChild(h("div", { class: "imp-file", id: "imp-chosen" }, h("span", { class: "imp-pdf", "aria-hidden": "true", text: "PDF" }), h("b", { class: "grow", text: st.file.name }), h("span", { class: "badge", id: "imp-looks", text: "Looks like LinkedIn's PDF" })));
       body.appendChild(h("p", { class: "notice imp-warn", role: "note", id: "imp-warn", text: "Check every word. Dela AI used only what is in " + (pasted ? "the text you pasted" : r.linkedin === false ? "your file" : "your LinkedIn profile") + ". Leave out client names and case details. Untick anything you do not want." }));
+      // Fix (Stacey 2026-12-25): a section that already has text starts unticked, and the review now says so before
+      // the list, by name, with one button that ticks every section
+      var held = st.secs.filter(function (s) { return s.filled; }), boxes = [];
+      if (held.length) {
+        var allBtn = h("button", { class: "ghost small", type: "button", id: "imp-all" }, "Tick all sections");
+        allBtn.addEventListener("click", function () { st.secs.forEach(function (s, i) { s.tick = true; boxes[i].checked = true; }); msg.textContent = ""; });
+        body.appendChild(h("div", { class: "notice", role: "note", id: "imp-held" },
+          h("p", { style: "margin:0 0 8px", text: impList(held.map(function (s) { return s.name; })) + (held.length === 1 ? " already has text on your profile, so it is not ticked." : " already have text on your profile, so they are not ticked.") + " Tick a section to replace what is there with what Dela AI wrote." }), allBtn));
+      }
       st.secs.forEach(function (s) {
         var cb = h("input", { type: "checkbox", id: "imp-t-" + s.key });
+        boxes.push(cb);
         cb.checked = s.tick;
         cb.addEventListener("change", function () { s.tick = cb.checked; msg.textContent = ""; });
         body.appendChild(h("div", { class: "imp-sec", "data-sec": s.key },
@@ -8971,7 +9018,8 @@
         if (!picks.length) { msg.textContent = "Tick at least one section, or click \"Cancel\"."; return; }
         picks.forEach(function (s) { s.write(); });
         close(true);
-        o.done(picks.length);
+        var brief = function (s) { return { key: s.key, name: s.name }; };
+        o.done(picks.length, picks.map(brief), st.secs.filter(function (s) { return !s.tick; }).map(brief));
       });
       body.appendChild(foot(addBtn, h("button", { class: "ghost", type: "button", id: "imp-cancel", onclick: function () { close(); } }, "Cancel"),
         h("span", { class: "small muted", id: "imp-unsaved", text: "Nothing is saved until you click \"" + o.saveName() + "\" on your profile." })));
