@@ -432,6 +432,15 @@
           "status": "C",
           "source": "Stacey 2026-12-24 (step 153)",
           "note": "A freelancer on Free is hired without a subscription and pays this fee. Never below fee.freelancer_bps. The fee is the one written in the agreement the freelancer signs and stays for that job."
+        },
+        {
+          "key": "fee.freelancer_free_from",
+          "label": "First day of the Free plan's freelancer fee",
+          "value": "2026-12-26",
+          "unit": "date",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 153), released 2026-12-26",
+          "note": "An agreement started before this day keeps the paid plans' fee for a freelancer on Free. An agreement started on or after it uses fee.freelancer_free_bps."
         }
       ]
     },

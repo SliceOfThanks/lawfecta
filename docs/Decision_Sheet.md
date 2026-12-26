@@ -88,6 +88,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Client-side fee on every transaction. No plan lowers it. | 5% | Confirmed | Stacey 2026-11-05 | |
 | Freelancer-side fee on every transaction, on a paid plan (Plus, Pro, Business). No paid plan lowers it. A freelancer on Free pays fee.freelancer_free_bps. | 5% | Confirmed | Stacey 2026-11-05 | |
 | Freelancer-side fee on every transaction, on the Free plan. A freelancer on Free is hired without a subscription and pays this fee. Never below fee.freelancer_bps. The fee is the one written in the agreement the freelancer signs and stays for that job. | 7.5% | Confirmed | Stacey 2026-12-24 (step 153) | |
+| First day of the Free plan's freelancer fee. An agreement started before this day keeps the paid plans' fee for a freelancer on Free. An agreement started on or after it uses fee.freelancer_free_bps. | 2026-12-26 | Confirmed | Stacey 2026-12-24 (step 153), released 2026-12-26 | |
 
 ## 4. Trials and allowances
 

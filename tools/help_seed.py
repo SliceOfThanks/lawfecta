@@ -160,7 +160,10 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # feature migration (renumbered from 0860 so it follows step 154's 0870 and 0871, which the site got first)
          "120": ROOT / "supabase" / "migrations" / "0881_help_free_fee.sql",
          # Wave 125: the link to the state bar profile (step 154, switch license_bar_link); 0870 is the feature migration
-         "125": ROOT / "supabase" / "migrations" / "0871_help_license_bar_link.sql"}
+         "125": ROOT / "supabase" / "migrations" / "0871_help_license_bar_link.sql",
+         # Wave 126 adds no article (step 153 follow-up, AI review 162): "Get hired on the Free plan" names the button
+         # "Update my fee to ..." with the paid plans' fee read from settings, where the number was typed in
+         "126": ROOT / "supabase" / "migrations" / "0890_help_free_fee_pct.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

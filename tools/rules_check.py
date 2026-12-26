@@ -93,9 +93,21 @@ def one_fee_pcts():
         return set()
 
 
+def free_only_pct():
+    """The Free freelancer plan's fee when it differs from every other plan's (7.5%): text may show it only on a line about the Free plan (AI review 162)."""
+    try:
+        d = json.loads(read("config/decisions.json"))
+        items = {i["key"]: i["value"] for s in d.get("sections", []) for i in s.get("items", [])}
+        v = items.get("fee.freelancer_free_bps")
+        return None if v is None or v in (items["fee.client_bps"], items["fee.freelancer_bps"]) else v / 100
+    except Exception:
+        return None
+
+
 def check(files):
     problems = []
     fee_pcts = one_fee_pcts()
+    free_pct = free_only_pct()
 
     def add(f, n, rule, msg):
         problems.append(f"{f}:{n}  [{rule}] {msg}")
@@ -127,6 +139,8 @@ def check(files):
                     v = float(m.group(1) or m.group(2))
                     if v not in fee_pcts:
                         add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}%. The only platform fees are {', '.join(f'{x:g}%' for x in sorted(fee_pcts))} (7.5% is for a freelancer on Free); no plan lowers them.")
+                    elif v == free_pct and not re.search(r"\bfree\b|fl_free|free_bps|free_from", " ".join(lines[max(0, n - 4):n]), re.I):  # this line or the three above it (a widget names the plan on the line above its fee row)
+                        add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}% where neither this line nor the three above it name the Free plan. {v:g}% is only for a freelancer on the Free plan; every other plan and every attorney pays less. Name the Free plan next to it.")
 
         # BD widget rules
         if f.startswith("widgets/") and f.endswith((".php", ".html")):  # .html: code pasted in the website's head box (same rules)

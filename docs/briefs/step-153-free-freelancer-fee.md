@@ -106,6 +106,9 @@ Asked 2026-12-24 with recommended answers; Stacey: "Build with your answers".
 5. The attorney fee? 5% on every plan.
 6. The $10 minimum fee per side? Stays.
 
+7. A freelancer in the free 7 day Pro trial counts as Pro, so a job they sign during the trial pays the paid plans' fee for its whole life. Keep that, or charge the Free plan's fee during the trial? (Raised by the AI review, issue 162.)
+   Answer, Stacey 2026-12-26: "keep 5% during the trial". Nothing changes in the code: a trial is a paid plan for the fee.
+
 ## Success looks like
 
 - Freelancer on Free: opens a job, reads the note with both dollar amounts, signs with no subscription; the agreement shows 7.5%.
@@ -123,3 +126,11 @@ Asked 2026-12-24 with recommended answers; Stacey: "Build with your answers".
   agency owner on Free, which the plans do not allow, and for a custom plan given to a freelancer on Free.
 - Restoring an old version of the Freelancer Free plan that shows 5% is refused by the fee guard.
 - Running migration 0880 a second time adds two keys twice in one function's text; the result is the same.
+
+## Follow-up after the release (2026-12-26, AI review 162)
+- The help guide "Get hired on the Free plan" reads the paid plans' fee from settings in the button name "Update my fee to ..." (help wave 126, migration 0890_help_free_fee_pct). On screen it reads the same as before.
+- tools/rules_check.py (rule one-platform-fee): the Free plan's fee may be shown only where the line, or one of the three lines above it, names the Free plan.
+- fee.freelancer_free_from, the first day, is on the Decision Sheet (config/decisions.json).
+- Tests added for monthly work, an agency job, a custom plan on Free and three screen messages; the step 153 tests put back the settings they found.
+- tests/pw/step98-check-test.js: the timing race in its text() helper that failed GitHub Tests run 51917161802 once is fixed.
+- Left as it is: 0880 run a second time would add its signing check twice. It ran once on the site and a migration is never run again.

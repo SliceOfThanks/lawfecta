@@ -65,6 +65,12 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(self.rules({"config/decisions.json": cfg2(400, 400)}), ["one-platform-fee"])
         self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Free the platform fee is 7.5%."}), [])
         self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Plus the platform fee is 4%."}), ["one-platform-fee"])
+        # AI review 162: 7.5% is the Free freelancer plan's fee only. Text that shows it must name the Free plan on that line or one of the three above
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Plus the platform fee is 7.5%."}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "Attorneys pay a 7.5% platform fee."}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "widgets/pricing/X.html": '<a data-plan="fl_free">Join free</a>\n<li><span>Platform fee (your side)</span><span>7.5%</span></li>'}), [])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "widgets/pricing/X.html": '<a data-plan="fl_pro">Start Pro</a>\n<li><span>Platform fee (your side)</span><span>7.5%</span></li>'}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Plus the platform fee is 5%."}), [])
 
     def test_helper_widget_shape(self):
         self.assertEqual(self.rules({"widgets/DELA-Auth.php": "<?php echo 1;"}), ["helper-widget"])
