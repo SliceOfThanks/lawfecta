@@ -1,6 +1,6 @@
 # Release hand-off: the bar license pop-up repair and the link to the state bar profile, version step 154
 
-Written 2026-12-24. This document lists every change to make in the outside knowledge base
+Written 2026-12-26. This document lists every change to make in the outside knowledge base
 (the FAQ help center) so it matches the help articles in Dela AI.
 It stands on its own. Every name, number and step below was checked against the released feature.
 Categories and sections are named exactly as the help articles in this project name them.
