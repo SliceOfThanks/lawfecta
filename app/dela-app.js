@@ -7933,7 +7933,7 @@
     return card;
   }
 
-  // Step 151: on a license that is still being checked, the attorney adds, changes or clears the link to their state bar profile
+  // Step 154: on a license that is still being checked, the attorney adds, changes or clears the link to their state bar profile
   function licenseLinkRow(l) {
     var box = h("input", { type: "url", id: "lic-link-" + l.id, style: "width:100%", maxlength: "500", placeholder: "https://", autocomplete: "off", inputmode: "url" });
     box.value = l.profile_url || "";
@@ -7962,7 +7962,7 @@
     var name = h("input", { type: "text", "aria-label": "Name on the bar record", style: "width:100%" });
     name.value = (prof.body.first_name + " " + prof.body.last_name).trim();
     var email = h("input", { type: "email", "aria-label": "Email for the check", style: "width:100%", placeholder: "you@yourfirm.com" });
-    // Step 151: the optional link to the attorney's own page on the state bar's website
+    // Step 154: the optional link to the attorney's own page on the state bar's website
     var link = set.bar_link_on ? h("input", { type: "url", id: "prof-lic-link", style: "width:100%", maxlength: "500", placeholder: "https://", autocomplete: "off", inputmode: "url" }) : null;
     var mEmail = h("input", { type: "radio", name: "dela-lic-method", value: "email", checked: true });
     var mVideo = h("input", { type: "radio", name: "dela-lic-method", value: "video" });
@@ -32777,7 +32777,7 @@
       var back = h("div", { class: "dw-modal-back" });
       var close = function (res) { if (back.parentNode) back.parentNode.removeChild(back); if (opener && opener.focus && opener.isConnected) opener.focus(); then(res); };
       var reason = why === "post" ? "Freelancers only see gigs from verified attorneys." : why === "call" ? "Freelancers take calls only from verified attorneys." : "Freelancers hear only from verified attorneys.";
-      // Fix (step 151): the form is taller than a laptop screen. It used to run out of the bottom of the card, with
+      // Fix (step 154): the form is taller than a laptop screen. It used to run out of the bottom of the card, with
       // "Send for the check" over the page behind. Now the form scrolls inside the card and the buttons stay in view.
       var body = h("div", { class: "st-part", id: "lic-body", style: "overflow:auto;min-height:0;flex:1 1 auto;padding:0 4px 4px 0" });
       var foot = h("div", { id: "lic-foot", style: "flex:none;padding-top:10px" });
@@ -32794,7 +32794,7 @@
         var name = h("input", { type: "text", id: "lic-name", maxlength: "200", autocomplete: "name" });
         name.value = (((p.body || {}).first_name || "") + " " + ((p.body || {}).last_name || "")).trim();
         var email = h("input", { type: "email", id: "lic-email", maxlength: "200", placeholder: "you@yourfirm.com", autocomplete: "email" });
-        // Step 151: the optional link to the attorney's own page on the state bar's website
+        // Step 154: the optional link to the attorney's own page on the state bar's website
         var link = set.bar_link_on ? h("input", { type: "url", id: "lic-link", maxlength: "500", placeholder: "https://", autocomplete: "off", inputmode: "url" }) : null;
         var mEmail = h("input", { type: "radio", name: "lic-method", id: "lic-m-email", value: "email", checked: true });
         var mVideo = h("input", { type: "radio", name: "lic-method", id: "lic-m-video", value: "video" });

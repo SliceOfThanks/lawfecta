@@ -3962,7 +3962,7 @@
           h("div", { class: "row" }, h("b", { class: "grow", text: l.name + " (" + l.bd_member_id + "): " + l.region + " bar number " + l.bar_number }),
             h("span", { class: "badge " + (l.recheck_due ? "held" : l.status === "needs_more" ? "bad" : "C"), text: l.recheck_due ? "Yearly re-check due" : l.status === "needs_more" ? "Asked for more" : "New" })),
           h("div", { class: "small", text: "Name on the record (as typed): " + l.name_on_record + ". Firm: " + (l.firm_name || "not given") + (l.firm_website ? ", " + l.firm_website : "") + "." }),
-          // Step 151: the link the attorney pasted. The website name is written out, because anyone can paste any link.
+          // Step 154: the link the attorney pasted. The website name is written out, because anyone can paste any link.
           l.profile_url ? h("div", { class: "small", "data-bar-link": "1" }, h("span", { text: "State bar profile the attorney pasted (website: " + (l.profile_host || "unknown") + "): " }),
             h("a", { href: l.profile_url, target: "_blank", rel: "noopener noreferrer", text: l.profile_url, style: "overflow-wrap:anywhere" }),
             h("span", { text: ". Check that the website is the state bar's own before you rely on it. The link does not show the license is theirs." })) : null,

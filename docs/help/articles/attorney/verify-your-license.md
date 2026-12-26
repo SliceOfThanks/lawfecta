@@ -7,7 +7,7 @@ kind: article
 switch: attorney_verification
 screen: profile
 sort: 2
-revised: 115
+revised: 125
 summary: A verified bar license lets you post gigs, message freelancers and hire. Add your license on your Profile and confirm it by email or a short video call.
 ---
 ## What this guide covers

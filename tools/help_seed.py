@@ -141,8 +141,8 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # the step's feature migration
          "111": ROOT / "supabase" / "migrations" / "0831_help_community_products.sql",
 
-         # Wave 115: the link to the state bar profile (step 151, switch license_bar_link); 0832 is the feature migration
-         "115": ROOT / "supabase" / "migrations" / "0833_help_license_bar_link.sql"}
+         # Wave 125: the link to the state bar profile (step 154, switch license_bar_link); 0870 is the feature migration
+         "125": ROOT / "supabase" / "migrations" / "0871_help_license_bar_link.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

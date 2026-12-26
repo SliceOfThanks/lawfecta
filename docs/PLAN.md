@@ -2,8 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-24): step 151, the bar license pop-up fix and the link to the state bar profile. Built and tested, NOT released: waiting for Stacey's OK (another chat is releasing) (docs/briefs/step-151-license-form-and-bar-link.md)
-- Testing: after the release, Stacey's agent runs docs/tests/step-151-license-form-chatgpt-prompt.md (13 steps, the owner login only).
+## Newest (2026-12-24): step 154, the bar license pop-up fix and the link to the state bar profile. Built and tested, NOT released: waiting for Stacey's OK (another chat is releasing) (docs/briefs/step-154-license-form-and-bar-link.md)
+- Testing: after the release, Stacey's agent runs docs/tests/step-154-license-form-chatgpt-prompt.md (13 steps, the owner login only).
 - Needs work: nothing known.
 - Waiting on Stacey: her OK to release.
 - Next: on her OK, merge what the site runs then, GitHub Tests, the one AI review, release, license_bar_link to Everyone, the check file, the change log entry and the hand-off.
