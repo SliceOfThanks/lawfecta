@@ -33,7 +33,7 @@ begin
   perform t_ok((select value from settings where key = 'community.products_attorney_post_type') = '75'::jsonb and (select value from settings where key = 'community.products_freelancer_post_type') = '74'::jsonb,
     'the two post type ids are settings: 75 for attorneys, 74 for freelancers and agencies');
   perform t_ok(dela_products_post_type('attorney') = 75 and dela_products_post_type('freelancer') = 74 and dela_products_post_type('both') = 0, 'and they are read from there');
-  perform t_ok((select value->'title' from settings where key = 'community.products_fields') = '["post_title"]'::jsonb and (select value ? 'price' and value ? 'link' and value ? 'image' and value ? 'description' and value ? 'category' and value ? 'product_id' from settings where key = 'community.products_fields'),
+  perform t_ok((select value->'title' from settings where key = 'community.products_fields') = '["group_name", "post_title"]'::jsonb and (select value ? 'price' and value ? 'link' and value ? 'image' and value ? 'description' and value ? 'category' and value ? 'product_id' from settings where key = 'community.products_fields'),
     'the field names are one setting with a list for each part');
   perform t_ok((select value from settings where key = 'community.products_text_chars') = '220'::jsonb, 'the card''s text length is a setting');
   perform t_ok(not (dela_products_state()->>'live')::boolean, 'with the switch off the job has nothing to read');

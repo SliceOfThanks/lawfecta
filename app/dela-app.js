@@ -652,7 +652,7 @@
       var wsWant = dwOnAsk() && v2() && dw.page !== "chat" ? dw.page : "", wsKeep = dwOnAsk() && !chat.ws;
       var docWant = wsWant === "opportunities" && dw.pb ? dw.pb : wsWant === "changes" && dw.chg ? dw.chg : "", handWant = wsWant === "handoff" && dw.hand ? dw.hand : "", draftWant = (wsWant === "gig" || wsWant === "preview") && dw.gig ? dw.gig : "";
       if (u.searchParams.get("tab") === tab && (wsKeep || ((u.searchParams.get("ws") || "") === wsWant && (u.searchParams.get("doc") || "") === docWant && (u.searchParams.get("handoff") || "") === handWant && (u.searchParams.get("draft") || "") === draftWant))) return;
-      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article", "write", "open"].forEach(function (k) { u.searchParams.delete(k); });
+      if (u.searchParams.get("tab") !== tab) ["gig", "view", "product", "pb", "thread", "meeting", "person", "ptab", "article", "write", "open"].forEach(function (k) { u.searchParams.delete(k); });
       u.searchParams.set("tab", tab);
       if (!wsKeep) [["ws", wsWant], ["doc", docWant], ["handoff", handWant], ["draft", draftWant]].forEach(function (kv) { if (kv[1]) u.searchParams.set(kv[0], kv[1]); else u.searchParams.delete(kv[0]); });
       history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -6649,7 +6649,11 @@
         }).catch(function (e) { go.disabled = false; msg.textContent = D.errorText(e.message); });
       }
       go.addEventListener("click", function () { run(false); });
-      wrap.appendChild(h("div", { class: "helpbox" }, h("p", { class: "small", style: "margin:0 0 6px", text: "Dela AI uses only the facts you give and what your profile says. It never invents a qualification. Uses Dela AI actions like Ask Dela AI." }), notes, h("div", { class: "row", style: "margin-top:6px" }, go), msg));
+      // Step 149: with the profile audit on, the cost of "Write it" stands beside the button, as on the audit's own
+      // buttons, with the number from settings (cost.draft of GET /profile/audit). Without the audit the line is as before.
+      var pa = paOn();
+      wrap.appendChild(h("div", { class: "helpbox" }, h("p", { class: "small", style: "margin:0 0 6px", text: "Dela AI uses only the facts you give and what your profile says. It never invents a qualification." + (pa ? "" : " Uses Dela AI actions like Ask Dela AI.") }), notes,
+        h("div", { class: "row", style: "margin-top:6px;gap:8px;align-items:center;flex-wrap:wrap" }, go, pa ? h("span", { class: "small muted pa-cost", id: "pa-wwd-cost-" + key, text: paCostText((paSt().data.cost || {}).draft) }) : null), msg));
     });
     wrap.appendChild(open);
     return wrap;
@@ -6690,12 +6694,63 @@
     return prof.pa;
   }
   function paOn() { var s = prof.pa; return !!(s && s.data && s.data.on === true && me && me.side === "freelancer"); }
+  // The sign-in answer already says whether this member has the audit (me.switches.profile_audit, worked out for the
+  // person by dela_me). With it on, the button is drawn with the page and the audit itself is read after; until that
+  // first answer is here the audit is "pending": the button, and a card that says it is loading. An answer of on: false
+  // (a closed Freelancer workspace, say) or a failed call takes the button away again.
+  function paMay() { return !!(me && me.side === "freelancer" && me.switches && me.switches.profile_audit === true); }
+  function paPending() { var s = prof.pa; return !!(s && !s.data && s.ver === null && paMay()); }
+  // One text of a box as the public profile shows it (D.profileBox, the profile page's own renderer): headings, lists
+  // and bold words are drawn, never their marks. The headline is one plain line.
+  function paFill(node, f, text) {
+    var t = String(text === null || text === undefined ? "" : text);
+    D.clear(node); node.classList.remove("pa-md");
+    if (!t.trim()) { node.textContent = "Nothing here yet."; return node; }
+    if (f === "headline" || PA_FIELDS.indexOf(f) < 0) { node.textContent = t; return node; }
+    node.classList.add("pa-md"); node.appendChild(D.profileBox(f, t, (prof.data || {}).images || {}));
+    return node;
+  }
+  function paShow(f, text, attrs) { return paFill(h("div", attrs), f, text); }
+  // Whether a text holds formatting marks the box shows as they are typed
+  function paMarked(t) { return String(t || "").split("\n").some(function (l) { return l.trim().indexOf("## ") === 0 || l.trim().indexOf("- ") === 0 || l.split("**").length > 2; }); }
   function paBtn(cls, id, label, fn, off) {
     var b = h("button", { class: cls, type: "button", id: id, onclick: fn }, label);
     if (off) b.disabled = true;
     return b;
   }
   function paFocus(id) { var n = id ? profEl.querySelector("#" + id) : null; if (n && n.focus) n.focus({ preventScroll: true }); }
+  // Fix 3 (live check of 2026-12-24): with a long row open, "Show" on a row below it closes the long one, the page gets
+  // shorter and the row that was clicked is left above the screen. After a row opens, its heading is brought into
+  // view: only when it is out of view (above the sticky top bar or the website's own header, or below the screen or
+  // the bottom menu), with one jump and no animation, so nothing chases the page while it settles. The page itself
+  // scrolls in both layouts (the folded card and the third column), or the nearest box that scrolls when there is one.
+  function paTopEdge() {
+    var edge = 0;
+    try {
+      edge = parseFloat(getComputedStyle(app).getPropertyValue("--dela-top")) || 0;
+      var bar = app.querySelector(".top"), cs = bar ? getComputedStyle(bar) : null;
+      if (cs && (cs.position === "sticky" || cs.position === "fixed") && bar.getClientRects().length) edge = (parseFloat(cs.top) || 0) + bar.offsetHeight;
+    } catch (e) { /* the page's own top is used */ }
+    return edge;
+  }
+  function paSee(id) {
+    var n = id && profEl ? profEl.querySelector("#" + id) : null;
+    if (!n || !n.getClientRects || !n.getClientRects().length) return;
+    var top = paTopEdge() + 8, b = n.getBoundingClientRect(), low = window.innerHeight || document.documentElement.clientHeight;
+    var nav = app.querySelector(".nl-bar"), nb = nav && nav.getClientRects().length ? nav.getBoundingClientRect() : null;
+    if (nb && nb.top > 0 && nb.top < low) low = nb.top;
+    var box = null;
+    for (var e = n.parentNode; e && !box; e = e.parentNode || e.host) {
+      if (e.nodeType !== 1 || e === document.body || e === document.documentElement) continue;
+      var oy = getComputedStyle(e).overflowY;
+      if ((oy === "auto" || oy === "scroll") && e.scrollHeight > e.clientHeight + 1) box = e;
+    }
+    if (box) { var bb = box.getBoundingClientRect(); top = Math.max(top, bb.top + 8); low = Math.min(low, bb.bottom); }
+    if (b.top >= top - 1 && b.bottom <= low + 1) return;
+    var by = Math.round(b.top - top);
+    if (box) { box.scrollTop += by; return; }
+    try { window.scrollBy({ top: by, left: 0, behavior: "instant" }); } catch (e2) { window.scrollBy(0, by); }
+  }
   function paParts() { var s = prof.pa, a = s && s.data && s.data.audit; return (a && a.parts) || []; }
   function paFind(id) { var hit = null; paParts().forEach(function (p) { if (p.item && p.item.id === id) hit = p.item; }); return hit; }
   function paPartOf(id) { var hit = null; paParts().forEach(function (p) { if (p.item && p.item.id === id) hit = p; }); return hit; }
@@ -6765,12 +6820,13 @@
   function paLoad() {
     var s = paSt(), ver = String(prof.data && prof.data.version);
     s.loading = true;
-    return api.get("/profile/audit").then(function (x) { return x; }, function () { return null; }).then(function (x) {
+    s.loadP = api.get("/profile/audit").then(function (x) { return x; }, function () { return null; }).then(function (x) {
       s.loading = false; s.ver = ver;
       s.data = x && x.on === true ? x : null;
       if (prof.data && String(prof.data.version) !== ver) { paLoad(); return; }
       paMount();
     });
+    return s.loadP;
   }
   function paWideSync() {
     var s = paSt(), g = s.ctx && s.ctx.grid;
@@ -6783,7 +6839,7 @@
     g.style.setProperty("--pa-w", Math.max(PA_CARD[0], Math.min(PA_CARD[1], room)) + "px");
     g.classList.toggle("pa-wide", wide); g.classList.toggle("pa-shown", wide && !!s.open);
   }
-  function paResized() { if (prof.pa && prof.pa.ctx && prof.pa.ctx.grid && prof.pa.ctx.grid.isConnected && paOn()) paWideSync(); }
+  function paResized() { if (prof.pa && prof.pa.ctx && prof.pa.ctx.grid && prof.pa.ctx.grid.isConnected && (paOn() || paPending())) paWideSync(); }
   // Draws everything of the audit again from what is known: the button, the card and the rows under the boxes
   function paMount(focusId) {
     // The app lives in a shadow root on the site, so the element with the cursor is read from the page's own root
@@ -6794,12 +6850,13 @@
     if (ctx.grid) {
       ctx.grid.classList.remove("pa-grid"); ctx.grid.classList.remove("pa-wide"); ctx.grid.classList.remove("pa-shown");
       var wr = ctx.grid.closest ? ctx.grid.closest(".wrap") : null;
-      if (wr && !paOn()) wr.classList.remove("pa-room");
+      if (wr && !paOn() && !paPending()) wr.classList.remove("pa-room");
     }
-    if (!paOn()) return;
+    var on = paOn();
+    if (!on && !paPending()) return;
     var live = profEl.querySelector("#prof-live");
     if (live && live.parentNode) live.parentNode.insertBefore(paButton(), live);
-    var card = paGuard(paCard());
+    var card = paGuard(on ? paCard() : paLoadingCard());
     if (ctx.grid) {
       // First in the grid, so the keyboard reaches the folded card before "Profile sections", as the eye does
       ctx.grid.insertBefore(card, ctx.grid.firstChild); ctx.grid.classList.add("pa-grid");
@@ -6810,6 +6867,7 @@
       var g = profEl.querySelector(".pf-grid");
       if (g && g.parentNode) g.parentNode.insertBefore(card, g); else profEl.appendChild(card);
     }
+    if (!on) { paFocus(focusId); return; }
     PA_FIELDS.concat(Object.keys(s.applied).filter(function (k) { return PA_FIELDS.indexOf(k) < 0; })).forEach(paUnder);
     if (!profEl.paHeard) { profEl.paHeard = true; profEl.addEventListener("input", paDirtySync); profEl.addEventListener("change", paDirtySync); }
     paDirtySync();
@@ -6833,7 +6891,7 @@
   function paNowSync(f) {
     if (!prof.pa || !profEl) return;
     var now = paBoxText(f);
-    Array.prototype.forEach.call(profEl.querySelectorAll("[data-pa-now='" + f + "']"), function (n) { n.textContent = now.trim() ? now : "Nothing here yet."; });
+    Array.prototype.forEach.call(profEl.querySelectorAll("[data-pa-now='" + f + "']"), function (n) { paFill(n, f, now); });
     // A used suggestion comes back under its box once the box holds other text, and leaves when the box holds it again
     var s = prof.pa, p = s.data ? paItemFor(f) : null, it = p && p.item;
     if (it && it.state === "used" && !s.applied[f] && !s.busy && paUnderShow(f, it) !== !!profEl.querySelector(".pa-under[data-under='" + f + "']")) paMount();
@@ -6849,6 +6907,15 @@
     var c = s.open ? profEl.querySelector("#pa-card") : null;
     if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" });
   }
+  // The card while the audit is being read for the first time: the same shell, so it opens and folds as the real one
+  function paLoadingCard() {
+    var s = paSt();
+    var card = h("section", { class: "card pa-card" + (s.open ? " pa-open" : ""), id: "pa-card", "aria-labelledby": "pa-h" });
+    card.appendChild(h("button", { type: "button", class: "pa-fold", id: "pa-fold", "aria-expanded": String(!!s.open), "aria-controls": "pa-body", onclick: function () { paToggle("pa-fold"); } },
+      h("span", { class: "grow", text: "✦ Profile audit" }), h("span", { class: "pa-show", text: s.open ? "Hide" : "Show" })));
+    card.appendChild(h("div", { class: "pa-body", id: "pa-body" }, h("h2", { class: "pa-h", id: "pa-h", tabindex: "-1", text: "Profile audit" }), h("p", { class: "small muted", id: "pa-loading", role: "status", text: "Loading your audit..." })));
+    return card;
+  }
   function paCard() {
     var s = paSt(), d = s.data, a = d.audit, running = s.busy === "run", parts = paParts(), cost = d.cost || {};
     var card = h("section", { class: "card pa-card" + (s.open ? " pa-open" : ""), id: "pa-card", "aria-labelledby": "pa-h" });
@@ -6859,7 +6926,9 @@
     body.appendChild(h("h2", { class: "pa-h", id: "pa-h", tabindex: "-1", text: "Profile audit" }));
     var dirtyLine = function () { return h("p", { class: "small pa-dirty", text: "Save your changes first. The audit reads your saved profile." }); };
     var runBtn = function (id, label) { var b = paBtn("blue", id, label, function () { paRun(false); }); b.setAttribute("data-pa-run", "1"); return b; };
-    var status = h("p", { class: "small pa-msg" + (s.bad ? " bad" : ""), role: "status", id: "pa-msg", tabindex: "-1", text: running ? "Reviewing your profile..." : s.msg || "" });
+    var statusLine = h("p", { class: "small pa-msg" + (s.bad ? " bad" : ""), role: "status", id: "pa-msg", tabindex: "-1", text: running ? "Reviewing your profile..." : s.msg || "" });
+    // While a run works, one more plain line under it: a first audit of a full profile can take that long
+    var status = running ? h("div", null, statusLine, h("p", { class: "small muted", id: "pa-wait", text: "This can take up to a minute." })) : statusLine;
     if (!a) {
       // 1. Before the first audit
       if (d.cannot_reason === "empty_profile") {
@@ -6919,7 +6988,7 @@
       body.appendChild(h("p", { class: "pa-gone" }, gBtn));
       if (s.dismissedOpen) body.appendChild(h("ul", { class: "pa-gone-list", id: "pa-dismissed-list" }, gone.map(function (p) {
         var name = p.label + (p.item.title ? ": " + p.item.title : "");
-        return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); } }, "Restore"));
+        return h("li", null, h("span", { class: "grow", text: name }), h("button", { class: "ghost small", type: "button", id: "pa-restore-" + p.item.id, "aria-label": "Restore: " + name, disabled: paPosting(p.item) ? "" : null, onclick: function () { s.part = p.key; paSetState(p.item, "new", "pa-row-" + p.key); paSee("pa-row-" + p.key); } }, "Restore"));
       })));
     }
     return card;
@@ -6934,7 +7003,7 @@
     var meta = d.score_on === true && !(d.audit && d.audit.held) && typeof p.points === "number" && typeof p.max === "number" ? (p.max > 0 ? p.points + " of " + p.max : "Not applicable") : paLowest(p);
     var inDraft = !!(it && it.target_field && s.applied[it.target_field] && s.applied[it.target_field].itemId === it.id);
     var row = h("div", { class: "pa-row", "data-part": p.key });
-    row.appendChild(h("button", { type: "button", class: "pa-row-h", id: "pa-row-" + p.key, "aria-expanded": String(open), "aria-controls": open ? "pa-part-" + p.key : null, onclick: function () { s.part = open ? "" : p.key; paMount("pa-row-" + p.key); } },
+    row.appendChild(h("button", { type: "button", class: "pa-row-h", id: "pa-row-" + p.key, "aria-expanded": String(open), "aria-controls": open ? "pa-part-" + p.key : null, onclick: function () { s.part = open ? "" : p.key; paMount("pa-row-" + p.key); if (!open) paSee("pa-row-" + p.key); } },
       h("span", { class: "grow", text: p.label }), inDraft ? h("span", { class: "pa-pill pa-draft", text: "In your draft" }) : null, h("span", { class: "pa-meta", text: meta }), h("span", { class: "pa-show", text: open ? "Hide" : "Show" })));
     if (!open) return row;
     var part = h("div", { class: "pa-part", id: "pa-part-" + p.key, role: "region", "aria-labelledby": "pa-row-" + p.key });
@@ -6945,7 +7014,10 @@
       return h("div", { class: "pa-acts" }, nb);
     };
     if (none) {
-      part.appendChild(h("p", { class: "pa-none", id: "pa-edu-out", text: "Education is left out of your audit from the next run." }));
+      // "from the next run" only between the click and that run: once the latest audit left Education out (its line
+      // is Not applicable), the row says so plainly
+      var outNow = (p.criteria || []).length > 0 && p.criteria.every(function (c) { return c.na === true || c.level === null || c.level === undefined; });
+      part.appendChild(h("p", { class: "pa-none", id: "pa-edu-out", text: outNow ? "Education is left out of your audit." : "Education is left out of your audit from the next run." }));
       part.appendChild(eduBtn());
       return row;
     }
@@ -6963,22 +7035,25 @@
     })));
     var allStrong = crits.length > 0 && crits.every(function (c) { return c.na === true || c.level === null || c.level === undefined || c.level === 3; });
     if (!p.item && !flags.length && allStrong) part.appendChild(h("p", { class: "pa-good", text: "Looks good. Nothing to change." }));
-    if (it) part.appendChild(paItem(p, it, "c"));
+    // A part with an open check has one "High priority" block, the check itself: the help item under it is its help
+    if (it) part.appendChild(paItem(p, it, "c", flags.length > 0));
     // Education: "Nothing to add" takes it out of the total; the same button brings it back
     if (p.key === "education" && empty) part.appendChild(eduBtn());
     return row;
   }
   // One help item. The card ("c") and the row under a box ("u") draw the same record with the same buttons.
-  function paItem(p, it, w) {
+  // under: the item sits under an open integrity check of its part (the card only), so it is not marked "High priority" again
+  function paItem(p, it, w, under) {
     var s = paSt(), cost = (s.data.cost || {}).rewrite, f = PA_FIELDS.indexOf(it.target_field) >= 0 ? it.target_field : "", id = w + "-" + it.id;
     var busy = s.busy === it.id, off = !!s.busy;
     var ap = f && s.applied[f] && s.applied[f].itemId === it.id ? s.applied[f] : null;
     var box = h("div", { class: "pa-item", id: "pa-item-" + id, "data-item": it.id });
-    box.appendChild(h("div", { class: "pa-item-h" }, h("span", { class: "pa-pill" + (it.priority === "high" ? " pa-hi" : ""), text: it.priority === "high" ? "High priority" : "Recommended" }), it.title ? h("b", { text: it.title }) : null));
+    var hi = it.priority === "high" && !under;
+    box.appendChild(h("div", { class: "pa-item-h" }, h("span", { class: "pa-pill" + (hi ? " pa-hi" : ""), text: hi ? "High priority" : "Recommended" }), it.title ? h("b", { text: it.title }) : null));
     if (it.reason) box.appendChild(h("p", { class: "small pa-why", text: it.reason }));
     if (it.text_changed) box.appendChild(h("p", { class: "small pa-changed", text: "Your text changed since this audit." }));
     var goBtn = function () { return paBtn("ghost small", "pa-go-" + id, "Go to section", function () { paGo(p.key, f); }); };
-    var dis = function () { return paBtn("linkish", "pa-dismiss-" + id, "Dismiss", function () { paSetState(it, "dismissed", w === "c" ? "pa-row-" + p.key : ""); }, off); };
+    var dis = function () { return paBtn("linkish", "pa-dismiss-" + id, "Dismiss", function () { paSetState(it, "dismissed", w === "c" ? "pa-row-" + p.key : ""); }, off || paPosting(it)); };
     var msg = h("p", { class: "small pa-imsg" + (s.itemBad[it.id] ? " bad" : ""), role: "status", id: "pa-imsg-" + id, tabindex: "-1", text: busy ? "Dela AI is writing..." : s.itemMsg[it.id] || "" });
     var costNote = function () { return h("span", { class: "small muted pa-cost", text: paCostText(cost) }); };
     if (ap) {
@@ -7009,10 +7084,10 @@
       var now = paBoxText(f), tryCost = paCostText(cost);
       if (it.kind === "questions") qs();
       box.appendChild(h("p", { class: "pa-cap", text: "Dela AI rewrite" }));
-      box.appendChild(h("div", { class: "pa-text", id: "pa-new-" + id, text: it.rewrite }));
+      box.appendChild(paShow(f, it.rewrite, { class: "pa-text", id: "pa-new-" + id }));
       if (it.left_out) box.appendChild(h("p", { class: "small pa-left", id: "pa-left-" + id, text: "Left out: " + it.left_out }));
       box.appendChild(h("p", { class: "pa-cap pa-plain", text: "Your text now" }));
-      box.appendChild(h("div", { class: "pa-text pa-now", id: "pa-now-" + id, "data-pa-now": f, text: now.trim() ? now : "Nothing here yet." }));
+      box.appendChild(paShow(f, now, { class: "pa-text pa-now", id: "pa-now-" + id, "data-pa-now": f }));
       box.appendChild(h("div", { class: "pa-acts pa-use-row" },
         paBtn("blue small", "pa-use-" + id, "Use this " + f, function () { paApply(f, it.rewrite, it.id, s.soft[it.id] || it.software, false, w === "u" ? "pa-undo-u-" + f : "pa-undo-" + id); }, off)));
       box.appendChild(h("div", { class: "pa-acts" },
@@ -7038,7 +7113,9 @@
   }
   function paAppliedNote(f, id) {
     var ap = paSt().applied[f];
-    return h("div", { class: "pa-applied", role: "status" }, h("span", { class: "grow" }, "Suggestion applied to your draft. Not published yet. Save when ready.", ap && ap.cut ? h("span", { class: "pa-cut", id: "pa-cut-" + id, text: " Shortened to fit the " + f + " box." }) : null),
+    return h("div", { class: "pa-applied", role: "status" }, h("span", { class: "grow" }, "Suggestion applied to your draft. Not published yet. Save when ready.", ap && ap.cut ? h("span", { class: "pa-cut", id: "pa-cut-" + id, text: " Shortened to fit the " + f + " box." }) : null,
+      // The box of this form holds formatted text with its marks: say so, so "## " in the box is no surprise
+      ap && f !== "headline" && paMarked(ap.text) ? h("span", { class: "pa-marks", id: "pa-marks-" + id, text: " The marks in the box show as headings, lists and bold words on your profile." }) : null),
       paBtn("ghost small", "pa-undo-" + id, "Undo", function () { paUndo(f, id.charAt(0) === "u" ? "pa-under-h-" + f : "pa-use-" + id); }));
   }
   // Under a box of the form: the green note while a suggestion sits in the draft, else a closed row that opens the same item
@@ -7125,25 +7202,75 @@
     it.state = state;
     paPostState(it, state).then(function (x) { if (x && x.ok === false && x.reason === "bad_state" && !paSt().loading) paLoad(); }).catch(function () { return null; });
   }
-  // "Dismiss" and "Restore"
+  // "Dismiss" and "Restore": the screen changes at once and the record follows. When the post fails, the screen goes
+  // back to what it was, with the usual failure line. One state post for an item at a time: while it is out, the
+  // item's "Dismiss" and "Restore" are off and a click on them does nothing, so two answers can never cross. When
+  // the answer holds another state than the screen shows, the audit is read again: the screen is never patched by hand.
+  function paPosting(it) { var s = paSt(); return !!(s.posting && it && s.posting[it.id]); }
   function paSetState(it, state, focusId) {
-    var s = paSt();
+    var s = paSt(), a = s.data && s.data.audit;
+    if (!a || it.state === state || paPosting(it)) return;
+    if (!s.posting) s.posting = {};
+    s.posting[it.id] = true;
+    var was = it.state, wasN = a.dismissed, wasOpen = s.dismissedOpen;
+    it.state = state;
+    if (typeof a.dismissed === "number") a.dismissed = Math.max(0, a.dismissed + (state === "dismissed" ? 1 : 0) - (was === "dismissed" ? 1 : 0));
+    if (!paParts().some(function (p) { return p.item && p.item.state === "dismissed"; })) s.dismissedOpen = false;
+    var fid = focusId || (it.target_field ? "pa-under-h-" + it.target_field : "");
+    paMount(fid);
+    // The row that held the button is gone (an item dismissed under its box): the cursor goes to the box
+    var bx = it.target_field ? paBox(it.target_field) : null;
+    if (bx && !(fid && profEl.querySelector("#" + fid))) bx.focus({ preventScroll: true });
+    // The same audit is still on the screen (no rerun finished meanwhile)
+    var same = function () { return !!s.data && s.data.audit === a; };
+    // Back to how it was, and the buttons are on again
+    var back = function () {
+      if (same()) { it.state = was; a.dismissed = wasN; s.dismissedOpen = wasOpen; }
+      paMount();
+    };
     paPostState(it, state).then(function (x) {
+      delete s.posting[it.id];
       // The switch went off meanwhile: everything of the audit leaves the page, without a message
       if (x && (x.on === false || x.reason === "not_open")) { s.data = null; paMount(); return; }
-      if (!x || x.ok === false) { D.toast(app, failText(x || {}), true); return; }
-      var a = s.data && s.data.audit;
-      if (!a) return;
-      var was = it.state;
-      it.state = x.item && x.item.state ? x.item.state : state;
-      if (typeof a.dismissed === "number") a.dismissed = Math.max(0, a.dismissed + (state === "dismissed" ? 1 : 0) - (was === "dismissed" ? 1 : 0));
-      if (!paParts().some(function (p) { return p.item && p.item.state === "dismissed"; })) s.dismissedOpen = false;
-      var fid = focusId || (it.target_field ? "pa-under-h-" + it.target_field : "");
-      paMount(fid);
-      // The row that held the button is gone (an item dismissed under its box): the cursor goes to the box
-      var bx = it.target_field ? paBox(it.target_field) : null;
-      if (bx && !(fid && profEl.querySelector("#" + fid))) bx.focus({ preventScroll: true });
-    }).catch(err);
+      if (!x || x.ok === false) { back(); D.toast(app, failText(x || {}), true); return; }
+      if (x.item && x.item.state && x.item.state !== it.state && same()) { (s.loading && s.loadP ? s.loadP : Promise.resolve()).then(paLoad); return; }
+      paMount();
+    }).catch(function (e) { delete s.posting[it.id]; back(); err(e); });
+  }
+  // ---- 7b: the member's own save answered. The card changes at once, from what the page knows: nothing sits in the
+  // draft any more, and when a box the audit reads was saved with other content than before, the audit is out of date
+  // ("Your profile changed since this audit...") and "Rerun audit" is on. The audit is read again right after (the
+  // version moved), which puts the server's own word in place. was: the profile as it was saved before.
+  function paSaved(was) {
+    var s = prof.pa, a = s && s.data && s.data.audit, now = prof.body || {};
+    if (!s || !s.data) return;
+    was = was || {};
+    s.applied = {}; s.clean = null; s.msg = ""; s.bad = false;
+    var t = function (v) { return String(v === null || v === undefined ? "" : v).trim(); }, list = function (v) { return Array.isArray(v) ? v : []; };
+    var key = function (b) {
+      return JSON.stringify([t(b.headline), t(b.summary), t(b.experience), t(b.education), list(b.services).map(function (x) { return [t(x && x.title), t(x && x.for_whom)]; }),
+        list(b.skills), list(b.software), !!b.software_none, list(b.categories).slice().sort(), t(b.category_top)]);
+    };
+    if (a) {
+      if (key(now) !== key(was)) {
+        a.stale = true;
+        if (t(now.headline) || t(now.summary) || t(now.experience)) { s.data.can_run = true; s.data.cannot_reason = ""; }
+      }
+      paParts().forEach(function (p) {
+        var it = p.item, f = it && it.target_field;
+        if (!f || t(now[f]) === t(was[f])) return;
+        it.text_changed = true;
+        // Fix 3 (live check of 2026-12-24): a proposal was written for the text the box held before this save. The box is
+        // saved with other text now, so the proposal is put away: the row in the card and the row under the box go back
+        // to the button ("Rewrite my summary", or the questions). A proposal the member used (the box holds it) stays,
+        // and so does one for a box whose saved text did not change. The server answers the same way on the next read.
+        if (it.rewrite && t(now[f]) !== paFit(f, it.rewrite).trim()) {
+          it.rewrite = ""; it.left_out = ""; delete it.software;
+          delete s.soft[it.id]; delete s.itemMsg[it.id]; delete s.itemBad[it.id];
+        }
+      });
+    }
+    paMount();
   }
   function paPrefs(none) {
     var s = paSt();
@@ -7225,9 +7352,9 @@
       wrap.removeChild(box);
       paApply(key, x.text, "", key === "experience" ? x.software : null, false, "pa-undo-u-" + key);
     });
-    box.appendChild(h("div", { class: "pa-prop", id: "pa-wwd-" + key }, h("p", { class: "pa-cap", text: "Dela AI rewrite" }), h("div", { class: "pa-text", id: "pa-wwd-new-" + key, text: x.text }),
+    box.appendChild(h("div", { class: "pa-prop", id: "pa-wwd-" + key }, h("p", { class: "pa-cap", text: "Dela AI rewrite" }), paShow(key, x.text, { class: "pa-text", id: "pa-wwd-new-" + key }),
       x.left_out ? h("p", { class: "small pa-left", id: "pa-wwd-left-" + key, text: "Left out: " + x.left_out }) : null,
-      h("p", { class: "pa-cap pa-plain", text: "Your text now" }), h("div", { class: "pa-text pa-now", id: "pa-wwd-now-" + key, "data-pa-now": key, text: String(now).trim() ? now : "Nothing here yet." }), h("div", { class: "pa-acts" }, use)));
+      h("p", { class: "pa-cap pa-plain", text: "Your text now" }), paShow(key, now, { class: "pa-text pa-now", id: "pa-wwd-now-" + key, "data-pa-now": key }), h("div", { class: "pa-acts" }, use)));
     use.focus({ preventScroll: true });
   }
 
@@ -8413,6 +8540,8 @@
         D.toast(app, x.removed ? contactRemovedText(x) : prof.photoPending ? "Profile saved, with your picture." : "Profile saved", !!x.removed);
         prof.removedNote = contactRemovedText(x);
         prof.dirty = false; prof.photoPending = "";
+        // Step 149: the audit card follows the save at once, before the page's data is read again
+        paSaved(r.body);
         loadProfile();
       }).catch(function (e) { save.disabled = false; btn.disabled = false; notSaved(); out.textContent = D.errorText(e.message); });
     }
@@ -17695,7 +17824,7 @@
       if (hub.view !== "search" && !views.some(function (x) { return x[0] === hub.view; })) hub.view = "overview";
       if (!spaces.some(function (s) { return s.key === hub.space; })) hub.space = spaces.length ? spaces[0].key : "";
       var spaceOf = function (k) { return spaces.filter(function (s) { return s.key === k; })[0] || null; };
-      function go(view) { hub.view = view; hub.offset = 0; blogOpen = null; evOpen = null; paint(); }
+      function go(view) { hub.view = view; hub.offset = 0; blogOpen = null; evOpen = null; prodShut(); paint(); }
 
       // The heading, the search box and the row of links
       var find = h("input", { id: "hb-find", type: "search", "aria-label": "Search Community", maxlength: "80", placeholder: "Search discussions and articles", value: hub.find });
@@ -18096,7 +18225,7 @@
 
   // ---------- Step 146: Marketplace and Resources in Community (docs/briefs/step-146-community-market.md) ----------
   // Behind the switch community_market, and only inside the new Community (community_hub). The row of links gets
-  // "Learning" (Resources, Events) for every member and "Marketplace" (Member Services, Member Promotions) for
+  // "Learning" (Resources; Events is a link of its own since 2026-12-25) for every member and "Marketplace" (Member Services, Member Promotions) for
   // attorneys, as Stacey's mockups draw them. The Marketplace shows the Services and Promotions of step 83, which stay
   // under Talent as they are. Resources are published by the Lawfecta Team in the admin area.
   function hubMarketOn() { return hubOn() && !!(me.switches || {}).community_market; }
@@ -18112,7 +18241,9 @@
   function hubMarketViews(views, pagesOn) {
     var out = [];
     views.forEach(function (x) {
-      if (x[0] === "events") { out.push(["resources", "Resources", "learning"]); out.push([x[0], x[1], "learning"]); }
+      // Stacey 2026-12-25: "Events should be its own tab not under learning". Resources stays in "Learning"; Events
+      // is a link of its own in the row, right after it
+      if (x[0] === "events") { out.push(["resources", "Resources", "learning"]); out.push([x[0], x[1]]); }
       else out.push(x);
     });
     if (!pagesOn) out.push(["resources", "Resources", "learning"]);
@@ -18515,21 +18646,29 @@
   }
   // The frame a tool shows in: only an https address is shown; while it loads a line says so; if it has not shown
   // after the wait from settings, a clear fallback offers "Open in a new tab" and "Try again"
-  function pgFrame(r) {
+  // Step 150b: a product's page on the website shows in the same frame, with its own words (w). A tool passes none.
+  function pgFrame(r, w) {
+    w = w || {};
     var wrap = h("div", { class: "pg-frame" });
     var ok = /^https:\/\//.test(r.url || "");
     function fallback() {
       D.clear(wrap);
-      wrap.appendChild(h("div", { class: "pg-fall", role: "alert" }, h("h3", { text: "This tool did not open here" }), h("p", { text: "It may need a moment, or your browser may have stopped it. You can open it in its own tab." }),
-        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;justify-content:center" }, ok ? h("a", { class: "pg-btn", href: r.url, target: "_blank", rel: "noopener" }, "Open in a new tab") : null,
+      wrap.appendChild(h("div", { class: "pg-fall", role: "alert" }, h("h3", { text: w.failed || "This tool did not open here" }), h("p", { text: w.why || "It may need a moment, or your browser may have stopped it. You can open it in its own tab." }),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;justify-content:center" }, ok ? h("a", { class: "pg-btn", href: r.url, target: "_blank", rel: "noopener" }, w.out || "Open in a new tab") : null,
           ok ? h("button", { class: "ghost small", type: "button", onclick: load }, "Try again") : null)));
     }
     function load() {
       D.clear(wrap);
-      var wait = h("p", { class: "muted pg-wait", text: "Opening the tool..." });
-      var fr = h("iframe", { class: "pg-if", title: r.tool.title, src: r.url, referrerpolicy: "strict-origin-when-cross-origin", allow: "clipboard-write; fullscreen" });
+      var wait = h("p", { class: "muted pg-wait", text: w.wait || "Opening the tool..." });
+      var fr = h("iframe", { class: "pg-if", title: r.tool.title, src: r.url, referrerpolicy: "strict-origin-when-cross-origin", allow: w.allow || "clipboard-write; fullscreen" });
       var timer = setTimeout(function () { if (fr.isConnected) fallback(); }, Math.max(3, Number(r.wait_seconds) || 0) * 1000);
-      fr.addEventListener("load", function () { clearTimeout(timer); wait.remove(); fr.classList.add("on"); });
+      fr.addEventListener("load", function () {
+        clearTimeout(timer);
+        // A product's page is the website's whole page: its own header bar and footer are left out, so the page
+        // inside Dela AI shows the product only. Every page the frame loads gets this, also after a link in it
+        if (w.hide) { try { var fd = fr.contentDocument; if (fd && fd.head && !fd.getElementById("dela-hide")) { var st = fd.createElement("style"); st.id = "dela-hide"; st.textContent = w.hide + "{display:none!important}body{padding-top:0!important;margin-top:0!important}"; fd.head.appendChild(st); } } catch (eh) { /* a page of another site keeps its own look */ } }
+        wait.remove(); fr.classList.add("on");
+      });
       fr.addEventListener("error", function () { clearTimeout(timer); fallback(); });
       wrap.appendChild(wait); wrap.appendChild(fr);
     }
@@ -18738,7 +18877,7 @@
           h("div", { class: "grow" }, h("div", null, h("span", { class: "badge" + (x.kind === "promotion" ? " ready" : ""), text: x.kind === "promotion" ? "Promotion" : "Article" }), " ", h("b", { text: x.title })),
             h("div", { class: "small muted", text: x.name + (x.headline ? ", " + x.headline : "") + (x.at ? " | " + D.date(x.at) : "") + (x.ends ? " | until " + D.date(x.ends) : "") }),
             x.text ? h("div", { class: "small", style: "margin-top:2px", text: x.text }) : null),
-          att && (me.switches || {}).talent_search ? h("button", { class: "ghost small", type: "button", "aria-label": "View the profile of " + x.name, onclick: function () { talentTab = x.kind === "promotion" ? "overview" : "articles"; tab = "talent"; openTalentProfile(x.person_id); } }, "View profile") : null));
+          att && (me.switches || {}).talent_search ? h("button", { class: "ghost small", type: "button", "aria-label": "View the profile of " + x.name, onclick: mpOpenProfile(x, x.kind === "promotion" ? "overview" : "articles") }, "View profile") : null));
       });
       if (r.website_ok === false) list.appendChild(h("p", { class: "small muted", text: "The website did not answer just now. This is the list as last read" + (r.fetched_at ? ", " + D.dateTime(r.fetched_at) : "") + "." }));
     }).catch(function () { card.hidden = true; });
@@ -18870,13 +19009,16 @@
   // ---------- Step 150: Courses & Products (docs/briefs/step-150-community-products.md) ----------
   // Behind the switches community_hub and community_products. The website sells Lawfecta's courses and products; this
   // page lists the ones for the member's own workspace (attorneys, or freelancers and agencies: the server picks, and
-  // refuses the other side) and each card opens the product's own page on the website in a new tab. Nothing is bought
-  // in Dela AI. The price is the website's own text. With step 146 on, the page is an entry of the "Learning" menu,
+  // refuses the other side) and each card opens the product's own page (since step 150b inside Dela AI, below). Dela AI
+  // itself sells nothing and takes no card. The price is the website's own text. With step 146 on, the page is an entry of the "Learning" menu,
   // after "My Programs"; without it, "Learning" is one link and the page is a section there, as step 148 does.
+  // Step 150b (docs/briefs/step-150b-product-inline.md, Stacey 2026-12-24: "i want them to open on th epage not in a
+  // new tab"): "View details" opens the product's website page in a frame inside Dela AI (pr.open), the frame of the
+  // program tools. Buying stays the website's own: its pop-ups and its card field run inside that frame.
   function prodOn() { return hubOn() && !!(me.switches || {}).community_products; }
-  var pr = { q: "", category: "", side: "", read: false };
+  var pr = { q: "", category: "", side: "", read: false, open: "", mine: "", gone: false, backOn: false };
   var PR_NAME = "Courses & Products";
-  HUB_LEARN.push({ key: "products", name: PR_NAME, sort: 20, on: function () { return prodOn() && !hubMarketOn(); }, draw: function (box, repaint) { hubProducts(box, repaint); } });
+  HUB_LEARN.push({ key: "products", name: PR_NAME, sort: 20, on: function () { return prodOn() && !hubMarketOn(); }, draw: function (box, repaint) { hubProducts(box, repaint); }, reset: prodShut });
   function hubProductsNav(views) {
     if (!prodOn()) return;
     if (hubMarketOn()) {
@@ -18890,8 +19032,37 @@
       pr.read = true;
       var want = "";
       try { want = new URLSearchParams(location.search).get("view") || ""; } catch (e) { want = ""; }
-      if (want === "products") prodGo();
+      if (want === "products") {
+        prodGo();
+        // Step 150b: the link can name one product (&product=ID), which opens inside Dela AI
+        var one = "";
+        try { one = new URLSearchParams(location.search).get("product") || ""; } catch (e2) { one = ""; }
+        if (one) { if (/^[0-9]{1,15}$/.test(one)) { pr.open = one; pr.mine = me.side; } else { pr.gone = true; prodAddress("", false); } }
+      }
     }
+    prodBack();
+  }
+  // The open product is part of the address, so a reload or a shared link opens it. push: opening one adds a step to
+  // the browser's history, so the browser's Back button returns to the list (as a profile in Talent does).
+  function prodAddress(id, push) {
+    try {
+      var u = new URL(location.href);
+      if (id) { u.searchParams.set("tab", "community"); u.searchParams.set("view", "products"); u.searchParams.set("product", id); } else u.searchParams.delete("product");
+      history[push ? "pushState" : "replaceState"](null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* the address stays */ }
+  }
+  function prodOpen(id, repaint) { pr.open = String(id); pr.mine = me.side; pr.gone = false; prodAddress(pr.open, true); prodGo(); repaint(); window.scrollTo(0, 0); }
+  // Close the open product without drawing: another link of Community's row, or another workspace
+  function prodShut() { if (!pr.open) return; pr.open = ""; prodAddress("", false); }
+  function prodBack() {
+    if (pr.backOn) return; pr.backOn = true;
+    window.addEventListener("popstate", function () {
+      if (tab !== "community" || !prodOn()) return;
+      var want = ""; try { want = new URLSearchParams(location.search).get("product") || ""; } catch (e) { want = ""; }
+      if (!/^[0-9]{1,15}$/.test(want)) want = "";
+      if (want === pr.open) return;
+      pr.open = want; pr.mine = me.side; if (want) prodGo(); draw();
+    });
   }
   // Where the page lives depends on whether the Learning menu of step 146 is there
   function prodGo() { if (hubMarketOn()) hub.view = "products"; else { hub.view = "learning"; hub.learn = "products"; } }
@@ -18906,11 +19077,43 @@
   function prodOnSite(url, host) {
     try { var u = new URL(String(url || "")); return !!host && u.protocol === "https:" && u.host === host && !u.username && !u.password; } catch (e) { return false; }
   }
-  // The button of a product: "Open in My Programs" for a member who has it, or the product's page on the website
+  // The button of a product: "View details" opens its website page inside Dela AI (step 150b). A member who has the
+  // product gets "Open in My Programs" first, and "View details" as a quieter link beside it. Only a product with a
+  // page on the website's own host can open.
   function prodAction(x, host, repaint) {
-    if (x.program_id && pgOn()) return h("button", { class: "small", type: "button", "aria-label": "Open in My Programs: " + x.title, onclick: function () { pgWant(x.program_id); repaint(); window.scrollTo(0, 0); } }, "Open in My Programs");
-    if (!prodOnSite(x.url, host)) return h("span", { class: "muted small pr-nolink", text: "The page for this one is not ready yet." });
-    return h("a", { class: "pg-btn o pr-go", href: x.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "View on Lawfecta: " + x.title + " (opens in a new tab)" }, "View on Lawfecta");
+    var page = prodOnSite(x.url, host), view = function () { prodOpen(x.id, repaint); };
+    if (x.program_id && pgOn()) return h("span", { class: "pr-acts" }, h("button", { class: "small", type: "button", "aria-label": "Open in My Programs: " + x.title, onclick: function () { prodShut(); pgWant(x.program_id); repaint(); window.scrollTo(0, 0); } }, "Open in My Programs"),
+      page ? h("button", { class: "hb-link pr-go", type: "button", "aria-label": "View details: " + x.title, onclick: view }, "View details") : null);
+    if (!page) return h("span", { class: "muted small pr-nolink", text: "The page for this one is not ready yet." });
+    return h("button", { class: "small pr-go", type: "button", "aria-label": "View details: " + x.title, onclick: view }, "View details");
+  }
+  // Step 150b: one product open inside Dela AI. "Back to Courses & Products" at the top left, "Open on the Lawfecta
+  // website" at the top right (the one link that opens a new tab), the product's name, and its website page in the
+  // frame of the program tools. A product this member may not see closes to the list, which says so once.
+  function prodPage(box, repaint) {
+    var shut = function (gone) { pr.open = ""; pr.gone = !!gone; prodAddress("", false); repaint(); window.scrollTo(0, 0); };
+    var back = pgCrumb("Back to Courses & Products", "pr-back", function () { shut(false); });
+    box.appendChild(back); box.appendChild(h("p", { class: "muted", text: "Loading..." }));
+    api.get(mpQuery("/community/products/one", { id: pr.open, side: pr.side })).then(comOk).then(function (r) {
+      if (!box.isConnected) return;
+      var x = r.product;
+      if (!x || !prodOnSite(x.url, r.site_host || "")) { shut(true); return; }
+      D.clear(box);
+      box.appendChild(h("div", { class: "pg-toolbar" }, back, h("a", { class: "pg-btn o", id: "pr-site", href: x.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "Open on the Lawfecta website: " + x.title + " (opens in a new tab)" }, "Open on the Lawfecta website")));
+      box.appendChild(h("div", { class: "pg-head" }, h("h2", { id: "pr-name", text: x.title }), h("p", { class: "hb-sub", id: "pr-sub", text: ["Lawfecta", x.category, x.price].filter(Boolean).join(" · ") })));
+      var frame = pgFrame({ url: x.url, tool: { title: x.title }, wait_seconds: r.wait_seconds }, { wait: "Opening the page...", failed: "This page did not open here",
+        why: "It may need a moment, or your browser may have stopped it. You can open it on the Lawfecta website.", out: "Open on the Lawfecta website", allow: "payment; clipboard-write; fullscreen", hide: /^[a-zA-Z0-9 ,.#_>-]{1,300}$/.test(r.hide || "") ? r.hide : "" });
+      frame.id = "pr-frame";
+      box.appendChild(frame);
+      box.appendChild(h("p", { class: "pg-hint", id: "pr-hint", text: "This is the product's page from Lawfecta. You enroll or buy on it. If it stays blank, choose \"Open on the Lawfecta website\"." }));
+      // The website centres its pop-ups ("Review Order", "Add Credit Card") on its own page, so the whole frame is
+      // brought into the window: a pop-up is then in view without the member scrolling
+      try { frame.scrollIntoView({ block: "nearest" }); } catch (e2) { /* an older browser keeps its place */ }
+    }).catch(function (e) {
+      if (!box.isConnected) return;
+      if (e && (e.reason === "not_found" || e.reason === "forbidden" || e.reason === "not_open" || e.status === 403 || e.status === 404)) { shut(true); return; }
+      D.clear(box); box.appendChild(back); box.appendChild(h("p", { class: "notice", role: "alert", id: "pr-fail", text: "This could not load just now. Try again." }));
+    });
   }
   function prodCard(x, host, repaint) {
     var have = !!(x.program_id && pgOn());
@@ -18925,6 +19128,10 @@
         x.text ? h("p", { class: "pr-text", text: x.text }) : null, x.price ? h("strong", { class: "hb-price pr-price", text: x.price }) : null, h("div", { class: "hb-lacts" }, prodAction(x, host, repaint))));
   }
   function hubProducts(main, repaint) {
+    // Step 150b: a product opened in one workspace does not stay open in the other
+    if (pr.open && pr.mine !== me.side) prodShut();
+    if (pr.open) { prodPage(main, repaint); return; }
+    if (pr.gone) { pr.gone = false; main.appendChild(h("p", { class: "notice", role: "status", id: "pr-gone", text: "That course or product is not available." })); }
     var S = pr, team = h("div", { id: "hb-prod-team" });
     hubCatalog(main, { id: "hb-prod", title: PR_NAME, desc: "Courses, templates and tools from Lawfecta.", find: "Search courses and products", state: S, key: "products", one: "product", many: "products",
       none: "No courses or products yet. New ones show here when Lawfecta publishes them.", noneF: "No course or product matches your search.",
@@ -18944,7 +19151,7 @@
             h("a", { href: "/dela-admin?tab=products", id: "hb-prod-admin", text: "See what was read from the website in the admin area" })));
         }
       },
-      after: function (r, box) { box.appendChild(h("p", { class: "small muted", id: "hb-prod-note", role: "note", text: "You buy on the Lawfecta website (" + (r.site_host || "www.lawfecta.co") + "). \"View on Lawfecta\" opens the product's page there in a new tab." })); box.appendChild(mpRefreshed(r)); },
+      after: function (r, box) { box.appendChild(h("p", { class: "small muted", id: "hb-prod-note", role: "note", text: "You buy from Lawfecta. \"View details\" opens the product here, and you can enroll or buy on that page." })); box.appendChild(mpRefreshed(r)); },
       card: function (x) { return prodCard(x, main._prHost || "", repaint); } });
     var tools = main.querySelector("#hb-prod-tools");
     if (tools) tools.parentNode.insertBefore(team, tools);
@@ -19402,7 +19609,102 @@
   var talentPerson = null, talentTab = "overview", talentScroll = 0;
   // push: opening a profile adds a step to the browser's history, so the browser's Back button returns to the search
   function talentAddress(person, push) {
-    try { var u = new URL(location.href); if (person) u.searchParams.set("person", person); else u.searchParams.delete("person"); history[push ? "pushState" : "replaceState"](null, "", u.pathname + u.search + u.hash); } catch (e) { /* the address stays */ }
+    try {
+      var u = new URL(location.href); if (person) u.searchParams.set("person", person); else u.searchParams.delete("person");
+      // Step 152: with the new profile page, the open tab is part of the address (&ptab=services), so a reload or a shared link opens it
+      if (person && tp2On() && talentTab !== "overview") u.searchParams.set("ptab", talentTab); else u.searchParams.delete("ptab");
+      history[push ? "pushState" : "replaceState"](null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* the address stays */ }
+  }
+  // Step 152 (docs/briefs/step-152-attorney-profile-redesign.md): the profile as an attorney sees it, in the new design
+  // (switch talent_profile_v2). talentWantTab is the tab the address asked for when the page was opened by its link;
+  // tp2Art is the article open on its reading screen, kept through a redraw.
+  var talentWantTab = "", tp2Art = { p: "", i: null };
+  function tp2On() { return !!(me && (me.switches || {}).talent_profile_v2); }
+  function tp2TabInAddress() { try { var t = new URLSearchParams(location.search).get("ptab") || ""; return /^[a-z]{3,12}$/.test(t) ? t : ""; } catch (e) { return ""; } }
+  function tp2Draw(el, x, c) {
+    if (!c.own && talentWantTab) talentTab = talentWantTab;
+    talentWantTab = "";
+    var page = D.profilePageV2(el, x, {
+      idx: c.idx, tab: talentTab, nameNote: !c.own, sizeText: mbText, preview: c.own,
+      onTab: function (t) { talentTab = t; if (!c.own) talentAddress(c.person, false); },
+      article: tp2Art.p === c.person ? tp2Art.i : null, onArticle: function (i) { tp2Art = { p: c.person, i: i }; },
+      acts: c.own ? {} : { invite: c.inviteBtn, bookmark: canHire() ? bookmarkButton(x.person_id, x.name) : null, call: c.callBtn, msg: c.msgBtn },
+      openFile: function (f, btn) { tp2OpenFile(c.person, f, btn); },
+      loadReviews: function (box, average) {
+        box.appendChild(h("p", { class: "muted", text: "Loading..." }));
+        api.get("/reviews/of?person=" + encodeURIComponent(c.person) + "&side=freelancer").then(function (r) {
+          D.clear(box);
+          if (!r.ok) { box.appendChild(h("p", { class: "notice", text: revErr(r) })); return; }
+          // One count for both kinds of review, or one plain "No reviews yet"; the average stays in the Lawfecta block
+          var past = (r.past_clients || []).length, total = (r.count || 0) + past;
+          if (r.on && !total) { box.appendChild(h("section", { class: "card" }, h("h2", { text: "No reviews yet" }), h("p", { class: "muted", style: "margin:0", text: "A review can only be left after a completed Lawfecta engagement, so a new member starts with none." }))); return; }
+          if (r.on) box.appendChild(h("h2", { class: "tp2-count", id: "tp2-rev-count", text: total + (total === 1 ? " review" : " reviews") }));
+          reviewsList(box, r, "freelancer", average);
+          var none = r.on && !r.count ? box.querySelector(".rv-right > .rv-one p.muted") : null;
+          if (none) none.textContent = "No reviews from Lawfecta engagements yet.";
+        }).catch(function (e) { D.clear(box); box.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+      }
+    });
+    // An unknown tab in the address, or one this profile does not have, opens Overview: the address then says so
+    talentTab = page.tab();
+    if (!c.own) talentAddress(c.person, false);
+  }
+  // A sample opens in a window inside Dela AI. Nothing is saved to the reader's computer until they choose
+  // "Download original", which asks the server for a new link (the same rule and record as opening a sample today).
+  function tp2OpenFile(person, f, opener) {
+    var ext = String(f.ext || "").toLowerCase(), kind = ext === "pdf" ? "pdf" : ext === "png" || ext === "jpg" || ext === "jpeg" ? "image" : ext === "docx" || ext === "doc" ? "word" : "other";
+    var link = function () { return api.get("/freelancers/doc?person=" + encodeURIComponent(person) + "&file=" + encodeURIComponent(f.id)); };
+    var sc = h("div", { class: "dela-scrim" }), body = h("div", { class: "tp2-view-body" }), say = h("span", { class: "small muted grow", role: "status" });
+    var dl = h("button", { class: "blue small", type: "button", id: "tp2-view-dl" }, "Download original"), shut = h("button", { class: "ghost small", type: "button", id: "tp2-view-close" }, "Close");
+    var box = h("div", { class: "dela-modal tp2-view", role: "dialog", "aria-modal": "true", "aria-label": "Preview of " + f.name },
+      h("div", { class: "tp2-view-head" }, h("h2", { text: f.name }), h("p", { class: "small muted", text: ext.toUpperCase() + (f.size_bytes ? " \u00b7 " + mbText(f.size_bytes) : "") })),
+      body, h("div", { class: "row modal-foot" }, say, dl, shut));
+    var made = "", open = true;
+    var note = function (t) { D.clear(body); body.className = "tp2-view-body"; body.appendChild(h("p", { id: "tp2-view-note", text: t })); };
+    function close() {
+      if (!open) return; open = false;
+      sc.remove(); box.remove(); document.removeEventListener("keydown", key, true);
+      if (made) URL.revokeObjectURL(made);
+      if (opener && opener.isConnected) opener.focus();
+    }
+    // Escape closes; Tab stays inside the window
+    function key(e) {
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key !== "Tab") return;
+      var stops = [dl, shut].filter(function (b) { return !b.disabled; }), at = stops.indexOf(box.getRootNode().activeElement);
+      if (at < 0 || (e.shiftKey && at === 0) || (!e.shiftKey && at === stops.length - 1)) { e.preventDefault(); stops[e.shiftKey ? stops.length - 1 : 0].focus(); }
+    }
+    document.addEventListener("keydown", key, true);
+    sc.addEventListener("click", close); shut.addEventListener("click", close);
+    dl.addEventListener("click", function () {
+      dl.disabled = true; say.textContent = "Getting the file...";
+      link().then(function (d) {
+        dl.disabled = false;
+        if (!d.ok) { say.textContent = "This file is no longer shared."; dl.disabled = true; return; }
+        say.textContent = "Downloading " + f.name; startDownload(d.url);
+      }).catch(function (e) { dl.disabled = false; say.textContent = D.errorText(e.message); });
+    });
+    app.appendChild(sc); app.appendChild(box); shut.focus();
+    if (kind === "word" || kind === "other") { note(kind === "word" ? "A preview is not available for Word files." : "A preview is not available for this type of file."); return; }
+    note("Loading the preview...");
+    link().then(function (d) {
+      if (!open) return;
+      if (!d.ok) { note("This file is no longer shared."); dl.disabled = true; return; }
+      // A browser with no PDF viewer of its own (most phones, or a browser set to download PDFs) would save the file
+      // to the computer the moment it is put in the page. It is told so plainly instead, and nothing is downloaded.
+      if (kind === "pdf" && navigator.pdfViewerEnabled !== true) { note("This browser cannot show a PDF inside the page. Choose \"Download original\" to open it."); return; }
+      // The file is read into this page and shown as the type its name says, never as a type the file itself claims
+      return fetch(d.url).then(function (r) { if (!r.ok) throw new Error("preview"); return r.arrayBuffer(); }).then(function (buf) {
+        if (!open) return;
+        made = URL.createObjectURL(new Blob([buf], { type: kind === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : "image/jpeg" }));
+        D.clear(body);
+        if (kind === "pdf") { body.className = "tp2-view-body tp2-frame"; body.appendChild(h("iframe", { src: made + "#toolbar=0", title: "Preview of " + f.name, id: "tp2-view-frame" })); return; }
+        var pic = h("img", { alt: "Preview of " + f.name, id: "tp2-view-img" });
+        pic.addEventListener("error", function () { if (open) note("The preview could not be shown."); });
+        pic.src = made; body.appendChild(pic);
+      });
+    }).catch(function () { if (open) note("The preview could not be shown."); });
   }
   var talentBackOn = false;
   function talentBack() {
@@ -19411,7 +19713,7 @@
       if (tab !== "talent") return;
       var want = null; try { want = new URLSearchParams(location.search).get("person"); } catch (e) { want = null; }
       if (want === talentPerson) return;
-      talentPerson = want || null; talentTab = "overview"; draw();
+      talentPerson = want || null; talentTab = (want && tp2On() && tp2TabInAddress()) || "overview"; draw();
     });
   }
   // Step 18, bookmarks: saved through the Lawfecta website's own bookmark system; private, the freelancer is not told.
@@ -20142,6 +20444,9 @@
           h("button", { class: "ghost small tp-own-b", type: "button", id: "tp-mode-edit", "aria-pressed": String(!prof.preview), onclick: mode(false) }, icon("pencil"), " Edit profile"),
           h("button", { class: "blue small tp-own-b", type: "button", id: "tp-mode-preview", "aria-pressed": String(!!prof.preview), onclick: mode(true) }, icon("eye"), " Preview as attorney")), el.children[1] || null);
       }
+      // Step 152: with the switch talent_profile_v2 on, an attorney's view and the owner's "Preview as attorney" are
+      // drawn in the new design. The owner's editing page stays on D.profilePage below.
+      if (tp2On() && !self) { tp2Draw(el, x, { own: own, person: person, idx: idx, inviteBtn: inviteBtn, msgBtn: msgBtn, callBtn: callBtn }); return; }
       D.profilePage(el, x, {
         own: own, self: self, dirty: !!prof.dirty, idx: idx, tab: talentTab, onTab: function (t) { talentTab = t; }, nameNote: !own,
         editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articleEditor: artEditorOn() ? function (id) { openArticleEditor(id); } : null, articleManage: manageArticles, articlesMinPlan: x.articles_min_plan, articlesUpgrade: x.articles_upgrade,
@@ -20720,6 +21025,7 @@
   var introBook = false;
   function startChat(person, name, btn, book) {
     if (btn) { btn.disabled = true; }
+    introSay("", person);
     api.post("/intro/open", { freelancer: person }).then(function (r) {
       if (btn) btn.disabled = false;
       if (r.ok) introBook = book === true;
@@ -20732,9 +21038,20 @@
         });
         return;
       }
-      if (!r.ok) { D.toast(app, r.reason === "limit_reached" ? "You have started " + r.limit + " new conversations in the last day, which is the limit. Try again tomorrow, or write in one you already have." : INTRO_ERR[r.reason] || D.errorText(r.reason), true); return; }
+      if (!r.ok) { introSay(r.reason === "limit_reached" ? "You have started " + r.limit + " new conversations in the last day, which is the limit. Try again tomorrow, or write in one you already have." : INTRO_ERR[r.reason] || D.errorText(r.reason), person); return; }
       talentInviteFor = null; talentPerson = null; talentAddress(null); talk.thread = r.thread_id; tab = "inbox"; draw();
-    }).catch(function (e) { if (btn) btn.disabled = false; D.toast(app, D.errorText(e.message), true); });
+    }).catch(function (e) { if (btn) btn.disabled = false; introSay(D.errorText(e.message), person); });
+  }
+  // Step 152 fix 2 (Stacey's check of 2026-12-24, step 15): why "Send message" or "Book a call" did not open a
+  // conversation is said in the short notice as before, and on the new profile page it also stays in the "Connect
+  // with" card, where the button is. The notice alone was gone after four seconds and was missed.
+  // An empty text clears the line (a new try starts). The line is written only on the profile of the person the
+  // answer is about: a slow answer must not land in the card of a profile opened meanwhile.
+  function introSay(text, person) {
+    if (text) D.toast(app, text, true);
+    var el = app.querySelector("#tp2-connect-say");
+    if (!el || (el.getAttribute("data-person") || "") !== String(person || "")) return;
+    el.textContent = text; el.hidden = !text;
   }
   function openThread(gigId, freelancer) {
     api.post("/threads/open", { gig_id: gigId, freelancer: freelancer || null }).then(gigOk).then(function (r) { talk.thread = r.id; tab = "inbox"; draw(); }).catch(talkFail);
@@ -33744,7 +34061,7 @@
     if (location.pathname.indexOf("/account/usage") >= 0) tab = "usage";
     // A document link from a notice or a test (dela?tab=library&pb=ID) opens that document
     var wantPerson = new URLSearchParams(location.search).get("person");
-    if (tab === "talent" && wantPerson && /^[0-9a-f-]{36}$/.test(wantPerson)) talentPerson = wantPerson;
+    if (tab === "talent" && wantPerson && /^[0-9a-f-]{36}$/.test(wantPerson)) { talentPerson = wantPerson; talentWantTab = tp2TabInAddress(); }
     var wantTeam = new URLSearchParams(location.search).get("assignment");
     if (tab === "teamwork" && wantTeam && /^[0-9a-f-]{36}$/.test(wantTeam)) team.id = wantTeam;
     // A community reply notice names its discussion (dela?tab=community&topic=ID)

@@ -621,6 +621,29 @@ const SEARCH = "Search roles, specialties, tasks and software";
       t = await waitFor(p, "Recent activity");
       t = await waitFor(p, "Five intake mistakes");
       ok(t.includes("New promotions and articles from freelancers on Lawfecta.") && t.includes("Article") && t.includes("Promotion") && t.includes("10% off the first project") && !t.includes("555-0199"), "step 69: the attorney's Home shows Recent activity with a promotion and an article, without contact details");
+      // Step 152 fix: "View profile" beside an article opens the member's Articles tab (it opened Overview)
+      await dela(p).locator("#home-activity-list > div", { hasText: "Five intake mistakes" }).getByRole("button", { name: /^View the profile of / }).click();
+      await dela(p).locator("#tp-tab-articles[aria-selected=true]").waitFor({ timeout: 10000 }).catch(() => {});
+      ok(await dela(p).locator("#tp-tab-articles").getAttribute("aria-selected") === "true" && p.url().includes("person="), "step 152 fix: \"View profile\" beside an article on Home opens that member's Articles tab, and the address names the member: " + (await dela(p).getByRole("tab").allInnerTexts()).join("|"));
+      // Step 152 fix 1 (AI review 152): beside a promotion it opens Overview, and with the new profile page on, an
+      // article opens that page's Articles tab with the tab in the address
+      await s.ctx.close();
+      s = await open(browser, "DELA-App", ATT, "&tab=home"); p = s.page;
+      await waitFor(p, "10% off the first project");
+      await dela(p).locator("#home-activity-list > div", { hasText: "10% off the first project" }).getByRole("button", { name: /^View the profile of / }).click();
+      await dela(p).getByRole("tab", { name: "Overview" }).waitFor({ timeout: 10000 });
+      ok(await dela(p).getByRole("tab", { name: "Overview" }).getAttribute("aria-selected") === "true" && p.url().includes("person="), "step 152 fix: \"View profile\" beside a promotion on Home opens that member's Overview");
+      await s.ctx.close();
+      const tp2Was = (await sql("select state from feature_switches where key = 'talent_profile_v2'"))[0].state;
+      await sql("update feature_switches set state = 'everyone' where key = 'talent_profile_v2'; select 1");
+      try {
+        s = await open(browser, "DELA-App", ATT, "&tab=home"); p = s.page;
+        await waitFor(p, "Five intake mistakes");
+        await dela(p).locator("#home-activity-list > div", { hasText: "Five intake mistakes" }).getByRole("button", { name: /^View the profile of / }).click();
+        await dela(p).locator(".tp2").waitFor({ timeout: 10000 });
+        await dela(p).getByRole("tab", { name: "Articles" }).waitFor({ timeout: 10000 });
+        ok(await dela(p).getByRole("tab", { name: "Articles" }).getAttribute("aria-selected") === "true" && p.url().includes("ptab=articles") && p.url().includes("person="), "step 152 fix: with the new profile page on, \"View profile\" beside an article opens its Articles tab, and the address names the tab: " + p.url().split("?")[1]);
+      } finally { await sql(`update feature_switches set state = '${tp2Was}' where key = 'talent_profile_v2'; select 1`); }
       await s.ctx.close();
       s = await open(browser, "DELA-App", ATT, "&tab=community"); p = s.page;
       t = await waitFor(p, "Talk with other members.");

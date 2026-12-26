@@ -95,13 +95,27 @@ async function open(browser, uid, opts) {
   page.on("request", (q) => { if (q.method() === "POST" && q.url().includes("/profile/audit/")) { try { sent.push({ path: new URL(q.url()).pathname.split("/profile/audit/")[1], body: JSON.parse(q.postData() || "{}") }); } catch (e) { /* not JSON */ } } });
   // slowRun: the run answers a little later (the real server's answer, only later), so the waiting words can be read
   if (opts.slowRun) await page.route((u) => u.pathname.endsWith("/profile/audit/run"), async (route) => { await new Promise((r) => setTimeout(r, opts.slowRun)); route.continue(); });
+  // Fix 1: slowAudit holds the first answers of GET /profile/audit back (the page must not wait for it to show the
+  // button); lag is set later by a check to hold back the answers of the state post and of the reads after a save
+  const lag = { state: 0, reads: 0, audDone: 0, stateDone: 0, failState: false };
+  if (opts.slowAudit) await page.route((u) => u.pathname.endsWith("/profile/audit"), async (route) => { await new Promise((r) => setTimeout(r, opts.slowAudit)); await route.continue(); }, { times: 1 });
+  await page.route((u) => u.pathname.endsWith("/profile/audit/state"), async (route) => {
+    // failState: the next state post fails. With lag.state set it fails after that wait (a post that is out for a while).
+    const fail = lag.failState;
+    lag.failState = false;
+    if (lag.state) await new Promise((r) => setTimeout(r, lag.state));
+    if (fail) { await route.abort(); return; }
+    await route.continue();
+  });
+  page.on("response", (r) => { const u = new URL(r.url()); if (u.pathname.endsWith("/profile/audit") && r.request().method() === "GET") lag.audDone++; if (u.pathname.endsWith("/profile/audit/state")) lag.stateDone++; });
+  if (opts.lagReads) await page.route((u) => (u.pathname.endsWith("/profile") || u.pathname.endsWith("/profile/audit")), async (route) => { if (lag.reads && route.request().method() === "GET") await new Promise((r) => setTimeout(r, lag.reads)); await route.fallback(); });
   if (opts.slowRewrite) await page.route((u) => u.pathname.endsWith("/profile/audit/rewrite"), async (route) => { await new Promise((r) => setTimeout(r, opts.slowRewrite)); route.continue(); });
   // How often the page read the audit
   const gets = { n: 0 };
   page.on("request", (q) => { if (q.method() === "GET" && new URL(q.url()).pathname.endsWith("/profile/audit")) gets.n++; if (q.headers()["x-dela-session"]) gets.session = q.headers()["x-dela-session"]; });
   await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=&tab=profile`);
   await text(page);
-  return { ctx, page, sent, gets };
+  return { ctx, page, sent, gets, lag };
 }
 const focusId = (page) => sr(page, `const a = r.activeElement; return a ? a.id || a.getAttribute("data-pf") || a.tagName : "";`);
 const focusBox = (page) => sr(page, `const a = r.activeElement; return a ? a.getAttribute("data-pf") || "" : "";`);
@@ -138,7 +152,7 @@ async function save(page) {
   const before = await sql(`select key, state from feature_switches where key in (${SWITCHES.map((k) => `'${k}'`).join(", ")})`);
   let s = null, p = null;
   try {
-    while (Number((await sql(`select count(*)::int n from profile_audits a join people p on p.id = a.person_id where p.bd_member_id in (${FL}, ${HOLD}, ${EMPTY})`))[0].n) > 0) { FL += 10; ATT += 10; HOLD += 10; EMPTY += 10; }
+    while (Number((await sql(`select count(*)::int n from profile_audits a join people p on p.id = a.person_id where p.bd_member_id in (${FL}, ${HOLD}, ${EMPTY}, ${FL + 6})`))[0].n) > 0) { FL += 10; ATT += 10; HOLD += 10; EMPTY += 10; }
     console.log("members of this run: " + [FL, ATT, HOLD, EMPTY].join(", "));
     const sw = await sql("select key from feature_switches where key in ('profile_audit', 'profile_audit_score')");
     ok(sw.length === 2, "(the two switches of the profile audit are in the database)");
@@ -319,11 +333,11 @@ async function save(page) {
     await $(p, "#pa-dismiss-c-" + kid).click();
     ok(await until(() => has(p, "#pa-dismissed")) && (await txt(p, "#pa-dismissed")) === "Dismissed (1)" && !(await has(p, "#pa-part-services .pa-item")), "\"Dismiss\" hides the help item, and the foot of the card says \"Dismissed (1)\"");
     ok(await sr(p, `const d = r.querySelector("#pa-dismissed"), last = r.querySelector("#pa-date"), not = r.querySelector("#pa-not"); return !!(last.compareDocumentPosition(d) & 4) && !!(not.compareDocumentPosition(d) & 4) && !d.hasAttribute("aria-controls");`), "\"Dismissed (1)\" is the last thing in the card, after the rerun block and the date");
-    ok((await itemState(FL, "services")) === "dismissed", "the item is stored as dismissed");
+    ok(await until(async () => (await itemState(FL, "services")) === "dismissed", 5000), "the item is stored as dismissed");
     await $(p, "#pa-dismissed").click();
     ok((await txt(p, "#pa-restore-" + kid)) === "Restore", "\"Dismissed (1)\" opens the list with \"Restore\"");
     await $(p, "#pa-restore-" + kid).click();
-    ok(await until(() => has(p, "#pa-part-services .pa-item")) && !(await has(p, "#pa-dismissed")) && (await itemState(FL, "services")) === "new", "\"Restore\" brings the item back in its part");
+    ok(await until(() => has(p, "#pa-part-services .pa-item")) && !(await has(p, "#pa-dismissed")) && await until(async () => (await itemState(FL, "services")) === "new", 5000), "\"Restore\" brings the item back in its part");
 
     // Questions and a draft
     await openRow(p, "summary");
@@ -405,6 +419,8 @@ async function save(page) {
     await until(() => has(p, "#pa-unchanged"));
     await openRow(p, "education");
     ok(await until(async () => (await rowText(p, "education")).includes("Not applicable")) && (await txt(p, "#pa-edu-none")) === "Nothing to add: on", "after the rerun the Education row reads \"Not applicable\", with \"Nothing to add: on\" still there to undo it: " + JSON.stringify(await rowText(p, "education")));
+    // Fix 1 (finding 4): this audit already left Education out, so "from the next run" is gone
+    ok((await txt(p, "#pa-part-education")).replace(/\s+/g, " ") === "Education is left out of your audit. Nothing to add: on", "fix 1: once the audit left Education out the row says \"Education is left out of your audit.\": " + JSON.stringify(await txt(p, "#pa-part-education")));
 
     // "Write with Dela AI" with the audit on: a proposal first
     const headNow = await val(p, "headline");
@@ -456,6 +472,16 @@ async function save(page) {
     await openRow(p, "summary");
     ok(await sr(p, `const part = r.querySelector("#pa-part-summary"), first = part && part.firstElementChild; return !!first && first.classList.contains("pa-int") && first.querySelector(".pa-pill").textContent === "High priority" && /promises a result/.test(first.textContent);`), "the check in review is the first thing in its part, as \"High priority\", with its note");
     ok(await sr(p, `const i = r.querySelector("#pa-part-summary .pa-int"), pill = i.querySelector(".pa-pill").getBoundingClientRect(), b = i.querySelector("b").getBoundingClientRect(); return pill.bottom <= b.top + 1;`), "its \"High priority\" pill is on a line of its own, above the words");
+    // Fix 1 (finding 5): the part with the open check has one "High priority" mark, the check; its help item keeps its
+    // questions and reads "Recommended" there. Under the Summary box, where the check is not shown, the item keeps its own mark.
+    const pills = await sr(p, `const part = r.querySelector("#pa-part-summary"); return { all: [...part.querySelectorAll(".pa-pill")].map((x) => x.textContent), hi: part.querySelectorAll(".pa-hi").length, item: (part.querySelector(".pa-item .pa-pill") || {}).textContent, q: part.querySelectorAll(".pa-item .pa-q").length, cls: (part.querySelector(".pa-item .pa-pill") || {}).className };`);
+    ok(pills.hi === 1 && pills.all.filter((x) => x === "High priority").length === 1 && pills.item === "Recommended" && pills.cls.indexOf("pa-hi") < 0 && pills.q > 0, "fix 1: a part with an open check shows one \"High priority\" mark; its help item reads \"Recommended\" and keeps its questions: " + JSON.stringify(pills));
+    await sr(p, `r.querySelector("#pf-go-basics").click();`);
+    if (await has(p, "#pa-under-h-summary")) {
+      await $(p, "#pa-under-h-summary").click();
+      ok(await until(async () => (await txt(p, ".pa-under[data-under=summary] .pa-item .pa-pill")) === "High priority", 3000), "fix 1: under the Summary box, where the check is not shown, the help item keeps \"High priority\"");
+      await $(p, "#pa-under-h-summary").click();
+    } else ok(false, "fix 1: (the row under the Summary box is there)");
     const heldRows = await txt(p, "#pa-rows");
     ok(!/\d+ of \d+/.test(heldRows) && (await rowText(p, "whole")).includes("Needs fixing") && (await rowText(p, "headline")).includes("Vague"), "while the score is held the rows show their lowest level, never points, and a conflict reads \"Needs fixing\": " + JSON.stringify(heldRows.replace(/\n/g, " ")));
     // A headline longer than the box takes is cut on "Use this"; and an item the server no longer marks is read again quietly
@@ -559,6 +585,335 @@ async function save(page) {
     ok(!(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, ".pa-under")) && (await audits(FL)) === 3, "with the switch off again the button, the card and the rows are gone, and the stored audits stay");
     await s.ctx.close();
 
+    // ---------- Fix 1, after the live check of 2026-12-24 (docs/tests/reports/step-149-profile-audit-report-2026-12-24.txt) ----------
+    await sql("update feature_switches set state = 'everyone' where key = 'profile_audit'; update feature_switches set state = 'off' where key = 'profile_audit_score'; select 1");
+    const FIX = FL + 6;
+    const BODY_FIX = { ...BODY, first_name: "Fia", last_name: "Fixone", experience: "Paralegal, two family law firms, 2016 to now. Methods unknown." };
+    await sql(`insert into people (bd_member_id, display_name, email) values (${FIX}, 'Fia Fixone', 'fia${FIX}@login.invalid') on conflict do nothing;
+      select dela_ensure_side(${PID(FIX)}, 'freelancer', 'fl_pro', 'staff_grant');
+      insert into member_profiles (person_id, side, body, missing, score, availability) values (${PID(FIX)}, 'freelancer', '${JSON.stringify(BODY_FIX)}', '{}', 0, 'available') on conflict (person_id, side) do update set body = excluded.body;
+      select dela_profile_refresh(${PID(FIX)}, 'freelancer');
+      insert into access_list (bd_member_id, channel) select ${FIX}, 'access' where not exists (select 1 from access_list a where a.bd_member_id = ${FIX} and a.channel = 'access' and a.revoked_at is null); select 1`);
+    const chatCost = Number((await sql("select value::text v from settings where key = 'ai.credits.chat'"))[0].v);
+
+    // Finding 7c: the button comes with the page, before the audit has been read (its answer is held back 3 seconds)
+    s = await open(browser, FIX, { slowAudit: 3000, slowRun: 1200, lagReads: true }); p = s.page;
+    await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    ok(await until(() => has(p, "#pa-btn"), 1200) && s.lag.audDone === 0 && (await txt(p, "#pa-btn")) === "✦ Profile audit", "fix 1 (7c): \"✦ Profile audit\" is on the page while the audit is still being read (" + s.lag.audDone + " answers so far)");
+    await $(p, "#pa-btn").click();
+    ok(s.lag.audDone === 0 && (await txt(p, "#pa-loading")) === "Loading your audit..." && (await attr(p, "#pa-btn", "aria-expanded")) === "true" && !(await has(p, "#pa-run")), "fix 1 (7c): opened before the answer, the card says \"Loading your audit...\" and offers nothing yet");
+    ok(await until(() => has(p, "#pa-run"), 8000) && !(await has(p, "#pa-loading")) && (await attr(p, "#pa-card", "class")).indexOf("pa-open") >= 0, "fix 1 (7c): when the answer arrives the open card shows \"Run profile audit\"");
+    // Finding 9: the waiting line under "Reviewing your profile..."
+    await $(p, "#pa-run").click();
+    ok(await until(async () => (await txt(p, "#pa-msg")) === "Reviewing your profile...", 3000) && (await txt(p, "#pa-wait")) === "This can take up to a minute.", "fix 1 (9): while the run works the card says \"Reviewing your profile...\" and under it \"This can take up to a minute.\": " + JSON.stringify(await txt(p, "#pa-wait")));
+    ok(await until(() => has(p, "#pa-rows"), 20000) && !(await has(p, "#pa-wait")) && (await txt(p, "#pa-msg")) === "Your audit is ready.", "fix 1 (9): the waiting line leaves with the run");
+    // Finding 6: one of the five Experience lines is Missing and the box has text
+    ok((await rowText(p, "experience")).includes("Part missing") && (await txt(p, "#pa-row-experience .pa-meta")) === "Part missing", "fix 1 (6): a row with one Missing line and text in its box reads \"Part missing\": " + JSON.stringify(await rowText(p, "experience")));
+    ok((await txt(p, "#pa-row-education .pa-meta")) === "Missing", "fix 1 (6): an empty part still reads \"Missing\": " + JSON.stringify(await rowText(p, "education")));
+    ok(await sr(p, `const a = getComputedStyle(r.querySelector("#pa-row-experience .pa-meta")).color, b = getComputedStyle(r.querySelector("#pa-row-education .pa-meta")).color; return a === b;`), "fix 1 (6): \"Part missing\" has the colour of \"Missing\"");
+    await openRow(p, "experience");
+    const lines = await sr(p, `return [...r.querySelectorAll("#pa-part-experience .pa-crit[data-crit]")].map((x) => x.getAttribute("data-crit") + ":" + (x.querySelector(".pa-pill") || {}).textContent);`);
+    ok(lines.length === 5 && lines.filter((x) => /:Missing$/.test(x)).length === 1 && !lines.some((x) => /Part missing/.test(x)), "fix 1 (6): inside the row the one line reads \"Missing\", never \"Part missing\": " + JSON.stringify(lines));
+
+    // Finding 3: a proposal with a heading, a list and bold words is drawn as the profile draws it
+    await openRow(p, "summary");
+    const fsid = await attr(p, "#pa-part-summary .pa-item", "data-item");
+    await $(p, "#pa-part-summary .pa-q textarea, #pa-part-summary .pa-q input").first().fill("Use a list");
+    await $(p, "#pa-write-c-" + fsid).click();
+    ok(await until(() => has(p, "#pa-new-c-" + fsid), 20000), "(the summary draft arrives)");
+    const storedFix = (await sql(`select rewrite from profile_audit_items where id = '${fsid}'`))[0].rewrite;
+    const drawn = await sr(p, `const n = r.querySelector("#pa-new-c-${fsid}"), now = r.querySelector("#pa-now-c-${fsid}");
+      return { text: n.innerText, heads: [...n.querySelectorAll(".md-h")].map((x) => x.textContent), items: [...n.querySelectorAll("li")].map((x) => x.textContent), bold: [...n.querySelectorAll("b, strong")].map((x) => x.textContent), md: n.classList.contains("pa-md"), now: now.innerText.trim(), nowP: now.querySelectorAll("p").length };`);
+    ok(storedFix.indexOf("## What I do\n- Discovery responses") === 0 && storedFix.includes("**status note**"), "(the stored proposal holds the marks: " + JSON.stringify(storedFix) + ")");
+    ok(drawn.md && !/##|\*\*|^- /m.test(drawn.text) && drawn.heads.join("|") === "What I do" && drawn.items.join("|") === "Discovery responses|E-filing|Trial binders" && drawn.bold.join("|") === "status note",
+      "fix 1 (3): under \"Dela AI rewrite\" the proposal shows a heading, a list and bold words, never their marks: " + JSON.stringify(drawn));
+    ok(drawn.now === SUMMARY && drawn.nowP === 1, "fix 1 (3): \"Your text now\" is drawn the same way (here one paragraph): " + JSON.stringify(drawn.now));
+    await sr(p, `r.querySelector("#pf-go-basics").click();`);
+    await $(p, "#pa-use-c-" + fsid).click();
+    ok(await until(async () => (await val(p, "summary")) === storedFix, 3000), "fix 1 (3): \"Use this summary\" puts the text with its marks in the box, the format the box and the profile read: " + JSON.stringify(await val(p, "summary")));
+    ok((await txt(p, "#pa-marks-c-" + fsid)) === "The marks in the box show as headings, lists and bold words on your profile." && (await txt(p, "#pa-part-summary .pa-applied")).indexOf("Suggestion applied to your draft. Not published yet. Save when ready.") === 0,
+      "fix 1 (3): the green note says that the marks in the box show as headings, lists and bold words: " + JSON.stringify(await txt(p, "#pa-part-summary .pa-applied")));
+    await $(p, "#pa-part-summary .pa-applied button").click();
+    ok(await until(async () => (await val(p, "summary")) === SUMMARY, 3000), "(\"Undo\" puts the summary back)");
+    // Review of 2026-12-24, finding 1: Experience is drawn as the profile's list of roles only when every line is a role
+    // line. A proposal of sentences is drawn as sentences: it was cut apart at " at " and " - " into a bold title and a grey line.
+    await openRow(p, "experience");
+    const feid = await attr(p, "#pa-part-experience .pa-item", "data-item");
+    await $(p, "#pa-write-c-" + feid).click();
+    ok(await until(() => has(p, "#pa-new-c-" + feid + " .md p"), 20000), "(the experience draft arrives)");
+    const box = (sel) => sr(p, `const n = r.querySelector(${JSON.stringify(sel)}); return { timeline: !!n.querySelector("ul.tp-timeline"), p: [...n.querySelectorAll(".md > p")].map((x) => x.textContent), b: [...n.querySelectorAll("b")].map((x) => x.textContent), sub: n.querySelectorAll(".tp-tl-sub").length, li: n.querySelectorAll("li").length, text: n.innerText.trim() };`);
+    const mixed = "Senior paralegal, family law firm, 2019 to now. I draft discovery responses and prepare e-filings for attorney review.";
+    let px = await box("#pa-new-c-" + feid), nx = await box("#pa-now-c-" + feid);
+    ok(!px.timeline && px.p.join("|") === mixed && px.b.length === 0 && px.sub === 0, "review 1: a proposal with a role and a sentence on one line is drawn as one paragraph, whole, not as a list of roles: " + JSON.stringify(px));
+    ok(!nx.timeline && nx.p.join("|") === BODY_FIX.experience && nx.sub === 0, "review 1: \"Your text now\" with a sentence in it is drawn as a paragraph too: " + JSON.stringify(nx));
+    // The next proposal ("Try again") holds a sentence with " at ", one with " - ", and two paragraphs
+    const S_AT = "I draft discovery responses for attorney review and file at state and federal courts.";
+    const S_DASH = "Each matter gets a status note every Friday - sent before noon.";
+    const S_TWO = "Before that I spent six years at two family law firms in Austin.";
+    await p.route((u) => u.pathname.endsWith("/profile/audit/rewrite"), async (route) => {
+      const res = await route.fetch(), j = await res.json();
+      if (j && j.item) j.item.rewrite = S_AT + " " + S_DASH + "\n\n" + S_TWO;
+      await route.fulfill({ response: res, json: j });
+    }, { times: 1 });
+    await $(p, "#pa-again-c-" + feid).click();
+    ok(await until(async () => (await txt(p, "#pa-new-c-" + feid)).indexOf("I draft discovery responses") === 0, 20000), "(the second proposal arrives)");
+    px = await box("#pa-new-c-" + feid);
+    ok(!px.timeline && px.li === 0 && px.b.length === 0 && px.sub === 0 && px.p.length === 2 && px.p[0] === S_AT + " " + S_DASH && px.p[1] === S_TWO,
+      "review 1: a sentence with \" at \" and one with \" - \" are drawn as sentences, and the two paragraphs stay two: " + JSON.stringify(px));
+    const gap = await sr(p, `const ps = r.querySelectorAll("#pa-new-c-${feid} .md > p"); return ps[1].getBoundingClientRect().top - ps[0].getBoundingClientRect().bottom;`);
+    ok(gap >= 4, "review 1: there is space between the two paragraphs (" + gap + "px)");
+    // The same box, drawn by the same code the public profile uses (D.profileBox), for the texts members write
+    const draw = (t) => p.evaluate((x) => { const n = window.DELA.profileBox("experience", x, []); return { timeline: n.matches("ul.tp-timeline"), roles: [...n.querySelectorAll("li")].map((li) => (li.querySelector("b") || {}).textContent + (li.querySelector(".tp-tl-sub") ? " / " + li.querySelector(".tp-tl-sub").textContent : "")), p: [...n.querySelectorAll("p")].map((e) => e.textContent) }; }, t);
+    const roles = await draw("Paralegal at Hart Law - 2019 to 2023\nSenior paralegal, family law firm, 2019 to now.\nLitigation paralegal, small firms in Texas, eight years\nOwner, Rivera Support, 2020 to now\nLegal assistant at Smith & Jones, P.C. - 2012 to 2015\nIntake specialist at Legal Aid Inc. - 3 years");
+    ok(roles.timeline && roles.roles.join("|") === "Paralegal / Hart Law · 2019 to 2023|Senior paralegal, family law firm, 2019 to now.|Litigation paralegal, small firms in Texas, eight years|Owner, Rivera Support, 2020 to now|Legal assistant / Smith & Jones, P.C. · 2012 to 2015|Intake specialist / Legal Aid Inc. · 3 years",
+      "review 1: a list of roles, one on each line, is still drawn as the profile's list of roles, with the employer and the dates on the grey line: " + JSON.stringify(roles));
+    for (const [t, why] of [[S_AT, "a sentence with \" at \""], [S_DASH, "a sentence with \" - \""], ["Paralegal at Hart Law - 2019 to 2023\n" + S_AT, "a role line and then a sentence"], ["I worked at Hart Law - 2019 to 2023", "a line that starts with \"I\""],
+      ["Six years of family law support.", "a sentence with no year in it"], ["Paralegal at Hart Law. Drafted discovery.", "two sentences on a line"]]) {
+      const d = await draw(t);
+      ok(!d.timeline && d.roles.length === 0 && d.p.join("\n") === t, "review 1: " + why + " is drawn as written, not as a role: " + JSON.stringify(d));
+    }
+    ok(await p.evaluate(() => { const D = window.DELA; return D.roleLine("Paralegal at a firm - 5 years") && D.roleLine("Senior paralegal, family law firm, 2019 to now.") && !D.roleLine("x".repeat(121)) && !D.roleLine("") && D.profileBox("headline", "A at B - C").textContent === "A at B - C"; }),
+      "review 1: what counts as a role line: short, one role, no sentence; the headline stays one plain line");
+
+    // Finding 7a: "Dismiss" changes the screen at once (the post is held back 2.5 seconds)
+    s.lag.state = 2500; s.lag.stateDone = 0;
+    await $(p, "#pa-dismiss-c-" + feid).click();
+    ok(await until(() => has(p, "#pa-dismissed"), 700) && s.lag.stateDone === 0 && (await txt(p, "#pa-dismissed")) === "Dismissed (1)" && !(await has(p, "#pa-part-experience .pa-item")) && (await itemState(FIX, "experience")) !== "dismissed",
+      "fix 1 (7a): \"Dismiss\" hides the item and shows \"Dismissed (1)\" at once, before the server has answered");
+    ok(await until(async () => (await itemState(FIX, "experience")) === "dismissed", 8000) && (await txt(p, "#pa-dismissed")) === "Dismissed (1)", "fix 1 (7a): and the item is stored as dismissed when the post arrives");
+    await $(p, "#pa-dismissed").click();
+    s.lag.stateDone = 0;
+    await $(p, "#pa-restore-" + feid).click();
+    ok(await until(() => has(p, "#pa-part-experience .pa-item"), 700) && s.lag.stateDone === 0 && !(await has(p, "#pa-dismissed")), "fix 1 (7a): \"Restore\" brings the item back at once, before the server has answered");
+    ok(await until(async () => (await itemState(FIX, "experience")) !== "dismissed", 8000), "(the restore is stored)");
+    // A post that fails: the screen goes back, with the usual failure line
+    s.lag.state = 0; s.lag.failState = true;
+    await $(p, "#pa-dismiss-c-" + feid).click();
+    ok(await until(async () => (await has(p, "#pa-part-experience .pa-item")) && !(await has(p, "#pa-dismissed")) && (await has(p, ".toast.bad")), 5000) && (await itemState(FIX, "experience")) !== "dismissed",
+      "fix 1 (7a): a \"Dismiss\" that could not be stored puts the item back and says so: " + JSON.stringify(await txt(p, ".toast.bad")));
+
+    // Review of 2026-12-24, finding 6: one state post for an item at a time. "Dismiss", then "Restore" while that post is
+    // still out (it is held back 2 seconds and then fails): the second click does nothing, its button is off, and when the
+    // post has failed the screen is back where the server is, with one failure line and one post sent.
+    await until(async () => !(await has(p, ".toast.bad")), 8000);
+    const posts = () => s.sent.filter((x) => x.path === "state").length;
+    const before6 = posts();
+    s.lag.state = 2000; s.lag.failState = true;
+    await $(p, "#pa-dismiss-c-" + feid).click();
+    ok(await until(() => has(p, "#pa-dismissed"), 700) && (await txt(p, "#pa-dismissed")) === "Dismissed (1)", "(the item is dismissed on the screen while its post is out)");
+    await $(p, "#pa-dismissed").click();
+    ok(await until(() => has(p, "#pa-restore-" + feid), 700) && (await off(p, "#pa-restore-" + feid)) === true, "review 6: while the post is out, \"Restore\" for that item is off");
+    await sr(p, `r.querySelector("#pa-restore-${feid}").click(); r.querySelector("#pa-restore-${feid}").dispatchEvent(new MouseEvent("click", { bubbles: true }));`);
+    await p.waitForTimeout(300);
+    ok(posts() === before6 + 1 && (await txt(p, "#pa-dismissed")) === "Dismissed (1)", "review 6: a click on it sends nothing and changes nothing (" + (posts() - before6) + " post sent)");
+    ok(await until(async () => (await has(p, "#pa-part-experience .pa-item")) && !(await has(p, "#pa-dismissed")) && (await has(p, ".toast.bad")), 6000) && (await itemState(FIX, "experience")) !== "dismissed" && posts() === before6 + 1,
+      "review 6: when the held-back post fails, the item is back and not dismissed, as the server has it, and the failure line shows");
+    ok((await off(p, "#pa-dismiss-c-" + feid)) === false, "review 6: after the answer the buttons are on again");
+    // An answer that holds another state than the screen shows: the audit is read again, nothing is patched by hand
+    s.lag.state = 0;
+    await p.route((u) => u.pathname.endsWith("/profile/audit/state"), async (route) => {
+      const res = await route.fetch(), j = await res.json();
+      if (j && j.item) j.item.state = "new";
+      await route.fulfill({ response: res, json: j });
+    }, { times: 1 });
+    const gets6 = s.gets.n;
+    await $(p, "#pa-dismiss-c-" + feid).click();
+    ok(await until(async () => s.gets.n > gets6, 6000), "review 6: an answer that disagrees with the screen makes the page read the audit again");
+    ok(await until(async () => (await has(p, "#pa-dismissed")) && (await txt(p, "#pa-dismissed")) === "Dismissed (1)" && !(await has(p, "#pa-part-experience .pa-item")), 6000) && (await itemState(FIX, "experience")) === "dismissed",
+      "review 6: and the screen shows what the server holds (the item is dismissed, \"Dismissed (1)\")");
+    await $(p, "#pa-dismissed").click();
+    await $(p, "#pa-restore-" + feid).click();
+    ok(await until(async () => (await itemState(FIX, "experience")) !== "dismissed" && (await has(p, "#pa-part-experience .pa-item")), 8000), "(the item is restored for the checks that follow)");
+
+    // Finding 8: beside "Write it", what it uses, with the number from settings
+    await sr(p, `r.querySelector("#pf-go-basics").click();`);
+    await $(p, "#pf-sec-basics .pf-ai-link").nth(1).click();
+    const wb = await sr(p, `const b = [...r.querySelectorAll("#pf-sec-basics .helpbox")].pop(); const go = b.querySelector("button.blue"), c = b.querySelector(".pa-cost"); const x = go.getBoundingClientRect(), y = c ? c.getBoundingClientRect() : null;
+      return { go: go.textContent, cost: c ? c.textContent : null, id: c ? c.id : null, beside: !!y && Math.abs((x.top + x.bottom) / 2 - (y.top + y.bottom) / 2) < 14 && y.left >= x.right, lead: b.querySelector("p").textContent };`);
+    ok(wb.go === "Write it" && wb.cost === uses(chatCost) && wb.id === "pa-wwd-cost-summary" && wb.beside && !/like Ask Dela AI/.test(wb.lead) && wb.lead === "Dela AI uses only the facts you give and what your profile says. It never invents a qualification.",
+      "fix 1 (8): beside \"Write it\" the grey line reads \"" + uses(chatCost) + "\" (ai.credits.chat), and \"like Ask Dela AI\" is gone: " + JSON.stringify(wb));
+
+    // Finding 7b: after "Save changes" the card changes with "Profile saved", before the page has read anything again
+    await openRow(p, "headline");
+    const fhid = await attr(p, "#pa-part-headline .pa-item", "data-item");
+    await $(p, "#pa-write-c-" + fhid).click();
+    ok(await until(() => has(p, "#pa-use-c-" + fhid), 20000), "(the headline rewrite arrives)");
+    await $(p, "#pa-use-c-" + fhid).click();
+    ok(await until(() => has(p, "#pa-row-headline .pa-draft"), 3000) && await has(p, ".pa-applied") && (await off(p, "#pa-rerun")) === true, "(before the save: \"In your draft\", the green note, and \"Rerun audit\" off)");
+    s.lag.reads = 4000; s.lag.audDone = 0;
+    await sr(p, `r.querySelector("#pf-go-basics").click();`);
+    await $(p, "#sec-profile button.pf-save-m").click();
+    await until(async () => (await has(p, ".toast")) && /Profile saved/.test(await txt(p, ".toast")), 8000);
+    const after = await until(async () => (await has(p, "#pa-stale")) && !(await has(p, ".pa-draft")) && !(await has(p, ".pa-applied")) && (await off(p, "#pa-rerun")) === false, 1000);
+    ok(after && s.lag.audDone === 0 && (await txt(p, "#pa-stale")) === "Your profile changed since this audit. Rerun the audit to update it.",
+      "fix 1 (7b): with \"Profile saved\" the card says \"Your profile changed since this audit. Rerun the audit to update it.\", \"In your draft\" and the green note are gone and \"Rerun audit\" is on, before the audit was read again (" + s.lag.audDone + " answers)");
+    ok((await txt(p, "#pa-used-c-" + fhid)) === "You used this suggestion.", "fix 1 (7b): and the used suggestion says \"You used this suggestion.\" at once");
+    s.lag.reads = 0;
+    ok(await until(() => s.lag.audDone > 0, 12000) && await until(async () => (await has(p, "#pa-stale")) && (await off(p, "#pa-rerun")) === false && !(await has(p, ".pa-draft")), 3000) && (await saved(FIX)).headline === NEW_HEADLINE,
+      "fix 1 (7b): when the audit has been read again the card says the same, and the profile is saved");
+    await s.ctx.close();
+
+    // Finding 7c: the sign-in answer says the member has the audit, the audit's own answer says no: the button leaves
+    s = await open(browser, FIX); p = s.page;
+    await p.route((u) => u.pathname.endsWith("/profile/audit"), (route) => route.fulfill({ json: { ok: true, on: false } }));
+    await p.reload(); await text(p);
+    await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    ok(await until(async () => s.lag.audDone > 0 && !(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")), 6000), "fix 1 (7c): an answer that the audit is not open takes the button and the card away again");
+    await s.ctx.close();
+    // Step 149b fix 1 (AI review 151): the same with the button drawn from the sign-in answer and the card opened
+    // while the audit is still being read. The answer is held back until the card says it is loading; then it says
+    // the audit is not open, and in a second round the server fails. Each time the button and the card leave, so no
+    // card stays on "Loading your audit...".
+    for (const [what, answer] of [["says it is not open", { json: { ok: true, on: false } }], ["fails with a server error", { status: 500, json: { error: "server_error" } }]]) {
+      s = await open(browser, FIX); p = s.page;
+      let letGo = () => {};
+      const held = new Promise((r) => { letGo = r; });
+      let answered = 0;
+      await p.route((u) => u.pathname.endsWith("/profile/audit"), async (route) => { await held; answered++; await route.fulfill(answer); });
+      await p.reload(); await text(p);
+      await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+      ok(await until(() => has(p, "#pa-btn"), 3000) && answered === 0 && (await txt(p, "#pa-btn")) === "✦ Profile audit", "149b fix 1: \"✦ Profile audit\" is drawn from the sign-in answer, before the audit has answered (the audit then " + what + ")");
+      await $(p, "#pa-btn").click();
+      ok(answered === 0 && (await txt(p, "#pa-loading")) === "Loading your audit..." && (await attr(p, "#pa-card", "class")).indexOf("pa-open") >= 0, "149b fix 1: opened meanwhile, the card says \"Loading your audit...\"");
+      letGo();
+      ok(await until(async () => answered > 0 && !(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, "#pa-loading")), 6000),
+        "149b fix 1: when the audit " + what + ", the button and the open card are gone, and nothing says \"Loading your audit...\"");
+      await p.waitForTimeout(600);
+      ok(!(await has(p, "#pa-btn")) && !(await has(p, "#pa-card")) && !(await has(p, ".pa-under")) && !(await has(p, ".pa-grid")) && !(await has(p, ".pa-shown")) && !(await has(p, ".wrap.pa-room")) && (await has(p, "#pf-menu")),
+        "149b fix 1: and they stay gone: no button, no card, no row under a box, the page back at its own width, the profile form still there (" + what + ")");
+      await s.ctx.close();
+    }
+    // The switch off: no button at any moment, and "Write it" keeps its old line
+    await sql("update feature_switches set state = 'off' where key = 'profile_audit'; select 1");
+    s = await open(browser, FIX, { slowAudit: 1500 }); p = s.page;
+    await $(p, "#pf-menu").waitFor({ timeout: 10000 });
+    let seen = false;
+    for (let i = 0; i < 10; i++) { if (await has(p, "#pa-btn")) seen = true; await p.waitForTimeout(150); }
+    ok(!seen && s.gets.n === 0, "fix 1 (7c): with the switch off the button never shows, not even for a moment, and the audit is not asked for");
+    await sr(p, `r.querySelector("#pf-go-basics").click();`);
+    await $(p, "#pf-sec-basics .pf-ai-link").nth(1).click();
+    ok(await sr(p, `const b = [...r.querySelectorAll("#pf-sec-basics .helpbox")].pop(); return b.querySelector("p").textContent === "Dela AI uses only the facts you give and what your profile says. It never invents a qualification. Uses Dela AI actions like Ask Dela AI." && !b.querySelector(".pa-cost");`),
+      "fix 1 (8): with the switch off the line beside \"Write it\" is as before");
+    await s.ctx.close();
+
+    // ---------- Fix 3, after the second live check of 2026-12-24 (docs/tests/reports/step-149-profile-audit-fix1-report-2026-12-24.txt) ----------
+    await sql("update feature_switches set state = 'everyone' where key = 'profile_audit'; update feature_switches set state = 'off' where key = 'profile_audit_score'; select 1");
+    const FIX3 = FL + 7;
+    const BODY_FIX3 = { ...BODY, first_name: "Thea", last_name: "Fixthree" };
+    await sql(`insert into people (bd_member_id, display_name, email) values (${FIX3}, 'Thea Fixthree', 'thea${FIX3}@login.invalid') on conflict do nothing;
+      select dela_ensure_side(${PID(FIX3)}, 'freelancer', 'fl_pro', 'staff_grant');
+      insert into member_profiles (person_id, side, body, missing, score, availability) values (${PID(FIX3)}, 'freelancer', '${JSON.stringify(BODY_FIX3)}', '{}', 0, 'available') on conflict (person_id, side) do update set body = excluded.body;
+      select dela_profile_refresh(${PID(FIX3)}, 'freelancer');
+      insert into access_list (bd_member_id, channel) select ${FIX3}, 'access' where not exists (select 1 from access_list a where a.bd_member_id = ${FIX3} and a.channel = 'access' and a.revoked_at is null); select 1`);
+    // Where a row's heading sits on the screen: its top and bottom, the lowest edge of what is stuck to the top of the
+    // screen (Dela AI's own sticky bar), the top of the bottom menu when there is one, and how far the page is scrolled
+    const rowAt = (page, key) => sr(page, `const b = r.querySelector("#pa-row-${key}").getBoundingClientRect(), bar = r.querySelector(".top"), nav = r.querySelector(".nl-bar");
+      const stuck = bar && ["sticky", "fixed"].indexOf(getComputedStyle(bar).position) >= 0 && bar.getClientRects().length ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+      const low = nav && nav.getClientRects().length ? nav.getBoundingClientRect().top : window.innerHeight;
+      return { top: Math.round(b.top), bottom: Math.round(b.bottom), stuck: Math.round(stuck), low: Math.round(low), y: Math.round(window.scrollY), inView: b.top >= stuck - 1 && b.bottom <= low + 1 };`);
+    // Finding 4 of the report (step 5): on the folded card, with a long row open, "Show" on a row below it closed the
+    // long one and left the row that was opened above the screen. The same in the third column of a wide page.
+    for (const [nl, width, height] of [["everyone", 560, 700], ["off", 560, 700], ["off", 1500, 520]]) {
+      await sql(`update feature_switches set state = '${nl}' where key = 'new_layout'; select 1`);
+      s = await openOn(browser, FIX3, { width, height }); p = s.page;
+      const lay = width + " wide, new layout " + (nl === "off" ? "off" : "on");
+      await openCard(p);
+      if (await has(p, "#pa-run")) { await $(p, "#pa-run").click(); ok(await until(() => has(p, "#pa-rows"), 20000), "(fix 3: the audit of the new member ran)"); }
+      ok((await colsOf(p)).column === (width >= 1500), "(fix 3, " + lay + ": the card is " + (width >= 1500 ? "the third column" : "folded above \"Profile sections\"") + ")");
+      // A row that is on the screen opens where it is: the page does not move
+      await sr(p, `r.querySelector("#pa-row-headline").scrollIntoView({ block: "center" });`);
+      await p.waitForTimeout(150);
+      const b0 = await rowAt(p, "headline");
+      await $(p, "#pa-row-headline").click();
+      await until(() => has(p, "#pa-part-headline"));
+      const b1 = await rowAt(p, "headline");
+      ok(b0.inView && b1.inView && b1.y === b0.y && b1.top === b0.top, "fix 3 (row in view), " + lay + ": a row that is on the screen opens where it is, and the page does not move: " + JSON.stringify([b0, b1]));
+      // The long row: Experience, with its five lines and a proposal beside "Your text now"
+      await openRow(p, "experience");
+      const eid = await attr(p, "#pa-part-experience .pa-item", "data-item");
+      if (!(await has(p, "#pa-new-c-" + eid))) { await $(p, "#pa-write-c-" + eid).click(); ok(await until(() => has(p, "#pa-new-c-" + eid), 20000), "(fix 3: the experience rewrite arrives)"); }
+      const longRow = await sr(p, `return Math.round(r.querySelector("#pa-part-experience").getBoundingClientRect().height);`);
+      // The click as a member makes it: "Show" on the row under the long one, which is in the middle of the screen
+      await sr(p, `r.querySelector("#pa-row-services").scrollIntoView({ block: "center" });`);
+      await p.waitForTimeout(150);
+      const c0 = await rowAt(p, "services");
+      await sr(p, `r.querySelector("#pa-row-services").click();`);
+      await until(() => has(p, "#pa-part-services"));
+      await p.waitForTimeout(250);
+      const c1 = await rowAt(p, "services");
+      ok(longRow > height / 2 && c0.inView && (await openRows(p)) === "services" && c1.inView && c1.top <= c1.stuck + 12,
+        "fix 3 (finding 4), " + lay + ": with the long \"Experience\" row open (" + longRow + " high), \"Show\" on \"Services & skills\" closes it and the opened row's heading is on the screen, just under the top: " + JSON.stringify([c0, c1]));
+      await p.waitForTimeout(400);
+      const c2 = await rowAt(p, "services");
+      ok(c2.y === c1.y && c2.top === c1.top, "fix 3 (finding 4), " + lay + ": the page moved once and then stays where it is: " + JSON.stringify([c1.y, c2.y]));
+      ok((await focusId(p)) === "pa-row-services", "fix 3 (finding 4), " + lay + ": the cursor is on the row that was opened");
+      await p.screenshot({ path: path.join(SHOTS, "profile-audit-fix3-row-" + width + (nl === "off" ? "" : "-nl") + ".png"), fullPage: false });
+      await s.ctx.close();
+    }
+    await sql("update feature_switches set state = 'off' where key = 'new_layout'; select 1");
+
+    // Finding 7 of the report (steps 9 and 10): after "Save changes" the open "Summary" row kept the proposal with "Use
+    // this summary", "Edit first" and "Try again" beside a "Your text now" that it was not written for
+    s = await openOn(browser, FIX3, { lagReads: true }); p = s.page;
+    await openCard(p);
+    await openRow(p, "headline");
+    const h3 = await attr(p, "#pa-part-headline .pa-item", "data-item");
+    await $(p, "#pa-write-c-" + h3).click();
+    ok(await until(() => has(p, "#pa-new-c-" + h3), 20000), "(fix 3: the headline proposal arrives)");
+    await openRow(p, "summary");
+    const s3 = await attr(p, "#pa-part-summary .pa-item", "data-item");
+    await $(p, "#pa-part-summary .pa-q textarea").first().fill("Solo attorneys in Texas");
+    await $(p, "#pa-write-c-" + s3).click();
+    ok(await until(() => has(p, "#pa-new-c-" + s3), 20000) && (await txt(p, "#pa-use-c-" + s3)) === "Use this summary" && (await txt(p, "#pa-edit-c-" + s3)) === "Edit first" && (await txt(p, "#pa-again-c-" + s3)) === "Try again",
+      "(fix 3: the summary proposal is open in the card with \"Use this summary\", \"Edit first\" and \"Try again\")");
+    await sr(p, `r.querySelector("#pf-go-basics").click();`);
+    await $(p, "#pa-under-h-summary").click();
+    ok(await until(() => has(p, "#pa-new-u-" + s3), 3000), "(fix 3: and in the row under the Summary box)");
+    // The member writes another summary in the box and saves
+    const TYPED = "I review a small firm's intake and document workflows and set up the systems behind them.";
+    await $(p, "[data-pf=summary]").fill(TYPED);
+    s.lag.reads = 4000; s.lag.audDone = 0;
+    await $(p, "#sec-profile button.pf-save-m").click();
+    await until(async () => (await has(p, ".toast")) && /Profile saved/.test(await txt(p, ".toast")), 8000);
+    const gone = () => sr(p, `const q = (x) => !!r.querySelector(x); return { cardNew: q("#pa-new-c-${s3}"), cardUse: q("#pa-use-c-${s3}"), cardEdit: q("#pa-edit-c-${s3}"), cardAgain: q("#pa-again-c-${s3}"), cardNow: q("#pa-now-c-${s3}"),
+      underNew: q("#pa-new-u-${s3}"), underUse: q("#pa-use-u-${s3}"), underAgain: q("#pa-again-u-${s3}"),
+      cardBtn: (r.querySelector("#pa-write-c-${s3}") || {}).textContent || "", underBtn: (r.querySelector("#pa-write-u-${s3}") || {}).textContent || "",
+      cardQs: r.querySelectorAll("#pa-part-summary .pa-q").length, answer: (r.querySelector("#pa-part-summary .pa-q textarea") || {}).value || "", changed: (r.querySelector("#pa-part-summary .pa-changed") || {}).textContent || "" };`);
+    const AWAY = (g) => !g.cardNew && !g.cardUse && !g.cardEdit && !g.cardAgain && !g.cardNow && !g.underNew && !g.underUse && !g.underAgain && g.cardBtn === "Draft my summary" && g.underBtn === "Draft my summary" && g.cardQs === 2;
+    const atOnce = await until(async () => AWAY(await gone()), 1000);
+    let g3 = await gone();
+    ok(atOnce && s.lag.audDone === 0, "fix 3 (finding 7): with \"Profile saved\" the proposal for the earlier summary is put away in the open \"Summary\" row and under the Summary box: no \"Dela AI rewrite\", no \"Use this summary\", \"Edit first\" or \"Try again\"; the questions and \"Draft my summary\" are back (before the audit was read again): " + JSON.stringify(g3));
+    ok(g3.answer === "Solo attorneys in Texas" && g3.changed === "Your text changed since this audit.", "fix 3 (finding 7): the member's answer is still in its box, and the row says \"Your text changed since this audit.\": " + JSON.stringify([g3.answer, g3.changed]));
+    s.lag.reads = 0;
+    ok(await until(() => s.lag.audDone > 0, 12000), "(fix 3: the audit is read again after the save)");
+    await p.waitForTimeout(500);
+    g3 = await gone();
+    ok(AWAY(g3) && (await saved(FIX3)).summary === TYPED, "fix 3 (finding 7): it stays put away when the audit has been read again (the server answers the same): " + JSON.stringify(g3));
+    ok((await sql(`select rewrite from profile_audit_items where id = '${s3}'`))[0].rewrite.indexOf("I help solo family law attorneys") === 0, "fix 3 (finding 7): nothing is deleted; the item still holds the proposal it was given");
+    // A proposal for a box whose saved text did not change stays
+    await openRow(p, "headline");
+    ok(await has(p, "#pa-new-c-" + h3) && (await txt(p, "#pa-use-c-" + h3)) === "Use this headline" && (await txt(p, "#pa-now-c-" + h3)) === HEADLINE, "fix 3 (finding 7): the proposal for the headline, whose saved text did not change, is still there beside \"Your text now\"");
+    // "Draft my summary" writes a new proposal, for the text the box holds now, and that one shows after a reload too
+    await openRow(p, "summary");
+    await $(p, "#pa-write-c-" + s3).click();
+    ok(await until(() => has(p, "#pa-new-c-" + s3), 20000) && (await txt(p, "#pa-now-c-" + s3)) === TYPED, "fix 3 (finding 7): a new draft shows beside the saved text it was written for: " + JSON.stringify(await txt(p, "#pa-now-c-" + s3)));
+    await p.reload(); await text(p);
+    await $(p, "#pa-btn").waitFor({ timeout: 10000 });
+    await openCard(p); await openRow(p, "summary");
+    ok(await until(() => has(p, "#pa-new-c-" + s3), 5000), "fix 3 (finding 7): and it is still there after the page is loaded again, though the audit is older than the text");
+    // The same for a rewrite item: the headline is saved with other words, and its row goes back to "✦ Rewrite my headline"
+    await sr(p, `r.querySelector("#pf-go-basics").click();`);
+    await $(p, "[data-pf=headline]").fill("Paralegal for family law firms");
+    await $(p, "#sec-profile button.pf-save-m").click();
+    await until(async () => (await has(p, ".toast")) && /Profile saved/.test(await txt(p, ".toast")), 8000);
+    await openRow(p, "headline");
+    ok(await until(async () => !(await has(p, "#pa-new-c-" + h3)) && (await txt(p, "#pa-write-c-" + h3)) === "✦ Rewrite my headline", 3000) && !(await has(p, "#pa-use-c-" + h3)),
+      "fix 3 (finding 7): a rewrite item whose box was saved with other words goes back to \"✦ Rewrite my headline\"");
+    await p.waitForTimeout(1500);
+    ok(!(await has(p, "#pa-new-c-" + h3)) && (await txt(p, "#pa-write-c-" + h3)) === "✦ Rewrite my headline", "fix 3 (finding 7): and stays so after the audit was read again");
+    await s.ctx.close();
+    await sql("update feature_switches set state = 'off' where key in ('profile_audit', 'profile_audit_score'); select 1");
+
     // ---------- The admin area: the "Profile audit" card on People (admin/dela-admin.js) ----------
     // The card is for the Lawfecta Team and reads the stored audit, whatever the members' switches say: both are off here
     await sql("update feature_switches set state = 'off' where key in ('profile_audit', 'profile_audit_score'); select 1");
@@ -587,7 +942,9 @@ async function save(page) {
     const card = (page) => sr(page, `const c = r.querySelector("#profile-audit"); if (!c || c.style.display === "none") return null;
       return { h: (c.querySelector("h2") || {}).textContent, ps: [...c.querySelectorAll("p")].map((x) => x.textContent), lis: [...c.querySelectorAll("li")].map((x) => x.textContent),
         heads: [...c.querySelectorAll("th")].map((x) => x.textContent), rows: [...c.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.textContent)) };`);
-    const INTRO = (name, bd) => name + ", BD " + bd + ". The latest audit of this member's freelancer profile by Dela AI. Read only. Attorneys never see it, and it does not change who is found in Talent.";
+    const INTRO = (name, bd) => name + ", BD " + bd + ". The latest audit of this member's freelancer profile by Dela AI. Attorneys never see it, and it does not change who is found in Talent. Nothing here can be edited.";
+    // Fix 1 (finding 1): the card that shows an audit has the erase box, and its first line says so
+    const ERASE_LINE = " The one action is erasing this member's audits, at the foot of this card.";
     // Signing in gives each test member the name "Member <number>", so the search goes by member number
     const NAME = (bd) => "Member " + bd;
     let a = await adminOpen(OWN, String(FL)); p = a.page;
@@ -600,9 +957,11 @@ async function save(page) {
     ok(await until(async () => ((await card(p)) || { rows: [] }).rows.length > 0, 10000), "a click shows the card");
     let c = await card(p);
     const st3 = (await sql(`select score, created_at from profile_audits where person_id = ${PID(FL)} order by created_at desc limit 1`))[0];
-    const when = new Date(st3.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" });
-    ok(c.h === "Profile audit" && c.ps[0] === INTRO(NAME(FL), FL), "the card's heading and first line, word for word: " + JSON.stringify(c.ps[0]));
+    // Fix 3 (finding 9 of the second live check): the date carries its year, "Dec 24, 2026, 5:49 PM"
+    const when = new Date(st3.created_at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+    ok(c.h === "Profile audit" && c.ps[0] === INTRO(NAME(FL), FL) + ERASE_LINE && !/Read only/.test(c.ps.join(" ")) && await has(p, "#pa-erase-box #pa-erase-reason") && (await txt(p, "#pa-erase")) === "Erase this member's audits", "the card's heading and first line, word for word: " + JSON.stringify(c.ps[0]));
     const m3 = /^Date: (.+) \| Score: (\d+) of 100 \((.+)\) \| Audits so far: 3$/.exec(c.ps[1] || "");
+    ok(!!m3 && /^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M$/.test(m3[1]) && m3[1].includes(", " + new Date(st3.created_at).getUTCFullYear() + ", "), "fix 3: the admin card's date has its year, as in \"Dec 24, 2026, 5:49 PM\": " + JSON.stringify(m3 && m3[1]));
     ok(!!m3 && m3[1] === when && Number(m3[2]) === Math.round(Number(st3.score)), "the line \"Date: ... | Score: N of 100 (band) | Audits so far: 3\", with the stored date and score, though profile_audit_score is off for members: " + JSON.stringify(c.ps[1]));
     ok(JSON.stringify(c.heads) === JSON.stringify(["Part", "Criterion", "Level", "Reason"]) && c.rows.length === 16 && c.lis.length === 0, "the table: \"Part\", \"Criterion\", \"Level\", \"Reason\" and 16 criteria rows, with no check to clear up");
     const LEVELS = ["0 Missing", "1 Vague", "2 Useful", "3 Strong", "Not applicable"];
@@ -617,7 +976,7 @@ async function save(page) {
     await $(p, "button[aria-label='Profile audit of " + NAME(HOLD) + "']").click();
     await until(async () => ((await card(p)) || { rows: [] }).rows.length > 0, 10000);
     c = await card(p);
-    ok(c.ps[0] === INTRO(NAME(HOLD), HOLD) && /^Date: .+ \| Score: Held until 1 item is cleared up \| Audits so far: 1$/.test(c.ps[1]), "a held audit: \"Score: Held until 1 item is cleared up\": " + JSON.stringify(c.ps[1]));
+    ok(c.ps[0] === INTRO(NAME(HOLD), HOLD) + ERASE_LINE && /^Date: [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M \| Score: Held until 1 item is cleared up \| Audits so far: 1$/.test(c.ps[1]), "a held audit: \"Score: Held until 1 item is cleared up\": " + JSON.stringify(c.ps[1]));
     ok(c.lis.length === 1 && /^To clear up, .+: The summary promises a result\. Say what you do instead\.$/.test(c.lis[0]), "with the open check under it: \"To clear up, <check>: <note>\": " + JSON.stringify(c.lis));
     ok(c.rows.length === 16 && c.rows.filter((x) => x[2] === "0 Needs fixing").length === 1 && c.rows.filter((x) => x[2] === "0 Needs fixing")[0][1] === "Everything agrees", "its 16 rows include one \"0 Needs fixing\", on \"Everything agrees\": " + JSON.stringify(c.rows.filter((x) => x[2] === "0 Needs fixing")[0]));
     ok(JSON.stringify(c.rows.map((x) => x[0]).filter(Boolean)) === JSON.stringify(PARTS), "a held audit shows each part by its name only, with no points: " + JSON.stringify(c.rows.map((x) => x[0]).filter(Boolean)));
@@ -645,6 +1004,20 @@ async function save(page) {
     await $(p, "button[aria-label='Profile audit of " + NAME(HOLD) + "']").click();
     ok(await until(async () => ((await card(p)) || { ps: [] }).ps[1] === "No profile audit yet.", 5000) && (await card(p)).rows.length === 0, "an answer with no audit shows the card's empty line: \"No profile audit yet.\"");
     ok(!(await has(p, "#pa-erase")), "the empty card has nothing to erase: no reason box and no button");
+    // Review of 2026-12-24, 7d: a role that may read the card and may not erase (a reviewer; the owner and support may
+    // erase) sees no erase box, no line about it, and a card that ends at "Nothing here can be edited."
+    const REV = FL + 8;
+    await sql(`insert into people (bd_member_id, display_name, email) values (${REV}, 'Rhea Reviewer', 'rhea${REV}@login.invalid') on conflict (bd_member_id) do nothing;
+      select dela_ensure_side(${PID(REV)}, 'attorney', 'att_free', 'staff_grant');
+      insert into access_list (bd_member_id, channel) select ${REV}, 'access' where not exists (select 1 from access_list where bd_member_id = ${REV} and channel = 'access' and revoked_at is null);
+      insert into staff_roles (person_id, role) select id, 'reviewer' from people where bd_member_id = ${REV} and not exists (select 1 from staff_roles r where r.person_id = people.id and r.role = 'reviewer' and r.revoked_at is null); select 1`);
+    const rv = await adminOpen(REV, String(HOLD));
+    await $(rv.page, "button[aria-label='Profile audit of " + NAME(HOLD) + "']").click();
+    ok(await until(async () => ((await card(rv.page)) || { rows: [] }).rows.length === 16, 10000), "(a reviewer opens the card of a member)");
+    const rc = await card(rv.page);
+    ok(rc.ps[0] === INTRO(NAME(HOLD), HOLD) && rc.ps[0].endsWith("Nothing here can be edited.") && !rc.ps.join(" ").includes("erasing") && !(await has(rv.page, "#pa-erase-box")) && !(await has(rv.page, "#pa-erase")) && !(await has(rv.page, "#pa-erase-reason")),
+      "review 7d: for a reviewer the card ends its first line at \"Nothing here can be edited.\" and has no erase box: " + JSON.stringify(rc.ps[0]));
+    await rv.ctx.close();
     // Erasing Paula's three audits
     await $(p, "input[aria-label=Search]").fill(String(FL));
     await $(p, "button:text-is('Search')").click();
