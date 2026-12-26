@@ -156,9 +156,11 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "115": ROOT / "supabase" / "migrations" / "0853_help_community_events_tab.sql",
          # Wave 120 adds no article (step 153, Stacey 2026-12-24): a freelancer on Free is hired without a subscription
          # and pays the Free plan's platform fee. "Start free, subscribe when hired" becomes "Get hired on the Free
-         # plan", and seven guides that named the old rule follow. Waves 116 to 119 and the migration numbers 0854 to
-         # 0859 are left free for other chats
-         "120": ROOT / "supabase" / "migrations" / "0861_help_free_fee.sql"}
+         # plan", and seven guides that named the old rule follow. 0880 is the
+         # feature migration (renumbered from 0860 so it follows step 154's 0870 and 0871, which the site got first)
+         "120": ROOT / "supabase" / "migrations" / "0881_help_free_fee.sql",
+         # Wave 125: the link to the state bar profile (step 154, switch license_bar_link); 0870 is the feature migration
+         "125": ROOT / "supabase" / "migrations" / "0871_help_license_bar_link.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

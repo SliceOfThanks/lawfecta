@@ -135,7 +135,7 @@ begin
   select pg_get_functiondef(p_sig::regprocedure) into v_src;
   n := (length(v_src) - length(replace(v_src, p_old, ''))) / length(p_old);
   if n = 0 and position(p_new in v_src) > 0 then return; end if;
-  if n < p_min then raise exception '% changed; update 0860 (looking for: %)', p_sig, left(p_old, 80); end if;
+  if n < p_min then raise exception '% changed; update 0880 (looking for: %)', p_sig, left(p_old, 80); end if;
   v_new := replace(v_src, p_old, p_new);
   execute v_new;
 end $$;

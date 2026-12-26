@@ -84,7 +84,7 @@ a paid plan has a clear money reason: on one job over $480 a month of Plus ($12)
 ## Help article
 
 "Get hired on the Free plan" (slug free-until-hired, freelancers, switch engagements), revised in help wave 120
-(migration 0861) with seven other guides: Questions freelancers ask, Write a proposal that wins, Freelancer quick
+(migration 0881) with seven other guides: Questions freelancers ask, Write a proposal that wins, Freelancer quick
 start, Compare proposals and hire, Agreements and signing, Change your plan, Fees, minimums and refunds.
 
 ## Settings and switches it uses
@@ -122,4 +122,4 @@ Asked 2026-12-24 with recommended answers; Stacey: "Build with your answers".
 - The agency split screens and the custom plan screens compare against the paid plans' fee. They differ only for an
   agency owner on Free, which the plans do not allow, and for a custom plan given to a freelancer on Free.
 - Restoring an old version of the Freelancer Free plan that shows 5% is refused by the fee guard.
-- Running migration 0860 a second time adds two keys twice in one function's text; the result is the same.
+- Running migration 0880 a second time adds two keys twice in one function's text; the result is the same.

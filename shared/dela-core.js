@@ -442,6 +442,7 @@
       bad_region: "Choose the state that issued the license.",
       bad_bar_number: "Enter the bar number as it appears on the state bar record.",
       name_needed: "Enter your name exactly as it appears on the state bar record.",
+      bad_profile_link: "That does not look like a link to a web page. Copy the address of your profile from the state bar's website and paste it here, or leave the box empty.",
       bad_email: "Enter a full email address.",
       free_email: "Use the email on your state bar record or an email at your firm's own domain. Gmail, Yahoo and other free email services do not count. Or choose the video call.",
       already_added: "You already added this license.",

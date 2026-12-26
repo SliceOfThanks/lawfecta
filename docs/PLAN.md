@@ -5,8 +5,18 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 ## Newest (2026-12-24): step 153, hired on the Free plan at 7.5% (paid plans 5%). BUILT AND TESTED, NOT RELEASED (docs/briefs/step-153-free-freelancer-fee.md)
 - Done: the fee by plan, the old rule off, the note and "Update my fee to 5%" on the agreement page, the Subscription page, the proposal form, the admin Plans page, the pricing widgets, eight help guides, the tests.
 - Waiting on Stacey: her OK to release ("do not release until i confirm ok").
-- Needs work at the release: merge the branch the site runs, GitHub Tests, the one AI review, migrations 0860 and 0861, the api, the record; then prepare two test jobs and send the agent check file; Stacey installs the three pricing widgets on the website.
+- Needs work at the release: merge the branch the site runs, GitHub Tests, the one AI review, migrations 0880 and 0881, the api, the record; then prepare two test jobs and send the agent check file; Stacey installs the three pricing widgets on the website.
 - Next: pilot checks 153-1 to 153-3.
+## Newest (2026-12-24): step 154, the bar license pop-up fix and the link to the state bar profile. Built and tested, NOT released: waiting for Stacey's OK (another chat is releasing) (docs/briefs/step-154-license-form-and-bar-link.md)
+- Testing: after the release, Stacey's agent runs docs/tests/step-154-license-form-chatgpt-prompt.md (13 steps, the owner login only).
+- Needs work: nothing known.
+- Waiting on Stacey: her OK to release.
+- Next: on her OK, merge what the site runs then, GitHub Tests, the one AI review, release, license_bar_link to Everyone, the check file, the change log entry and the hand-off.
+
+## Newest (2026-12-24): step 149, Profile audit by Dela AI. RELEASED in record 77 (commit 90d8a80a), profile_audit on for the Lawfecta Team and the access list, profile_audit_score for the Team only (docs/briefs/step-149-profile-audit.md)
+- Next, in order: Stacey's report on the check file (sent 2026-12-24, the two test profiles prepared); the Team-only trial tool and the score trial with a real AI (spread, rewrite lift, cost); then her word for Everyone, with the change log entry and the hand-off at that point.
+- To fix later: the timing check in tests/pw/usage-test.js (admin Trials) that failed once on GitHub.
+
 ## Newest (2026-12-26): step 141 fix, "Import from LinkedIn" seemed to change nothing. RELEASED as record 89, the site runs 51d5400b (docs/briefs/step-141-import-from-linkedin.md, "Fix of 2026-12-25")
 - Done: the cause, the fix in the browser code, the test (tests/pw/linkedin-import-test.js, part 7b), the release, the change log entry.
 - Needs testing: Stacey imports her LinkedIn PDF again on the second test freelancer (docs/PILOT_CHECKS.md, 141-5).
