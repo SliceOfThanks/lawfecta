@@ -23,6 +23,23 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-26 · Version release 87 · The empty strip above the Dela AI header is gone
+For: both attorneys and freelancers, on every plan. Agencies and the Lawfecta Team get it too.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: A thin strip of empty space sat above the Dela AI header, on a phone and on a computer. It is gone, so the header with the Lawfecta logo now starts at the very top of the page and you see a little more of each page.
+
+What is new:
+- The header starts at the top of the page. Open Dela AI (https://www.lawfecta.co/dela) on a phone or a computer. The white header bar with the Lawfecta logo, the Inbox button, the notification bell and your initials is now the first thing on the page. Before, a strip of empty space 10 pixels high sat above it. Why it helps: the page looks cleaner and a little more of it fits on the screen, which matters most on a phone. How to use it: nothing to do, it is the same on every Dela AI page.
+- The same strip under the page is gone too. The website left the same empty space below Dela AI, at the very bottom of the page. That is removed as well.
+
+Things to know:
+- Nothing else on the page moved or changed. No button, menu or setting is different.
+- On an iPhone, Safari may still show some empty space under its address bar above the header. That space is larger than the strip removed here and its cause is still being looked into.
+- If you still see the old strip, refresh the page once.
+
+Help Center: no article, because nothing changes in how you use Dela AI.
+
 ## 2026-12-25 · Version step 149 fix 2 · Profile audit by Dela AI: clearer text, proposals that keep up with your edits, and better drafts from "Write it"
 For: freelancers, on every freelancer plan (Free, Plus, Pro and Business). Agency owners get it for their own freelancer profile.
 Where: Live, on Lawfecta (www.lawfecta.co), for every freelancer.

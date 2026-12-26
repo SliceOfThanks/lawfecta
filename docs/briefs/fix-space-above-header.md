@@ -1,7 +1,7 @@
 # Feature brief: no empty strip above the Dela AI header
 
 Step: fix (no step number)   Spec references: none
-Status: questions answered by Claude (acceleration mode), built, NOT RELEASED (Stacey 2026-12-25: "build but do not release yet")
+Status: questions answered by Claude (acceleration mode), built, RELEASED 2026-12-26 as record 87 (Stacey: "Yes release it")
 
 ## Who
 Every member and the Lawfecta Team, on both sides, on every plan.
@@ -19,7 +19,7 @@ Each time the app starts on a page.
 Measured on the site at 393 and 1440 pixels wide: the website's editor wraps the DELA-App widget in a paragraph, the browser splits it into an empty paragraph above the app and one below, and the website's stylesheet gives every paragraph a 10 pixel bottom margin. The app drew nothing above its header. So 10 pixels came from the page.
 
 ## How it could go wrong
-- A paragraph with words or a picture beside the app is the website's own content: it is left alone (tested).
+- A paragraph with words or a picture beside the app is the website's own content: it is left alone (both tested). A paragraph with only a hard space is hidden (tested). A paragraph with only a line break is left shown.
 - Only paragraphs right beside the app are looked at; scripts and style blocks between are skipped, nothing further away is touched.
 - The paragraph is hidden, not deleted, so the page's own code still finds it.
 
