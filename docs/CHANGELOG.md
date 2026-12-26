@@ -23,6 +23,28 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-26 · Version step 154 · The bar license pop-up works on every screen, and you can add a link to your state bar profile
+For: attorneys.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: An attorney whose bar license is not verified yet gets the pop-up "Add your bar license" when they book a call, send a message or post a gig. On a laptop screen its "Send for the check" button could fall outside the pop-up, so the license could not be sent. That is repaired. Attorneys can also paste the link to their own page on their state bar's website, which helps the Lawfecta Team check the license sooner.
+
+What is new:
+- The pop-up "Add your bar license" can be sent on every screen size. It opens when an attorney without a verified license clicks "Book a call" or "Send message" on a freelancer's profile in "Talent" (https://www.lawfecta.co/dela?tab=talent), or posts a gig. The form now scrolls inside the pop-up, and "Not now" and "Send for the check" stay in view at the bottom. Why it helps: you can send your license right where you were stopped and carry on.
+- A new box, "Link to your state bar profile (optional)". If your state bar has a public page for you (California does, for example), copy its address from your browser and paste it in this box. It is in the pop-up, and on your Profile page (https://www.lawfecta.co/dela?tab=profile) in the card "License verification" under "Add a license", below the box "Name exactly as on the state bar record". Why it helps: the Lawfecta Team opens your page directly, so your license is checked sooner.
+- Add or change the link after sending. While your license is being checked, its row in the card "License verification" on your Profile page has the same box with a "Save the link" button. Paste the address and click "Save the link". To take the link off, empty the box and click "Save the link".
+- If you type the address without https:// in front, Dela AI adds it for you.
+
+Things to know:
+- The link is optional. You can leave the box empty.
+- The link does not verify your license by itself. You still confirm an email or have the short video call with the Lawfecta Team.
+- Only the address of a web page is accepted. Anything else is refused with the message "That does not look like a link to a web page."
+- Only you and the Lawfecta Team see the link. Freelancers do not.
+- The link can be changed only while the license is being checked, and only a limited number of times a day.
+- Dela AI never opens the link; a person on the Lawfecta Team does.
+
+Help Center: "Verify your bar license", https://www.lawfecta.co/dela?tab=help&article=verify-your-license
+
 ## 2026-12-26 · Version step 141 fix (release 89) · "Import from LinkedIn" now shows what it added and what still needs saving
 For: both. Freelancers, agency people and attorneys who fill their profile from their LinkedIn PDF.
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.

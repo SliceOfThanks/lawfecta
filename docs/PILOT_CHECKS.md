@@ -737,3 +737,10 @@ Check 150-3 now reads: "View details" opens the product's own page inside Dela A
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
 | GAP-1 | On a real phone in Safari, signed in, the Dela AI header starts right under Safari's address bar | Stacey sends a picture of the top of https://www.lawfecta.co/dela from her phone after release 87 | Not yet | Her first picture (2026-12-25) showed about 60 pixels of empty space; release 87 removes 10. Her computer picture shows none beyond those 10. If the phone still shows a gap, its cause is Safari or something only the phone shows, and is still to be found |
+
+## The bar license pop-up and the state bar link (step 154, release 90, 2026-12-26, switch license_bar_link on for everyone)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 154-1 | On Stacey's own laptop, the pop-up "Add your bar license" shows "Not now" and "Send for the check" inside the pop-up, and the license can be sent | Her agent's report on docs/tests/step-154-license-form-chatgpt-prompt.md, steps 2 to 5, or her own word | Not yet | Her screenshot of 2026-12-24 showed the button outside the pop-up at a window of about 751 by 693 |
+| 154-2 | A real attorney pastes a real state bar link, and the Lawfecta Team finds it useful on the admin card "Attorney licenses" | The first real license that arrives with a link: the Team opens it and says whether it saved the lookup | Not yet | The link is never proof; the email check or the video call still decides |

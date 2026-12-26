@@ -2,11 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-24): step 154, the bar license pop-up fix and the link to the state bar profile. Built and tested, NOT released: waiting for Stacey's OK (another chat is releasing) (docs/briefs/step-154-license-form-and-bar-link.md)
-- Testing: after the release, Stacey's agent runs docs/tests/step-154-license-form-chatgpt-prompt.md (13 steps, the owner login only).
-- Needs work: nothing known.
-- Waiting on Stacey: her OK to release.
-- Next: on her OK, merge what the site runs then, GitHub Tests, the one AI review, release, license_bar_link to Everyone, the check file, the change log entry and the hand-off.
+## Newest (2026-12-26): step 154, the bar license pop-up fix and the link to the state bar profile. RELEASED as record 90, the site runs b31b4e28, license_bar_link on for everyone (docs/briefs/step-154-license-form-and-bar-link.md)
+- Needs testing: Stacey's agent runs docs/tests/step-154-license-form-chatgpt-prompt.md (13 steps, the owner login only). docs/PILOT_CHECKS.md 154-1 and 154-2.
+- Needs work: the two "Should fix soon" items and the tests of AI review 161 (STATUS.md, step 154).
+- Waiting on Stacey: her agent's report; whether the link box needs the sensitive data notice.
+- Next: the follow-up above as one small release. Every later release from any chat must contain b31b4e28.
 
 ## Newest (2026-12-24): step 149, Profile audit by Dela AI. RELEASED in record 77 (commit 90d8a80a), profile_audit on for the Lawfecta Team and the access list, profile_audit_score for the Team only (docs/briefs/step-149-profile-audit.md)
 - Next, in order: Stacey's report on the check file (sent 2026-12-24, the two test profiles prepared); the Team-only trial tool and the score trial with a real AI (spread, rewrite lift, cost); then her word for Everyone, with the change log entry and the hand-off at that point.
