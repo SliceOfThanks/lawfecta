@@ -71,6 +71,13 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "widgets/pricing/X.html": '<a data-plan="fl_free">Join free</a>\n<li><span>Platform fee (your side)</span><span>7.5%</span></li>'}), [])
         self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "widgets/pricing/X.html": '<a data-plan="fl_pro">Start Pro</a>\n<li><span>Platform fee (your side)</span><span>7.5%</span></li>'}), ["one-platform-fee"])
         self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Plus the platform fee is 5%."}), [])
+        # AI review 164: "free trial" or "Join free" above a paid plan's fee is not the Free plan
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "widgets/pricing/X.html": '<p>7 day free trial</p>\n<a data-plan="fl_pro">Start free trial</a>\n<li><span>Platform fee (your side)</span><span>7.5%</span></li>'}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "Sending proposals is free. The platform fee is 7.5%."}), ["one-platform-fee"])
+        # AI review 164: a help guide must not state the old "subscribe before you sign" rule, or one freelancer fee for every plan
+        self.assertEqual(self.rules({"docs/help/articles/everyone/x.md": "- Freelancers can start on Free. You need Plus or higher only to sign your first agreement."}), ["free-plan-hired"])
+        self.assertEqual(self.rules({"docs/help/articles/everyone/x.md": "Every plan pays {pct:fee.client_bps} on the client side and {pct:fee.freelancer_bps} on the freelancer side."}), ["free-plan-hired"])
+        self.assertEqual(self.rules({"docs/help/articles/everyone/x.md": "You do not need a subscription to be hired. A freelancer on the Free plan pays {pct:fee.freelancer_free_bps}."}), [])
 
     def test_helper_widget_shape(self):
         self.assertEqual(self.rules({"widgets/DELA-Auth.php": "<?php echo 1;"}), ["helper-widget"])

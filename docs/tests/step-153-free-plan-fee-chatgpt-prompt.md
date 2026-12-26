@@ -10,7 +10,7 @@ What was prepared before this test:
 - Two jobs from the test attorney. Each has an agreement of $600 that waits for signatures. Nobody has signed either one.
 - Job A, "TEST 153 Job A: new client matter set up", is with the Free test freelancer. Its page for the freelancer: https://www.lawfecta.co/dela?tab=work&gig=96d95ccb-67c3-4b85-aa10-804bfd2bb199 Its page for the attorney: https://www.lawfecta.co/dela?tab=projects&gig=96d95ccb-67c3-4b85-aa10-804bfd2bb199&view=agreement
 - Job B, "TEST 153 Job B: new client matter set up", is with the Pro test freelancer. Its page for the freelancer: https://www.lawfecta.co/dela?tab=work&gig=e15342a8-5d7f-44a9-9935-79c10aef444d
-- The numbers to expect on $600. On Job A the freelancer's fee is 7.5%, which is $45, and the freelancer receives $555. On Job B the freelancer's fee is 5%, which is $30, and the freelancer receives $570. On both jobs the attorney pays $600 plus a $30 fee, $630 in total.
+- The numbers to expect on $600. On Job A (the Free plan) the freelancer's fee is 7.5%, which is $45, and the freelancer receives $555. On Job B the freelancer's fee is 5%, which is $30, and the freelancer receives $570. On both jobs the attorney pays $600 plus a $30 fee, $630 in total.
 - In this test Job A is signed by the Free test freelancer and then by the test attorney. Job B is not signed by anyone.
 
 What you must not do: do not pay for anything, do not start or change a plan, do not open Stripe, and do not open the website's own admin pages. Where a step says "only look", click nothing.

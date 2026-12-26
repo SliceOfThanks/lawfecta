@@ -80,6 +80,12 @@ def is_test(f):
 
 
 FEE_TEXT = re.compile(r"fee[^.%]{0,60}?([0-9]+(?:\.[0-9]+)?)%|([0-9]+(?:\.[0-9]+)?)% ?(?:platform )?fee", re.I)
+# The Free freelancer plan by name. "free trial", "Join free" and "sending proposals is free" are not the plan (AI review 164)
+FREE_PLAN = re.compile(r"fl_free|free_bps|free_from|\bfree plan|freelancer free|free freelancer|\bon free\b|\bfree: |\| free\b|\bfree \||\"free\"|\bfree \d", re.I)
+# Step 153: a freelancer on Free is hired with no subscription, and the freelancer fee is not the same on every plan.
+# A help guide must not say otherwise (AI review 164: "Plans and limits" kept both lines after the release)
+OLD_HIRE_RULE = re.compile(r"\b(need|needs|must|have to|has to|required)\b[^.\n]{0,60}(plus|paid plan|subscription|subscribe)[^.\n]{0,60}\b(to sign|before you sign|before signing|to be hired|to accept)|subscribe when hired", re.I)
+ONE_FL_FEE = re.compile(r"every plan pays[^\n]*\{pct:fee\.freelancer_bps\}", re.I)
 FEE_TEXT_DIRS = ("widgets/", "docs/handoffs/", "docs/help/", "docs/briefs/", "docs/tests/", "docs/reviews/", "docs/handoff/", "STATUS.md", "CLAUDE.md")
 
 
@@ -139,8 +145,18 @@ def check(files):
                     v = float(m.group(1) or m.group(2))
                     if v not in fee_pcts:
                         add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}%. The only platform fees are {', '.join(f'{x:g}%' for x in sorted(fee_pcts))} (7.5% is for a freelancer on Free); no plan lowers them.")
-                    elif v == free_pct and not re.search(r"\bfree\b|fl_free|free_bps|free_from", " ".join(lines[max(0, n - 4):n]), re.I):  # this line or the three above it (a widget names the plan on the line above its fee row)
+                    elif v == free_pct and not FREE_PLAN.search(" ".join(lines[max(0, n - 4):n])):  # this line or the three above it (a widget names the plan on the line above its fee row)
                         add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}% where neither this line nor the three above it name the Free plan. {v:g}% is only for a freelancer on the Free plan; every other plan and every attorney pays less. Name the Free plan next to it.")
+
+        if f.startswith("docs/help/articles/"):
+            for n, line in enumerate(lines, 1):
+                if "rules-ok:" in line:
+                    continue
+                m = OLD_HIRE_RULE.search(line)
+                if m and not re.search(r"\b(no|not|without|never)\b", line[:m.end()], re.I):
+                    add(f, n, "free-plan-hired", "This reads as if a freelancer needs a paid plan to sign or be hired. Since step 153 a freelancer on Free is hired with no subscription. Say so, or reword.")
+                if ONE_FL_FEE.search(line):
+                    add(f, n, "free-plan-hired", "This says every plan pays the paid plans' freelancer fee. A freelancer on Free pays fee.freelancer_free_bps. Name both.")
 
         # BD widget rules
         if f.startswith("widgets/") and f.endswith((".php", ".html")):  # .html: code pasted in the website's head box (same rules)
