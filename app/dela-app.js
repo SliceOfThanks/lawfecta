@@ -18200,7 +18200,7 @@
 
   // ---------- Step 146: Marketplace and Resources in Community (docs/briefs/step-146-community-market.md) ----------
   // Behind the switch community_market, and only inside the new Community (community_hub). The row of links gets
-  // "Learning" (Resources, Events) for every member and "Marketplace" (Member Services, Member Promotions) for
+  // "Learning" (Resources; Events is a link of its own since 2026-12-25) for every member and "Marketplace" (Member Services, Member Promotions) for
   // attorneys, as Stacey's mockups draw them. The Marketplace shows the Services and Promotions of step 83, which stay
   // under Talent as they are. Resources are published by the Lawfecta Team in the admin area.
   function hubMarketOn() { return hubOn() && !!(me.switches || {}).community_market; }
@@ -18216,7 +18216,9 @@
   function hubMarketViews(views, pagesOn) {
     var out = [];
     views.forEach(function (x) {
-      if (x[0] === "events") { out.push(["resources", "Resources", "learning"]); out.push([x[0], x[1], "learning"]); }
+      // Stacey 2026-12-25: "Events should be its own tab not under learning". Resources stays in "Learning"; Events
+      // is a link of its own in the row, right after it
+      if (x[0] === "events") { out.push(["resources", "Resources", "learning"]); out.push([x[0], x[1]]); }
       else out.push(x);
     });
     if (!pagesOn) out.push(["resources", "Resources", "learning"]);

@@ -135,7 +135,24 @@
     };
   };
 
+  // Fix (Stacey 2026-12-25, a strip of empty space above the header on a phone and on a computer): the website's
+  // editor wraps the widget in a paragraph. The browser splits that into an empty paragraph above the app and one
+  // below it, and the website gives every paragraph a 10 pixel margin. An empty paragraph right beside the app is
+  // hidden. A paragraph with words or a picture in it is left alone, and so is everything further away.
+  D.noGapAround = function (root) {
+    if (!root || !root.parentNode) return;
+    function empty(el) { return el.tagName === "P" && !el.children.length && !String(el.textContent || "").trim(); }
+    ["previousElementSibling", "nextElementSibling"].forEach(function (side) {
+      for (var n = root[side]; n; n = n[side]) {
+        if (n.tagName === "SCRIPT" || n.tagName === "STYLE") continue;
+        if (!empty(n)) break;
+        n.style.display = "none";
+      }
+    });
+  };
+
   D.mount = function (root) {
+    D.noGapAround(root);
     D.clear(root);
     var host = D.h("div", { class: "dela-host" });
     root.appendChild(host);
