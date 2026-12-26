@@ -8701,7 +8701,8 @@
     if (key === "headline") return "basics";
     if (key === "summary") return fm ? "basics" : "summary";
     if (key === "experience" || key === "education") return "experience";
-    if (key === "firm") return "contact";
+    // Fix (AI review 160): the firm name and the role are in "Basics" on the attorney form, the only side that is offered Firm
+    if (key === "firm") return "basics";
     return attSide ? "practice" : "services";
   }
   // Fix (Stacey 2026-12-25, her import on the second test freelancer "didn't change anything"): what "Add to my

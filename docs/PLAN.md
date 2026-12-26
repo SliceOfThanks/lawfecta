@@ -12,12 +12,11 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Next, in order: Stacey's report on the check file (sent 2026-12-24, the two test profiles prepared); the Team-only trial tool and the score trial with a real AI (spread, rewrite lift, cost); then her word for Everyone, with the change log entry and the hand-off at that point.
 - To fix later: the timing check in tests/pw/usage-test.js (admin Trials) that failed once on GitHub.
 
-
-## Newest (2026-12-25): step 141 fix, "Import from LinkedIn" seemed to change nothing. BUILT AND TESTED, NOT RELEASED (docs/briefs/step-141-import-from-linkedin.md, "Fix of 2026-12-25")
-- Done: the cause found (the import worked; three sections were unticked, four were added to the form and never saved); the fix in the browser code; the test (tests/pw/linkedin-import-test.js, part 7b).
-- Waiting on Stacey: her word to release.
-- At release, in this order: merge what the site runs; GitHub Tests; the one AI review; record the version. Browser code only.
-- Needs testing after the release: Stacey imports her LinkedIn PDF again on the second test freelancer (docs/PILOT_CHECKS.md, 141-5).
+## Newest (2026-12-26): step 141 fix, "Import from LinkedIn" seemed to change nothing. RELEASED as record 89, the site runs 51d5400b (docs/briefs/step-141-import-from-linkedin.md, "Fix of 2026-12-25")
+- Done: the cause, the fix in the browser code, the test (tests/pw/linkedin-import-test.js, part 7b), the release, the change log entry.
+- Needs testing: Stacey imports her LinkedIn PDF again on the second test freelancer (docs/PILOT_CHECKS.md, 141-5).
+- Done 2026-12-26: the tests AI review 160 asked for.
+- Built, not released: the one fault they found (an attorney who adds only "Firm" landed on "Contact details"; the boxes are in "Basics"). It waits for a later release that contains the branch claude/gracious-bohr-lz9eai. Stacey 2026-12-26: no release from this chat; another chat releases.
 
 ## Newest (2026-12-26): fix for the empty strip above the header. RELEASED as record 87, to everyone (docs/briefs/fix-space-above-header.md)
 - The 10 pixels the website's empty paragraph added above and below the app are gone (shared/dela-core.js, tests/pw/page-gap-test.js). The site runs 02cb483e.
