@@ -4,7 +4,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-25): fix for the empty strip above the header. BUILT, NOT RELEASED (docs/briefs/fix-space-above-header.md)
 - The 10 pixels the website's empty paragraph adds above the app are removed by the app when it starts (shared/dela-core.js, tests/pw/page-gap-test.js).
-- Waiting on Stacey: her word to release, and a picture of the top of the page from her computer, signed in, to find the other 50 pixels her phone shows.
+- Waiting on Stacey: her word to release. Her computer picture (2026-12-26) shows only the thin strip, so the other 50 pixels on her phone are not from the website page; look again on the phone after the release.
 
 ## Newest (2026-12-24): step 152, the profile as an attorney sees it, redesigned. RELEASED as record 81 to the Lawfecta Team and the test accounts (docs/briefs/step-152-attorney-profile-redesign.md)
 - RELEASED 2026-12-25 as record 81 (commit d7adecd7a4590fd3cff44e0b253584583873294c, api function version 276, migrations 0840_talent_profile_v2 and 0841_help_talent_profile_v2, sealed, health good, GitHub Tests run 51691955653, AI review issue 152 with no Must fix). It holds release 80 (profile audit chat) and the Community fix b7af038e. Switch talent_profile_v2 = list (the Lawfecta Team and the access list, which holds only test accounts). Members see nothing new. No change log entry and no hand-off yet: both come when the switch goes to everyone. Check file sent: docs/tests/step-152-talent-profile-chatgpt-prompt.md (test freelancer, then test attorney; both signed in from a browser on 2026-12-24).

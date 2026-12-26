@@ -34,7 +34,7 @@ None. A layout fix with no switch.
 2. Hide or delete the empty paragraph? Answer: hide.
 
 ## Not explained yet
-Stacey's phone picture shows about 60 pixels, so about 50 are not from this cause. The page's code and the website's stylesheets hold no rule for signed-in members and no banner. Two candidates, not confirmed: something the website prints only for a signed-in member, or Safari on the phone. Waiting on a picture of the top of the page from Stacey's computer, signed in.
+Stacey's phone picture shows about 60 pixels, so about 50 are not from this cause. The page's code and the website's stylesheets hold no rule for signed-in members and no banner. Two candidates, not confirmed: something the website prints only for a signed-in member, or Safari on the phone. Stacey sent the computer picture 2026-12-26 (a test account, signed in, Profile page): only the thin strip is above the header there. So the website adds nothing more for a signed-in member, and the extra space on the phone is not from the page layout found here. Safari on the phone is the candidate left, not confirmed. To look again on the phone after this fix is released.
 
 ## Success looks like
 tests/pw/page-gap-test.js: at a phone width and a computer width the app starts at 0 pixels, nothing is left under it, and a paragraph with words stays. On the real page in a test browser, with the fix applied: 10 pixels before, 0 after, at both widths.
