@@ -23,6 +23,26 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-26 · Version step 141 fix (release 89) · "Import from LinkedIn" now shows what it added and what still needs saving
+For: both. Freelancers, agency people and attorneys who fill their profile from their LinkedIn PDF.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: After an import, some members saw a profile that looked unchanged. The import had worked, but the screen did not say which sections were left out, where the added ones went, or that they still had to be saved. The review screen and the Profile page now say all three.
+
+What is new:
+- On the Profile page (https://www.lawfecta.co/dela?tab=profile), click "Import from LinkedIn" in the "Basics" section and upload your LinkedIn PDF as before. On the screen "Review what Dela AI wrote", a note above the sections now names the sections that already have text on your profile and says they are not ticked, for example "Headline, Summary and Experience already have text on your profile, so they are not ticked." Tick a section to replace what is there with what Dela AI wrote.
+- The same note has a new button, "Tick all sections", which ticks every section in one click.
+- After you click "Add to my profile", the page opens on the part of the form that holds the first added section, so you see the new text right away.
+- A note now stays above the form until you save: "From LinkedIn, not saved yet", followed by the sections that were added. It has its own save button, so you do not have to scroll to the bottom of the form.
+- The same note lists the sections that were not changed because they were not ticked, and says how to change them: click "Import from LinkedIn" again and tick them.
+- If you leave or reload the page while imported sections are not saved, your browser asks first, so the import is not lost by accident.
+
+Things to know:
+- Nothing else about the import changed. Dela AI still never replaces text you wrote unless you tick that section, and nothing is saved until you click the save button.
+- The first import is free. A later import uses Dela AI actions, as the upload step of the panel says before the file is read. The same file sent again within a day is not counted twice.
+
+Help Center: "Fill your profile from LinkedIn" (freelancers) and its attorney version, in the Help Center at https://www.lawfecta.co/dela?tab=help. The steps in both articles are unchanged.
+
 ## 2026-12-25 · Version step 152 (open to everyone) · A new look for the freelancer profile that attorneys open from Talent
 For: both. Attorneys read the page. Freelancers and agency owners see their own page the same way with "Preview profile".
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.
