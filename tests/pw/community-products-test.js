@@ -105,10 +105,10 @@ async function readNow(browser, expect) {
     let s = await open(browser, ATT, "&tab=community"), p = s.page;
     await dela(p).locator("#hb-nav").waitFor();
     const navOff = await navNames(p);
-    ok(navOff.join("|") === "Overview|Discussions|Articles|Learning|Marketplace", "switch off: no \"Courses & Products\" in the row of links: " + navOff.join("|"));
+    ok(navOff.join("|") === "Overview|Discussions|Articles|Learning|Events|Marketplace", "switch off: no \"Courses & Products\" in the row of links: " + navOff.join("|"));
     await dela(p).locator("#hb-g-learning").click();
     const menuOff = await sr(p, "return [...r.querySelectorAll('details[data-group=learning] .hb-menu button')].map((b) => b.textContent.trim())");
-    ok(menuOff.join("|") === "My Programs|Resources|Events", "switch off: the Learning menu is as it was: " + menuOff.join("|"));
+    ok(menuOff.join("|") === "My Programs|Resources", "switch off: the Learning menu is as it was: " + menuOff.join("|"));
     ok(await sr(p, "return !r.querySelector('#hb-products-tile') && !r.querySelector('#hb-learn-offer')"), "switch off: no button on the Overview");
     await s.ctx.close();
     s = await open(browser, ATT, "&tab=community&view=products"); p = s.page;
@@ -325,7 +325,7 @@ async function readNow(browser, expect) {
     s = await open(browser, FL, "&tab=community"); p = s.page;
     await dela(p).locator("#hb-g-learning").click();
     const menu = await sr(p, "return [...r.querySelectorAll('details[data-group=learning] .hb-menu button')].map((b) => b.textContent.trim())");
-    ok(menu.join("|") === "My Programs|Courses & Products|Resources|Events", "in the Learning menu, \"Courses & Products\" sits after \"My Programs\" and before \"Resources\": " + menu.join("|"));
+    ok(menu.join("|") === "My Programs|Courses & Products|Resources" && (await navNames(p)).indexOf("Events") === (await navNames(p)).indexOf("Learning") + 1, "in the Learning menu, \"Courses & Products\" sits after \"My Programs\" and before \"Resources\", and Events is a link of its own right after \"Learning\": " + menu.join("|"));
     await shot(p, "05-learning-menu");
     // My Programs' empty state links to the page
     await dela(p).locator('#hb-nav button[data-view="learning"]').click();
@@ -483,6 +483,23 @@ async function readNow(browser, expect) {
     ok((await p.evaluate(() => document.documentElement.scrollWidth)) <= 391, "the admin page Products has no sideways scroll on a phone");
     await shot(p, "13-phone-admin");
     await s.ctx.close();
+    // Step 150b fix 1: the website's own header bar ("My Account") and footer are not shown inside Dela AI.
+    // On the real site the product's page and Dela AI share one address (www.lawfecta.co), so Dela AI may reach into
+    // the frame. Here the two addresses differ, so this browser is started without that wall, as on the real site.
+    {
+      const same = await chromium.launch({ args: ["--disable-web-security", "--disable-site-isolation-trials"] });
+      try {
+        const s2 = await open(same, ATT, "&tab=community&view=products&product=7501"), p2 = s2.page;
+        await frameOf(p2).locator("#enroll").waitFor({ state: "visible", timeout: 15000 });
+        await dela(p2).locator("#pr-frame iframe.on").waitFor({ timeout: 15000 });
+        ok(!(await frameOf(p2).locator("#bd-account").isVisible()) && !(await frameOf(p2).locator("#bd-head").isVisible()), "inside Dela AI the website's header bar with \"My Account\" is not shown");
+        ok(!(await frameOf(p2).locator("#bd-foot").isVisible()), "inside Dela AI the website's footer is not shown");
+        ok(await frameOf(p2).locator("#product-h").isVisible() && await frameOf(p2).getByRole("button", { name: "Enroll Now" }).isVisible(), "the product's own part of the page, with \"Enroll Now\", is still shown");
+        await frameOf(p2).getByRole("button", { name: "Enroll Now" }).click();
+        ok(await frameOf(p2).locator("#review").isVisible(), "with the header left out, \"Enroll Now\" still opens \"Review Order\" inside the frame");
+        await s2.ctx.close();
+      } finally { await same.close(); }
+    }
     console.log("community products browser tests passed:", passed);
   } finally {
     await website({}).catch(() => null);

@@ -18248,7 +18248,7 @@
 
   // ---------- Step 146: Marketplace and Resources in Community (docs/briefs/step-146-community-market.md) ----------
   // Behind the switch community_market, and only inside the new Community (community_hub). The row of links gets
-  // "Learning" (Resources, Events) for every member and "Marketplace" (Member Services, Member Promotions) for
+  // "Learning" (Resources; Events is a link of its own since 2026-12-25) for every member and "Marketplace" (Member Services, Member Promotions) for
   // attorneys, as Stacey's mockups draw them. The Marketplace shows the Services and Promotions of step 83, which stay
   // under Talent as they are. Resources are published by the Lawfecta Team in the admin area.
   function hubMarketOn() { return hubOn() && !!(me.switches || {}).community_market; }
@@ -18264,7 +18264,9 @@
   function hubMarketViews(views, pagesOn) {
     var out = [];
     views.forEach(function (x) {
-      if (x[0] === "events") { out.push(["resources", "Resources", "learning"]); out.push([x[0], x[1], "learning"]); }
+      // Stacey 2026-12-25: "Events should be its own tab not under learning". Resources stays in "Learning"; Events
+      // is a link of its own in the row, right after it
+      if (x[0] === "events") { out.push(["resources", "Resources", "learning"]); out.push([x[0], x[1]]); }
       else out.push(x);
     });
     if (!pagesOn) out.push(["resources", "Resources", "learning"]);
@@ -18683,7 +18685,13 @@
       var wait = h("p", { class: "muted pg-wait", text: w.wait || "Opening the tool..." });
       var fr = h("iframe", { class: "pg-if", title: r.tool.title, src: r.url, referrerpolicy: "strict-origin-when-cross-origin", allow: w.allow || "clipboard-write; fullscreen" });
       var timer = setTimeout(function () { if (fr.isConnected) fallback(); }, Math.max(3, Number(r.wait_seconds) || 0) * 1000);
-      fr.addEventListener("load", function () { clearTimeout(timer); wait.remove(); fr.classList.add("on"); });
+      fr.addEventListener("load", function () {
+        clearTimeout(timer);
+        // A product's page is the website's whole page: its own header bar and footer are left out, so the page
+        // inside Dela AI shows the product only. Every page the frame loads gets this, also after a link in it
+        if (w.hide) { try { var fd = fr.contentDocument; if (fd && fd.head && !fd.getElementById("dela-hide")) { var st = fd.createElement("style"); st.id = "dela-hide"; st.textContent = w.hide + "{display:none!important}body{padding-top:0!important;margin-top:0!important}"; fd.head.appendChild(st); } } catch (eh) { /* a page of another site keeps its own look */ } }
+        wait.remove(); fr.classList.add("on");
+      });
       fr.addEventListener("error", function () { clearTimeout(timer); fallback(); });
       wrap.appendChild(wait); wrap.appendChild(fr);
     }
@@ -19117,7 +19125,7 @@
       box.appendChild(h("div", { class: "pg-toolbar" }, back, h("a", { class: "pg-btn o", id: "pr-site", href: x.url, target: "_blank", rel: "noopener noreferrer", "aria-label": "Open on the Lawfecta website: " + x.title + " (opens in a new tab)" }, "Open on the Lawfecta website")));
       box.appendChild(h("div", { class: "pg-head" }, h("h2", { id: "pr-name", text: x.title }), h("p", { class: "hb-sub", id: "pr-sub", text: ["Lawfecta", x.category, x.price].filter(Boolean).join(" · ") })));
       var frame = pgFrame({ url: x.url, tool: { title: x.title }, wait_seconds: r.wait_seconds }, { wait: "Opening the page...", failed: "This page did not open here",
-        why: "It may need a moment, or your browser may have stopped it. You can open it on the Lawfecta website.", out: "Open on the Lawfecta website", allow: "payment; clipboard-write; fullscreen" });
+        why: "It may need a moment, or your browser may have stopped it. You can open it on the Lawfecta website.", out: "Open on the Lawfecta website", allow: "payment; clipboard-write; fullscreen", hide: /^[a-zA-Z0-9 ,.#_>-]{1,300}$/.test(r.hide || "") ? r.hide : "" });
       frame.id = "pr-frame";
       box.appendChild(frame);
       box.appendChild(h("p", { class: "pg-hint", id: "pr-hint", text: "This is the product's page from Lawfecta. You enroll or buy on it. If it stays blank, choose \"Open on the Lawfecta website\"." }));
@@ -21040,6 +21048,7 @@
   var introBook = false;
   function startChat(person, name, btn, book) {
     if (btn) { btn.disabled = true; }
+    introSay("", person);
     api.post("/intro/open", { freelancer: person }).then(function (r) {
       if (btn) btn.disabled = false;
       if (r.ok) introBook = book === true;
@@ -21052,9 +21061,20 @@
         });
         return;
       }
-      if (!r.ok) { D.toast(app, r.reason === "limit_reached" ? "You have started " + r.limit + " new conversations in the last day, which is the limit. Try again tomorrow, or write in one you already have." : INTRO_ERR[r.reason] || D.errorText(r.reason), true); return; }
+      if (!r.ok) { introSay(r.reason === "limit_reached" ? "You have started " + r.limit + " new conversations in the last day, which is the limit. Try again tomorrow, or write in one you already have." : INTRO_ERR[r.reason] || D.errorText(r.reason), person); return; }
       talentInviteFor = null; talentPerson = null; talentAddress(null); talk.thread = r.thread_id; tab = "inbox"; draw();
-    }).catch(function (e) { if (btn) btn.disabled = false; D.toast(app, D.errorText(e.message), true); });
+    }).catch(function (e) { if (btn) btn.disabled = false; introSay(D.errorText(e.message), person); });
+  }
+  // Step 152 fix 2 (Stacey's check of 2026-12-24, step 15): why "Send message" or "Book a call" did not open a
+  // conversation is said in the short notice as before, and on the new profile page it also stays in the "Connect
+  // with" card, where the button is. The notice alone was gone after four seconds and was missed.
+  // An empty text clears the line (a new try starts). The line is written only on the profile of the person the
+  // answer is about: a slow answer must not land in the card of a profile opened meanwhile.
+  function introSay(text, person) {
+    if (text) D.toast(app, text, true);
+    var el = app.querySelector("#tp2-connect-say");
+    if (!el || (el.getAttribute("data-person") || "") !== String(person || "")) return;
+    el.textContent = text; el.hidden = !text;
   }
   function openThread(gigId, freelancer) {
     api.post("/threads/open", { gig_id: gigId, freelancer: freelancer || null }).then(gigOk).then(function (r) { talk.thread = r.id; tab = "inbox"; draw(); }).catch(talkFail);

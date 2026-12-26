@@ -50,7 +50,7 @@ async function waitGone(page, words, ms) {
 const tabNames = async (p) => (await dela(p).getByRole("tab").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim()).join("|");
 const side = (p) => dela(p).locator(".tp2-side");
 const main = (p) => dela(p).locator("#tp2-panel");
-const ATT = 6520, FL = 6521, SPARSE = 6522, AGENCY = 6523;
+const ATT = 6520, FL = 6521, SPARSE = 6522, AGENCY = 6523, BARE = 6524, ATT2 = 6525;
 const pid = (n) => `(select id from people where bd_member_id = ${n})`;
 const SWITCHES = "'flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'reviews', 'past_client_reviews', 'fl_promotions', 'community', 'profile_documents', 'profile_header', 'profile_menu', 'profile_tabs'";
 // A one-page PDF and a one-pixel PNG, small and real
@@ -74,17 +74,25 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     was = await sql(`select key, state from feature_switches where key in (${SWITCHES}, 'talent_profile_v2')`);
     linkedinWas = await sql("select value::text as value from settings where key = 'verify.freelancer_linkedin'");
     await sql(`update feature_switches set state = 'everyone' where key in (${SWITCHES}); update settings set value = 'false' where key = 'verify.freelancer_linkedin'; select 1`);
+    // AI review 152: a second run on the same database starts clean. What an earlier run of this suite left is
+    // taken out first (its samples, its past-client reviews), and every insert below is guarded.
+    await sql(`delete from past_reviews where request_id in ('00000000-0000-4000-8000-000000152001', '00000000-0000-4000-8000-000000152002');
+      delete from past_review_requests where id in ('00000000-0000-4000-8000-000000152001', '00000000-0000-4000-8000-000000152002');
+      delete from files where storage_path like 'tp2/%' and purpose = 'profile'; update feature_switches set state = 'off' where key = 'talent_profile_v2'; select 1`);
     await sql(`insert into people (bd_member_id, display_name, email) values (${ATT}, 'Ada Attorney', '${ATT}@test.invalid'), (${FL}, 'Lena Lane', '${FL}@test.invalid'),
-        (${SPARSE}, 'Sam Sparse', '${SPARSE}@test.invalid'), (${AGENCY}, 'Gia Group', '${AGENCY}@test.invalid') on conflict (bd_member_id) do nothing;
-      select dela_ensure_side(${pid(ATT)}, 'attorney', 'att_pro', 'staff_grant');
-      select dela_ensure_side((select id from people where bd_member_id = x), 'freelancer', 'fl_pro', 'staff_grant') from unnest(array[${FL}, ${SPARSE}, ${AGENCY}]) x;
-      insert into access_list (bd_member_id, channel) select x, 'access' from unnest(array[${ATT}, ${FL}, ${SPARSE}, ${AGENCY}]) x where not exists (select 1 from access_list where bd_member_id = x and channel = 'access' and revoked_at is null);
+        (${SPARSE}, 'Sam Sparse', '${SPARSE}@test.invalid'), (${AGENCY}, 'Gia Group', '${AGENCY}@test.invalid'), (${BARE}, 'Bo Bare', '${BARE}@test.invalid'), (${ATT2}, 'Nell Newlaw', '${ATT2}@test.invalid') on conflict (bd_member_id) do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = x), 'attorney', 'att_pro', 'staff_grant') from unnest(array[${ATT}, ${ATT2}]) x;
+      select dela_ensure_side((select id from people where bd_member_id = x), 'freelancer', 'fl_pro', 'staff_grant') from unnest(array[${FL}, ${SPARSE}, ${AGENCY}, ${BARE}]) x;
+      insert into access_list (bd_member_id, channel) select x, 'access' from unnest(array[${ATT}, ${FL}, ${SPARSE}, ${AGENCY}, ${BARE}, ${ATT2}]) x where not exists (select 1 from access_list where bd_member_id = x and channel = 'access' and revoked_at is null);
+      insert into member_profiles (person_id, side, body, missing, score) select id, 'attorney', '{"firm_name":"Newlaw Office"}', '{}', 100 from people where bd_member_id = ${ATT2} on conflict do nothing;
+      insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) select id, 'freelancer', '{"first_name":"Bo","last_name":"Bare","headline":"Legal transcriptionist"}', '{}', 100, now() from people where bd_member_id = ${BARE} on conflict do nothing;
+      update side_profiles set verification_state = 'verified', readiness_state = 'match_ready' where person_id = ${pid(BARE)} and side = 'freelancer';
       insert into member_profiles (person_id, side, body, missing, score) select id, 'attorney', '{"firm_name":"Attorney Legal"}', '{}', 100 from people where bd_member_id = ${ATT} on conflict do nothing;
-      insert into licenses (person_id, request_id, region, bar_number, bar_key, name_on_record, method, status) select id, 'l', 'TX', 'TP${ATT}', 'TP${ATT}', 'A', 'video', 'verified' from people where bd_member_id = ${ATT};
+      insert into licenses (person_id, request_id, region, bar_number, bar_key, name_on_record, method, status) select id, 'l', 'TX', 'TP${ATT}', 'TP${ATT}', 'A', 'video', 'verified' from people where bd_member_id = ${ATT} and not exists (select 1 from licenses where bar_key = 'TP${ATT}');
       select dela_profile_refresh(${pid(ATT)}, 'attorney');
       insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) select id, 'freelancer', '{"first_name":"Lena","last_name":"Lane","headline":"Family law paralegal for small firms","firm_name":"Lane Legal Support","state":"CA",
         "summary":"## What I do\\nI prepare family law filings and keep the file in order.\\n- Discovery responses\\n- Financial disclosures","experience":"I have ten years in family law firms. I draft discovery responses and disclosures. I keep a document index for every matter.\\n\\n## Earlier\\nLegal assistant at a two-attorney firm.",
-        "education":"Paralegal certificate, ABA approved program","timezone":"Pacific","hours":"9am to 3pm","capacity_hours_week":15,"practice_areas":["Family law"],"skills":["Discovery responses","Calendaring"],"software":["Clio","MyCase"],
+        "education":"Paralegal certificate, ABA approved program","timezone":"Pacific","hours":"9am to 3pm","capacity_hours_week":15,"practice_areas":["Family law","Clio"],"skills":["Discovery responses","Calendaring"],"software":["Clio","MyCase"],
         "services":[{"title":"Discovery responses","for_whom":"Family law firms","price_from_cents":25000,"price_to_cents":40000,"unit":"fixed"},{"title":"Financial disclosures","for_whom":"Solo attorneys","price_from_cents":30000,"price_to_cents":30000,"unit":"fixed"},
           {"title":"Calendar clean-up","for_whom":"","price_from_cents":6000,"unit":"hour"},{"title":"File audit","for_whom":"Small firms"}],"phone":"512-555-0100","website":"https://lena.example.com"}', '{}', 100, now() from people where bd_member_id = ${FL} on conflict do nothing;
       insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) select id, 'freelancer', '{"first_name":"Sam","last_name":"Sparse","headline":"Bookkeeper"}', '{}', 100, now() from people where bd_member_id = ${SPARSE} on conflict do nothing;
@@ -142,6 +150,12 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     ok(mn.includes("I have ten years in family law firms. I draft discovery responses and disclosures. I keep a document index for every matter.") && mn.includes("Member-reported experience.") && !mn.includes("Legal assistant at a two-attorney firm."), "\"Experience at a glance\" is the first paragraph only");
     ok(mn.includes("Specializes in") && mn.includes("Family law") && mn.includes("Professional skills") && mn.includes("Calendaring") && mn.includes("Software & tools") && mn.includes("Clio"), "\"Expertise & capabilities\" has its three rows");
     ok(mn.includes("Discovery checklist.pdf") && mn.includes("PDF · ") && mn.includes("How I organize a family law file") && mn.includes("Read article"), "the Overview shows samples with \"Preview\" and the newest article with \"Read article\"");
+    // Step 152 fix 2 (Stacey's check of 2026-12-24): a name the member gave as a specialty and as a software tool shows once
+    const exp = await main(p).locator(".card", { hasText: "Expertise & capabilities" }).first().innerText();
+    ok(exp.split("Clio").length === 2 && exp.indexOf("Clio") > exp.indexOf("Software & tools"), "a tool that is also listed as a specialty shows once, under \"Software & tools\": " + exp.replace(/\s+/g, " "));
+    await side(p).locator("summary", { hasText: "What the check covers" }).click();
+    sd = await side(p).innerText();
+    ok(sd.includes("Lawfecta completed the LinkedIn check.") && sd.includes("In the LinkedIn check, Lawfecta confirms the member's identity and their LinkedIn profile. It does not rate the quality of their work.") && !sd.includes("The Lawfecta Team") && !sd.includes("bar license"), "\"What the check covers\" on a freelancer's profile speaks of the LinkedIn check, not of a bar license");
     await axe(p, ".tp", "the new profile page, Overview");
     await p.screenshot({ path: path.join(SHOTS, "tp2-overview.png"), fullPage: true });
 
@@ -277,7 +291,7 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     s = await open(browser, ATT, "att_pro", `tab=talent&person=${sam}`); p = s.page;
     t = await waitFor(p, "Connect with Sam");
     mn = await main(p).innerText(); sd = await side(p).innerText();
-    ok(await tabNames(p) === "Overview|Services|Promotions 1|Articles 1|Reviews" || await tabNames(p) === "Overview|Promotions 1|Articles 1|Reviews", "a sparse profile has only the tabs that hold something: " + await tabNames(p));
+    ok(await tabNames(p) === "Overview|Promotions 1|Articles 1|Reviews", "a sparse profile has only the tabs that hold something, and no Services tab without a service: " + await tabNames(p));
     ok(!mn.includes("How I can help your firm") && !mn.includes("Experience at a glance") && !mn.includes("Expertise & capabilities") && mn.includes("No reviews yet") && !sd.includes("Availability & working details"), "a sparse profile shows no empty card");
     ok((await dela(p).locator(".tp2-top").innerText()).includes("LinkedIn check in progress") && (await dela(p).locator(".tp2-top").innerText()).includes("Not taking new work right now") && sd.includes("Lawfecta is checking this member's LinkedIn profile."), "a check in progress and \"Not taking new work right now\" are said plainly");
     await dela(p).getByRole("tab", { name: "Reviews" }).click();
@@ -300,6 +314,194 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     ok(ys.top < ys.side && ys.side < ys.tabs && ys.tabs < ys.main && !ys.wide, "on a narrow screen: the top card, the right column, the tabs, then the tab's content, with no sideways scroll: " + JSON.stringify(ys));
     await p.screenshot({ path: path.join(SHOTS, "tp2-narrow.png"), fullPage: true });
     await s.ctx.close();
+
+    // ---------- AI review 152: the cases the first release left without a test ----------
+    // A member with no service, promotion, sample or article: "A tab shows only when it has something in it"
+    const bo = (await sql(`select id from people where bd_member_id = ${BARE}`))[0].id;
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${bo}`); p = s.page;
+    t = await waitFor(p, "Connect with Bo");
+    // Step 152 fix 2: with no review, "No reviews yet" is not in the top card as well (it was on the page three times)
+    ok(!(await dela(p).locator(".tp2-top").innerText()).includes("No reviews yet") && (await side(p).innerText()).includes("No reviews yet") && (await text(p)).split("No reviews yet").length === 3, "with no review the top card does not say \"No reviews yet\"; the right column and the Overview say it once each");
+    ok(await tabNames(p) === "Overview|Reviews", "a profile with nothing but a headline has the tabs Overview and Reviews only: " + await tabNames(p));
+    ok(!(await side(p).innerText()).includes("promotion") && !(await dela(p).locator(".tp2-top").innerText()).includes("promotion"), "with no promotion there is no promotion card and no promotion link");
+
+    // Two fast clicks on each of the three buttons, in their new place: one request, one conversation, nothing sent twice
+    let intro = 0;
+    p.on("request", (r) => { if (r.url().includes("/intro/open")) intro++; });
+    const threads = async (who) => Number((await sql(`select count(*)::int as n from threads where freelancer_person = '${who}' and intro_attorney = ${pid(ATT)}`))[0].n);
+    await side(p).getByRole("button", { name: "Send message" }).dblclick();
+    await waitGone(p, "Connect with Bo", 15000);
+    ok(intro === 1 && await threads(bo) === 1, "two fast clicks on \"Send message\" ask the server once and open one conversation: " + intro + " requests, " + await threads(bo) + " conversations");
+    await s.ctx.close();
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${gia}`); p = s.page;
+    await waitFor(p, "Connect with this agency");
+    intro = 0; p.on("request", (r) => { if (r.url().includes("/intro/open")) intro++; });
+    await side(p).getByRole("button", { name: "Book a call" }).dblclick();
+    await waitGone(p, "Connect with this agency", 15000);
+    ok(intro === 1 && await threads(gia) === 1, "two fast clicks on \"Book a call\" ask the server once and open one conversation: " + intro + " requests, " + await threads(gia) + " conversations");
+    await s.ctx.close();
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${gia}`); p = s.page;
+    await waitFor(p, "Connect with this agency");
+    // A promotion with no end date (the website allows it): the card has no "Offer ends" row
+    sd = await side(p).innerText();
+    ok(sd.includes("New client discount") && sd.includes("FIRST10") && !sd.includes("Offer ends"), "a promotion with no end date shows in the right column without \"Offer ends\"");
+    await dela(p).getByRole("tab", { name: "Promotions" }).click();
+    await waitFor(p, "What attorneys get");
+    ok(!(await main(p).innerText()).includes("Offer ends") && (await main(p).innerText()).includes("FIRST10"), "and on the Promotions tab without \"Offer ends\"");
+    // AI review 156, gap 1: only what reached this agency is counted, with no time window
+    const invites = async () => Number((await sql(`select count(*)::int as n from notifications where person_id = '${gia}'`))[0].n);
+    const before = await invites();
+    await side(p).getByRole("button", { name: "Invite to gig" }).dblclick();
+    await waitFor(p, "to submit a proposal");
+    ok(await dela(p).getByRole("button", { name: "← Back to the profile" }).count() === 1 && await invites() === before, "two fast clicks on \"Invite to gig\" open the invitation page once and send nothing");
+    await s.ctx.close();
+
+    // The browser's Back and Forward buttons: from the search to a profile, a tab, back, and forward again
+    s = await open(browser, ATT, "att_pro", "tab=talent"); p = s.page;
+    await waitFor(p, "Find a freelancer");
+    await dela(p).locator(".talent-who", { hasText: "Lena" }).first().locator("xpath=..").getByRole("button", { name: "View profile" }).click();
+    await waitFor(p, "Connect with Lena");
+    await dela(p).getByRole("tab", { name: "Reviews" }).click();
+    await waitFor(p, "From past clients (outside Lawfecta)");
+    await p.goBack();
+    await waitGone(p, "Connect with Lena");
+    ok(!p.url().includes("person=") && (await text(p)).includes("Find a freelancer"), "the browser's Back button returns from the profile to the Talent search");
+    await p.goForward();
+    await waitFor(p, "From past clients (outside Lawfecta)");
+    ok(p.url().includes("ptab=reviews") && await dela(p).getByRole("tab", { name: "Reviews" }).getAttribute("aria-selected") === "true", "the browser's Forward button opens the profile again, on the tab that was open");
+    await s.ctx.close();
+
+    // The preview window when something goes wrong, and a reader who may not see samples
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${lena}&ptab=portfolio`); p = s.page;
+    await waitFor(p, "Nothing is downloaded unless you choose \"Download original\".");
+    let docMode = "fail";
+    await p.route("**/freelancers/doc**", async (route) => {
+      if (docMode === "fail") return route.fulfill({ status: 500, contentType: "application/json", body: "{\"ok\":false,\"reason\":\"server\"}" });
+      if (docMode === "slow") { await new Promise((r) => setTimeout(r, 1200)); return route.continue(); }
+      return route.continue();
+    });
+    await main(p).getByRole("button", { name: "Preview Index sample.png" }).click();
+    await dela(p).locator("#tp2-view-note").waitFor();
+    await p.waitForFunction(() => { const n = document.querySelector(".dela-host").shadowRoot.querySelector("#tp2-view-note"); return n && n.textContent !== "Loading the preview..."; });
+    const failNote = await dela(p).locator("#tp2-view-note").innerText();
+    ok(failNote === "The preview could not be shown." || failNote === "This file is no longer shared.", "when the server fails, the preview window says so in plain words: " + failNote);
+    await dela(p).getByRole("dialog").getByRole("button", { name: "Download original" }).click().catch(() => {});
+    await p.waitForTimeout(600);
+    ok(!/undefined|\[object|TypeError/.test(await dela(p).getByRole("dialog").innerText()), "\"Download original\" with the server failing shows a plain message: " + (await dela(p).getByRole("dialog").innerText()).replace(/\s+/g, " ").slice(-120));
+    await dela(p).getByRole("button", { name: "Close", exact: true }).click();
+    docMode = "slow";
+    await main(p).getByRole("button", { name: "Preview Index sample.png" }).click();
+    await waitFor(p, "Loading the preview...");
+    await dela(p).getByRole("button", { name: "Close", exact: true }).click();
+    await p.waitForTimeout(1800);
+    ok(await dela(p).getByRole("dialog").count() === 0 && await dela(p).locator("#tp2-view-img").count() === 0 && (await main(p).innerText()).includes("Index sample.png"), "closing the window while the preview loads leaves the list as it was, and nothing appears later");
+    await s.ctx.close();
+    s = await open(browser, ATT, "att_pro", "tab=home"); p = s.page;
+    await p.route("**/freelancers/profile**", async (route) => { const r = await route.fetch(), j = await r.json(); j.samples_allowed = false; j.samples = []; await route.fulfill({ response: r, json: j }); });
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=att_pro&tab=talent&person=${lena}&ptab=portfolio`);
+    await waitFor(p, "Work samples are shown to members who hire.");
+    ok(await dela(p).getByRole("tab", { name: "Portfolio" }).getAttribute("aria-selected") === "true" && await main(p).getByRole("button", { name: /^Preview / }).count() === 0, "a reader who may not see samples gets \"Work samples are shown to members who hire.\" and no file");
+    await s.ctx.close();
+
+    // An attorney whose license is not verified: the buttons are there, and no conversation opens
+    s = await open(browser, ATT2, "att_pro", `tab=talent&person=${lena}`); p = s.page;
+    await waitFor(p, "Connect with Lena");
+    const made0 = Number((await sql(`select count(*)::int as n from threads where intro_attorney = ${pid(ATT2)}`))[0].n);
+    await side(p).getByRole("button", { name: "Send message" }).click();
+    await p.waitForTimeout(1500);
+    t = await text(p);
+    ok(Number((await sql(`select count(*)::int as n from threads where intro_attorney = ${pid(ATT2)}`))[0].n) === made0 && made0 === 0 && /license|License/.test(t), "an attorney without a verified license gets no conversation from \"Send message\", and the page speaks of the license");
+    await s.ctx.close();
+
+    // Step 152 fix 2 (Stacey's check of 2026-12-24, step 15): a freelancer who is hidden from Talent cannot be written
+    // to. "Send message" then says why in the "Connect with" card and the words stay; before, only a notice at the
+    // bottom of the screen said it, for four seconds.
+    await sql(`update side_profiles set readiness_state = 'incomplete' where person_id = '${sam}' and side = 'freelancer'; select 1`);
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${sam}`); p = s.page;
+    await waitFor(p, "Connect with Sam");
+    ok(await dela(p).locator("#tp2-connect-say").isHidden(), "the \"Connect with\" card says nothing extra before a button is used");
+    await side(p).getByRole("button", { name: "Send message" }).click();
+    await dela(p).locator("#tp2-connect-say").waitFor({ state: "visible" });
+    await p.waitForTimeout(5000);
+    ok(await dela(p).locator(".toast").count() === 0 && await dela(p).locator("#tp2-connect-say").innerText() === "This freelancer is not taking new conversations right now." && (await side(p).innerText()).includes("Connect with Sam"), "when the freelancer cannot be written to, the reason stays in the \"Connect with\" card after the short notice is gone");
+    ok(Number((await sql(`select count(*)::int as n from threads where freelancer_person = '${sam}'`))[0].n) === 0, "and no conversation was made");
+    // A new try clears the line while the answer is on its way, and an answer about another person is not written here
+    let held = null;
+    await p.route("**/intro/open", (route) => { held = route; });
+    await side(p).getByRole("button", { name: "Send message" }).click();
+    await p.waitForTimeout(500);
+    ok(await dela(p).locator("#tp2-connect-say").isHidden(), "a second click clears the earlier reason while the new answer is on its way");
+    // AI review 156, gap 5: the other profile is really opened while the answer is held
+    await dela(p).getByRole("button", { name: "← Back to Talent search" }).click();
+    await waitFor(p, "freelancers found");
+    await dela(p).locator(".talent-who", { hasText: "Lena" }).first().locator("xpath=ancestor::*[.//button[normalize-space()='View profile']][1]").getByRole("button", { name: "View profile" }).first().click();
+    await waitFor(p, "Connect with Lena");
+    await held.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, reason: "freelancer_not_available" }) });
+    await p.waitForTimeout(800);
+    ok((await side(p).innerText()).includes("Connect with Lena") && await dela(p).locator("#tp2-connect-say").isHidden(), "a slow answer about one freelancer is not written into the \"Connect with\" card of the freelancer opened meanwhile");
+    await p.unroute("**/intro/open");
+    await s.ctx.close();
+    // AI review 156, gap 4: no answer at all, a server error and the daily limit each leave their reason in the card,
+    // and the button can be used again
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${sam}`); p = s.page;
+    await waitFor(p, "Connect with Sam");
+    const sayEl = dela(p).locator("#tp2-connect-say"), sendBtn = side(p).getByRole("button", { name: "Send message" });
+    const failWith = async (how, what) => {
+      await p.route("**/intro/open", how);
+      await sendBtn.click();
+      await sayEl.waitFor({ state: "visible" });
+      const said = await sayEl.innerText();
+      ok(said.length > 10 && await sendBtn.isEnabled(), what + ": the card says \"" + said + "\" and \"Send message\" can be clicked again");
+      await p.unroute("**/intro/open");
+      return said;
+    };
+    await failWith((route) => route.abort(), "a dropped connection");
+    await failWith((route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "error_500" }) }), "a server error");
+    const lim = await failWith((route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, reason: "limit_reached", limit: 7 }) }), "the daily limit");
+    ok(lim === "You have started 7 new conversations in the last day, which is the limit. Try again tomorrow, or write in one you already have.", "the daily limit message carries the number the server sent");
+    await s.ctx.close();
+    // "What the check covers" does not say the check was done on a profile whose check is not completed
+    await sql(`update side_profiles set readiness_state = 'match_ready', verification_state = 'not_started' where person_id = '${sam}' and side = 'freelancer'; select 1`);
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${sam}`); p = s.page;
+    await waitFor(p, "Connect with Sam");
+    await side(p).locator("summary", { hasText: "What the check covers" }).click();
+    const cov = await side(p).innerText();
+    ok(cov.includes("LinkedIn check not completed") && cov.includes("In the LinkedIn check, Lawfecta confirms the member's identity and their LinkedIn profile.") && !cov.includes("checked this member's identity"), "on a profile whose check is not completed, \"What the check covers\" does not say the check was done");
+    await s.ctx.close();
+    await sql(`update side_profiles set verification_state = 'verified' where person_id = '${sam}' and side = 'freelancer'; select 1`);
+
+    // The switch at "staff" (the Lawfecta Team only): a member outside the Team keeps today's page
+    // (AI review 156, gap 6: the switch is put back even when a check in between fails)
+    await sql("update feature_switches set state = 'staff' where key = 'talent_profile_v2'; select 1");
+    try {
+      s = await open(browser, ATT, "att_pro", `tab=talent&person=${lena}&ptab=reviews`); p = s.page;
+      await waitFor(p, "At a glance");
+      ok(await dela(p).locator(".tp2").count() === 0 && await dela(p).locator(".tp-head").count() === 1, "with the switch on for the Lawfecta Team only, a member outside the Team gets today's page");
+      await s.ctx.close();
+    } finally { await sql("update feature_switches set state = 'everyone' where key = 'talent_profile_v2'; select 1"); }
+
+    // The Overview's counts come from the settings: one sample before "View portfolio", one promotion in the right column
+    const counts = await sql("select key, value::text as value from settings where key in ('profile.overview_samples', 'profile.side_promotions')");
+    await sql("update settings set value = '1' where key = 'profile.overview_samples'; select 1");
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${lena}`); p = s.page;
+    await waitFor(p, "How I can help your firm");
+    ok(await main(p).locator(".card", { hasText: "View portfolio" }).locator(".tp2-file").count() === 1, "the Overview shows as many samples as the setting profile.overview_samples says (1 here)");
+    await s.ctx.close();
+    await sql("update settings set value = '3' where key = 'profile.overview_samples'; select 1");
+    s = await open(browser, ATT, "att_pro", `tab=talent&person=${lena}`); p = s.page;
+    await waitFor(p, "How I can help your firm");
+    ok(await main(p).locator(".card", { hasText: "View portfolio" }).locator(".tp2-file").count() === 3, "and 3 when the setting says 3");
+    await s.ctx.close();
+    // AI review 156, gap 2: the agency has three promotions; the right column shows as many as profile.side_promotions says
+    try {
+      for (const n of [1, 2]) {
+        await sql(`update settings set value = '${n}' where key = 'profile.side_promotions'; select 1`);
+        s = await open(browser, ATT, "att_pro", `tab=talent&person=${gia}`); p = s.page;
+        await waitFor(p, "Connect with this agency");
+        ok(await side(p).locator(".tp2-ps").count() === n && (await tabNames(p)).includes("Promotions 3"), "with three promotions and profile.side_promotions at " + n + ", the right column shows " + n + " and the tab counts all 3");
+        await s.ctx.close();
+      }
+    } finally { for (const c of counts) await sql(`update settings set value = '${c.value}'::jsonb where key = '${c.key}'; select 1`); }
 
     // ---------- The owner: editing stays on today's page, "Preview as attorney" is the new one ----------
     s = await open(browser, FL, "fl_pro", "tab=profile"); p = s.page;

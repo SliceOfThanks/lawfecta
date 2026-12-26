@@ -146,3 +146,12 @@ Where it stands: the profile audit (step 149) is open to every freelancer as rel
    - Look again at how far a first audit of a middling profile moves between runs (up to 10 points in the second trial, enough to cross a band). Members do not see it move, because a line is judged again only when its box changed.
    - The client information reminder stops a profile whose own work is health related (a medical records summarizer in the second trial). Check it against real members (pilot check 149-3).
    - Then Stacey decides whether profile_audit_score opens to members.
+
+## 2027: Community and Courses & Products, the non-critical follow-ups (Stacey 2026-12-25: "onlt build critical things otherwise add to 2027 roadmap")
+Left open by AI reviews 149, 150 and 154 and by the agent reports. None stops a member from using Community. Each fix ships with its test.
+1. Courses & Products, behaviour: an open product closes when the member leaves Community by the left menu; a second click on "View details" does not add a second Back step; "Try again" on a failed one-product read; the last list is kept when the website briefly answers "not found"; ordinary posts are still read when the groups list answers an error.
+2. Courses & Products, tests only: a group product (long number) on the one-product read and "You have this" with the group's own product id; a test that fails without the date fix; a closed workspace on dela_products_one; migration 0848 leaves an edited field list alone; the finance role and audit row on the admin "Products" read; more than one page of products.
+3. Help articles and pictures: "up to an hour" reworded from the setting; community-hub.md row of links; community-vault.md steps 1, 4 and 5 and picture 2; the older community.md; the Courses & Products pictures retaken with real products.
+4. Community, smaller items: a browser test that clicks the "Events" link in the row and a check that one menu closes when another opens (AI review 157); the picture community-market/1.png retaken; the label count sent to members covers every space; a closed discussion in the label count; reworded messages; steadier gen-bg-test.js.
+5. A product page template on the website without the site header and footer, so the page inside Dela AI shows the product only.
+Built sooner only if Stacey or a member reports that one of these blocks real use.
