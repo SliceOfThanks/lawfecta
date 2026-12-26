@@ -1,7 +1,7 @@
 # Feature brief: the Admin plan opens the website's /account pages (fix)
 
 Step: fix, 2026-12-24   Spec references: none (website head script DELA-No-Website-Dashboard, steps 101 and 107b)
-Status: questions answered by Claude (acceleration mode), built, NOT installed: Stacey 2026-12-24 "do not release until i confirm ok"
+Status: questions answered by Claude (acceleration mode), built, installed on the website 2026-12-25 on Stacey's word
 
 ## Who
 The Lawfecta Team, through a website member on membership plan 4, "Admin - Blog Author". Today that is one member: Team Lawfecta (website member 2387). No attorney or freelancer plan is touched.
