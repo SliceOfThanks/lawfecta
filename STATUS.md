@@ -8,7 +8,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 
 ## 2026-12-26 (UTC) Stacey's report on records 84 and 86
-- Stacey: "Events tab works, header bar is gone". Pilot checks 150b-3 and 150b-5 filled. Still not reported: the buying steps inside the frame ("Enroll Now", "Review Order", the card box): pilot checks 150b-1, 150b-2, 150b-4.
+- Stacey: "Events tab works, header bar is gone". Pilot checks 150b-3 and 150b-5 filled. Then Stacey: "Enroll Now works, payment steps open inside Dela AI" (150b-1 filled). Not reported: a completed real purchase and where the member lands after it (150b-2), and staying signed in inside the frame (150b-4).
 
 ## 2026-12-25 (UTC) RELEASED: record 86, Events is its own link in Community's row
 - Site runs 8cbc2fcd35b5d4a61da86d7caecf47a93f003ab7 (on top of record 85, d780b1fe, merged first on Stacey's word "Merge most recent commit and release"). Migration 0853 applied, api function version 281, health 200, sealed. GitHub Tests run 51810371319 passed on attempt 2; attempt 1 failed only in tests/pw/gen-bg-test.js ("the first writing ends, and the SOP opens by itself"), not touched by this change. AI review issue 157: no must fix; open: a test that clicks the Events link, the menu check that was removed, picture community-market/1.png (2027 roadmap).
