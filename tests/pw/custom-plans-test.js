@@ -148,6 +148,13 @@ const cardText = (p) => card(p).first().innerText();
     await card(p).getByRole("button", { name: /^Take the plan back from / }).click();
     await waitFor(p, "Members on it: 0");
     ok((await sql(`select dela_plan_fee_bps(${person(ATT)}, 'attorney') a`))[0].a === 500, "\"Take back\" puts the member on the standard fee");
+    // Fix (agent check of step 153, step 24): the fee box of a standard plan is locked, and it has to look locked.
+    // It was white with dark text, the same as the two price boxes above it
+    await p.getByRole("button", { name: "Edit", exact: true }).first().click();
+    await waitFor(p, "Back to plans");
+    ok(await sr(p, "const f = r.querySelector('#plan-fee'), m = r.querySelector('.card input[type=number]:not(#plan-fee)'); return f.disabled && getComputedStyle(f).backgroundColor !== getComputedStyle(m).backgroundColor && getComputedStyle(f).cursor === 'not-allowed'"), "the locked fee box of a standard plan is greyed, unlike the price boxes");
+    await p.getByRole("button", { name: "Back to plans" }).click();
+    await card(p).first().waitFor({ timeout: 10000 });
     await card(p).getByLabel("Member number to give " + NAME + " to").fill(String(ATT));
     await card(p).getByRole("button", { name: "Give to this member" }).click();
     await waitFor(p, "Members on it: 1");

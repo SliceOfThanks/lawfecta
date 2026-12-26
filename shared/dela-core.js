@@ -668,7 +668,7 @@ D.openTab = function (getUrl, onFail, opts) {
       // Step 146: the open group in the row of links, and the price on a card, readable on dark
       ".hb-group>summary.on{color:#f19ab8;border-bottom-color:#f19ab8}.hb-price{color:#f19ab8}.hb-listing:nth-child(even) .hb-art{color:#f19ab8}" +
       // Readable text on dark (at least 4.5 to 1): links, outlined buttons, the current tab, labels and blue buttons
-      "a{color:#8cc4ff}.soon{color:#8cc4ff}button.ghost,button.mic{color:#f19ab8}.nav button[aria-current=page]{color:#f19ab8}button.blue,.btn.blue,button.ai-btn.blue{background:#1f6fb2;border-color:#1f6fb2;color:#fff}" +
+      "a{color:#8cc4ff}.soon{color:#8cc4ff}button.ghost,.btn.ghost,button.mic{color:#f19ab8}.nav button[aria-current=page]{color:#f19ab8}button.blue,.btn.blue,button.ai-btn.blue{background:#1f6fb2;border-color:#1f6fb2;color:#fff}" +
       // UI review 2026-11-08: lighter text links, clear selected filters, visible fields and placeholders on dark cards
       ".linkish{color:#f19ab8}.pills button[aria-pressed=true],.pills button[aria-selected=true]{background:#f19ab8;color:#11131b;border-color:#f19ab8}" +
       "input,select,textarea{background:#11131b;border-color:#6b7389}input::placeholder,textarea::placeholder{color:#9aa1b2;opacity:1}" +
@@ -734,7 +734,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".tip-h{display:block;margin:0 0 3px;font-weight:700}.tip-t{display:block}.dela .tip-x{position:absolute;top:4px;right:4px;width:24px;height:24px;min-width:0;min-height:0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:18px;font-weight:400;line-height:1;box-shadow:none;cursor:pointer}.dela .tip-x:hover{color:var(--ink);background:var(--sel)}.dela .tip-more{display:block;margin:6px 0 0;padding:0;font-size:14px;font-weight:600}.dela .tip-more[hidden]{display:none}",
     "button,.btn{font:inherit;font-weight:700;border-radius:999px;border:1.5px solid var(--brand);background:var(--brand);color:var(--brand-ink);padding:10px 20px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;line-height:1.2}",
     "button.blue,.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}",
-    "button.ghost{background:transparent;color:var(--brand)}button.danger{background:var(--bad);border-color:var(--bad);color:#fff}button.small,.btn.small{padding:6px 14px;font-size:14px}",
+    "button.ghost,.btn.ghost{background:transparent;color:var(--brand)}button.danger{background:var(--bad);border-color:var(--bad);color:#fff}button.small,.btn.small{padding:6px 14px;font-size:14px}",
     ".top button.ghost,.top .btn.ghost{color:#fff;border-color:rgba(255,255,255,.45)}",
     "button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}",
     "input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;max-width:100%}",

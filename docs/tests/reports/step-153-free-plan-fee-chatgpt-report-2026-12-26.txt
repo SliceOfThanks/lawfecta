@@ -1,0 +1,93 @@
+DELA AI TEST REPORT, STEP 153 (platform fee: Free freelancer 7.5%, paid freelancer 5%, attorney 5%)
+Site: www.lawfecta.co
+Run: Saturday, December 26, 2026, about 10:59 to 11:10 AM Pacific
+Browser window: started at 686 pixels wide (phone layout showed), then set to 1280 by 900 for every step.
+
+RESULT: 25 of 26 steps PASS. 1 FAIL (step 24, appearance only; the fee is locked correctly).
+
+STEP LINES
+
+Group 1: Free test freelancer (stacey+test-freelancer2@lawfecta.com)
+Step 1  PASS  "Sign the agreement" with tag "Needs your signature" and the grey line. No subscription heading, no "Choose a plan", no "I have subscribed, check again".
+Step 2  PASS  Tinted box text matches word for word. No "Update my fee to" button, no "Update the agreement" button. "See the plans" is a solid dark red button, not an outlined link (see notes).
+Step 3  PASS  Line, "Your full name" box, tick box for version 1 and "Sign version 1" button are all there. A grey box "What you are agreeing to" sits between the line and the name box (see notes).
+Step 4  PASS  Green box: "You receive $555 in total, after your $45 platform fee."
+Step 5  PASS  Fees list shows freelancer fee $45, freelancer receives $555, attorney also pays $30.00. No freelancer fee of $30.
+Step 6  PASS  Not signed. Message: "Type your full name and tick the box to sign." Heading still "Sign the agreement".
+Step 7  PASS  Message: "Signed. Waiting for the other signature." Heading "Waiting for the other signature", tag "You signed", line "You signed version 1. Waiting for the attorney to sign." No plan asked for, no payment page.
+Step 8  PASS  Subscription tinted box text matches word for word.
+Step 9  PASS  Plan "Freelancer Free". "Platform fee on jobs" shows 7.5%.
+Step 10 PASS  Heading "Get hired on the Free plan". The 7.5% line, the 5% line and step 3 all match. The article does not say a subscription is needed.
+Step 11 PASS  Signed out.
+
+Group 2: Pro test freelancer (stacey+test-freelancer@lawfecta.com)
+Step 12 PASS  "Sign the agreement", "Needs your signature". No tinted fee box, no "Your platform fee on this job is", no "See the plans". Not signed.
+Step 13 PASS  Green box: "You receive $570 in total, after your $30 platform fee." Fees: freelancer fee $30, freelancer receives $570. $45 is nowhere on the page.
+Step 14 PASS  Tinted box text matches word for word. Plan "Freelancer Pro". "Platform fee on jobs" shows 5%.
+Step 15 PASS  Signed out.
+
+Group 3: test attorney (stacey+test-attorney@lawfecta.com)
+Step 16 PASS  "Sign the agreement", "Needs your signature", line "The other person signed version 1. Read the agreement below...". No fee box, no "Your platform fee on this job is", no "on the Free plan", no "See the plans".
+Step 17 PASS  Green box: "Your total: $630.00". Fees: attorney also pays $30.00, freelancer fee $45. All plain text, no box to type a fee in, no button beside a fee.
+Step 18 PASS  Message: "Signed by both of you. Pay the first milestone to start." "Sign the agreement" is gone; card now reads "Pay milestone 1". "Review payment" was not clicked. Nothing was paid.
+Step 19 PASS  After both signatures: freelancer fee still $45, attorney still pays $30.00.
+Step 20 PASS  Signed out.
+
+Group 4: owner (stacey@lawfecta.com)
+Step 21 PASS  Freelancer plans, "Platform fee for this side": Free 7.5%, Plus 5%, Pro 5%, Business 5%.
+Step 22 PASS  Attorney plans, "Platform fee for this side": 5% under every plan.
+Step 23 PASS  "Edit" opened "Freelancer Free" with "Back to plans" above it. Three boxes present. Fee box shows 7.5.
+Step 24 FAIL  The fee box is locked, takes no click and no typing, and still shows 7.5. Both grey lines match word for word. The failure is appearance only: the box is NOT greyed out. It is white with dark text and looks the same as the two price boxes above it. Screenshot: Step-24-fee-box-screenshot.jpg
+Step 25 PASS  "Plans" page shows again. Freelancer "Free" still 7.5%.
+Step 26 PASS  Signed out.
+
+THE FOUR THINGS ASKED FOR
+
+1. Full text of the tinted box in step 2:
+"Your platform fee on this job is 7.5% ($45) on the Free plan. On Freelancer Plus or higher it is 5% ($30). You do not need a subscription to accept this job."
+Small grey words under it: "To pay the lower fee on this job, start a paid plan before you sign, then come back to this page and click "Update my fee to 5%". The fee in the agreement you sign stays for this job."
+Then the button "See the plans".
+
+2. Lines under "Fees":
+Step 5 (Job A, Free freelancer view):
+- Price for the work: $600.00
+- The attorney also pays the Lawfecta fee: $30.00 in total, charged with each milestone payment
+- Milestone 1 payment: Milestone $300.00, Lawfecta fee $15.00, Total $315.00
+- Milestone 2 payment: Milestone $300.00, Lawfecta fee $15.00, Total $315.00
+- The freelancer's platform fee: $45, taken from the payouts across the milestones
+- The freelancer receives: $555
+Step 13 (Job B, Pro freelancer view): same first four lines, then
+- The freelancer's platform fee: $30, taken from the payouts across the milestones
+- The freelancer receives: $570
+Step 17 (Job A, attorney view): identical to step 5 (attorney $30.00, freelancer fee $45, freelancer receives $555). Unchanged in step 19 after both signatures.
+
+3. Fee row in step 21 (Freelancer plans, "Platform fee for this side"):
+Free 7.5% | Plus 5% | Pro 5% | Business (agency) 5%
+Attorney plans for comparison: Free 5% | Plus 5% | Pro 5% | Business (firm) 5%
+
+4. Did the fee box in step 24 take any typing?
+No. It could not be clicked into, the 5 key did nothing, and the value stayed 7.5.
+
+EVERY FAIL
+
+Step 24: fee box on the "Freelancer Free" plan edit page (admin area, PLANS AND SETTINGS, Plans, Freelancer plans, "Edit" under "Free") is locked but not greyed out. It looks editable.
+
+CONFUSING MESSAGES AND OTHER THINGS NOTICED
+
+a. Help article "Get hired on the Free plan", "More on this" list at the bottom: the card "Fees, minimums and refunds" says "Each side pays a Lawfecta fee on paid work, the same on every plan." That contradicts the new rule that a Free freelancer pays 7.5% and a paid freelancer pays 5%.
+b. Same article, "If something goes wrong": "You signed before starting a paid plan: if the attorney has not signed yet, the button is still there." This reads as if the fee can still be lowered after the freelancer signs, which clashes with "The fee in the agreement you sign stays for this job" on the signing card and the Subscription page.
+c. Step 2: "See the plans" is a solid dark red button. The step expected an outlined link. Solid dark red is the style for main actions, so it competes with "Sign version 1" in the same card.
+d. Steps 3, 12 and 16: a grey box "What you are agreeing to" sits between the "Read the agreement below..." line and the "Your full name" box. The steps did not list it. For the Free freelancer it repeats "You receive $555 in total, after your $45 platform fee."
+e. Steps 21 and 22: the last column is headed "Business (agency)" for freelancers and "Business (firm)" for attorneys, not plain "Business".
+f. Old website sidebar text behind the Dela AI page for the Free test freelancer reads "Plan: Pro" (hidden page text, not visible on screen), while Dela AI shows "Freelancer Free". The Subscription card explains the two can differ ("Set by the Lawfecta Team").
+g. The Dela AI page text sits inside a closed-off part of the page, so the browser's normal page reading returned only the old website sidebar. A screen reader check may be worth doing.
+
+ANYTHING LONGER THAN 60 SECONDS
+
+Nothing. The slowest waits were the two signings: about 2 seconds for the freelancer and about 3 seconds for the attorney. Job pages showed "Loading the agreement..." for a few seconds on first load.
+
+STATE LEFT BEHIND
+
+- Job A: signed by Test Freelancer Two and by Test Attorney. Waiting for milestone 1 payment ($315.00). Not paid.
+- Job B: not signed by anyone.
+- No plan started or changed, Stripe not opened, no draft saved in the admin area, all four accounts signed out.

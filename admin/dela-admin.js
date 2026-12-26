@@ -919,7 +919,7 @@
     var monthly = h("input", { type: "number", min: "0", step: "0.01", value: dollars(base.monthly_cents), "aria-label": "Monthly price in dollars" });
     var annual = h("input", { type: "number", min: "0", step: "0.01", value: dollars(base.annual_cents), placeholder: "Leave empty for no yearly price", "aria-label": "Yearly price in dollars" });
     // Step 97a: every standard plan shows the fee that is charged, so the box is read only (the server refuses another number)
-    var fee = h("input", { type: "number", min: "0", max: "50", step: "0.01", value: String(base.fee_bps / 100), "aria-label": "Fee percent", id: "plan-fee", disabled: true });
+    var fee = h("input", { type: "number", min: "0", max: "50", step: "0.01", value: String(base.fee_bps / 100), "aria-label": "Fee percent", id: "plan-fee", disabled: true, style: "background:#eceef1;color:#5f6672;cursor:not-allowed" });  // greyed: it is locked, and looked like the price boxes above it (agent check, step 153)
     var bd = h("input", { type: "number", min: "1", value: p.bd_plan_id ? String(p.bd_plan_id) : "", placeholder: "BD plan ID", "aria-label": "BD plan ID" });
     var note = h("input", { placeholder: "Why this change (saved with the version)", value: base.note || "", style: "width:100%" });
     var inputs = {};

@@ -435,6 +435,8 @@ async function sign(page, name, version) {
     let note = await dela(p).locator("#fee-note").innerText();
     ok(!t.includes("Start your subscription to accept this job") && t.includes("Sign version 1"), "freelancer on Free: the signing box is there, with no subscription asked");
     ok(note.includes("Your platform fee on this job is 7.5% ($45) on the Free plan. On Freelancer Plus or higher it is 5% ($30). You do not need a subscription to accept this job.") && note.includes("See the plans"), "freelancer on Free: the note says the fee in dollars on Free and on a paid plan: " + note);
+    // Fix (agent check of step 153, step 2): "See the plans" is an outlined link, not a solid main button next to "Sign version"
+    ok(await dela(p).locator("#fee-note-plans").evaluate((el) => getComputedStyle(el).backgroundColor) === "rgba(0, 0, 0, 0)", "\"See the plans\" is outlined, with no fill");
     ok(await dela(p).locator("#fee-note-plans").getAttribute("href") === "/account/upgrade" && await dela(p).locator("#fee-note-plans").getAttribute("target") === "_blank" && await dela(p).locator("#fee-note-update").count() === 0, "\"See the plans\" opens the website's plans in a new tab; no update button while on Free");
     ok(t.includes("The freelancer receives: $555"), "freelancer on Free: the agreement says what they receive after 7.5%");
     await p.screenshot({ path: path.join(SHOTS, "engagement-free-plan-fee.png"), fullPage: true });

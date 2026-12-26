@@ -2,6 +2,91 @@
 -- New articles only: an article the Team has already saved or changed in the admin Help tab is left alone.
 
 
+-- fees-minimums-refunds: new text from docs/help/articles, only where the article still has the text it was seeded with
+update help_articles a set title = 'Fees, minimums and refunds', summary = 'Each side pays a Lawfecta fee on paid work. The fee is the same on every plan, except that a freelancer on the Free plan pays a higher fee. There is a minimum engagement and a minimum fee per side. Refunds depend on whether work has started.', body = '## What this guide covers
+What the fees are, how they are charged, the minimums, and how refunds work.
+
+## What it is
+- **Client fee:** the attorney (or an agency hiring) pays {pct:fee.client_bps}, charged with each milestone.
+- **Freelancer fee:** a freelancer on Plus, Pro or Business pays {pct:fee.freelancer_bps}. A freelancer on Free pays {pct:fee.freelancer_free_bps}. It is taken from their payouts.
+- **Minimum fee:** at least {money:fees.floor_cents_per_party} per side on an engagement.
+- **Minimum engagement:** {money:engagement.minimum_cents}.
+- A fixed-fee engagement lasts up to {num:engagement.max_duration_days} days. Hourly billing is not used.
+- The client fee is the same on every plan. The freelancer fee is the one written in the agreement the freelancer signs, and it stays for that job.
+
+## Why you would use it
+Knowing the fees lets attorneys budget a job and lets freelancers price their proposals.
+
+## How to use it
+1. Attorneys: see the fee on the payment review before you pay a milestone.
+2. Freelancers: see what you receive on **Earnings**, after the fee.
+3. To cancel a job, open it from **Projects** (attorneys) or **Work** (freelancers) and choose cancel. The refund follows the rules below.
+
+## The goal
+No surprises: both sides know what is paid, what is kept and what comes back.
+
+## Use it to full capacity
+- Split bigger work into milestones so money is released as each part is accepted.
+- Use monthly work for ongoing tasks instead of a new job each month.
+
+## Rules and common mistakes
+- **Before work starts:** a full refund, including the attorney''s fee.
+- **After work starts:** paid milestones not yet delivered are refunded; accepted milestones stay paid.
+- Stripe keeps its own processing fee on a refund.
+- In a dispute, the attorney''s fee is not refunded.
+
+## If something goes wrong
+- **You disagree about a delivery:** ask for changes first, then open a dispute if needed (see [Disputes and chargebacks](help:disputes-and-chargebacks)).
+
+## Related
+- [Agreements and signing](help:agreements-and-signing)
+- [Disputes and chargebacks](help:disputes-and-chargebacks)
+- [Plans and limits](help:plans-and-limits)
+', version = a.version + 1, last_checked = current_date, updated_at = now()
+where a.slug = 'fees-minimums-refunds' and ((a.title = (select v.snapshot->>'title' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1) and a.summary = (select v.snapshot->>'summary' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1) and a.body = (select v.snapshot->>'body' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1)) or (a.title = 'Fees, minimums and refunds' and a.summary = 'Each side pays a Lawfecta fee on paid work, the same on every plan. There is a minimum engagement and a minimum fee per side. Refunds depend on whether work has started.' and md5(a.body) = '6f83c9316a1b82bb42f346c667ebceb7'));
+insert into help_article_versions (slug, version, snapshot, action)
+select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = 'fees-minimums-refunds' and a.body = '## What this guide covers
+What the fees are, how they are charged, the minimums, and how refunds work.
+
+## What it is
+- **Client fee:** the attorney (or an agency hiring) pays {pct:fee.client_bps}, charged with each milestone.
+- **Freelancer fee:** a freelancer on Plus, Pro or Business pays {pct:fee.freelancer_bps}. A freelancer on Free pays {pct:fee.freelancer_free_bps}. It is taken from their payouts.
+- **Minimum fee:** at least {money:fees.floor_cents_per_party} per side on an engagement.
+- **Minimum engagement:** {money:engagement.minimum_cents}.
+- A fixed-fee engagement lasts up to {num:engagement.max_duration_days} days. Hourly billing is not used.
+- The client fee is the same on every plan. The freelancer fee is the one written in the agreement the freelancer signs, and it stays for that job.
+
+## Why you would use it
+Knowing the fees lets attorneys budget a job and lets freelancers price their proposals.
+
+## How to use it
+1. Attorneys: see the fee on the payment review before you pay a milestone.
+2. Freelancers: see what you receive on **Earnings**, after the fee.
+3. To cancel a job, open it from **Projects** (attorneys) or **Work** (freelancers) and choose cancel. The refund follows the rules below.
+
+## The goal
+No surprises: both sides know what is paid, what is kept and what comes back.
+
+## Use it to full capacity
+- Split bigger work into milestones so money is released as each part is accepted.
+- Use monthly work for ongoing tasks instead of a new job each month.
+
+## Rules and common mistakes
+- **Before work starts:** a full refund, including the attorney''s fee.
+- **After work starts:** paid milestones not yet delivered are refunded; accepted milestones stay paid.
+- Stripe keeps its own processing fee on a refund.
+- In a dispute, the attorney''s fee is not refunded.
+
+## If something goes wrong
+- **You disagree about a delivery:** ask for changes first, then open a dispute if needed (see [Disputes and chargebacks](help:disputes-and-chargebacks)).
+
+## Related
+- [Agreements and signing](help:agreements-and-signing)
+- [Disputes and chargebacks](help:disputes-and-chargebacks)
+- [Plans and limits](help:plans-and-limits)
+'
+and not exists (select 1 from help_article_versions v where v.slug = a.slug and v.version = a.version) on conflict do nothing;
+
 -- free-until-hired: new text from docs/help/articles, only where the article still has the text it was seeded with
 update help_articles a set title = 'Get hired on the Free plan', summary = 'You can be hired on the Free plan with no subscription. On Free you pay a higher platform fee on each job. A paid plan lowers it.', body = '## What this guide covers
 What a job costs you on the Free plan, and how to pay the lower fee.
@@ -40,7 +125,7 @@ You know your fee before you sign, and you choose the plan that costs you less.
 
 ## If something goes wrong
 - **You started a paid plan and the note still shows the higher fee:** wait a minute, reload the page, then click the button that starts with **Update my fee to**.
-- **You signed before starting a paid plan:** if the attorney has not signed yet, the button is still there. After both of you have signed, the fee stays for this job.
+- **You signed before starting a paid plan:** the fee is final once both of you have signed. If the attorney has not signed yet, the button is still there: click it, and both of you sign the updated agreement. After both of you have signed, the fee stays for this job.
 
 ## Related
 - [Agreements and signing](help:agreements-and-signing)
@@ -86,12 +171,105 @@ You know your fee before you sign, and you choose the plan that costs you less.
 
 ## If something goes wrong
 - **You started a paid plan and the note still shows the higher fee:** wait a minute, reload the page, then click the button that starts with **Update my fee to**.
-- **You signed before starting a paid plan:** if the attorney has not signed yet, the button is still there. After both of you have signed, the fee stays for this job.
+- **You signed before starting a paid plan:** the fee is final once both of you have signed. If the attorney has not signed yet, the button is still there: click it, and both of you sign the updated agreement. After both of you have signed, the fee stays for this job.
 
 ## Related
 - [Agreements and signing](help:agreements-and-signing)
 - [Fees, minimums and refunds](help:fees-minimums-refunds)
 - [Change your plan](help:change-plan)
+'
+and not exists (select 1 from help_article_versions v where v.slug = a.slug and v.version = a.version) on conflict do nothing;
+
+-- plans-and-limits: new text from docs/help/articles, only where the article still has the text it was seeded with
+update help_articles a set title = 'Plans and limits', summary = 'Each side has four plans: Free, Plus, Pro and Business. Your plan sets your monthly Dela AI actions, storage, documents, gigs or proposals, and seats. The fee on work is the same on every plan, except that a freelancer on the Free plan pays a higher fee.', body = '## What this guide covers
+What each plan changes, where to see your limits, and what happens when you get close to one.
+
+## What it is
+Every workspace is on one of four plans: **Free**, **Plus**, **Pro** or **Business**. Attorney and freelancer plans are separate, with their own prices and limits. A year costs ten months.
+
+What a plan changes:
+- **Dela AI actions** each month (the AI helpers).
+- **Storage** for Files and recordings.
+- For attorneys: saved documents and open gigs at one time. Business adds seats for the firm.
+- For freelancers: proposals each month, published services and running promotions. Business turns the account into an agency.
+
+What a plan does not change: the fee on paid work. Every plan pays {pct:fee.client_bps} on the client side and {pct:fee.freelancer_bps} on the freelancer side, at least {money:fees.floor_cents_per_party} per side.
+
+## Why you would use it
+Knowing your limits lets you plan your month, and shows when an upgrade pays for itself.
+
+## How to use it
+1. Open **Settings** at the bottom of the menu, then **Subscription**.
+![The Subscription page](shot:plans-and-limits/1.png)
+2. **My Subscription** shows your plan and what it allows.
+3. **Usage & Limits** shows how much of each limit you have used this month.
+4. **Compare Plans** shows all four plans side by side.
+
+## The goal
+You know your plan, how close you are to each limit, and what the next plan adds.
+
+## Use it to full capacity
+- A yellow banner appears when you reach 80% of a limit, so you can act before you run out.
+- Add your own AI key and your AI helpers use none of your Dela AI actions (see [Use your own API key (OpenAI or Claude)](help:own-api-key)).
+- Freelancers can start on Free. You need Plus or higher only to sign your first agreement.
+
+## Rules and common mistakes
+- Limits reset on the 1st of each month.
+- Archived and deleted documents do not count toward the document limit.
+
+## If something goes wrong
+- **"Limit reached":** wait for the reset on the 1st, remove something you no longer need, or upgrade (see [Change your plan](help:change-plan)).
+
+## Related
+- [Dela AI actions and your usage](help:dela-actions-and-usage)
+- [Change your plan](help:change-plan)
+- [Fees, minimums and refunds](help:fees-minimums-refunds)
+', version = a.version + 1, last_checked = current_date, updated_at = now()
+where a.slug = 'plans-and-limits' and ((a.title = (select v.snapshot->>'title' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1) and a.summary = (select v.snapshot->>'summary' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1) and a.body = (select v.snapshot->>'body' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1)) or (a.title = 'Plans and limits' and a.summary = 'Each side has four plans: Free, Plus, Pro and Business. Your plan sets your monthly Dela AI actions, storage, documents, gigs or proposals, and seats. The fee on work is the same on every plan.' and md5(a.body) = '4d79974a9bf8d2e7741d3ec75558d1ea'));
+insert into help_article_versions (slug, version, snapshot, action)
+select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = 'plans-and-limits' and a.body = '## What this guide covers
+What each plan changes, where to see your limits, and what happens when you get close to one.
+
+## What it is
+Every workspace is on one of four plans: **Free**, **Plus**, **Pro** or **Business**. Attorney and freelancer plans are separate, with their own prices and limits. A year costs ten months.
+
+What a plan changes:
+- **Dela AI actions** each month (the AI helpers).
+- **Storage** for Files and recordings.
+- For attorneys: saved documents and open gigs at one time. Business adds seats for the firm.
+- For freelancers: proposals each month, published services and running promotions. Business turns the account into an agency.
+
+What a plan does not change: the fee on paid work. Every plan pays {pct:fee.client_bps} on the client side and {pct:fee.freelancer_bps} on the freelancer side, at least {money:fees.floor_cents_per_party} per side.
+
+## Why you would use it
+Knowing your limits lets you plan your month, and shows when an upgrade pays for itself.
+
+## How to use it
+1. Open **Settings** at the bottom of the menu, then **Subscription**.
+![The Subscription page](shot:plans-and-limits/1.png)
+2. **My Subscription** shows your plan and what it allows.
+3. **Usage & Limits** shows how much of each limit you have used this month.
+4. **Compare Plans** shows all four plans side by side.
+
+## The goal
+You know your plan, how close you are to each limit, and what the next plan adds.
+
+## Use it to full capacity
+- A yellow banner appears when you reach 80% of a limit, so you can act before you run out.
+- Add your own AI key and your AI helpers use none of your Dela AI actions (see [Use your own API key (OpenAI or Claude)](help:own-api-key)).
+- Freelancers can start on Free. You need Plus or higher only to sign your first agreement.
+
+## Rules and common mistakes
+- Limits reset on the 1st of each month.
+- Archived and deleted documents do not count toward the document limit.
+
+## If something goes wrong
+- **"Limit reached":** wait for the reset on the 1st, remove something you no longer need, or upgrade (see [Change your plan](help:change-plan)).
+
+## Related
+- [Dela AI actions and your usage](help:dela-actions-and-usage)
+- [Change your plan](help:change-plan)
+- [Fees, minimums and refunds](help:fees-minimums-refunds)
 '
 and not exists (select 1 from help_article_versions v where v.slug = a.slug and v.version = a.version) on conflict do nothing;
 

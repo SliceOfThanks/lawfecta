@@ -6,8 +6,8 @@ wave: 2
 kind: article
 screen: subscription
 sort: 3
-summary: Each side has four plans: Free, Plus, Pro and Business. Your plan sets your monthly Dela AI actions, storage, documents, gigs or proposals, and seats. The fee on work is the same on every plan.
-revised: 93
+summary: Each side has four plans: Free, Plus, Pro and Business. Your plan sets your monthly Dela AI actions, storage, documents, gigs or proposals, and seats. The fee on work is the same on every plan, except that a freelancer on the Free plan pays a higher fee.
+revised: 93, 126
 ---
 ## What this guide covers
 What each plan changes, where to see your limits, and what happens when you get close to one.

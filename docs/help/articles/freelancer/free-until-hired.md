@@ -47,7 +47,7 @@ You know your fee before you sign, and you choose the plan that costs you less.
 
 ## If something goes wrong
 - **You started a paid plan and the note still shows the higher fee:** wait a minute, reload the page, then click the button that starts with **Update my fee to**.
-- **You signed before starting a paid plan:** if the attorney has not signed yet, the button is still there. After both of you have signed, the fee stays for this job.
+- **You signed before starting a paid plan:** the fee is final once both of you have signed. If the attorney has not signed yet, the button is still there: click it, and both of you sign the updated agreement. After both of you have signed, the fee stays for this job.
 
 ## Related
 - [Agreements and signing](help:agreements-and-signing)

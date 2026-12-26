@@ -3,11 +3,11 @@ slug: fees-minimums-refunds
 title: Fees, minimums and refunds
 audience: everyone
 wave: 2
-revised: 120
+revised: 120, 126
 kind: article
 screen: ""
 sort: 10
-summary: Each side pays a Lawfecta fee on paid work, the same on every plan. There is a minimum engagement and a minimum fee per side. Refunds depend on whether work has started.
+summary: Each side pays a Lawfecta fee on paid work. The fee is the same on every plan, except that a freelancer on the Free plan pays a higher fee. There is a minimum engagement and a minimum fee per side. Refunds depend on whether work has started.
 ---
 ## What this guide covers
 What the fees are, how they are charged, the minimums, and how refunds work.
