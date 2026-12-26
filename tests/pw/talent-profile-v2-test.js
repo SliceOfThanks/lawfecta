@@ -155,7 +155,7 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     ok(exp.split("Clio").length === 2 && exp.indexOf("Clio") > exp.indexOf("Software & tools"), "a tool that is also listed as a specialty shows once, under \"Software & tools\": " + exp.replace(/\s+/g, " "));
     await side(p).locator("summary", { hasText: "What the check covers" }).click();
     sd = await side(p).innerText();
-    ok(sd.includes("The Lawfecta Team checked this member's identity and LinkedIn profile.") && !sd.includes("bar license"), "\"What the check covers\" on a freelancer's profile speaks of the LinkedIn check, not of a bar license");
+    ok(sd.includes("Lawfecta completed the LinkedIn check.") && sd.includes("In the LinkedIn check, Lawfecta confirms the member's identity and their LinkedIn profile. It does not rate the quality of their work.") && !sd.includes("The Lawfecta Team") && !sd.includes("bar license"), "\"What the check covers\" on a freelancer's profile speaks of the LinkedIn check, not of a bar license");
     await axe(p, ".tp", "the new profile page, Overview");
     await p.screenshot({ path: path.join(SHOTS, "tp2-overview.png"), fullPage: true });
 
@@ -466,7 +466,7 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await waitFor(p, "Connect with Sam");
     await side(p).locator("summary", { hasText: "What the check covers" }).click();
     const cov = await side(p).innerText();
-    ok(cov.includes("LinkedIn check not completed") && cov.includes("When the check is completed, the Lawfecta Team has checked the member's identity and LinkedIn profile.") && !cov.includes("The Lawfecta Team checked this member's identity"), "on a profile whose check is not completed, \"What the check covers\" does not say the check was done");
+    ok(cov.includes("LinkedIn check not completed") && cov.includes("In the LinkedIn check, Lawfecta confirms the member's identity and their LinkedIn profile.") && !cov.includes("checked this member's identity"), "on a profile whose check is not completed, \"What the check covers\" does not say the check was done");
     await s.ctx.close();
     await sql(`update side_profiles set verification_state = 'verified' where person_id = '${sam}' and side = 'freelancer'; select 1`);
 

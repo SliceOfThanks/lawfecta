@@ -2534,7 +2534,9 @@ D.openTab = function (getUrl, onFail, opts) {
       h("p", { class: "tp2-check" }, liMark(), checkWords),
       h("p", { class: "small", style: "margin:8px 0 0", text: (verified ? "Lawfecta completed the LinkedIn check." : checking ? "Lawfecta is checking this member's LinkedIn profile." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }),
       h("details", { class: "small", style: "margin-top:8px" }, h("summary", { style: "cursor:pointer;font-weight:700", text: "What the check covers" }),
-        h("p", { text: (verified ? "The Lawfecta Team checked this member's identity and LinkedIn profile." : "When the check is completed, the Lawfecta Team has checked the member's identity and LinkedIn profile.") + " It does not rate the quality of their work." }),
+        // Step 152 fix 4 (Stacey's retest of 2026-12-25): the same names as the line above it, "Lawfecta" and "the LinkedIn
+        // check", so the two do not read as two different checks. It says what the check is, whatever its state.
+        h("p", { text: "In the LinkedIn check, Lawfecta confirms the member's identity and their LinkedIn profile. It does not rate the quality of their work." }),
         h("p", { text: "It does not mean Lawfecta checked a license, a certificate or each job listed, and it does not promise the member fits your project." })),
       h("div", { class: "tp2-side-rev" }, h("p", { class: total ? null : "muted", style: "margin:0;font-weight:700", id: "tp2-side-count", text: reviewWords }), total ? go("Read reviews", "reviews", "tp2-side-reviews") : null)));
     if (promos.length) side.appendChild(h("section", { class: "card tp2-promo-side" }, h("h2", { text: promos.length === 1 ? "Current promotion" : "Current promotions" }),
