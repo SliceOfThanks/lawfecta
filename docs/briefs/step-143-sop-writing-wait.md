@@ -118,7 +118,7 @@ Browser test tests/pw/gen-wait-test.js covers these, the phone width, the failur
 11. Fix 1: what does the card say before the server has answered? Nothing in its last line. Saying "Keep this browser tab open" and then "You can leave" confused Stacey's agent.
 12. Fix 1: a second SOP from the same chat, replace the first pop-up or keep both? Keep both, newest on top: each is a different document.
 
-## Change log entry, held until both switches are open to everyone
+## Change log entry, given to Stacey 2026-12-23 when both switches were opened to everyone (also at the top of docs/CHANGELOG.md)
 Give this to Stacey in a code block and put it at the top of docs/CHANGELOG.md on the day she opens gen_progress and gen_background to everyone (CLAUDE.md, Stacey 2026-12-17; Stacey 2026-12-23: to everyone only after release 2). Set the date to that day.
 
 ### (date) · Version step 143 · Dela AI writes your SOP in the background and tells you when it is ready
