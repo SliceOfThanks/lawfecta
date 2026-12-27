@@ -189,6 +189,9 @@ Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release st
 - Later: tools/helpcrunch_export.py stops on nine guides of other chats that have no place in its SECTIONS list (group-playbooks-under-a-heading, independent-review-score, sop-or-policy, claim-your-listing, profile-and-public-page, refer-and-earn, add-a-promotion, dela-helpers-for-freelancers, draft-a-proposal-with-dela) and on numbers missing from docs/help/helpcrunch/numbers.json. The Playbooks chat (step 131) changes that tool; left to it.
 
 ## Newest (2026-12-21): test numbers that cannot clash and the Profile form opened twice (RELEASED 2026-12-21: the site runs bff037f, release record 58, api 259)
+## Newest (2026-12-21): the website's /search_results page sends everyone to /dela?tab=talent (head script DELA-No-Website-Dashboard 1.3.0), LIVE
+- Done: built and tested (brief docs/briefs/search-results-to-talent.md). No Dela AI release.
+- Installed by Stacey and checked on the live site by Claude 2026-12-21 (not logged in). Left for real use: a logged-in attorney and freelancer (pilot check SR-1).
 ## Newest (2026-12-21): step 130f RELEASED for the Lawfecta Team and the access list, fcef57fb (no Business phone, Website, Booking link or LinkedIn address box in the freelancer's form; api 261, migration 0705, release record 59)
 - Done: built, tested, AI review 128 handled, released (STATUS.md, top).
 - Needs testing: Stacey's own look as stacey+test-freelancer@lawfecta.com. Pilot checks 130f-1 and 130f-2.
