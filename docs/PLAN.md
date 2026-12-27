@@ -2,10 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-26): step 153 follow-up (AI review 162). BUILT AND TESTED, NOT RELEASED (STATUS.md)
-- Waiting on Stacey: her OK to release it (help wave 126 and one sentence on the agreement page).
-- Needs testing: nothing new for the agent; the step 153 check file still covers it.
-- Next: on her OK, the release steps in STATUS.md.
+## Newest (2026-12-26): step 153 follow-up. RELEASED for every member (record 93, 8684f276; STATUS.md)
+- Waiting on Stacey: the three pricing widgets on the website (she said she will install them).
+- Needs work, small: a test for a monthly price change after a plan change; a browser check for the Subscription page fee note; older fee tests that still type 750 and 500; the slow upload wait in tests/pw/profiles-test.js.
+- Next: pilot checks 153-1 to 153-3.
 
 ## Newest (2026-12-26): step 153, hired on the Free plan at 7.5% (paid plans 5%). RELEASED for every member (record 91, 5baec022; docs/briefs/step-153-free-freelancer-fee.md)
 - Needs testing: the agent check docs/tests/step-153-free-plan-fee-chatgpt-prompt.md (two jobs are prepared; not run yet).

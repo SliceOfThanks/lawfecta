@@ -23,6 +23,27 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-26 · Version step 153 follow-up (release 93) · Free plan fee: clearer help guides and small screen fixes
+For: freelancers and agencies. Attorneys see no change.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: Three help guides now state the Free plan's platform fee correctly, and two small things on the agreement page read better. No fee changed.
+
+What is new:
+- "Plans and limits" (https://www.lawfecta.co/dela?tab=help&article=plans-and-limits) now says that a freelancer on Plus, Pro or Business pays 5% on paid work and a freelancer on the Free plan pays 7.5%, and that a freelancer can be hired on Free with no subscription. Before, it said every plan pays the same fee and that Plus or higher was needed to sign a first agreement. Why it helps: the guide now matches what you see on the agreement page before you sign.
+- "Fees, minimums and refunds" (https://www.lawfecta.co/dela?tab=help&article=fees-minimums-refunds): its short description now says the fee is the same on every plan, except that a freelancer on the Free plan pays a higher fee.
+- "Get hired on the Free plan" (https://www.lawfecta.co/dela?tab=help&article=free-until-hired): under "If something goes wrong", the line "You signed before starting a paid plan" now says the fee is final once both of you have signed. If the attorney has not signed yet, the button is still there: click it, and both of you sign the updated agreement.
+- On the agreement page, in the fee note above the signing box, "See the plans" is now an outlined link, so the main button in that card is the one that starts with "Sign version".
+- A freelancer who already signed and then started a paid plan now reads "Update the agreement, then sign it again." in the fee note. Before, it said "Update the agreement before you sign it."
+
+Things to know:
+- The fees are unchanged: attorneys pay 5% on every plan, freelancers and agencies pay 5% on a paid plan and 7.5% on the Free plan.
+- A freelancer in the free 7 day Pro trial counts as Pro, so a job signed during the trial has the 5% fee.
+- An agency job follows the plan of the agency owner.
+- If the fee in an agreement is updated after the freelancer signed, both people sign the updated agreement.
+
+Help Center: "Get hired on the Free plan" (https://www.lawfecta.co/dela?tab=help&article=free-until-hired), "Plans and limits" and "Fees, minimums and refunds".
+
 ## 2026-12-26 · Version step 153 (Free plan fee) · Freelancers can be hired on the Free plan, with a 7.5% platform fee on Free and 5% on paid plans
 For: freelancers and agencies. Attorneys see no change to their own fee.
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.
