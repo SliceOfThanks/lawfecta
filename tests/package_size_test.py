@@ -68,7 +68,7 @@ class PackageSizeTest(unittest.TestCase):
             self.assertTrue(needed in names, needed + " is missing from the package")
         self.assertTrue(any(n.startswith("supabase/migrations/") and n.endswith(".sql") for n in names))
         # and what no release reads is out
-        for left_out in ("exports/helpcrunch/index.html", "docs/PLAN.md", "tests/rules_test.py"):
+        for left_out in ("docs/PLAN.md", "tests/rules_test.py"):
             self.assertFalse(left_out in names, left_out + " is in the package")
 
 

@@ -25,7 +25,7 @@ jobs:
         with: { fetch-depth: 0 }
       - name: Project rules (widgets, money in cents, no public access, no secrets, exact versions, plain writing)
         run: |
-          python3 -m unittest tests/rules_test.py tests/helpcrunch_export_test.py
+          python3 -m unittest tests/rules_test.py
           python3 -m unittest tests/sql_readonly_hook_test.py
           python3 -m unittest tests/package_size_test.py
           python3 tools/package_size.py --check
