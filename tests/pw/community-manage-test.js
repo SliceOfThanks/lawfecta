@@ -217,6 +217,7 @@ const shut = async (pg) => { await dela(pg).locator("#hb-t-close").click(); awai
     st = await sr(p, `var row = r.querySelector('#dq-table tr[data-topic="' + a + '"]'); return { cells: [...row.children].map((c) => c.textContent.trim()), open: row.querySelector("a").getAttribute("href") }`, T1);
     ok(st.cells[1] === "Everyone" && st.cells[2] === "Delegation" && st.cells[3] === "4" && /Pinned/.test(st.cells[5]) && /Closed/.test(st.cells[5]), "the row: space, label, replies and state: " + st.cells.slice(1, 6).join(" | "));
     ok(st.open === "/dela?tab=community&topic=" + T1, "\"Open\" leads to the discussion in Community");
+    await sql(`update settings set value = 'false'::jsonb where key = 'community.edits_clear'`); // on since migration 0810
     await dela(p).locator(`#dq-table tr[data-topic="${T1}"] button`, { hasText: "Manage" }).click();
     await dela(p).locator("#dq-manage").waitFor();
     await shot(p, "4-admin");
@@ -244,7 +245,7 @@ const shut = async (pg) => { await dela(pg).locator("#hb-t-close").click(); awai
     await toast(p, "cannot read that space");
     await dela(p).locator("#dq-m-space").selectOption({ label: "Attorney Room" });
     await dela(p).locator("#dq-move").click();
-    await toast(p, "Moved. The member who started it was told.");
+    await toast(p, "Moved. The author was told.");
     await p.waitForFunction((id) => { const row = document.querySelector(".dela-host").shadowRoot.querySelector('#dq-table tr[data-topic="' + id + '"]'); return row && row.children[1].textContent === "Attorney Room" && row.children[2].textContent === "Using Lawfecta"; }, T1);
     ok(true, "reopened, relabelled, refused for a space its author cannot read, and moved to the Attorney Room");
     await dela(p).locator("#dq-manage #dq-remove").click();

@@ -1237,6 +1237,50 @@ Deno.test("step 130f: the address given for the LinkedIn check is the profile's 
   }
 });
 
+Deno.test("step 154: the link to the state bar profile goes with a license, can change while it is checked, and a bad one is refused", async () => {
+  await pool.query(`update feature_switches set state = 'everyone' where key in ${SWITCHES}`);
+  const before = (await pool.query("select state from feature_switches where key = 'license_bar_link'")).rows[0].state;
+  try {
+    const m = await member(71, "att_plus");
+    const other = await member(72, "att_plus");
+    // Switch off: no box, and a pasted link is left out
+    await pool.query("update feature_switches set state = 'off' where key = 'license_bar_link'");
+    assertEquals((await call("GET", "/profile", m.token)).body.settings.bar_link_on, false);
+    let r = (await call("POST", "/licenses/add", m.token, { request_id: "bl0", region: "CA", bar_number: "310001", name_on_record: "Lee Link", method: "video", profile_url: "https://apps.calbar.ca.gov/x" })).body;
+    assertEquals(r.ok, true, JSON.stringify(r));
+    assertEquals((await pool.query("select profile_url from licenses where id = $1", [r.id])).rows[0].profile_url, "");
+    assertEquals((await call("POST", "/licenses/link", m.token, { id: r.id, profile_url: "https://apps.calbar.ca.gov/x" })).body.reason, "not_available");
+    await call("POST", "/licenses/action", m.token, { id: r.id, action: "withdraw" });
+    // Switch on
+    await pool.query("update feature_switches set state = 'everyone' where key = 'license_bar_link'");
+    assertEquals((await call("GET", "/profile", m.token)).body.settings.bar_link_on, true);
+    r = (await call("POST", "/licenses/add", m.token, { request_id: "bl1", region: "CA", bar_number: "310002", name_on_record: "Lee Link", method: "video", profile_url: "javascript:alert(1)" })).body;
+    assertEquals(r.reason, "bad_profile_link");
+    r = (await call("POST", "/licenses/add", m.token, { request_id: "bl2", region: "CA", bar_number: "310002", name_on_record: "Lee Link", method: "video", profile_url: "https://apps.calbar.ca.gov/" + "a".repeat(700) })).body;
+    assertEquals(r.reason, "bad_profile_link", "a link over the length is refused, never cut short and saved");
+    r = (await call("POST", "/licenses/add", m.token, { request_id: "bl3", region: "CA", bar_number: "310002", name_on_record: "Lee Link", method: "video", profile_url: "apps.calbar.ca.gov/attorney/Licensee/Detail/310002" })).body;
+    assertEquals(r.ok, true, JSON.stringify(r));
+    const id = r.id;
+    const mine = (await call("GET", "/profile", m.token)).body;
+    assertEquals(mine.licenses.find((l: { id: string }) => l.id === id).profile_url, "https://apps.calbar.ca.gov/attorney/Licensee/Detail/310002");
+    assertEquals(mine.state.verification, "pending", "the link verifies nothing");
+    // Only the license's own attorney changes it; the same link twice is one change
+    assertEquals((await call("POST", "/licenses/link", other.token, { id, profile_url: "https://www.texasbar.com/x" })).body.reason, "not_found");
+    assertEquals((await call("POST", "/licenses/link", m.token, { id, profile_url: "https://me:pw@apps.calbar.ca.gov/x" })).body.reason, "bad_profile_link");
+    r = (await call("POST", "/licenses/link", m.token, { id, profile_url: "https://apps.calbar.ca.gov/attorney/Licensee/Detail/310002?v=2" })).body;
+    assertEquals([r.ok, r.duplicate, r.profile_url], [true, false, "https://apps.calbar.ca.gov/attorney/Licensee/Detail/310002?v=2"]);
+    r = (await call("POST", "/licenses/link", m.token, { id, profile_url: "https://apps.calbar.ca.gov/attorney/Licensee/Detail/310002?v=2" })).body;
+    assertEquals(r.duplicate, true);
+    assertEquals(Number((await pool.query("select count(*) n from verification_events where subject_id = $1 and action = 'link_set'", [id])).rows[0].n), 1);
+    // The Lawfecta Team reads the link and its website name; a member cannot
+    const q = (await call("GET", "/admin/verify", staff.token)).body.data.licenses.find((l: { id: string }) => l.id === id);
+    assertEquals([q.profile_url, q.profile_host], ["https://apps.calbar.ca.gov/attorney/Licensee/Detail/310002?v=2", "apps.calbar.ca.gov"]);
+    await call("POST", "/licenses/action", m.token, { id, action: "withdraw" });
+  } finally {
+    await pool.query("update feature_switches set state = $1 where key = 'license_bar_link'", [before]);
+  }
+});
+
 Deno.test("teardown", async () => {
   await pool.end();
 });

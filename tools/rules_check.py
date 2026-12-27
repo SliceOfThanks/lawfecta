@@ -80,22 +80,40 @@ def is_test(f):
 
 
 FEE_TEXT = re.compile(r"fee[^.%]{0,60}?([0-9]+(?:\.[0-9]+)?)%|([0-9]+(?:\.[0-9]+)?)% ?(?:platform )?fee", re.I)
+# The Free freelancer plan by name. "free trial", "Join free" and "sending proposals is free" are not the plan (AI review 164)
+FREE_PLAN = re.compile(r"fl_free|free_bps|free_from|\bfree plan|freelancer free|free freelancer|\bon free\b|\bfree: |\| free\b|\bfree \||\"free\"|\bfree \d", re.I)
+# Step 153: a freelancer on Free is hired with no subscription, and the freelancer fee is not the same on every plan.
+# A help guide must not say otherwise (AI review 164: "Plans and limits" kept both lines after the release)
+OLD_HIRE_RULE = re.compile(r"\b(need|needs|must|have to|has to|required)\b[^.\n]{0,60}(plus|paid plan|subscription|subscribe)[^.\n]{0,60}\b(to sign|before you sign|before signing|to be hired|to accept)|subscribe when hired", re.I)
+ONE_FL_FEE = re.compile(r"every plan pays[^\n]*\{pct:fee\.freelancer_bps\}", re.I)
 FEE_TEXT_DIRS = ("widgets/", "docs/handoffs/", "docs/help/", "docs/briefs/", "docs/tests/", "docs/reviews/", "docs/handoff/", "STATUS.md", "CLAUDE.md")
 
 
 def one_fee_pcts():
-    """The platform fee is the same on every plan (Stacey 2026-12-01). Returns the allowed percents from config/decisions.json."""
+    """The platform fee is 5% on every plan, and 7.5% for a freelancer on Free (Stacey 2026-12-01, 2026-12-24). Returns the allowed percents from config/decisions.json."""
     try:
         d = json.loads(read("config/decisions.json"))
         items = {i["key"]: i["value"] for s in d.get("sections", []) for i in s.get("items", [])}
-        return {items["fee.client_bps"] / 100, items["fee.freelancer_bps"] / 100}
+        return {items["fee.client_bps"] / 100, items["fee.freelancer_bps"] / 100, items.get("fee.freelancer_free_bps", items["fee.freelancer_bps"]) / 100}
     except Exception:
         return set()
+
+
+def free_only_pct():
+    """The Free freelancer plan's fee when it differs from every other plan's (7.5%): text may show it only on a line about the Free plan (AI review 162)."""
+    try:
+        d = json.loads(read("config/decisions.json"))
+        items = {i["key"]: i["value"] for s in d.get("sections", []) for i in s.get("items", [])}
+        v = items.get("fee.freelancer_free_bps")
+        return None if v is None or v in (items["fee.client_bps"], items["fee.freelancer_bps"]) else v / 100
+    except Exception:
+        return None
 
 
 def check(files):
     problems = []
     fee_pcts = one_fee_pcts()
+    free_pct = free_only_pct()
 
     def add(f, n, rule, msg):
         problems.append(f"{f}:{n}  [{rule}] {msg}")
@@ -104,15 +122,19 @@ def check(files):
         text = read(f)
         lines = text.split("\n")
 
-        # One platform fee on every plan (Stacey 2026-12-01). Only a custom plan Stacey creates may differ, and it lives in the database.
+        # The platform fee (Stacey 2026-12-01 and 2026-12-24): 5% on every plan, and 7.5% for a freelancer on Free. Only a custom plan Stacey creates may differ, and it lives in the database.
         if f == "config/decisions.json":
             try:
                 d = json.loads(text)
                 items = {i["key"]: i["value"] for sec in d.get("sections", []) for i in sec.get("items", [])}
                 for side, key in (("attorney", "fee.client_bps"), ("freelancer", "fee.freelancer_bps")):
                     for tier, bps in (d.get("plans", {}).get(side, {}).get("fee_bps") or {}).items():
-                        if bps != items.get(key):
-                            add(f, 1, "one-platform-fee", f"The {side} {tier} plan lists a fee of {bps / 100:g}%. The platform fee is {items.get(key, 0) / 100:g}% on every plan ({key}); no standard plan lowers it.")
+                        # Stacey 2026-12-24 (step 153): a freelancer on Free pays fee.freelancer_free_bps, never less than the paid plans' fee
+                        k = "fee.freelancer_free_bps" if side == "freelancer" and tier == "free" and "fee.freelancer_free_bps" in items else key
+                        if bps != items.get(k):
+                            add(f, 1, "one-platform-fee", f"The {side} {tier} plan lists a fee of {bps / 100:g}%. Its platform fee is {items.get(k, 0) / 100:g}% ({k}); no standard plan lowers it.")
+                if items.get("fee.freelancer_free_bps", items.get("fee.freelancer_bps", 0)) < items.get("fee.freelancer_bps", 0):
+                    add(f, 1, "one-platform-fee", "fee.freelancer_free_bps is below fee.freelancer_bps. The Free plan never pays a lower platform fee than a paid plan.")
             except (ValueError, KeyError, TypeError):
                 pass
         if f.startswith(FEE_TEXT_DIRS) and fee_pcts:
@@ -122,7 +144,19 @@ def check(files):
                 for m in FEE_TEXT.finditer(line):
                     v = float(m.group(1) or m.group(2))
                     if v not in fee_pcts:
-                        add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}%. The fee is {', '.join(f'{x:g}%' for x in sorted(fee_pcts))} on every plan; no plan lowers it.")
+                        add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}%. The only platform fees are {', '.join(f'{x:g}%' for x in sorted(fee_pcts))} (7.5% is for a freelancer on Free); no plan lowers them.")
+                    elif v == free_pct and not FREE_PLAN.search(" ".join(lines[max(0, n - 4):n])):  # this line or the three above it (a widget names the plan on the line above its fee row)
+                        add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}% where neither this line nor the three above it name the Free plan. {v:g}% is only for a freelancer on the Free plan; every other plan and every attorney pays less. Name the Free plan next to it.")
+
+        if f.startswith("docs/help/articles/"):
+            for n, line in enumerate(lines, 1):
+                if "rules-ok:" in line:
+                    continue
+                m = OLD_HIRE_RULE.search(line)
+                if m and not re.search(r"\b(no|not|without|never)\b", line[:m.end()], re.I):
+                    add(f, n, "free-plan-hired", "This reads as if a freelancer needs a paid plan to sign or be hired. Since step 153 a freelancer on Free is hired with no subscription. Say so, or reword.")
+                if ONE_FL_FEE.search(line):
+                    add(f, n, "free-plan-hired", "This says every plan pays the paid plans' freelancer fee. A freelancer on Free pays fee.freelancer_free_bps. Name both.")
 
         # BD widget rules
         if f.startswith("widgets/") and f.endswith((".php", ".html")):  # .html: code pasted in the website's head box (same rules)

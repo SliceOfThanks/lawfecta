@@ -1,0 +1,439 @@
+[
+ {
+  "key": "mid-paralegal-generic",
+  "label": "1. Paralegal, experienced but generic wording",
+  "profile": {
+   "headline": "Experienced Paralegal",
+   "summary": "I am a detail-oriented paralegal with over ten years of experience. I am a hard worker and a fast learner, and I take pride in delivering quality work on time. I am comfortable working alone or as part of a team.",
+   "experience": "Paralegal at Brennick & Shaw - 2014 to 2022\nParalegal at Odell Law Group - 2022 to 2025\n\nI supported attorneys with a wide range of tasks and handled many different types of cases.",
+   "education": "Paralegal Certificate, Lakemont College, 2013",
+   "services": [
+    {
+     "title": "Paralegal support",
+     "for_whom": "Law firms"
+    }
+   ],
+   "skills": [
+    "Organization",
+    "Communication",
+    "Research"
+   ],
+   "software": [
+    "Microsoft 365"
+   ],
+   "software_none": false,
+   "categories": [],
+   "category_top": ""
+  },
+  "categories": [
+   "Paralegal Services"
+  ],
+  "prefs": {
+   "education_none": false
+  },
+  "answers": {
+   "headline": [
+    "Litigation paralegal.",
+    "Discovery and trial preparation for small firms."
+   ],
+   "summary": [
+    "Small litigation firms without a full-time paralegal.",
+    "A discovery deadline is close and nobody has time to draft responses.",
+    "I send a short status note every second day."
+   ],
+   "experience": [
+    "Draft discovery responses and a privilege log for attorney review.",
+    "I track deadlines in Clio and build exhibit binders in Adobe Acrobat.",
+    "Eleven years in civil litigation at two firms."
+   ],
+   "education": [
+    "Paralegal Certificate, Lakemont College, 2013."
+   ]
+  }
+ },
+ {
+  "key": "mid-va-tasks-no-outcome",
+  "label": "2. Virtual assistant, lists tasks but no client or outcome",
+  "profile": {
+   "headline": "Virtual Assistant for Law Firms",
+   "summary": "I help law firms with calendar management, email, client intake calls and document filing. I have worked with firms for three years.",
+   "experience": "I manage calendars, answer intake calls, send engagement letters for signature and file documents in the firm's system. I have done this for three years for two firms.",
+   "education": "",
+   "services": [
+    {
+     "title": "Calendar and email management",
+     "for_whom": "Law firms"
+    },
+    {
+     "title": "Client intake calls",
+     "for_whom": "Law firms"
+    }
+   ],
+   "skills": [
+    "Scheduling",
+    "Client intake",
+    "Filing"
+   ],
+   "software": [
+    "Clio",
+    "Google Workspace"
+   ],
+   "software_none": false,
+   "categories": [],
+   "category_top": ""
+  },
+  "categories": [
+   "Client Intake"
+  ],
+  "prefs": {
+   "education_none": false
+  },
+  "answers": {
+   "headline": [
+    "Virtual assistant for solo attorneys.",
+    "Intake calls and calendar."
+   ],
+   "summary": [
+    "Solo family law attorneys.",
+    "Intake calls go to voicemail while the attorney is in court.",
+    "I answer within one business day."
+   ],
+   "experience": [
+    "A filled intake sheet in Clio after every call, for the attorney to review.",
+    "Clio for intake and Google Calendar for hearings.",
+    "Three years with two family law firms."
+   ],
+   "education": [
+    "No formal training in this field."
+   ]
+  }
+ },
+ {
+  "key": "mid-bookkeeper-good-summary-thin-exp",
+  "label": "3. Bookkeeper, clear summary, thin experience",
+  "profile": {
+   "headline": "Bookkeeper for Small Law Firms",
+   "summary": "I keep the books for small law firms that have outgrown doing it themselves on weekends. Each month I reconcile the operating and trust accounts and send a short report the attorney can read in five minutes.",
+   "experience": "Five years of bookkeeping.",
+   "education": "Certificate in Bookkeeping, Ardenfield Community College, 2019",
+   "services": [
+    {
+     "title": "Monthly bookkeeping",
+     "for_whom": "Small law firms"
+    }
+   ],
+   "skills": [
+    "Reconciliation",
+    "Reporting"
+   ],
+   "software": [
+    "QuickBooks Online"
+   ],
+   "software_none": false,
+   "categories": [],
+   "category_top": ""
+  },
+  "categories": [
+   "Law Firm Bookkeeping"
+  ],
+  "prefs": {
+   "education_none": false
+  },
+  "answers": {
+   "headline": [
+    "Bookkeeper for small law firms.",
+    "Monthly reconciliation."
+   ],
+   "summary": [
+    "Firms of one to five attorneys.",
+    "The books are months behind.",
+    "A report by the tenth of each month."
+   ],
+   "experience": [
+    "A reconciled set of accounts and a one-page report for the attorney to review.",
+    "QuickBooks Online for the ledger and bank feeds.",
+    "Five years, three of them for law firms."
+   ],
+   "education": [
+    "Certificate in Bookkeeping, Ardenfield Community College, 2019."
+   ]
+  }
+ },
+ {
+  "key": "mid-writer-buzzwords",
+  "label": "4. Marketing writer, buzzwords and little substance",
+  "profile": {
+   "headline": "Results-Driven Content Strategist | Legal Marketing Expert",
+   "summary": "I am a passionate, results-driven content strategist who leverages cutting-edge strategies to take law firms to the next level. My innovative, client-focused approach delivers world-class content that drives growth and maximizes ROI.",
+   "experience": "Freelance content writer since 2020. I have written blog posts and newsletters for several law firms and other professional service companies.",
+   "education": "BA in Communications, Hollis State University, 2018",
+   "services": [
+    {
+     "title": "Content strategy",
+     "for_whom": "Law firms"
+    },
+    {
+     "title": "Blog writing",
+     "for_whom": "Law firms"
+    }
+   ],
+   "skills": [
+    "SEO",
+    "Copywriting",
+    "Strategy"
+   ],
+   "software": [
+    "WordPress"
+   ],
+   "software_none": false,
+   "categories": [],
+   "category_top": ""
+  },
+  "categories": [
+   "Blog Writing"
+  ],
+  "prefs": {
+   "education_none": false
+  },
+  "answers": {
+   "headline": [
+    "Blog writer for law firms.",
+    "Plain-language posts on practice areas."
+   ],
+   "summary": [
+    "Small firms with a blog nobody updates.",
+    "The site has had no new post in a year.",
+    "I send a draft and one round of edits."
+   ],
+   "experience": [
+    "Two posts a month, sent as drafts for the attorney to approve.",
+    "WordPress for publishing.",
+    "Writing for law firms since 2020."
+   ],
+   "education": [
+    "BA in Communications, Hollis State University, 2018."
+   ]
+  }
+ },
+ {
+  "key": "mid-it-decent-no-tools-use",
+  "label": "5. IT support, decent, tools listed without what they are used for",
+  "profile": {
+   "headline": "IT Support for Small Law Offices",
+   "summary": "I set up and look after computers, email and backups for law offices with up to ten people. Most of my clients call me when something breaks or when a new person starts.",
+   "experience": "IT support technician, self-employed, since 2019. I look after six small offices, four of them law firms. Before that I worked on a help desk for a regional insurer for three years.",
+   "education": "CompTIA A+, 2016",
+   "services": [
+    {
+     "title": "Remote IT support",
+     "for_whom": "Small law offices"
+    }
+   ],
+   "skills": [
+    "Troubleshooting",
+    "Backups",
+    "Email setup"
+   ],
+   "software": [
+    "Microsoft 365",
+    "Clio",
+    "NetDocuments",
+    "Zoom",
+    "Adobe Acrobat"
+   ],
+   "software_none": false,
+   "categories": [],
+   "category_top": ""
+  },
+  "categories": [
+   "Legal Tech"
+  ],
+  "prefs": {
+   "education_none": false
+  },
+  "answers": {
+   "headline": [
+    "IT support for small law offices.",
+    "Setup, email and backups."
+   ],
+   "summary": [
+    "Offices with up to ten people and no IT person.",
+    "A new hire starts Monday and has no account or laptop set up.",
+    "I reply the same business day."
+   ],
+   "experience": [
+    "A set-up laptop and accounts, with a one-page note of what was done.",
+    "Microsoft 365 for accounts and email, and a nightly backup I check weekly.",
+    "Six offices since 2019."
+   ],
+   "education": [
+    "CompTIA A+, 2016."
+   ]
+  }
+ },
+ {
+  "key": "mid-headline-only-good",
+  "label": "6. Good headline, summary and experience middling",
+  "profile": {
+   "headline": "Medical Records Summaries for Personal Injury Firms",
+   "summary": "I summarize records. I have done this for a while and firms like my work.",
+   "experience": "Records reviewer, contract, 2021 to now. I read medical records and write summaries for personal injury cases.",
+   "education": "Associate degree, Health Information Technology, Corbin Valley College, 2015",
+   "services": [
+    {
+     "title": "Medical records summaries",
+     "for_whom": "Personal injury firms"
+    }
+   ],
+   "skills": [
+    "Medical terminology",
+    "Chronologies"
+   ],
+   "software": [
+    "Adobe Acrobat",
+    "Microsoft Word"
+   ],
+   "software_none": false,
+   "categories": [],
+   "category_top": ""
+  },
+  "categories": [
+   "Paralegal Services"
+  ],
+  "prefs": {
+   "education_none": false
+  },
+  "answers": {
+   "headline": [
+    "Medical records summaries for personal injury firms.",
+    "Chronologies with page cites."
+   ],
+   "summary": [
+    "Personal injury firms preparing demand letters.",
+    "A demand is due and the records run to a thousand pages.",
+    "I give a delivery date when I see the page count."
+   ],
+   "experience": [
+    "A chronology with page cites and a list of missing records, for attorney review.",
+    "Adobe Acrobat to bookmark the records, Word for the chronology.",
+    "Contract work for firms since 2021."
+   ],
+   "education": [
+    "Associate degree, Health Information Technology, Corbin Valley College, 2015."
+   ]
+  }
+ },
+ {
+  "key": "mid-long-rambling",
+  "label": "7. Long and rambling, facts buried",
+  "profile": {
+   "headline": "Legal Assistant / Paralegal / Office Manager / Notary",
+   "summary": "I have done a bit of everything over the years, starting as a receptionist and working my way up, and along the way I have learned that every office is different and every attorney has their own way of doing things, which is fine with me because I adapt. I have worked in family law, some probate, a little criminal defense, and for a while I was the office manager, which meant payroll and ordering supplies and dealing with the copier company, and I also became a notary. I like to think I can handle whatever comes up and I am always willing to learn new things.",
+   "experience": "I started at a small general practice in 2009 as a receptionist and stayed until 2016, by which time I was doing most of the paralegal work on the family law files. Then I moved to a probate firm for three years where I prepared inventories and accountings, and after that I was office manager at a criminal defense firm until 2024. In all of these jobs I did whatever was needed.",
+   "education": "Some college. Notary commission, 2015.",
+   "services": [
+    {
+     "title": "Legal assistant work",
+     "for_whom": "Law firms"
+    },
+    {
+     "title": "Office management",
+     "for_whom": "Law firms"
+    }
+   ],
+   "skills": [
+    "Family law",
+    "Probate",
+    "Office management",
+    "Notary"
+   ],
+   "software": [
+    "Microsoft 365",
+    "Clio"
+   ],
+   "software_none": false,
+   "categories": [],
+   "category_top": ""
+  },
+  "categories": [
+   "Paralegal Services"
+  ],
+  "prefs": {
+   "education_none": false
+  },
+  "answers": {
+   "headline": [
+    "Family law and probate paralegal.",
+    "Drafts and filings for solo attorneys."
+   ],
+   "summary": [
+    "Solo attorneys in family law and probate.",
+    "Financial declarations and inventories are piling up.",
+    "I confirm what I received within a day."
+   ],
+   "experience": [
+    "Draft financial declarations and probate inventories for attorney review.",
+    "Clio for the file and Word for drafts.",
+    "Fifteen years across three firms."
+   ],
+   "education": [
+    "Notary commission, 2015."
+   ]
+  }
+ },
+ {
+  "key": "mid-clear-but-mismatch",
+  "label": "8. Clear text, services do not match it",
+  "profile": {
+   "headline": "Trust Accounting Clean-Up for Law Firms",
+   "summary": "I fix trust account records for law firms that are behind on three-way reconciliations. I work from bank statements and the client ledgers and hand back reconciled months with a list of open questions for the attorney.",
+   "experience": "Trust accounting specialist, self-employed, since 2020. I have reconciled trust accounts for firms of two to twelve attorneys.",
+   "education": "BS in Accounting, Pemberton University, 2012",
+   "services": [
+    {
+     "title": "Social media management",
+     "for_whom": "Law firms"
+    },
+    {
+     "title": "Logo design",
+     "for_whom": "Small businesses"
+    }
+   ],
+   "skills": [
+    "Graphic design",
+    "Social media"
+   ],
+   "software": [
+    "Canva"
+   ],
+   "software_none": false,
+   "categories": [],
+   "category_top": ""
+  },
+  "categories": [
+   "Blog Writing"
+  ],
+  "prefs": {
+   "education_none": false
+  },
+  "answers": {
+   "headline": [
+    "Trust accounting clean-up for law firms.",
+    "Three-way reconciliations."
+   ],
+   "summary": [
+    "Firms that are months behind on trust reconciliations.",
+    "A bar audit letter has arrived.",
+    "I give a schedule after reviewing the statements."
+   ],
+   "experience": [
+    "Reconciled months and a list of open questions for the attorney.",
+    "QuickBooks Online and the firm's client ledgers.",
+    "Trust accounts for firms since 2020."
+   ],
+   "education": [
+    "BS in Accounting, Pemberton University, 2012."
+   ]
+  }
+ }
+]

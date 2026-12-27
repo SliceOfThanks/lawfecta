@@ -21,7 +21,7 @@ let passed = 0;
 function ok(cond, msg) { if (!cond) throw new Error("FAILED: " + msg); passed++; console.log("ok", msg); }
 async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) }); return (await r.json()).rows; }
 
-const FL = 2631, ATT = 2632, NEW = 2633, HELD = 2634;
+const FL = 2631, ATT = 2632, NEW = 2633, HELD = 2634, HAS = 2635;
 const PDF = { name: "Profile.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% a stand-in for LinkedIn's PDF\n") };
 const FL_DRAFT = {
   headline: "Freelance litigation paralegal for small plaintiff firms, 9 years",
@@ -123,6 +123,14 @@ async function toUpload(page, button) {
   await panelSays(page, "Profile.pdf");
 }
 const read = (page) => panel(page).getByRole("button", { name: "Read my profile", exact: true });
+// The part of the form the menu marks as open, and whether a box sits in it (AI review 160)
+const openPart = (page) => page.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, c = r.querySelector("[id^='pf-nav-'][aria-current]"); return c ? c.id.replace("pf-nav-", "") : ""; });
+const boxInPart = (page, sel, part) => page.evaluate(([q, k]) => { const r = document.querySelector(".dela-host").shadowRoot, el = r.querySelector(q); return !!el && !!el.closest("#pf-sec-" + k); }, [sel, part]);
+async function gone(page, words, ms) {
+  const end = Date.now() + (ms || 15000);
+  while (Date.now() < end) { const t = await text(page).catch(() => words); if (!t.includes(words)) return true; await page.waitForTimeout(250); }
+  return false;
+}
 const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Object.fromEntries(els.map((e) => [e.getAttribute("data-sec"), e.querySelector("input[type=checkbox]").checked])));
 
 (async () => {
@@ -286,7 +294,8 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
     await panel(p).locator("#imp-t-education").uncheck();
     await panel(p).getByRole("button", { name: "Add to my profile", exact: true }).click();
     await waitFor(p, "Added 5 sections from LinkedIn. Check them, then click \"Save\".");
-    ok(await panel(p).count() === 0 && await focusId(p) === "pf-import", "the panel closed and the keyboard is back on the button");
+    ok(await panel(p).count() === 0 && await focusId(p) === "pf-imported", "the panel closed and the keyboard is on the note that says what was added (fix of 2026-12-25)");
+    ok((await dela(p).locator("#pf-imported").innerText()).includes("Click \"Save\" to put them on your profile.") && (await dela(p).locator("#pf-imported-save").innerText()).trim() === "Save", "the note and its button use this page's own save name: \"Save\"");
     ok(await dela(p).locator("[data-pf='headline']").inputValue() === FL_DRAFT.headline && await dela(p).locator("[data-pf='experience']").inputValue() === FL_DRAFT.experience, "the ticked boxes are filled (Headline, Experience)");
     ok(await dela(p).locator("[data-pf='summary']").inputValue() === "Paralegal with litigation experience. Available part time." && await dela(p).locator("[data-pf='education']").inputValue() === "", "the boxes that were not ticked are as they were (Summary, Education)");
     ok(await dela(p).locator("[data-pf='skills']").inputValue() === "Discovery, Medical record summaries, E-filing", "the skills are in their box");
@@ -345,7 +354,117 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
     ok((await body(FL, "freelancer")).headline === FL_DRAFT.headline, "and nothing is saved until \"Save changes\"");
     await p.screenshot({ path: path.join(SHOTS, "linkedin-import-5-menu-layout.png") });
     await s.ctx.close();
+
+    // ---------- 7b. Fix (Stacey 2026-12-25): an import on a profile that already has text "didn't change anything" ----------
+    // Her second test freelancer had a headline, a summary and experience. The review left those three unticked without
+    // saying why, "Add to my profile" left the page on Basics (which looked the same), and the four added sections were
+    // never saved. Now the review says which sections are not ticked and why, the page opens on the first added section
+    // under a note that stays, the note has its own "Save changes", and leaving the page asks first.
+    await sql(`insert into people (bd_member_id, display_name, email) values (${HAS}, 'Casey Filled', 'casey141@login.invalid') on conflict do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = ${HAS}), 'freelancer', 'fl_free', 'staff_grant');
+      insert into access_list (bd_member_id, channel) values (${HAS}, 'access') on conflict do nothing;
+      select dela_profile_save((select id from people where bd_member_id = ${HAS}), '{"side":"freelancer","body":{"first_name":"Casey","last_name":"Filled","headline":"Virtual assistant for law firms","summary":"I help small law firms with admin work.","experience":"Two years of admin support for a solo attorney."},"missing":[],"version":0}'::jsonb); select 1`);
+    s = await open(browser, HAS); p = s.page;
+    await waitFor(p, "Import from LinkedIn");
+    answers[HAS] = [good(FL_DRAFT)];
+    const leaveAsks = () => p.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+    ok(await leaveAsks() === false, "before an import, leaving the page asks nothing");
+    await toUpload(p);
+    await read(p).click();
+    await panelSays(p, "Review what Dela AI wrote");
+    tk = await ticks(p);
+    ok(tk.headline === false && tk.summary === false && tk.experience === false && tk.education === true && tk.skills === true && tk.software === true && tk.services === true, "the three sections that have text are not ticked; the four empty ones are");
+    t = await panel(p).locator("#imp-held").innerText();
+    ok(t.includes("Headline, Summary and Experience already have text on your profile, so they are not ticked. Tick a section to replace what is there with what Dela AI wrote."), "the review says which sections are not ticked, and why");
+    await p.screenshot({ path: path.join(SHOTS, "linkedin-import-7-held.png") });
+    await panel(p).getByRole("button", { name: "Add to my profile", exact: true }).click();
+    await waitFor(p, "From LinkedIn, not saved yet: Education, Skills, Tech tools and Services. They are in the form below. Click \"Save changes\" to put them on your profile.");
+    t = await dela(p).locator("#pf-imported").innerText();
+    ok(t.includes("Not changed: Headline, Summary and Experience. They were not ticked. To change them, click \"Import from LinkedIn\" again and tick them."), "the note names the sections that were left as they were");
+    ok(await focusId(p) === "pf-imported", "the keyboard is on the note");
+    ok(await dela(p).locator("#pf-go-experience[aria-current]").count() === 1 && await dela(p).locator("#pf-go-basics[aria-current]").count() === 0 && await dela(p).locator("#pf-sec-experience").isVisible(), "the page opens on \"Experience\", which holds the first added section (Education), not on \"Basics\"");
+    ok((await dela(p).locator("[data-pf='education']").inputValue()).includes("Westfield Community College"), "the Education box holds the text from LinkedIn");
+    ok(await leaveAsks() === true, "leaving the page now asks first: the added sections are not saved");
+    ok(await gone(p, "Added 4 sections from LinkedIn. Check them"), "the short message goes away by itself");
+    ok(await dela(p).locator("#pf-imported").isVisible(), "the note is still there after the short message has gone");
+    b = await body(HAS, "freelancer");
+    ok(!b.education && !(b.skills || []).length, "nothing is saved yet");
+    await p.screenshot({ path: path.join(SHOTS, "linkedin-import-8-not-saved-note.png") });
+    await dela(p).locator("#pf-imported-save").click();
+    await waitFor(p, "Profile saved");
+    b = await body(HAS, "freelancer");
+    ok(b.education === FL_DRAFT.education && (b.skills || []).length === 3 && (b.software || []).length === 2 && (b.services || []).length === 2, "the note's \"Save changes\" saved Education, Skills, Tech tools and Services");
+    ok(b.headline === "Virtual assistant for law firms" && b.summary === "I help small law firms with admin work.", "the headline and the summary the member wrote are kept");
+    await dela(p).locator("#pf-imported").waitFor({ state: "detached", timeout: 15000 });
+    ok(await dela(p).locator("#pf-imported").count() === 0 && await leaveAsks() === false, "after the save the note is gone and leaving asks nothing");
+    // "Tick all sections" ticks the ones that have text too
+    answers[HAS] = [good(Object.assign({}, FL_DRAFT, { headline: "Freelance litigation paralegal, 9 years", education: "" }))];
+    await toUpload(p);
+    await read(p).click();
+    await panelSays(p, "Review what Dela AI wrote");
+    tk = await ticks(p);
+    ok(tk.headline === false && tk.summary === false && tk.experience === false, "on a second import the sections with text start unticked again");
+    await panel(p).getByRole("button", { name: "Tick all sections", exact: true }).click();
+    tk = await ticks(p);
+    ok(Object.keys(tk).length >= 3 && Object.keys(tk).every((k) => tk[k]), "\"Tick all sections\" ticks every section");
+    await panel(p).getByRole("button", { name: "Add to my profile", exact: true }).click();
+    await waitFor(p, "From LinkedIn, not saved yet: Headline, Summary, Experience and Services.");
+    ok(await dela(p).locator("#pf-imported-left").count() === 0 && await dela(p).locator("#pf-go-basics[aria-current]").count() === 1, "with everything ticked nothing is listed as not changed, and the page opens on \"Basics\"");
+    ok(await dela(p).locator("[data-pf='headline']").inputValue() === "Freelance litigation paralegal, 9 years", "the headline box holds the LinkedIn headline");
+    await s.ctx.close();
     await sql("update feature_switches set state = 'off' where key in ('profile_menu', 'profile_header', 'profile_tabs', 'skills_layout'); select 1");
+
+    // ---------- 7c. AI review 160: the older layout, a save that fails from the note, and a double click ----------
+    const HAS_SAVED = await body(HAS, "freelancer");
+    s = await open(browser, HAS); p = s.page;
+    await waitFor(p, "Import from LinkedIn");
+    const asks = () => p.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+    let saves = 0;
+    p.on("request", (rq) => { if (rq.method() === "POST" && new URL(rq.url()).pathname.endsWith("/api/profile/save")) saves++; });
+    // Only the summary differs from what is saved, so Summary is the one section and the first one added
+    const onlySummary = Object.assign({}, FL_DRAFT, { headline: HAS_SAVED.headline, summary: "I take discovery and trial binders off an attorney's desk, for plaintiff firms.", experience: HAS_SAVED.experience, education: HAS_SAVED.education, skills: HAS_SAVED.skills, software: HAS_SAVED.software, services: [] });
+    answers[HAS] = [good(onlySummary)];
+    await toUpload(p);
+    await read(p).click();
+    await panelSays(p, "Review what Dela AI wrote");
+    tk = await ticks(p);
+    ok(Object.keys(tk).join(",") === "summary" && tk.summary === false, "the review has Summary alone, not ticked");
+    ok((await panel(p).locator("#imp-held").innerText()).includes("Summary already has text on your profile, so it is not ticked."), "one section: the note says \"has\" and \"it\"");
+    await panel(p).locator("#imp-t-summary").check();
+    await panel(p).getByRole("button", { name: "Add to my profile", exact: true }).click();
+    await waitFor(p, "From LinkedIn, not saved yet: Summary. It is in the form below.");
+    let part = await openPart(p);
+    ok(part === "summary" && await boxInPart(p, "[data-pf='summary']", part), "older layout: the page opens on \"Summary\", the part that holds the Summary box");
+    // A save that fails: the profile was changed somewhere else since the page was read
+    await sql(`update member_profiles set version = version + 1 where person_id = (select id from people where bd_member_id = ${HAS}) and side = 'freelancer'; select 1`);
+    await dela(p).locator("#pf-imported-save").click();
+    await p.waitForFunction(() => { const m = document.querySelector(".dela-host").shadowRoot.querySelector("#pf-imported-msg"); return !!m && m.textContent.trim() !== "" && m.textContent.trim() !== "Saving..."; }, null, { timeout: 15000 });
+    t = (await dela(p).locator("#pf-imported-msg").innerText()).trim();
+    ok(t.length > 10 && !/saved/i.test(t), "a save that fails says why beside the note's button: " + t);
+    ok(await dela(p).locator("#pf-imported").isVisible() && await asks() === true, "after the failed save the note stays and leaving still asks first");
+    ok((await body(HAS, "freelancer")).summary === HAS_SAVED.summary, "and the saved summary is as it was");
+    ok(await dela(p).locator("#pf-imported-save").isEnabled(), "the note's button can be clicked again");
+    await s.ctx.close();
+    // A double click on the note's button saves once
+    s = await open(browser, HAS); p = s.page;
+    await waitFor(p, "Import from LinkedIn");
+    saves = 0;
+    p.on("request", (rq) => { if (rq.method() === "POST" && new URL(rq.url()).pathname.endsWith("/api/profile/save")) saves++; });
+    answers[HAS] = [good(onlySummary)];
+    await toUpload(p);
+    await read(p).click();
+    await panelSays(p, "Review what Dela AI wrote");
+    await panel(p).locator("#imp-t-summary").check();
+    await panel(p).getByRole("button", { name: "Add to my profile", exact: true }).click();
+    await waitFor(p, "From LinkedIn, not saved yet: Summary.");
+    await dela(p).locator("#pf-imported-save").dblclick();
+    await waitFor(p, "Profile saved", 15000);
+    await dela(p).locator("#pf-imported").waitFor({ state: "detached", timeout: 15000 });
+    ok(saves === 1, "a double click on the note's button sends one save (sent " + saves + ")");
+    ok((await body(HAS, "freelancer")).summary === onlySummary.summary, "and the summary is saved");
+    t = await text(p);
+    ok(!/changed somewhere else|try again/i.test(t), "no error follows the double click");
+    await s.ctx.close();
 
     // ---------- 8. The attorney's side ----------
     s = await open(browser, ATT); p = s.page;
@@ -366,6 +485,7 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
     tk = await ticks(p);
     ok(Object.keys(tk).join(",") === "headline,summary,experience,education,practice_areas,software,firm", "the attorney review has Headline, Summary, Experience, Education, Practice areas, Tech tools and Firm");
     ok(Object.keys(tk).every((k) => tk[k]), "every section is ticked on an empty attorney profile");
+    ok(await panel(p).locator("#imp-held").count() === 0 && await panel(p).locator("#imp-all").count() === 0, "with nothing left unticked there is no \"not ticked\" note and no \"Tick all sections\" (AI review 160)");
     ok(t.includes("Not filled from LinkedIn: your license, bar number and the states you are licensed in. The Lawfecta Team verifies those with the state bar."), "the note says what is never filled from LinkedIn");
     const secs = (await panel(p).locator(".imp-sec").allInnerTexts()).join("\n");
     ok(!secs.includes("CO-12345") && !secs.includes("Colorado 12345") && !/licen|bar number|jurisdiction/i.test(secs), "no section shows a license, a bar number or a state");
@@ -380,6 +500,11 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
     b = await body(ATT, "attorney");
     ok(!b.headline && !b.firm_name && !(b.jurisdictions || []).length, "nothing is saved on the attorney's side by the import itself");
     ok(sent.filter((x) => x.uid === ATT).length === 1, "the attorney's import went once");
+    // AI review 160: the attorney's note, and the part of the form that opens
+    t = await dela(p).locator("#pf-imported").innerText();
+    ok(t.includes("From LinkedIn, not saved yet: Headline, Summary, Experience, Education, Practice areas, Tech tools and Firm.") && await dela(p).locator("#pf-imported-left").count() === 0, "attorney: the note names the seven added sections and nothing as not changed");
+    part = await openPart(p);
+    ok(part === "basics" && await boxInPart(p, "[data-pf='headline']", part), "attorney: the page opens on \"Basics\", which holds the headline");
     // With the firm boxes filled, a second import does not offer Firm
     answers[ATT] = [good(Object.assign({}, ATT_DRAFT, { firm_name: "Another Firm", firm_role: "Partner" }))];
     await toUpload(p);
@@ -387,6 +512,31 @@ const ticks = (page) => panel(page).locator(".imp-sec").evaluateAll((els) => Obj
     await panelSays(p, "Review what Dela AI wrote");
     ok(Object.keys(await ticks(p)).indexOf("firm") < 0, "Firm is offered only when those boxes are empty");
     await p.keyboard.press("Escape");
+    await s.ctx.close();
+    // AI review 160: when Practice areas, or Firm, is the first section added, the page opens on the part that holds it
+    s = await open(browser, ATT); p = s.page;
+    await attForm(p);
+    answers[ATT] = [good({ headline: "", summary: "", experience: "", education: "", software: [], practice_areas: [areas[0]], firm_name: "", firm_role: "" })];
+    await toUpload(p);
+    await read(p).click();
+    await panelSays(p, "Review what Dela AI wrote");
+    ok(Object.keys(await ticks(p)).join(",") === "practice_areas", "the review has Practice areas alone");
+    await panel(p).getByRole("button", { name: "Add to my profile", exact: true }).click();
+    await waitFor(p, "From LinkedIn, not saved yet: Practice areas. It is in the form below.");
+    part = await openPart(p);
+    ok(part !== "" && await boxInPart(p, "#prof-areas", part), "attorney: the page opens on the part that holds the practice areas (" + part + ")");
+    await s.ctx.close();
+    s = await open(browser, ATT); p = s.page;
+    await attForm(p);
+    answers[ATT] = [good({ headline: "", summary: "", experience: "", education: "", software: [], practice_areas: [], firm_name: "Morgan Reyes Law", firm_role: "Founding Attorney" })];
+    await toUpload(p);
+    await read(p).click();
+    await panelSays(p, "Review what Dela AI wrote");
+    ok(Object.keys(await ticks(p)).join(",") === "firm", "the review has Firm alone");
+    await panel(p).getByRole("button", { name: "Add to my profile", exact: true }).click();
+    await waitFor(p, "From LinkedIn, not saved yet: Firm. It is in the form below.");
+    part = await openPart(p);
+    ok(part !== "" && await boxInPart(p, "[data-pf='firm_name']", part), "attorney: the page opens on the part that holds the firm name (" + part + ")");
     await s.ctx.close();
 
     // ---------- 8b. A member who may not import has neither button (AI review 129) ----------

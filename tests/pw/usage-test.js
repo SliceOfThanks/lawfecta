@@ -39,6 +39,12 @@ async function waitFor(page, words, ms) {
   while (Date.now() < end) { t = await text(page); if (t.includes(words)) return t; await page.waitForTimeout(200); }
   throw new Error("FAILED: did not see \"" + words + "\". Page says:\n" + t.slice(0, 3000));
 }
+// True once the words are no longer on the page; false when they are still there after ms (5 seconds when not given)
+async function waitGone(page, words, ms) {
+  const end = Date.now() + (ms || 5000);
+  while (Date.now() < end) { if (!(await text(page)).includes(words)) return true; await page.waitForTimeout(200); }
+  return !(await text(page)).includes(words);
+}
 const click = (page, name) => dela(page).getByRole("button", { name, exact: true }).first().click();
 const label = (page, name) => dela(page).getByLabel(name, { exact: true }).first();
 async function sign(page, name, version) {
@@ -376,7 +382,9 @@ const ATT = 4200, TEAM = 4201;
     // The test server has a BD key, so the run talks to its stand-in BD and finds nobody to change
     t = await waitFor(p, "Nothing to do", 10000);
     ok(t.includes("Run now") && t.includes("Dry run"), "a run on demand is logged as a Dry run");
-    ok(!(await text(p)).includes("BD not connected yet: waiting for the BD check"), "after a connected run, the old not-connected run no longer shows the BD not connected label");
+    // The list of runs is drawn again a moment after "Nothing to do" shows (failed once on GitHub, read too early):
+    // wait, within a limit, until the label is gone; if it never goes, the check fails with the same message
+    ok(await waitGone(p, "BD not connected yet: waiting for the BD check", 10000), "after a connected run, the old not-connected run no longer shows the BD not connected label");
     await dela(p).getByRole("button", { name: "Switch to Live" }).click();
     t = await waitFor(p, "Trial downgrade mode: Live (lists only while the daily check is off)", 10000);
     ok((await sql("select value #>> '{}' v from settings where key = 'trial.downgrade_mode'"))[0].v === "live", "Switch to Live changes the Trial downgrade mode setting");

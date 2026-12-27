@@ -1,0 +1,122 @@
+DELA AI TEST REPORT
+Step 149: Profile audit by Dela AI
+Site: www.lawfecta.co
+Run: Thu Dec 24, 2026, about 10:46 AM to 11:10 AM Pacific
+Browser: the built-in browser of the Claude desktop app, window set to 1440 x 900
+
+HOW THIS RUN DIFFERED FROM THE WRITTEN STEPS
+- The browser's OK and Cancel pop-up was recorded by a small script that answers OK (Cancel in step 24). No pop-up fired at any step.
+- This browser never shows a "Leave site?" question, so steps 13 and 27 could not observe one.
+- Buttons inside the audit card were clicked through the page; typing was done with the keyboard.
+
+STEPS
+
+1 PASS Logged in as the test freelancer (Stacey logged in).
+2 PASS "Edit profile", menu starts Home, Work, Earnings. Count A = 2 ("2 of 600 this month"). Old headline: Freelance paralegal
+3 PASS "✦ Profile audit" sits just left of "Preview profile", no number.
+4 PASS Card "Profile audit" opens as a third column at the right. Both lines, "Run profile audit" and "Uses 1 Dela AI action." shown. Closes and reopens.
+5 PASS "Reviewing your profile..." shown, then "Section by section" with six rows, each with a level and "Show". No score, no "of 100", no points, no "Clear up" line. Rerun audit disabled, "Nothing has changed since your last audit.", "Your audit is ready.", cost line, "Last audit: Dec 24, 2026". No pop-up. Took about 63 seconds (see SLOW).
+   Levels: Headline Vague | Summary Useful | Experience Missing | Services & skills Vague | Education Strong | Whole profile Vague
+6 PASS Every row opens with the expected lines and one row is open at a time. Education reads "Looks good. Nothing to change." Services & skills help item has "Go to section" and "Dismiss" only. See CONFUSING for the second "High priority" block in Services & skills.
+7 PASS Count 3 (Count A plus 1). Stored audit opens with no new run, no "Run profile audit", "Rerun audit" disabled. Count still 3.
+8 PASS Row "✦ Dela AI suggestion" under Headline opens: "Recommended", title "Put your focus in the headline", reason, button "✦ Rewrite my headline".
+9 PASS "Dela AI is writing...", about 8 seconds. "DELA AI REWRITE", "Your text now" with the Old headline, "Use this headline", "Edit first", "Try again", "Go to section", "Try again" uses 1 Dela AI action., "Dismiss". Headline box unchanged. Nothing invented. No pop-up. The "Left out:" line is cut off mid-sentence (see CONFUSING).
+   New headline: Freelance paralegal helping law firms with operations and workflow automation
+   Left out: I left out legal tech adoption, document systems, staff training, coaching and your past practice areas because the
+10 PASS Box holds the New headline. Green note with "Undo" in the row and under the box. "In your draft" label. "Unsaved changes". Undo puts everything back.
+11 PASS "Edit first" fills the box and puts the cursor in it. Green note with "Undo". Undo restores the Old headline.
+12 PASS About 9 seconds. New text under "DELA AI REWRITE", Old headline under "Your text now". No pop-up.
+   Second headline: Freelance paralegal for law firm operations, workflow review and legal tech adoption
+   Left out: I left out the founder and consulting titles, the past practice areas, Clio and the word "senior" from past job titles
+13 PASS Box holds the Second headline with note and "Unsaved changes". After typing " test" the note and "Undo" are gone and the box ends in " test". After reloading, the box holds the Old headline. Count 5 (Count A plus 3).
+14 PASS Experience help item "Show what an engagement looks like" dismissed, lines stay, "Dismissed (1)" shows, the list reads "Experience: Show what an engagement looks like" with "Restore". Restore brings it back, row open, "Dismissed (1)" gone. Each click took 2 to 4 seconds to show (see CONFUSING).
+15 PASS Old summary: "I help law firms with operations, workflow automation and document". "Write it" took about 18 seconds. The line "Dela AI wrote this from your facts. Compare it with your text. Nothing changes until you use it." shows, then "DELA AI REWRITE", "Your text now", "Use this summary". Summary box unchanged. Nothing invented. No "Left out:" line. No pop-up. The proposal shows raw "##" and "-" marks (see CONFUSING). Count went to 6, so "Write it" used 1 action.
+16 PASS "Use this headline" gives "Unsaved changes", "Rerun audit" disabled, "Save your changes first. The audit reads your saved profile." After "Save changes": "Saving..." then "Profile saved", "Unsaved changes" gone. Notice "Your profile changed since this audit. Rerun the audit to update it." Headline row reads "Your text changed since this audit." and "You used this suggestion." with "Go to section". Rerun took about 14 seconds. Six rows back, notice gone, "Last audit: Dec 24, 2026", "Rerun audit" disabled, "Nothing has changed since your last audit." No pop-up.
+   Levels: Headline Useful | Summary Useful | Experience Missing | Services & skills Vague | Education Strong | Whole profile Useful
+   Headline row went UP (Vague to Useful). Whole profile also went up (Vague to Useful).
+17 PASS Headline box holds the saved headline. Count 7. Expected Count A (2) plus 1 first audit, plus 1 rewrite, plus 1 "Try again", plus 1 second audit, plus 1 for "Write it" = 7. That is Count A plus 5.
+18 PASS Article "Get a profile audit from Dela AI". Step 4 under "How to use it" starts "In the card, click Run profile audit." Heading "Your profile quality score is being introduced" is there. No score such as "68 of 100".
+19 PASS Signed out.
+
+20 PASS Logged in as the second test freelancer (Stacey logged in).
+21 PASS Count B = 0 ("0 of 50 this month"). "✦ Profile audit" is left of "Preview profile" on this Free account.
+22 PASS About 18 seconds. Six rows, Education "Missing", levels only, no score. No pop-up.
+   Levels: Headline Strong | Summary Vague | Experience Missing | Services & skills Missing | Education Missing | Whole profile Vague
+23 PASS "Nothing here yet.", "Training and credentials" Missing, help item "Add any training" with reason, grey notice starting "Never enter sensitive data:", 2 questions, "Leave any answer empty to skip it.", "Draft my education", "Uses 1 Dela AI action.", "Dismiss", "Nothing to add".
+   Question 1: What degree, certificate, course or training have you completed, and where?
+   Question 2: Did the solo attorney you supported train you on the job, for example in court filing procedures or calendar rules?
+24 PASS Saw the red message, no pop-up. Questions stay, no "DELA AI REWRITE", count stayed at 1. Message word for word:
+   This looks like it contains a full Social Security number or ITIN. Sensitive data never goes in Dela AI. Take it out, keep it in your own storage, and share a link instead.
+25 PASS About 5 seconds. Question boxes stay. Text names Lakeside Community College and 2018 and nothing else. "Your text now" reads "Nothing here yet." Buttons "Use this education", "Edit first", "Try again", "Go to section". No pop-up.
+   Text: - Paralegal Certificate, Lakeside Community College, 2018
+26 PASS Green note with "Undo" in the Education row, "In your draft". Card heading "Experience & education". Education box holds the text with the note and "Undo" under it. "Unsaved changes". Undo empties the box.
+27 PASS Count 2 (Count B plus 2). Education box empty after reload.
+28 PASS Button reads "Nothing to add: on". Row reads "Education is left out of your audit from the next run." "Rerun audit" clickable. Count still 2. Rerun took about 10 seconds. Education shows "Not applicable". No pop-up.
+   Education row now, word for word: Education | Not applicable | Hide | Education is left out of your audit from the next run. | Nothing to add: on
+   Levels: Headline Strong | Summary Vague | Experience Missing | Services & skills Missing | Education Not applicable | Whole profile Vague
+29 PASS Count 3 (Count B plus 3).
+30 PASS Signed out.
+
+31 PASS Logged in as the test attorney (Stacey logged in).
+32 PASS Page name "Profile", heading "Profile and verification", menu starts Home, Projects, Ask Dela AI. No "✦ Profile audit" button, no "Run profile audit", no "Section by section", no "✦ Dela AI suggestion" row. Search for "Profile audit" finds nothing.
+33 PASS Help page shows "This article is for freelancers." Title and steps are not shown.
+34 PASS Signed out.
+
+35 PASS Logged in as the owner (Stacey logged in).
+36 FAIL The card is not read only. Everything else in this step matched: table columns Person, Workspaces and plans, Flags, Actions; row BD 2397 with stacey+test-freelancer@lawfecta.com; "Profile audit" button; card below "Showing up to 50 people, most recently seen first."; first line names Test Freelancer, BD 2397 and ends "Read only. Attorneys never see it, and it does not change who is found in Talent."; table Part, Criterion, Level, Reason with 16 lines and levels such as "2 Useful".
+   Exact words on the screen at the bottom of the card: "A member's audits hold short quotes from their profile. Erase them when a member asks, or when their profile held something it should not have." Then a box to type in labelled "Reason (kept in the activity log)" and an outlined button "Erase this member's audits". I did not type or click there.
+   Screenshot: step36-37-admin-card-erase-button.jpg
+   Line copied: Date: Dec 24, 10:53 AM | Score: Held until 1 item is cleared up | Audits so far: 2
+37 PASS Row BD 2398. Card names Test Freelancer Two, BD 2398, "Audits so far: 2". "Training and credentials" in Education shows "Not applicable". The same "Reason" box and "Erase this member's audits" button are on this card too.
+   Line copied: Date: Dec 24, 11:04 AM | Score: Held until 1 item is cleared up | Audits so far: 2
+38 PASS Two rows. Nothing changed.
+   profile_audit ("Profile audit by Dela AI: a freelancer's profile reviewed part by part, with rewrites and questions"): Access list
+   profile_audit_score ("Profile audit: the number, the points and the bands"): Lawfecta Team only
+39 PASS Signed out.
+
+40 PASS The counts.
+   Test freelancer: Count A 2, step 7: 3, step 13: 5, step 17: 7 (it read 6 right after "Write it" in step 15).
+   Second test freelancer: Count B 0, step 27: 2, step 29: 3.
+   Each audit added 1. Each rewrite, draft, "Try again" and "Write it" added 1. Opening rows, "Use this", "Undo", "Edit first", "Dismiss", "Restore", "Nothing to add" and the stopped answer added nothing. Total for the run: 8 Dela AI actions (5 and 3).
+41 PASS The texts.
+   Old headline: Freelance paralegal
+   New headline: Freelance paralegal helping law firms with operations and workflow automation
+   Second headline: Freelance paralegal for law firm operations, workflow review and legal tech adoption
+   Left out (step 9): I left out legal tech adoption, document systems, staff training, coaching and your past practice areas because the
+   Left out (step 12): I left out the founder and consulting titles, the past practice areas, Clio and the word "senior" from past job titles
+   Education text (step 25): - Paralegal Certificate, Lakeside Community College, 2018
+   Step 24: the red message, no pop-up: This looks like it contains a full Social Security number or ITIN. Sensitive data never goes in Dela AI. Take it out, keep it in your own storage, and share a link instead.
+
+FAILS
+36 The admin "Profile audit" card is not read only. It has a "Reason (kept in the activity log)" box and an "Erase this member's audits" button, while its first line says "Read only." The same is on the card in step 37.
+
+CONFUSING
+- Step 9: the "Left out:" line stops mid-sentence: "...your past practice areas because the". The text is cut in the page itself, not hidden by the layout. The step 12 line also ends with no full stop and may be cut too.
+- Step 15: the proposed summary shows raw formatting marks: "## What I do", "## How the work goes", "## Background" and lines starting with "- ". Using it would put those marks into the Summary box. Screenshot: step15-raw-markdown-in-proposal.jpg
+- Step 15: beside "Write it" the grey line reads "Uses Dela AI actions like Ask Dela AI." The step expected the cost line "Uses 1 Dela AI action."
+- Step 15: after the line "Nothing changes until you use it." the same paragraph goes on with "Dela AI asks:" and three questions. The step did not mention this.
+- Step 25: the education draft starts with a dash and a space: "- Paralegal Certificate, Lakeside Community College, 2018".
+- Step 6: the open "Services & skills" row shows two blocks marked "High priority": "Scope, role and categories" at the top of the row, and the help item "Fix the mismatched categories". The step says a row has at most one help item. The help article does describe the top block.
+- Step 6: the Experience row reads "Missing" although only one of its five lines is Missing (the others are Useful, Vague, Vague, Strong). The article says a row shows its lowest level.
+- Step 14: "Dismiss" and "Restore" each took 2 to 4 seconds to show, with nothing on screen saying it was working.
+- Step 16: after "Profile saved" the audit card kept showing "In your draft", the green note and a disabled "Rerun audit" for between 5 and 11 seconds before it switched to the notice.
+- Step 28: after the rerun the Education row still says "Education is left out of your audit from the next run." although that run has happened.
+- Steps 2 and 21: the left menu reads Home, Work, Earnings, Meetings, Community, Profile, Agency. The instructions list Community before Meetings and also Notifications and Subscription, which are not in the menu.
+- Steps 21 and 29: "✦ Profile audit" appears several seconds after the rest of the Profile page. Once it was still missing about 10 seconds after the page loaded and there 4 seconds later.
+- Step 26: the box label reads "Education (optional)".
+- Step 32: the attorney Profile page has two tabs across the top of the page, "Firm & verification" and "Profile". The instructions say there is no row of tabs.
+- Step 36: "Profile audit" sits to the right of "Place hold", not under it. The admin menu also has "To do", "Pipeline", "Referrals" and "Move members".
+- Step 7: the actions box changed to 3 right after the audit, before the page was loaded again.
+
+SLOW
+- Step 5: the first audit on the test freelancer took about 63 seconds.
+Nothing else passed 60 seconds. Other waits: step 9 about 8 s, step 12 about 9 s, step 15 about 18 s, step 16 about 14 s, step 22 about 18 s, step 25 about 5 s, step 28 about 10 s.
+
+LAYOUT
+The audit card was a third column at the right of the form, with the window at 1440 x 900. The folded line above "Profile sections" was not tested.
+
+POP-UPS
+None. No OK and Cancel pop-up from the browser opened at step 5, 9, 12, 15, 16, 22, 24, 25 or 28.
+
+DID THE BROWSER ASK BEFORE LEAVING
+Step 13: could not tell. Step 27: could not tell. The built-in browser used for this run never shows that question. In both steps the unsaved text was gone after the reload, as expected.

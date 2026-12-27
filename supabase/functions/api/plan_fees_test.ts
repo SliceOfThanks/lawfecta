@@ -1,5 +1,6 @@
 // Step 97a API tests (docs/briefs/step-97-fees-and-custom-plans.md): every plan shows the fee that is charged.
-// The fee charged is the same on every plan (two settings). A plan version cannot be saved with another number, every
+// The fee charged comes from settings: one for attorneys, and for freelancers one for the paid plans and one for the
+// Free plan (step 153). A plan version cannot be saved with another number than its plan charges, every
 // approved version shows the charged fee, and the six-hour check notices a plan that drifts.
 // Run after tools/dbtest.sh:   deno test -A supabase/functions/api/plan_fees_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
@@ -17,16 +18,25 @@ Deno.test("setup", async () => {
 });
 
 Deno.test("every approved plan shows the fee that is charged, on both sides", async () => {
-  const rows = (await pool.query("select pl.code, pl.side, pv.fee_bps, dela_fee_charged(pl.side) charged from plans pl join plan_versions pv on pv.plan_code = pl.code and pv.status = 'approved' order by pl.code")).rows;
+  const rows = (await pool.query("select pl.code, pl.side, pv.fee_bps, dela_fee_standard(pl.side, pl.tier) charged from plans pl join plan_versions pv on pv.plan_code = pl.code and pv.status = 'approved' order by pl.code")).rows;
   assertEquals(rows.length, 8, "the eight standard plans");
   for (const r of rows) assertEquals([r.code, r.fee_bps], [r.code, r.charged], "the plan shows what is charged");
   assertEquals([(await one("select dela_fee_charged('attorney') f")).f, (await one("select dela_fee_charged('freelancer') f")).f], [500, 500]);
-  // What a member is charged does not depend on their plan
+  assertEquals(rows.filter((r: any) => r.fee_bps !== 500).map((r: any) => r.code + ":" + r.fee_bps), ["fl_free:750"], "only the Free freelancer plan shows another fee (step 153)");
+  // What an attorney is charged does not depend on their plan
   const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Fee Member', $2) returning id", [BD + 1, "feem" + RUN + "@test.invalid"])).id;
   for (const plan of ["att_free", "att_business"]) {
     await pool.query("select dela_ensure_side($1, 'attorney', $2, 'staff_grant')", [p, plan]);
     await pool.query("update side_profiles set plan_code = $2 where person_id = $1 and side = 'attorney'", [p, plan]);
     assertEquals((await one("select dela_plan_fee_bps($1, 'attorney') f", [p])).f, 500, plan);
+  }
+  // A freelancer is charged the Free plan's fee on Free and the paid plans' fee on every paid plan (step 153)
+  const fl = await one("select dela_fee_free_bps() free, dela_fee_charged('freelancer') paid");
+  assert(fl.free > fl.paid && fl.paid >= 500, "the Free plan's fee is the higher one, and none is below 5%: " + JSON.stringify(fl));
+  for (const [plan, bps] of [["fl_free", fl.free], ["fl_plus", fl.paid], ["fl_pro", fl.paid], ["fl_business", fl.paid]] as Array<[string, number]>) {
+    await pool.query("select dela_ensure_side($1, 'freelancer', $2, 'staff_grant')", [p, plan]);
+    await pool.query("update side_profiles set plan_code = $2 where person_id = $1 and side = 'freelancer'", [p, plan]);
+    assertEquals((await one("select dela_plan_fee_bps($1, 'freelancer') f", [p])).f, bps, plan);
   }
 });
 
@@ -50,13 +60,21 @@ Deno.test("the six-hour check notices a plan that shows another fee", async () =
   assert(!before.some((i) => i.code === "fees_mismatch"), "nothing to report while every plan shows the charged fee");
   // The charged fee is changed in Settings while the plans still show the old one
   const was = (await one("select value from settings where key = 'fee.freelancer_bps'")).value;
+  // Read first and put the same value back, never a typed number (AI review of step 153)
+  const freeWas = (await one("select value from settings where key = 'fee.freelancer_free_bps'")).value;
   try {
     await pool.query("update settings set value = '450' where key = 'fee.freelancer_bps'");
     const after = (await one("select dela_health_db() d")).d as Array<Record<string, any>>;
     const hit = after.find((i) => i.code === "fees_mismatch");
-    assert(hit && hit.title.startsWith("4 plans show"), JSON.stringify(after));
+    assert(hit && hit.title.startsWith("3 plans show"), JSON.stringify(after));
+    // The Free plan's own setting is watched the same way
+    await pool.query("update settings set value = $1::jsonb where key = 'fee.freelancer_bps'", [JSON.stringify(was)]);
+    await pool.query("update settings set value = to_jsonb($1::int) where key = 'fee.freelancer_free_bps'", [Number(freeWas) + 50]);
+    const free = ((await one("select dela_health_db() d")).d as Array<Record<string, any>>).find((i) => i.code === "fees_mismatch");
+    assert(free && free.title.startsWith("1 plan shows"), JSON.stringify(free));
   } finally {
     await pool.query("update settings set value = $1::jsonb where key = 'fee.freelancer_bps'", [JSON.stringify(was)]);
+    await pool.query("update settings set value = $1::jsonb where key = 'fee.freelancer_free_bps'", [JSON.stringify(freeWas)]);
   }
 });
 

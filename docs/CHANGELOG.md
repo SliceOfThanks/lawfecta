@@ -23,6 +23,346 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-26 · Version step 153 follow-up (release 93) · Free plan fee: clearer help guides and small screen fixes
+For: freelancers and agencies. Attorneys see no change.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: Three help guides now state the Free plan's platform fee correctly, and two small things on the agreement page read better. No fee changed.
+
+What is new:
+- "Plans and limits" (https://www.lawfecta.co/dela?tab=help&article=plans-and-limits) now says that a freelancer on Plus, Pro or Business pays 5% on paid work and a freelancer on the Free plan pays 7.5%, and that a freelancer can be hired on Free with no subscription. Before, it said every plan pays the same fee and that Plus or higher was needed to sign a first agreement. Why it helps: the guide now matches what you see on the agreement page before you sign.
+- "Fees, minimums and refunds" (https://www.lawfecta.co/dela?tab=help&article=fees-minimums-refunds): its short description now says the fee is the same on every plan, except that a freelancer on the Free plan pays a higher fee.
+- "Get hired on the Free plan" (https://www.lawfecta.co/dela?tab=help&article=free-until-hired): under "If something goes wrong", the line "You signed before starting a paid plan" now says the fee is final once both of you have signed. If the attorney has not signed yet, the button is still there: click it, and both of you sign the updated agreement.
+- On the agreement page, in the fee note above the signing box, "See the plans" is now an outlined link, so the main button in that card is the one that starts with "Sign version".
+- A freelancer who already signed and then started a paid plan now reads "Update the agreement, then sign it again." in the fee note. Before, it said "Update the agreement before you sign it."
+
+Things to know:
+- The fees are unchanged: attorneys pay 5% on every plan, freelancers and agencies pay 5% on a paid plan and 7.5% on the Free plan.
+- A freelancer in the free 7 day Pro trial counts as Pro, so a job signed during the trial has the 5% fee.
+- An agency job follows the plan of the agency owner.
+- If the fee in an agreement is updated after the freelancer signed, both people sign the updated agreement.
+
+Help Center: "Get hired on the Free plan" (https://www.lawfecta.co/dela?tab=help&article=free-until-hired), "Plans and limits" and "Fees, minimums and refunds".
+
+## 2026-12-26 · Version step 153 (Free plan fee) · Freelancers can be hired on the Free plan, with a 7.5% platform fee on Free and 5% on paid plans
+For: freelancers and agencies. Attorneys see no change to their own fee.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: A freelancer on the Free plan no longer has to start a subscription to accept a job. A freelancer on Free pays a 7.5% platform fee on a job. A freelancer on Plus, Pro or Business pays 5%, as before. Attorneys still pay 5% on every plan.
+
+What is new:
+- No subscription is needed to be hired. Before, a freelancer on the Free plan who was chosen for a job had to start Freelancer Plus or higher before signing the agreement. That step is gone. Open the job from "Work" (https://www.lawfecta.co/dela?tab=work), read the agreement, type your name, tick the box and click the button that starts with "Sign version". Why it helps: you can start earning on Lawfecta without paying for a plan first.
+- The platform fee follows your plan. On the Free plan the platform fee on a job is 7.5% of the price for the work. On Freelancer Plus, Pro or Business it is 5%. The fee is taken from your payouts, as before. Example: on a $600 job the fee is $45 on Free and $30 on a paid plan.
+- You see your fee in dollars before you sign. On the agreement page, above the signing box in the card "Sign the agreement", a note says: "Your platform fee on this job is 7.5% ($45) on the Free plan. On Freelancer Plus or higher it is 5% ($30). You do not need a subscription to accept this job." (with the numbers of your own job). The lines under "Fees" in the card "Agreement and fees" show the same amounts and what you receive. Why it helps: you can compare the two amounts with the price of a plan before you decide.
+- "See the plans". The button "See the plans" in that note opens the plans on the Lawfecta website in a new tab, where a plan is started.
+- "Update my fee to 5%". If you start a paid plan before you sign, go back to the agreement page. The note now has the button "Update my fee to 5%". Click it: Dela AI writes the agreement again with the 5% fee, as a new version. Read it and sign it. If the attorney had already signed, the attorney signs the updated agreement again.
+- Your agreement always holds the fee of the plan you are on when you sign. If your plan changes after the agreement was written and before you sign, the signing box waits and the note shows one button: "Update my fee to 5%" after you started a paid plan, or "Update the agreement" after you left one. Click it, read the updated agreement and sign.
+- The fee you sign stays for that job. The fee in the agreement both of you signed applies to every milestone, every later change to that agreement and every month of monthly work. Starting a paid plan later lowers the fee on your next job. Going back to Free later does not raise the fee on a job already signed.
+- The Subscription page says it up front. Open "Settings", then "Subscription" (https://www.lawfecta.co/dela?tab=subscription). A note at the top says what the platform fee is on the Free plan and on a paid plan, and the line "Platform fee on jobs" on your plan shows your own fee.
+- The proposal form says it too. When a freelancer on Free writes a proposal, a line under the form says that sending proposals is free, that no subscription is needed to be hired, and what the fee is on Free and on a paid plan.
+- The pricing pages on the website show 7.5% for Freelancer Free and 5% for the paid freelancer plans.
+
+Things to know:
+- Attorneys: your platform fee is 5% on every plan and does not depend on the freelancer's plan. Nothing changes in how you hire, sign or pay.
+- Agencies are on the Business plan, so an agency pays 5%.
+- The minimum fee of $10 per side on a job is unchanged, and so is the minimum job size.
+- An agreement that was started before 2026-12-26 keeps the 5% fee it was written with, on the Free plan too.
+- A job that is already signed keeps its fee. A plan change does not change it.
+- A plan is started and paid for on the Lawfecta website, as before. Dela AI reads your new plan when you come back.
+
+Help Center: "Get hired on the Free plan" (https://www.lawfecta.co/dela?tab=help&article=free-until-hired). It replaces "Start free, subscribe when hired". Also updated: "Fees, minimums and refunds", "Agreements and signing", "Change your plan", "Questions freelancers ask", "Freelancer quick start: your first week", "Write a proposal that wins" and "Compare proposals and hire".
+
+## 2026-12-26 · Version step 154 · The bar license pop-up works on every screen, and you can add a link to your state bar profile
+For: attorneys.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: An attorney whose bar license is not verified yet gets the pop-up "Add your bar license" when they book a call, send a message or post a gig. On a laptop screen its "Send for the check" button could fall outside the pop-up, so the license could not be sent. That is repaired. Attorneys can also paste the link to their own page on their state bar's website, which helps the Lawfecta Team check the license sooner.
+
+What is new:
+- The pop-up "Add your bar license" can be sent on every screen size. It opens when an attorney without a verified license clicks "Book a call" or "Send message" on a freelancer's profile in "Talent" (https://www.lawfecta.co/dela?tab=talent), or posts a gig. The form now scrolls inside the pop-up, and "Not now" and "Send for the check" stay in view at the bottom. Why it helps: you can send your license right where you were stopped and carry on.
+- A new box, "Link to your state bar profile (optional)". If your state bar has a public page for you (California does, for example), copy its address from your browser and paste it in this box. It is in the pop-up, and on your Profile page (https://www.lawfecta.co/dela?tab=profile) in the card "License verification" under "Add a license", below the box "Name exactly as on the state bar record". Why it helps: the Lawfecta Team opens your page directly, so your license is checked sooner.
+- Add or change the link after sending. While your license is being checked, its row in the card "License verification" on your Profile page has the same box with a "Save the link" button. Paste the address and click "Save the link". To take the link off, empty the box and click "Save the link".
+- If you type the address without https:// in front, Dela AI adds it for you.
+
+Things to know:
+- The link is optional. You can leave the box empty.
+- The link does not verify your license by itself. You still confirm an email or have the short video call with the Lawfecta Team.
+- Only the address of a web page is accepted. Anything else is refused with the message "That does not look like a link to a web page."
+- Only you and the Lawfecta Team see the link. Freelancers do not.
+- The link can be changed only while the license is being checked, and only a limited number of times a day.
+- Dela AI never opens the link; a person on the Lawfecta Team does.
+
+Help Center: "Verify your bar license", https://www.lawfecta.co/dela?tab=help&article=verify-your-license
+
+## 2026-12-26 · Version step 141 fix (release 89) · "Import from LinkedIn" now shows what it added and what still needs saving
+For: both. Freelancers, agency people and attorneys who fill their profile from their LinkedIn PDF.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: After an import, some members saw a profile that looked unchanged. The import had worked, but the screen did not say which sections were left out, where the added ones went, or that they still had to be saved. The review screen and the Profile page now say all three.
+
+What is new:
+- On the Profile page (https://www.lawfecta.co/dela?tab=profile), click "Import from LinkedIn" in the "Basics" section and upload your LinkedIn PDF as before. On the screen "Review what Dela AI wrote", a note above the sections now names the sections that already have text on your profile and says they are not ticked, for example "Headline, Summary and Experience already have text on your profile, so they are not ticked." Tick a section to replace what is there with what Dela AI wrote.
+- The same note has a new button, "Tick all sections", which ticks every section in one click.
+- After you click "Add to my profile", the page opens on the part of the form that holds the first added section, so you see the new text right away.
+- A note now stays above the form until you save: "From LinkedIn, not saved yet", followed by the sections that were added. It has its own save button, so you do not have to scroll to the bottom of the form.
+- The same note lists the sections that were not changed because they were not ticked, and says how to change them: click "Import from LinkedIn" again and tick them.
+- If you leave or reload the page while imported sections are not saved, your browser asks first, so the import is not lost by accident.
+
+Things to know:
+- Nothing else about the import changed. Dela AI still never replaces text you wrote unless you tick that section, and nothing is saved until you click the save button.
+- The first import is free. A later import uses Dela AI actions, as the upload step of the panel says before the file is read. The same file sent again within a day is not counted twice.
+
+Help Center: "Fill your profile from LinkedIn" (freelancers) and its attorney version, in the Help Center at https://www.lawfecta.co/dela?tab=help. The steps in both articles are unchanged.
+
+## 2026-12-26 · Version step 152 fix 4 · Freelancer profile: "What the check covers" now matches the line above it
+For: attorneys. Freelancers and agency owners see the same text in "Preview profile".
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: One wording fix on the freelancer profile that attorneys open from Talent. The two sentences about Lawfecta's LinkedIn check, in the "Trust & reviews" card, now use the same words, so they no longer read as two different checks.
+
+What is new:
+- Clearer check wording. Open a freelancer's profile from "Talent" in the left menu (https://www.lawfecta.co/dela?tab=talent). In the right column, in the card "Trust & reviews", click "What the check covers". The text now reads: "In the LinkedIn check, Lawfecta confirms the member's identity and their LinkedIn profile. It does not rate the quality of their work." Before, it read "The Lawfecta Team checked this member's identity and LinkedIn profile.", while the line above it said "Lawfecta completed the LinkedIn check." Why it helps: you can tell at once that both lines describe one check, and what that check covers.
+
+Things to know:
+- Nothing about the check itself changed. It still covers the member's identity and LinkedIn profile, and not a license, a certificate or each job listed.
+- The line above, which says whether the check is completed, in progress or not completed, did not change.
+
+Help Center: "Read a freelancer's profile" (https://www.lawfecta.co/dela?tab=help&article=read-a-freelancer-profile), in the Help Center of Dela AI. The article's text did not change.
+
+## 2026-12-25 · Version step 152 (open to everyone) · A new look for the freelancer profile that attorneys open from Talent
+For: both. Attorneys read the page. Freelancers and agency owners see their own page the same way with "Preview profile".
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: The profile an attorney opens from Talent has a new layout: one top card, a row of tabs, and a right column with the contact buttons that stays in place on every tab. It shows the same profile information as before, arranged so an attorney can judge fit in one pass. Freelancers do not have to fill in anything new.
+
+What is new:
+- The top card. It shows the photo, the name, the headline, the LinkedIn check, the time zone and the hours a week. Under them are links to the reviews and to any current promotion. "☆ Bookmark" is at its top right. To open a profile, go to "Talent" in the left menu (https://www.lawfecta.co/dela?tab=talent), search, and click "View profile".
+- Tabs with counts. Under the top card: "Overview", "Services", "Promotions", "Experience", "Portfolio", "Articles" and "Reviews". A tab shows only when the member has something in it, and a number beside a tab counts what is in it. Why it helps: no empty headings, and you see at a glance what a profile holds.
+- The Overview. It starts with the member's own introduction, then their first 3 services, a short look at their experience, their skills and software, work samples, their newest 2 articles and the review count. Each part links to its full tab.
+- The right column, on every tab. The first card, "Connect with" and the member's first name, holds "Book a call", "Send message" and "Invite to gig". Under it are "Availability & working details" (hours, usual hours, time zone), "Trust & reviews" (the LinkedIn check, with "What the check covers") and the current promotion. On a narrow screen the column sits under the top card. Why it helps: the way to reach the member is always in view.
+- If a button cannot do its work, the card says why. For example, when a freelancer is not taking new conversations, the sentence "This freelancer is not taking new conversations right now." stays under the buttons.
+- Preview a work sample without downloading it. On the "Portfolio" tab, click "Preview" beside a sample. A PDF or a picture opens in a window on the page. Nothing is saved to your computer unless you click "Download original". Click "Close" or press Escape to go back.
+- Read an article inside the profile. On the "Articles" tab, click "Read article". The link above the article takes you back to the list.
+- Copy a promotion code. On the "Promotions" tab, click "Copy" beside the code.
+- Reviews in one place. The "Reviews" tab shows reviews from Lawfecta engagements and reviews from past clients outside Lawfecta. One number counts both.
+- The page remembers the tab. The address of the page keeps the tab you have open, so a reload or a copied link opens the same tab.
+- For freelancers and agencies: see your page as an attorney gets it. Open "Profile" in the left menu (https://www.lawfecta.co/dela?tab=profile) and click "Preview profile" at the top right. The three contact buttons are shown switched off, because they are for attorneys. Click "Edit profile" in the bar at the top to change something, and "Preview as attorney" to come back.
+
+Things to know:
+- The profile holds the same information as before. Nothing new is asked of freelancers, and a part left empty is left out of the page.
+- A Word file has no preview. Use "Download original" to open it. A PDF is the better choice for a work sample.
+- Some phones and browsers cannot show a PDF inside the page. The window then says so and offers "Download original".
+- Work samples may be open only to members who hire. The Portfolio tab then says so.
+- A freelancer's last name shows as an initial until both sides have signed an agreement. Phone numbers, email addresses and websites are not shown.
+- Experience, education and skills are provided by the member. Lawfecta's check covers the member's identity and LinkedIn profile.
+- Messaging and calls need a verified bar license. A freelancer whose profile is hidden from Talent cannot be written to.
+- The public profile page on the Lawfecta website keeps its earlier design.
+- Prices, fees and plans did not change.
+
+Help Center: "Read a freelancer's profile" for attorneys (https://www.lawfecta.co/dela?tab=help&article=read-a-freelancer-profile) and "How attorneys see your profile" for freelancers (https://www.lawfecta.co/dela?tab=help&article=how-attorneys-see-your-profile), in the Help Center of Dela AI.
+## 2026-12-26 · Version release 87 · The empty strip above the Dela AI header is gone
+For: both attorneys and freelancers, on every plan. Agencies and the Lawfecta Team get it too.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: A thin strip of empty space sat above the Dela AI header, on a phone and on a computer. It is gone, so the header with the Lawfecta logo now starts at the very top of the page and you see a little more of each page.
+
+What is new:
+- The header starts at the top of the page. Open Dela AI (https://www.lawfecta.co/dela) on a phone or a computer. The white header bar with the Lawfecta logo, the Inbox button, the notification bell and your initials is now the first thing on the page. Before, a strip of empty space 10 pixels high sat above it. Why it helps: the page looks cleaner and a little more of it fits on the screen, which matters most on a phone. How to use it: nothing to do, it is the same on every Dela AI page.
+- The same strip under the page is gone too. The website left the same empty space below Dela AI, at the very bottom of the page. That is removed as well.
+
+Things to know:
+- Nothing else on the page moved or changed. No button, menu or setting is different.
+- On an iPhone, Safari may still show some empty space under its address bar above the header. That space is larger than the strip removed here and its cause is still being looked into.
+- If you still see the old strip, refresh the page once.
+
+Help Center: no article, because nothing changes in how you use Dela AI.
+
+## 2026-12-25 · Version step 149 fix 2 · Profile audit by Dela AI: clearer text, proposals that keep up with your edits, and better drafts from "Write it"
+For: freelancers, on every freelancer plan (Free, Plus, Pro and Business). Agency owners get it for their own freelancer profile.
+Where: Live, on Lawfecta (www.lawfecta.co), for every freelancer.
+
+Summary: Five fixes to the Profile audit by Dela AI, found in a second full check of the feature on the live site. The audit's texts now always end at a full sentence, a proposal no longer stays on screen after you saved different text, the part you open is brought into view, and "Write it" now writes to the same points the audit looks at.
+
+What is new:
+- Reasons and tips end at a full sentence. In the "✦ Profile audit" card on your Profile page (https://www.lawfecta.co/dela?tab=profile), every level reason, tip and question from Dela AI now ends at a full sentence. Before, a long one could stop in the middle of a word. Why it helps: you can read the whole point.
+- A proposal goes away once it no longer fits your text. When Dela AI wrote a proposal for a part (under "DELA AI REWRITE") and you then change that box yourself and click "Save changes", the proposal is put away and the part shows its button again, for example "✦ Rewrite my summary". Before, the old proposal stayed beside a "Your text now" that was no longer your saved text. A proposal you used, and a proposal for a box you did not change, stay as they are.
+- The part you open comes into view. When you click "Show" on a part of the audit while a long part above it is open, the page now moves so the heading of the part you opened is at the top of the screen. The same happens when you click "Restore" in the "Dismissed" list. Before, the page could leave you far down in your profile form.
+- "Write it" writes to what the audit looks at. Under a box of your profile form, "✦ Write with Dela AI" and then "Write it" now gives Dela AI the same points the audit checks for that box (for the Summary: who you help, when to bring you in and how you help). Dela AI keeps the facts in your box that already meet a point, never invents a fact, and asks you for what is missing under "Dela AI asks:". Why it helps: a draft from "Write it" should no longer read weaker to the audit than the text it replaces. This works for Headline, Summary, Experience and Education.
+- How to use it: nothing changes in the steps. Open "Profile" in the left menu, click "✦ Profile audit" at the top right, beside "Preview profile", and work through the parts as before.
+
+Things to know:
+- A proposal written before this release stays on screen until your next audit, even if you changed the box since.
+- Each audit, each rewrite or draft, each "Try again" and each "Write it" still uses 1 Dela AI action. Nothing about the count changed.
+- Nothing goes on your profile until you click "Save changes".
+- On a narrow window or a phone, the website's pink "Support" tab at the right edge can still sit over the end of a line. The button under it still works a little to the left.
+- The profile quality score is still not shown to members.
+
+Help Center: "Get a profile audit from Dela AI", in the Help Center of Dela AI (https://www.lawfecta.co/dela?tab=help). The article's steps did not change.
+
+## 2026-12-24 · Version step 149 (open to everyone) · Profile audit by Dela AI: see how clearly your profile reads, and let Dela AI help you rewrite it
+For: freelancers, on every freelancer plan (Free, Plus, Pro and Business). Agency owners get it for their own freelancer profile.
+Where: Live, on Lawfecta (www.lawfecta.co), for every freelancer.
+
+Summary: Your Profile page has a new button, "✦ Profile audit". Dela AI reads your saved profile part by part, tells you how clearly each part shows an attorney what they can hand to you, and writes a better version for you to compare with your own. Nothing on your profile changes until you use a suggestion and click "Save changes" yourself.
+
+What is new:
+- The "✦ Profile audit" button. Open "Profile" in the left menu (https://www.lawfecta.co/dela?tab=profile). If you also have an Attorney workspace, click "Freelancer" at the top right of the page first. The button is at the top right of the page, beside "Preview profile". It opens and closes the audit card. On a large screen the card sits at the right of your profile form. On a smaller screen it is a folded line above "Profile sections" with "Show" at its right.
+- Run an audit. In the card, click "Run profile audit". The card says "Reviewing your profile..." and "This can take up to a minute.", then "Your audit is ready." Under "Section by section" it lists six parts: Headline, Summary, Experience, Services & skills, Education and Whole profile. Why it helps: you see your whole profile the way an attorney reads it, in one place.
+- Levels with reasons. Click "Show" on a part to open it and "Hide" to close it. Each line in it has a level, Strong, Useful, Vague or Missing, and a short reason that points to your own words. A closed part shows its lowest level. It reads "Part missing" when one of its lines is Missing and the others are not, and "Missing" only when the part is empty or every line in it is Missing. A short answer can be Strong. Length is never rewarded.
+- One piece of help for each part that can be clearer, marked "High priority" or "Recommended", with a title and a reason. Start with what is marked "High priority".
+- A rewrite from your own facts. Where your profile already holds the facts, the part offers a button such as "✦ Rewrite my headline". Dela AI writes the part again and shows it under "DELA AI REWRITE", above "Your text now", so you can compare the two. A line that starts "Left out:" names anything Dela AI did not keep, and why.
+- Questions, then a draft. Where facts are missing, Dela AI asks up to 5 short questions. Answer the ones you want and click the button under them, for example "Draft my summary". Dela AI writes the part from your profile and your answers. Your answers stay in their boxes, so you can change one and click "Try again".
+- Proposals look the way your profile shows them. The new text and "Your text now" are shown with headings, lists and bold words, as an attorney sees them on your profile. Why it helps: you compare what an attorney will read, without the marks that make a heading or a list in the box.
+- You decide what goes in. "Use this headline" (the button names the part) puts the text in that box of your profile form. "Edit first" puts it in the box with the cursor there, so you can change it. "Try again" asks Dela AI for another version. A green note says "Suggestion applied to your draft. Not published yet. Save when ready." and has an "Undo" button that puts your own text back. Your profile is saved only when you click "Save changes" at the bottom right of the form.
+- Audit again after you save. When you have saved a change, the card says "Your profile changed since this audit. Rerun the audit to update it." Click "Rerun audit" near the bottom of the card to see the new levels.
+- Help next to each box. Under the Headline, Summary, Experience and Education boxes on the form, a row "✦ Dela AI suggestion" opens the same help as the card, so you can work where you type.
+- "✦ Write with Dela AI" now shows a proposal first. Next to those four boxes, "✦ Write with Dela AI" and its "Write it" button now show the new text above "Your text now" with a "Use this ..." button. It no longer writes straight into the box. The grey line beside "Write it" says what it uses.
+- No formal training to list? If your Education box is empty, open the Education part and click "Nothing to add". Education is then left out of your audit from the next run, and after that run it reads "Not applicable". Click the button again to bring Education back.
+- "Dismiss" hides a piece of help you do not want. "Dismissed (1)", the last line of the card, lists what you hid, and "Restore" brings it back.
+
+Things to know:
+- What it uses: one audit uses 1 Dela AI action. Each rewrite, each draft from your answers and each "Try again" uses 1 Dela AI action. Every button that uses an action says so in the grey line next to it. Reading your audit, opening parts, comparing, "Use this ...", "Edit first", "Undo", "Dismiss", "Restore", "Nothing to add" and saving use none. An audit or a rewrite that fails is not counted. If you use your own AI key, none of your Dela AI actions are used.
+- Dela AI actions each month, by freelancer plan: Free 50, Plus 200, Pro 600, Business 1,500. The audit is the same on every plan. The "Dela AI actions" box in the left menu shows how many you have used this month.
+- The audit reads your saved profile. Save your changes before you run it. "Rerun audit" stays off, with "Nothing has changed since your last audit.", while your saved profile is the same as at your last audit. An empty profile cannot be audited: fill your headline, summary or experience first.
+- Dela AI uses only the facts in your profile and in your answers. It never invents a qualification, license, employer, school, date, number or result. Read every word before you save, because you are the one who knows whether each sentence is true.
+- In the Summary, Experience and Education boxes, a heading is a line that starts with ##, a list line starts with a dash, and bold words sit between two stars on each side. After "Use this ..." you see those marks in the box. Your profile shows them as headings, lists and bold words.
+- Only you see your audit, and the Lawfecta Team when they help you with your account. Attorneys never see it, and it does not change who can find you in Talent, in search or in recommendations.
+- A profile quality score is being introduced with the audit. You may not see one yet. Until it shows on your card, the audit gives you the levels and the help described here.
+- The audit does not look at your photo, prices, availability, meeting hours, LinkedIn check, documents or reviews. For Services & skills and Whole profile it gives advice with "Go to section". It never changes your categories and never suggests or touches a price.
+- Sensitive data is stopped. Never type it in an answer: Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Dela AI checks your answers and every box of your saved profile before it writes. When something looks like sensitive data it stops, nothing is written and no action is used.
+- Your profile is public. Leave out client names, the parties in a case, case facts and contact details. If a text may name a client, a pop-up asks you first.
+- The audit is for your own freelancer profile. Agency pages and attorney profiles have no audit yet. It reads and writes English only for now.
+
+Help Center: "Get a profile audit from Dela AI" (https://www.lawfecta.co/dela?tab=help&article=profile-audit).
+
+## 2026-12-25 · Version Community Events link · Community: "Events" is its own link
+For: attorneys, freelancers and agencies
+Where: Live, on Lawfecta (www.lawfecta.co), for every member
+
+Summary: In Community, "Events" is now a link of its own in the row of links under the search box. Before, it was inside the "Learning" menu.
+
+What changed:
+- The row of links now reads: Overview, Discussions, Articles, Learning, Events, then Marketplace (attorneys only) and Member Vault.
+- Click "Events" once to open the Events page. You no longer open "Learning" first. This helps because events are easier to find, on a phone as well as on a computer.
+- The Events page itself is the same: the "Category" and "When" boxes, the "Cards" and "List" views, and the events.
+- "Learning" still holds "My Programs" (where it is open for you), "Courses & Products" and "Resources".
+
+How to use it: open Community in the left menu (on a phone: "More", then "Community"), then click "Events" in the row of links.
+Page: https://www.lawfecta.co/dela?tab=community&view=events
+
+Things to know: links to the Events page that you saved before still work.
+
+Help Center: "Resources and the Marketplace in Community" (https://www.lawfecta.co/dela?tab=help&article=community-market).
+
+## 2026-12-24 · Version step 150b fix 1 · Courses & Products: the product page inside Dela AI shows the product only
+For: attorneys, freelancers and agencies
+Where: Live, on Lawfecta (www.lawfecta.co), for every member
+
+Summary: When you open a course or product inside Dela AI, the Lawfecta website's own header bar, menu and footer no longer show around it.
+
+What changed:
+- Before, a product opened with "View details" showed the whole website page inside Dela AI, including the website's dark bar with "My Account" at the top and the website's footer at the bottom. That was a second menu under Dela AI's own menu.
+- Now the page inside Dela AI starts with the product itself. You read it and use its button, for example "Enroll Now", as before.
+- "Open on the Lawfecta website", at the top right of an open product, still opens the whole page with the website's header and footer in a new tab.
+
+How to use it: open Community in the left menu, click "Learning", then "Courses & Products", then "View details" on a card.
+Page: https://www.lawfecta.co/dela?tab=community&view=products
+
+Things to know: nothing changes on the Lawfecta website itself, and nothing changes about how you enroll or buy.
+
+Help Center: "Courses & Products: find a Lawfecta course, template or tool" (https://www.lawfecta.co/dela?tab=help&article=community-products).
+
+## 2026-12-24 · Version step 150b · Courses & Products: a product opens inside Dela AI, and Lawfecta's products now show
+For: attorneys, freelancers and agencies
+Where: Live, on Lawfecta (www.lawfecta.co), for every member
+
+Summary: The Courses & Products page in Community now lists the courses and products Lawfecta has published, and a product opens inside Dela AI. You read it and enroll without leaving Dela AI and without a new browser tab.
+
+What changed:
+- Lawfecta's products now show. The page was empty because Dela AI was reading the wrong list on the Lawfecta website. It now reads the right one. Attorneys see the products for attorneys. Freelancers and agencies see theirs.
+- "View details" replaces "View on Lawfecta". Click "View details" on a product card and the product's own page opens inside Dela AI, under the Community heading. The menu on the left and the row of links stay where they are. This helps because you keep your place in Dela AI while you read about a course.
+- Enroll or buy on that page. Use the button on the product's page, for example "Enroll Now". The order and payment boxes open on the same page. They belong to the Lawfecta website; Dela AI itself never asks for a card.
+- "Back to Courses & Products", at the top left of an open product, returns to the list with your search words and category still there. The browser's Back button does the same.
+- "Open on the Lawfecta website", at the top right of an open product, opens the same page in a new tab. Use it if the page does not load inside Dela AI.
+- A link to an open product can be saved or shared. It opens that product for a member of the same kind of workspace.
+- A product you already have still shows "You have this" and "Open in My Programs", now with "View details" beside it.
+
+How to use it: open Community in the left menu, click "Learning" in the row of links, then "Courses & Products". Click "View details" on a card.
+Page: https://www.lawfecta.co/dela?tab=community&view=products
+
+Things to know:
+- The product's page scrolls inside its own area. Scroll inside it to reach the bottom.
+- Going to another part of Community, or switching workspace, closes the open product.
+- "That course or product is not available." means the link names a product that is not in the list of your workspace, or one Lawfecta took off the website.
+- The price on a card is the one written on the website. A product with no price there shows none on its card.
+- If the page asks you to sign in, sign in there with your Lawfecta account, or click "Open on the Lawfecta website".
+
+Help Center: "Courses & Products: find a Lawfecta course, template or tool" (https://www.lawfecta.co/dela?tab=help&article=community-products).
+
+## 2026-12-24 · Version step 150 (open to everyone) · Courses & Products: Lawfecta's courses, templates and tools, inside Community
+For: both. Attorneys see the products for attorneys. Freelancers and agencies see the products for freelancers and agencies.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: Community has a new page, "Courses & Products", under "Learning". It lists the courses, templates and tools Lawfecta sells on the Lawfecta website, chosen for the workspace you are in. One click opens a product's page on the website, where you buy it.
+
+What is new:
+- Courses & Products. Click "Community" in the left menu (https://www.lawfecta.co/dela?tab=community), then "Learning" in the row of links under the search box, then "Courses & Products". The direct link is https://www.lawfecta.co/dela?tab=community&view=products. Why it helps: you see what Lawfecta offers for your kind of work without leaving Dela AI.
+- Two lists that never mix. An attorney workspace shows the products for attorneys. A freelancer or agency workspace shows the products for freelancers and agencies. If you have both workspaces, switch workspace to see the other list.
+- What a card shows. The product's picture, its name, a short description, its category and its price. The price is the one on the website, shown as the website writes it. A product with no price on the website shows none.
+- Search and filter. Type a word in the box "Search courses and products", or choose one kind in the list that says "All categories". The line under the boxes says how many are showing.
+- "View on Lawfecta". Click it on a card. The product's page opens in a new tab on the Lawfecta website, and Dela AI stays open in the first tab. You buy there, signed in to www.lawfecta.co with your own account.
+- Found by Community's search. The search box at the top of Community finds courses and products too. They show in their own block, "Courses & Products".
+- A button on the Overview. On the Overview of Community, the button "Courses & Products" opens the list.
+
+Things to know:
+- You buy on the Lawfecta website. Dela AI never asks for a card on this page.
+- The list starts empty and fills as Lawfecta publishes products. Until then the page says "No courses or products yet. New ones show here when Lawfecta publishes them."
+- When Lawfecta adds a product, changes a price or takes a product off the website, the list follows at the next reading of the website.
+- A product whose page is not ready on the website shows "The page for this one is not ready yet." in place of the button.
+- The green tag "You have this" and the button "Open in My Programs" belong to "My Programs", which is not open yet. It comes later.
+
+Help Center: "Courses & Products: find a Lawfecta course, template or tool" (https://www.lawfecta.co/dela?tab=help&article=community-products).
+
+## 2026-12-24 · Version Community rebuild (open to everyone) · The new Community: spaces and answered questions, Resources, a Marketplace for attorneys and the Member Vault
+For: both. Discussions, Resources, Events and the Member Vault are for attorneys, freelancers and agencies. The Marketplace is for attorneys.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: Community has a new page for every member. Discussions are grouped into spaces that say who reads them, a question can be marked as answered, and you can add a label, reply to one reply and add an image. The same page now holds "Resources & templates" published by Lawfecta, a Marketplace where attorneys browse member services and promotions, and the Member Vault with your member benefits.
+
+What is new:
+- A new Community page. Click "Community" in the left menu (https://www.lawfecta.co/dela?tab=community). At the top is a search box, and under it a row of links: "Overview", "Discussions", "Articles", "Learning", "Marketplace" (attorneys only) and "Member Vault". The page opens on "Overview", which shows the button "Ask the Community", the card "Recent discussions", the newest articles, the card "Your spaces" on the right and the next event under it. Why it helps: everything in Community starts from one page, and you see what is new without opening each part.
+- Spaces that say who reads them. Discussions are grouped into spaces: "Everyone" (all Lawfecta members), "Attorney Room" (attorneys only), "Freelancer Lounge" (freelancers and agencies, the whole agency team included), "Agency Owners Lounge" (agency owners only) and "Help with Lawfecta" (product questions and peer support). You see only the spaces that are open to you. Click "Discussions" in the row of links, then pick a space in the row of buttons under the heading "Discussions". Why it helps: you know who will read a post before you write it.
+- "Ask the Community". Click "Ask the Community" on the Overview, or "New discussion" at the top right of the Discussions page. In the pop-up, pick the space under "Choose a space" and read the line under it, which starts "Who reads it". Pick a topic under "Label (optional)" if one fits, fill in "Question or discussion title" and "Details", then click "Post discussion".
+- Labels and the label filter. A discussion can carry one label: "Delegation", "Working together", "SOPs and processes", "Hiring and gigs", "Tools and software", "Pricing and billing", "Growing your business" or "Using Lawfecta". On the Discussions page, the list next to "Search this space" starts on "All labels". Pick a label there to see only the discussions with that label. Why it helps: members who look for a topic find your question faster.
+- "Needs an answer" and "Solved". On the Overview and in each space, the buttons "Latest", "Needs an answer" and "Solved" filter the list. "Needs an answer" shows discussions with no reply yet. When a reply answers your question, open your discussion and click "Mark as the answer" under that reply. The discussion then shows "Solved", and the member who wrote the reply is told. "Not the answer" under a marked reply takes the mark back. Why it helps: you can tell open questions from answered ones, and a good answer is easy to find later.
+- Reply to one reply. Open a discussion by clicking its title. To answer the whole discussion, write under "Your reply" at the bottom and click "Post reply". To answer one reply, click "Reply" under it, write in the box that opens there and click "Post reply". Your answer sits under that reply, set in from the left. When a reply has several answers they are folded: click the line under it, for example "Show 3 replies", to open them.
+- Images on posts. Click "Add image" under the box you are writing in. Tick "This image shows no client or sensitive data" first, then choose a JPG or PNG. The line next to "Add image" says how many images one post takes and how large each may be. "Remove" under the small picture takes it out before you post. Why it helps: a screenshot of a template or a tool often explains more than a paragraph.
+- Edit your own posts. Click "Edit" under your own discussion or reply, change the words and click "Save changes". The post then shows "Edited". On your own discussion you can change the label there too.
+- Report a post. Click "Report" under a post that looks wrong, write the reason and click "Send report". The Lawfecta Team reads every report.
+- Pinned and closed discussions. The Lawfecta Team can pin a discussion to the top of its space, where it shows "Pinned", and can close one, where it shows "Closed" with the reason at the top. A closed discussion can be read and takes no new replies or edits.
+- Search. The search box at the top of Community searches discussions (titles, text and replies) in your spaces, articles and resources. "Search this space" on the Discussions page searches the open space only.
+- Contact details are taken out. Email addresses, phone numbers and links are taken out of a post before it is saved, so conversations and work stay on Lawfecta.
+- The new Community fits a phone screen.
+- Resources. In the row of links, click "Learning", then "Resources" (https://www.lawfecta.co/dela?tab=community&view=resources). The page is called "Resources & templates" and everything on it is curated and published by Lawfecta. Type in the box "Search resources & templates" or pick a category in the list next to it, which starts on "All categories". Each card shows the category, the format (for example "Checklist" or "Guide") and whether it is a link or a file. Click "View resource" on a card, then "Download resource" for a file or "Open resource" for a link. On the Overview, the card "Recommended resources" shows the first resources and "View all" opens the full page. Why it helps: you start from a checklist or a template that Lawfecta has checked.
+- Events moved under "Learning". To see the events for Lawfecta members, click "Learning", then "Events".
+- Marketplace for attorneys. In the row of links, click "Marketplace", then "Member Services" (https://www.lawfecta.co/dela?tab=community&view=member-services) or "Member Promotions" (https://www.lawfecta.co/dela?tab=community&view=member-promotions). Member Services shows the services Lawfecta freelancers and agencies published on their profiles. Search, pick a category or change the order, click "View service" on a card to read who the service is for and its price, then "View profile" to open the freelancer's profile. Member Promotions shows their active offers: each card shows the offer, its code if it has one and the day it ends. Click "View promotion", then "View profile". On the Overview, the card "Discover member offerings" has the same two links. Why it helps: you see what freelancers offer and what it costs before a conversation starts, without leaving Community.
+- Member Vault. In the row of links, click "Member Vault", the last link, or click "Open vault" in the "Member Vault" card on the Overview, on the right under "Upcoming event". The vault holds member benefits, tools and curated content chosen by the Lawfecta Team, and it shows inside the Dela AI page, in a frame. There are two vaults: the "Attorney Member Vault" in your Attorney workspace and the "Freelancer Member Vault" for freelancers and agencies in your Freelancer workspace. Scroll inside the frame to read it. If the frame stays empty, click "Reload the vault" in the line under the frame. If the page says the vault is taking longer than usual, click "Try again". Why it helps: the benefits that come with your membership are in one place, chosen for the work you do.
+
+Things to know:
+- The Marketplace is for attorneys. Freelancers and agencies do not have it. Their services and promotions come from their own profile and reach attorneys through the Marketplace.
+- The "Attorney Room", the "Freelancer Lounge" and the "Agency Owners Lounge" are private spaces. The Agency Owners Lounge is for the owner of an active agency. Managers and team members of an agency use the Freelancer Lounge.
+- An attorney's name shows as a first name and last initial. A freelancer's name shows as it does on their profile.
+- An image is a JPG or a PNG. Documents such as PDFs cannot be added to a post. They stay in your firm's own storage.
+- Do not put confidential client information, case identifiers or sensitive data in a post or an image. An image must not show a client's name or a case number. The Lawfecta Team can remove an image and tells you why.
+- Only the member who started a discussion, and the Lawfecta Team, can mark the answer. You can edit your own posts only, and the Lawfecta Team keeps the earlier wording of an edited post.
+- Each member has a daily number of new discussions, replies, edits and images.
+- The Resources page fills as Lawfecta publishes. Only the Lawfecta Team publishes resources. To suggest one, write in the "Help with Lawfecta" space. A resource is a general guide or template and is not legal advice. A resource that shows "Locked" is kept for a membership or a product you do not have yet.
+- Prices in Member Services are the freelancer's own. What you pay is agreed in the engagement, on Lawfecta. The Services and Promotions pages under "Talent" still work and have more filters.
+- You see only the vault of the workspace you are in. If you have an Attorney workspace and a Freelancer workspace, switch workspace at the top of the left menu, then open "Member Vault" again. A benefit in the vault can lead to another company's website. Read that company's terms before you sign up there.
+- "My Programs", for members enrolled in a Lawfecta program, is not open yet. It comes later.
+
+Help Center: "The new Community: ask, answer and find discussions" (https://www.lawfecta.co/dela?tab=help&article=community-hub), "Resources and the Marketplace in Community" (https://www.lawfecta.co/dela?tab=help&article=community-market) and "Member Vault: your member benefits in Community" (https://www.lawfecta.co/dela?tab=help&article=community-vault).
+
 ## 2026-12-23 · Version master pages (open to everyone) · Events and the Blog in Community, and Services and Promotions for attorneys, are open to every member
 For: both. Events and the Blog are for attorneys, freelancers and agencies. Services and Promotions are for attorneys.
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.

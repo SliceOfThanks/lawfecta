@@ -55,6 +55,29 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(self.rules({"config/decisions.json": cfg(500), "widgets/pricing/X.html": widget % "3.5%"}), ["one-platform-fee"])
         self.assertEqual(self.rules({"config/decisions.json": cfg(500), "docs/handoffs/X.md": "Pro $29 a month (4% fee)"}), ["one-platform-fee"])
         self.assertEqual(self.rules({"config/decisions.json": cfg(500), "widgets/pricing/X.html": widget % "5%"}), [])
+        # Step 153 (Stacey 2026-12-24): a freelancer on Free pays 7.5%, paid plans 5%. Free never pays less than a paid plan.
+        def cfg2(free_setting, fl_free, fl_pro=500):
+            return ('{"sections": [{"items": [{"key": "fee.client_bps", "value": 500}, {"key": "fee.freelancer_bps", "value": 500}, {"key": "fee.freelancer_free_bps", "value": %d}]}],'
+                    ' "plans": {"attorney": {"fee_bps": {"free": 500, "pro": 500}}, "freelancer": {"fee_bps": {"free": %d, "pro": %d}}}}' % (free_setting, fl_free, fl_pro))
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750)}), [])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 500)}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750, 750)}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(400, 400)}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Free the platform fee is 7.5%."}), [])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Plus the platform fee is 4%."}), ["one-platform-fee"])
+        # AI review 162: 7.5% is the Free freelancer plan's fee only. Text that shows it must name the Free plan on that line or one of the three above
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Plus the platform fee is 7.5%."}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "Attorneys pay a 7.5% platform fee."}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "widgets/pricing/X.html": '<a data-plan="fl_free">Join free</a>\n<li><span>Platform fee (your side)</span><span>7.5%</span></li>'}), [])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "widgets/pricing/X.html": '<a data-plan="fl_pro">Start Pro</a>\n<li><span>Platform fee (your side)</span><span>7.5%</span></li>'}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "On Plus the platform fee is 5%."}), [])
+        # AI review 164: "free trial" or "Join free" above a paid plan's fee is not the Free plan
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "widgets/pricing/X.html": '<p>7 day free trial</p>\n<a data-plan="fl_pro">Start free trial</a>\n<li><span>Platform fee (your side)</span><span>7.5%</span></li>'}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg2(750, 750), "docs/help/X.md": "Sending proposals is free. The platform fee is 7.5%."}), ["one-platform-fee"])
+        # AI review 164: a help guide must not state the old "subscribe before you sign" rule, or one freelancer fee for every plan
+        self.assertEqual(self.rules({"docs/help/articles/everyone/x.md": "- Freelancers can start on Free. You need Plus or higher only to sign your first agreement."}), ["free-plan-hired"])
+        self.assertEqual(self.rules({"docs/help/articles/everyone/x.md": "Every plan pays {pct:fee.client_bps} on the client side and {pct:fee.freelancer_bps} on the freelancer side."}), ["free-plan-hired"])
+        self.assertEqual(self.rules({"docs/help/articles/everyone/x.md": "You do not need a subscription to be hired. A freelancer on the Free plan pays {pct:fee.freelancer_free_bps}."}), [])
 
     def test_helper_widget_shape(self):
         self.assertEqual(self.rules({"widgets/DELA-Auth.php": "<?php echo 1;"}), ["helper-widget"])

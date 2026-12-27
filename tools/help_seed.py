@@ -136,7 +136,34 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 110: "Get a profile audit from Dela AI" (step 149, switch profile_audit). Waves 100 to 109 and the
          # migration numbers 0772 to 0819 are left free for other chats (one holds waves up to 103 and numbers up to
          # 0809); 0820 is this step's own feature migration
-         "110": ROOT / "supabase" / "migrations" / "0821_help_profile_audit.sql"}
+         "110": ROOT / "supabase" / "migrations" / "0821_help_profile_audit.sql",
+         # Wave 111: "Courses & Products" in Community's Learning menu (step 150, switch community_products); 0830 is
+         # the step's feature migration
+         "111": ROOT / "supabase" / "migrations" / "0831_help_community_products.sql",
+         # Wave 112 adds no article (step 149 fix 1, after the live check of 2026-12-24): the same guide with "Part
+         # missing" on a row, the waiting line, one "High priority" mark in a row, proposals shown as the profile shows
+         # them, the Education line after the next run and what "Write it" uses
+         "112": ROOT / "supabase" / "migrations" / "0832_help_profile_audit_fix1.sql",
+         # Wave 113: the freelancer profile as an attorney sees it, new design (step 152, switch talent_profile_v2);
+         # 0840 is the step's feature migration. (Written as wave 112; the profile audit's fix 1 released first.)
+         "113": ROOT / "supabase" / "migrations" / "0841_help_talent_profile_v2.sql",
+         # Wave 114 adds no article (step 150b): "Courses & Products" with a product opening inside Dela AI ("View
+         # details", "Back to Courses & Products", "Open on the Lawfecta website"). 0850 is the step's feature
+         # migration; 0842 is the fix that reads products from the website's groups list
+         "114": ROOT / "supabase" / "migrations" / "0851_help_product_inline.sql",
+         # Wave 115 adds no article (Stacey 2026-12-25: "Events should be its own tab not under learning"): the guide
+         # "Marketplace and Resources" says Events is a link of its own in Community's row
+         "115": ROOT / "supabase" / "migrations" / "0853_help_community_events_tab.sql",
+         # Wave 120 adds no article (step 153, Stacey 2026-12-24): a freelancer on Free is hired without a subscription
+         # and pays the Free plan's platform fee. "Start free, subscribe when hired" becomes "Get hired on the Free
+         # plan", and seven guides that named the old rule follow. 0880 is the
+         # feature migration (renumbered from 0860 so it follows step 154's 0870 and 0871, which the site got first)
+         "120": ROOT / "supabase" / "migrations" / "0881_help_free_fee.sql",
+         # Wave 125: the link to the state bar profile (step 154, switch license_bar_link); 0870 is the feature migration
+         "125": ROOT / "supabase" / "migrations" / "0871_help_license_bar_link.sql",
+         # Wave 126 adds no article (step 153 follow-up, AI review 162): "Get hired on the Free plan" names the button
+         # "Update my fee to ..." with the paid plans' fee read from settings, where the number was typed in
+         "126": ROOT / "supabase" / "migrations" / "0890_help_free_fee_pct.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

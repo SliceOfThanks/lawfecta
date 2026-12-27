@@ -45,7 +45,7 @@ async function makeMember(bd, side, plan, name) {
     insert into access_list (bd_member_id, channel) select ${bd}, 'access' where not exists (select 1 from access_list where bd_member_id = ${bd} and channel = 'access' and revoked_at is null); select 1`);
 }
 const staff = (bd, role) => sql(`insert into staff_roles (person_id, role) select ${person(bd)}, '${role}' where not exists (select 1 from staff_roles where person_id = ${person(bd)} and role = '${role}' and revoked_at is null); select 1`);
-const OWNER = 6471, HELPER = 6472, ATT = 6473; // numbers no other suite uses
+const OWNER = 6471, HELPER = 6472, ATT = 6473, FREE_FL = 6474; // numbers no other suite uses
 const NAME = "CoLab Partner " + (Date.now() % 100000);
 const card = (p) => dela(p).locator("#custom-plans .card[data-cp]", { hasText: NAME });
 const cardText = (p) => card(p).first().innerText();
@@ -118,6 +118,21 @@ const cardText = (p) => card(p).first().innerText();
     t = await waitFor(p, "Platform fee on jobs");
     ok(!t.includes(NAME) && t.includes("5%"), "another member sees 5% and nothing of the custom plan");
     await s.ctx.close();
+    // Step 153: a freelancer on Free reads the Free plan's fee and the paid plans' fee; on a paid plan, the paid fee
+    await makeMember(FREE_FL, "freelancer", "fl_free", "Fay Free");
+    s = await open(browser, FREE_FL, "&tab=subscription"); p = s.page;
+    t = await waitFor(p, "Platform fee on jobs");
+    let fn = await dela(p).locator("#sub-fee-note").innerText();
+    ok(fn.includes("you do not need a subscription to be hired") && fn.includes("On the Free plan the platform fee on a job is 7.5%") && fn.includes("On Freelancer Plus or higher it is 5%"), "a freelancer on Free: the Subscription page says 7.5% on Free and 5% on a paid plan: " + fn);
+    ok(/Platform fee on jobs[\s\S]{0,40}7\.5%/.test(t), "and the plan's own line shows 7.5%");
+    await p.screenshot({ path: path.join(SHOTS, "153-subscription-free.png"), fullPage: true });
+    await s.ctx.close();
+    await sql(`update side_profiles set plan_code = 'fl_plus' where side = 'freelancer' and person_id = ${person(FREE_FL)}; select 1`);
+    s = await open(browser, FREE_FL, "&tab=subscription"); p = s.page;
+    t = await waitFor(p, "Platform fee on jobs");
+    fn = await dela(p).locator("#sub-fee-note").innerText();
+    ok(fn.includes("Freelancers on the Free plan pay a 7.5% platform fee on a job. Paid plans pay 5%.") && /Platform fee on jobs[\s\S]{0,40}5%/.test(t) && !/Platform fee on jobs[\s\S]{0,40}7\.5%/.test(t), "on a paid plan the page says 5% for them: " + fn);
+    await s.ctx.close();
 
     // ---------- A team member who is not the owner looks, without buttons ----------
     s = await open(browser, HELPER, "&tab=plans", "DELA-Admin"); p = s.page;
@@ -133,6 +148,13 @@ const cardText = (p) => card(p).first().innerText();
     await card(p).getByRole("button", { name: /^Take the plan back from / }).click();
     await waitFor(p, "Members on it: 0");
     ok((await sql(`select dela_plan_fee_bps(${person(ATT)}, 'attorney') a`))[0].a === 500, "\"Take back\" puts the member on the standard fee");
+    // Fix (agent check of step 153, step 24): the fee box of a standard plan is locked, and it has to look locked.
+    // It was white with dark text, the same as the two price boxes above it
+    await p.getByRole("button", { name: "Edit", exact: true }).first().click();
+    await waitFor(p, "Back to plans");
+    ok(await sr(p, "const f = r.querySelector('#plan-fee'), m = r.querySelector('.card input[type=number]:not(#plan-fee)'); return f.disabled && getComputedStyle(f).backgroundColor !== getComputedStyle(m).backgroundColor && getComputedStyle(f).cursor === 'not-allowed'"), "the locked fee box of a standard plan is greyed, unlike the price boxes");
+    await p.getByRole("button", { name: "Back to plans" }).click();
+    await card(p).first().waitFor({ timeout: 10000 });
     await card(p).getByLabel("Member number to give " + NAME + " to").fill(String(ATT));
     await card(p).getByRole("button", { name: "Give to this member" }).click();
     await waitFor(p, "Members on it: 1");

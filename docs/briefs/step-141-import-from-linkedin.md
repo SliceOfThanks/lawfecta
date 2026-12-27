@@ -136,3 +136,16 @@ Owner account, one login, the Freelancer workspace and then the Attorney workspa
 - "Get started", screen 1, has the same button and drafts the next screens from the file.
 - Attorney workspace: "Basics" shows "Import from LinkedIn" and no "Fill from my Lawfecta listing". The review screen has Headline, Summary, Experience, Education, Practice areas, Tech tools and Firm. No license, bar number or state is filled. Practice areas are all on Lawfecta's list.
 - An import in one workspace changes nothing in the other.
+
+## Fix of 2026-12-25: the import seemed to change nothing (Stacey, on the second test freelancer)
+What happened: her profile already had a headline, a summary and experience. The review left those three unticked and did not say why. "Add to my profile" put Education, Skills, Tech tools and Services in the form, but the page stayed on "Basics", which looked the same; a message that fades was the only sign; and nothing was saved, because she never reached "Save changes". The import itself had worked.
+
+What changed (browser code only):
+- "Review what Dela AI wrote": above the sections, a note names the sections that already have text ("Headline, Summary and Experience already have text on your profile, so they are not ticked. Tick a section to replace what is there with what Dela AI wrote.") with the button "Tick all sections".
+- After "Add to my profile": the page opens on the part of the form that holds the first added section. Above the form a note stays until the profile is saved: "From LinkedIn, not saved yet: ..." with the page's own save button, and "Not changed: ..." for the sections that were not ticked.
+- Leaving or reloading the page while imported sections are not saved asks first.
+
+Questions (answered by Claude; Stacey can change any of them):
+1. Should "Add to my profile" save at once? Answer: no, for now. The approved rule is that nothing is saved until the save button, the help articles say so, and a save also updates the public listing. The note now has its own save button, so it is one more click in plain view. If Stacey wants one click, it is a small change plus a help text update.
+2. Should sections that already have text start ticked? Answer: no. The approved rule is that Dela AI never replaces what the member wrote without their tick. "Tick all sections" makes it one click.
+3. Should every unsaved profile change ask before leaving the page? Answer: only imported sections, in this fix. The wider question touches every profile test and is left for its own step.

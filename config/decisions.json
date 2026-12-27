@@ -1,6 +1,6 @@
 {
   "sheet_version": "DS-1.1",
-  "updated": "2026-11-30",
+  "updated": "2026-12-24",
   "status_legend": {
     "C": "Confirmed. Decided by Stacey or confirmed in the plan documents.",
     "R": "Suggested. The plan documents or Claude suggest it; Stacey has not approved it yet.",
@@ -37,7 +37,7 @@
       },
       "status": "C",
       "source": "Stacey, Decision Register v1.1 (2026-10-26)",
-      "fee_note": "Stacey 2026-11-05: every transaction has a 5% client-side fee and a 5% freelancer-side fee. No plan lowers them (settings fee.client_bps and fee.freelancer_bps)."
+      "fee_note": "Stacey 2026-11-05: every transaction has a 5% client-side fee on every attorney plan (setting fee.client_bps). No plan lowers it."
     },
     "freelancer": {
       "business_name": "Business (agency)",
@@ -48,14 +48,14 @@
         "business": 5900
       },
       "fee_bps": {
-        "free": 500,
+        "free": 750,
         "plus": 500,
         "pro": 500,
         "business": 500
       },
       "status": "C",
       "source": "Stacey, Decision Register v1.1 (2026-10-26)",
-      "fee_note": "Stacey 2026-11-05: every transaction has a 5% client-side fee and a 5% freelancer-side fee. No plan lowers them (settings fee.client_bps and fee.freelancer_bps)."
+      "fee_note": "Stacey 2026-12-24: a freelancer on Free pays a 7.5% platform fee on each job (setting fee.freelancer_free_bps); a freelancer on Plus, Pro or Business pays 5% (setting fee.freelancer_bps). No paid plan goes below 5%."
     },
     "annual": {
       "value": "ten_times_monthly",
@@ -417,12 +417,30 @@
         },
         {
           "key": "fee.freelancer_bps",
-          "label": "Freelancer-side fee on every transaction",
+          "label": "Freelancer-side fee on every transaction, on a paid plan (Plus, Pro, Business)",
           "value": 500,
           "unit": "basis points",
           "status": "C",
           "source": "Stacey 2026-11-05",
-          "note": "No plan lowers it."
+          "note": "No paid plan lowers it. A freelancer on Free pays fee.freelancer_free_bps."
+        },
+        {
+          "key": "fee.freelancer_free_bps",
+          "label": "Freelancer-side fee on every transaction, on the Free plan",
+          "value": 750,
+          "unit": "basis points",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 153)",
+          "note": "A freelancer on Free is hired without a subscription and pays this fee. Never below fee.freelancer_bps. The fee is the one written in the agreement the freelancer signs and stays for that job."
+        },
+        {
+          "key": "fee.freelancer_free_from",
+          "label": "First day of the Free plan's freelancer fee",
+          "value": "2026-12-26",
+          "unit": "date",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 153), released 2026-12-26",
+          "note": "An agreement started before this day keeps the paid plans' fee for a freelancer on Free. An agreement started on or after it uses fee.freelancer_free_bps."
         }
       ]
     },
@@ -1126,6 +1144,15 @@
           "status": "C",
           "source": "Stacey 2026-12-21 (approved with her \"go\" on the step 141 brief; suggested by Claude)",
           "note": "A longer file is refused with the reason. Stacey's \"go\" approved the brief's words: \"first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages\"."
+        },
+        {
+          "key": "verify.link_changes_per_day",
+          "label": "Bar license: how many times a day an attorney can change the state bar link on one license",
+          "value": 10,
+          "unit": "changes",
+          "status": "R",
+          "source": "Step 154 brief (suggested by Claude)",
+          "note": "Each change is written to the license history. The same link saved again does not count. Listed here after AI review 161."
         }
       ]
     },
@@ -2680,6 +2707,47 @@
       ]
     },
     {
+      "title": "Talent profile",
+      "items": [
+        {
+          "key": "profile.overview_services",
+          "label": "Freelancer profile, new design: how many services the Overview shows before \"All services\"",
+          "value": 3,
+          "unit": "services",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 152 brief; suggested by Claude)",
+          "note": "A whole number from 1 to 6. The Services tab always shows every service."
+        },
+        {
+          "key": "profile.overview_articles",
+          "label": "Freelancer profile, new design: how many articles the Overview shows before \"All articles\"",
+          "value": 2,
+          "unit": "articles",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 152 brief; suggested by Claude)",
+          "note": "A whole number from 1 to 4. The newest come first. The Articles tab always shows every article."
+        },
+        {
+          "key": "profile.overview_samples",
+          "label": "Freelancer profile, new design: how many work samples the Overview shows before \"View portfolio\"",
+          "value": 2,
+          "unit": "samples",
+          "status": "C",
+          "source": "Stacey 2026-12-25 (step 152, AI review 152; suggested by Claude)",
+          "note": "A whole number from 1 to 6. The Portfolio tab always shows every sample."
+        },
+        {
+          "key": "profile.side_promotions",
+          "label": "Freelancer profile, new design: how many promotions the right column shows",
+          "value": 2,
+          "unit": "promotions",
+          "status": "C",
+          "source": "Stacey 2026-12-25 (step 152, AI review 152; suggested by Claude)",
+          "note": "A whole number from 1 to 4. The Promotions tab always shows every promotion."
+        }
+      ]
+    },
+    {
       "title": "Profile audit",
       "items": [
         {
@@ -2760,6 +2828,42 @@
           "status": "C",
           "source": "Stacey 2026-12-24 (step 149 brief: \"Up to 5 short questions\"; suggested by Claude)",
           "note": "Between 1 and 8. Any answer may be left empty."
+        },
+        {
+          "key": "profile_audit.trial_profiles_max",
+          "label": "Profile audit trial: the most sample profiles in one trial",
+          "value": 12,
+          "unit": "profiles",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "A trial is started by the owner only and runs on Lawfecta's key. More samples than this are refused."
+        },
+        {
+          "key": "profile_audit.trial_runs_max",
+          "label": "Profile audit trial: the most fresh audits of each sample profile in one trial",
+          "value": 5,
+          "unit": "runs",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "Each run is one AI call for each sample. More runs than this are refused."
+        },
+        {
+          "key": "profile_audit.trial_attempts",
+          "label": "Profile audit trial: how often one step may ask the AI in all",
+          "value": 3,
+          "unit": "tries",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "A whole number from 1 to 10. The first try and the tries after an AI error, an unusable answer or a worker that stopped. A step that has used them all ends as failed. This is the most AI calls one step can cost."
+        },
+        {
+          "key": "profile_audit.trial_stuck_minutes",
+          "label": "Profile audit trial: minutes with no progress and no job before the worker queues the trial again",
+          "value": 10,
+          "unit": "minutes",
+          "status": "C",
+          "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
+          "note": "A whole number from 0 to 1440. A trial whose background jobs all died would otherwise stay running and block every new trial. 0 turns this off."
         }
       ]
     }
@@ -3009,6 +3113,11 @@
       "key": "profile_audit_score",
       "label": "Profile audit: the number, the points and the bands (step 149; needs profile_audit)",
       "gate": "The trial of the score in the step 149 brief, then Stacey's word"
+    },
+    {
+      "key": "talent_profile_v2",
+      "label": "Talent: the freelancer profile as an attorney sees it, new design (step 152)",
+      "gate": "Stacey 2026-12-24: UX/UI redesign; release only on her word, then the Lawfecta Team, the access list, everyone"
     }
   ]
 }

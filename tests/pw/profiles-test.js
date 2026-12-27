@@ -308,6 +308,30 @@ async function waitFor(page, words, ms) {
     const expNow = (await sql("select body->>'experience' e from member_profiles mp join people pe on pe.id = mp.person_id where pe.bd_member_id = 2501 and side = 'freelancer'"))[0].e;
     const expShown = await dela(p).locator("#tp-experience").evaluate((d) => ({ li: d.querySelectorAll("ul li").length, strong: d.querySelectorAll("strong").length, raw: d.textContent.includes("**") }));
     ok(expNow === "- **Paralegal work**\n- **Filed motions**" && expShown.li === 2 && expShown.strong === 2 && !expShown.raw, "it saves, and the live profile shows the bold list: " + JSON.stringify([expNow, expShown]));
+    // Review of 2026-12-24 (step 149, finding 1): Experience without marks is the list of roles only when every line is a
+    // role line. Sentences were cut apart at " at " and " - " into a bold title and a grey line, and the empty line
+    // between two paragraphs was dropped.
+    const saveExp = async (t) => {
+      await dela(p).locator("#tp-edit-experience").click();
+      await dela(p).locator("#tp-rich-experience").waitFor();
+      await dela(p).locator("#tp-marks-experience").click();
+      await dela(p).locator("#tp-box-experience").fill(t);
+      await dela(p).locator("#tp-save-experience").click();
+      for (let i = 0; i < 50; i++) { if ((await sql("select body->>'experience' e from member_profiles mp join people pe on pe.id = mp.person_id where pe.bd_member_id = 2501 and side = 'freelancer'"))[0].e === t) break; await p.waitForTimeout(100); }
+      await dela(p).locator("#tp-edit-experience").waitFor();
+      await p.waitForTimeout(200);
+      return dela(p).locator("#tp-experience").evaluate((d) => ({ timeline: !!d.querySelector("ul.tp-timeline"), roles: [...d.querySelectorAll("ul.tp-timeline li")].map((li) => li.querySelector("b").textContent + (li.querySelector(".tp-tl-sub") ? " / " + li.querySelector(".tp-tl-sub").textContent : "")),
+        p: [...d.querySelectorAll(".md > p")].map((x) => x.textContent), b: d.querySelectorAll("b").length, sub: d.querySelectorAll(".tp-tl-sub").length }));
+    };
+    const sAt = "I draft discovery responses for attorney review and file at state and federal courts.", sDash = "Each matter gets a status note every Friday - sent before noon.", sTwo = "Before that I spent six years at two family law firms in Austin.";
+    let xs = await saveExp(sAt + " " + sDash + "\n\n" + sTwo);
+    ok(!xs.timeline && xs.b === 0 && xs.sub === 0 && xs.p.length === 2 && xs.p[0] === sAt + " " + sDash && xs.p[1] === sTwo, "on the live profile, sentences with \" at \" and \" - \" are shown as sentences, and two paragraphs stay two: " + JSON.stringify(xs));
+    xs = await saveExp("Paralegal at Hart Law - 2019 to 2023\n" + sAt);
+    ok(!xs.timeline && xs.sub === 0 && xs.p.length === 2 && xs.p[1] === sAt, "a role line followed by a sentence is shown as two lines of text, not as two roles: " + JSON.stringify(xs));
+    xs = await saveExp("Paralegal at Hart Law - 2019 to 2023\nSenior paralegal, family law firm, 2015 to 2019.\nLitigation paralegal, small firms in Texas, eight years");
+    ok(xs.timeline && xs.p.length === 0 && xs.roles.join("|") === "Paralegal / Hart Law · 2019 to 2023|Senior paralegal, family law firm, 2015 to 2019.|Litigation paralegal, small firms in Texas, eight years",
+      "a list of roles, one on each line, is still shown as the list of roles, with the employer and the dates on the grey line: " + JSON.stringify(xs));
+    await saveExp("- **Paralegal work**\n- **Filed motions**");
     // Step 49, second part (Stacey 2026-11-19, "Yes, add them"): skills, software, services and the picture are changed on the live profile too
     const one = async () => (await sql("select body from member_profiles mp join people pe on pe.id = mp.person_id where pe.bd_member_id = 2501 and side = 'freelancer'"))[0].body;
     await dela(p).locator("#tp-edit-skills").click();

@@ -1,6 +1,6 @@
 # DELA Decision Sheet
 
-Version DS-1.1, updated 2026-11-30. Built from config/decisions.json.
+Version DS-1.1, updated 2026-12-24. Built from config/decisions.json.
 
 How to use this sheet: for each line, write Approve, or write the number you want instead. Every value can be changed later in the DELA admin area, and every change is saved with its history.
 
@@ -86,7 +86,9 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Payment provider | stripe connect | Confirmed | C-24 | |
 | Stripe mode. Stays test until Stacey turns on the live_payments switch. Stacey 2026-11-07: test mode for all testing; the pilot/beta runs with real payments, after the lawyer's review and the steps in docs/LIVE_READINESS.md section 6. | test | Needs a gate | Stacey 2026-10-25 | |
 | Client-side fee on every transaction. No plan lowers it. | 5% | Confirmed | Stacey 2026-11-05 | |
-| Freelancer-side fee on every transaction. No plan lowers it. | 5% | Confirmed | Stacey 2026-11-05 | |
+| Freelancer-side fee on every transaction, on a paid plan (Plus, Pro, Business). No paid plan lowers it. A freelancer on Free pays fee.freelancer_free_bps. | 5% | Confirmed | Stacey 2026-11-05 | |
+| Freelancer-side fee on every transaction, on the Free plan. A freelancer on Free is hired without a subscription and pays this fee. Never below fee.freelancer_bps. The fee is the one written in the agreement the freelancer signs and stays for that job. | 7.5% | Confirmed | Stacey 2026-12-24 (step 153) | |
+| First day of the Free plan's freelancer fee. An agreement started before this day keeps the paid plans' fee for a freelancer on Free. An agreement started on or after it uses fee.freelancer_free_bps. | 2026-12-26 | Confirmed | Stacey 2026-12-24 (step 153), released 2026-12-26 | |
 
 ## 4. Trials and allowances
 
@@ -188,6 +190,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Import from LinkedIn: imports a member may make in a day, for each side. Only imports that gave a draft are counted. The day is the last 24 hours. Stacey's "go" approved the brief's words: "first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages". | 5 a day | Confirmed | Stacey 2026-12-21 (approved with her "go" on the step 141 brief; suggested by Claude) | |
 | Import from LinkedIn: the largest PDF. A larger file is refused with the reason. Stacey's "go" approved the brief's words: "first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages". | 5 MB | Confirmed | Stacey 2026-12-21 (approved with her "go" on the step 141 brief; suggested by Claude) | |
 | Import from LinkedIn: the most pages a PDF may have. A longer file is refused with the reason. Stacey's "go" approved the brief's words: "first import free, then 2 Dela AI actions each, 5 imports a day, PDF up to 5 MB and 15 pages". | 15 pages | Confirmed | Stacey 2026-12-21 (approved with her "go" on the step 141 brief; suggested by Claude) | |
+| Bar license: how many times a day an attorney can change the state bar link on one license. Each change is written to the license history. The same link saved again does not count. Listed here after AI review 161. | 10 changes | Suggested | Step 154 brief (suggested by Claude) | |
 
 ## 9. Platform rules decided by Stacey
 
@@ -407,7 +410,16 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Latest end date of a promotion, in days from today. Every promotion has an end date, so none stays up forever. | 365 days | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
 | Current promotions one freelancer can have at a time. Ended and removed promotions do not count. | 5 promotions | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
 
-## 19. Profile audit
+## 19. Talent profile
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Freelancer profile, new design: how many services the Overview shows before "All services". A whole number from 1 to 6. The Services tab always shows every service. | 3 services | Confirmed | Stacey 2026-12-24 (step 152 brief; suggested by Claude) | |
+| Freelancer profile, new design: how many articles the Overview shows before "All articles". A whole number from 1 to 4. The newest come first. The Articles tab always shows every article. | 2 articles | Confirmed | Stacey 2026-12-24 (step 152 brief; suggested by Claude) | |
+| Freelancer profile, new design: how many work samples the Overview shows before "View portfolio". A whole number from 1 to 6. The Portfolio tab always shows every sample. | 2 samples | Confirmed | Stacey 2026-12-25 (step 152, AI review 152; suggested by Claude) | |
+| Freelancer profile, new design: how many promotions the right column shows. A whole number from 1 to 4. The Promotions tab always shows every promotion. | 2 promotions | Confirmed | Stacey 2026-12-25 (step 152, AI review 152; suggested by Claude) | |
+
+## 20. Profile audit
 
 | Item | Suggested value | Status | Where it comes from | Your decision |
 |---|---|---|---|---|
@@ -416,8 +428,12 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Profile audit: the points of each criterion (they add up to 100). Experience is the largest part (40). A criterion that does not apply leaves the total. | {'h1': 7, 'h2': 8, 's1': 5, 's2': 8, 's3': 7, 'e1': 12, 'e2': 7, 'e3': 7, 'e4': 8, 'e5': 6, 'k1': 6, 'k2': 4, 'd1': 5, 'p1': 5, 'p2': 3, 'p3': 2} points | Confirmed | Stacey 2026-12-24 (step 149 brief, the weights table: "It looks good") | |
 | Profile audit: where each band of the score starts, and its name. Below 40 Getting started, 40 to 64 Taking shape, 65 to 84 Clear, 85 and above Strong. | {'min': 0, 'name': 'Getting started'}, {'min': 40, 'name': 'Taking shape'}, {'min': 65, 'name': 'Clear'}, {'min': 85, 'name': 'Strong'} | Confirmed | Stacey 2026-12-24 (step 149 brief, question 9; suggested by Claude) | |
 | Profile audit: the most questions Dela AI asks for one part. Between 1 and 8. Any answer may be left empty. | 5 questions | Confirmed | Stacey 2026-12-24 (step 149 brief: "Up to 5 short questions"; suggested by Claude) | |
+| Profile audit trial: the most sample profiles in one trial. A trial is started by the owner only and runs on Lawfecta's key. More samples than this are refused. | 12 profiles | Confirmed | Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude) | |
+| Profile audit trial: the most fresh audits of each sample profile in one trial. Each run is one AI call for each sample. More runs than this are refused. | 5 runs | Confirmed | Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude) | |
+| Profile audit trial: how often one step may ask the AI in all. A whole number from 1 to 10. The first try and the tries after an AI error, an unusable answer or a worker that stopped. A step that has used them all ends as failed. This is the most AI calls one step can cost. | 3 tries | Confirmed | Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude) | |
+| Profile audit trial: minutes with no progress and no job before the worker queues the trial again. A whole number from 0 to 1440. A trial whose background jobs all died would otherwise stay running and block every new trial. 0 turns this off. | 10 minutes | Confirmed | Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude) | |
 
-## 20. On and off switches
+## 21. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 
@@ -472,3 +488,4 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | From the chat to a finished draft: who the document is written for, quick answers before the draft and one finishing pass (step 142) | Stacey checks it on the site, then opens it to everyone |
 | Profile audit by Dela AI: a freelancer's profile reviewed part by part, with rewrites and questions (step 149) | Stacey's agent check of step 149, then her word |
 | Profile audit: the number, the points and the bands (step 149; needs profile_audit) | The trial of the score in the step 149 brief, then Stacey's word |
+| Talent: the freelancer profile as an attorney sees it, new design (step 152) | Stacey 2026-12-24: UX/UI redesign; release only on her word, then the Lawfecta Team, the access list, everyone |

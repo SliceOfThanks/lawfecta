@@ -3,6 +3,7 @@ slug: community-market
 title: Resources and the Marketplace in Community
 audience: everyone
 wave: 101
+revised: 115
 kind: article
 switch: community_market
 screen: community
@@ -15,7 +16,7 @@ How to find and open a resource in Community, and, for attorneys, how to browse 
 ## What it is
 The row of links at the top of **Community** has two groups that open a short menu.
 
-- "Learning" holds "Resources" and "Events". The Resources page is called "Resources & templates". Everything on it is curated and published by Lawfecta. A resource is a link that opens in a new tab or a file you download. You see the resources meant for your side: attorneys, freelancers and agencies, or everyone.
+- "Learning" holds "Resources". "Events" is a link of its own in the row, right after "Learning". The Resources page is called "Resources & templates". Everything on it is curated and published by Lawfecta. A resource is a link that opens in a new tab or a file you download. You see the resources meant for your side: attorneys, freelancers and agencies, or everyone.
 - "Marketplace" is for attorneys. It holds "Member Services" and "Member Promotions": the services and the active offers that Lawfecta freelancers and agencies published on their profiles. These are the same listings as the Services and Promotions pages under Talent, shown inside Community.
 
 Freelancers and agencies do not have the Marketplace. Their services and promotions come from their own profile.

@@ -198,6 +198,9 @@ begin
 
   -- Earlier wording: read by the Team, cleared by the Team, and nothing else may change it
   perform dela_hub_edit(att, 'attorney', jsonb_build_object('topic_id', t1, 'title', 'Label zq145 alpha', 'body', 'cleaned words'));
+  -- Fix (check of release 76): the setting is on since migration 0810, on Stacey's word; off must still be honored
+  perform t_ok((select value from settings where key = 'community.edits_clear') = 'true'::jsonb, 'the erase setting starts on (Stacey 2026-12-24)');
+  update settings set value = 'false'::jsonb where key = 'community.edits_clear';
   r := dela_admin_discussion_edits(team, t1);
   perform t_ok(jsonb_array_length(r->'edits') = 1 and r->'edits'->0->>'old_body' = 'first words' and r->'edits'->0->>'what' = 'discussion', 'the Team reads what the post said before');
   -- Fix (AI review, issue 147): erasing kept words is off until Stacey decides (setting community.edits_clear)

@@ -38,7 +38,10 @@ async function load(page, widget, uid, query) {
 async function text(page) {
   await page.waitForFunction(() => { const h = document.querySelector(".dela-host"); return h && h.shadowRoot && h.shadowRoot.querySelector(".dela") && h.shadowRoot.querySelector(".dela").textContent.length > 20; });
   await page.waitForTimeout(150);
-  return page.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText);
+  // Fix (GitHub Tests run 51917161802): the app can redraw its host in those 150 ms, and reading it then failed with
+  // "Cannot read properties of null (reading 'shadowRoot')". Read the text only from a host that is there, and wait for it.
+  const h = await page.waitForFunction(() => { const el = document.querySelector(".dela-host"); const d = el && el.shadowRoot && el.shadowRoot.querySelector(".dela"); return d && d.innerText.length > 20 ? d.innerText : false; });
+  return h.jsonValue();
 }
 const dela = (page) => page.locator(".dela-host");
 async function waitFor(page, words, ms) {
