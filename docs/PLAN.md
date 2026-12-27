@@ -15,9 +15,10 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-26): step 154, the bar license pop-up fix and the link to the state bar profile. RELEASED as record 90, the site runs b31b4e28, license_bar_link on for everyone (docs/briefs/step-154-license-form-and-bar-link.md)
 - Needs testing: Stacey's agent runs docs/tests/step-154-license-form-chatgpt-prompt.md (13 steps, the owner login only). docs/PILOT_CHECKS.md 154-1 and 154-2.
-- Needs work: the two "Should fix soon" items and the tests of AI review 161 (STATUS.md, step 154).
-- Waiting on Stacey: her agent's report; whether the link box needs the sensitive data notice.
-- Next: the follow-up above as one small release. Every later release from any chat must contain b31b4e28.
+- Done 2026-12-26: Stacey's agent ran the check, 13 of 13 steps pass; step 154b released as record 92 (the site runs 3bacb381).
+- Needs work: nothing before 2027. The open items of AI review 163 are in docs/ROADMAP.md (Stacey 2026-12-26: not critical, 2027).
+- Waiting on Stacey: nothing. Both questions are on the 2027 roadmap.
+- Next: nothing for this step until 2027. Every later release from any chat must contain 3bacb381.
 
 ## Newest (2026-12-24): step 149, Profile audit by Dela AI. RELEASED in record 77 (commit 90d8a80a), profile_audit on for the Lawfecta Team and the access list, profile_audit_score for the Team only (docs/briefs/step-149-profile-audit.md)
 - Next, in order: Stacey's report on the check file (sent 2026-12-24, the two test profiles prepared); the Team-only trial tool and the score trial with a real AI (spread, rewrite lift, cost); then her word for Everyone, with the change log entry and the hand-off at that point.

@@ -71,6 +71,21 @@ Things to know:
 - A plan is started and paid for on the Lawfecta website, as before. Dela AI reads your new plan when you come back.
 
 Help Center: "Get hired on the Free plan" (https://www.lawfecta.co/dela?tab=help&article=free-until-hired). It replaces "Start free, subscribe when hired". Also updated: "Fees, minimums and refunds", "Agreements and signing", "Change your plan", "Questions freelancers ask", "Freelancer quick start: your first week", "Write a proposal that wins" and "Compare proposals and hire".
+## 2026-12-26 · Version step 154b · A clearer message when a bar license cannot be sent
+For: attorneys.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: In the pop-up "Add your bar license", the message that says why a license could not be sent is now red, so it stands out from the grey hints around it.
+
+What is new:
+- A red message under the box that needs attention. The pop-up opens when an attorney without a verified license clicks "Book a call" or "Send message" on a freelancer's profile in "Talent" (https://www.lawfecta.co/dela?tab=talent), or posts a gig. If something in the form is not right when you click "Send for the check", for example a link that is not a web address, the reason appears in red under that box. Why it helps: you see at once what to correct.
+- The Lawfecta Team's record of a license now keeps each state bar link you save, so the Team can see which link was there at each point.
+
+Things to know:
+- Nothing changes in how you add or verify a license.
+- If you take a state bar link off your license, the Lawfecta Team's record still shows that the link was there before.
+
+Help Center: "Verify your bar license", https://www.lawfecta.co/dela?tab=help&article=verify-your-license
 
 ## 2026-12-26 · Version step 154 · The bar license pop-up works on every screen, and you can add a link to your state bar profile
 For: attorneys.
