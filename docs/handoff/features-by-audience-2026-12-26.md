@@ -175,7 +175,7 @@ Attorney writes a process > posts a gig > freelancer sends a proposal > both sig
 |---|---|---|---|---|
 | Monthly price | $0 | $12 | $29 | $59 |
 | Yearly price | $0 | $120 | $290 | $590 |
-| Platform fee per job | 7.5% | 5% | 5% | 5% |
+| Platform fee per job | 7.5% (Free plan) | 5% | 5% | 5% |
 | Proposals a month | 5 | 20 | 50 | No monthly cap |
 | Published services | 3 | 5 | 10 | No limit |
 | Dela AI actions a month | 50 | 200 | 600 | 1,500 |
@@ -189,7 +189,7 @@ Attorney writes a process > posts a gig > freelancer sends a proposal > both sig
 
 **Why a freelancer upgrades**
 
-- The fee drops from 7.5% to 5%. On a $1,000 job that is $50 in place of $75.
+- The fee drops from the Free plan's 7.5% to 5%. On a $1,000 job that is $50 in place of $75.
 - Plus pays for itself at about $480 of work a month, Pro at about $1,160.
 - More proposals, more published services, articles from Plus, promotions from Pro.
 - "A paid plan can move you up within the same fit group, never above better fits."
