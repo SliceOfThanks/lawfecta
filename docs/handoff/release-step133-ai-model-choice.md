@@ -1,6 +1,6 @@
 # Release hand-off: choose the AI models (OpenAI and Claude, main and secondary), version step 133
 
-Written 2026-12-14. This document lists every change to make in the outside knowledge base
+Written 2026-12-14, released 2026-12-21. This document lists every change to make in the outside knowledge base
 (the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in Dela AI.
 It stands on its own. Every name, number and step below was checked against the released feature.
 Categories and sections are named exactly as the help articles in this project name them.

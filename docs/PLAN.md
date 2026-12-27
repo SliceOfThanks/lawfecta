@@ -209,6 +209,7 @@ Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release st
 - Next for other chats: merge bff037f before the next release. A test file that still builds numbers from the clock fails tools/rules_check.py and takes a two-line change. The chat on claude/dazzling-feynman-3knhr0 drops its own listingPull fix (30645b3) in favour of the live one when it merges.
 - Needs work later: the browser tests (tests/pw) and the SQL tests still use fixed member numbers picked by hand. Those do not come from the clock, so they cannot clash by chance, only when someone picks a number already used.
 ## Newest (2026-12-14): step 133, choose the AI models in the admin area (OpenAI and Claude, main and secondary)
+## Step 133 RELEASED 2026-12-21 (the site runs 1b7f64dd, release record 57): choose the AI models in the admin area (OpenAI and Claude, main and secondary). Waits for: Stacey adds the Anthropic key, runs the check file, then chooses the models herself
 Brief docs/briefs/step-133-ai-model-choice.md.
 - Done: the owner's card "AI models" (admin area, "AI and files"), the model lists that refresh daily, main and secondary AI, every AI job on Lawfecta's key following the main AI, "Test this model", the 7-day table of which model answered.
 - Testing: Stacey's check file docs/tests/step-133-ai-models-chatgpt-prompt.md (owner login). It moves Dela AI to Claude for about ten minutes and puts it back.
