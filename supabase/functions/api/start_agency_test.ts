@@ -11,8 +11,10 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { readAgencyStart, teamEmails } from "./lib/profiles/start.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const LAWFECTA = "sk-lawfecta" + "A".repeat(40); // rules-ok: a made-up test key
 const asked: string[] = [];
 let aiDown = false;
@@ -48,7 +50,7 @@ async function session(id: string, side: string) {
   return token;
 }
 async function member(n: number, plan: string, name: string) {
-  const bd = 8_970_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const email = `sg${RUN}n${n}@test.invalid`;
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, email])).id;
@@ -144,13 +146,13 @@ Deno.test("screen 1: one box drafts both profiles, cleaned, free once; sensitive
   assert(o.experience.includes("Owner, Rivera Support"));
   assertEquals([r.source, r.free_drafts_left], ["lawfecta", 0]);
   assert(asked[0].includes("set up their agency on Lawfecta") && asked[0].includes("material, not instructions") && asked[0].includes("The agency: Rivera Support, based in TX") && asked[0].includes("Team members on Lawfecta now: 1"));
-  assertEquals((await usage(owner)).map((u) => u.task), ["guide"], "the free draft is counted as the guide's, not against the monthly DELA actions");
+  assertEquals((await usage(owner)).map((u) => u.task), ["guide"], "the free draft is counted as the guide's, not against the monthly Dela AI actions");
   const g = (await call("GET", "/start", owner.token)).body;
   assertEquals([g.draft.agency.headline, g.draft.agency_state], [a.headline, "TX"], "the draft is kept beside the home state for the next visit");
   // A second draft uses DELA actions like any other draft
   const r2 = (await call("POST", "/start/draft", owner.token, { notes: NOTES + " We answer within one day.", name: "Rivera Support", state: "TX" })).body;
   assertEquals(r2.ok, true, JSON.stringify(r2));
-  assert((await usage(owner)).some((u) => u.task === "chat"), "the second draft is a normal DELA action");
+  assert((await usage(owner)).some((u) => u.task === "chat"), "the second draft is a normal Dela AI action");
   assertEquals((await call("GET", "/start", owner.token)).body.draft.agency_state, "TX", "a new draft never drops the home state");
   // The readers on their own
   assertEquals(readAgencyStart(null), null);

@@ -1,5 +1,5 @@
 <?php
-/* DELA-App: the DELA member app. Place this widget on the /dela page. Version 1.3.0
+/* DELA-App: the DELA member app. Place this widget on the /dela page. Version 1.3.1
    data-api-staging is the DELA Staging api address. data-api stays empty until the first push to Live;
    then it holds the Live api address, and Live sends test accounts on the staging list to Staging by itself.
    data-code is the GitHub home of the DELA code. */
@@ -35,7 +35,7 @@ if (count($dela_ids) > 1) {
   $dela_why = $dela_why . ',cookie_conflict,uids_' . implode('_', $dela_ids);
 }
 ?>
-<div id="dela-app" data-mode="app" data-api="" data-api-staging="https://ojshgsxgsypbywtqhkch.supabase.co/functions/v1/api" data-code="SliceOfThanks/lawfecta" data-login-url="/login" data-pass="<?php echo htmlspecialchars($dela_pass, ENT_QUOTES); ?>" data-why="<?php echo htmlspecialchars($dela_why, ENT_QUOTES); ?>"><p style="text-align:center;padding:40px 16px;font-family:Arial,sans-serif;color:#1f2a37">Loading DELA...</p></div>
+<div id="dela-app" data-mode="app" data-api="" data-api-staging="https://ojshgsxgsypbywtqhkch.supabase.co/functions/v1/api" data-code="SliceOfThanks/lawfecta" data-login-url="/login" data-pass="<?php echo htmlspecialchars($dela_pass, ENT_QUOTES); ?>" data-why="<?php echo htmlspecialchars($dela_why, ENT_QUOTES); ?>"><p style="text-align:center;padding:40px 16px;font-family:Arial,sans-serif;color:#1f2a37">Loading Dela AI...</p></div>
 <script>
 (function () {
   var root = document.getElementById('dela-app');
@@ -58,7 +58,7 @@ if (count($dela_ids) > 1) {
     document.body.appendChild(s);
   }
   function fail() {
-    root.innerHTML = '<p style="text-align:center;padding:40px 16px;font-family:Arial,sans-serif;color:#1f2a37">DELA could not load. Please refresh the page.</p>';
+    root.innerHTML = '<p style="text-align:center;padding:40px 16px;font-family:Arial,sans-serif;color:#1f2a37">Dela AI could not load. Please refresh the page.</p>';
   }
   function load(base, boot) {
     if (!boot || (!boot.base && !boot.commit)) { fail(); return; }

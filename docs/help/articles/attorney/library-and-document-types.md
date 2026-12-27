@@ -3,21 +3,22 @@ slug: library-and-document-types
 title: The Library and the four document types
 audience: attorney
 wave: 3
+revised: 78
 kind: article
 switch: playbook_library
 screen: library
 sort: 4
-summary: The Library holds your firm's processes as Policies, Workflows, SOPs and Playbooks. Approved documents become gigs, team work and training for DELA.
+summary: The Library holds your firm's processes as SOPs and Policies. Older Workflows and Playbooks still open and work. Approved documents become gigs, team work and training for Dela AI.
 ---
 ## What this guide covers
-What the Library is, the four document types and when to use each, and how the Library page is laid out.
+What the Library is, the document types and when to use each, and how the Library page is laid out.
 
 ## What it is
-The **Library** is where your firm's know-how lives. Every document is one of four types:
+The **Library** is where your firm's know-how lives. You write a new document as one of two types:
+- **SOP:** work that is done, in steps or with decisions, with who does each step. A bigger process is an SOP whose steps are grouped into phases. Gigs are made from SOPs.
 - **Policy:** a rule the firm follows, for example how client files are kept. Text only.
-- **Workflow:** the stages of a bigger process, with who is responsible at each stage, and 3 to 5 measures of success (KPIs).
-- **SOP:** the exact steps of one task, with who does each step. Gigs are made from SOPs and Workflows.
-- **Playbook:** a guide for a situation that needs judgment, read alongside a gig.
+
+Workflow and Playbook are older types. A document that has one of them still opens, still works and can still be edited, and a gig can still be made from a Workflow. You cannot make a new one. A notice at the top of such a document offers "Change to an SOP". See [SOP or Policy: the two types you write, and older Workflows and Playbooks](help:sop-or-policy).
 
 ## Why you would use it
 A process written down once can be handed to a freelancer, a new hire or a teammate, and done the same way every time.
@@ -38,12 +39,13 @@ Your repeat work is written down as approved documents, ready to delegate.
 - Your plan sets how many documents you can keep; archived and deleted ones do not count. See [Plans and limits](help:plans-and-limits).
 
 ## Rules and common mistakes
-- Never put sensitive data in a document (see [What never goes in DELA](help:sensitive-data)). DELA removes Social Security and ID numbers on every save.
+- Never put sensitive data in a document (see [What never goes in Dela AI](help:sensitive-data)). Dela AI removes Social Security and ID numbers on every save.
 
 ## If something goes wrong
 - **You cannot create a document:** you may have reached your plan's document limit. Archive one you no longer need, or upgrade.
 
 ## Related
+- [SOP or Policy: the two types you write, and older Workflows and Playbooks](help:sop-or-policy)
 - [Create a document](help:create-a-document)
 - [The quality check](help:quality-check)
 - [Record a process](help:record-a-process)

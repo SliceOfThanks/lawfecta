@@ -20,7 +20,7 @@ A **review** is left after a completed engagement. It has a star rating, "would 
 - Freelancers build the reputation that wins work.
 
 ## How to use it
-1. When a job is completed, DELA asks you for a review.
+1. When a job is completed, Dela AI asks you for a review.
 2. Pick the stars, answer "would work together again", and write a few lines about the work.
 3. Use **Help me write a review** for a first draft ({num:ai.credits.review_draft} action).
 4. You can edit your review for {num:reviews.edit_window_days} days.

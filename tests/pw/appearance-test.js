@@ -82,7 +82,7 @@ async function lowContrast(page) {
 
     // ---------- Off: DELA follows the device, and the menu has no choice ----------
     s = await open(browser, "DELA-App", ATT, "&tab=home", "dark"); p = s.page;
-    ok(await theme(p) === "auto", "off: DELA follows the device");
+    ok(await theme(p) === "auto", "off: Dela AI follows the device");
     ok((await bg(p)) === "rgb(17, 19, 27)", "off: a dark device shows dark, as before");
     await dela(p).getByRole("button", { name: "Account menu" }).click();
     ok(!(await text(p)).includes("Match my device"), "off: no Appearance choice in the menu");
@@ -97,12 +97,27 @@ async function lowContrast(page) {
     ok(t.includes("Appearance") && t.includes("Match my device") && t.includes("✓ Light") && t.includes("Dark"), "the account menu offers the three choices, Light ticked");
     await dela(p).getByRole("menuitemradio", { name: "Dark" }).click();
     await waitFor(p, "Appearance: Dark");
-    ok(await theme(p) === "dark" && (await bg(p)) === "rgb(17, 19, 27)", "Dark turns DELA dark at once");
+    ok(await theme(p) === "dark" && (await bg(p)) === "rgb(17, 19, 27)", "Dark turns Dela AI dark at once");
     // Stacey 2026-11-13: the heading band of every card is #2B303C in the dark look
     const darkBand = await p.evaluate(() => getComputedStyle(document.querySelector(".dela-host").shadowRoot.querySelector(".dela")).getPropertyValue("--head").trim().toLowerCase());
     ok(darkBand === "#2b303c", "the heading band of a card is #2B303C in the dark look: " + darkBand);
     await p.reload(); await text(p);
     ok(await theme(p) === "dark", "the choice stays after reloading");
+    // Step 119g (Stacey 2026-12-12): after a click on "Freelancer" or "Attorney" the account menu still offers the choice
+    await sql(`select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'freelancer', 'fl_free', 'staff_grant')`);
+    await p.reload(); await text(p);
+    await dela(p).getByRole("button", { name: "Freelancer", exact: true }).click();
+    await p.waitForTimeout(300);
+    await dela(p).getByRole("button", { name: "Account menu" }).click();
+    t = await text(p);
+    ok(t.includes("Appearance") && t.includes("✓ Dark") && await theme(p) === "dark", "right after switching to the Freelancer workspace the account menu still offers Appearance, and the look stays dark");
+    await dela(p).getByRole("button", { name: "Account menu" }).click();
+    await dela(p).getByRole("button", { name: "Attorney", exact: true }).click();
+    await p.waitForTimeout(1200);
+    await dela(p).getByRole("button", { name: "Account menu" }).click();
+    t = await text(p);
+    ok(t.includes("Appearance") && t.includes("✓ Dark"), "and after switching back to the Attorney workspace");
+    await dela(p).getByRole("button", { name: "Account menu" }).click();
 
     // ---------- Dark text is readable on the main pages ----------
     for (const tb of ["home", "projects", "library", "talent", "delegate", "ai", "profile"]) {
@@ -127,7 +142,7 @@ async function lowContrast(page) {
     ok(shapes.link >= 4.5, "dark Library: text links are readable (" + shapes.link.toFixed(2) + " to 1)");
     ok(shapes.pill >= 3, "dark Library: the selected filter stands out from the others (" + shapes.pill.toFixed(2) + " to 1)");
     ok(shapes.box >= 3 && shapes.ph >= 4.5, "dark: box edges and placeholder text are visible (" + shapes.box.toFixed(2) + ", " + shapes.ph.toFixed(2) + ")");
-    ok(shapes.nav === 0, "Ask DELA in the menu is not styled as an AI button");
+    ok(shapes.nav === 0, "Ask Dela AI in the menu is not styled as an AI button");
     await s.ctx.close();
 
     // ---------- Match my device ----------

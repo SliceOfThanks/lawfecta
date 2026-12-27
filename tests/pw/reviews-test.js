@@ -112,7 +112,7 @@ async function rate(page, labels, n) { for (const l of labels) await label(page,
     await label(p, "Endpoint address (https)").fill("https://hooks.example.com/dela");
     await click(p, "Add the endpoint");
     t = await waitFor(p, "Your signing secret");
-    ok(t.includes("DELA will not show it again"), "freelancer: the signing secret is shown once");
+    ok(t.includes("Dela AI will not show it again"), "freelancer: the signing secret is shown once");
     await dela(p).getByRole("button", { name: "Close signing secret" }).click();
     await waitFor(p, "https://hooks.example.com/dela");
     await click(p, "Send a test");

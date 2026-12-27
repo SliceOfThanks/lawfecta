@@ -9,6 +9,7 @@ import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "W".repeat(40); // rules-ok: a made-up test key
 const prompts: string[] = [];
@@ -42,9 +43,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 8_970_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `wr${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -112,7 +114,9 @@ Deno.test("Draft my proposal: every box but the price and the days, checked in c
   assertEquals(r.message, "", "a note with a blank to fill in is not offered");
   assertEquals([r.price, r.days, r.questions.length], [undefined, undefined, 2], "no price and no days in the answer");
   assert(prompts.at(-1)!.includes("Call new clients") && prompts.at(-1)!.includes("I can start Monday"), "the gig and the notes reach the AI");
-  assert(await used(fl) > before, "it uses the member's DELA actions on Lawfecta's AI");
+  // Step 108b (seen on the site 2026-12-09: a draft told the attorney what the freelancer lacks): gaps go to the questions
+  assert(prompts.at(-1)!.includes("Never point out a gap") && !prompts.at(-1)!.includes("say so in one honest sentence"), "the draft never argues against the freelancer");
+  assert(await used(fl) > before, "it uses the member's Dela AI actions on Lawfecta's AI");
   assertEquals(Number((await one("select count(*) n from proposals where gig_id = $1", [gig])).n), 0, "no proposal was saved or sent");
   // The same click again (a double click) does not use a second DELA action
   const mid = await used(fl);
@@ -125,6 +129,16 @@ Deno.test("Draft my proposal: every box but the price and the days, checked in c
   // The older button still drafts the qualifications alone
   const q = (await call("POST", "/proposals/help", fl.token, { gig_id: gig })).body;
   assertEquals([q.ok, q.qualifications, q.full], [true, "Five years of intake.", undefined]);
+});
+
+Deno.test("a gig that does not open says whether the freelancer's own profile is the reason", async () => {
+  // Fred's profile is not ready: he is told so, for a real gig and for an id that does not exist alike
+  const a = (await call("GET", "/gigs/get?id=" + gig, free.token)).body;
+  const b = (await call("GET", "/gigs/get?id=" + crypto.randomUUID(), free.token)).body;
+  assertEquals([a.ok, a.profile_ready, b.ok, b.profile_ready], [false, false, false, false], JSON.stringify([a, b]).slice(0, 300));
+  // Fran is invited: the gig opens and nothing is added
+  const c = (await call("GET", "/gigs/get?id=" + gig, fl.token)).body;
+  assertEquals([c.ok, c.profile_ready], [true, undefined]);
 });
 
 Deno.test("Draft an article: a plan that may write, the member's own points, checked in code", async () => {
@@ -141,7 +155,7 @@ Deno.test("Draft an article: a plan that may write, the member's own points, che
   assertEquals(aiCalls, n + 1);
   const u0 = await used(fl);
   assertEquals((await call("POST", "/articles/draft", fl.token, { topic: "Too thin to be an article", notes: "Too thin. One point only, nothing else to say." })).body.reason, "ai_failed", "an answer that is not an article is refused");
-  assertEquals(await used(fl), u0, "a draft DELA throws away is not counted against the member");
+  assertEquals(await used(fl), u0, "a draft Dela AI throws away is not counted against the member");
   const u1 = await used(fl);
   assertEquals((await call("POST", "/articles/draft", fl.token, body)).body.ok, true);
   assertEquals(await used(fl), u1, "the same article request twice is counted once");

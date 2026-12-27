@@ -11,6 +11,7 @@ import { sessionHash } from "./lib/crypto.ts";
 import { stripeSignatureHeader } from "./lib/payments/stripe.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const STRIPE_TEST = "sk_test_" + "m".repeat(24); // rules-ok: a made-up test key
 const WHSEC = "whsec_test_monthly"; // rules-ok: a made-up test secret
@@ -61,9 +62,10 @@ async function hook(ev: Record<string, unknown>) {
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 9_500_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `st${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -106,7 +108,7 @@ Deno.test("setting up: off by default; paid plans only; a spend cap is required;
   assertEquals((await call("POST", "/standing/create", att.token, { ...base, request_id: "s0" + RUN })).body.reason, "standing_off");
   await pool.query("update feature_switches set state = 'everyone' where key = 'auto_repeat_hiring'");
   assertEquals((await call("POST", "/standing/create", freeAtt.token, { ...base, request_id: "s1" + RUN })).body.reason, "standing_paid_plans_only", "not on Attorney Free (answer 25)");
-  assertEquals((await call("POST", "/standing/create", att.token, { ...base, cap: "", request_id: "s2" + RUN })).body.reason, "cap_required", "DELA won't save one without a spend cap");
+  assertEquals((await call("POST", "/standing/create", att.token, { ...base, cap: "", request_id: "s2" + RUN })).body.reason, "cap_required", "Dela AI won't save one without a spend cap");
   assertEquals((await call("POST", "/standing/create", att.token, { ...base, price: "800", request_id: "s3" + RUN })).body.reason, "price_over_cap");
   assertEquals((await call("POST", "/standing/create", att.token, { ...base, price: "50", request_id: "s4" + RUN })).body.reason, "price_too_low");
   assertEquals((await call("POST", "/standing/create", att.token, { ...base, end_on: "2099-01-01", request_id: "s5" + RUN })).body.reason, "bad_end_date", "12 months at most");

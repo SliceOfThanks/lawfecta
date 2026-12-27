@@ -43,7 +43,7 @@ begin
   perform dela_pb_team_set(own, org, 8104, 'viewer');
   perform dela_pb_team_set(own, org, 8105, 'viewer');
   perform t_ok(dela_pb_team_set(own, org, 8106, 'viewer')->>'reason' = 'no_guest_place', 'up to 3 guests');
-  perform t_ok(dela_pb_team_set(own, org, 9999999, 'viewer')->>'reason' = 'never_signed_in', 'only people who opened DELA');
+  perform t_ok(dela_pb_team_set(own, org, 9999999, 'viewer')->>'reason' = 'never_signed_in', 'only people who opened Dela AI');
   -- Upgrade to Business: 3 seats
   update side_profiles set plan_code = 'att_business' where person_id = own and side = 'attorney';
   perform t_ok((dela_pb_team_set(own, org, 8102, 'editor')->>'ok')::boolean, 'on Business the owner adds an editor');

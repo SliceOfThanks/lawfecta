@@ -129,7 +129,7 @@ const ATT = 4100, FL = 4101;
     await click(p, "Run the renewal now (test site)");
     t = await waitFor(p, "Renewal run: the charge failed.");
     t = await waitFor(p, "did not go through, so new work is paused.");
-    ok(t.includes("DELA tries again on") && t.includes("if it stays unpaid"), "a declined renewal: paused, the retry date and the end date");
+    ok(t.includes("Dela AI tries again on") && t.includes("if it stays unpaid"), "a declined renewal: paused, the retry date and the end date");
     await click(p, "Pay now");
     await p.waitForURL(/\/test\/stripe\/checkout\//, { timeout: 8000 });
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=projects&gig=${gig}&view=agreement`);
@@ -159,7 +159,7 @@ const ATT = 4100, FL = 4101;
     // UX review 2026-11-08: the freelancer's row is what they receive, now and proposed (the attorney's row is the total with the fee)
     ok(t.includes("You receive each month, after your platform fee") && /\$950[\s\S]*\$1,140/.test(t) && !t.includes("Total each month, with the platform fee"), "the change shows the freelancer what they receive, now and proposed");
     // Step 8b Part C (retest R10): a note that disagrees with the table is flagged, and DELA does not pick one
-    ok(t.includes("Check this before approving: the note says \"Two more packets a week\", but no monthly quantity changes in the table.") && t.includes("DELA does not decide which one is meant."), "a contradictory change note is flagged for review");
+    ok(t.includes("Check this before approving: the note says \"Two more packets a week\", but no monthly quantity changes in the table.") && t.includes("Dela AI does not decide which one is meant."), "a contradictory change note is flagged for review");
     await click(p, "Approve the change");
     await waitFor(p, "Approved. It starts next month");
     // UX review 2026-11-08: the approved change stays in view until the month it starts with

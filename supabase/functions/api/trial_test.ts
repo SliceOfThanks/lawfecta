@@ -7,6 +7,7 @@ import { b64url, hmacHex, sessionHash } from "./lib/crypto.ts";
 import { decide, trialEmail, type TrialInvoice, type TrialSettings } from "./lib/trial/rules.ts";
 import type { Res, TrialBd, TrialCandidate, TrialPost } from "./lib/trial/bd.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const DAY = 86400000;
 const NOW = Date.parse("2026-11-20T10:00:00Z");
@@ -50,7 +51,7 @@ Deno.test("the rules: who is moved to Free, converted, reminded, tracked, and ne
 Deno.test("the two emails use the developer notes' words and button", () => {
   const a = trialEmail("ending", "Rita", "https://www.lawfecta.co/", "staging");
   assertEquals([a.subject, a.button, a.url], ["[Test site] Your Pro trial ends in 2 days", "Keep Pro", "https://www.lawfecta.co/account/upgrade"]);
-  assert(a.text.startsWith("Hi Rita, your free week of Lawfecta Pro ends in 2 days. Keep your stronger placement in DELA Member Match"));
+  assert(a.text.startsWith("Hi Rita, your free week of Lawfecta Pro ends in 2 days. Keep your stronger placement in Dela AI Member Match"));
   // Fix (AI review 0.10.0, payments 3): the reminder says the number of days the setting uses
   assertEquals(trialEmail("ending", "Rita", "https://www.lawfecta.com", "live", 3).subject, "Your Pro trial ends in 3 days");
   assertEquals(trialEmail("ending", "Rita", "https://www.lawfecta.com", "live", 1).subject, "Your Pro trial ends in 1 day");
@@ -102,9 +103,9 @@ async function call(d: Deps, method: string, path: string, session: string, body
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(), BD2 = await numberBlock(), BD3 = await numberBlock(), BD4 = await numberBlock(); // this file's own website member numbers: BD + n, BD2 + n, BD3 + n, BD4 + n (tests/lib/test_numbers.ts)
 async function person(n: number, staff: boolean, role = "owner") {
-  const bd = 9_100_000 + RUN * 10 + n;
+  const bd = BD2 + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Team " + n, `tt${n}@test.invalid`])).rows[0].id;
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
@@ -119,7 +120,7 @@ const lastRun = async () => (await pool.query("select * from trial_runs order by
 const runEvents = async (run: string): Promise<Array<Record<string, any>>> => (await pool.query("select bd_user_id, action, reason, done, error, mode from trial_events where run_id = $1 order by bd_user_id", [run])).rows;
 
 let owner = "", member = "", support = "";
-const U = 7_000_000 + RUN * 10; // BD user IDs for this run
+const U = BD; // BD user IDs for this run
 Deno.test("setup", async () => {
   await pool.query("delete from trial_members where bd_user_id between $1 and $2", [U, U + 99]);
   owner = await person(1, true);
@@ -280,7 +281,7 @@ Deno.test("a member who moved from Pro to Plus and paid nothing has both open bi
   bdState.delete(U + 22);
 });
 
-Deno.test("an attorney plan is never changed, even when DELA holds trial data for it", async () => {
+Deno.test("an attorney plan is never changed, even when Dela AI holds trial data for it", async () => {
   add(U + 23, 12, { dela_trial_status: "downgraded" }, { posts: [{ id: "v23", type: "video", published: false }] });
   await pool.query("select dela_trial_member_save($1, $2)", [U + 23, { steps: { plan: "x" }, hidden: { posts: ["v23"], areas: [] }, from_plan: 8 }]);
   calls.length = 0;
@@ -318,7 +319,7 @@ Deno.test("with BD's manual billing, a downgrade lists the subscription and invo
 // day, only while the switch is on; an attorney's sign-in queues nothing.
 Deno.test("sign-in backstop: one check a day for a freelancer, none for an attorney or with the switch off", async () => {
   const signIn = async (n: number, side: string) => {
-    const bd = 9_300_000 + RUN * 10 + n;
+    const bd = BD4 + n;
     const have = (await pool.query("select id from people where bd_member_id = $1", [bd])).rows[0];
     if (!have) {
       const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Sign " + n, `si${n}@test.invalid`])).rows[0].id;
@@ -348,7 +349,7 @@ Deno.test("sign-in backstop: one check a day for a freelancer, none for an attor
     assertEquals(await queued(att), 0, "an attorney's sign-in queues nothing");
   } finally {
     await setTrialSwitch("off");
-    await pool.query("delete from jobs where kind = 'trial_check_one' and (payload->>'bd_user_id')::bigint between $1 and $2", [9_300_000 + RUN * 10, 9_300_000 + RUN * 10 + 9]);
+    await pool.query("delete from jobs where kind = 'trial_check_one' and (payload->>'bd_user_id')::bigint between $1 and $2", [BD4, BD4 + 9]);
   }
 });
 
@@ -359,7 +360,7 @@ Deno.test("sign-in backstop: the queued check lists only in Dry run and changes 
   const WORKER = "test-worker-secret-0123456789abcdef0123";
   await pool.query(`create or replace function dela_worker_ok(p_secret text) returns boolean language sql as $$ select p_secret = '${WORKER}' $$`);
   const wDeps: Deps = { ...deps, fetch: (() => Promise.resolve(new Response("{}", { status: 200, headers: { "content-type": "application/json" } }))) as typeof fetch };
-  const bd = 9_300_000 + RUN * 10 + 5;
+  const bd = BD4 + 5;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, 'Sign 5', 'si5@test.invalid') returning id", [bd])).rows[0].id;
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
   await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_free', 'staff_grant')", [id]);
@@ -409,8 +410,8 @@ Deno.test("sign-in backstop: the queued check lists only in Dry run and changes 
   }
 });
 
-Deno.test("one trial: DELA's allowances follow the BD plan only, whatever the old trials switch says", async () => {
-  const id = (await pool.query("insert into people (bd_member_id, display_name, email, trial_ends_at) values ($1, 'Old trial', 'ot@test.invalid', now() + interval '3 days') returning id", [9_200_000 + RUN])).rows[0].id;
+Deno.test("one trial: Dela AI's allowances follow the BD plan only, whatever the old trials switch says", async () => {
+  const id = (await pool.query("insert into people (bd_member_id, display_name, email, trial_ends_at) values ($1, 'Old trial', 'ot@test.invalid', now() + interval '3 days') returning id", [BD3])).rows[0].id;
   await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_free', 'staff_grant')", [id]);
   await pool.query("update feature_switches set state = 'everyone' where key = 'trials'");
   const v = (await pool.query("select pv.plan_code from plan_versions pv where pv.id = dela_effective_version($1, 'freelancer')", [id])).rows[0].plan_code;

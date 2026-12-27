@@ -38,7 +38,7 @@ Content and data, Interactive elements, States, Help, Variations, Mobile and acc
 Function names and line numbers point into `app/dela-app.js`, `admin/dela-admin.js` and `shared/dela-core.js` for the
 developer who builds the new design.
 
-LAWFECTA-DELA-UX-HANDOFF-ALL.md is all of the files above in one, for pasting into an AI tool.
+The single combined file (LAWFECTA-DELA-UX-HANDOFF-ALL.md) was taken out of the project on 2026-12-13 to stay under the file host's 50 MB limit. It held exactly the files above joined together, and it is still in the Git history. To make it again, join files 00 and A to G in order.
 
 ## 3. The product in one page
 

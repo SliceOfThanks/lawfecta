@@ -7,7 +7,7 @@ kind: article
 switch: flex_gigs
 screen: projects
 sort: 15
-summary: Turn an approved SOP or Workflow into a gig in three steps. DELA drafts what freelancers read; you check it and post.
+summary: Turn an approved SOP or Workflow into a gig in three steps. Dela AI drafts what freelancers read; you check it and post.
 ---
 ## What this guide covers
 The three steps of posting a gig, and what happens after it is live.
@@ -15,7 +15,7 @@ The three steps of posting a gig, and what happens after it is live.
 ## What it is
 A **gig** is a piece of work you offer to freelancers. It is made from an approved SOP or Workflow, so the freelancer follows your firm's own steps.
 
-[[flow: Set up your gig > Review DELA draft > Review & post > Proposals arrive]]
+[[flow: Set up your gig > Review Dela AI draft > Review & post > Proposals arrive]]
 
 ## Why you would use it
 You hand off work with a clear scope and a fixed price, to people who are matched to it.
@@ -23,8 +23,8 @@ You hand off work with a clear scope and a fixed price, to people who are matche
 ## How to use it
 1. Open **Projects** and click **+ New Gig**, then **From an approved document**.
 ![Projects](shot:post-a-gig/1.png)
-2. **Set up your gig**: choose the work, one-off or monthly, the budget, an optional deadline and details. Click **Draft with DELA**.
-3. **Review DELA draft**: read **What freelancers will read**. Use **✦ Check the scope**, then **Continue to review**.
+2. **Set up your gig**: choose the work, one-off or monthly, the budget, an optional deadline and details. Click **Draft with Dela AI**.
+3. **Review Dela AI draft**: read **What freelancers will read**. Use **✦ Check the scope**, then **Continue to review**.
 4. **Review & post**: check the costs and what freelancers will see. Tick the box and click **Post the gig**.
 5. Watch **Matches**, **Questions** and **Proposals** on the gig.
 

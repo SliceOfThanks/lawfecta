@@ -1,4 +1,4 @@
--- Step 106 (Stacey 2026-12-01): DELA actions a month per plan, and migration 0216 run for real.
+-- Step 106 (Stacey 2026-12-01): Dela AI actions a month per plan, and migration 0216 run for real.
 -- The starting plans (0003) keep the first sheet's 25, 100, 300, 1,000, so the fresh test database has already
 -- run 0216 for real. Here: the numbers, price and fee after it; a second run changes nothing; a draft stops it.
 \set ON_ERROR_STOP 1
@@ -17,11 +17,14 @@ begin
   perform t_ok((select jsonb_object_agg(v.plan_code, pf.quota_limit) from plan_versions v join plan_features pf on pf.plan_version_id = v.id and pf.feature_key = 'ai.runs'
                 where v.status = 'approved' and v.plan_code ~ '^(att|fl)_(free|plus|pro|business)$')
                = '{"att_free":50,"att_plus":300,"att_pro":1000,"att_business":2500,"fl_free":50,"fl_plus":200,"fl_pro":600,"fl_business":1500}'::jsonb,
-               'DELA actions a month on all eight plans');
-  perform t_ok(not exists (select 1 from plan_versions where status = 'approved' and plan_code ~ '^(att|fl)_' and fee_bps <> 500), 'every plan keeps the 5% fee');
+               'Dela AI actions a month on all eight plans');
+  perform t_ok(not exists (select 1 from plan_versions where status = 'approved' and plan_code ~ '^(att|fl)_' and fee_bps <> case when plan_code = 'fl_free' then 750 else 500 end), 'every plan keeps its fee: 5%, and 7.5% on the Free freelancer plan (step 153)');
   perform t_ok((select monthly_cents from plan_versions where plan_code = 'fl_pro' and status = 'approved') = 2900, 'freelancer Pro price unchanged');
   -- 0216 made a new version of each freelancer plan, retired the old one, and logged it
-  perform t_ok((select count(*) from plan_versions where plan_code like 'fl_%' and status = 'approved' and note = 'Freelancer AI credits (Stacey 2026-12-01)') = 4, '0216 made the four freelancer versions');
+  -- Step 153 replaced the Free plan's version with one that shows its own fee, so that one is retired now
+  perform t_ok((select count(*) from plan_versions where plan_code like 'fl_%' and note = 'Freelancer AI credits (Stacey 2026-12-01)'
+                and status = case when plan_code = 'fl_free' then 'retired' else 'approved' end) = 4, '0216 made the four freelancer versions');
+  perform t_ok((select note from plan_versions where plan_code = 'fl_free' and status = 'approved') = 'The platform fee of this plan (Stacey 2026-12-24, step 153)', 'the Free plan''s approved version is step 153''s');
   perform t_ok((select count(*) from decision_log where note = 'Freelancer AI credits (Stacey 2026-12-01)') = 4, 'one decision log row per plan');
   perform t_ok((select count(*) from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code = 'fl_pro' and v.status = 'approved')
              = (select count(*) from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code = 'fl_pro' and v.status = 'retired' and v.version = (select max(version) - 1 from plan_versions where plan_code = 'fl_pro')),
@@ -39,7 +42,7 @@ begin;
 do $$
 declare v_old bigint; v_new bigint; v_err text := '';
 begin
-  -- fl_plus as it was on the site before the release: an approved version with 100 DELA actions
+  -- fl_plus as it was on the site before the release: an approved version with 100 Dela AI actions
   select id into v_old from plan_versions where plan_code = 'fl_plus' and status = 'approved';
   insert into plan_versions (plan_code, version, monthly_cents, annual_cents, fee_bps, note)
   select 'fl_plus', max(version) + 1, 1200, 12000, 500, 'as before the release' from plan_versions where plan_code = 'fl_plus' returning id into v_new;

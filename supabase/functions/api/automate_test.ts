@@ -13,6 +13,7 @@ import type { Storage } from "./lib/files/storage.ts";
 import { defaultKpis, hoursSaved, readRecommendations, suggestBudget } from "./lib/automate/model.ts";
 import { normalizeDoc } from "./lib/documents/model.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "E".repeat(40); // rules-ok: a made-up test key
 const prompts: string[] = [];
@@ -55,9 +56,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 8_900_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `au${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -126,14 +128,14 @@ Deno.test("the review: only when clicked, checked in code, one per approved vers
   assertEquals(r.ok, true, JSON.stringify(r));
   review = r.review.id;
   const sent = prompts.find((p) => p.includes("find specific groups of steps"))!;
-  assert(sent.includes("5. Decide whether the matter needs a second attorney. [attorney_decides]") && sent.includes("- Clio (the firm already uses it)") && !sent.includes("Zapier"), "the tools DELA may name");
+  assert(sent.includes("5. Decide whether the matter needs a second attorney. [attorney_decides]") && sent.includes("- Clio (the firm already uses it)") && !sent.includes("Zapier"), "the tools Dela AI may name");
   const recs = r.review.recommendations;
   assertEquals(recs.map((x: any) => [x.id, x.kind, x.steps, x.hours_month]), [["r1", "delegate", [1, 2, 3], 3.5], ["r2", "automate", [3], 1.5], ["r3", "delegate", [4], 1.5]]);
   assertEquals([r.review.time.estimated, recs[1].tool, recs[1].in_firm, recs[1].partner], [false, "Clio", true, false]);
   assertEquals((await call("POST", "/automate/review", att.token, { playbook_id: pb })).body.duplicate, true);
   assertEquals(aiCalls, 1, "one review per approved version, never charged twice");
   const est = (await call("POST", "/automate/review", att.token, { playbook_id: pb, frequency: "", minutes: null })).body;
-  assertEquals([est.review.time.estimated, est.review.time.frequency, est.review.time.minutes, est.review.recommendations[0].hours_month], [true, "weekly", 90, 2.5], "empty boxes: DELA's estimate");
+  assertEquals([est.review.time.estimated, est.review.time.frequency, est.review.time.minutes, est.review.recommendations[0].hours_month], [true, "weekly", 90, 2.5], "empty boxes: Dela AI's estimate");
   assertEquals((await call("POST", "/automate/dismiss", att.token, { playbook_id: pb })).body.ok, true);
   assertEquals((await call("GET", "/automate?playbook=" + pb, att.token)).body.dismissed, true);
   assertEquals((await call("GET", "/automate?playbook=" + pb, mgr.token)).body.dismissed, false, "dismissing is per person");

@@ -40,6 +40,7 @@ const REASONS: Record<DocType, string> = {
   workflow: "This sounds like a workflow: how work moves through stages and between people.",
   policy: "This sounds like a policy: the rules for what must and must not happen.",
   playbook: "This sounds like a playbook: guidance for situations that need judgment.",
+  checklist: "This sounds like a checklist: short items to tick off each time the work is done.",
 };
 
 const STOP = new Set(["with", "from", "that", "this", "when", "into", "what", "your", "their", "have", "will", "then", "before", "after", "about", "each", "every", "make", "sure", "how", "the", "and", "for", "new", "send", "check"]);

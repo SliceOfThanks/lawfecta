@@ -8,6 +8,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const env: Record<string, string> = { DELA_ORIGINS: "https://lawfecta.com", BD_API_KEY: "bd_test_key" }; // rules-ok: a made-up test key
 const bdPlans = new Map<number, number>();
@@ -35,9 +36,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, source = "staff_grant"): Promise<M> {
-  const bd = 9_300_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Usage " + k, `us${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, $4)", [id, side, plan, source]);
@@ -92,7 +94,10 @@ Deno.test("the new numbers: Free 3 documents, 50 credits, 1 GB; Business unlimit
     att_business: 2500, att_free: 50, att_plus: 300, att_pro: 1000,
     fl_business: 1500, fl_free: 50, fl_plus: 200, fl_pro: 600,
   }, "AI credits per plan");
-  assert(ai.rows.every((r: any) => Number(r.f) === 500), "every plan keeps the 5% fee");
+  // The fees are read from the settings (fee.client_bps, fee.freelancer_bps, fee.freelancer_free_bps), not typed here
+  const std = Object.fromEntries((await pool.query("select code, dela_fee_standard(side, tier) f from plans")).rows.map((r: any) => [r.code, Number(r.f)]));
+  assert(ai.rows.every((r: any) => Number(r.f) === std[r.c] && Number(r.f) >= 500), "every plan keeps its fee: the paid plans' fee, and the Free plan's own fee on the Free freelancer plan (step 153)");
+  assert(std.fl_free > std.fl_plus, "the Free freelancer plan's fee is the higher one");
   // The record on GitHub says the same as the plans (config/decisions.json, values_by_side)
   const dec = JSON.parse(await Deno.readTextFile(new URL("../../../config/decisions.json", import.meta.url)));
   const runs = dec.limits.find((l: any) => l.key === "ai.runs");
@@ -195,7 +200,7 @@ Deno.test("plan sync: BD's plan applies; a plan set by hand is kept; a failed BD
 
 // Stacey 2026-11-08: BD plan 10 gives Freelancer Pro and plan 11 Freelancer Agency Business, next to plans 8 and 9.
 // plans.bd_plan_id holds one number per DELA plan; setting bd.plan_aliases holds the others.
-Deno.test("plan aliases: a second BD plan number gives the same DELA plan; the plan table's own number wins", async () => {
+Deno.test("plan aliases: a second BD plan number gives the same Dela AI plan; the plan table's own number wins", async () => {
   const seeded = (await one("select value from settings where key = 'bd.plan_aliases'")).value;
   assertEquals(seeded, { "10": "fl_pro", "11": "fl_business" }, "Stacey's answer is in the seed");
   const before = seeded;

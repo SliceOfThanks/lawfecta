@@ -7,6 +7,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { asksAboutTools, parseCsv, rankForMember, readCatalog } from "./lib/catalog/csv.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "C".repeat(40); // rules-ok: a made-up test key
 const STACEY_FILE = await Deno.readTextFile(new URL("../../../data/tech-catalog/catalog-2026-11-05.csv", import.meta.url));
@@ -32,9 +33,9 @@ async function call(method: string, path: string, session: string, body?: unknow
   return { status: res.status, body: await res.json() };
 }
 
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 async function member(n: number, plan: string) {
-  const bd = 7_100_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await pool.query("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Cat " + n])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -119,7 +120,7 @@ Deno.test("only the Lawfecta Team uploads; preview, confirm, replace, history", 
   assertEquals(bad.reason, "catalog_problems");
 });
 
-Deno.test("pause stops DELA recommending a tool; the AI gets the catalog only when asked about software", async () => {
+Deno.test("pause stops Dela AI recommending a tool; the AI gets the catalog only when asked about software", async () => {
   assertEquals((await call("POST", "/admin/catalog/pause", team.token, { tool_id: "clio-manage", pause: true, reason: "Checking prices" })).body.data.status, "paused");
   assertEquals((await call("POST", "/admin/catalog/pause", team.token, { tool_id: "clio-manage", pause: true })).body.data.duplicate, true);
   const active = (await rpc("dela_catalog_active", {})) as Array<Record<string, unknown>>;

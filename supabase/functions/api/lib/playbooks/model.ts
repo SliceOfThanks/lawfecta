@@ -88,7 +88,7 @@ export function removesReview(before: Body, after: Body): boolean {
 // ---------- Exports ----------
 
 export type ExportMeta = { version: number; date: string; status: string; firm: string };
-const footerText = (m: ExportMeta) => `${m.firm ? m.firm + " | " : ""}Version ${m.version}${m.status === "approved" ? "" : " (not yet approved)"} | Exported ${m.date} from Lawfecta DELA`;
+const footerText = (m: ExportMeta) => `${m.firm ? m.firm + " | " : ""}Version ${m.version}${m.status === "approved" ? "" : " (not yet approved)"} | Exported ${m.date} from Lawfecta Dela AI`;
 const TAG_WORDS: Record<string, string> = { keep: "Keep (attorney)", delegate: "Delegate", automate: "Automate" };
 
 function stepLine(st: Step): string {
@@ -245,7 +245,7 @@ export function toDocx(b: Body, m: ExportMeta): Uint8Array {
 
 export function fileName(b: Body, m: ExportMeta, ext: string): string {
   const t = (b.title || "Playbook").replace(/[^A-Za-z0-9 ._-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Playbook";
-  return `DELA - ${t} - v${m.version} - ${m.date}.${ext}`;
+  return `Dela AI - ${t} - v${m.version} - ${m.date}.${ext}`;
 }
 
 // Today's date (YYYY-MM-DD) in Lawfecta's time zone (setting quota.timezone), not in UTC,

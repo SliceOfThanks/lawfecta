@@ -65,7 +65,7 @@ const SECTIONS = ["Where your data is stored", "What counts as sensitive data", 
 async function checkFacts(page, f) {
   const where = await sectionText(page, "sec-where");
   ok(where.includes(f.data_location), "Where: shows the data location from settings (" + f.data_location + ")");
-  ok(where.includes("TLS") && where.includes("HTTPS") && where.includes("encrypts DELA's database and file storage at rest"), "Where: encryption in transit and at rest");
+  ok(where.includes("TLS") && where.includes("HTTPS") && where.includes("encrypts Dela AI's database and file storage at rest"), "Where: encryption in transit and at rest");
   const ex = await sectionText(page, "sec-expiry");
   const ch = f.expiry_choices.slice(0, -1).join(", ") + " or " + f.expiry_choices.at(-1) + " days";
   ok(ex.includes("expire after " + ch), "Expiration: choices " + ch);
@@ -231,7 +231,7 @@ async function checkFacts(page, f) {
     let posted = null;
     await page.route("**/api/public/unsubscribe", (route) => { posted = route.request().postDataJSON(); route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }); });
     await dela(page).getByRole("button", { name: "Unsubscribe", exact: true }).click();
-    t = await waitFor(page, "Done. You will no longer get reminder and alert emails from DELA.");
+    t = await waitFor(page, "Done. You will no longer get reminder and alert emails from Dela AI.");
     ok(posted && posted.t === "0".repeat(48), "one click sends the token from the link; no login is asked for");
     ok((await dela(page).getByRole("button", { name: "Unsubscribe", exact: true }).count()) === 0, "the button is gone once it is done");
     await ctx.close();

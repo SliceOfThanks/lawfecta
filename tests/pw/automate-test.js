@@ -71,12 +71,12 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
 
     // ---------- The hint card, the two boxes, the checked suggestions ----------
     s = await open(browser, ATT, `&tab=library&pb=${pb}`);
-    t = await waitFor(s.page, "DELA can find steps in this document to automate or hand to a freelancer.");
+    t = await waitFor(s.page, "Dela AI can find steps in this document to automate or hand to a freelancer.");
     ok(t.includes("✦ Find what to automate or delegate") && t.includes("Dismiss"), "the hint card above an approved SOP, with the button and Dismiss");
     await label(s.page, "How often does this run?").selectOption("weekly");
     await label(s.page, "How long does it take each time?").fill("60");
     await click(s.page, "✦ Find what to automate or delegate");
-    t = await waitFor(s.page, "DELA found 2 to look at.", 10000);
+    t = await waitFor(s.page, "Dela AI found 2 to look at.", 10000);
     ok(t.includes("Collect and log intake forms") && t.includes("Steps 1 to 2") && t.includes("Estimated time saved: about 2 hours a month") && t.includes("2 ideas"), "a delegate suggestion with its steps and time saved");
     ok(t.includes("Tool: Clio. Already in your firm profile.") && !t.includes("All of it"), "a tool from the firm's systems; the whole document is never suggested");
     ok(t.includes("Logs each returned form.") && !(await dela(s.page).locator("#automate-card").innerText()).includes(".."), "Fix: one period at the end of each sentence");
@@ -88,8 +88,8 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     ok(t.includes("1. Confirm which steps to delegate") && t.includes("(Attorney decides: stays with the attorney)") && t.includes("5. The gig"), "the numbered steps, with the attorney's step locked");
     ok(await label(s.page, "Step 4").isDisabled(), "an attorney decision cannot be ticked");
     await click(s.page, "Draft the SOP for these steps");
-    t = await waitFor(s.page, "DELA drafted the SOP for just these steps.");
-    ok(t.includes("SOP: ") && t.includes("stays Accountable (A) on every step") && t.includes("DELA's self-check passes."), "the SOP for just these steps, checked");
+    t = await waitFor(s.page, "Dela AI drafted the SOP for just these steps.");
+    ok(t.includes("SOP: ") && t.includes("stays Accountable (A) on every step") && t.includes("Dela AI's self-check passes."), "the SOP for just these steps, checked");
     await label(s.page, "Turnaround (business days)").fill("3");
     await click(s.page, "Save the KPIs");
     await waitFor(s.page, "KPIs saved. The SOP now uses them.");
@@ -114,21 +114,21 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     ok(recRow.includes("Gig drafted") && recRow.includes("View gig") && !recRow.includes("Delegate these steps"), "a suggestion already delegated shows its gig, not a new idea (UX review D02)");
     ok((await dela(s.page).locator("#automate-summary").innerText()).includes("1 already delegated"), "the summary line counts what is already delegated");
     await s.page.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library&pb=${pb2}`);
-    await waitFor(s.page, "DELA can find steps in this document");
+    await waitFor(s.page, "Dela AI can find steps in this document");
     await dela(s.page).locator("#automate-card").getByText("Dismiss", { exact: true }).click();
     await s.page.waitForTimeout(500);
-    ok(!(await text(s.page)).includes("DELA can find steps in this document"), "Dismiss hides the hint");
+    ok(!(await text(s.page)).includes("Dela AI can find steps in this document"), "Dismiss hides the hint");
     await s.page.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library&pb=${pb2}`);
     await waitFor(s.page, "Close a matter");
     await s.page.waitForTimeout(800);
-    ok(!(await text(s.page)).includes("DELA can find steps in this document"), "and it stays hidden");
+    ok(!(await text(s.page)).includes("Dela AI can find steps in this document"), "and it stays hidden");
 
     // ---------- Get set up ----------
     await s.page.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
     t = await waitFor(s.page, "Get set up: 4 of 6 done");
     await click(s.page, "Continue setting up");
     t = await waitFor(s.page, "Six steps to your first gig.");
-    ok(t.includes("Your profile and verification") && t.includes("Teach DELA about your firm") && t.includes("Invite freelancers") && !/\btrain/i.test(t), "the six steps, and never the word train");
+    ok(t.includes("Your profile and verification") && t.includes("Teach Dela AI about your firm") && t.includes("Invite freelancers") && !/\btrain/i.test(t), "the six steps, and never the word train");
     await dela(s.page).locator("#setup-invite").getByRole("button", { name: "Skip for now" }).click();
     t = await waitFor(s.page, "Skipped for now. It stays here for later.");
     ok(t.includes("5 of 6 done") && (await dela(s.page).locator("#setup-invite").innerText()).includes("Skipped"), "Skip for now counts the step as handled");
@@ -142,8 +142,8 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     try {
       s = await open(browser, ATT, `&tab=delegate&ws=opportunities&doc=${pb2}`);
       await s.page.setViewportSize({ width: 1500, height: 950 });
-      t = await waitFor(s.page, "DELA has not reviewed this version yet", 15000);
-      ok(t.includes("Delegation Opportunities") && t.includes("\"Close a matter\"") && t.includes("Recommendations · not approvals") && (await dela(s.page).locator(".top .where").innerText()).replace(/\s+/g, " ").trim() === "Ask DELA / Delegation Opportunities", "the page opens from its address on the playbook named there");
+      t = await waitFor(s.page, "Dela AI has not reviewed this version yet", 15000);
+      ok(t.includes("Delegation Opportunities") && t.includes("\"Close a matter\"") && t.includes("Recommendations · not approvals") && (await dela(s.page).locator(".top .where").innerText()).replace(/\s+/g, " ").trim() === "Ask Dela AI / Delegation Opportunities", "the page opens from its address on the playbook named there");
       await dela(s.page).locator("#dw-opp-find").click();
       t = await waitFor(s.page, "Collect and log intake forms", 15000);
       ok(t.includes("Suggested") && t.includes("Why this task?") && t.includes("Playbook steps 1 to 2") && t.includes("Suggested role:") && t.includes("Review authority") && t.includes("The attorney decides"), "each candidate task is a card with its playbook steps, a suggested role and a tag; the attorney's step is shown as Review authority");
@@ -169,7 +169,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
       t = await waitFor(s.page, "Criteria saved.");
       ok((await dela(s.page).locator("#dw-crit-done").innerText()) === "Every returned form is logged and the missing ones are listed.", "Edit criteria saves what done means");
       await dela(s.page).locator("#dw-sop-draft").click();
-      await waitFor(s.page, "DELA drafted the guide for just these steps.", 20000);
+      await waitFor(s.page, "Dela AI drafted the guide for just these steps.", 20000);
       await dela(s.page).locator("#dw-sop-approve").click();
       // Fix (review 2026-11-23): approving asks once and says what it does; Cancel gives the button back
       await dela(s.page).locator("#dw-sop-approve-yes").waitFor({ timeout: 5000 });
@@ -189,7 +189,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
       // The old place, the card on a document, now sends a task to the workspace page instead of opening its own panel
       const pb3 = await mk("Onboard a new client", "au-b3");
       await s.page.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library&pb=${pb3}`);
-      await waitFor(s.page, "DELA can find steps in this document to automate or hand to a freelancer.", 15000);
+      await waitFor(s.page, "Dela AI can find steps in this document to automate or hand to a freelancer.", 15000);
       await click(s.page, "✦ Find what to automate or delegate");
       t = await waitFor(s.page, "Select in Delegation opportunities", 15000);
       ok(!t.includes("Delegate these steps") && t.includes("Add this tool to the steps"), "with the workspace on, the card on a document offers the workspace page for delegation and keeps the automation actions");

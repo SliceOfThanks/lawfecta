@@ -205,7 +205,8 @@ async function makeMember(bd, side, plan) {
     s = await open(browser, "DELA-App", 2700, "&tab=meetings"); p = s.page;
     await dela(p).getByRole("button", { name: "Join the meeting", exact: true }).waitFor({ timeout: 20000 });
     ok(await dela(p).getByRole("button", { name: "Join the meeting", exact: true }).count() === 1 && await dela(p).locator('a[href^="dela:"]').count() === 0, "before the start time, Join the meeting is a button that opens the room in the page, not a link");
-    ok((await text(p)).includes("Transcribe this meeting (no video or audio is kept)"), "the meeting card asks about the transcript in the new words");
+    // Stacey 2026-12-10: the transcript tick box is not on the card; it is on "Before you join", required to start the meeting
+    ok(!(await text(p)).includes("Transcribe this meeting"), "the meeting card has no transcript tick box");
     await sql(`update meetings set provider = 'vectera', room_status = 'waiting_for_provider', room_ref = '', room_url_attorney = '', room_url_freelancer = '', start_at = '${was.start_at}', end_at = '${was.end_at}' where id = '${was.id}'; select 1`);
     await s.ctx.close();
 
@@ -236,9 +237,9 @@ async function makeMember(bd, side, plan) {
     const look32 = { banner: await dela(p).locator(".inbox-page .notice.info").count(), link: await dela(p).getByRole("button", { name: "Privacy and secure sharing" }).count(), meetings: await dela(p).getByRole("button", { name: "Your meetings", exact: true }).count(), nl: nlNow };
     ok(look32.banner === 0 && look32.link === 1 && look32.meetings === (nlNow ? 0 : 1), "no banner; the privacy rule is a link; Your meetings only where the menu has no Meetings: " + JSON.stringify(look32));
     await dela(p).getByRole("button", { name: "Privacy and secure sharing" }).click();
-    ok((await text(p)).includes("DELA is for operations work") && await dela(p).getByRole("button", { name: "Close the privacy notice" }).count() === 1, "the link opens the approved notice in place");
+    ok((await text(p)).includes("Dela AI is for operations work") && await dela(p).getByRole("button", { name: "Close the privacy notice" }).count() === 1, "the link opens the approved notice in place");
     await dela(p).getByRole("button", { name: "Close the privacy notice" }).click();
-    ok(!(await text(p)).includes("DELA is for operations work"), "and it closes again");
+    ok(!(await text(p)).includes("Dela AI is for operations work"), "and it closes again");
     ok(await dela(p).locator("#inbox-list > li").count() >= 1 && (await dela(p).locator("#inbox-total").innerText()).endsWith(" total") && (await dela(p).locator(".inbox-row .inbox-when").first().innerText()).trim().length > 3 && await dela(p).getByLabel("Sort conversations").count() === 1, "the conversations are one list with a count, a date on each row and a sort order");
     const gigRow = dela(p).locator(".inbox-row", { hasText: "Client intake help" }).first();
     if (!((await gigRow.getAttribute("class")) || "").includes("sel")) await gigRow.click();
@@ -272,7 +273,7 @@ async function makeMember(bd, side, plan) {
     ok((await dela(p).locator("#thread-ai-btn").locator("xpath=..").locator(".menu-item").allInnerTexts()).join("|") === "Draft a reply|Suggest next steps|Summarize conversation", "one AI tools menu with the three tools");
     await click(p, "Summarize conversation");
     t = await waitFor(p, "The attorney asked about intake");
-    ok(t.includes("Summary of this conversation") && t.includes("does not change the gig") && t.includes("AI suggestion"), "DELA's summary is labeled as an AI suggestion, for reading only");
+    ok(t.includes("Summary of this conversation") && t.includes("does not change the gig") && t.includes("AI suggestion"), "Dela AI's summary is labeled as an AI suggestion, for reading only");
     await click(p, "Dismiss");
     await dela(p).locator("#thread-ai-btn").click();
     await click(p, "Draft a reply");

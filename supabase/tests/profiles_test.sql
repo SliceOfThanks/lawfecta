@@ -144,7 +144,7 @@ begin
   perform t_ok(r->>'bd_state' = 'waiting' and exists (select 1 from jobs where kind = 'bd_profile_push' and payload->>'person_id' = att::text), 'a save queues the listing update');
   perform t_ok((dela_profile_for_bd(att, 'attorney', 3)->>'ok')::boolean, 'the worker gets the saved version');
   perform dela_profile_bd_result(att, 'attorney', 3, false, 'not_allowed');
-  perform t_ok((select bd_state = 'failed' and bd_error = 'not_allowed' from member_profiles where person_id = att and side = 'attorney'), 'a refused write is shown, and the DELA profile stays saved');
+  perform t_ok((select bd_state = 'failed' and bd_error = 'not_allowed' from member_profiles where person_id = att and side = 'attorney'), 'a refused write is shown, and the Dela AI profile stays saved');
   update feature_switches set state = 'off' where key = 'bd_profile_sync';
 
   -- ---------- Holds ----------

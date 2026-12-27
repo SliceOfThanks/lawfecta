@@ -52,7 +52,7 @@ begin
   perform t_ok(dela_paused('ai') and not dela_paused('checkout'), 'one area paused');
   perform dela_admin_set_pause(owner_id, 'all', true, 'checking a problem');
   perform t_ok(dela_paused('checkout') and (dela_health()->>'paused')::boolean, 'pause all covers every area and shows in health');
-  perform t_ok(exists (select 1 from notifications where title = 'DELA is paused'), 'owner is told');
+  perform t_ok(exists (select 1 from notifications where title = 'Dela AI is paused'), 'owner is told');
   perform dela_admin_set_pause(owner_id, 'all', false, 'fixed');
   perform dela_admin_set_pause(owner_id, 'ai', false, 'fixed');
   perform t_ok(not dela_paused('ai'), 'unpaused');

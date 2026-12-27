@@ -36,4 +36,4 @@ Home shows your priorities in your order.
 - **You lost a card:** click **Restore default**.
 
 ## Related
-- [What DELA is](help:what-is-dela)
+- [What Dela AI is](help:what-is-dela)

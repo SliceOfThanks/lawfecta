@@ -14,7 +14,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 .tree ol{margin:4px 0 10px 0} .tree li{margin:2px 0}
 .nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
 .pics li{margin:4px 0}
-</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="38-pictures-in-documents.html">Previous</a> &nbsp; <a href="40-import-from-scribe.html">Next ›</a></span></p><h1>Export a document</h1><div class="card"><div class="fields"><b>Category</b><span>Attorney FAQs</span><b>Section</b><span>DELA: Library and documents</span><b>Article title</b><span>Export a document</span><b>Short description</b><span>Download a document as Word, PDF, Markdown, a web page or a step checklist, to use in other tools or print.</span><b>For</b><span>Attorneys</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
+</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="38-pictures-in-documents.html">Previous</a> &nbsp; <a href="40-import-from-scribe.html">Next ›</a></span></p><h1>Export a document</h1><div class="card"><div class="fields"><b>Category</b><span>Attorney FAQs</span><b>Section</b><span>Dela AI: Library and documents</span><b>Article title</b><span>Export a document</span><b>Short description</b><span>Download a document as Word, PDF, Markdown, a web page or a step checklist, to use in other tools or print.</span><b>For</b><span>Attorneys</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
 <p>The export formats, where to find them, and what a draft export looks like.</p>
 <h2>What it is</h2>
 <p>Every document can be exported. Drafts are marked DRAFT on every page; the approved version exports clean.</p>
@@ -22,7 +22,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 <p>Use your processes in tools like Notion, Waybook or Monday, print a checklist, or send a copy for review.</p>
 <h2>How to use it</h2>
 <ol>
-<li>Open the document. Find <strong>Export</strong> in the card on the right, under the quality check.<p><img src="../images/export-a-document-1.png" data-src="https://ojshgsxgsypbywtqhkch.supabase.co/storage/v1/object/public/dela-code/3222ceb6b256eafdfbe42cdaec0ccbe353730f37/docs/images/help/export-a-document/1.png" alt="The export buttons" width="640"><br><em>The export buttons</em></p></li>
+<li>Open the document. Find <strong>Export</strong> in the card on the right, under the quality check.<p><img src="../../../docs/images/help/export-a-document/1.png" data-src="https://ojshgsxgsypbywtqhkch.supabase.co/storage/v1/object/public/dela-code/3222ceb6b256eafdfbe42cdaec0ccbe353730f37/docs/images/help/export-a-document/1.png" alt="The export buttons" width="640"><br><em>The export buttons</em></p></li>
 <li>Choose <strong>Word</strong>, <strong>PDF</strong>, <strong>Markdown</strong>, <strong>Web page</strong> or <strong>Step checklist</strong>.</li>
 <li>The file downloads.</li>
 </ol>
@@ -44,7 +44,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 <h2>Related</h2>
 <ul>
 <li><strong>Review, approve and versions</strong></li>
-</ul></div><div class="card"><b>Pictures in this article</b> (upload these in HelpCrunch if a pasted picture does not show)<ul class="pics"><li><a href="../images/export-a-document-1.png" download>export-a-document-1.png</a> (The export buttons)</li></ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="38-pictures-in-documents.html">Previous</a> &nbsp; <a href="40-import-from-scribe.html">Next ›</a></span></p></main><script>
+</ul></div><div class="card"><b>Pictures in this article</b> (upload these in HelpCrunch if a pasted picture does not show)<ul class="pics"><li><a href="../../../docs/images/help/export-a-document/1.png" download="export-a-document-1.png">export-a-document-1.png</a> (The export buttons)</li></ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="38-pictures-in-documents.html">Previous</a> &nbsp; <a href="40-import-from-scribe.html">Next ›</a></span></p></main><script>
 function copyArticle(){var el=document.getElementById('article').cloneNode(true);el.querySelectorAll('img[data-src]').forEach(function(i){i.setAttribute('src',i.getAttribute('data-src'));i.removeAttribute('data-src');});var shown=document.getElementById('article');var done=function(){document.getElementById('copied').textContent='Copied. Paste it into the HelpCrunch article editor.';};
 try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([shown.innerText],{type:'text/plain'})})]).then(done,fallback);return;}}catch(e){}
 fallback();

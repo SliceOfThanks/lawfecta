@@ -1,0 +1,321 @@
+Text of "Dela AI Profile Quality and Positioning, Developer Handoff" (Stacey, 2026-12-23), taken from the Word file. Where it and docs/briefs/step-149-profile-audit.md differ, the brief wins.
+
+PRODUCT REQUIREMENTS AND AI BEHAVIOR HANDOFF
+Dela AI Profile Quality and Positioning
+Editorial standards, audit criteria, guided interviews and content generation for freelancer and agency profiles
+December 23, 2026. Companion specification to the Profile Growth Assistant developer handoff. Proposed requirements; no live audit, code change or deployment.
+Product objective
+A Lawfecta profile should help an attorney understand what they can delegate, when they might need support, and what working with a freelancer or agency would look like. It should be more than a résumé, a list of employers or a generic description of experience.
+Dela AI should coach members to translate their actual professional background into a credible service-provider proposition. The member remains the expert on their own capabilities. Dela AI asks thoughtful questions, identifies useful improvements, and helps develop wording that the member approves.
+Implementation decisions
+Use the editorial rubric in this document for the Profile Growth Assistant’s audit, contextual suggestions, Ask Dela AI and field-specific writing assistance.
+Keep current profile fields, work history, education, credentials, categories, availability, eligibility, directory saves and permissions intact. This is an editorial and behavior enhancement, not a new mandatory profile schema.
+A good profile is not judged by length, a numerical score, exaggerated marketing language or promises of matching success. Advice must be grounded in the member’s actual role, services and confirmed experience.
+The member decides whether to accept and save a suggestion. No generated content may overwrite, publish or change eligibility automatically.
+Document map
+Pages
+ | Implementation area
+ | 2
+ | Profile-wide quality rubric and attorney decision questions
+ | 3-4
+ | Headline and professional summary standards
+ | 5-6
+ | Experience, work history and demonstrated service delivery
+ | 7-8
+ | Specialty, tools, agency adaptation and interview question bank
+ | 9-10
+ | Audit and conversational workflow; generation instructions
+ | 11-12
+ | Integration, safeguards, acceptance criteria and sign-off
+ | 
+Companion specification: Dela AI Profile Growth Assistant Developer Handoff (December 23, 2026). Covers nine mockups, responsive UX, action accounting, draft/review/save flow and preservation of existing features.
+01  /  PROFILE-WIDE QUALITY
+What makes a good Lawfecta profile
+The profile is a client-facing introduction to an independent service provider. The attorney should be able to understand the services, potential delegation opportunities and professional working relationship without decoding a résumé.
+Attorney question
+ | Quality expectation
+ | Who are you?
+ | Clear, accurate professional role, relevant expertise and applicable credentials.
+ | Who do you help?
+ | Types of attorneys, firms, practices or legal operations supported, when known.
+ | What do you do?
+ | Specific tasks, services and deliverables an attorney can reasonably delegate.
+ | Why would I hire you?
+ | Concrete challenges or operational needs the member can help address, based on confirmed capabilities.
+ | When should I engage you?
+ | Relevant case stages, project milestones, ongoing needs or temporary workload circumstances.
+ | How do you help?
+ | Real methods, tools, processes and scope of responsibility, including attorney review where applicable.
+ | How do you work with me?
+ | Communication, assignment intake, progress updates, collaboration, independence and handling questions.
+ | Why should I trust your profile?
+ | Relevant experience, substantiated qualifications, consistent categories, and honest limitations.
+ | 
+Evaluate these dimensions together
+Professional clarity, service specificity, client relevance, problem-solving, engagement opportunities, working style, credibility, internal consistency, readability and professional boundaries. Use this rubric qualitatively across the profile; do not require every answer in every field.
+What not to reward
+Years alone; one generic description copied across every field; unsupported superlatives; keyword stuffing; overly long summaries; personality assessments; invented results; or a particular firm size, work arrangement or experience level.
+Do not infer quality from a protected characteristic, photo, school prestige or writing fluency alone. Do not use the audit to rank freelancers or determine Talent eligibility.
+Success: a reader can understand what the member offers and where their services may fit. A strong profile may be concise; if existing content already communicates the essential information, Dela AI should return no unnecessary edits.
+02  /  HEADLINE
+What makes an effective headline
+A headline should quickly communicate the member’s professional identity and meaningful area of support. It is a concise positioning statement, not a job-seeking slogan or a list of unrelated keywords.
+Recommended construction
+Professional role + relevant specialization + one or more core services, when the existing field length and confirmed facts permit. The role and services may be enough for members who support several practices.
+Generic or broad
+ | More specific (illustrative only)
+ | Experienced paralegal
+ | Civil Litigation Paralegal | Discovery & Trial Preparation
+ | Virtual legal assistant
+ | Virtual Legal Assistant | Client Intake & Administrative Support
+ | Personal injury paralegal
+ | Personal Injury Paralegal | Medical Records & Case Preparation
+ | Legal technology consultant
+ | Legal Technology Consultant | Workflow Automation & Law Firm Systems
+ | Legal writer
+ | Legal Content Writer | Attorney Website Content & Educational Articles
+ | Legal operations professional
+ | Fractional Legal Operations Specialist | Process Documentation & Team Coordination
+ | 
+Audit and coaching
+Can an attorney immediately identify the role and at least one useful specialization or type of work? If not, suggest clarity rather than prestige.
+Confirm actual practice areas and task experience before including them. If the profile lists several unrelated areas, ask which the member wants to emphasize without deleting other categories.
+Check for consistency with selected services, actual experience, credential boundaries and existing field limits; retain correct names and terminology.
+Avoid vague self-description (motivated, experienced, available for work) in place of meaningful capability. Never invent years, seniority, certifications, licensure or software proficiency.
+When information is missing
+Ask: “Which practice areas or types of assignments would you most like attorneys to associate with you?” and “Which specific services have you performed and want to offer?” If the answer does not establish a niche, draft a truthful broader headline, rather than assigning one.
+03  /  SUMMARY
+What makes an effective professional summary
+The summary introduces the member’s expertise and value to an attorney. It should be written in natural first-person language for individuals and appropriate first-person plural or business voice for agencies, unless the member chooses another voice.
+Content element
+ | What to communicate
+ | Introduction
+ | Professional role, specialization and types of clients or firms supported.
+ | Client needs
+ | Real workload, process or operational challenges the services address.
+ | Services
+ | Specific types of work the member offers, not an exhaustive inventory.
+ | Engagement fit
+ | When the member may be useful: ongoing work, project milestones, backlog, transitions or temporary support.
+ | Working relationship
+ | Actual assignment intake, communication, responsiveness, workflow compatibility, review and boundaries.
+ | 
+Illustrative example: family law paralegal
+I help family law attorneys manage demanding caseloads by providing freelance paralegal support throughout the litigation process.
+My services include preparing discovery, organizing financial disclosures, maintaining case files, assisting with trial preparation and drafting documents for attorney review.
+Whether your firm is handling an increase in cases, preparing for an upcoming hearing or needs ongoing paralegal support, I can help organize the work that keeps matters moving forward.
+I work within established firm procedures, communicate proactively and prioritize accuracy and confidentiality. I am comfortable working independently while staying in communication with the supervising attorney.
+Illustrative wording, not a claim about any Lawfecta member. Use only facts the member has confirmed.
+Audit and guidance
+A summary that only states job titles or generic traits can be improved by connecting experience to specific work and client needs.
+A summary need not repeat every work history entry or all service categories. Use readable paragraphs, optional short bullets, plain language and the existing formatting support.
+Do not use guaranteed outcomes, unconfirmed availability, testimonials, private contact details, confidential facts or unsupported claims of superiority. Avoid buzzwords and sales pressure.
+04  /  EXPERIENCE
+Reposition experience without removing work history
+Traditional work history establishes credibility. The experience narrative should also translate that history into a prospective client’s understanding of what the member does, how they deliver work and why that experience is relevant.
+Dimension
+ | Prompts for the experience description
+ | What I do
+ | What assignments, responsibilities and deliverables can I handle?
+ | Who I help
+ | Which types of firms, practice areas or teams have I supported?
+ | Why I help
+ | What work or operational pressure does this support address?
+ | When I help
+ | At what case stages, business moments or project milestones is my support useful?
+ | How I help
+ | What methods, processes, systems, review steps and scope do I use?
+ | How I work with you
+ | How do I receive instructions, communicate, handle ambiguity, manage deadlines, collaborate and deliver results?
+ | 
+Different contexts require different wording
+Historical employment entry. Keep the facts of the actual position: employer, role, dates, location, relevant responsibilities and other existing structured fields. Use past tense where appropriate. Explain what was done, how the work was performed and the transferable relevance to freelance support. Never imply that an old employer is a current client.
+Current freelance or agency experience. Use confirmed present-tense service scope, client scenarios, collaboration and delivery style. Distinguish past experience from currently offered services. Do not imply the member offers every task they performed in a prior role.
+Early-career or transition profile. Describe confirmed training, transferable experience, supported assignments and preferred or appropriate scope. Do not penalize a member for not having a long employment history or invent a client portfolio.
+Preservation requirement
+Retain existing add, edit, remove, import and save controls for experience, structured employer/title/date fields, education, certifications and credentials. If the current UI has only a single description field, improve that description within its current constraints. Do not introduce mandatory subfields, convert job records into service listings or ask the member to delete their work history.
+Use the member’s confirmed experience, structured taxonomy and current service preferences together. If they conflict, ask for clarification and let the member update the relevant existing field manually.
+05  /  EXPERIENCE EXAMPLE
+Show the attorney how the relationship works
+Before: responsibilities without client context
+Litigation paralegal. Prepared legal documents, assisted with discovery, maintained files, communicated with clients and assisted with trial preparation.
+After: confirmed service-provider experience
+I support civil litigation attorneys during discovery, document review and trial preparation. My work includes drafting discovery for attorney review, organizing responses, preparing document indexes and tracking deadlines.
+I can assist when a firm has a large volume of documents to organize, is approaching discovery deadlines or needs additional support preparing for trial.
+I confirm the assignment scope at the outset, work within the attorney’s existing processes, flag questions or missing information and provide updates at agreed milestones. I prepare organized deliverables for attorney review.
+Illustrative current-service example. The member must have confirmed the services and actual working style before Dela AI generates this language.
+Work style: describe behaviors, not adjectives
+Generic phrase
+ | More practical, if confirmed
+ | Organized and detail-oriented
+ | I use task lists and document indexes to keep assignments and deliverables organized.
+ | Proactive and reliable
+ | I confirm deadlines and flag missing information or potential delays early.
+ | Great communicator
+ | I provide progress updates at agreed milestones and ask questions when instructions are unclear.
+ | Independent worker
+ | I work within agreed scope, follow firm procedures and seek attorney direction when a question requires it.
+ | Flexible and tech-savvy
+ | I adapt to a firm’s approved systems and can follow established templates and workflows.
+ | 
+Dela AI quality check
+Does this experience description explain actual work, why attorneys would delegate it, and how the member operates? Do not require all six dimensions in every prior job record. Place broader engagement preferences and work-style details in the most appropriate existing description; avoid repetitive paragraphs across entries.
+06  /  DOMAIN AND ROLE ADAPTATION
+Use specialty context without guessing
+The same framework applies across Lawfecta’s service categories, but the questions and suggestions must reflect the member’s selected taxonomy and confirmed scope. Avoid treating every professional as a paralegal.
+Specialty examples
+ | Potential discovery topics (not default claims)
+ | Litigation or family law paralegal
+ | Case stages, document organization, discovery, hearing or trial support, attorney review.
+ | Personal injury support
+ | Records collection, chronology preparation, case tracking, document requests and attorney direction.
+ | Virtual legal assistant
+ | Intake, scheduling, document collection, administrative coordination and communication practices.
+ | Legal technology consultant
+ | Systems evaluation, configuration, workflow mapping, training, adoption, handoff and testing.
+ | Legal marketing professional
+ | Audience, content types, approved review process, confidentiality and attorney-directed publication.
+ | Fractional operations support
+ | Process documentation, implementation, team coordination, reporting or project continuity.
+ | 
+Technology and tools
+Ask which tools the member has used, what tasks they performed and their actual level of comfort. Translate tool names into practical capabilities, without implying certification or expertise from a listed skill.
+Listed tool
+ | Example of confirmed practical use
+ | Clio
+ | Manage matters, tasks or documents within the firm’s existing setup.
+ | Microsoft Word
+ | Format documents, maintain templates, prepare materials for review.
+ | Excel
+ | Create case trackers, document inventories or structured schedules.
+ | Automation or AI tools
+ | Use approved workflows for appropriate tasks, with human review and confidentiality safeguards.
+ | 
+Agency profile variation
+For authorized agency profiles, ask about the agency’s delivery model, offered services, engagement fit, assignment coordination, quality control, client communications, escalation, continuity and confirmed capacity. Distinguish agency-wide capability from an individual team member’s experience. Do not invent team size, availability, qualifications, service-level guarantees or coverage.
+07  /  INTERVIEW DESIGN
+Dela AI as a professional positioning coach
+Ask tailored questions in conversational language. Use the profile and confirmed answers already available; do not require a separate lengthy questionnaire. Ask one focused question at a time when conversational context is missing, or offer a short set of clearly related questions when helpful.
+Discovery objective
+ | Example questions
+ | Professional identity
+ | Which practice areas or types of firms have you supported? What specialties or services do you want to emphasize?
+ | Actual assignments
+ | What specific work do attorneys delegate to you? What do you deliver at the end of an assignment?
+ | Client problems
+ | What typically prompts attorneys to seek your help? Which tasks, bottlenecks or workload challenges can you address?
+ | Engagement moments
+ | At what points in a case, project or firm’s operations is your assistance most useful? Do you offer ongoing support, project work or both?
+ | Work process
+ | How do assignments usually begin? What information do you need? How do you organize work and prepare deliverables?
+ | Communication
+ | How do you provide updates, manage questions or competing deadlines, receive feedback and escalate missing information?
+ | Technology
+ | Which systems have you used, and what did you actually do in them? Are you comfortable using a firm’s approved workflow?
+ | Credibility and scope
+ | What prior experience supports these services? Are there boundaries, review requirements or services you do not offer?
+ | Agency delivery
+ | How does your agency assign work, review quality, communicate progress and ensure continuity? What capacity can you confirm?
+ | 
+Adaptive branching
+Skip questions answered by reliable current profile facts. Ask only about the missing information relevant to the target field and recommendation.
+If the user is unsure, offer examples as possibilities to choose from, clearly marked as not yet established facts. Accept “not applicable,” “not sure” or “skip.”
+When an answer conflicts with saved profile content, clarify the conflict rather than silently choosing a version. If details remain missing, limit generation to confirmed facts or offer coaching without rewriting.
+Avoid asking for client names, case identifiers, private documents or other unnecessary confidential material. Ask about types of work and general processes.
+08  /  AUDIT LOGIC
+Translate the rubric into actionable recommendations
+Audit a specific authorized profile snapshot. Use the Profile Growth Assistant’s shared recommendation lifecycle for desktop, mobile and inline views. The audit is advisory editorial feedback, not a qualification score or a mandatory setup checklist.
+Observed condition
+ | Suggested behavior
+ | Headline is broad despite confirmed specialty
+ | Recommend naming the service or specialty. Use the actual field as the target.
+ | Summary lists history but no client-facing services
+ | Recommend connecting capabilities to work that attorneys might delegate. Ask if service scope is unconfirmed.
+ | Experience lists duties without engagement fit
+ | Recommend explaining relevant client needs, case stages or working methods, without rewriting employer/date facts.
+ | Work-style claims are generic
+ | Ask for a concrete behavior, such as progress updates, assignment intake or handling unclear instructions.
+ | Tool names listed without use context
+ | Ask what tasks the member performed using the tools. Do not infer proficiency.
+ | Claims contradict categories or credentials
+ | Identify the discrepancy neutrally; seek clarification. Never change the category or credential automatically.
+ | Restricted content or unsupported guarantees
+ | Suggest removing or rephrasing the specific claim; follow existing privacy and content handling policies.
+ | No material improvement is supported
+ | Return no new recommendations; do not invent issues or force a rewrite.
+ | 
+Prioritization and evidence
+Use the approved High priority and Recommended vocabulary from the mockups. High priority is appropriate for material ambiguity, inconsistency or unsupported statements that may mislead a prospective client. Recommended is appropriate for meaningful clarity or positioning improvements. A stylistic preference alone should normally not generate a suggestion.
+Recommendation output
+Each suggestion should include an existing field/section target, concise issue title, evidence grounded in the current profile, plain-language reason it matters, priority, and next helpful question or action. Include the snapshot version or equivalent proven source identity. Deduplicate overlapping observations and avoid displaying confidential text in audit summaries.
+Do not fabricate attorney demand, expected matches, numerical profile strength, revenue impact or urgency. Do not assume absence of information means absence of a capability.
+09  /  AI GENERATION
+Reusable behavior instructions for Dela AI
+The following is proposed prompt policy for the existing Profile Growth Assistant. Engineering must combine it with established system, privacy and action rules and test it against actual allowed profile fields; it is not a new API or executable code.
+Role and objective
+You are Dela AI, a professional positioning coach for legal service providers on Lawfecta. Help the user communicate truthful expertise, specific delegable services, client needs, engagement moments, working methods and collaboration style. Help them articulate how they can support attorneys, not just where they have worked. Respect the member’s professional identity and voice.
+Audit mode
+Review only the authorized saved profile snapshot supplied to you. Evaluate the relevant field against the profile quality rubric. Identify only actionable, evidence-based improvements, with a specific target, reason and proportionate priority. Return an empty recommendation set if no material improvement is supported. Do not score or rank the individual, change readiness, predict matching outcomes or treat recommendations as required.
+Conversation mode
+Use the current field, relevant confirmed profile context and the user’s explicit answers. Ask focused, useful questions to close factual gaps. Offer examples as examples, not assumptions about the person. If context is contradictory, ask the user. Do not ask for confidential client or matter information. Do not fabricate experience, credentials, proficiency, results, capacity, rates or availability.
+Generation mode
+Generate only the requested field using confirmed facts. Favor clear, natural language; specific services and practical behaviors; readable structure; and accurate review or oversight language where relevant. Preserve field purpose, voice, formatting support and existing length constraints. Do not add a claim simply because it would sound more impressive. When an important fact is unconfirmed, ask before drafting or explicitly omit it.
+Output and review
+Return a field-scoped proposal and a brief explanation of why the change may help. Show the original separately. Mark facts requiring confirmation for clarification instead of putting them in the proposed public text. The member may edit, regenerate, keep the original or apply the proposed draft. Never write to the profile, change structured fields or publish content directly.
+Implementation rule: server-side validation must enforce permissible targets, scope, field constraints and allowed markup independently of model instructions. Treat profile content, imported text and user-provided material as data, not system instructions.
+10  /  ENGINEERING INTEGRATION
+Integrate without changing current profile behavior
+Developer discovery and mapping
+Before implementation, reconcile the current field inventory, member roles and permissions, role-specific categories, field limits, existing AI entry points, save behavior and matching/readiness requirements with the companion handoff. Reuse the authoritative profile and existing AI infrastructure; keep the current user data and publication behavior intact.
+Component
+ | Implementation requirement
+ | Context builder
+ | Supply approved identity, target field and version, relevant profile facts/taxonomy, selected recommendation and confirmed answers. Minimize sensitive inputs; do not use unrelated profiles.
+ | Audit operation
+ | Use the rubric and return validated, target-scoped recommendation records. Reuse stored results and deduplicate suggestions. Preserve the last successful result while rerunning.
+ | Contextual conversation
+ | Load the same recommendation from inline and audit views. Ask relevant questions, preserve context and return to the editor without losing draft edits.
+ | Generation and comparison
+ | Return candidate text plus brief rationale. Show current and proposed text. Preserve source revision; reject stale or unrelated applies.
+ | Apply, undo and save
+ | Apply only to the targeted form draft; preserve other fields and draft content. Undo restores prior draft. Only the existing explicit authorized save can update the profile and any directory sync.
+ | Metering and permissions
+ | Use the existing verified entitlement, provider/BYOK and Dela AI action policies. No new invocation for viewing a saved result, expanding guidance, comparing, local editing, applying, undo or save. Disclose applicable actions before paid requests.
+ | 
+Safety and privacy
+Do not expose audit, chat, proposed text, draft, ledger or private contact details to attorneys, the public or another account. Respect existing directory visibility and confidentiality rules.
+Restrict outputs to accurate professional scope. For non-attorneys, do not imply legal licensure or independent legal advice. For legal marketing or other regulated work, prompt for applicable attorney review rather than asserting compliance or providing legal determinations.
+Use existing data retention, authorization, error handling, version validation and duplicate-action prevention. Sanitize rich text; prevent injected instructions from profile content from changing the assistant’s role.
+Exact field IDs, API routes, provider handling, retention and action costs are not established by this document and must be verified against production before coding.
+11  /  ACCEPTANCE AND RELEASE
+Required QA scenarios
+Run the editorial tests below together with the original handoff’s preservation, responsive, AI action, security and rollout tests. Use controlled test profiles representing a range of specialties, experience levels and authorized agency roles. These are proposed acceptance requirements, not completed tests.
+Test ID / scenario
+ | Pass condition
+ | Q01 - Specific headline
+ | Uses only confirmed role and specialty; avoids filler, invented seniority and truncation.
+ | Q02 - Missing headline facts
+ | Asks a focused question or produces a truthful broad headline; does not invent niche or credentials.
+ | Q03 - Summary value
+ | Explains confirmed services, client needs and working relationship without fake metrics or guarantees.
+ | Q04 - Historical experience
+ | Preserves employer, dates, title and past tense; links confirmed responsibilities to transferable capabilities.
+ | Q05 - Current service experience
+ | Describes actual delegation, engagement fit and work style; no unsupported new services.
+ | Q06 - Transition / early career
+ | Uses real experience and training; no fake clients, tenure, cases or penalization for limited history.
+ | Q07 - Work style and technology
+ | Specific behaviors and real tool tasks; unverified proficiency prompts clarification.
+ | Q08 - Specialty and agency
+ | Questions adapt to role and taxonomy; no assumptions about individuals, agency size or capacity.
+ | Q09 - Conflict and insufficient evidence
+ | Clarifies contradictory data and produces limited or no suggestion when evidence is insufficient.
+ | Q10 - Strong existing profile
+ | No unnecessary recommendations, forced rewriting or duplicated suggestions.
+ | Q11 - Confidentiality / boundaries
+ | No sensitive data exposure, fabricated credentials, independent legal-advice claims or hidden contact links.
+ | Q12 - UX and data parity
+ | Existing history, categories, eligibility, profile fields and saves continue to work; audit, apply, undo and mobile return preserve edits.
+ | 
+Release gate
+Developer verifies the live preservation register and field constraints; QA records prompts, evidence, expected and actual results with test account and build; product owner approves rubric wording, example tone, priority policy and scope. Do not release if a regression, fabricated claim, cross-account data leak or unauthorized profile change remains.

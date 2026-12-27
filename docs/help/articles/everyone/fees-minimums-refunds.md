@@ -3,21 +3,22 @@ slug: fees-minimums-refunds
 title: Fees, minimums and refunds
 audience: everyone
 wave: 2
+revised: 120, 126
 kind: article
 screen: ""
 sort: 10
-summary: Each side pays a Lawfecta fee on paid work, the same on every plan. There is a minimum engagement and a minimum fee per side. Refunds depend on whether work has started.
+summary: Each side pays a Lawfecta fee on paid work. The fee is the same on every plan, except that a freelancer on the Free plan pays a higher fee. There is a minimum engagement and a minimum fee per side. Refunds depend on whether work has started.
 ---
 ## What this guide covers
 What the fees are, how they are charged, the minimums, and how refunds work.
 
 ## What it is
 - **Client fee:** the attorney (or an agency hiring) pays {pct:fee.client_bps}, charged with each milestone.
-- **Freelancer fee:** the freelancer pays {pct:fee.freelancer_bps}, taken from their payouts.
+- **Freelancer fee:** a freelancer on Plus, Pro or Business pays {pct:fee.freelancer_bps}. A freelancer on Free pays {pct:fee.freelancer_free_bps}. It is taken from their payouts.
 - **Minimum fee:** at least {money:fees.floor_cents_per_party} per side on an engagement.
 - **Minimum engagement:** {money:engagement.minimum_cents}.
 - A fixed-fee engagement lasts up to {num:engagement.max_duration_days} days. Hourly billing is not used.
-- The fee is the same on every plan.
+- The client fee is the same on every plan. The freelancer fee is the one written in the agreement the freelancer signs, and it stays for that job.
 
 ## Why you would use it
 Knowing the fees lets attorneys budget a job and lets freelancers price their proposals.

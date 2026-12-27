@@ -3,6 +3,7 @@ slug: library-roles
 title: Who can see and edit your Library
 audience: attorney
 wave: 3
+revised: 21
 kind: article
 screen: ""
 sort: 8
@@ -23,8 +24,8 @@ Your team helps improve processes, and only the right people can change or appro
 
 ## How to use it
 1. In the **Library**, open **Library settings** (administrators only).
-2. In **Library team**, enter the person's member ID on the Lawfecta website, choose a role and click **Add**.
-3. Change a role or remove someone from the same list.
+2. Under **Invite someone**, type the person's email address in **Email address**, choose a **Role** and click **Send invite**. Dela AI emails them a link; they log in to Lawfecta, or create a free account first, and click **Accept**. See [Invite someone to your Library](help:invite-someone-to-your-library). If your Library page does not show **Invite someone** yet, enter the person's member ID on the Lawfecta website in **Library team**, choose a role and click **Add**.
+3. Remove someone from the same list. To change a role, remove the person and invite them again with the new role.
 
 ## The goal
 Each person in your firm has the access they need and no more.
@@ -37,8 +38,9 @@ Each person in your firm has the access they need and no more.
 - Editors and administrators use a seat. Plans with one seat can add a few commenters or viewers as guests.
 
 ## If something goes wrong
-- **"No seat":** remove an editor, make the person a commenter, or upgrade.
+- **"No seat":** remove an editor, cancel a waiting editor invitation, make the person a commenter, or upgrade. Invitations that are waiting hold a seat or a guest place too.
 
 ## Related
 - [Review, approve and versions](help:review-approve-versions)
 - [Plans and limits](help:plans-and-limits)
+- [Invite someone to your Library](help:invite-someone-to-your-library)

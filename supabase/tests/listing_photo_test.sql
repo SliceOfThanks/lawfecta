@@ -1,5 +1,5 @@
--- Step 107 tests (docs/briefs/step-107-freelancer-signup-fixes.md): the website listing photo becomes the DELA photo
--- by itself, never over a photo the member uploaded in DELA or a ready-made picture they chose. Run with tools/dbtest.sh.
+-- Step 107 tests (docs/briefs/step-107-freelancer-signup-fixes.md): the website listing photo becomes the Dela AI photo
+-- by itself, never over a photo the member uploaded in Dela AI or a ready-made picture they chose. Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
 
 create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$
@@ -35,7 +35,7 @@ begin
   perform t_ok((r->>'ok')::boolean and (select body->>'photo_file' from member_profiles where person_id = a) = '', 'a photo taken off the listing is taken off the profile');
 
   r := dela_profile_listing_photo(b, 'freelancer', '', 'profiles/' || b || '/listing-0123456789abcdef.jpg');
-  perform t_ok(not (r->>'ok')::boolean and (select body->>'photo_file' from member_profiles where person_id = b) like '%/photo-1111%', 'a photo uploaded in DELA is never replaced');
+  perform t_ok(not (r->>'ok')::boolean and (select body->>'photo_file' from member_profiles where person_id = b) like '%/photo-1111%', 'a photo uploaded in Dela AI is never replaced');
   r := dela_profile_listing_photo(b, 'freelancer', 'profiles/' || b || '/photo-11111111-1111-1111-1111-111111111111.jpg', 'profiles/' || b || '/listing-0123456789abcdef.jpg');
   perform t_ok(not (r->>'ok')::boolean, 'not even when the caller names the uploaded photo as the old one');
   r := dela_profile_listing_photo(c, 'freelancer', '', 'profiles/' || c || '/listing-0123456789abcdef.jpg');
@@ -48,7 +48,7 @@ begin
   r := dela_profile_listing_photo(a, 'attorney', '', f1);
   perform t_ok(r->>'reason' = 'no_profile', 'a side the member has no profile on is not made');
   perform t_ok(exists (select 1 from audit_log where action = 'profile_listing_photo' and actor_type = 'system' and object_id = a::text || ':freelancer' and detail->>'person' = a::text),
-    'each change is in the audit history, made by DELA (system) on the member''s profile');
+    'each change is in the audit history, made by Dela AI (system) on the member''s profile');
   perform t_ok(not exists (select 1 from audit_log where action = 'profile_listing_photo' and actor_id = a), 'the member is not named as the one who acted');
 
   -- AI review 2026-12-04: a member who removed their photo does not get the listing photo back

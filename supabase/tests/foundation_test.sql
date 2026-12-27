@@ -39,14 +39,14 @@ begin
   r := dela_exchange(t_pass(1, '', 'p-owner-1'));
   perform t_ok(r->>'reason' = 'pass_used', 'a pass works once');
   r := dela_exchange(t_pass(1, '', 'p-owner-2'));
-  perform t_ok((r->>'ok')::boolean and r->>'route' = 'here', 'staff can open DELA without being on the list');
+  perform t_ok((r->>'ok')::boolean and r->>'route' = 'here', 'staff can open Dela AI without being on the list');
   perform t_ok(r->'me'->'staff' ? 'owner', 'me shows the owner role');
   perform t_ok(r->'me'->>'side' is null, 'no side until a plan is mapped or granted');
 
-  -- Map BD plans to DELA plans
+  -- Map BD plans to Dela AI plans
   perform t_ok((dela_admin_plan_map(owner_id, 'att_pro', 12)->>'ok')::boolean, 'map attorney pro');
   perform t_ok((dela_admin_plan_map(owner_id, 'fl_free', 20)->>'ok')::boolean, 'map freelancer free');
-  perform t_ok(dela_admin_plan_map(owner_id, 'fl_plus', 12)->>'reason' = 'bd_plan_in_use', 'one BD plan maps to one DELA plan');
+  perform t_ok(dela_admin_plan_map(owner_id, 'fl_plus', 12)->>'reason' = 'bd_plan_in_use', 'one BD plan maps to one Dela AI plan');
 
   -- Attorney test account
   perform t_ok((dela_admin_access_grant(owner_id, 100, 'access', 'Test attorney')->>'ok')::boolean, 'grant access');
@@ -150,9 +150,9 @@ begin
   perform t_ok((r->'me'->'trial'->>'active')::boolean, 'new registration gets a trial');
   perform t_ok((select trial_ends_at::date from people where bd_member_id = 300) = (now() - interval '2 days' + interval '7 days')::date, 'trial runs 7 days from registration');
   select e into ent from jsonb_array_elements(r->'me'->'entitlements') e where e->>'key' = 'fl.proposals';
-  -- Step 9 (Stacey 2026-11-07, answer 5): one trial, in BD. DELA's old trial no longer changes the plan DELA uses
+  -- Step 9 (Stacey 2026-11-07, answer 5): one trial, in BD. Dela AI's old trial no longer changes the plan Dela AI uses
   perform t_ok((select pv.plan_code from plan_versions pv where pv.id = dela_effective_version((select id from people where bd_member_id = 300), 'freelancer'))
-    = (select sp.plan_code from side_profiles sp join people pe on pe.id = sp.person_id where pe.bd_member_id = 300 and sp.side = 'freelancer'), 'DELA allowances follow the BD plan only, not the old trial');
+    = (select sp.plan_code from side_profiles sp join people pe on pe.id = sp.person_id where pe.bd_member_id = 300 and sp.side = 'freelancer'), 'Dela AI allowances follow the BD plan only, not the old trial');
   perform dela_admin_access_grant(owner_id, 301, 'access', 'old member');
   r := dela_exchange(t_pass(301, '20', 'p-trial-2') || jsonb_build_object('registered_at', '2025-05-01T00:00:00Z'));
   perform t_ok(not (r->'me'->'trial'->>'active')::boolean, 'members who registered before the start date get no trial');
@@ -209,7 +209,7 @@ begin
   update access_list set revoked_at = now() where bd_member_id = 400 and channel = 'staging_tester';
   update settings set value = '"staging"' where key = 'environment';
 
-  -- Nobody but the service role can call DELA functions or read tables
+  -- Nobody but the service role can call Dela AI functions or read tables
   perform t_ok(not has_function_privilege('anon', 'dela_exchange(jsonb)', 'execute'), 'anon cannot call functions');
   perform t_ok(not has_table_privilege('authenticated', 'people', 'select'), 'authenticated cannot read tables');
   perform t_ok((select bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r'), 'RLS on every table');

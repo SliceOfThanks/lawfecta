@@ -6,13 +6,16 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
-import { readStart } from "./lib/profiles/start.ts";
+import { experienceFromNotes, readStart } from "./lib/profiles/start.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const LAWFECTA = "sk-lawfecta" + "S".repeat(40); // rules-ok: a made-up test key
 const asked: string[] = [];
 let aiDown = false;
+let answer: unknown = null; // a different AI answer for one test
 const ANSWER = {
   headline: "Litigation paralegal for small Texas firms", summary: "**I** draft discovery and prepare e-filings for small firms.", experience: "Litigation paralegal, small firms in Texas, eight years",
   practice_areas: ["family law", "Underwater Basket Law"], software: ["clio", "CourtFiler 3000"], skills: ["Discovery", "E-filing"],
@@ -27,7 +30,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     if (system.includes("legal operations tool")) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ client_info: false, kinds: [] }) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } });
     asked.push(system + "\n" + String(body.messages.at(-1).content));
     if (aiDown) return new Response("{}", { status: 500 });
-    return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(ANSWER) } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
+    return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(answer ?? ANSWER) } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
   }
   return new Response("{}", { status: 404 });
 }) as typeof fetch;
@@ -38,7 +41,7 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function member(n: number, plan: string) {
-  const bd = 7_500_000_000 + RUN * 10 + n; // a range no other test file uses
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Start " + n, `st${RUN}n${n}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -95,7 +98,7 @@ Deno.test("too little, or sensitive data, is stopped before the AI sees it", asy
   assertEquals((await call("GET", "/start", fl.token)).body.free_drafts_left, 1, "a refused text does not use the free draft");
 });
 
-Deno.test("the first draft is free, keeps only DELA's own list names, and writes a price only as cents", async () => {
+Deno.test("the first draft is free, keeps only Dela AI's own list names, and writes a price only as cents", async () => {
   const before = await usage(fl);
   const r = (await call("POST", "/start/draft", fl.token, { notes: NOTES })).body;
   assertEquals(r.ok, true, JSON.stringify(r));
@@ -130,6 +133,22 @@ Deno.test("an answer that is not a profile is refused, and an outage says so", a
   aiDown = false;
   assertEquals([r.ok, r.reason], [false, "ai_failed"]);
   assertEquals((await call("GET", "/start", fl2.token)).body.free_drafts_left, 1, "a failed draft is not counted");
+});
+
+// ChatGPT check 2026-12-09: "Draft my profile" left Experience empty. With no experience, no services and no skills
+// from the AI, the member's own sentences about their work fill it; a sentence that only lists tools stays out.
+Deno.test("a draft never leaves Experience empty when the member described their work", async () => {
+  assertEquals(experienceFromNotes(NOTES, ["Clio"]), "I have been a litigation paralegal for eight years at small firms in Texas.\nI draft discovery and prepare e-filings.", "a price is left out");
+  assertEquals(experienceFromNotes("Paralegal at a firm on 1200 Main Street. Email me at a@b.co please. Visit www.example.org today. I organize trial binders for litigators.", []), "I organize trial binders for litigators.", "an address, contact details and a link are left out");
+  assertEquals(experienceFromNotes("I drafted the discovery in Smith v. Jones last spring. I prepared the Garcia family's filings for Maria Garcia. I returned to work after cancer treatment and a diagnosis. Paralegal since 2018 at a family law firm. I manage email intake for attorneys.", []), "Paralegal since 2018 at a family law firm.\nI manage email intake for attorneys.", "case names, people's names and health details are left out; a year and email intake stay");
+  assertEquals(experienceFromNotes("I use Clio and Smokeball.", []), "");
+  answer = { headline: "Litigation paralegal", summary: "I support small firms.", experience: "", software: ["Clio"], skills: [], services: [] };
+  const fl5 = await member(5, "fl_free");
+  let r: Record<string, any>;
+  try { r = (await call("POST", "/start/draft", fl5.token, { notes: NOTES })).body; } finally { answer = null; }
+  assertEquals(r.ok, true, JSON.stringify(r));
+  assert(r.draft.experience.includes("I draft discovery and prepare e-filings."), r.draft.experience);
+  assert(!/I use Clio/.test(r.draft.experience), r.draft.experience);
 });
 
 Deno.test("progress: the screen reached is kept, going back does not lose the furthest, and it can be finished or put away", async () => {

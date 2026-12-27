@@ -53,6 +53,12 @@
     var d = new Date(iso);
     return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   };
+  // A day and a time with the year, for records that stay on a page past the turn of a year: "Dec 24, 2026, 5:49 PM"
+  D.dateTimeYear = function (iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  };
   D.firstName = function (name) { return String(name || "").split(" ")[0] || "there"; };
   // A profile time zone in words: "Eastern time", or for "Outside the US: Asia/Manila" the city and its offset,
   // "Manila time (UTC+8)" (Michelle's sign-up test, 2026-12-04)
@@ -77,7 +83,7 @@
   // Storage allowances are kept in MB, 1024 to the GB: 51200 reads "50 GB" (Stacey's Subscription pictures, 2026-11-12)
   D.mbText = function (mb) { return mb >= 1024 ? (Math.round(mb / 1024 * 10) / 10) + " GB" : mb + " MB"; };
   // What members call a plan feature: the AI allowance is "DELA actions" everywhere
-  D.featLabel = function (f) { return f && f.key === "ai.runs" ? "DELA actions a month on Lawfecta's AI" : (f && f.label) || ""; };
+  D.featLabel = function (f) { return f && f.key === "ai.runs" ? "Dela AI actions a month on Lawfecta's AI" : (f && f.label) || ""; };
   D.limitText = function (e) {
     if (e.kind === "flag") return e.enabled ? "Included" : "Not in your plan";
     if (!e.enabled) return "Not in your plan";
@@ -129,7 +135,24 @@
     };
   };
 
+  // Fix (Stacey 2026-12-25, a strip of empty space above the header on a phone and on a computer): the website's
+  // editor wraps the widget in a paragraph. The browser splits that into an empty paragraph above the app and one
+  // below it, and the website gives every paragraph a 10 pixel margin. An empty paragraph right beside the app is
+  // hidden. A paragraph with words or a picture in it is left alone, and so is everything further away.
+  D.noGapAround = function (root) {
+    if (!root || !root.parentNode) return;
+    function empty(el) { return el.tagName === "P" && !el.children.length && !String(el.textContent || "").trim(); }
+    ["previousElementSibling", "nextElementSibling"].forEach(function (side) {
+      for (var n = root[side]; n; n = n[side]) {
+        if (n.tagName === "SCRIPT" || n.tagName === "STYLE") continue;
+        if (!empty(n)) break;
+        n.style.display = "none";
+      }
+    });
+  };
+
   D.mount = function (root) {
+    D.noGapAround(root);
     D.clear(root);
     var host = D.h("div", { class: "dela-host" });
     root.appendChild(host);
@@ -254,17 +277,17 @@
     bench: "Freelancers an agency hires for its own clients' work under a signed bench agreement. They never use a team seat, and the attorney never sees the agency's share.",
     platform_fee: "Lawfecta's fee on each engagement: a percentage of the price, with a minimum. The client's fee is added to what they pay; the freelancer's fee comes out of their payouts.",
     milestone: "A portion of work with its own price, due date and review. Funds are released after acceptance.",
-    checklist: "The points DELA checks in each milestone's completion statement before the client reviews it. It is agreed at signing. DELA's check is not a legal review.",
-    dela_check: "DELA scores the completion statement against the checklist. A pass needs the agreed score and every required point. The client still reviews the work.",
+    checklist: "The points Dela AI checks in each milestone's completion statement before the client reviews it. It is agreed at signing. Dela AI's check is not a legal review.",
+    dela_check: "Dela AI scores the completion statement against the checklist. A pass needs the agreed score and every required point. The client still reviews the work.",
     dispute: "A way to settle a problem with held money. You talk it through in Messages for the notice period, then the Lawfecta Team decides. It is not a court or arbitration.",
     weekly_units: "How a monthly engagement is checked and paid: the month splits into units, each accepted and paid out like a milestone. They are not a weekly limit.",
     billing_day: "The day of the month a monthly engagement renews, set by the day month 1 is paid. The saved payment method is charged once on that day.",
-    dela_actions: "DELA's AI use on Lawfecta's AI each month. A larger task, such as drafting a whole document, uses more than a short answer. Your own AI key uses none.",
+    dela_actions: "Dela AI use on Lawfecta's AI each month. A larger task, such as drafting a whole document, uses more than a short answer. Your own AI key uses none.",
     read_only: "Your plan saves fewer documents than you have. The most recently edited ones stay editable; the rest can be viewed, exported and assigned, not edited.",
-    sensitive: "Social Security and ID numbers, financial account numbers, health information, biometric data, and logins or passwords. Never upload them to DELA; link to your own storage.",
+    sensitive: "Social Security and ID numbers, financial account numbers, health information, biometric data, and logins or passwords. Never upload them to Dela AI; link to your own storage.",
     confidential: "A private area on an engagement for client files and secure links, open only to the attorney and the hired freelancer, after signing and the first payment.",
     subcontractors: "Vetted Lawfecta freelancers an agency brings onto a job. The agency stays responsible for them, and everyone is listed under Who's working on this.",
-    quality_check: "Checks DELA runs on how a document is written. Items marked Required before approval block export, approval and gigs until fixed. Items marked Suggestion do not block anything.",
+    quality_check: "Checks Dela AI runs on how a document is written. Items marked Required before approval block export, approval and gigs until fixed. Items marked Suggestion do not block anything.",
     raci: "Who does each step: R does the work, A is accountable and approves (exactly one per step), C is consulted, I is kept informed.",
     doc_types: "Policy: a rule the firm follows. Workflow: steps across roles. SOP: one task, step by step. Playbook: how to handle a situation that needs judgment.",
     next_review: "The date the document should be checked again: 12 months after approval, or 3 months for high-risk documents about trust money, conflicts or deadlines.",
@@ -329,10 +352,14 @@
   D.errorText = function (code) {
     var map = {
       forbidden: "Only the Lawfecta Team owner can do that.",
-      billing_not_allowed: "The Lawfecta website did not let DELA read your billing. The Lawfecta Team has been asked to allow it.", billing_unreachable: "The Lawfecta website's billing could not be reached just now.",
-      bookmarks_off: "Bookmarks are not turned on.", not_bookmarked: "Bookmark this freelancer first. Then you can add tags and a note.", bookmarks_unreachable: "The Lawfecta website's bookmarks could not be reached just now. Try again in a minute.", bookmarks_not_allowed: "The Lawfecta website did not let DELA use its bookmarks. The Lawfecta Team has been asked to allow it.",
+      billing_not_allowed: "The Lawfecta website did not let Dela AI read your billing. The Lawfecta Team has been asked to allow it.", billing_unreachable: "The Lawfecta website's billing could not be reached just now.",
+      bookmarks_off: "Bookmarks are not turned on.", not_bookmarked: "Bookmark this freelancer first. Then you can add tags and a note.", bookmarks_unreachable: "The Lawfecta website's bookmarks could not be reached just now. Try again in a minute.", bookmarks_not_allowed: "The Lawfecta website did not let Dela AI use its bookmarks. The Lawfecta Team has been asked to allow it.",
       needs_completed_gig: "This opens after you have completed a gig with this freelancer. Canceled, refunded or disputed gigs do not count.",
-      sensitive_data: "This looks like sensitive data (a Social Security number or ITIN, a government ID number, an account or card number, or a password). Sensitive data never goes in DELA. Keep it in your own storage and share a link instead.",
+      // Step 141, "Import from LinkedIn": the panel adds the limits from settings; these are the words without them
+      not_pdf: "That file is not a PDF.", too_many_pages: "That PDF has too many pages.", pdf_protected: "That PDF is locked with a password. Save it again without a password, then choose it.", no_text: "Dela AI found no words in that PDF. It may be a scan or a picture.",
+      not_linkedin: "This does not look like LinkedIn's PDF.", name_differs: "The name in this file is not the name on your profile.", import_daily_limit: "You have reached the limit of imports in 24 hours. Try again later.",
+      sensitive_data: "This looks like sensitive data (a Social Security number or ITIN, a government ID number, an account or card number, or a password). Sensitive data never goes in Dela AI. Keep it in your own storage and share a link instead.",
+      swimlane_too_big: "The swimlane chart is over its size limit, so this change was not saved. Remove some lanes, stages, boxes or arrows, or shorten a box, and it saves again.",
       note_required: "Add a note saying why.", bad_amount: "Enter a number of actions from 1 to 100,000.",
       document_read_only: "This document is read-only on your plan. Upgrade to edit it.", no_subscription_id: "Brilliant Directories did not say which plan this member is on.",
       bd_member_not_found: "Brilliant Directories has no member with this number.",
@@ -340,18 +367,19 @@
       move_off: "The member move is switched off (Switches, \"Move members from the old website\").", plan_not_on_new_site: "That plan is not on this website. Read the old site again to refresh the list.", category_not_on_new_site: "That category is not on this website.",
       wrong_type: "That value is the wrong kind (for example, words where a number goes).",
       bad_member_id: "Enter the member's BD member ID (a number).",
-      never_signed_in: "That member has not opened DELA yet. Ask them to open DELA once, then try again.",
-      last_owner: "DELA needs at least one owner.",
-      bd_plan_in_use: "That BD plan ID is already linked to another DELA plan.",
+      never_signed_in: "That member has not opened Dela AI yet. Ask them to open Dela AI once, then try again.",
+      last_owner: "Dela AI needs at least one owner.",
+      bd_plan_in_use: "That BD plan ID is already linked to another Dela AI plan.",
       locked_setting: "That setting can only be changed at setup.",
       bad_value: "That value is not allowed.",
+      model_not_in_list: "That model is not in the provider's list. Choose it on the \"AI models\" card, on the \"AI and files\" page.",
       not_a_draft: "That plan version is not a draft.",
       bad_plan: "That plan does not fit this workspace.",
       signed_out: "Your sign in ended. Refresh the page.",
       // AI and files (Step 2a)
-      ai_off: "DELA's AI is not open for your account yet.",
+      ai_off: "Dela AI is not open for your account yet.",
       voice_off: "Talking to the AI is not open for your account yet. You can type instead.",
-      paused: "This part of DELA is paused for a moment. Please try again soon.",
+      paused: "This part of Dela AI is paused for a moment. Please try again soon.",
       on_hold: "Some actions are paused on your account. Contact the Lawfecta Team.",
       test_account: "This is a test account. Test accounts cannot pay or set up payouts.",
       standard_fee: "Every standard plan charges the same fee. It cannot be changed on one plan.",
@@ -362,15 +390,15 @@
       bad_date: "Type the end date as year-month-day, for example 2027-06-30.",
       date_passed: "The end date has already passed. Choose a later date, or leave it empty.",
       not_approved: "This custom plan is not approved yet. Approve it first.",
-      no_member: "No DELA member has this member number.",
-      no_side: "This member does not have that workspace (attorney or freelancer) in DELA.",
+      no_member: "No Dela AI member has this member number.",
+      no_side: "This member does not have that workspace (attorney or freelancer) in Dela AI.",
       bad_plan_number: "Type the website plan number as a whole number.",
-      ai_not_set_up: "DELA's AI is still being set up. Please try again later.",
-      no_credits_left: "You have used this month's included DELA actions. Add your own AI key in AI settings, or upgrade your plan.",
-      ai_busy: "DELA's AI could not start this time. No DELA action was used. Please try again.",
+      ai_not_set_up: "Dela AI is still being set up. Please try again later.",
+      no_credits_left: "You have used this month's included Dela AI actions. Add your own AI key in AI settings, or upgrade your plan.",
+      ai_busy: "Dela AI could not start this time. No Dela AI action was used. Please try again.",
       no_key: "You chose to use your own key, but no key is saved. Add one in AI settings, or switch back to Lawfecta's AI.",
-      no_backup_credits: "Lawfecta's DELA actions cannot be used as a backup right now.",
-      key_unreadable: "DELA could not read your saved key. Please add it again in AI settings.",
+      no_backup_credits: "Lawfecta's Dela AI actions cannot be used as a backup right now.",
+      key_unreadable: "Dela AI could not read your saved key. Please add it again in AI settings.",
       encryption_not_set_up: "Adding your own key is not ready yet. Please try again later.",
       byok_off: "Adding your own key opens soon.",
       not_firm_owner: "Only the firm owner on a Business plan can add a key for the whole firm.",
@@ -393,7 +421,7 @@
       not_found: "That item is no longer here. Refresh the page.",
       not_available: "That file is not available right now.",
       storage_not_set_up: "File storage is still being set up. Please try again later.",
-      not_uploaded: "The upload did not reach DELA. Check your connection and upload the file again.",
+      not_uploaded: "The upload did not reach Dela AI. Check your connection and upload the file again.",
       upload_failed: "The upload did not finish. Check your connection and try again.",
       catalog_empty: "The file has no tools in it.",
       sheet_link_not_csv: "That is not a link published as CSV. In the Google Sheet: File, Share, Publish to the web, choose the Tools tab and \"Comma-separated values (.csv)\", click Publish, and paste that link.",
@@ -406,14 +434,15 @@
       server_error: "Something went wrong. Please try again.",
       // Profiles and verification (Step 3)
       profiles_off: "Profiles open soon.",
-      no_side: "Choose your DELA workspace first.",
+      no_side: "Choose your Dela AI workspace first.",
       changed_elsewhere: "Your profile was changed in another tab or window. Refresh the page to see the latest, then make your change again.",
       looks_like_client_info: "This looks like it may include client information. Take it out, or tick that it is not client information.",
       verification_off: "Verification opens soon.",
-      country_not_yet: "For now the Lawfecta Team checks US licenses. Your profile is saved and you can keep using DELA's planning tools.",
+      country_not_yet: "For now the Lawfecta Team checks US licenses. Your profile is saved and you can keep using Dela AI's planning tools.",
       bad_region: "Choose the state that issued the license.",
       bad_bar_number: "Enter the bar number as it appears on the state bar record.",
       name_needed: "Enter your name exactly as it appears on the state bar record.",
+      bad_profile_link: "That does not look like a link to a web page. Copy the address of your profile from the state bar's website and paste it here, or leave the box empty.",
       bad_email: "Enter a full email address.",
       free_email: "Use the email on your state bar record or an email at your firm's own domain. Gmail, Yahoo and other free email services do not count. Or choose the video call.",
       already_added: "You already added this license.",
@@ -423,6 +452,11 @@
       link_not_valid: "That link is not valid for this account. Sign in to Lawfecta as the attorney who added the license, then click the link again.",
       link_expired: "That link ran out. Send a new one from Profile.",
       bad_linkedin: "Paste your LinkedIn profile address. It looks like linkedin.com/in/your-name.",
+      connect_off: "The LinkedIn sign-in is not open yet. Use \"Ask for the check\" and the Lawfecta Team will check your profile by hand.",
+      connect_not_ready: "The LinkedIn sign-in is not ready yet. Use \"Ask for the check\" and the Lawfecta Team will check your profile by hand.",
+      connect_expired: "That LinkedIn sign-in ran out or was used already. Press \"Connect LinkedIn\" to start again.",
+      linkedin_refused: "LinkedIn did not accept that sign-in. Press \"Connect LinkedIn\" to start again.",
+      linkedin_unreachable: "Dela AI could not reach LinkedIn just now. Try again in a few minutes, or use \"Ask for the check\" and the Lawfecta Team will check your profile by hand.",
       documents_off: "Profile documents open soon.",
       too_many_documents: "You have the most documents allowed. Remove one first.",
       not_ready: "That file is still being checked.",
@@ -432,9 +466,9 @@
       verify_first: "Your license needs to be verified before you can name firm staff.",
       not_on_team: "Add that person to your team first (Library, Team).",
       freelancers_only: "That is for freelancers.",
-      tell_us_more: "Tell DELA a little more about your work first (a few sentences).",
-      directory_not_allowed: "DELA cannot read your Lawfecta listing yet. You can fill in the form yourself.",
-      directory_not_found: "DELA could not find your Lawfecta listing. You can fill in the form yourself.",
+      tell_us_more: "Tell Dela AI a little more about your work first (a few sentences).",
+      directory_not_allowed: "Dela AI cannot read your Lawfecta listing yet. You can fill in the form yourself.",
+      directory_not_found: "Dela AI could not find your Lawfecta listing. You can fill in the form yourself.",
       both_checks_needed: "Tick both: the name matches, and LinkedIn shows its verified badge.",
       identity_needed: "Choose how the attorney showed the license is theirs.",
       email_not_confirmed: "The attorney has not confirmed the email yet. Wait for it, or use the video call.",
@@ -453,8 +487,54 @@
       area_not_enabled: "Your firm has not turned on that area. Choose one from the list, or ask your Library administrator to turn it on in Library settings.",
       needs_area: "Choose an area for this playbook before it is approved.",
       stale: "Someone changed this a moment ago. The saved value is shown again. Make your change again if you still want it.",
-      manual_kept: "The area a person chose stays. DELA does not replace it.",
+      manual_kept: "The area a person chose stays. Dela AI does not replace it.",
+      area_suggest_limit: "Dela AI has suggested an area as many times as it can today. Choose the area from the list.",
       areas_off: "Library areas are not turned on.",
+      sources_off: "Source files are not turned on.",
+      source_files_off: "Source files are turned off for drafts right now. Draft without files, or try again later.",
+      search_off: "Search inside files is not turned on.",
+      no_area: "Choose an area to see relevant files.",
+      too_many_sources: "Choose fewer source files.",
+      source_gone: "This file is no longer available. Remove it or choose another.",
+      source_held: "This file is waiting for a check for client information. Open Files to confirm it, or choose another file.",
+      source_not_ready: "This file is still being checked. Try again in a minute, or choose another file.",
+      source_other_area: "This file is not in the chosen area. Remove it, or change the area back.",
+      source_unreadable: "Dela AI could not read any text in this file, so it cannot draft from it. Choose another file.",
+      source_not_usable: "Files saved from a job are not used by Dela AI. Choose another file.",
+      bad_version: "That version of the playbook is not there. Reload the page and try again.",
+      checklists_off: "Checklists are not turned on.",
+      checklist_generate_off: "Generating a checklist with Dela AI is not turned on for your account yet.",
+      not_an_sop: "Dela AI writes a checklist from an SOP only. Open the SOP and click \"Create a checklist\" there.",
+      sop_no_steps: "This SOP has no steps yet. Add steps to the SOP first, then generate the checklist.",
+      checklist_not_approved: "Approve the checklist before approving this SOP.",
+      checklist_archived: "This checklist is archived. Choose another checklist, or ask your Library administrator to restore it.",
+      not_a_checklist: "That playbook is not a checklist. Choose a checklist.",
+      sop_only: "Only an SOP can have a linked checklist.",
+      no_checklist: "There is no checklist here. Add one first.",
+      no_linked_checklist: "The SOP this gig uses has no approved linked checklist. Choose a checklist from the Library instead.",
+      checklist_type_fixed: "A checklist stays a checklist, and other playbooks cannot become one. Create a new checklist instead.",
+      checklist_open: "Complete the checklist before marking this work done.",
+      required_open: "A required item is still open. Tick it before completing the checklist.",
+      run_completed: "This checklist is completed. It is a dated record and cannot be changed.",
+      assignee_only: "Only the person this work is assigned to can do this.",
+      attorney_only: "Only a verified attorney of the firm can tick this item.",
+      freelancer_item: "This item is the freelancer's. The freelancer ticks it on their side of the job.",
+      not_for_jobs: "A job's checklist has no separate completion. The milestone review closes the work.",
+      job_closed: "This job is closed, so its checklist can no longer change.",
+      gig_signed: "The agreement for this gig is signed, so its checklist is fixed. Changes apply to your next gig.",
+      checklist_no_scope: "Choose at least one checklist item for the freelancer, or remove the checklist. A gig needs one before it is posted, and a posted gig keeps one.",
+      attorney_only_agency: "An agency's checklist cannot have \"Attorney only\" items, because nobody on the freelancer side can tick them. Choose \"Anyone\" or a role for that item.",
+      unknown_item: "That item is not on this checklist. Reload the page and try again.",
+      bad_scope: "Choose \"Freelancer does this\" or \"Stays with the firm\".",
+      bad_milestone: "Choose one of the gig's milestones.",
+      bad_state: "That change is not possible. Reload the page and try again.",
+      // Step 143 fix 1: the two switches of the wait while Dela AI writes (admin area, Switches)
+      gen_progress_first: "Nothing was changed. Background writing (gen_background) can never reach more people than the status card (gen_progress). Open gen_progress to this group first, then gen_background.",
+      gen_background_first: "Nothing was changed. The status card (gen_progress) can never reach fewer people than background writing (gen_background). Narrow gen_background first, then gen_progress.",
+      bad_kind: "That change is not possible. Reload the page and try again.",
+      busy: "Dela AI is already suggesting milestones for this checklist, from another tab or window. Wait a moment, then reload the page. No Dela AI action was used for this click.",
+      checklist_items_needed: "Add at least one item.",
+      checklist_settings_missing: "A checklist setting is missing in Settings, so this cannot be done yet. The Lawfecta Team has to fix it.",
     };
     return map[code] || "That did not work (" + code + ").";
   };
@@ -536,18 +616,18 @@ D.openTab = function (getUrl, onFail, opts) {
     // Directories member dashboard, which members should not be sent into. So by default (both page settings empty) the
     // card offers the website's password reset by email, and an email change goes through the Lawfecta Team.
     var card = h("div", { class: "card acct", id: "set-account" }, h("h2", { text: "Account and security" }),
-      h("p", { class: "small muted", text: "You sign in to DELA with your Lawfecta website account. DELA never sees or stores your password." }));
+      h("p", { class: "small muted", text: "You sign in to Dela AI with your Lawfecta website account. Dela AI never sees or stores your password." }));
     card.appendChild(row("Sign-in email", em || "Not known yet. Sign out and sign in again.",
-      ["This is the address your Lawfecta account had when you last signed in. DELA sends your emails to it.",
-        a.change_email ? "Your current address stays in use until you save a new one on the Lawfecta website. After that, sign out and sign in again and DELA shows the new address."
+      ["This is the address your Lawfecta account had when you last signed in. Dela AI sends your emails to it.",
+        a.change_email ? "Your current address stays in use until you save a new one on the Lawfecta website. After that, sign out and sign in again and Dela AI shows the new address."
           : "To change it, ask the Lawfecta Team: open Help in the menu, then \"Contact the Lawfecta Team\". Your current address stays in use until the team confirms the change."],
       [link(a.change_email, "Change email", true)]));
     card.appendChild(row("Password", "",
-      [a.change_password ? "DELA cannot show your password. You type the new one on the Lawfecta website, where your password manager can fill it in."
-        : a.forgot_password ? "DELA cannot show your password. To set a new one, click \"Reset password by email\". The Lawfecta website emails you a link, and you choose the new password there."
+      [a.change_password ? "Dela AI cannot show your password. You type the new one on the Lawfecta website, where your password manager can fill it in."
+        : a.forgot_password ? "Dela AI cannot show your password. To set a new one, click \"Reset password by email\". The Lawfecta website emails you a link, and you choose the new password there."
           // The website's reset page only opens for someone who is signed out (Stacey 2026-11-12: signed in, it lands in
           // the member dashboard), so with no page set the card gives the steps and no button.
-          : "DELA cannot show your password. To set a new one:"].concat(
+          : "Dela AI cannot show your password. To set a new one:"].concat(
         a.google ? ["If you sign in with Google, Google keeps your password. Change it in your Google account."] : []),
       [link(a.change_password, "Change password", true), link(a.forgot_password, a.change_password ? "Forgot password" : "Reset password by email", !a.change_password),
         a.google ? link("https://myaccount.google.com/security", "Google account security", false) : null]));
@@ -576,14 +656,19 @@ D.openTab = function (getUrl, onFail, opts) {
       "details.dmenu>summary.btn{color:#f19ab8}" +
       ".tp,.pf,.st-wrap{--tp-band:linear-gradient(100deg,#132233 0%,#1a2f47 55%,#132233 100%);--tp-tint:#2f1926;--tp-tag:#3b2130;--tp-rule:#3a2a33}.dela .pf-head #prof-live{background:transparent;color:#eceef3}.pf-ready .badge.ready{color:#7fd3a3}.dela .tp-own-b.ghost{background:transparent;color:#eceef3}.dela .tp-photo{box-shadow:0 0 0 4px #1a1d28}.tp-meta>span{border-left-color:#2c4a66}" +
       ".inbox-kind.intro{background:#132233;color:#8cc4ff}.inbox-dot.on{background:#8cc4ff}" +
+      ".pfb-row.pfb-now,.pfb-ms.pfb-now>.pfb-ms-row{background:#3a2f12}.pfb-ic,.pfb-row .pfb-mark,.pfb-ms-row .pfb-mark{color:#e7b45a}.pfb-ready .pfb-ic,.pfb-row.pfb-done .pfb-mark,.pfb-ms.pfb-done>.pfb-ms-row .pfb-mark{color:#7fd3a3}.pfb-ms.pfb-done>.pfb-ms-row .pfb-mark,.pfb-items .pfb-row.pfb-done .pfb-mark{border-color:#7fd3a3}.dela .pfb-btns #prof-live,.dela .pfb-help{background:transparent;color:#eceef3}" +
       ".notice{background:#132233;border-color:#2b4a66;color:#eceef3;box-shadow:none}.notice-i{border-color:#8cc4ff;color:#8cc4ff}.notice-x{color:#eceef3}.notice-back{color:#8cc4ff}" +
       ".problem{background:#3a1d1b;border-color:#6b2c27}.notice.bad{background:#3a1d1b;border-color:#e0685f}.notice.ok{background:#17301f;border-color:#4fa873}.talent-ver{color:#7fd3a3}" +
+      ".card.aio-warn{background:#3a1d1b;border-color:#e0685f}.badge.aio-on{color:#7fd3a3}.badge.aio-bad{background:#3a1d1b;border-color:#e0685f;color:#f5b3ad}.card.aio-home{background:#2f1926}#aio summary{color:#f19ab8}" +
       ".msg.mine,.flow,.helpbox{border-color:#2b4a66}button.ai-btn{background:#2a1f33;color:#e6cdf2;border-color:#9a6bb0}.badge.ai-label{background:#2a1f33;color:#e6cdf2;border-color:#9a6bb0}" +
       ".oktxt{color:#7fd3a3}" +
       // Waiting and done badges are quiet on dark: a deep tint with light text, not a bright chip
       ".badge.held{background:#3a2f12;color:#f0c668;border-color:#5c4a1c}.badge.ready{background:#17301f;color:#7fd3a3;border-color:#2b5a3b}" +
+      ".hb-post.answer .hb-kids .hb-post .hb-body{color:#eceef3}.hb-tag.green,.hb-post.answer{background:#17301f;color:#7fd3a3}.hb-post.answer .hb-body,.hb-post.answer strong{color:#eceef3}.dela.nl button.hb-link,.dela.nl .hb-nav button[aria-selected=true]{color:#f19ab8}.dela.nl .hb-nav button[aria-selected=true]{border-bottom-color:#f19ab8}" +
+      // Step 146: the open group in the row of links, and the price on a card, readable on dark
+      ".hb-group>summary.on{color:#f19ab8;border-bottom-color:#f19ab8}.hb-price{color:#f19ab8}.hb-listing:nth-child(even) .hb-art{color:#f19ab8}" +
       // Readable text on dark (at least 4.5 to 1): links, outlined buttons, the current tab, labels and blue buttons
-      "a{color:#8cc4ff}.soon{color:#8cc4ff}button.ghost,button.mic{color:#f19ab8}.nav button[aria-current=page]{color:#f19ab8}button.blue,.btn.blue,button.ai-btn.blue{background:#1f6fb2;border-color:#1f6fb2;color:#fff}" +
+      "a{color:#8cc4ff}.soon{color:#8cc4ff}button.ghost,.btn.ghost,button.mic{color:#f19ab8}.nav button[aria-current=page]{color:#f19ab8}button.blue,.btn.blue,button.ai-btn.blue{background:#1f6fb2;border-color:#1f6fb2;color:#fff}" +
       // UI review 2026-11-08: lighter text links, clear selected filters, visible fields and placeholders on dark cards
       ".linkish{color:#f19ab8}.pills button[aria-pressed=true],.pills button[aria-selected=true]{background:#f19ab8;color:#11131b;border-color:#f19ab8}" +
       "input,select,textarea{background:#11131b;border-color:#6b7389}input::placeholder,textarea::placeholder{color:#9aa1b2;opacity:1}" +
@@ -630,6 +715,9 @@ D.openTab = function (getUrl, onFail, opts) {
     ".doc-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;align-items:start}.doc-right{position:sticky;top:10px}@media (max-width:900px){.doc-grid{grid-template-columns:1fr}.doc-right{position:static;order:-1}}" +
     ".doc-sec{margin:14px 0}.doc-h{margin:0 0 4px}.qp-item{border-left:4px solid var(--line);padding:4px 10px}.qp-item.blocking{border-color:var(--bad)}.qp-item.attention{border-color:var(--brand)}.qp-item.pass{border-color:var(--ok)}" +
     ".raci-cell{min-width:44px;padding:4px 8px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}tr.raci-bad td:first-child{color:var(--bad);font-weight:700}" +
+    // Step 119h (K): the "Who does what" card. The colors are the theme's own, so Dark follows.
+    "select.raci-cell{box-sizing:border-box;min-width:0;width:100%;max-width:230px;font-size:13px}.raci td:first-child{min-width:170px;overflow-wrap:break-word}.raci-warn{color:var(--bad);font-weight:700;font-size:12px;margin-top:2px}.raci-warn[hidden]{display:none}" +
+    "tr.raci-bad td:first-child .raci-step{color:var(--ink);font-weight:400}.raci-aka{font-size:13px;font-weight:400;color:var(--muted)}.raci-key{list-style:none;margin:0 0 10px;padding:0;font-size:13px;color:var(--muted)}.raci-key li{margin:0 0 2px}" +
     ".img-list{display:flex;flex-direction:column;gap:10px;margin:8px 0}.img-fig{position:relative;margin:0}.img-fig img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;cursor:zoom-in;background:var(--bg)}.img-fig figcaption{font-style:italic;color:var(--muted);font-size:14px;margin-top:4px}" +
     ".img-tools{position:absolute;top:8px;right:8px;display:none;gap:6px;z-index:2}.img-fig.editable:hover .img-tools,.img-fig.editable:focus-within .img-tools,.img-fig.show-tools .img-tools{display:flex}.img-tools button{padding:4px 10px;font-size:13px}.img-bar{margin:6px 0}.img-drop{outline:3px dashed var(--blue);outline-offset:2px}.img-thumb{width:96px;height:64px;object-fit:cover;border:1px solid var(--line);border-radius:8px}" +
     ".img-full{position:fixed;inset:0;z-index:2147483003;background:rgba(15,18,25,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 12px 12px;touch-action:pinch-zoom;overflow:auto}.img-full img{max-width:100%;max-height:85vh;object-fit:contain;touch-action:pinch-zoom}.img-full .img-cap{color:#fff;font-style:italic;margin:8px 0 0}.img-x{position:fixed;top:10px;right:10px;background:#fff;color:#1c2230;border-color:#fff;min-width:44px;min-height:44px;justify-content:center}" +
@@ -646,7 +734,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".tip-h{display:block;margin:0 0 3px;font-weight:700}.tip-t{display:block}.dela .tip-x{position:absolute;top:4px;right:4px;width:24px;height:24px;min-width:0;min-height:0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:18px;font-weight:400;line-height:1;box-shadow:none;cursor:pointer}.dela .tip-x:hover{color:var(--ink);background:var(--sel)}.dela .tip-more{display:block;margin:6px 0 0;padding:0;font-size:14px;font-weight:600}.dela .tip-more[hidden]{display:none}",
     "button,.btn{font:inherit;font-weight:700;border-radius:999px;border:1.5px solid var(--brand);background:var(--brand);color:var(--brand-ink);padding:10px 20px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;line-height:1.2}",
     "button.blue,.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}",
-    "button.ghost{background:transparent;color:var(--brand)}button.danger{background:var(--bad);border-color:var(--bad);color:#fff}button.small,.btn.small{padding:6px 14px;font-size:14px}",
+    "button.ghost,.btn.ghost{background:transparent;color:var(--brand)}button.danger{background:var(--bad);border-color:var(--bad);color:#fff}button.small,.btn.small{padding:6px 14px;font-size:14px}",
     ".top button.ghost,.top .btn.ghost{color:#fff;border-color:rgba(255,255,255,.45)}",
     "button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}",
     "input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;max-width:100%}",
@@ -672,6 +760,50 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dela .tp-tabs button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);font-weight:700;padding:10px 12px;min-height:44px}" +
     ".dela .tp-tabs button[aria-selected=true]{color:var(--pink-ink);border-bottom-color:var(--pink-ink)}.dela .tp-tabs button:focus-visible{outline:2px solid var(--pink-ink);outline-offset:-2px}" +
     "@media (max-width:700px){.dela #home-live-profile{display:none}}.pf-head{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.pf-head .grow{flex:1 1 300px}.pf-ready{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:10px 14px;margin:12px 0 14px}.pf-ready .pf-states{flex:1 1 280px;color:var(--muted);font-size:14px}.pf-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:0 0 14px}.dela .pf-tabs button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;padding:10px 18px;min-height:44px;color:var(--muted);font-weight:600}.dela .pf-tabs button[aria-selected=true]{color:var(--pink-ink);border-bottom-color:var(--pink-ink);background:var(--sel)}.pf-grid{display:grid;grid-template-columns:220px minmax(0,1fr) 280px;gap:16px;align-items:start;margin:0 0 16px}.pf-grid>.card,.dela.nl .pf-grid>.card,.pf-rail>.card,.dela.nl .pf-rail>.card{margin:0}.pf-rail{display:flex;flex-direction:column;gap:12px}@media (max-width:1150px){.pf-grid{grid-template-columns:200px minmax(0,1fr)}.pf-rail{grid-column:1 / -1}}@media (max-width:800px){.pf-grid{grid-template-columns:minmax(0,1fr)}}.pf-nav-h{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 6px}.dela .pf-nav button{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:10px 12px;min-height:44px;color:var(--ink);font-weight:500}.dela .pf-nav button[aria-current=true]{background:var(--sel);color:var(--pink-ink);font-weight:700}.pf-sec-h{gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.pf-sec-h h2{margin:0}.pf-sec-h h2:focus{outline:none}.pf-foot{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.pf-all .pf-sec+.pf-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.pf-all .pf-panel+.pf-panel{margin-top:16px}.tp-ownbar{display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px}.tp-ownbar .grow{flex:1 1 280px}.dela .tp-ownbar button{min-height:40px}.tp-headline{margin:2px 0 8px;font-size:17px}.tp-meta{display:flex;flex-wrap:wrap;gap:6px 0;font-size:14px;align-items:center}.tp-meta>span{padding:0 12px;border-left:1px solid var(--line)}.tp-meta>span:first-child{padding-left:0;border-left:0}.tp-meta .tp-check{font-weight:700;border-right:0}.tp-rows .tp-row{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 14px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.tp-rows .tp-row:first-child{border-top:0;padding-top:0}.tp-rows .tp-row:last-child{padding-bottom:0}.tp-row-k{margin:4px 0 0;font-size:15px}@media (max-width:600px){.tp-rows .tp-row{grid-template-columns:minmax(0,1fr)}}.tp-svc{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:8px 0}.tp-svc .grow{flex:1 1 220px;min-width:0}.tp-svc-p{display:flex;flex-direction:column;align-items:flex-start;min-width:110px}.tp-timeline{list-style:none;margin:0;padding:0 0 0 22px;border-left:2px solid var(--pink-ink)}.tp-timeline li{position:relative;margin:0 0 14px}.tp-timeline li:last-child{margin-bottom:0}.tp-timeline li:before{content:'';position:absolute;left:-29px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--pink-ink)}.tp-timeline b{display:block;font-size:16px}.tp-tl-sub{display:block;color:var(--muted)}.dela .card.tp-empty{border-style:dashed;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}.tp-empty h2{margin:0}.tp-empty>div{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}.dela .tp-empty .tp-edit{margin-top:0}.tp-blank,.tp-blank-acts{text-align:center}.tp-blank{padding:14px 0 0}.tp-rev-d summary{cursor:pointer;margin:0 0 8px}.tp-rev-one{margin:0 0 10px}.tp,.pf,.st-wrap{--tp-band:linear-gradient(100deg,#eef6fd 0%,#dcecfa 55%,#f2f8fe 100%);--tp-tint:#f8e6ee;--tp-tag:#f6dce7;--tp-rule:#ecd3de}.dela .tp-ownbar{background:var(--tp-tint);border:0;border-radius:12px;padding:12px 16px}.tp-own-h{margin:0;font-size:18px;color:var(--pink-ink);display:flex;gap:8px;align-items:center}.tp-own-h svg.ic{width:20px;height:20px}.dela .tp-own-b{display:inline-flex;gap:8px;align-items:center;min-height:42px;padding:8px 16px;font-size:15px}.dela .tp-own-b.ghost{background:var(--card);border:1.5px solid var(--pink-ink);color:var(--ink)}.dela .tp-own-b[aria-pressed=true]{box-shadow:0 0 0 3px rgba(139,33,70,.18)}.tp-own-b svg.ic{width:18px;height:18px}.dela .card.tp-head{background:var(--tp-band);border:0;padding:22px 24px}.tp-head h1{font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-.01em}.tp-headline{margin:4px 0 10px;font-size:19px;color:var(--muted)}.tp-head-grid{grid-template-columns:128px minmax(0,1fr) minmax(0,auto)}.dela .tp-photo{width:128px;height:128px;font-size:44px;box-shadow:0 0 0 4px #fff}.tp-meta{font-size:15px;gap:8px 0}.tp-meta>span{display:inline-flex;gap:6px;align-items:center;padding:0 14px;border-left:1px solid #b9d9f4}.tp-meta svg.ic{width:18px;height:18px}.tp-meta .tp-check{font-weight:700;color:var(--ink)}.tp-li{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:5px;background:#0a66c2;color:#fff;font-weight:800;font-size:13px;font-family:Arial,Helvetica,sans-serif;line-height:1;flex:none}.tp-okdot{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#2f9e5b;color:#fff;font-size:12px;font-weight:800}.tp .talent-star{color:#e8a713}.dela .tp .tp-tabs{gap:8px;margin:16px 0 14px}.dela .tp .tp-tabs button{font-size:17px;font-weight:500;color:var(--ink);padding:12px 18px}.dela .tp .tp-tabs button[aria-selected=true]{color:var(--pink-ink);font-weight:700;border-bottom-color:var(--pink-ink)}.tp .tp-panel .card{position:relative;border-radius:14px;padding:20px 22px}.tp .tp-panel .card>h2,.tp-check-h{font-size:22px;margin:0 0 10px}.tp-check-h{display:flex;gap:10px;align-items:center;font-size:19px}.tp-check-h .tp-li{width:30px;height:30px;font-size:18px;border-radius:6px}.dela .tp .tp-edit{display:inline-flex;gap:6px;align-items:center;background:transparent;border:0;color:var(--pink-ink);font-weight:600;padding:6px 8px;min-height:36px}.dela .tp .tp-edit:hover{background:var(--tp-tint)}.tp .tp-edit svg.ic,.tp-add svg.ic{width:17px;height:17px}.dela .tp .tp-panel .card .tp-edit{position:absolute;top:14px;right:14px;margin:0}.dela .tp .tp-panel .card.tp-rows .tp-edit,.dela .tp .tp-panel .card .tp-editor .tp-edit{position:static;margin-top:6px}.dela .tp .tp-head .tp-edit{margin:0 0 8px;padding-left:0}.dela .tp-add{display:inline-flex;gap:6px;align-items:center;background:var(--tp-tint);border:1.5px dashed #d59ab3;color:var(--pink-ink);font-weight:700;min-height:42px;padding:8px 16px;margin-top:8px}.dela .tp-empty .tp-add{margin-top:0}.tp .talent-tag{background:var(--tp-tag);color:var(--ink);font-size:14px;font-weight:500;padding:6px 14px}.tp-rows .tp-row{border-top-color:var(--tp-rule)}.tp-tile{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:12px;background:var(--tp-tint);color:var(--pink-ink);flex:none}.tp-tile svg.ic{width:28px;height:28px}.tp-tile.big{width:84px;height:84px;border-radius:16px;margin:0 0 12px}.tp-tile.big svg.ic{width:44px;height:44px}.tp-blank-h{margin:0 0 6px;font-size:26px}.tp-svc h3{font-size:18px}.tp-svc-p b{font-size:19px}.tp-glance{list-style:none;margin:0;padding:0}.tp-glance li{display:flex;gap:12px;align-items:center;padding:7px 0;font-size:16px}.tp-glance svg.ic{width:20px;height:20px;flex:none}.tp-rev-d,.tp-rev-one{border-radius:14px}.tp #tp-rev-sum h2{font-size:24px}.tp-timeline b{font-size:18px}@media (max-width:900px){.tp-head-grid{grid-template-columns:72px minmax(0,1fr)}.dela .tp-photo{width:72px;height:72px;font-size:28px}.tp-head h1{font-size:24px}.dela .tp .tp-panel .card .tp-edit,.dela .tp .tp-panel .card.tp-rows .tp-edit{position:static;margin-top:8px}}.pf-head h1{font-size:30px;font-weight:800;letter-spacing:-.01em}.dela .pf-head #prof-live{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:1.5px solid var(--pink-ink);color:var(--pink-ink);font-weight:700;min-height:44px;padding:8px 18px}.pf-head #prof-live svg.ic{width:18px;height:18px}.dela .pf-ready{background:var(--tp-band);padding:12px 16px}.pf-ready .badge{background:var(--card);border-color:var(--tp-rule);color:var(--ink);font-weight:700;font-size:14px;padding:5px 12px}.pf-ready .badge.ready{background:var(--okbg);border-color:var(--okline);color:#21613d}.pf-ready .pf-states{color:var(--ink)}.dela .pf-ready .linkish{color:var(--pink-ink);font-weight:700}.dela .pf-tabs{gap:8px}.dela .pf-tabs button{font-size:17px;font-weight:500;color:var(--ink);padding:12px 20px}.dela .pf-tabs button[aria-selected=true]{background:var(--tp-tint);color:var(--pink-ink);font-weight:700}.pf .pf-grid>.card,.pf .pf-rail>.card{border-radius:14px}.pf-nav-h{color:var(--pink-ink)}.dela .pf-nav button{display:flex;gap:10px;align-items:center;font-size:16px}.pf-nav button svg.ic{width:19px;height:19px;flex:none;color:var(--muted)}.dela .pf-nav button[aria-current=true]{background:var(--tp-tint)}.pf-nav button[aria-current=true] svg.ic{color:var(--pink-ink)}.dela .pf-nav button:hover{background:var(--tp-tint)}.pf-sec-h h2{font-size:26px;font-weight:800}.pf-sec-h .badge{background:var(--tp-tag);border-color:var(--tp-rule);color:var(--ink);font-weight:600;padding:4px 12px}.pf-form h3{color:var(--pink-ink)}.pf-rail .card h2{font-size:19px;margin:0 0 8px}.pf-rail #pf-vis{background:var(--tp-tint);border-color:var(--tp-rule)}.pf-foot{border-top-color:var(--tp-rule)}.dela .pf-save #pf-next{font-weight:700}.pf #pf-unsaved{color:var(--pink-ink);font-weight:600}.rv-grid{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin:8px 0 0}.rv-left{flex:1 1 260px;max-width:420px;min-width:0}.rv-right{flex:2 1 420px;min-width:0}.dela .rv-grid .card,.dela.nl .rv-grid .card{margin:0 0 12px;border-radius:14px;padding:16px 18px}.rv-avg{margin:0;font-size:22px}.rv-avg b{font-weight:800}.rv-grid .talent-star{color:#e8a713}.rv-details summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}.rv-details summary::-webkit-details-marker{display:none}.rv-details summary:after{content:'⌄';font-size:20px;color:var(--pink-ink)}.rv-details[open] summary:after{content:'⌃'}.rv-details-h{font-size:19px;font-weight:800}.rv-rows{margin:8px 0 0}.rv-rows div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}.rv-rows div:first-child{border-top:0}.rv-rows dt{color:var(--ink)}.rv-rows dd{margin:0;font-weight:600;text-align:right}.rv-by{margin:0;font-size:18px;font-weight:800;overflow-wrap:anywhere}.rv-when{margin:2px 0 6px}.rv-body{margin:0;white-space:pre-wrap}.rv-resp{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--line)}.rv-cat{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line)}.rv-cat summary{cursor:pointer;font-weight:700;min-height:28px}.rv-cat .rv-rows div{padding:6px 0}.dela .rv-all{display:block;width:100%;background:var(--pink);border:1px solid var(--line);color:var(--pink-ink);font-weight:700;min-height:46px;border-radius:12px}.rv-past-h{margin:14px 0 4px}.ready-steps{margin:10px 0 0;border-top:1px solid var(--line);padding-top:8px}.ready-steps>summary{cursor:pointer;min-height:32px;padding:4px 0}.ready-steps-h{font-weight:700}.pf-avail{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--card);border:1px solid var(--tp-rule);border-radius:12px;padding:10px 16px;margin:0 0 14px}.pf-avail-h{margin:0;font-size:16px;font-weight:800}.pf-av-opts{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.pf-av-opt{display:inline-flex;gap:6px;align-items:center}.dela .pf-av-opt>button:first-child{min-height:40px}.pf-avail-say{flex:1 1 260px;margin:0;color:var(--muted)}.nc-item{border-top:1px solid var(--line);padding:10px 0}.nc-item textarea{box-sizing:border-box}.ho-part{background:var(--soft);border-radius:10px;padding:10px 12px;margin:0 0 10px}.ho-need{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.ho-need:first-child{border-top:0}.ho-need .grow{flex:1 1 220px;min-width:0}.ho-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.ho-checks{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0 0}.ho-checks legend{font-weight:700;padding:0 6px}.ho-check{display:flex;gap:10px;align-items:flex-start;padding:6px 0}.ho-check.off{opacity:.7}.ho-check input{margin-top:4px}.wf-host:empty{display:none}.wf{list-style:none;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;padding:0;margin:10px 0 0}.wf-step{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-width:0}.wf-n{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);font-weight:800;font-size:13px;color:var(--muted);flex:none}.wf-b{min-width:0}.wf-t{display:block;font-size:14px;line-height:1.25}.wf-s{display:block;font-size:12px;color:var(--muted);line-height:1.3;margin-top:2px}.wf-done{background:var(--okbg);border-color:var(--okline)}.wf-done .wf-n{background:var(--ok);border-color:var(--ok);color:#fff}.wf-now{border:2px solid var(--pink-ink);background:var(--pink)}.wf-now .wf-n{background:var(--brand);border-color:var(--brand);color:#fff}.wf-next{border:2px dashed var(--pink-ink)}.wf-next .wf-n{border-color:var(--pink-ink);color:var(--pink-ink)}.wf-skip,.wf-na{border-style:dashed;opacity:.75}.wf-loop{border-style:dashed}.wf-loop.wf-now{border-style:solid}.wf-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.wf-row:first-child{border-top:0;padding-top:0}.wf-row .grow{flex:1 1 180px;min-width:0}@media (max-width:1100px){.wf{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (max-width:640px){.wf{grid-template-columns:minmax(0,1fr)}.wf-step{flex-direction:row;align-items:center}.wf-s{display:none}}.md>p{margin:0 0 8px}.md>:last-child{margin-bottom:0}.md .md-h{margin:12px 0 4px;font-size:16px}.md h4.md-h{font-size:15px}.md>.md-h:first-child{margin-top:0}.md .md-ol{margin:0 0 8px;padding-left:22px}.md .md-img{display:block;max-width:100%;max-height:420px;height:auto;border-radius:10px;margin:8px 0}.md-bar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.md-rich{min-height:150px;max-height:520px;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);line-height:1.5}.md-rich:focus{outline:2px solid var(--ink);outline-offset:1px}.md-rich:empty:before{content:attr(data-ph);color:var(--muted)}.md-rich ul,.md-rich ol{margin:0 0 8px;padding-left:22px}.md-rich h3{margin:12px 0 4px;font-size:16px}.md-rich img{display:block;max-width:100%;max-height:320px;height:auto;border-radius:10px;margin:8px 0;cursor:pointer}.md-alt{margin:0 0 6px}.md-alt label{display:block;margin:0 0 2px}.dela .md-alt-in{width:100%;box-sizing:border-box}.dela .md-btn{min-height:36px;padding:4px 10px}.dela .md-b{font-weight:800}.dela .md-i{font-style:italic}.md-prev{margin:10px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}.md-prev-h{margin:0 0 6px;font-weight:700}.tp-self-card{background:var(--sel);margin:0 0 12px}.dela .tp-edit{margin-top:8px}.tp-editor label{display:block;font-weight:700;margin:0 0 2px}.tp-editor textarea,.tp-editor input{box-sizing:border-box}" +
+    // Step 130: the freelancer Profile header and status banner (Stacey's mock-up, 2026-12-14)
+    ".pfb-head{margin:0 0 14px}.pfb-crumbs{font-size:15px;color:var(--muted);margin:0 0 4px}.dela .pfb-crumbs .linkish{color:var(--muted);font-weight:500;padding:0;min-height:32px}.pfb-crumbs [aria-current]{color:var(--ink)}"+
+    ".pfb-top{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 14px}.pfb-top .grow{flex:1 1 300px}.pfb-top h1{margin:0;font-size:32px;font-weight:800;letter-spacing:-.01em}.pfb-top p{margin:2px 0 0}"+
+    ".pfb-btns{display:flex;gap:10px;flex-wrap:wrap}.dela .pfb-btns #prof-live,.dela .pfb-help{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:1.5px solid var(--ink);color:var(--ink);font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;text-decoration:none}.pfb-btns svg.ic{width:18px;height:18px}"+
+    ".pfb{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;box-shadow:0 1px 3px rgba(0,0,0,.06)}.pfb-main{display:flex;gap:14px 18px;align-items:center;flex-wrap:wrap}"+
+    ".pfb-ic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-right:1px solid var(--line);padding-right:16px;color:#b36a12}.pfb-ic svg.ic{width:34px;height:34px}.pfb-ready .pfb-ic{color:#21613d}.pfb-paused .pfb-ic,.pfb-checking .pfb-ic{color:var(--pink-ink)}"+
+    ".pfb-txt{flex:1 1 340px;min-width:0}.pfb-txt h2{margin:0;font-size:21px;font-weight:800}.pfb-txt>p{margin:2px 0 8px;color:var(--muted)}.pfb-prog{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}"+
+    ".pfb-bar{flex:1 1 220px;max-width:520px;height:9px;border-radius:9px;background:var(--tp-tag,#f6dce7);overflow:hidden}.dela .pfb-bar span{background:var(--pink-ink);border-radius:9px}.dela .pfb-ready .pfb-bar span{background:#21613d}"+
+    ".pfb-count{color:var(--muted);font-size:15px;white-space:nowrap}.pfb-sep{width:1px;height:20px;background:var(--line)}.dela .pfb-toggle{color:var(--pink-ink);font-weight:600;padding:4px 2px;min-height:36px;text-decoration:none}.dela .pfb-toggle:hover,.dela .pfb-act:hover{text-decoration:underline}"+
+    ".dela .pfb-go{flex:none;min-height:48px;padding:10px 22px;font-size:17px;font-weight:700;border-radius:10px}.pfb-ready .pfb-go{font-size:15px;min-height:42px}"+
+    ".pfb-list{border-top:1px solid var(--line);margin:14px 0 0;padding:6px 0 0}.pfb-rows{list-style:none;margin:0;padding:0}.pfb-row{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);border-radius:8px}"+
+    ".pfb-row .grow{flex:1 1 240px;min-width:0}.pfb-row b{display:block}.pfb-note{display:block}.pfb-row.pfb-now{background:#fdf1df;border-bottom-color:transparent}.pfb-mark{flex:none;display:inline-flex;color:#b36a12}.pfb-mark svg.ic{width:22px;height:22px}"+
+    ".pfb-row.pfb-done .pfb-mark{color:#21613d}.dela .pfb-act{color:var(--pink-ink);font-weight:600;min-height:36px;padding:4px 6px;text-decoration:none}.pfb-how{padding:8px 12px 2px}.pfb-how summary{cursor:pointer;display:flex;gap:10px;align-items:center;color:var(--pink-ink);min-height:36px}.pfb-how summary svg.ic{width:20px;height:20px}"+
+    ".pfb svg.ic,.pfb-head svg.ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.dela .pfb-ic svg.ic,.dela.nl .pfb-ic svg.ic{width:34px;height:34px}.dela .pfb-mark svg.ic,.dela.nl .pfb-mark svg.ic{width:22px;height:22px}"+
+    // Step 130c: the checklist in milestones; each one opens to show its own steps, indented under it
+    ".pfb-ms{border-bottom:1px solid var(--line)}.pfb-ms-row{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:8px}.pfb-ms-row .grow{flex:1 1 240px;min-width:0}.pfb-ms-row b{display:block}"+
+    ".pfb-ms.pfb-now>.pfb-ms-row{background:#fdf1df}.pfb-ms.pfb-done>.pfb-ms-row .pfb-mark{color:#21613d}.pfb-items{margin:0 0 10px 34px;padding:0 0 0 8px;border-left:2px solid var(--line)}.pfb-items[hidden]{display:none}.pfb-items .pfb-row{border-bottom:0;padding:6px 10px}.pfb-items .pfb-row b{font-weight:600}"+
+    ".dela .pfb button.linkish.pfb-more{color:var(--muted);font-weight:600;min-height:36px;padding:4px 6px;text-decoration:none}.dela .pfb button.linkish.pfb-more:hover{text-decoration:underline}.pfb-allrow{padding:8px 12px 0}.dela .pfb button.linkish.pfb-all{color:var(--pink-ink);font-weight:600;min-height:36px;padding:4px 0;text-decoration:none}.dela .pfb button.linkish.pfb-all:hover{text-decoration:underline}"+
+    // Step 130c (switch profile_menu): one "Profile sections" menu at the left, the open part at the right; marks for what needs attention
+    ".pf-mgrid{display:grid;grid-template-columns:264px minmax(0,1fr);gap:16px;align-items:start;margin:0 0 16px}.pf-mgrid>.card,.dela.nl .pf-mgrid>.card{margin:0}.pf-mmain{min-width:0}.pf-mmain>.pf-panel>.card:first-child,.dela.nl .pf-mmain>.pf-panel>.card:first-child{margin-top:0}"+
+    "@media (max-width:800px){.pf-mgrid{grid-template-columns:minmax(0,1fr)}}.pf-menu-g{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:14px 12px 4px}.pf-menu .pf-nav-h+.pf-menu-g{margin-top:6px}"+
+    ".dela .pf-menu button .grow{flex:1 1 auto;min-width:0}.pf-mk{flex:none;display:inline-flex;align-items:center;margin-left:auto}.pf-mk svg.ic,.pf-nav button .pf-mk svg.ic{width:18px;height:18px}.pf-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#c2410c}"+
+    ".pf-mk-need,.pf-nav button[aria-current=true] .pf-mk-need svg.ic{color:#b45309}.pf-mk-done,.pf-nav button .pf-mk-done svg.ic,.pf-nav button[aria-current=true] .pf-mk-done svg.ic{color:#21613d}.pf-mk-wait,.pf-nav button .pf-mk-wait svg.ic{color:var(--muted)}.pf-nav button .pf-mk-need svg.ic{color:#b45309}"+
+    ".pf-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}@media (max-width:600px){.pf-2col{grid-template-columns:minmax(0,1fr)}}.pf-who-t{display:flex;flex-direction:column;justify-content:center;min-width:0}.pf-who-t b{font-size:18px}.pf-who-t span{color:var(--muted)}"+
+    ".pf-fill-note{color:var(--muted);font-size:14px;margin:-2px 0 10px}.dela .pf-menu button:focus-visible{outline:2px solid var(--pink-ink);outline-offset:-2px}"+
+    // The menu's title reads like the card title of the mock-up; its icons are outlines, with or without the new layout
+    ".pf-menu .pf-nav-h,.dela.nl .pf-menu .pf-nav-h{font-size:17px;letter-spacing:0;text-transform:none;color:var(--ink);font-weight:700;margin:0 0 4px 4px}.dela .pf-menu button{font-size:15px;line-height:1.3}"+
+    ".pf-menu svg.ic,.dela.nl .pf-menu svg.ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.dela .pf-menu .pf-mk svg.ic{width:18px;height:18px;stroke-width:2.2}"+
+    ".dela .pfb button.linkish.pfb-toggle,.dela .pfb button.linkish.pfb-act{text-decoration:none}.dela .pfb button.linkish.pfb-toggle:hover,.dela .pfb button.linkish.pfb-act:hover{text-decoration:underline}"+
+    ".pfb button:focus-visible,.pfb summary:focus-visible,.pfb-head a:focus-visible,.pfb-head button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}@media (max-width:700px){.pfb-ic{display:none}.dela .pfb-go{width:100%}}" +
+    // Step 130e (Stacey's mock-up of 2026-12-20): a larger title; done marks as a green circled tick; "How matching works" as a full row that folds
+    ".pfb-top h1,.dela.nl .pfb-top h1{font-size:40px;line-height:1.15}@media (max-width:700px){.pfb-top h1,.dela.nl .pfb-top h1{font-size:30px}}.pfb-top{align-items:center}"+
+    ".pfb-ms.pfb-done>.pfb-ms-row .pfb-mark,.pfb-items .pfb-row.pfb-done .pfb-mark{width:24px;height:24px;border:2px solid #21613d;border-radius:50%;justify-content:center;align-items:center}.pfb-ms.pfb-done>.pfb-ms-row .pfb-mark svg.ic,.dela.nl .pfb-ms.pfb-done>.pfb-ms-row .pfb-mark svg.ic,.pfb-items .pfb-row.pfb-done .pfb-mark svg.ic,.dela.nl .pfb-items .pfb-row.pfb-done .pfb-mark svg.ic{width:14px;height:14px;stroke-width:3}"+
+    ".pfb-ms-row .pfb-mark{width:24px;justify-content:center}.pfb-ms:last-child{border-bottom:0}.pfb-how{padding:0;border-top:1px solid var(--line)}.pfb-how summary{list-style:none;padding:8px 12px;min-height:48px}.pfb-how summary::-webkit-details-marker{display:none}.pfb-how .pfb-how-chev{font-size:20px;line-height:1;color:var(--pink-ink)}.pfb-how[open] .pfb-how-chev{transform:rotate(180deg)}.pfb-how>p{margin:0;padding:0 12px 4px 42px}.pfb-how .pfb-allrow{padding:2px 12px 6px 42px}"+
+    // Step 130e: the flat menu (a rule above "More"), a solid dot and a solid green tick as marks
+    ".pf-menu .pf-menu-g{border-top:1px solid var(--line);margin:10px 4px 4px;padding:12px 8px 0}.pf-menu .pf-dot{width:12px;height:12px;background:#c2700c}.pf-menu .pf-mk-done{width:22px;height:22px;border-radius:50%;background:#2f8f5b;justify-content:center}.dela .pf-menu .pf-mk-done svg.ic,.dela .pf-nav button .pf-mk-done svg.ic,.dela .pf-nav button[aria-current=true] .pf-mk-done svg.ic{color:#fff;width:13px;height:13px;stroke-width:3.2}.dela .pf-menu button{font-size:16px;padding:12px 12px}"+
+    // Step 130e: Basics as in the mock-up: the name beside a larger picture, "Change photo" at the right, "Edit name" under the name, "Write with Dela AI" at the right of a label, "Save changes" at the right, folded boxes for what moved in
+    ".pf-who-wrap{position:relative;margin:4px 0 6px;padding:8px 0 10px;border-bottom:1px solid var(--line)}.pf-who-wrap .pf-who>img.face,.pf-who-wrap .pf-who>.chip{width:96px !important;height:96px !important}.pf-who-wrap .pf-who-t b{font-size:28px;font-weight:800;line-height:1.2}.pf-who-wrap .pf-who-t span{font-size:17px}"+
+    ".pf-photo-box>summary{position:absolute;top:36px;right:0;list-style:none;cursor:pointer;color:var(--pink-ink);font-weight:600;font-size:17px;padding:6px 4px;border-radius:6px}.pf-photo-box>summary::-webkit-details-marker{display:none}.pf-photo-box>summary:hover{text-decoration:underline}.pf-photo-in{margin:12px 0 0;padding:12px;border:1px solid var(--line);border-radius:10px}@media (max-width:600px){.pf-photo-box>summary{position:static;display:inline-block;margin-top:6px}}"+
+    ".pf-names{margin:0 0 4px}.pf-names>summary{list-style:none;cursor:pointer;display:inline-block;color:var(--pink-ink);font-weight:600;font-size:14px;padding:4px 2px;border-radius:6px}.pf-names>summary::-webkit-details-marker{display:none}.pf-names>summary:hover{text-decoration:underline}.pf-who-wrap .pf-who-t{flex:1 1 auto;padding-right:150px}.pf-names[open]{margin-top:6px}@media (max-width:600px){.pf-who-wrap .pf-who-t{padding-right:0}}"+
+    ".pf-photo-box>summary:focus-visible,.pf-names>summary:focus-visible,.pf-sub>summary:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}.dela button.linkish.pf-ai-link{color:var(--pink-ink);font-weight:600;text-decoration:none;min-height:32px;padding:2px 2px;background:transparent;border:0}.dela button.linkish.pf-ai-link:hover{text-decoration:underline}"+
+    ".pf-form-m label{font-size:17px;font-weight:700}.pf-pub-line{margin:-2px 0 8px}.dela .pf-fill-m{display:inline-flex;gap:8px;align-items:center;font-size:16px;font-weight:700;min-height:44px;padding:8px 16px;border:1.5px solid var(--pink-ink);color:var(--ink);background:var(--card);border-radius:10px}.pf-fill-m svg.ic,.dela.nl .pf-fill-m svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}"+
+    ".pf-form-m .pf-sec-h{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}.dela .pf-save-m{min-height:48px;padding:10px 26px;font-size:17px;font-weight:700;border-radius:10px}"+
+    ".pf-sub{border:1px solid var(--line);border-radius:10px;margin:12px 0 0;padding:0 14px}.pf-sub>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;min-height:48px}.pf-sub>summary::-webkit-details-marker{display:none}.pf-sub .pf-sub-chev{font-size:20px;line-height:1;color:var(--pink-ink)}.pf-sub[open] .pf-sub-chev{transform:rotate(180deg)}.pf-sub[open]{padding-bottom:12px}"+
     ".tp-panel:focus-visible{outline:2px solid var(--pink-ink);outline-offset:4px}.tp-panel .card{margin:10px 0}.tp-item{padding:12px 0;border-top:1px solid var(--line)}.tp-item:first-of-type{border-top:0}" +
     ".tp-facts{margin:0}.tp-facts div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.tp-facts div:first-child{border-top:0}.tp-facts dt{color:var(--muted)}.tp-facts dd{margin:0;font-weight:700;text-align:right}" +
     // Ready-made profile pictures: a compact grid, one choice, a clear ring on the chosen and the focused one
@@ -684,7 +816,9 @@ D.openTab = function (getUrl, onFail, opts) {
     "@container (min-width:760px){.dw-cols{grid-template-columns:minmax(0,2.4fr) minmax(270px,1fr)}.dw-3{grid-template-columns:minmax(0,2fr) minmax(260px,1fr)}.dw-3>.dw-nav{grid-column:1 / -1}}@container (min-width:900px){.dw-3{grid-template-columns:208px minmax(0,1.9fr) minmax(236px,1fr)}.dw-3>.dw-nav{grid-column:auto}}@container (min-width:1120px){.dw-3{grid-template-columns:224px minmax(0,2.2fr) minmax(260px,1fr)}}" +
     ".dw-cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;font-weight:800;margin:0 0 8px}.dw-cap2{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.dw-chats{list-style:none;margin:0;padding:0}.dw-kept{margin:12px 0 0}" +
     ".dela .dw-item,.dela .dw-chat{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:10px;padding:9px 12px;min-height:40px;color:var(--ink);font-weight:600;font-size:14px}.dela .dw-item[aria-current=page]{background:var(--pink);color:var(--pink-ink)}.dela .dw-chat{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dela .dw-chat[aria-current=true]{background:var(--sel);font-weight:700}" +
-    ".dw-ask{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:8px 0}.dw-ask-h{color:var(--pink-ink);font-size:13px}.dw-chat-top{margin-bottom:8px}.dw-tablehead{margin-bottom:8px}.dw-tablehead input{flex:0 1 280px}" +
+    ".dw-build-t{margin:0 0 2px}.dw-build-l{list-style:none;margin:8px 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}.dw-build-l li{display:flex;gap:8px;align-items:baseline;font-size:14px}.dw-build-l li.todo,.dw-build-l li.na{color:var(--muted)}.dw-build-m{width:16px;flex:0 0 16px;text-align:center;font-weight:700}.dw-build-l li.ok .dw-build-m{color:var(--ok,#1a7f4b)}.dw-build-s{margin-left:auto;font-size:12px;white-space:nowrap}.dw-build button.blue{display:inline-flex;gap:8px;align-items:center;justify-content:center;width:100%;min-height:44px}.dw-linkform{display:flex;flex-direction:column;gap:6px;width:100%}" +
+    ".dw-ask{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:8px 0}.dw-ask-h{color:var(--pink-ink);font-size:13px}.dw-ask-q{margin:0;font-weight:600;color:var(--ink)}.dw-ask-any{opacity:.9}.dw-build-open{border-top:1px solid var(--line);margin:10px 0;padding-top:10px}.dw-build-open ul{margin:6px 0 0;padding-left:18px}.dw-build-open li{font-size:13px;margin:2px 0}.dw-build-rl{list-style:none;padding-left:0!important}.dw-build-rl li{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}.dw-build-rl .badge{flex:0 0 auto}.dw-tools{align-items:stretch}.dw-tools-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.dw-tools-body{display:flex;flex-direction:column;gap:10px}.dw-tool-pick{display:flex;flex-direction:column;gap:8px}.dw-tool-pick select{max-width:100%}.dw-tool{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}.dw-tool-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--pink);color:var(--pink-ink);padding:8px 12px}.dw-tool-in{display:flex;flex-direction:column;gap:8px;padding:10px 12px}.dw-tool-msg{font-size:13px;font-weight:600;background:var(--pink);color:var(--pink-ink);border-radius:8px;padding:6px 10px}.dw-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dw-pill{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:999px;overflow:hidden;font-size:13px;max-width:100%}.dw-pill-b{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 4px 4px 12px;background:none;border:0;color:inherit;font:inherit;text-align:left}button.dw-pill-b{cursor:pointer;text-decoration:underline}.dw-pill-x{display:inline-flex;align-items:center;padding:4px 10px 4px 6px;background:none;border:0;color:inherit;cursor:pointer}.dw-pill-x:hover,.dw-pill-x:focus-visible,button.dw-pill-b:focus-visible{outline:2px solid var(--pink-ink);outline-offset:-2px}.dw-pill-x{font-size:16px;line-height:1;font-weight:700}.dw-pill-done{background:var(--okbg);border-color:var(--ok)}.dw-pill-blocked{background:transparent;color:var(--muted);border-style:dashed}.dw-sec-off{color:var(--muted)}.dw-pill-need{background:var(--pink);border-color:var(--pink-ink);color:var(--pink-ink)}.dw-tools-sec{display:flex;flex-direction:column;gap:8px;border-left:4px solid var(--line);padding:2px 0 2px 12px}.dw-tools-sec-h{font-size:13px}.dw-sec-need{border-left-color:var(--pink-ink)}.dw-sec-done{border-left-color:var(--ok)}.dw-tools-list{margin:0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:4px}.dw-tool-done{margin:0;font-size:13px}.dw-chat-top{margin-bottom:8px}.dw-tablehead{margin-bottom:8px}.dw-tablehead input{flex:0 1 280px}" +
+    ".qa-card{align-items:stretch;gap:10px;border-color:var(--pink)}.dela .qa-h{margin:0;font-size:18px;font-weight:700;line-height:1.3;color:var(--pink-ink)}.qa-h:focus{outline:2px solid var(--pink);outline-offset:3px;border-radius:4px}.qa-sub{margin:0;color:var(--muted);font-size:14px}.qa-card .ew-note{margin:0}.qa-points{display:flex;flex-direction:column;gap:10px}.qa-point{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}.qa-q{margin:0;font-weight:600;color:var(--ink)}.qa-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.dela .qa-in{flex:1 1 220px;min-width:0;min-height:40px}.qa-sug,.qa-a{margin:0;font-size:14px;color:var(--ink)}.qa-point.done .qa-q{font-weight:500;color:var(--muted)}.qa-acts{display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}.qa-acts button{min-height:44px}" +
     ".dw-ctx{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;display:flex;flex-direction:column;gap:4px;align-items:stretch}.dw-ctx .linkish{align-self:flex-start}.dela .dw-wide{width:100%;justify-content:center}.dw-tag{white-space:normal;max-width:100%;text-align:left}.dw-line>.dw-tag{flex:0 1 auto;max-width:55%}.badge.dw-blue{background:var(--bluebg);color:#0b5c9e;border-color:#b9d9f4}" +
     ".dela .dw-act{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 4px;color:var(--ink);font-weight:400}.dela .dw-act:first-of-type{border-top:0}.dw-act .hsub{display:block}.dw-chev{font-size:20px;color:var(--muted)}" +
     ".dw-note{display:flex;gap:10px;align-items:flex-start;background:var(--bluebg);border:1px solid #b9d9f4;border-radius:12px;padding:12px 14px;margin:0;font-size:14px;line-height:1.5}.dw-i{flex:none;width:18px;height:18px;border-radius:50%;background:#0d83dd;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}" +
@@ -759,6 +893,11 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dw-tick{width:24px;height:24px;border-radius:50%;background:var(--dw-ok-ic);display:flex;align-items:center;justify-content:center;flex:none}.dela.nl .dw-tick svg.ic{width:14px;height:14px;color:#fff;stroke-width:3.5}.dela.nl .dw-wrap .dw-manage-b{border:1px solid var(--dw-brand);color:var(--dw-brand);background:var(--card);font-weight:700;min-height:42px;border-radius:10px}" +
     ".dela.nl .dw-wrap .dw-next{background:var(--dw-next);border-color:var(--dw-next-line);border-radius:16px;padding:18px 20px}.dela.nl .dw-next .dw-ctx-top svg.ic{color:var(--dw-next-ic);width:30px;height:30px}.dw-next p{margin:0;font-size:15px;line-height:1.5}" +
     ".dw-modal-back{position:fixed;inset:0;z-index:60;background:rgba(11,18,32,.45);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px 16px;overflow:auto}.dw-modal{background:var(--card);color:var(--ink);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:min(620px,100%);padding:22px;max-height:86vh;display:flex;flex-direction:column}" +
+    // Step 141: the "Import from LinkedIn" panel (three steps, then a review with one tick box per profile section)
+    ".dela .imp-modal{width:min(780px,100%)}.imp-body{overflow:auto;min-height:0;padding:2px}.imp-steps{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0;margin:14px 0}.imp-steps li{border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;color:var(--muted);margin:0}.imp-steps li.on{background:var(--bluebg);color:var(--ink);border-color:var(--blue)}.imp-steps li.done{color:var(--ok);border-color:var(--okline);background:var(--okbg)}" +
+    ".imp-how{padding-left:24px;margin:10px 0;line-height:2.1}.dela .imp-open{display:inline-flex;gap:6px;align-items:center;border:1.5px solid var(--line);border-radius:999px;padding:4px 14px;font-weight:700;color:var(--ink);text-decoration:none;background:var(--card)}.dela .imp-open:hover{border-color:var(--blue)}.imp-li{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft);max-width:440px;margin:0 0 4px}.imp-li-bar{display:flex;gap:6px;flex-wrap:wrap}.imp-li-bar span{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;background:var(--card)}.imp-li-bar span.f{background:var(--blue);border-color:var(--blue);color:#fff}.imp-li-bar span.hit{outline:2px solid var(--blue);outline-offset:1px}.imp-li-menu{margin:8px 0 0 auto;width:230px;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px;padding:4px 0}.imp-li-menu div{padding:6px 12px}.imp-li-menu div.hit{background:var(--bluebg);font-weight:700}" +
+    ".imp-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.imp-drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center}.imp-drop.over{background:var(--bluebg);border-color:var(--blue)}.imp-file{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;overflow-wrap:anywhere}.imp-pdf{flex:none;background:var(--pink);color:var(--pink-ink);font-weight:800;font-size:12px;border-radius:6px;padding:6px 8px}.dela .imp-note{margin:12px 0}.imp-msg{margin:12px 0}.dela .imp-lab,.dela .imp-tick,.dela .imp-sec-t{text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink)}.dela .imp-lab{display:block;font-weight:700;margin:0 0 6px}.dela .imp-tick{display:flex;gap:10px;align-items:center;font-weight:700;margin:10px 0 0;cursor:pointer}.imp-prog{margin:8px 0 12px;padding-left:22px;line-height:1.9}" +
+    ".imp-sec{border:1px solid var(--line);border-radius:12px;margin:10px 0}.dela .imp-sec-t{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin:0;font-weight:700;cursor:pointer}.imp-sec-t input,.imp-tick input{width:20px;height:20px;flex:none;margin:0}.imp-sec-b{padding:0 12px 12px 42px;overflow-wrap:anywhere;line-height:1.55}.imp-text{white-space:pre-wrap}.imp-md{white-space:normal}.imp-md p{margin:0 0 6px}.imp-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.imp-two>div>b{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}.imp-now{color:var(--muted)}.imp-chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:2px 6px 2px 0;font-size:14px;background:var(--soft)}.st-import{margin:0 0 12px}.dela .st-import-btn{display:inline-flex;gap:8px;align-items:center;white-space:nowrap}.dela .st-import-btn svg.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.imp-more{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 0}.st-import .hsub{margin:12px 0 0}@media (max-width:640px){.imp-two{grid-template-columns:1fr}.imp-sec-b{padding-left:12px}}" +
     ".dw-src-list{overflow:auto;min-height:120px;flex:1}.dw-modal .dw-cap{margin:12px 0 6px;color:var(--muted)}.dw-src-row{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px}.dw-src-row.on{background:var(--dw-ok);border-color:var(--dw-ok-line)}.dela .dw-src-row>svg.ic{width:22px;height:22px;color:var(--dw-ctx-ic);flex:none}.dw-src-row .dw-start-t{gap:2px}.dw-src-row .dw-start-t b{font-size:15px;overflow-wrap:anywhere}.dela .dw-modal input[type=search]{margin:0 0 10px;border-color:#7b8698;min-height:44px;border-radius:10px;padding:8px 12px}" +
     // Step 96a: the guided path for a new freelancer. Built on the Ask DELA parts; these are only its own pieces.
     ".st-wrap{display:flex;flex-direction:column;gap:18px}.st-wrap .dw-first-top{align-items:stretch}.st-nav{display:flex;flex-direction:column;gap:8px}.st-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.st-steps.st-6{grid-template-columns:repeat(6,minmax(0,1fr))}" +
@@ -785,6 +924,24 @@ D.openTab = function (getUrl, onFail, opts) {
     ".st-doc{display:flex;gap:14px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:14px 16px}.dela.nl .st-doc svg.ic{width:28px;height:28px;flex:none;color:var(--dw-ctx-ic)}.dela.nl .dw-wrap .st-doc h3{margin:0 0 4px;font-size:18px}.st-doc p{margin:0}" +
     // Step 80: the document edited in place. A page of text that is typed into where it stands.
     ".nl-sub{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px;border-bottom:1px solid var(--line)}.dela .nl-sub-b{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);font-weight:700;padding:8px 14px;min-height:40px}.dela .nl-sub-b[aria-current=page]{color:var(--pink-ink);border-bottom-color:var(--pink-ink)}.dela .nl-sub-b:focus-visible{outline:2px solid var(--pink-ink);outline-offset:-2px}" +
+    // Step 143: Settings, AI options (the status box, the two optional extras) and the Home card "Have an OpenAI or Claude API key?"
+    ".dela .card.aio-good{background:var(--okbg);border-color:var(--okline)}.dela .card.aio-warn{background:#fdeceb;border-color:var(--bad)}.dela .hhead.aio-head{justify-content:space-between;flex-wrap:nowrap;align-items:flex-start}.aio-head .badge{flex:none}.dela.nl a#aio-fix-billing{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}.dela .badge.aio-on{background:var(--okbg);border-color:var(--okline);color:#21613d}.dela .badge.aio-bad{background:#fdeceb;border-color:var(--bad);color:#8f1d1d}.dela h2.aio-sect{margin:26px 0 2px}.aio-facts{list-style:none;margin:12px 0 0;padding:0}.aio-facts li{display:flex;gap:10px;margin-top:5px;font-size:15px}.aio-facts b{flex:none;width:6.2em;color:var(--muted)}.dela .aio-acts{margin-top:14px}.aio-apps{list-style:none;margin:8px 0;padding:0}.aio-apps li{margin:8px 0}#aio details{margin-top:14px}#aio summary{color:var(--pink-ink);font-weight:700}#aio h1:focus,#aio h2:focus{outline:none}.dela .card.aio-home{background:var(--pink)}/* Step 143 fix 2 (Stacey 2026-12-22: the grey heading bands looked dull; follow her mock-up): white rounded cards with the heading inside, and dark red tab names */.dela.nl #aio .card,.dela.nl .aiow .card{border-radius:18px;padding:22px 26px;margin:18px 0}.dela.nl #aio .card>h2:first-child,.dela.nl #aio .card>.hhead:first-child,.dela.nl .aiow .card>h2:first-child,.dela.nl .aiow .card>.hhead:first-child{margin:0 0 8px;padding:0;background:transparent;border-bottom:0;border-radius:0}.dela.nl #aio .card h2,.dela.nl .aiow .card h2{font-size:21px;line-height:1.25}.dela.nl .aiow{background:var(--card,#fff);border:1px solid var(--line);border-radius:18px;padding:20px 28px 26px;margin-top:14px}.dela.nl .aiow .card{box-shadow:none}.dela.nl .aiow .aiow-explain{background:var(--pink)}.dela.nl #aio .card.aio-good{background:var(--card,#fff);border-color:var(--okline)}.dela.nl #aio .badge{border-radius:999px;padding:5px 13px;font-weight:700}.dela.nl #aio>h1{font-size:34px;margin-bottom:4px}.nl-sub.aio-tabs{gap:14px;margin-bottom:10px}.nl-sub.aio-tabs .nl-sub-b{color:var(--pink-ink);font-size:17px;padding:10px 12px}@media (max-width:700px){.dela.nl .aiow{padding:14px 16px 20px}.dela.nl #aio .card,.dela.nl .aiow .card{padding:18px 18px;border-radius:16px}.dela.nl #aio>h1{font-size:28px}}.aio-home-in{display:flex;gap:24px;align-items:center;justify-content:space-between}.aio-home-in .row{flex:none}@media (max-width:700px){.aio-home-in{display:block}.aio-home-in .row{margin-top:12px}.aio-facts b{width:5.4em}}" +
+    ".ew-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}.ew-stages{display:flex;gap:6px;flex-wrap:wrap;list-style:none;margin:0;padding:0}.ew-stages li{padding:4px 12px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--muted);background:var(--card)}.ew-stages li.done{color:var(--ink)}.ew-stages li.done::before{content:'✓ '}.ew-stages li.now{border-color:var(--pink-ink);color:var(--pink-ink);font-weight:700}" +
+    ".ew-togs{display:flex;gap:6px;flex-wrap:wrap}.dela .ew-tog.on{border-color:var(--pink-ink);color:var(--pink-ink);background:var(--pink)}.ew-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}.ew-grid.o{grid-template-columns:200px minmax(0,1fr)}.ew-grid.a{grid-template-columns:minmax(0,1fr) clamp(320px,var(--ew-ask-w,340px),max(320px,100% - 316px))}.ew-grid.o.a{grid-template-columns:200px minmax(0,1fr) clamp(320px,var(--ew-ask-w,340px),max(320px,100% - 532px))}" +
+    ".ew-outline,.ew-ask{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}.dela .ew-h{margin:0;font-size:1rem}.ew-list{list-style:none;margin:8px 0 0;padding:0}.dela .ew-link{display:flex;gap:6px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;border-radius:0;padding:6px 8px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;min-height:0}.dela .ew-link:hover{background:var(--soft,#f6f2f4)}.dela .ew-link.on{border-left-color:var(--pink-ink);font-weight:700}.ew-name{flex:1;min-width:0;overflow-wrap:anywhere}.ew-flag{font-size:12px;color:var(--muted);font-weight:400;white-space:nowrap}" +
+    ".ew-sg{margin:12px 0 0;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;padding:12px 14px;background:var(--card)}.ew-sg-top{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.ew-sg-top svg{width:16px;height:16px;flex:0 0 16px;color:var(--brand)}.ew-sg-note{margin:6px 0 2px}.ew-flag-sg{background:#eef2fb;color:var(--brand)}" +
+    ".ew-close{display:none}.ew-grid.narrow,.ew-grid.narrow.o,.ew-grid.narrow.a{grid-template-columns:minmax(0,1fr)}.ew-grid.narrow .ew-outline,.ew-grid.narrow .ew-ask{top:0;z-index:5;max-height:70vh;box-shadow:0 8px 24px rgba(0,0,0,.18)}.ew-grid.narrow .ew-close{display:inline-flex}.ew-ask{display:flex;flex-direction:column;height:calc(100vh - 24px);overflow:hidden}.ew-grid.narrow .ew-ask{height:70vh}.ew-ask>*{flex:none}.ew-ask>.ew-askbody{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.ew-askbody.chatty{display:flex;flex-direction:column;overflow:hidden}.ew-askbody.chatty .chat{flex:1 1 auto;min-height:0;overflow-y:auto;margin:8px 0;padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.ew-askbody.chatty .composer{position:static;flex:none;box-shadow:none}.ew-outline{scrollbar-width:thin;scrollbar-color:var(--line) transparent}.ew-askbody::-webkit-scrollbar,.ew-askbody .chat::-webkit-scrollbar,.ew-outline::-webkit-scrollbar{width:6px}.ew-askbody::-webkit-scrollbar-thumb,.ew-askbody .chat::-webkit-scrollbar-thumb,.ew-outline::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px}.ew-askbody .composer textarea{min-height:56px;max-height:30vh}.ew-hide{display:none!important}.rv-ind{background:#e7f4eb;color:#225839}.rv-packet{margin:8px 0}.rv-packet summary{cursor:pointer;font-size:14px;font-weight:600}.rv-packet ul{margin:6px 0 0;padding-left:18px}.rv-item{border-top:1px solid var(--line);padding:10px 0}.rv-item.set{opacity:.75}.dela .rv-quote{margin:6px 0;padding:6px 10px;border-left:3px solid var(--line);background:#f7f5f6;border-radius:0 8px 8px 0}.rv-result.old .rv-item{opacity:.7}.rv-here{outline:2px solid var(--pink-ink);outline-offset:4px;border-radius:8px}.ew-tabs{display:flex;gap:4px;margin:10px 0;border-bottom:1px solid var(--line)}.dela .ew-tab{display:inline-flex;gap:6px;align-items:center;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 10px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;min-height:0}.dela .ew-tab[aria-selected=true]{color:var(--pink-ink);border-bottom-color:var(--pink-ink)}.ew-count{font-size:12px;font-weight:700;background:var(--pink);color:var(--pink-ink);border-radius:999px;padding:1px 7px}.dela .ew-sub{margin:4px 0 8px;font-size:.95rem}.ew-askbody{display:flex;flex-direction:column;gap:12px}.dela.nl .ew-askbody .card{margin:0}@container (min-width:900px){.dp-grid.solo{grid-template-columns:minmax(0,1fr)}}.dela.ew-fs,.ew-fs{background:var(--bg,#fff);overflow:auto}" +
+    // Step 119e: the editor as in the mockups (header card, More menu, formatting bar, grey outline, pink suggested edit, score)
+    ".ew-head{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}.ew-head-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.ew-doc-ic svg{width:22px;height:22px;color:var(--pink-ink);display:block}.ew-title{font-size:1.15rem;font-weight:700;overflow-wrap:anywhere}.ew-title-box{min-width:160px}" +
+    ".ew-more-box{position:relative}.ew-menu-h{font-size:12px;font-weight:700;color:var(--muted);padding:8px 10px 2px;border-top:1px solid var(--line);margin-top:4px}.dela .ew-menu-i:disabled{opacity:.5;cursor:not-allowed}.dela .ew-menu-note{margin:2px 10px 6px;max-width:220px}.ew-area:empty{display:none}.dela .ew-area-sel{min-height:32px;height:32px;padding:2px 28px 2px 10px;border-radius:999px;font-size:13px;font-weight:600;max-width:190px;width:auto;background-color:var(--card);color:var(--ink);border:1px solid var(--line)}.ew-areamsg>label,.ew-areamsg>select,.ew-areamsg>.lib2-badge,.ew-areamsg>.lib2-why{display:none}.rv-auto{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.rv-auto-l{display:inline-flex;gap:8px;align-items:center;cursor:pointer;margin-right:8px}.ew-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;display:flex;flex-direction:column}.dela .ew-menu-i{background:none;border:0;text-align:left;padding:8px 10px;border-radius:8px;font:inherit;font-size:14px;cursor:pointer;min-height:0;color:var(--ink)}.dela .ew-menu-i:hover,.dela .ew-menu-i.on{background:var(--pink);color:var(--pink-ink)}" +
+    ".ew-stages{gap:0}.ew-stages li{border:0;padding:0;background:none;border-radius:0;font-size:14px}.ew-stages li.done::before{content:none}.ew-stages li+li::before,.ew-stages li+li.done::before{content:'→';margin:0 8px;color:var(--muted);font-weight:400}" +
+    ".ew-toolbar{display:flex;gap:2px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px;margin:0 0 12px;position:sticky;top:8px;z-index:4}.dela .ew-tb-b{background:none;border:0;border-radius:8px;padding:6px 10px;font:inherit;font-size:14px;cursor:pointer;min-height:0;color:var(--ink)}.dela .ew-tb-b:hover{background:var(--soft,#f6f2f4)}.dela .ew-tb-b.b{font-weight:800}.dela .ew-tb-b.i{font-style:italic}.dela .ew-tb-b.u{text-decoration:underline}.ew-tb-gap{width:1px;height:18px;background:var(--line);margin:0 6px}" +
+    ".ew-outline{background:#f6f5f5;border-color:transparent}.dela .ew-link{border-left:0;border-radius:8px;color:var(--muted)}.dela .ew-link.on{background:#f6e7ec;color:var(--pink-ink)}" +
+    ".ew-sg{background:#f9edf0;border:1px solid #c9899b;border-left:1px solid #c9899b;border-radius:12px}.ew-sg-top svg{color:var(--pink-ink)}.ew-sg-h{color:var(--pink-ink)}.ew-sg-more{margin:8px 0 0}.ew-sg-more summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--pink-ink)}.ew-sg-more .sg-diff{margin-top:8px}" +
+    ".rv-scorebox{border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}.rv-num-row{display:flex;gap:8px;align-items:center}.rv-num{font-size:2.4rem;font-weight:800;line-height:1.15}.rv-tip{display:inline-flex;width:20px;height:20px;border-radius:50%;border:1px solid var(--muted);color:var(--muted);font-size:12px;font-weight:700;align-items:center;justify-content:center;cursor:help}.rv-how{margin-top:8px}.rv-how summary{cursor:pointer;font-size:14px;font-weight:600}" +
+    ".qc-answer{margin:0 0 10px;padding:10px 12px;border-radius:10px;font-weight:700;border:1px solid var(--okline);background:var(--okbg)}.qc-answer.bad{border-color:var(--bad);background:#fdeceb}.qc .ew-sub{margin:14px 0 6px}.qc-row{border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:8px;padding:8px 10px;margin:6px 0}.qc-row.blocking{border-left-color:var(--bad)}.qc-title{margin:0;font-weight:700;overflow-wrap:anywhere}.qc-more{margin:4px 0 0}.qc-more p,.qc-about p{margin:4px 0 0;overflow-wrap:anywhere}.qc-acts{gap:6px;flex-wrap:wrap;margin-top:8px}.qc-passed{margin:12px 0 0}.qc-about{margin:0 0 4px}.qc-passed ul{margin:6px 0 0;padding-left:20px}.qc-step{margin:8px 0}.qc-step p{margin:4px 0 0}" +
+    D.darkCss(".qc-answer.bad{background:#3a1d1b}") +
+    D.darkCss(".ew-outline{background:#1c2130}.dela .ew-link.on{background:#3a1f2c;color:#f6b3ca}.ew-sg{background:#2f1926;border-color:#7a4257}.ew-sg-h,.ew-sg-more summary,.ew-sg-top svg{color:#f6b3ca}.ew-flag-sg{background:#14263a;color:#8cc4ff}.rv-ind{background:#203c2f;color:#a9e1ba}.dela .rv-quote{background:#232838}.ew-menu{box-shadow:0 12px 32px rgba(0,0,0,.5)}.dela .ew-menu-i:hover,.dela .ew-menu-i.on{background:#3a1f2c;color:#f6b3ca}.dela .ew-tog.on{background:#3a1f2c;color:#f6b3ca;border-color:#f6b3ca}.ew-grid.narrow .ew-outline,.ew-grid.narrow .ew-ask{box-shadow:0 8px 24px rgba(0,0,0,.5)}") +
     ".dp-wrap{container-type:inline-size}.dp-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}@container (min-width:900px){.dp-grid{grid-template-columns:minmax(0,1fr) 300px}.dp-grid.panel{grid-template-columns:minmax(0,1fr) 380px}.dp-side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}" +
     ".dp-main{min-width:0;display:flex;flex-direction:column;gap:14px}.dp-side{display:flex;flex-direction:column;gap:14px;min-width:0}.dela.nl .dp-side .card{margin:0}.dp-top{align-items:center}.dp-status{font-size:13px;color:var(--muted)}.dp-status.bad{color:var(--bad);font-weight:700}.dela .dp-top button.on{border-color:var(--pink-ink);color:var(--pink-ink)}.dela .dp-tabs{border-radius:14px;margin:10px 0}" +
     ".dp-panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}.dela.nl .dp-panel .card{margin:0}.dp-kv{grid-template-columns:1fr}" +
@@ -792,9 +949,142 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dp-t{outline:0;border-radius:6px;padding:2px 6px;margin:0 -6px;min-height:1.6em;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;transition:background .12s}.dp-page:not(.ro) .dp-t:hover{background:var(--soft)}.dp-page:not(.ro) .dp-t:focus{background:var(--card);box-shadow:0 0 0 2px var(--pink-ink)}" +
     ".dp-t:empty::before{content:attr(data-ph);color:#6b7280;font-style:italic}.dp-empty{color:var(--muted);font-style:italic}.dela.nl .dp-page h1.dp-title{font-size:30px;line-height:1.2;font-weight:800;margin:0 0 6px;padding:4px 6px}" +
     ".dp-t.rich a,#approved-body a{color:var(--pink-ink);text-decoration:underline}.dp-t ul.dp-ul,#approved-body ul.dp-ul{margin:4px 0;padding:0 0 0 22px;list-style:disc}.dp-t ul.dp-ul li,#approved-body ul.dp-ul li{margin:1px 0}" +
-    ".dp-fmt{position:fixed;z-index:70;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(11,18,32,.18);padding:4px;font-size:14px;max-width:calc(100vw - 16px)}.dp-fmt-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.dp-fmt-row2{border-top:1px solid var(--line);margin-top:3px;padding-top:3px}.dela .dp-fmt input.dp-fmt-num{width:64px;min-height:32px;height:32px;padding:2px 6px;margin:0 0 0 6px;font-size:14px}.dela .dp-fmt input.dp-fmt-vt{width:170px}.dp-media{position:relative;margin:10px 0;white-space:normal;user-select:none}.dela figure.dp-img{max-width:100%;padding:0}.dela figure.dp-img img{display:block;max-width:100%;max-height:460px;border:1px solid var(--line);border-radius:8px;cursor:zoom-in}.dela figure.dp-img figcaption{font-size:13px;color:var(--muted);font-style:italic;margin-top:4px}.dp-vid{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft)}.dp-vid-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.dp-vid-t{flex:1;min-width:160px}.dp-vid-frame:empty{display:none}.dp-vid-frame{margin-top:10px;position:relative;padding-top:56.25%}.dp-vid-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}.dp-mx{display:none;position:absolute;top:6px;right:6px;gap:4px;z-index:2}.dp-t[contenteditable=true] .dp-media:hover .dp-mx,.dp-t[contenteditable=true] .dp-media:focus-within .dp-mx,.dp-t[contenteditable=true]:focus .dp-mx{display:inline-flex}.dela .dp-mx button{min-height:0;height:26px;padding:0 8px;font-size:13px;background:var(--card)}.dp-fmt-lab{display:inline-flex;align-items:center;font-size:13px;font-weight:600;margin:0 4px}.dp-fmt-trow>.small{padding:0 4px}.dela table.dp-tbl{border-collapse:collapse;width:100%;table-layout:fixed;margin:8px 0;font-size:15px;white-space:normal}.dela table.dp-tbl th,.dela table.dp-tbl td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;min-width:40px;font-weight:400}.dela table.dp-tbl th{background:var(--soft);font-weight:700}@media (max-width:640px){.dela table.dp-tbl{display:block;overflow-x:auto;table-layout:auto}.dela table.dp-tbl th,.dela table.dp-tbl td{min-width:110px}}.dp-fmt-gap{width:1px;height:20px;background:var(--line);margin:0 4px}.dela .dp-fmt select.dp-fmt-sel{width:auto;min-height:32px;height:32px;padding:2px 26px 2px 8px;margin:0;font-size:14px;font-weight:600;border-radius:7px}.dp-fmt button.dp-fmt-b.u{text-decoration:underline}.dp-al-ic{display:inline-flex;flex-direction:column;gap:3px;width:16px;vertical-align:middle}.dp-al-ic i{display:block;height:2px;background:currentColor;border-radius:1px;width:100%}.dp-al-ic i:nth-child(2){width:62%}.dp-al-ic.c{align-items:center}.dp-al-ic.r{align-items:flex-end}.dp-al-ic.j i{width:100%}.dp-t ol.dp-ol,#approved-body ol.dp-ol,.drawer ol.dp-ol{margin:4px 0;padding:0 0 0 24px;list-style:decimal}.dp-t ol.dp-ol li,#approved-body ol.dp-ol li{margin:1px 0}.dela .dp-t h3,.dela .dp-read h3,.dela .dp-t h4,.dela .dp-read h4,.dela #approved-body li h3,.dela #approved-body li h4{margin:10px 0 2px;line-height:1.3;color:var(--ink);font-weight:800}.dela .dp-t h3,.dela .dp-read h3,.dela #approved-body li h3{font-size:18px}.dela .dp-t h4,.dela .dp-read h4,.dela #approved-body li h4{font-size:16px}.dp-read{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}.dp-read ul.dp-ul{margin:4px 0;padding:0 0 0 22px;list-style:disc}.dp-t u,.dp-read u{text-decoration:underline}" +
+    ".md-vid{position:relative;padding-top:56.25%;margin:10px 0}.md-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}.md-vid.md-vid-edit{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);user-select:none;overflow-wrap:anywhere}.md-vid-ic{font-weight:700}.art-ed .md-rich{min-height:320px}.art-list .tp-item{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}.art-list .grow{flex:1;min-width:200px}.dp-fmt{position:fixed;z-index:70;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(11,18,32,.18);padding:4px;font-size:14px;max-width:calc(100vw - 16px)}.dp-fmt-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.dp-fmt-row2{border-top:1px solid var(--line);margin-top:3px;padding-top:3px}.dela .dp-fmt input.dp-fmt-num{width:64px;min-height:32px;height:32px;padding:2px 6px;margin:0 0 0 6px;font-size:14px}.dela .dp-fmt input.dp-fmt-vt{width:170px}.dp-media{position:relative;margin:10px 0;white-space:normal;user-select:none}.dela figure.dp-img{max-width:100%;padding:0}.dela figure.dp-img img{display:block;max-width:100%;max-height:460px;border:1px solid var(--line);border-radius:8px;cursor:zoom-in}.dela figure.dp-img figcaption{font-size:13px;color:var(--muted);font-style:italic;margin-top:4px}.dp-vid{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft)}.dp-vid-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.dp-vid-t{flex:1;min-width:160px}.dp-vid-frame:empty{display:none}.dp-vid-frame{margin-top:10px;position:relative;padding-top:56.25%}.dp-vid-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}.dp-mx{display:none;position:absolute;top:6px;right:6px;gap:4px;z-index:2}.dp-t[contenteditable=true] .dp-media:hover .dp-mx,.dp-t[contenteditable=true] .dp-media:focus-within .dp-mx,.dp-t[contenteditable=true]:focus .dp-mx{display:inline-flex}.dela .dp-mx button{min-height:0;height:26px;padding:0 8px;font-size:13px;background:var(--card)}.dp-fmt-lab{display:inline-flex;align-items:center;font-size:13px;font-weight:600;margin:0 4px}.dp-fmt-trow>.small{padding:0 4px}.dela table.dp-tbl{border-collapse:collapse;width:100%;table-layout:fixed;margin:8px 0;font-size:15px;white-space:normal}.dela table.dp-tbl th,.dela table.dp-tbl td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;min-width:40px;font-weight:400}.dela table.dp-tbl th{background:var(--soft);font-weight:700}@media (max-width:640px){.dela table.dp-tbl{display:block;overflow-x:auto;table-layout:auto}.dela table.dp-tbl th,.dela table.dp-tbl td{min-width:110px}}.dp-fmt-gap{width:1px;height:20px;background:var(--line);margin:0 4px}.dela .dp-fmt select.dp-fmt-sel{width:auto;min-height:32px;height:32px;padding:2px 26px 2px 8px;margin:0;font-size:14px;font-weight:600;border-radius:7px}.dp-fmt button.dp-fmt-b.u{text-decoration:underline}.dp-al-ic{display:inline-flex;flex-direction:column;gap:3px;width:16px;vertical-align:middle}.dp-al-ic i{display:block;height:2px;background:currentColor;border-radius:1px;width:100%}.dp-al-ic i:nth-child(2){width:62%}.dp-al-ic.c{align-items:center}.dp-al-ic.r{align-items:flex-end}.dp-al-ic.j i{width:100%}.dp-t ol.dp-ol,#approved-body ol.dp-ol,.drawer ol.dp-ol{margin:4px 0;padding:0 0 0 24px;list-style:decimal}.dp-t ol.dp-ol li,#approved-body ol.dp-ol li{margin:1px 0}.dela .dp-t h3,.dela .dp-read h3,.dela .dp-t h4,.dela .dp-read h4,.dela #approved-body li h3,.dela #approved-body li h4{margin:10px 0 2px;line-height:1.3;color:var(--ink);font-weight:800}.dela .dp-t h3,.dela .dp-read h3,.dela #approved-body li h3{font-size:18px}.dela .dp-t h4,.dela .dp-read h4,.dela #approved-body li h4{font-size:16px}.dp-read{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}.dp-read ul.dp-ul{margin:4px 0;padding:0 0 0 22px;list-style:disc}.dp-t u,.dp-read u{text-decoration:underline}" +
+    // Step 119f: the simple page. The big notice and the plan banner stay off an open document; the score sits at the top of the side card.
+    ".ew-doc>.notice-wrap,.ew-doc>.limit-banner,.ew-doc .limit-banner{display:none}.ew-score{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.dela .ew-score-h{margin:0 0 4px;font-size:1rem}.ew-note{margin:0 0 8px}.ew-note summary{cursor:pointer;list-style:none}.ew-note summary::-webkit-details-marker{display:none}.ew-note-more{text-decoration:underline}" +
+    // Step 119h (M, G, H, I): the score that stays, the "AI review" tab in four parts, and the empty chat
+    ".ew-score.old .rv-num,.rv-res-num.old{opacity:.55}.ew-score-busy{margin-left:4px}.dela .ew-score-say{margin:6px 0 0;color:var(--muted)}.dela .rv-h{font-size:1rem;font-weight:700;margin:0 0 8px}.rv-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.rv-sec summary.rv-h{cursor:pointer;margin:0}.rv-sec[open] summary.rv-h{margin-bottom:8px}.rv-res-num{font-size:1.1rem}.dela .rv-when,.dela .rv-say{margin:6px 0 0}.dela .rv-say{color:var(--muted)}.dela .rv-sum{margin:8px 0 0}.rv-result{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.rv-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 4px}.rv-ct{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:10px;padding:6px 2px;text-align:center;font-size:10px;min-width:0;line-height:1.2;color:var(--muted)}.rv-ct b{font-size:1.1rem;color:var(--ink)}.dela .rv-g{font-size:.85rem;font-weight:700;color:var(--muted);margin:14px 0 4px}.rv-group .rv-item:first-of-type{border-top:0}.rv-item{padding:8px 0}.dela .rv-top{display:flex;gap:6px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:2px 0;font:inherit;color:inherit;cursor:pointer;min-height:0;box-shadow:none}.rv-caret{flex:none;color:var(--muted);transition:transform .15s}.rv-item.open .rv-caret{transform:rotate(90deg)}.rv-tt{display:flex;flex-direction:column;gap:2px;min-width:0}.rv-t{font-weight:700}.dela .rv-work{margin:6px 0 0 18px}.rv-more{display:none;padding:10px 0 2px 18px}.rv-item.open .rv-more{display:block}.rv-line{margin-top:12px}.rv-lab{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:3px}.dela .rv-line p,.dela .rv-line .rv-quote{margin:0}.rv-about-list{margin:0;padding-left:18px}.rv-about-list li{margin:4px 0}.ew-askbody.chatty.ew-empty{overflow-y:auto}.ew-askbody.chatty .chat.empty{flex:none;margin:4px 0 0;overflow:visible}.ew-starters{display:flex;flex-wrap:wrap;gap:6px;flex:none;padding-bottom:4px}.dela .ew-start{min-height:0;padding:5px 10px;font-size:13px}" +
+    D.darkCss(".rv-quote{background:#232838}") +
+    // Step 119h, release 4: the guiding chat (questions with answers to click, the draft card, the chip, the ✦ buttons)
+    ".gc-top{display:flex;gap:6px 12px;align-items:center;flex:none;flex-wrap:wrap}.gc-top .grow{flex:1 1 auto}.dela .gc-top .linkish{font-size:13px}.ew-askbody.chatty .gc-chat{margin:0}" +
+    ".dela .gc-turn{max-width:100%;width:100%;box-sizing:border-box;white-space:normal}.gc-turn>p{margin:0 0 6px;white-space:pre-wrap}.gc-turn>p:last-child{margin-bottom:0}.dela .gc-q{font-weight:700}.gc-wait{color:var(--muted)}" +
+    ".gc-choices{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.dela .gc-choice{min-height:0;padding:6px 12px;font-size:14px;white-space:normal;text-align:left;max-width:100%}.gc-fixed{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line)}.dela .gc-fixed .gc-fix{font-size:13px;color:var(--muted)}" +
+    ".gc-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 0;background:var(--bg);overflow-wrap:anywhere}.gc-card-h{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.gc-card .gc-for{margin:2px 0 0}.gc-card.replaced,.gc-card.undone{opacity:.7}" +
+    ".gc-words>p,.gc-words>ul{margin:6px 0 0}.gc-words>ul{padding-left:20px}.dela .gc-words .gc-f{font-size:12.5px;font-weight:700;color:var(--muted);margin-top:8px}.gc-step{margin:6px 0 0}.gc-step .gc-step-t{margin:0}.gc-step .gc-chips{margin-top:4px}" +
+    ".gc-assumed,.gc-confirm{margin:10px 0 0;font-size:13.5px}.gc-assumed ul,.gc-confirm ul{margin:4px 0 0;padding-left:20px}.gc-old{margin:10px 0 0}.gc-old-s{cursor:pointer;color:var(--brand);text-decoration:underline;text-underline-offset:3px;font-size:13.5px;list-style:none}.gc-old-s::-webkit-details-marker{display:none}" +
+    ".gc-was{border-left:3px solid var(--line);padding-left:10px;color:var(--muted);margin-top:6px}.dela .gc-acts{gap:8px;margin:10px 0 0;flex-wrap:wrap}.dela .gc-card .gc-say{margin:8px 0 0}.dela .gc-err{margin:0}.dela .gc-cost{margin:2px 0 0;flex:1 0 100%}" +
+    ".gc-chiprow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.gc-chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;min-width:0;background:var(--pink);color:var(--pink-ink);border:1px solid var(--pink-ink);border-radius:999px;padding:1px 3px 1px 12px;font-size:13px;font-weight:700}.gc-chip-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}" +
+    ".dela .gc-x{background:transparent;border:0;box-shadow:none;min-height:0;min-width:26px;width:26px;height:26px;padding:0;border-radius:50%;color:inherit;font:inherit;font-weight:700;line-height:1;cursor:pointer;flex:none}.dela .gc-x:hover{background:var(--card)}" +
+    ".dp-page .gc-on{background:var(--pink);box-shadow:0 0 0 2px var(--pink-ink);border-radius:12px}.dp-page .dp-sec.gc-on{box-shadow:0 0 0 8px var(--pink),0 0 0 10px var(--pink-ink)}" +
+    ".dp-sec.gc-sec{position:relative}.dp-sec.gc-sec>.dp-h{padding-right:124px}.dela .gc-sec-b{position:absolute;top:-4px;right:0;background:transparent;border:0;box-shadow:none;min-height:32px;min-width:32px;padding:4px 8px;border-radius:8px;color:var(--pink-ink);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}.dela .gc-sec-b:hover{background:var(--soft)}" +
+    ".dela .dp-tb.gc-step-b,.dela .dp-tb.gc-dec-b{color:var(--pink-ink);font-size:15px}.dela .dp-addrow .dp-add.dp-add-ai:not(:hover):not(:focus-visible):not(.end){border-color:transparent}" +
+    ".dp-addrow{display:flex;gap:4px;justify-content:center;align-self:center;height:16px;margin:-2px 0}.dp-addrow .dp-add{margin:0}.dp-addrow.end{align-self:flex-start;height:auto;margin:8px 0 0;gap:8px;flex-wrap:wrap}.dela .dp-addrow .dp-add.end{margin:0}" +
+    D.darkCss(".dp-menu{box-shadow:0 12px 32px rgba(0,0,0,.5)}.dela .dp-menu-i.bad{color:#ff9d94}") +
+    ".dela.nl .dp-fmt.docked{position:static;box-shadow:none;border:0;padding:0;margin:0;background:transparent;visibility:visible;max-width:100%}.ew-toolbar.has-fmt .ew-tb-static,.ew-toolbar.has-fmt-undo .ew-tb-undo{display:none}.ew-tb-static,.ew-tb-undo{display:inline-flex;align-items:center;gap:2px}" +
+    // Step 119h: the document page on a phone. The columns are placed by name, so a part that is not there can never
+    // move the document; a phone gets a two-row header, a formatting bar that scrolls inside itself, a bar at the
+    // bottom and full-screen sheets; the plan banner is off the document page at every width.
+    ".ew-grid{grid-template-areas:'doc'}.ew-grid.o{grid-template-areas:'out doc'}.ew-grid.a{grid-template-areas:'doc ask'}.ew-grid.o.a{grid-template-areas:'out doc ask'}.ew-grid>.ew-outline{grid-area:out}.ew-grid>.dp-wrap{grid-area:doc;min-width:0}.ew-grid>.ew-ask{grid-area:ask}" +
+    ".ew-grid.narrow{grid-template-areas:'doc'}.ew-grid.narrow.o,.ew-grid.narrow.a{grid-template-areas:'side' 'doc'}.ew-grid.narrow>.ew-outline,.ew-grid.narrow>.ew-ask{grid-area:side}.ew-grid.phone,.ew-grid.phone.o,.ew-grid.phone.a{grid-template-areas:'doc';padding-bottom:76px}.dela.ew-docpage .limit-banner{display:none!important}" +
+    ".ew-head.phone{padding:8px 10px;border-radius:12px;margin-top:8px}.ew-head.phone .ew-head-top{flex-wrap:nowrap;gap:6px}.ew-head.phone .ew-title-box{min-width:0}.ew-head.phone .ew-title,.ew-head.phone #dp-id{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}.ew-head.phone .ew-title{font-size:1rem}.ew-head.phone #dp-id{font-size:12px}.ew-head.phone .ew-head-top>button,.ew-head.phone .ew-more-box{flex:none}" +
+    ".ew-head-row2{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.ew-head.phone .ew-area{flex:1 1 130px;min-width:0}.dela .ew-head.phone .ew-area-sel{width:100%;max-width:100%}.ew-head.phone .dp-status:empty{display:none}.ew-bar.phone{margin:6px 2px}.dela .ew-stage1{margin:0;font-size:13px;font-weight:600;color:var(--muted);background:none;border:0;border-radius:6px;padding:4px 2px;min-height:0;cursor:pointer;text-align:left;box-shadow:none;text-decoration:underline dotted;text-underline-offset:3px}.ew-stages{align-items:center}.dela .ew-stage-b{display:inline-flex;gap:6px;align-items:center;background:none;border:0;border-radius:999px;padding:3px 8px 3px 3px;min-height:0;font:inherit;font-size:14px;color:var(--muted);cursor:pointer;box-shadow:none}.dela .ew-stage-b:hover,.dela .ew-stage-b[aria-expanded=true]{background:var(--soft,#f6f2f4)}.ew-stage-n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted);background:var(--card)}.ew-stages li.done .ew-stage-b{color:var(--ink)}.ew-stages li.done .ew-stage-n{border-color:#225839;background:#e7f4eb;color:#225839}.ew-stages li.now .ew-stage-b{color:var(--pink-ink);font-weight:700}.ew-stages li.now .ew-stage-n{background:var(--pink-ink);border-color:var(--pink-ink);color:#fff}.ew-stages li+li::before,.ew-stages li+li.done::before{margin:0 4px}.ew-guide{flex:1 1 100%;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px}.ew-guide-row{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}.dela .ew-guide-say{flex:1 1 260px;min-width:0;margin:0;font-size:14px}.ew-guide-stop{color:#9a2a1f}.ew-guide-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.dela .ew-guide-acts>p{flex:1 1 100%;margin:2px 0 0}.dela .ew-guide-alone{margin:4px 0 0;color:var(--muted)}.ew-stage-box{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;max-width:760px}.dela .ew-stage-box h3{margin:0;font-size:.95rem}.dela .ew-stage-box p{margin:6px 0 0;font-size:14px}.ew-bar.phone{display:block}.ew-bar.phone .ew-guide{margin-top:2px;padding:0;border:0;background:none;border-radius:0}.dela .ew-bar.phone .ew-guide-say{font-size:13px;flex-basis:100%}.ew-bar.phone .ew-guide-row{gap:6px}.ew-bar.phone .ew-guide-alone{display:none}.ew-score-top{display:flex;gap:8px;align-items:flex-start}.ew-score-top .ew-score-h{flex:1;min-width:0}.dela .ew-fold{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-height:0;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--muted);font-size:14px;line-height:1;cursor:pointer;box-shadow:none}.dela .ew-fold:hover{color:var(--ink)}.ew-score.folded{padding:6px 8px 6px 12px}.ew-score.folded .ew-score-top{align-items:center}.dela .ew-score-line{flex:1;min-width:0;margin:0;font-size:14px;font-weight:600}.ew-tabs{position:sticky;top:0;z-index:2;background:var(--card)}.ew-grip{position:absolute;left:0;top:0;bottom:0;width:9px;cursor:col-resize;touch-action:none;border-radius:14px 0 0 14px}.ew-grip::after{content:'';position:absolute;left:3px;top:50%;width:3px;height:36px;margin-top:-18px;border-radius:3px;background:var(--line)}.ew-grip:hover::after,.ew-grip.on::after,.ew-grip:focus-visible::after{background:var(--pink-ink)}.ew-grip:focus{outline:none}.ew-grip:focus-visible::after{height:72px;margin-top:-36px;width:4px}.ew-grid:not(.phone) .ew-tb-static{flex-wrap:wrap;max-width:100%}.ew-grid.narrow .ew-grip{display:none}.dela .notice.ew-line{padding:6px 10px;margin:6px 0;font-size:13px;border-radius:10px}" +
+    // The formatting bar on a phone and on a tablet-size screen (Stacey 2026-12-13: one row that scrolled sideways looked cut off, "Table" read "Tab"): it wraps onto as many rows as it needs, every button whole and at least 36 pixels tall. It stays at the top of the screen while it is short; a tall one ("loose", set in app/dela-app.js) goes up with the page.
+    ".ew-grid.phone .ew-toolbar{top:0;max-width:100%;padding:4px 6px;border-radius:10px;margin:0}.ew-grid.narrow .ew-toolbar{flex-wrap:wrap;overflow:visible;row-gap:2px}.ew-grid.narrow .ew-toolbar:not(.has-fmt) .ew-tb-static,.ew-grid.narrow .ew-toolbar:not(.has-fmt-undo) .ew-tb-undo{display:contents}.ew-grid.narrow .ew-toolbar .dp-fmt-row{flex-wrap:wrap;min-width:0;max-width:100%}.dela .ew-grid.phone .ew-tb-b{padding:6px 8px}.ew-grid.phone .ew-tb-gap{margin:0 3px}.dela.nl .ew-grid.narrow .ew-toolbar .dp-fmt.docked{max-width:100%;min-width:0}.dela .ew-grid.narrow .ew-toolbar button,.dela.nl .ew-grid.narrow .ew-toolbar .dp-fmt button.dp-fmt-b{min-height:36px;white-space:nowrap}.dela .ew-grid.narrow .ew-toolbar select,.dela.nl .ew-grid.narrow .ew-toolbar .dp-fmt select{min-height:36px}.ew-grid.narrow .ew-toolbar.loose{position:static}.ew-grid.phone .dp-main{gap:10px}" +
+    ".ew-dock{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 12px;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(11,18,32,.08)}.ew-dock.low{padding-bottom:calc(8px + env(safe-area-inset-bottom))}.ew-head.phone .ew-menu{max-height:70vh;overflow-y:auto}.dela .ew-dock-b{min-height:44px;justify-content:center;text-align:center;font-weight:700;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dela .ew-dock-b.on{border-color:var(--pink-ink);color:var(--pink-ink);background:var(--pink)}" +
+    ".ew-grid.phone>.ew-outline,.ew-grid.phone>.ew-ask{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;max-height:none;z-index:90;margin:0;border:0;border-radius:0;box-shadow:none;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}.ew-grid.phone>.ew-outline{overflow-y:auto;overscroll-behavior:contain}.ew-grid.phone .ew-askbody,.ew-grid.phone .ew-askbody .chat{overscroll-behavior:contain}.dela .ew-grid.phone .ew-close{min-height:40px}.dela .ew-grid.phone .ew-link{padding:12px 10px;font-size:16px}" +
+    // Step 119h, F7 (Stacey's mockup of 2026-12-13): the header of the document page in three rows, and the banner under it
+    ".ew-head:not(.phone){padding:0}.ew-row1{display:flex;align-items:center;gap:8px;padding:4px 10px;border-bottom:1px solid var(--line)}.ew-r1{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end}.ew-r1>*+*{border-left:1px solid var(--line)}.dela .ew-r1b{display:inline-flex;gap:7px;align-items:center;background:none;border:0;box-shadow:none;min-height:34px;padding:4px 12px;margin:0;font:inherit;font-size:14px;font-weight:600;color:var(--pink-ink);cursor:pointer;text-decoration:none;border-radius:8px;white-space:nowrap}.dela .ew-r1b:hover,.dela .ew-r1b.on,.dela .ew-r1b[aria-expanded=true]{background:var(--pink)}.dela .ew-r1b.ew-back{padding-left:6px}.dela .ew-head .ew-ic{display:inline-flex;flex:none}.dela .ew-head .ew-ic svg.ic,.dela .ew-pencil svg.ic,.dela .ew-guide-ic svg.ic{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ew-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--pink-ink);color:#fff;font-size:11px;font-weight:700}.ew-head:not(.phone) .ew-head-top{padding:12px 16px 12px;align-items:flex-start;gap:10px 16px}.ew-head:not(.phone) .ew-title-box{flex:1 1 320px;min-width:0}.ew-title-row{display:flex;gap:8px;align-items:center}.ew-head:not(.phone) .ew-title{font-size:1.65rem;line-height:1.2;font-weight:800;letter-spacing:-.01em}.dela .ew-pencil{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:0;padding:0;margin:0;border:0;border-radius:8px;background:none;box-shadow:none;color:var(--pink-ink);cursor:pointer}.dela .ew-pencil:hover{background:var(--pink)}.dela .ew-pencil svg.ic{width:19px;height:19px}.ew-sub{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;row-gap:4px;margin-top:-4px;font-size:14px;color:var(--muted)}.ew-si{display:inline-flex;align-items:center;min-width:0}.ew-si+.ew-si::before{content:'·';margin:0 8px;color:var(--muted);font-weight:700}.ew-area.ew-si:empty{display:none}.ew-area-chip{position:relative;display:inline-flex;align-items:center;gap:3px;padding:2px 6px 2px 8px;margin:0 -6px 0 -8px;border-radius:999px;color:var(--ink);font-weight:600;cursor:pointer;max-width:260px}.ew-area-chip:hover{background:var(--soft,#f6f2f4)}.ew-area-chip:focus-within{outline:2px solid var(--pink-ink);outline-offset:1px}.ew-area-lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dela .ew-area-chip .ew-ic svg.ic{width:14px;height:14px}.dela .ew-area-chip .ew-area-sel{position:absolute;left:0;top:0;width:100%;height:100%;min-height:0;max-width:none;margin:0;padding:0;border:0;opacity:0;cursor:pointer}.ew-area-text{color:var(--ink);font-weight:600}.dela .ew-head:not(.phone) .ew-saved{display:inline-flex;align-items:center;background:none;border:0;padding:0;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap}.dela .ew-head:not(.phone) .ew-saved.ready{color:#21613d}.dela .ew-head:not(.phone) .ew-saved.off{color:#8a5a00;font-weight:700}.ew-head:not(.phone) .ew-saved.ready::before{content:'✓';display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:6px;border-radius:50%;background:#2f7d4f;color:#fff;font-size:11px;font-weight:700}.ew-head:not(.phone) .ew-saved.off::before{content:'!';display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:6px;border-radius:50%;background:#b7791f;color:#fff;font-size:11px;font-weight:700}.dela .ew-details-b{display:inline-flex;gap:4px;align-items:center;background:none;border:0;box-shadow:none;min-height:0;padding:2px 4px;margin:0 -4px;border-radius:6px;font:inherit;font-size:14px;color:var(--muted);cursor:pointer}.dela .ew-details-b:hover,.dela .ew-details-b.on{color:var(--ink)}.ew-details-arrow svg{transition:transform .15s}.ew-details-b.on .ew-details-arrow svg{transform:rotate(180deg)}.ew-details{margin:0 16px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft,#f6f2f4);display:grid;gap:6px;font-size:14px;max-width:640px}.ew-details[hidden]{display:none}.ew-det{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:baseline}.ew-det-k{flex:0 0 150px;font-size:13px;font-weight:700;color:var(--muted)}.ew-det .dp-status{font-size:14px;color:var(--ink)}.ew-det .dp-status:empty::after{content:'No changes since you opened it.';color:var(--muted)}.ew-head-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-left:auto}.dela .ew-head .ew-tog{display:inline-flex;gap:7px;align-items:center;white-space:nowrap}.dela .ew-head .ew-save{font-weight:700}.ew-bar:not(.phone){display:block;margin:10px 0;padding:8px 14px 10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.ew-bar:not(.phone) .ew-stages{font-size:13px}.ew-bar:not(.phone) .ew-stages li,.dela .ew-bar:not(.phone) .ew-stage-b{font-size:13px}.ew-bar:not(.phone) .ew-stage-n{width:20px;height:20px;font-size:11px}.ew-bar:not(.phone) .ew-guide{border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:8px 0 0;margin-top:6px}.ew-bar:not(.phone):has(.ew-guide.warn){background:#fff6e6;border-color:#e9b65c}.ew-bar:not(.phone) .ew-guide.warn{border-top-color:#edd3a2}.ew-guide-row{align-items:center}.ew-guide-ic{flex:none;color:#b7791f}.dela .ew-guide-ic svg.ic{width:30px;height:30px}.dela .ew-guide.warn .ew-guide-stop{color:var(--ink)}.ew-bar:not(.phone) .ew-guide.warn .ew-guide-stop{display:block;font-size:1.05rem}.ew-bar:not(.phone) .ew-guide.warn .ew-guide-what{display:block}.dela .ew-guide-note{margin:6px 0 0;font-size:12.5px;color:var(--muted)}.dela .ew-guide-note .linkish{font-size:inherit}.dela .ew-stage-link{color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:2px}.ew-bar.phone .ew-guide-ic{display:none}.ew-bar.phone .ew-guide.warn .ew-guide-acts>span:has(button:disabled){display:none}.ew-head.phone .ew-head-row2 .ew-saved{white-space:nowrap}" +
+    D.darkCss(".ew-head:not(.phone) .ew-saved{background:none;color:#a7adbb}.ew-head:not(.phone) .ew-saved.ready{color:#a9e1ba;background:none}.ew-head:not(.phone) .ew-saved.off{color:#f0c668;background:none}.ew-head:not(.phone) .ew-saved.ready::before{background:#a9e1ba;color:#14251b}.ew-head:not(.phone) .ew-saved.off::before{background:#f0c668;color:#2a2108}.ew-r1b,.ew-pencil{color:#f6b3ca}.ew-r1b:hover,.ew-r1b.on,.ew-r1b[aria-expanded=true],.ew-pencil:hover{background:#3a1f2c}.ew-count{background:#f6b3ca;color:#1c2130}.ew-area-chip:hover{background:#2a3042}.ew-area-chip:focus-within{outline-color:#f6b3ca}.ew-details{background:#232838}.ew-bar:not(.phone):has(.ew-guide.warn){background:#33270f;border-color:#8a6a2a}.ew-bar:not(.phone) .ew-guide.warn{border-top-color:#5c4a1c}.ew-guide-ic{color:#f0c668}.ew-stage-link{color:#f19ab8}.ew-guide.warn .ew-guide-stop{color:#e8eaf0}") +
+    // (a dark rule is written without ".dela" in front: D.darkCss adds it)
+    D.darkCss(".ew-stages li.done .ew-stage-n{background:#203c2f;border-color:#a9e1ba;color:#a9e1ba}.ew-stages li.now .ew-stage-n{background:#f6b3ca;border-color:#f6b3ca;color:#1c2130}.ew-stages li.now .ew-stage-b{color:#f6b3ca}.ew-stage-b:hover,.ew-stage-b[aria-expanded=true]{background:#2a3042}.ew-guide-stop{color:#ffb0a6}.ew-grip:hover::after,.ew-grip.on::after,.ew-grip:focus-visible::after{background:#f6b3ca}.ew-dock .ew-dock-b.on{background:#3a1f2c;color:#f6b3ca;border-color:#f6b3ca}.ew-dock{box-shadow:0 -4px 14px rgba(0,0,0,.5)}.ew-outline .ew-link.on{background:#3a1f2c;color:#f6b3ca}") +
+    // The tablet-size document page (Stacey 2026-12-13): the document at the left and the same "Ask Dela AI" card at the
+    // right as on a wide screen, as tall as the screen. The card keeps its usual width while the document has 380 pixels,
+    // then narrows to 300. "Outline" opens over the left of the document. The cards that are not in "Ask Dela AI" (linked
+    // checklist, feedback, images) sit under the document whenever the card is open and on every smaller page, never in
+    // a column of their own beside it.
+    ".ew-grid.tab.a,.ew-grid.tab.o.a{grid-template-columns:minmax(0,1fr) clamp(300px,var(--ew-ask-w,340px),max(300px,100% - 396px));grid-template-areas:'doc ask'}.ew-grid.tab.o{grid-template-areas:'doc'}" +
+    ".ew-grid.tab>.ew-ask{grid-area:ask;top:12px;z-index:auto;max-height:none;height:calc(100vh - 24px);box-shadow:none}.ew-grid.tab>.ew-ask>.row>.ew-close{display:none}" +
+    ".ew-grid.tab>.ew-outline{grid-area:doc;justify-self:start;align-self:start;position:sticky;top:12px;width:min(260px,100%);max-height:calc(100vh - 24px);z-index:6;border-color:var(--line);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 8px 24px rgba(0,0,0,.2)}" +
+    ".ew-grid.a .dp-grid,.ew-grid.a .dp-grid.panel,.ew-grid.narrow .dp-grid,.ew-grid.narrow .dp-grid.panel{grid-template-columns:minmax(0,1fr)}.ew-grid.a .dp-side,.ew-grid.narrow .dp-side{position:static;max-height:none;overflow:visible}.ew-grid.a .dp-main .ck-jump,.ew-grid.narrow .dp-main .ck-jump{display:block}" +
+    // A closed dropdown on the document page is never wider than its column (the words of its open list are cut in app/dela-app.js, ewSelFit)
+    // Step 125: the document page uses the full width (Stacey 2026-12-13: it stopped at 1120px), the folded step
+    // facts, pictures in the chat, drafts that change several parts and the "Work on ... next" buttons
+    ".dela .wrap.ew-doc,.dela.nl .wrap.ew-doc{max-width:none}.dp-facts-b{font:inherit;font-size:12.5px;background:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px;cursor:pointer;color:var(--ink)}.dp-facts-b:hover{background:var(--soft)}.dp-facts-c{display:inline-block;width:10px}" +
+    ".dp-facts{flex-basis:100%;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:6px 0 0;padding:8px 12px;background:var(--soft);border:1px solid var(--line);border-radius:10px;font-size:13px}.dp-facts dt{font-weight:700;margin:0}.dp-facts dd{margin:0;overflow-wrap:anywhere}" +
+    ".gc-pics{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.gc-pic{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--soft)}.gc-pic-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 2px;background:var(--card)}.gc-pic-th{width:28px;height:28px;object-fit:cover;border-radius:999px}" +
+    ".gc-part{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.gc-part-h{font-weight:700;margin:0 0 4px}.gc-also{margin-top:8px}.gc-also-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.gc-left-q{margin-left:6px}.ew-picrow{display:flex}.ew-picrow .gc-pic-b{margin-top:6px}.gc-left-tip{margin-top:6px;font-size:13px}" +
+    ".dela.ew-docpage select{max-width:100%;min-width:0}.dela.ew-docpage .ew-grid.narrow select{text-overflow:ellipsis}" +
+    ".ew-grid.tab .ew-toolbar{max-width:100%;min-width:0}.ew-grid.tab .ew-toolbar .dp-fmt-row{flex-wrap:wrap}" +
+    D.darkCss(".ew-grid.tab>.ew-ask{box-shadow:none}.ew-grid.tab>.ew-outline{box-shadow:0 8px 24px rgba(0,0,0,.55)}") +
+    // Stacey 2026-12-13 ("the chat feels tight"): "Ask Dela AI" popped out into a window over the page, the round button
+    // it folds to, and a message box that starts one line tall with "Send" beside it
+    ".ew-askhead{gap:6px;flex-wrap:wrap;align-items:center}.ew-hslot{display:inline-flex;gap:4px 10px;align-items:center;flex-wrap:wrap}.dela .ew-hslot .linkish{font-size:13px}.dela .ew-ask .ew-pop-b{padding:3px 10px;min-height:0;font-size:13px}" +
+    ".ew-ask.ew-pop{position:fixed;top:auto;left:auto;z-index:80;max-height:none;margin:0;box-shadow:0 14px 40px rgba(0,0,0,.28)}.ew-ask.ew-pop.min{display:none}.ew-ask.ew-pop.moving{user-select:none}" +
+    ".ew-pop-bar{cursor:move;user-select:none;touch-action:none;flex-wrap:nowrap;padding-left:8px}.ew-pop-bar .ew-h{white-space:nowrap}.ew-pop-score{font-weight:700;font-size:13px;color:var(--muted);white-space:nowrap}" +
+    ".ew-pop-grip{position:absolute;width:16px;height:16px;z-index:2;touch-action:none;cursor:nwse-resize}.ew-pop-grip.tl{left:0;top:0}.ew-pop-grip.br{right:0;bottom:0;background:linear-gradient(135deg,transparent 0 50%,var(--line) 50% 60%,transparent 60% 70%,var(--line) 70% 80%,transparent 80%)}.ew-pop-grip:focus-visible{outline:2px solid var(--pink-ink)}" +
+    ".dela .ew-bubble{position:fixed;right:16px;bottom:16px;z-index:80;display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:12px 18px;font-weight:700;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.28)}.ew-bubble-dot{position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#d92d20;border:2px solid var(--card)}" +
+    ".ew-askbody .ew-composer{padding:8px 10px;border-radius:14px}.ew-composer .ew-note{margin:0 0 6px}.ew-sendrow{display:flex;gap:8px;align-items:flex-end}.ew-sendrow>button{flex:none}" +
+    ".dela .ew-askbody .composer textarea.ew-ta{flex:1 1 auto;width:auto;min-width:0;min-height:0;max-height:none;resize:none;line-height:1.4;padding:7px 10px;margin:0;box-sizing:border-box}" +
+    ".ew-composer>[role=status]{display:block;margin-top:4px}.ew-composer>[role=status]:empty{display:none}.dela .gc-acts{flex-wrap:nowrap}.dela .gc-acts>button{flex:0 1 auto;min-width:0;white-space:nowrap}.gc-credits a{font-weight:700;text-decoration:underline}" +
+    D.darkCss(".ew-ask.ew-pop{box-shadow:0 14px 40px rgba(0,0,0,.65)}.ew-bubble{box-shadow:0 8px 24px rgba(0,0,0,.65)}.ew-bubble-dot{border-color:#1c2130}.gc-credits a{color:#8cc4ff}") +
     ".dela.nl .dp-fmt button.dp-fmt-b{background:transparent;border:1px solid transparent;border-radius:7px;min-width:34px;min-height:32px;padding:2px 9px;color:var(--ink);font-weight:600;font-size:14px;box-shadow:none}.dela.nl .dp-fmt button.dp-fmt-b:hover,.dela.nl .dp-fmt button.dp-fmt-b:focus-visible{background:var(--soft);border-color:var(--line)}" +
     ".dela.nl .dp-fmt button.dp-fmt-b.b{font-weight:800}.dela.nl .dp-fmt button.dp-fmt-b.i{font-style:italic;font-family:Georgia,serif}.dela.nl .dp-fmt button.dp-fmt-b.on{background:var(--pink-ink);color:#fff}.dela.nl .dp-fmt input.dp-fmt-url{width:260px;max-width:60vw;min-height:32px;padding:2px 8px;margin:0;font-size:14px}.dp-fmt-note{color:var(--bad);flex-basis:100%;padding:0 4px}.dp-fmt-note:empty{display:none}" +
+    // Highlights (Stacey 2026-12-13): three named tints, darker in dark mode with light words (4.5:1 or better). The
+    // same values as FMT_HL in app/dela-app.js. A highlight shows only while its tint is on the element.
+    ".dela{--hl-yellow:#fff3a3;--hl-pink:#ffd1e3;--hl-green:#c9f2d0;--hl-ink:#1c2230}" +
+    D.darkCss(".dela{--hl-yellow:#5c4a00;--hl-pink:#6b2145;--hl-green:#1f5132;--hl-ink:#fdfbf5}") +
+    ".dela .dp-hl[data-hl][style*=background]{color:var(--hl-ink);border-radius:3px;padding:0 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}.dela .dp-hl[data-hl=yellow][style*=background]{background-color:var(--hl-yellow)!important}.dela .dp-hl[data-hl=pink][style*=background]{background-color:var(--hl-pink)!important}.dela .dp-hl[data-hl=green][style*=background]{background-color:var(--hl-green)!important}.dela .dp-hl[data-hl][style*=background] a,.dela a .dp-hl[data-hl][style*=background]{color:inherit}" +
+    ".dp-hl-ic,.dp-hl-sw{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid var(--muted);vertical-align:-2px;margin-right:6px;background:var(--hl-yellow)}.dp-hl-sw[data-hl=pink]{background:var(--hl-pink)}.dp-hl-sw[data-hl=green]{background:var(--hl-green)}.dp-hl-sw.none{background:linear-gradient(to top left,transparent 44%,var(--muted) 45%,var(--muted) 55%,transparent 56%)}" +
+    ".dela.nl .dp-fmt .dp-fmt-row.dp-fmt-hlrow{flex-wrap:wrap;gap:4px;max-width:calc(100vw - 28px)}.dela.nl .dp-fmt button.dp-fmt-b.dp-fmt-hlc{min-height:36px;min-width:36px;border-color:var(--line);white-space:nowrap}.dela.nl .ew-grid.phone .ew-toolbar .dp-fmt-row.dp-fmt-hlrow{flex-wrap:wrap;flex:0 1 auto;max-width:calc(100vw - 48px);padding-right:0}" +
+    // Step 144: the new Community (the mockups in docs/mockups/community), in the app's own colours so dark mode follows
+    ".hb-head{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px 0;margin-bottom:16px}.dela.nl .hb-head h1{margin:0}.hb-sub{color:var(--muted);margin:3px 0 0}" +
+    ".hb-search{display:flex;align-items:center;gap:9px;margin:14px 0 8px;border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:var(--bg);color:var(--muted)}.dela.nl .hb-search input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);padding:6px 0;outline-offset:4px;box-shadow:none}" +
+    ".dela.nl button.hb-link{background:transparent;border:0;border-radius:6px;color:var(--brand);font-weight:700;font-size:14px;padding:4px 2px;min-height:0}.dela.nl button.hb-link:hover{text-decoration:underline}" +
+    ".hb-nav,.hb-spacetabs{display:flex;gap:4px;flex-wrap:wrap}.dela.nl .hb-nav button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);font-weight:600;padding:10px 10px 11px;min-height:0}.dela.nl .hb-nav button[aria-selected=true]{border-bottom-color:var(--brand);color:var(--brand);font-weight:800}" +
+    ".hb-spacetabs{gap:8px;margin:0 0 14px}.dela.nl .hb-spacetabs button{background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-weight:600;padding:8px 12px;min-height:0}.dela.nl .hb-spacetabs button[aria-selected=true]{background:var(--pink);border-color:var(--brand);color:var(--pink-ink);font-weight:800}" +
+    ".hb-overview{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(220px,1fr);gap:16px;align-items:start}.hb-stack{display:flex;flex-direction:column;gap:16px;min-width:0}@media (max-width:900px){.hb-overview{grid-template-columns:1fr}}" +
+    ".hb-panel{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px;min-width:0}.hb-panel-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.dela.nl .hb-panel h2{font-size:17px;margin:0}.hb-panel-h small{color:var(--muted);display:block;margin-top:2px}" +
+    ".hb-welcome{background:linear-gradient(120deg,var(--pink),var(--card) 83%)}.dela.nl .hb-welcome h2{font-size:22px;line-height:1.25;max-width:420px}.hb-welcome p{color:var(--muted);margin:6px 0 12px;max-width:460px}" +
+    ".hb-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}.dela.nl .hb-heading h2{margin:0;font-size:20px}.hb-heading p{margin:4px 0 0;color:var(--muted)}" +
+    ".hb-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.dela.nl button.hb-chip{background:var(--card);border:1px solid var(--line);border-radius:7px;color:var(--muted);font-weight:600;font-size:13px;padding:5px 10px;min-height:0}.dela.nl button.hb-chip[aria-pressed=true]{background:var(--pink);border-color:var(--brand);color:var(--pink-ink);font-weight:800}" +
+    ".hb-tag{display:inline-flex;align-items:center;gap:4px;background:var(--pink);color:var(--pink-ink);font-size:12px;font-weight:700;border-radius:5px;padding:2px 7px;white-space:nowrap}.hb-tag.green{background:#eaf5ef;color:#266c51}.hb-tag.neutral{background:var(--soft);color:var(--muted)}.hb-tag.bad{background:var(--soft);color:var(--bad)}" +
+    ".hb-row{display:flex;gap:10px;padding:12px 0;border-top:1px solid var(--line);align-items:flex-start}.hb-row:first-child{border-top:0}.hb-row-main{min-width:0;flex:1}" +
+    ".hb-av,.hb-ico{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:var(--pink);color:var(--pink-ink);font-weight:700;font-size:12px}.hb-ico{border-radius:8px;background:var(--sel);color:var(--brand)}.hb-ico .ic{width:16px;height:16px}" +
+    ".dela.nl button.hb-title{background:transparent;border:0;border-radius:4px;color:var(--ink);font-weight:700;text-align:left;padding:0;line-height:1.35;min-height:0;overflow-wrap:anywhere}.dela.nl button.hb-title:hover{color:var(--brand);text-decoration:underline}" +
+    ".hb-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}.hb-count{display:inline-flex;align-items:center;gap:3px;color:var(--muted);font-size:13px;white-space:nowrap}.hb-count .ic{width:14px;height:14px}.hb-none{margin:6px 0}.hb-pager{margin-top:8px;gap:8px;flex-wrap:wrap}" +
+    ".dela.nl button.hb-space,.dela.nl button.hb-tile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;color:var(--ink);padding:10px 0;font-weight:400;min-height:0}.dela.nl button.hb-space:first-of-type{border-top:0}.hb-space strong,.hb-tile strong{display:block;font-size:14px}.hb-space small,.hb-tile small{display:block;color:var(--muted);font-size:12px}.hb-space>.ic{width:14px;height:14px;color:var(--muted)}" +
+    ".hb-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.dela.nl button.hb-tile{border:1px solid var(--line);border-radius:10px;padding:12px}.dela.nl button.hb-tile:hover,.dela.nl button.hb-space:hover strong{border-color:var(--brand);color:var(--brand)}" +
+    ".hb-eventline{display:flex;gap:12px;align-items:flex-start}.dela.nl .hb-eventline h3{margin:0;font-size:15px;overflow-wrap:anywhere}.hb-toolbar{margin:4px 0}.dela.nl .hb-toolbar input{width:100%}" +
+    ".dela-modal.hb-modal{width:min(680px,calc(100% - 24px))}.hb-callout.hb-callout-s{padding:7px 10px;font-size:13px;margin:0 0 8px}.hb-callout{display:flex;gap:8px;align-items:flex-start;background:var(--pink);color:var(--pink-ink);border-radius:8px;padding:10px 12px;font-weight:600;margin:10px 0}.hb-callout .ic{width:16px;height:16px;flex:none;margin-top:2px}" +
+    ".hb-field{margin:12px 0}.hb-field label{display:block;font-weight:700;margin-bottom:4px}.dela.nl .hb-field input,.dela.nl .hb-field select,.dela.nl .hb-field textarea,.dela.nl .hb-post textarea,.dela.nl .hb-post input.hb-e-title{width:100%}.hb-aud{display:block;color:var(--muted);margin-top:4px}.hb-msg{color:var(--bad);min-height:1em;margin-top:6px}" +
+    ".dela.nl h2.hb-t-title{font-size:20px;margin:0 0 10px;overflow-wrap:anywhere}.dela.nl h3.hb-replies-h{font-size:15px;margin:16px 0 4px}.hb-post{border-top:1px solid var(--line);padding:12px 0}.hb-post.first{border-top:0;padding-top:0}.hb-post.answer{background:#eaf5ef;border-radius:10px;border-top:0;padding:12px}.hb-post.gone{opacity:.85}" +
+    ".hb-post-h{display:flex;gap:10px;align-items:center}.hb-post-h .hb-meta{margin-top:0}.hb-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}.hb-acts{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}.hb-tools{flex-wrap:wrap;gap:8px;margin-top:6px}.hb-tools[hidden],.hb-acts[hidden]{display:none}.hb-post input.hb-e-title{margin:8px 0 6px}.hb-post textarea.hb-e-text{margin-top:8px}" +
+    ".hb-tag.pin{background:var(--pink);color:var(--pink-ink)}.hb-kids{margin:10px 0 0 15px;padding-left:16px;border-left:2px solid var(--line)}.hb-kids .hb-post:first-child{border-top:0;padding-top:0}.hb-kids .hb-av{width:28px;height:28px;flex-basis:28px;font-size:11px}.hb-post.answer .hb-kids .hb-post{background:transparent}" +
+    ".hb-to{color:var(--brand);font-weight:700}.hb-imgs,.hb-thumbs{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 0}.hb-img,.hb-thumb{display:inline-flex;flex-direction:column;gap:2px;align-items:flex-start;max-width:100%}.hb-img img{display:block;width:150px;height:110px;object-fit:cover;border:1px solid var(--line);border-radius:8px;background:var(--soft)}.hb-thumb img{display:block;width:72px;height:72px;object-fit:cover;border:1px solid var(--line);border-radius:8px}" +
+    ".dela.nl input.hb-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;padding:0;border:0}.hb-imgs-add{margin:10px 0 0;position:relative}.hb-sure{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);margin-top:8px;font-weight:400}.dela.nl .hb-sure input{width:auto;margin-top:2px;flex:none}" +
+    ".hb-closed{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:16px;line-height:1.5}.hb-replybox{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:var(--bg)}.dela.nl .hb-replybox textarea{width:100%}.hb-slot .hb-tools{margin-top:8px}.dela.nl button.hb-more{margin:2px 0}" +
+    ".hb-toolbar{display:flex;gap:8px;flex-wrap:wrap}.dela.nl .hb-toolbar input{flex:1 1 220px;width:auto;min-width:0}.dela.nl .hb-toolbar select{flex:0 1 220px;min-width:0}.hb-post{min-width:0}.hb-words{min-width:0}" +
+    "@media (max-width:640px){.hb-head{padding:14px 14px 0}.hb-panel{padding:12px}.hb-nav,.hb-spacetabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.dela.nl .hb-nav button,.dela.nl .hb-spacetabs button{flex:none;white-space:nowrap}.hb-heading{align-items:flex-start}.dela.nl .hb-welcome h2{font-size:19px}" +
+    ".dela-modal.hb-modal{width:calc(100% - 12px);max-height:calc(100% - 12px);padding:14px;border-radius:14px}.hb-kids{margin-left:6px;padding-left:10px}.hb-img img{width:120px;height:90px}.hb-acts{gap:6px 14px}.dela.nl .hb-toolbar select{flex:1 1 100%}.hb-tiles{grid-template-columns:1fr}.hb-row{gap:8px}.hb-pager{align-items:flex-start}.hb-post-h{align-items:flex-start}.hb-tag{white-space:normal}}" +
+    // Step 146: Community Marketplace and Resources: the groups in the row of links, the catalog cards, phone widths
+    ".hb-group{position:relative}.hb-group>summary{list-style:none;display:flex;align-items:center;gap:4px;cursor:pointer;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);font-weight:600;padding:10px 10px 11px;white-space:nowrap}.hb-group>summary::-webkit-details-marker{display:none}.hb-group>summary .ic{width:14px;height:14px;transform:rotate(90deg)}.hb-group>summary.on{border-bottom-color:var(--brand);color:var(--brand);font-weight:800}" +
+    ".hb-menu{position:absolute;left:0;top:100%;min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 9px 22px rgba(0,0,0,.14);z-index:6;padding:5px;display:flex;flex-direction:column}.dela.nl .hb-nav .hb-menu button{width:100%;text-align:left;border:0;border-radius:5px;padding:10px;color:var(--ink);white-space:nowrap}.dela.nl .hb-nav .hb-menu button:hover{background:var(--bg)}.dela.nl .hb-nav .hb-menu button[aria-selected=true]{background:var(--pink);color:var(--pink-ink);border-bottom-color:transparent}" +
+    ".hb-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.hb-cards>.hb-none,.hb-cards>.notice{grid-column:1/-1}.hb-listing{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}.hb-art{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--pink);color:var(--pink-ink);min-height:64px;padding:12px 16px}.hb-art .ic{width:30px;height:30px;opacity:.8;flex:none}.hb-art .hb-tag{white-space:normal}.hb-listing:nth-child(even) .hb-art{background:var(--sel);color:var(--brand)}" +
+    ".hb-lbody{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}.dela.nl .hb-lbody h3{font-size:16px;line-height:1.3;margin:0;overflow-wrap:anywhere}.hb-lbody p{margin:0;color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.hb-lrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted);min-width:0}.hb-lrow small{overflow-wrap:anywhere}.hb-price{font-weight:700;color:var(--brand)}.hb-lacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:4px}.hb-toolbar.hb-cat-tb{margin:0 0 12px}.hb-panel[hidden]{display:none}#hb-res-msg{margin-top:10px}#hb-res-msg a{font-weight:700}" +
+    "@media (max-width:640px){.hb-cards{grid-template-columns:1fr}.hb-nav.hb-nav-g{flex-wrap:wrap;overflow:visible;position:relative}.hb-nav-g .hb-group{position:static}.hb-nav-g .hb-menu{left:0;right:0;min-width:0}}" +
+    // Step 147: the Member Vault page (the mockups' vault frame, its "Coming soon" state, and a phone's width)
+    ".hb-vault{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;min-width:0}.hb-vault-bar{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:10px 14px;background:var(--soft);border-bottom:1px solid var(--line);color:var(--muted);font-size:13px}.hb-vault-bar span{display:inline-flex;align-items:center;gap:6px}.hb-vault-bar .ic{width:14px;height:14px}" +
+    ".dela.nl a.hb-vault-tab{color:var(--brand);font-weight:700;font-size:13px;text-decoration:underline}.hb-vault-hero{background:var(--pink);padding:24px;text-align:center}.hb-vault-hero .ic{width:32px;height:32px;color:var(--brand)}.dela.nl .hb-vault-hero h3{font-size:20px;margin:8px 0 4px}.hb-vault-hero p{margin:0;color:var(--pink-ink)}" +
+    ".hb-vault-body{padding:15px}.hb-vault-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.hb-vault-tile{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:15px;min-width:0}.hb-vault-tile .ic{width:21px;height:21px;color:var(--brand)}.dela.nl .hb-vault-tile h4{margin:8px 0 4px;font-size:15px}.hb-vault-tile p{margin:0;color:var(--muted);font-size:13px}" +
+    ".hb-vault-status{display:flex;align-items:center;gap:8px;padding:12px 14px;color:var(--muted)}.hb-vault-status[hidden],.hb-vault-slow[hidden]{display:none}.dela.nl .notice.hb-vault-slow{margin:12px 14px}.hb-vault iframe{display:block;width:100%;max-width:100%;border:0;background:#fff}.hb-vault-foot{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;margin:10px 0 0;color:var(--muted);font-size:13px}.hb-vault-team{margin:0 0 12px}.hb-vault-team p{margin:4px 0 0}" +
+    "@media (max-width:640px){.hb-vault-hero{padding:18px 12px}.hb-vault-body{padding:12px}.hb-vault-tiles{grid-template-columns:1fr}.hb-vault-bar{padding:10px 12px}}" +
+    // Step 148: My Programs and program tools (the pg- classes; phone rules at the end)
+    ".pg-row{display:flex;gap:12px;align-items:flex-start}.pg-grow{flex:1;min-width:0}.pg-card{margin-bottom:14px}.dela.nl .pg-card h3.pg-name,.dela.nl .pg-empty h3{margin:0;font-size:16px;overflow-wrap:anywhere}.pg-sum{color:var(--muted);margin:10px 0 12px;overflow-wrap:anywhere}" +
+    ".pg-ico{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:10px;background:var(--pink);color:var(--pink-ink);font-weight:800;font-size:14px}.pg-ico .ic{width:18px;height:18px}.pg-empty{display:flex;gap:12px;align-items:flex-start}.pg-empty p{margin:4px 0 0;color:var(--muted)}" +
+    ".dela.nl button.pg-crumb{display:inline-block;margin:0 0 10px;padding:4px 2px}.pg-head{margin:0 0 14px}.dela.nl .pg-head h2{margin:0;font-size:22px;overflow-wrap:anywhere}.dela.nl h3.pg-grp{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}" +
+    ".pg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pg-tool{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0}.pg-tool strong{overflow-wrap:anywhere}.pg-line{color:var(--muted);font-size:14px;overflow-wrap:anywhere;flex:1}.pg-hint{color:var(--muted);font-size:13px;margin:14px 0 0}" +
+    ".dela.nl a.pg-btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:6px 14px;border-radius:9px;background:var(--brand);color:#fff;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}.dela.nl a.pg-btn.o{background:transparent;color:var(--brand);border:1px solid var(--brand)}.dela.nl a.pg-btn:hover{filter:brightness(.95)}" +
+    ".pg-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}.pg-toolbar .pg-crumb{margin:0}.pg-frame{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;height:calc(100vh - 290px);min-height:440px}" +
+    ".pg-if{display:block;width:100%;height:100%;border:0;background:#fff;opacity:0}.pg-if.on{opacity:1}.pg-wait{position:absolute;left:16px;top:12px;margin:0}.pg-fall{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;height:100%;padding:24px}.dela.nl .pg-fall h3{margin:0;font-size:17px}.pg-fall p{color:var(--muted);margin:0 0 8px;max-width:420px}" +
+    ".pg-mt-bar{display:flex;justify-content:flex-end;margin:0 0 -34px;min-height:0;position:relative;z-index:2;pointer-events:none}.pg-mt-bar>*{pointer-events:auto}.pg-mt-bar:empty{display:none}" +
+    ".pg-panel{position:fixed;top:0;right:0;bottom:0;width:min(340px,100%);background:var(--card);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(15,18,30,.16);z-index:2147482990;display:flex;flex-direction:column;min-width:0}.pg-panel.wide{width:min(680px,100%)}" +
+    ".pg-panel-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line)}.pg-panel-h .pg-crumb{margin:0}.pg-panel-t{display:block;font-size:16px;overflow-wrap:anywhere}.pg-panel-h small{color:var(--muted);display:block}.pg-panel-b{flex:1;overflow:auto;padding:6px 14px 14px;min-height:0;display:flex;flex-direction:column}" +
+    ".pg-panel.wide .pg-panel-b{padding:0}.pg-panel .pg-frame{flex:1;height:auto;min-height:0;border:0;border-radius:0}.pg-t{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.pg-t strong{font-size:14px;overflow-wrap:anywhere;min-width:0}.pg-panel .pg-grp+.pg-t{border-top:0}" +
+    "@media (max-width:640px){.pg-grid{grid-template-columns:1fr}.pg-row{gap:10px}.pg-card .pg-row{flex-wrap:wrap}.pg-frame{height:calc(100vh - 250px);min-height:360px}.pg-panel,.pg-panel.wide{width:100%;border-left:0}.pg-panel-name{flex:1 1 100%;order:3}.pg-mt-bar{margin:0 0 8px}.dela.nl a.pg-btn{white-space:normal;text-align:center}}" +
+    // Step 150: Courses & Products (a product's picture on its card, the price, a row in the search results)
+    ".hb-art.pr-art.has-img{padding:0;min-height:0;position:relative;display:block;background:var(--soft)}.hb-art.pr-art.has-img .ic{display:none}.hb-art.pr-art.has-img>span{position:absolute;left:10px;top:10px;z-index:1}.pr-img{display:block;width:100%;height:140px;object-fit:cover}" +
+    ".pr-acts{display:inline-flex;align-items:center;gap:6px 14px;flex-wrap:wrap}#pr-gone{margin:0 0 12px}#pr-frame{scroll-margin:12px 0 12px}#pr-name{overflow-wrap:anywhere}.pr-price{font-size:16px;overflow-wrap:anywhere}.pr-nolink{align-self:center}.pr-row{align-items:center}.pr-row-t{overflow-wrap:anywhere}.pr-row .pg-btn,.pr-row button{flex:none}#hb-prod-team{margin:0 0 12px}#hb-prod-team p{margin:4px 0 0}#pg-browse{margin-top:8px;padding-left:0}" +
+    "@media (max-width:640px){.pr-row{flex-wrap:wrap}.pr-row .pg-btn,.pr-row button{margin-left:46px}.pr-row .pr-acts button{margin-left:0}.pr-row .pr-acts{margin-left:46px}#pr-frame{scroll-margin-bottom:84px}}" +
     ".mp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin:10px 0}.dela.nl .mp-grid .card.mp-card{margin:0;display:flex;flex-direction:column;gap:10px}.dela.nl .mp-card h3.mp-title{font-size:17px;line-height:1.3;margin:0;overflow-wrap:anywhere}.mp-text{margin:0;color:var(--ink);overflow-wrap:anywhere}.mp-price{font-weight:800;font-size:16px}" +
     ".mp-who{display:flex;gap:10px;align-items:center;margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}.mp-face{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center}.mp-face.none{background:var(--pink);color:var(--pink-ink);font-weight:700}.mp-clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     ".dela.nl h2.mp-count{font-size:18px;margin:16px 0 0}.mp-foot{gap:12px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}.mp-fresh{margin:8px 0}.mp-code{font-family:ui-monospace,Menlo,monospace}.mp-article p{margin:0 0 10px;overflow-wrap:anywhere}.mp-article .mp-who{margin:0 0 14px;padding:0 0 12px;border-top:0;border-bottom:1px solid var(--line)}" +
@@ -805,17 +1095,123 @@ D.openTab = function (getUrl, onFail, opts) {
     ".ev-facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 12px}.ev-facts dt{font-weight:700;color:var(--muted)}.ev-facts dd{margin:0;overflow-wrap:anywhere}.dela.nl a.btn.blue{display:inline-flex;align-items:center;min-height:40px;padding:6px 16px;border-radius:10px;background:var(--pink-ink);color:#fff;font-weight:700;text-decoration:none}" +
     ".dp-sec{margin:26px 0 0}.dela.nl .dp-page h2.dp-h{font-size:19px;font-weight:800;margin:0 0 8px;padding:0 0 6px;border-bottom:2px solid var(--line);background:transparent;border-radius:0}.dela.nl .dp-page h3.dp-h3{font-size:16px;margin:14px 0 4px}" +
     ".dp-list{margin:0;padding:0 0 0 22px}.dp-list li{margin:2px 0;padding-left:2px}.dp-pair{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:10px 0 0}.dp-row{display:flex;gap:10px;align-items:flex-start;padding:2px 0 10px;border-bottom:1px dashed var(--line)}.dp-row:last-of-type{border-bottom:0}.dp-row-f{flex:1;min-width:0}.dp-row .dp-pair{margin:6px 0 0}.dp-row-ck{display:flex;gap:6px;align-items:center;font-weight:400;font-size:14px;margin-top:8px;white-space:nowrap}.dela .dp-row-x{background:transparent;border:0;color:var(--muted);font-size:14px;min-height:0;padding:6px 8px;margin-top:4px;border-radius:8px;cursor:pointer;opacity:.55}.dela .dp-row:hover .dp-row-x,.dela .dp-row-x:focus-visible{opacity:1}.dela .dp-row-add{margin-top:8px}.dp-page.ro .dp-row{border-bottom:0;padding-bottom:4px}.dp-pair-l{font-weight:700;font-size:14px;color:var(--muted)}.dp-pair .dp-t{flex:1;min-width:140px}" +
+    // Step 119h (W): time rules under "Timing"
+    ".tr-list{display:flex;flex-direction:column;gap:12px}.tr-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card)}.tr-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr-n{font-weight:800;font-size:14px;color:var(--muted)}" +
+    ".dela .tr-menu>summary.btn{min-height:32px;padding:2px 10px}.tr-menu .menu-panel{left:auto;right:0}.tr-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 12px;align-items:start;margin-top:8px}.tr-l{font-weight:700;font-size:14px;color:var(--muted);margin:0;padding-top:11px}" +
+    ".tr-f{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0}.dela .tr-f>input{flex:1 1 220px;min-width:0;width:auto}.dela .tr-f>select{flex:0 1 auto;max-width:100%;width:auto}.dela .tr-f>input.tr-amt{flex:0 0 116px;width:116px}.tr-wide>.dp-t,.dela .tr-wide>textarea{flex:1 1 100%;width:100%}" +
+    ".tr-card .tr-wide>.dp-t{border:1px solid var(--line);border-radius:8px;margin:0;padding:8px 10px;min-height:2.6em;background:var(--card)}.dela .tr-hard{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:14px;margin:10px 0 0}.dela .tr-hard input{flex:none;margin-top:3px}" +
+    ".tr-from{margin-top:10px}.tr-from>summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--muted)}.tr-from>.tr-f{margin-top:6px}.dela .tr-warn{margin:6px 0 0}.dela .tr-ask,.dela .tr-prop{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 0;padding:8px 12px;font-size:14px}" +
+    ".tr-row.tr-again{grid-template-columns:auto minmax(0,1fr);align-items:center;margin-top:14px}.tr-again .tr-l{padding-top:0}.tr-item{margin:0 0 10px}.tr-item .dp-tags{margin-top:2px}.tr-gig{margin:4px 0}" +
+    // Plan sections W and X, the hand-off: the time rules and the related documents on a gig and on the "Delegate" tab
+    ".ho-rules,.ho-related{margin:8px 0;overflow-wrap:anywhere}.ho-rule .tr-gig{margin:4px 0 0}.dela ul.ho-rel{margin:0 0 6px;padding-left:20px}.ho-rel li{margin:3px 0}.ho-from a{color:inherit}" +
+    "@media (max-width:640px){.tr-row,.tr-row.tr-again{grid-template-columns:minmax(0,1fr);gap:4px}.tr-l{padding-top:0}.tr-card{padding:10px 12px}}" +
+    // Step 119h (X, Z): the Library document picker, "Related documents and links" and the trigger cards
+    ".dk{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px;margin-top:8px;max-width:640px}.dk-top{display:flex;gap:8px;align-items:center}.dela .dk-top .dk-in{flex:1;min-width:0;margin:0}" +
+    ".dk-list{position:relative;max-height:264px;overflow:auto;margin-top:6px}.dk-list:empty{display:none}.dk-opt{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}.dk-opt.on,.dk-opt:hover{background:var(--soft);border-color:var(--line)}" +
+    ".dk-t{font-weight:700;flex:1 1 200px;min-width:0;overflow-wrap:anywhere}.dk-m{display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}.dk-new{font-weight:700;color:var(--pink-ink)}.dk-say{margin:6px 0 0}.dk-say:empty{display:none}" +
+    ".dl-chain{margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);overflow-wrap:anywhere}.dl-arrow{color:var(--muted);white-space:pre}.dl-starts{margin:0 0 10px;font-size:14px}.dl-starts-l{font-weight:700;color:var(--muted)}.dl-starts ul{margin:2px 0 0;padding:0 0 0 20px}" +
+    ".dl-group{margin-top:12px}.dl-group:first-child{margin-top:0}.dela.nl .dp-page .dl-group h3.dp-h3{margin:0 0 2px}.dl-hint{margin:0 0 4px}.dl-rows{list-style:none;margin:4px 0 0;padding:0}.dl-row{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px dashed var(--line)}.dl-row:last-child{border-bottom:0}" +
+    ".dl-doc,.dl-link{display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap;flex:1 1 220px;min-width:0}.dela a.dl-doc{text-decoration:none;color:var(--ink)}.dela a.dl-doc:hover .dl-title,.dela a.dl-doc:focus-visible .dl-title{text-decoration:underline}.dl-title{font-weight:700;overflow-wrap:anywhere;min-width:0}.dl-doc.gone .dl-title{color:var(--muted)}" +
+    ".dl-type{font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:1px 6px;background:var(--soft);white-space:nowrap}.dl-code,.dl-url,.dl-from{font-size:13px;color:var(--muted);overflow-wrap:anywhere;min-width:0}.dl-from{font-style:italic}.dl-acts{display:flex;gap:8px;align-items:center;margin-left:auto}" +
+    ".dl-choose{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.dl-web{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px;margin-top:8px;max-width:640px;flex:1 1 100%}.dl-web-f{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.dela .dl-web-f input{width:100%}.dl-say{color:var(--bad);margin:4px 0}.dl-say:empty{display:none}" +
+    ".dp-page.ro .dl-row{border-bottom:0;padding:2px 0}.dp-page.ro .dl-rows{list-style:disc;padding-left:22px}.dp-page.ro .dl-row{display:list-item}.dp-page.ro .dl-doc,.dp-page.ro .dl-link{display:inline}.dp-page.ro .dl-doc>*,.dp-page.ro .dl-link>*{margin-right:8px}" +
+    ".dela .dl-chain a,.dela .dl-starts a,.dela .dl-link a,.dela .tg-line a{color:var(--pink-ink);text-decoration:underline}" +
+    ".tg-hint{margin:0 0 6px}.tg-card{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;margin-top:8px}.tg-card.bad{border-color:var(--bad)}.tg-b{flex:1;min-width:0}.tg-line{margin:0;overflow-wrap:anywhere}.tg-warn{color:var(--bad);font-weight:700}" +
+    ".tg-pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-weight:400}.dela .tg-pick select{flex:1 1 220px;min-width:0;max-width:100%}.dp-page.ro .tg-card{border:0;padding:0;background:transparent;margin-top:4px}.tg-card .dp-t{margin:0}" +
+    // Step 126: a Workflow's "Start and end points" with its links (each part takes the full width beside its label)
+    ".wl .dp-pair{align-items:flex-start}.wl .dp-pair>.dp-pair-l{flex:0 0 150px;padding-top:4px}.wl-col,.wl .wl-next,.wl .dp-pair>.dp-t{flex:1 1 320px;min-width:0}.wl-after-rows{margin-top:6px}.wl-why{font-size:14px}.dl-theirs .wl-why{color:var(--muted)}.dp-page.ro .wl .dp-pair>.dp-pair-l{padding-top:0}" +
+    "@media (max-width:560px){.dl-web-f{grid-template-columns:1fr}.dl-acts{margin-left:0}}" +
+    ".role-line{position:relative}.role-note{margin:0 0 6px}.role-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.role-pill{position:relative;display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:2px 4px 2px 12px;border-radius:999px;background:var(--pink);color:var(--ink);border:1px solid var(--line);font-size:14px;font-weight:600}.role-pill.ro{padding:4px 12px}" +
+    ".dela .role-pill button{background:transparent;border:0;color:inherit;min-height:28px;min-width:0;padding:2px 6px;border-radius:999px;font:inherit;cursor:pointer;box-shadow:none}.dela .role-pill .role-name{padding:2px 4px 2px 0;text-align:left;overflow-wrap:anywhere;white-space:normal}.dela .role-pill .role-more,.dela .role-pill .role-x{min-width:28px;font-size:16px;line-height:1;color:var(--muted)}.dela .role-pill button:hover,.dela .role-pill button:focus-visible{background:var(--card);color:var(--ink)}" +
+    ".dela .role-rename{min-height:28px;height:28px;padding:2px 8px;border-radius:999px;font-size:14px;width:220px;max-width:60vw}.dela button.role-addpill{padding:2px 14px;min-height:34px;background:transparent;border:1px dashed var(--pink-ink);color:var(--pink-ink);font-weight:700;cursor:pointer}.dela button.role-addpill:hover,.dela button.role-addpill[aria-expanded=true]{background:var(--pink)}" +
+    ".role-menu{position:absolute;left:0;top:calc(100% + 4px);z-index:8;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 12px 32px rgba(11,18,32,.16);display:flex;flex-direction:column}.dela .role-pill .role-menu .role-menu-i{justify-content:flex-start;text-align:left;border-radius:8px;padding:6px 10px;min-height:34px;font-weight:600;color:var(--ink)}.dela .role-pill .role-menu .role-menu-i:hover{background:var(--soft)}.dela .role-pill .role-menu .role-menu-i:disabled{opacity:.45;cursor:not-allowed;background:transparent}" +
+    ".role-under:empty{display:none}.role-under{margin-top:10px}.role-ask,.role-add{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;max-width:560px}.role-ask-t{margin:0 0 8px}.role-ask-r{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.role-ask-r select{flex:1 1 180px;min-width:0}.role-say{margin:0 0 8px;color:var(--bad);font-weight:600}" +
+    ".role-add{display:flex;flex-direction:column;gap:8px;text-align:left;font-weight:400}.role-add-h{display:flex;align-items:center;justify-content:space-between;gap:8px}.dela .role-add input.role-search,.dela .role-add input.role-own{width:100%;min-width:0}.role-add-b{max-height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}.role-grp-h{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:2px 0 4px}.role-tip{margin:0 0 4px}.role-firm{display:flex;flex-wrap:wrap;gap:6px}" +
+    ".dela .role-add .role-opt{display:inline-flex;align-items:baseline;gap:8px;background:var(--soft);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:32px;font-weight:600;font-size:14px;cursor:pointer;text-align:left;white-space:normal}.dela .role-add .role-opt:hover{border-color:var(--pink-ink)}.dela .role-add .role-opt:disabled{opacity:.6;cursor:default}.role-as{font-size:12px;font-weight:400}" +
+    ".role-top-h{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:2px 0}.role-top:first-child .role-top-h{border-top:0}.dela .role-add .role-top-b{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:transparent;border:0;color:var(--ink);font-weight:800;font-size:15px;text-align:left;padding:6px 4px;min-height:36px;cursor:pointer;white-space:normal;justify-content:flex-start}.role-caret{width:14px;flex:none;color:var(--muted)}.dela .role-add .role-top-add{flex:none;background:transparent;border:1px solid var(--line);color:var(--pink-ink);border-radius:999px;padding:2px 10px;min-height:28px;font-size:13px;font-weight:700;cursor:pointer}.dela .role-add .role-top-add:hover{background:var(--pink)}.dela .role-add .role-top-add:disabled{color:var(--muted);cursor:default;background:transparent}" +
+    ".role-subs{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:2px 0 8px 24px}.dela .role-add .role-sub{background:transparent;border-color:transparent;border-radius:8px;font-weight:500;padding:4px 8px}.dela .role-add .role-sub:hover{background:var(--soft);border-color:var(--line)}.role-own-row{display:flex;gap:8px;align-items:center}.role-own-row input{flex:1}.role-keep{display:flex;gap:8px;align-items:center;font-weight:400;margin:0}" +
+    ".role-pick{display:inline-flex;flex-wrap:wrap;gap:6px 10px;align-items:center;flex:1;min-width:0;max-width:100%}.role-pick select{max-width:100%;min-width:0}.role-pick-box{flex:1 1 100%}.role-pick-box:empty{display:none}.dp-kv .role-pick{display:flex}@media (pointer:coarse){.dela .role-pill button{min-height:36px}.dela .role-pill .role-more,.dela .role-pill .role-x{min-width:36px}}.dela .toast.role-toast{display:flex;gap:12px;align-items:center}.dela .toast.role-toast .linkish{color:inherit;text-decoration:underline;font-weight:800;min-height:0;padding:0}" +
+    D.darkCss(".role-menu{box-shadow:0 12px 32px rgba(0,0,0,.5)}") +
+    // The "Delegate" tab (plan P), the role dropdown inside a step, a decision and a time rule (R, V, AA), the roles
+    // as quiet pills for a reader, and "Starts: ..." under a step (Z)
+    // Stacey 2026-12-13 (F2): the four tabs share the row in equal columns and never scroll sideways
+    // Step 134: the SOP boxes (so-): small folded cards under "Details", or under the document
+    ".so-boxes{display:flex;flex-direction:column;gap:8px}.so-lead{margin:0 0 4px}.so-more{margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line)}" +
+    ".so-box{border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.so-box[open]{box-shadow:0 1px 4px rgba(0,0,0,.06)}" +
+    ".so-top{display:flex;align-items:baseline;gap:6px;padding:10px 12px;cursor:pointer;font-size:14px;list-style-position:inside}.so-name{font-weight:700}.so-sum,.so-sep{color:var(--muted)}" +
+    ".so-dot{flex:0 0 auto;align-self:center;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--muted);background:transparent}.filled>.so-top .so-dot,.so-out.filled .so-dot{background:var(--pink-ink);border-color:var(--pink-ink)}" +
+    ".so-body{padding:4px 12px 12px;border-top:1px solid var(--line)}.so-body .dp-pair{margin-top:8px}.so-write{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}.so-write[hidden]{display:none}" +
+    ".so-share{display:flex;flex-direction:column;gap:2px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:14px}.so-share label{display:flex;align-items:center;gap:6px;font-weight:600}" +
+    ".so-kpi{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.so-kpi.ro{gap:2px}.so-kpi .row>*{flex:1 1 140px;min-width:0}.so-kpis>button{margin-top:10px}" +
+    ".so-export{margin-top:6px;font-size:14px}.so-export summary{cursor:pointer;color:var(--muted)}.so-ex-row{display:flex;align-items:center;gap:6px;padding:3px 0}" +
+    ".so-out-h{margin:12px 8px 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}.so-out{align-items:center}.so-phase{display:block;margin-bottom:2px;color:var(--pink-ink)}.so-stale{margin:6px 0}" +
+    ".ew-tabs.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;overflow:hidden}.dela .ew-tabs.four .ew-tab{position:relative;justify-content:center;gap:3px;padding:8px 2px;font-size:13px;white-space:nowrap;min-width:0;overflow:hidden}.ew-tabs.four .ew-count{font-size:10px;line-height:15px;min-width:15px;padding:0 4px;text-align:center}.ew-tab-s{display:none}.ew-tabs.short .ew-tab-s{display:inline}.ew-tabs.short .ew-tab.has-s .ew-tab-f{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}" +
+    // Stacey 2026-12-13 (F8): the "AI review" tab reads in bands. Each heading is a tinted band across the panel, the
+    // kinds of finding carry their own soft tint, a finding is one line with a dot for its kind, and beside the
+    // document the tab is one scroll area with no box inside the card.
+    ".dela .rv-card .rv-h,.dela .rv-card .rv-g,.dela .ew-askbody #ew-waiting-h{display:block;box-sizing:border-box;width:100%;background:var(--soft);color:var(--ink);font-size:13px;font-weight:700;line-height:1.35;padding:8px 10px;margin:18px 0 10px;border-radius:6px}.dela .rv-card>.rv-h:first-child,.dela .ew-askbody #ew-waiting-h{margin-top:0}.dela .rv-card summary.rv-h{display:list-item;list-style-position:inside;cursor:pointer;margin:18px 0 0}.dela .rv-card .rv-sec[open] summary.rv-h{margin-bottom:10px}.dela .rv-card .rv-sec,.dela .rv-card .rv-result{border-top:0;margin-top:0;padding-top:0}" +
+    ".dela .rv-card .rv-group[data-kind=blocking] .rv-g{background:#fde8e6;color:#8a1c13}.dela .rv-card .rv-group[data-kind=important] .rv-g{background:#fdf0d3;color:#6b4300}.dela .rv-card .rv-group[data-kind=verify] .rv-g{background:#e4effc;color:#17487f}" +
+    D.darkCss(".rv-card .rv-group[data-kind=blocking] .rv-g{background:#4a1f1d;color:#ffd0cb}.rv-card .rv-group[data-kind=important] .rv-g{background:#47360f;color:#ffe2a8}.rv-card .rv-group[data-kind=verify] .rv-g{background:#16304d;color:#b9daff}") +
+    ".dela .rv-card .rv-sum{font-size:14px;line-height:1.5;margin:8px 0 0}.dela .rv-card .rv-sum.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}.dela .rv-card .rv-sum-more{margin:2px 0 0;padding:0;font-size:13px;min-height:0}" +
+    ".rv-card .rv-counts{grid-template-columns:repeat(4,minmax(min-content,1fr));gap:4px;align-items:stretch;margin:0 0 6px}.rv-card .rv-ct{font-size:12px;line-height:1.2;padding:6px 1px;justify-content:flex-start;overflow-wrap:normal;word-break:normal;hyphens:none}.rv-card .rv-ct b{font-size:1.1rem}" +
+    ".rv-card .rv-item{padding:12px 0}.dela .rv-card .rv-top{align-items:center;gap:6px}.rv-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--muted)}.rv-dot[data-kind=blocking]{background:#c62828}.rv-dot[data-kind=important]{background:#c77800}.rv-dot[data-kind=verify]{background:#1a6fc9}.rv-card .rv-tt{flex:1 1 auto}.rv-card .rv-t{font-size:14px;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv-card .rv-item:not(.open) .rv-in{display:none}.rv-card .rv-item.open .rv-t{white-space:normal}.dela .rv-card .rv-work{margin:8px 0 0 28px}.rv-card .rv-more{padding-left:28px}" +
+    ".rv-card .rv-lab{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}" +
+    D.darkCss(".rv-dot[data-kind=blocking]{background:#ff8a80}.rv-dot[data-kind=important]{background:#ffc35c}.rv-dot[data-kind=verify]{background:#7fbcff}") +
+    // Stacey 2026-12-13 (F9): "How Dela AI reviews this document": each setting is a row with its name, what it does, and its control
+    ".rv-set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.rv-sec summary+.rv-set{border-top:0;padding-top:0}.ew-askbody .rv-set{grid-template-columns:minmax(0,1fr)}.dela .rv-set-name{display:block;font-size:14px;font-weight:700;margin:0;color:var(--ink)}.dela .rv-set-say{margin:2px 0 0}.dela .rv-set-warn{grid-column:1/-1;margin:0;color:#7a4a00;font-weight:600}.dela .rv-set-ctl select{margin:0;max-width:100%}.rv-set .rv-auto-l{margin:0;font-weight:700;font-size:14px}.rv-set-run{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)}" +
+    ".dela input.rv-sw{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:38px;height:22px;min-height:0;margin:0;padding:0;border:1px solid var(--muted);border-radius:999px;background:var(--soft);cursor:pointer;transition:background .15s}.dela input.rv-sw::after{content:\"\";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:left .15s}.dela input.rv-sw:checked{background:var(--pink-ink);border-color:var(--pink-ink)}.dela input.rv-sw:checked::after{left:18px;background:var(--card)}.dela input.rv-sw:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}.dela input.rv-sw:disabled{opacity:.6}" +
+    D.darkCss(".rv-set-warn{color:#ffcf70}") +
+    ".dela.nl .ew-askbody .card.rv-card{border:0;border-radius:0;padding:0;background:transparent;box-shadow:none;overflow:visible;max-height:none}" +
+    // Stacey 2026-12-13 (F1): the formatting bar above the document, at rest and in use, is one set of four groups.
+    // A group stays whole on its row, the line between two groups is not drawn at the start of a row, and "Undo" and
+    // "Redo" stand at the right end.
+    ".ew-toolbar.groups{display:block}.dela.nl .ew-toolbar.groups .ew-fb{display:block;width:100%;max-width:100%;min-width:0;clip-path:inset(-6px -6px -6px -3px)}.dela.nl .ew-toolbar.groups.has-fmt .ew-fb.rest{display:none}" +
+    ".dela.nl .ew-toolbar .ew-fb .dp-fmt-groups,.dela.nl .ew-toolbar .ew-fb .dp-fmt-srow,.dela.nl .ew-toolbar .ew-fb .dp-fmt-trow{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;margin-left:-13px;max-width:none;min-width:0}.dela.nl .ew-toolbar .ew-fb .dp-fmt-g{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:2px;position:relative;padding-left:13px;flex:0 0 auto}.dela.nl .ew-toolbar .ew-fb .dp-fmt-g::before{content:\"\";position:absolute;left:6px;top:50%;width:1px;height:18px;margin-top:-9px;background:var(--line)}.dela.nl .ew-toolbar .ew-fb .dp-fmt-g.end{margin-left:auto}.dela.nl .ew-toolbar .ew-fb .dp-fmt-g.end::before{display:none}.dela.nl .ew-toolbar .ew-fb .dp-fmt-trow .small{padding:0 4px 0 0}" +
+    ".dela.nl .ew-toolbar .ew-fb button.dp-fmt-b{background:transparent;border:1px solid transparent;border-radius:7px;min-width:34px;min-height:32px;margin:0;padding:2px 9px;color:var(--ink);font:inherit;font-weight:600;font-size:14px;font-style:normal;text-decoration:none;box-shadow:none;white-space:nowrap;cursor:pointer}.dela.nl .ew-toolbar .ew-fb button.dp-fmt-b:hover,.dela.nl .ew-toolbar .ew-fb button.dp-fmt-b:focus-visible{background:var(--soft);border-color:var(--line)}.dela.nl .ew-toolbar .ew-fb button.dp-fmt-b.b{font-weight:800}.dela.nl .ew-toolbar .ew-fb button.dp-fmt-b.i{font-style:italic;font-family:Georgia,serif}.dela.nl .ew-toolbar .ew-fb button.dp-fmt-b.u{text-decoration:underline}.dela.nl .ew-toolbar .ew-fb button.dp-fmt-b.on{background:var(--pink-ink);color:#fff}.dela.nl .ew-toolbar .ew-fb button.dp-fmt-b[aria-disabled=true]{color:var(--muted)}.dela.nl .ew-toolbar .ew-fb button.dp-fmt-b[aria-pressed=true]{border-color:var(--pink-ink);color:var(--pink-ink)}.dela.nl .ew-grid.narrow .ew-toolbar .ew-fb button.dp-fmt-b{min-height:36px}.dela.nl .ew-grid.phone .ew-toolbar .ew-fb button.dp-fmt-b{padding:2px 7px}" +
+    ".dg-more{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.dg-more>summary{font-weight:700;font-size:14px;cursor:pointer;color:var(--ink)}.dg-others{display:flex;flex-direction:column;gap:12px;margin-top:10px}" +
+    ".dp-page .role-pill.ro{background:var(--soft);font-weight:500;padding:3px 12px}.dp-dec-row .role-pick select,.dp-details .role-pick select{width:100%;max-width:340px}.dp-details .role-pick{display:flex}.dp-details>*:has(.role-pick-box:not(:empty)){grid-column:1 / -1}.dela .dp-starts{margin:6px 0 0;font-size:13px;color:var(--muted)}.dela .dp-uses{margin:6px 0 0;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}.dp-uses a,.dp-usesf a{color:var(--pink-ink);text-decoration:underline;overflow-wrap:anywhere}.dp-uses-doc.gone{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}.dp-usesf{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;min-width:0}.dp-usesf .dk{flex:1 1 100%;min-width:0}.dp-fills{margin:6px 0 0;flex:1 1 100%;min-width:0}.dp-fills:empty{display:none}.dp-fill{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}.dp-fill-t{font-size:13px;color:var(--muted);overflow-wrap:anywhere;min-width:0}.dela .dp-fill .dp-fill-b{font-size:13px;margin:0;min-height:24px;text-align:left}.dp-list li>.dp-fills{margin:2px 0 4px}.dl-sug{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}.dl-sug-say{margin:8px 0 0}.dl-sug-row .dl-sug-why{flex:1 1 200px}.dp-starts a{color:var(--pink-ink);text-decoration:underline}" +
+    D.darkCss(".dp-add.dp-add-ai{background:transparent;color:var(--pink-ink);border-color:transparent}.dp-add.dp-add-ai:hover,.dp-add.dp-add-ai:focus-visible,.dp-add.dp-add-ai.end{border-color:var(--pink-ink)}") +
     ".dp-helper{margin-top:8px}.dp-imgsec{margin-top:10px}.dp-page .img-drop{outline:3px dashed var(--pink-ink);outline-offset:4px;border-radius:12px}" +
     ".dp-steps{display:flex;flex-direction:column}.dp-step{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid transparent;border-radius:12px;position:relative}.dp-page:not(.ro) .dp-step:hover,.dp-step:focus-within{border-color:var(--line);background:rgba(11,18,32,.015)}.dp-step.attorney{border-left:4px solid var(--bad)}" +
     ".dp-step.dragging{opacity:.45}.dp-step.drop-before{box-shadow:0 -3px 0 0 var(--pink-ink)}.dp-step.drop-after{box-shadow:0 3px 0 0 var(--pink-ink)}" +
     ".dp-step-n{display:flex;align-items:center;gap:2px;flex:none;padding-top:2px}.dp-num{width:30px;height:30px;border-radius:50%;background:var(--pink);color:var(--pink-ink);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px}" +
     ".dela .dp-handle{background:transparent;border:0;padding:4px 2px;min-height:30px;cursor:grab;color:var(--muted);opacity:.35;border-radius:6px}.dp-step:hover .dp-handle,.dp-step:focus-within .dp-handle,.dela .dp-handle:focus-visible{opacity:1}.dela .dp-handle .ic{width:16px;height:16px}.dp-page.ro .dp-step-n{padding-left:20px}" +
     ".dp-step-b{flex:1;min-width:0}.dp-step-text{font-size:16px}.dp-stage{font-weight:800}.dp-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.dp-tags:empty{display:none}.dp-tag{font-size:12.5px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--ink);overflow-wrap:anywhere}" +
-    ".dp-meta{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:4px;min-height:32px}.dp-meta .dp-tags{margin-top:0;flex:1 1 200px}.dp-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;opacity:.0;transition:opacity .12s}.dp-step:hover .dp-tools,.dp-step:focus-within .dp-tools{opacity:1}@media (hover:none){.dp-tools,.dela .dp-handle{opacity:1}}" +
+    // Step 119h (S): a step's top line holds its text and, at the right end, one quiet toolbar
+    ".dp-step-top{display:flex;gap:8px;align-items:flex-start}.dp-step-main{flex:1;min-width:0}.dp-tools{display:flex;gap:2px;align-items:center;flex:none;opacity:0;transition:opacity .12s}.dp-step:hover .dp-tools,.dp-step:focus-within .dp-tools,.dp-step.dp-open .dp-tools,.dp-step.dp-menu-on .dp-tools{opacity:1}@media (hover:none){.dp-tools,.dela .dp-handle{opacity:1}}" +
+    ".dela .dp-tb{background:transparent;border:0;box-shadow:none;border-radius:8px;min-width:32px;min-height:32px;padding:4px 8px;color:var(--muted);font:inherit;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:2px;cursor:pointer}.dela .dp-tb:hover,.dela .dp-tb[aria-expanded=true]{background:var(--soft);color:var(--ink)}.dela .dp-tb svg.ic,.dela .dp-basis-ok svg.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}.dp-det-a{display:inline-flex;transition:transform .12s}.dp-det[aria-expanded=true] .dp-det-a{transform:rotate(180deg)}" +
+    ".dp-menu-box{position:relative;display:inline-flex}.dp-step.dp-menu-on,.dp-dec.dp-menu-on{z-index:6}.dp-dec{position:relative}.dp-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:180px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;display:flex;flex-direction:column}.dela .dp-menu-i{background:none;border:0;box-shadow:none;text-align:left;padding:8px 10px;border-radius:8px;font:inherit;font-size:14px;font-weight:400;cursor:pointer;min-height:0;color:var(--ink);white-space:nowrap}.dela .dp-menu-i:hover,.dela .dp-menu-i:focus-visible{background:var(--soft)}.dela .dp-menu-i.bad{color:var(--bad)}.dela .dp-menu-i:disabled{opacity:.45;cursor:not-allowed;background:none}" +
+    // The line at the bottom of a step: a question with its buttons, or a small grey tick
+    ".dp-basis{display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:13.5px}.dp-basis:empty{display:none}.dp-fills-out:empty{display:none}.dela .dp-basis .dp-ask-b{background:transparent;border:0;box-shadow:none;padding:2px 6px 2px 2px;margin:0 0 0 -2px;min-height:26px;border-radius:8px;font:inherit;font-size:12.5px;font-weight:500;color:var(--muted);display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-align:left}.dela .dp-ask-b:hover,.dela .dp-ask-b[aria-expanded=true]{color:var(--ink)}.dela .dp-ask-b:hover{background:var(--soft)}" +
+    ".dp-ask-i{flex:none;width:16px;height:16px;border-radius:50%;background:#fff3d6;border:1px solid #e8c97a;color:#7a4f00;font-size:11px;font-weight:800;line-height:14px;text-align:center;box-sizing:border-box}.dp-ask-a{display:inline-flex;transition:transform .12s}.dela .dp-ask-a svg.ic{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.dp-ask-b[aria-expanded=true] .dp-ask-a{transform:rotate(180deg)}" +
+    ".dp-ask-box{flex:1 1 100%;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}.dela .dp-ask-box .dp-basis-t{margin:0 0 6px;font-weight:600;color:var(--ink)}.dp-ask-row{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}.dela .dp-ask-row .gc-link{margin:0;padding:3px 2px;text-align:left}.dp-ask-box .dp-fills{margin:8px 0 0;padding-top:8px;border-top:1px dashed var(--line)}.dela .dp-ask-box .dp-fill .dp-fill-b{padding:3px 2px}" +
+    D.darkCss(".dp-ask-i{background:#493221;border-color:#7a5a2e;color:#ffcd90}") +
+    ".dp-basis-ok{display:inline-flex;gap:4px;align-items:center;color:var(--muted);font-size:12.5px}.dela .dp-basis-ok svg.ic{width:13px;height:13px}.dela .dp-basis button{min-height:30px;padding:3px 10px;font-size:13px}.dela .dp-basis .dp-change{padding:3px 2px}" +
+    "@container (max-width:380px){.dp-step-top{flex-direction:column;gap:0}.dp-tools{opacity:1;align-self:flex-end;order:-1}.dp-page .dp-details{grid-template-columns:minmax(0,1fr)}.dp-page .dp-dec-row{grid-template-columns:minmax(0,1fr);gap:2px}}" +
+    // The three-column page on a laptop leaves the document a narrower column than a phone has, so the phone and tablet layouts stack by their own class, not by width.
+    ".ew-grid.narrow .dp-step-top{flex-direction:column;gap:0}.ew-grid.narrow .dp-tools{opacity:1;align-self:flex-end;order:-1}.ew-grid.narrow .dp-page .dp-details{grid-template-columns:minmax(0,1fr)}.ew-grid.narrow .dp-page .dp-dec-row{grid-template-columns:minmax(0,1fr);gap:2px}" +
+    // Step 119h (V): each decision is its own card
+    ".dp-decs{display:flex;flex-direction:column;gap:12px}.dp-dec{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card)}.dp-dec-top{display:flex;gap:8px;align-items:center;min-height:32px}.dp-dec-n{font-weight:800;font-size:14px;color:var(--muted);margin-right:auto}.dp-dec-rows{display:flex;flex-direction:column;gap:6px;margin-top:4px}.dp-dec-row{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:baseline}.dp-dec-l{font-weight:700;font-size:14px;color:var(--muted)}.dela .dp-dec-role{width:100%;max-width:340px}" +
+    ".dp-dec-ck{display:flex;gap:8px;align-items:center;font-weight:400;font-size:14px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line)}.dela .dp-decs .dp-row-add{align-self:flex-start;margin-top:0}.dp-page.ro .dp-dec{padding:8px 14px 10px}.dp-page.ro .dp-dec-top{min-height:0}.dela .dp-dec-read{margin:2px 0 0}" +
     ".dela .dp-ic{background:transparent;border:1px solid var(--line);border-radius:8px;min-width:32px;min-height:32px;padding:2px 8px;color:var(--ink);font-weight:700}.dela .dp-ic.sure{border-color:var(--bad);color:var(--bad)}.dela .dp-ic[disabled]{opacity:.35}" +
-    ".dp-details{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);display:flex;flex-direction:column;gap:8px}" +
+    ".dp-details{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;align-items:start}.dp-details>.wide{grid-column:1 / -1}.dp-details>*{margin:0;min-width:0}.dela .dp-details select{width:100%}.dp-details-ck{display:flex;gap:6px 18px;flex-wrap:wrap}" +
     ".dela .dp-add{align-self:center;background:transparent;border:1px dashed transparent;color:var(--pink-ink);font-weight:700;font-size:12px;min-height:0;height:16px;line-height:14px;margin:-2px 0;padding:0 12px;border-radius:999px;opacity:0;transition:opacity .12s}.dp-steps:hover .dp-add,.dela .dp-add:focus-visible,.dela .dp-add.end{opacity:1}.dela .dp-add:hover,.dela .dp-add:focus-visible,.dela .dp-add.end{border-color:var(--pink-ink)}.dela .dp-add.end{min-height:40px;height:auto;line-height:1.3;margin:8px 0 0;align-self:flex-start;padding:6px 16px;font-size:14px}@media (hover:none){.dela .dp-add{opacity:1}}" +
     ".dela .img-move{font-size:12px;min-height:28px;padding:2px 6px;border-radius:8px;max-width:130px}" +
+    // Step 126: the swimlane chart on a Workflow document. The drawing stays white in Dark, like a picture.
+    ".sl-head{display:flex;align-items:flex-end;gap:10px;border-bottom:2px solid var(--line);padding-bottom:6px;margin:0 0 8px}.dela.nl .dp-page .sl-head h2.dp-h,.sl-head .dp-h,.sl-head .doc-h{border-bottom:0;margin:0;padding:0}.sl-sum{flex:1;font-weight:400}" +
+    ".dela .sl-tog{padding:4px 10px;font-size:13px}.sl-chev{display:inline-block;transition:transform .15s}.sl-closed .sl-chev{transform:rotate(-90deg)}.sl-closed .sl-head{margin-bottom:0}" +
+    ".sl-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0}.sl-sep{width:1px;height:24px;background:var(--line);margin:0 4px}.dela .sl-b{padding:5px 11px;font-size:13.5px;border-radius:9px;border:1px solid var(--line)}.dela button.sl-b.ghost{color:var(--pink-ink)}" +
+    ".dela .sl-b[aria-pressed=true]{background:var(--pink-ink);border-color:var(--pink-ink);color:var(--card)}.dela .sl-b.sl-ai{border-color:var(--brand)}" +
+    ".sl-canvas:focus{outline:none}.sl-canvas{position:relative;border:1px solid var(--line);border-radius:12px;overflow:auto;background:#fff;max-width:100%}.sl-svg{display:block;user-select:none;-webkit-user-select:none;touch-action:none}.sl-box{cursor:grab}.sl-box:focus{outline:none}.sl-box:focus-visible rect,.sl-box:focus-visible path{stroke:#2563eb;stroke-width:3}.sl-hdr:focus-visible rect{stroke:#2563eb;stroke-width:2}.sl-ed.ro .sl-box{cursor:default}" +
+    ".dela .sl-inline{position:absolute;z-index:5;font:inherit;font-size:13px;padding:6px 8px;border:2px solid #2563eb;border-radius:8px;resize:none;background:#fff;color:#0f172a;min-height:0;box-sizing:border-box}" +
+    ".sl-busy{position:absolute;inset:0;background:rgba(255,255,255,.78);display:flex;align-items:center;justify-content:center;font-weight:700;color:#8b2146;z-index:6}.sl-hint{margin:8px 2px 0}.sl-aslist{margin-top:8px}.sl-aslist summary,.sl-pics summary{cursor:pointer}.sl-made{display:flex;align-items:center;gap:6px;margin:0 0 6px}.sl-sec [hidden]{display:none}" +
+    // Step 126e (Stacey's third check): the chart's full screen is a modal dialog in the browser's top layer; the chart takes the room the
+    // tools and the chat leave. The "x" and an arrow's label have a bigger click area (in the page code).
+    ".dela .sl-b.sl-fullb{margin-left:auto}.dela .sl-fulldlg .sl-fullsay{margin-left:auto;align-self:center;white-space:normal}.dela .sl-fulldlg .sl-fullsay+.sl-b.sl-fullb{margin-left:6px}.sl-fulldlg{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--card);color:var(--ink);overflow:hidden;overscroll-behavior:contain}.sl-fulldlg::backdrop{background:rgba(15,23,42,.45)}" +
+    ".sl-fulldlg .sl-ed{box-sizing:border-box;height:100%;display:flex;flex-direction:column;padding:12px 20px 14px;overflow:auto;overscroll-behavior:contain}.sl-fulldlg .sl-ed>*{flex:none}.sl-fulldlg .sl-canvas{flex:1 1 auto;min-height:220px;overscroll-behavior:contain}.sl-fulldlg .sl-msgs{max-height:120px}.sl-fulldlg .sl-chat{margin-top:8px;padding:8px 12px}.sl-fulldlg .sl-ed.ro .sl-robar{order:-1}" +
+    ".sl-chat{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft)}.dela .sl-chat-h{margin:0 0 8px;font-size:15px}.sl-msgs{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:10px}.sl-msgs:empty{display:none}" +
+    ".sl-msg{padding:7px 10px;border-radius:10px;font-size:14px;max-width:85%}.sl-msg.you{align-self:flex-end;background:var(--bluebg)}.sl-msg.ai{align-self:flex-start;background:var(--card);border:1px solid var(--line)}.sl-msg.bad{border-color:var(--bad)}.dela .sl-undo-this{margin-left:8px;font-size:12px;padding:2px 8px}" +
+    ".sl-form{display:flex;gap:8px}.sl-form input{flex:1;min-width:0}.sl-cost-line{margin:6px 0 2px}.sl-pics{margin-top:14px}" +
     ".dw-2{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}@container (min-width:820px){.dw-2{grid-template-columns:minmax(0,2.2fr) minmax(250px,1fr)}}.dw-2>.card{margin:0}.dw-chat-card .composer{bottom:8px}.dw-fresh .composer{position:static}.dela.nl .dw-2 .dw-chat-card .composer{background:var(--card);padding-top:10px}" +
     ".dw-review{border:1px solid #e8c97a;background:#fff3d6;color:#4a3200;border-radius:12px;padding:12px 14px;margin-top:10px}.dw-review .hsub{color:inherit}" +
     // Step 74: the member's own tags and private note on a bookmark (blue, so they do not read as the freelancer's own pink tags)
@@ -918,7 +1314,17 @@ D.openTab = function (getUrl, onFail, opts) {
     ".tp-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:14px;align-items:start}.tp-two .card{margin:0 0 12px}@media (max-width:860px){.tp-two{grid-template-columns:1fr}}" +
     ".tp-lines{margin:0;padding-left:18px}.tp-lines li{margin:6px 0}@media (max-width:720px){.tp-photo{width:56px;height:56px;font-size:22px}}" +
     ".cat-picked{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.cat-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:999px;background:var(--pink);border:1px solid var(--line);font-size:13px}" +
-    ".cat-chip button{border:0;background:transparent;color:var(--ink);cursor:pointer;font-size:15px;line-height:1;padding:2px 6px;min-height:0}.cat-browse{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}.cat-browse select{width:100%}",
+    ".cat-chip button{border:0;background:transparent;color:var(--ink);cursor:pointer;font-size:15px;line-height:1;padding:2px 6px;min-height:0}.cat-browse{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}.cat-browse select{width:100%}" +
+    // Step 128: the freelancer's Services & skills section: one box per step, pill buttons, the picked ones filled
+    ".pf-group-h{margin:18px 0 4px;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.cat-step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;background:var(--card)}" +
+    ".cat-step-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cat-step-h h3{margin:0;font-size:15px}.cat-step>p.small{margin:4px 0 8px}.cat-pills{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}" +
+    ".dela button.cat-pill{min-height:32px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-weight:500;cursor:pointer;line-height:1.2}" +
+    ".dela button.cat-pill:hover{border-color:var(--brand)}.dela button.cat-pill.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink,#fff);font-weight:600}.dela .cat-pill .cat-more{color:var(--muted)}" +
+    ".dela button.cat-pill.cat-top{min-height:38px;padding:7px 14px;font-size:14px}.cat-group{border-top:1px solid var(--line);padding:8px 0 2px;margin-top:6px}.cat-group-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}" +
+    ".cat-switch{margin:8px 0 0}.cat-step.fold{padding:0}.cat-step.fold>summary{cursor:pointer;list-style:none;padding:12px 14px;border-radius:12px}.cat-step.fold>summary::-webkit-details-marker{display:none}" +
+    ".cat-step.fold>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);flex:none}.cat-step.fold[open]>summary::after{transform:rotate(-135deg)}.cat-step.fold[open]>summary{border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}" +
+    ".cat-step.fold>:not(summary){margin-left:14px!important;margin-right:14px!important}.cat-step.fold>input,.cat-step.fold>textarea,.cat-step.fold>select{width:calc(100% - 28px)!important}.cat-step.fold>:last-child:not(summary){margin-bottom:12px}.fold-sum{flex-basis:100%;padding-left:30px;order:3}.cat-step.fold>summary::after{order:2}.fold-ic:empty{border-style:dashed}.fold-ic{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-size:13px;font-weight:700;flex:none;border:1px solid var(--line)}" +
+    ".fold-ic.need{background:#b4232c;border-color:#b4232c;color:#fff}.fold-ic.done{background:#e8f5ec;border-color:#2e7d4f;color:#2e7d4f}.cat-step.fold.needs{border-color:#e7a6aa}.cat-chip.other{background:transparent;border-style:dashed}",
     ".sw-table thead th{background:var(--head,var(--pink));color:var(--ink)}.sw-band th{background:var(--head,var(--pink));color:var(--ink);padding:12px 10px;border-top:2px solid var(--line)}.sw-name{display:block;font-size:16px;font-weight:700}.sw-about{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:2px}.sw-table tr[hidden]{display:none}",
     "table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:700}",
     ".scroll{overflow-x:auto}",
@@ -1026,6 +1432,15 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dela .nl-usage{flex-direction:column;align-items:stretch;justify-content:center;gap:0;height:auto;min-height:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);flex:none;margin:6px 0 0}.dela .nl-usage[hidden]{display:none}" +
     ".nl-usage .u-top{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}.nl-usage .u-pct{font-variant-numeric:tabular-nums;white-space:nowrap}.nl-usage .bar{display:block;height:6px;margin:8px 0 6px}.nl-usage .bar span{background:var(--brand)}" +
     ".nl-usage .u-sub{font-size:12px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}.nl-usage .usage-ring{display:none;width:40px;height:40px;margin:0}.nl-usage .usage-mid b{font-size:11px;font-weight:700}.nl-usage .usage-mid span{display:none}" +
+    // Step 143: the wait while Dela AI writes a document (card, menu line, corner pop-up)
+    ".gen-card{margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);max-width:540px;text-align:left}.gen-top{display:flex;align-items:center;gap:8px;font-size:15px}" +
+    ".gen-spin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--brand);animation:genspin 1s linear infinite}@keyframes genspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.gen-spin{animation:none}.gen-bar span{transition:none}}" +
+    ".gen-card p{margin:0}.gen-card .gen-stage{margin:8px 0 6px;font-weight:600}.gen-bar{height:6px;border-radius:999px;background:var(--line);overflow:hidden}.gen-bar span{display:block;height:100%;background:var(--brand);border-radius:999px;transition:width 1s linear}.gen-card .gen-left{margin:6px 0 4px;font-variant-numeric:tabular-nums}" +
+    ".dela .nl-gen{height:auto;min-height:0;padding:8px 12px;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);border-radius:10px;margin:0 0 8px}.nl-gen[hidden]{display:none}.nl-gen .lbl{display:flex;flex-direction:column;min-width:0}.nl-gen .g-top{font-size:13px;font-weight:700}.nl-gen .g-sub{font-size:12px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}" +
+    ".dela .nl-side.mini .nl-gen{width:44px;height:44px;padding:0;border:0;justify-content:center}.nl-side.mini .nl-gen .lbl{display:none}" +
+    ".gen-pops{position:fixed;left:16px;bottom:calc(16px + var(--lift,0px));z-index:9990;display:flex;flex-direction:column;gap:8px;width:min(340px,calc(100vw - 32px))}@media (max-width:899px){.gen-pops{bottom:calc(84px + var(--lift,0px) + env(safe-area-inset-bottom))}}" +
+    ".gen-pop{display:flex;gap:10px;align-items:flex-start;padding:12px 10px 12px 14px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;box-shadow:0 8px 28px rgba(16,24,40,.22);font-size:14px}.gen-pop.bad{border-left-color:var(--bad)}.gen-pop-i{flex:none;color:var(--brand);margin-top:2px}.gen-pop.bad .gen-pop-i{color:var(--bad)}" +
+    ".gen-pop-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}.gen-pop-t .small{color:var(--muted);overflow-wrap:anywhere}.dela .gen-pop-go{align-self:flex-start;font-weight:700;margin-top:4px}.dela .gen-pop-x{flex:none;border:0;background:transparent;font-size:20px;line-height:1;width:28px;height:28px;min-height:0;padding:0;border-radius:8px;cursor:pointer;color:var(--muted)}" +
     ".nl-sheet .nl-usage{margin:0 0 4px}.nl-sheet .nl-usage .u-top{font-size:15px}.nl-sheet .nl-usage .u-sub{font-size:13px}" +
     ".nl-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}.nl-brand img{width:32px;height:32px;border-radius:50%}.nl-brand b{font-size:15px;letter-spacing:.14em}" +
     // Phones: five labeled items at the bottom; the fifth opens the More sheet
@@ -1033,6 +1448,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".nl-bar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:64px;padding:0 2px;border:0;border-radius:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:500;position:relative;cursor:pointer;min-width:0}" +
     ".nl-bar button[aria-current=page],.nl-bar button[aria-expanded=true]{color:var(--pink-ink);font-weight:700}" +
     ".nl-bar button[aria-current=page]::before,.nl-bar button[aria-expanded=true]::before{content:'';position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--pink-ink)}" +
+    ".nl-bar button.hc-new::after{content:'';position:absolute;top:9px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:var(--brand);border:2px solid var(--card)}.nl-sheet .hc-badge{margin-left:auto;flex:none}" +
     "@media (max-width:340px){.nl-bar button{font-size:11px}.dela.nl .top .brand span{display:none}}" +
     ".dela.nl.kb .nl-bar{display:none}.dela.nl.kb .nl-main{padding-bottom:16px}" +
     ".nl-scrim{position:fixed;inset:0;background:rgba(12,14,20,.55);z-index:2147483000}.dela.nl.sheet .nl-bar{z-index:2147483002}" +
@@ -1145,6 +1561,8 @@ D.openTab = function (getUrl, onFail, opts) {
     // Account and security: a label and its explanation on the left, its actions on the right; stacked on a phone
     ".acct-row{display:flex;gap:10px 16px;align-items:flex-start;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}.acct-what{flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:3px}" +
     ".acct-val{font-size:16px;overflow-wrap:anywhere}.acct-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.acct .btn{text-decoration:none}.dela .acct a.btn.ghost{background:transparent;color:var(--pink-ink);border:1px solid var(--line)}@media (max-width:600px){.acct-acts{flex:1 1 100%}.acct-acts .btn{flex:1 1 auto;text-align:center;min-height:44px;display:inline-flex;align-items:center;justify-content:center}}" +
+    // Step 108b: a member with two workspaces keeps the switch in the top bar on a tablet-width window (a phone has it under More)
+    "@media (min-width:601px) and (max-width:899px){.dela.nl .top .nl-seg{display:inline-flex}}" +
     ".dela .top.atop{flex-wrap:wrap;row-gap:6px}@media (max-width:600px){.dela .top.atop .grow{flex-basis:100%;height:0}.dela .top.atop>.small{flex:1 1 100%}}" +
     ".hrow svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;color:var(--muted)}" +
     ".hacts.hsteps .blue,.hacts.hsteps .ghost{flex:0 1 auto;text-align:left}.hsuggest{color:var(--ink);font-size:14px}" +
@@ -1225,10 +1643,136 @@ D.openTab = function (getUrl, onFail, opts) {
     ".lib2 .lib2-err{color:var(--l2-err);background:var(--l2-errbg);border-radius:8px;padding:6px 10px;margin:6px 0 0;font-size:14px;flex-basis:100%}.lib2 .lib2-err[hidden]{display:none}.lib2.lib2-approve-err{display:block}" +
     ".lib2-arealist{list-style:none;margin:8px 0 0;padding:0}.lib2-arearow{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.lib2-arearow:first-child{border-top:0}" +
     ".lib2-arearow-t{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}.lib2 .lib2-on{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-weight:700;cursor:pointer}.lib2 .lib2-on input{width:20px;height:20px;accent-color:var(--brand)}.lib2-use{flex-basis:100%;margin:0}.lib2-use:empty{display:none}" +
+    // Step 109b (switch library_sources): the New playbook form and its source picker, "Suggested by DELA" and DELA's
+    // question on a playbook, the Sources card, and the server search's lines
+    ".lib2-srccard,.lib2-srcdone,.lib2-refused{container-type:normal}.lib2-np{display:flex;flex-direction:column;gap:14px;margin:0 0 18px}" +
+    ".lib2-field label{display:block;font-weight:700;margin:0 0 4px}.lib2-field .lib2-meta{margin:4px 0 0}.lib2-np .lib2-sel{width:100%}" +
+    ".dela .lib2 .lib2-in{width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--l2-ctl);border-radius:10px;padding:8px 12px;font-size:14px;background:var(--card);color:var(--ink)}.lib2 .lib2-in::placeholder{color:var(--muted);opacity:1}" +
+    ".lib2-src{border:1px solid var(--line);border-radius:12px;padding:12px 16px 14px;margin:0;background:var(--card);min-width:0}.lib2-src legend{font-weight:700;padding:0 6px}.lib2-src>.lib2-meta{margin:0 0 6px}" +
+    ".lib2-pick{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:8px}" +
+    ".lib2-pickrow{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.lib2-pickrow.gone{border-color:var(--l2-err)}" +
+    ".lib2 .lib2-pickrow input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--brand)}.lib2 .lib2-pickrow input:disabled{cursor:not-allowed}" +
+    ".lib2-pickl{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:2px;cursor:pointer;font-weight:400}.lib2-pickrow .lib2-err{margin:2px 0 0 32px}" +
+    ".lib2-limit{margin:4px 0 6px}.lib2-limit[hidden]{display:none}.lib2-more{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.lib2-more .lib2-k{margin:0 0 6px}" +
+    ".lib2-pager{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.dela .lib2 .lib2-btn:disabled{cursor:not-allowed;border-color:var(--line);color:var(--muted)}" +
+    ".lib2-note{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.lib2-note p{margin:0}.lib2-note ul{margin:0;padding-left:20px}" +
+    ".lib2 .lib2-badge.lib2-ai{background:var(--pink);color:var(--pink-ink)}.lib2-why{flex-basis:100%}.lib2-why summary{cursor:pointer;color:var(--pink-ink);font-weight:700;padding:4px 0;min-height:24px}.lib2-why p{margin:4px 0 0}" +
+    ".lib2-ask{flex-basis:100%;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:4px 0 0}.lib2-ask p{margin:0 0 6px}.lib2-askbtns{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}" +
+    ".lib2-check{display:flex;gap:10px;align-items:center;margin:0 0 12px;min-height:44px}.lib2 .lib2-check input{width:20px;height:20px;accent-color:var(--brand)}.lib2-check label{font-weight:600}" +
+    ".lib2 .lib2-where{display:block}.lib2-srccard{margin:22px 0;padding:16px 20px;background:var(--card);border:1px solid var(--line);border-radius:12px}" +
+    ".lib2-srclist{list-style:none;margin:8px 0 0;padding:0}.lib2-srcrow{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.lib2-srcrow:first-child{border-top:0}" +
+    ".dela .lib2 summary:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
     ".dela .lib2 button:focus-visible,.dela .lib2 select:focus-visible,.dela .lib2 input:focus-visible,.dela .lib2 a:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
+    // Step 127: headings in the Library (switch library_headings)
+    ".lib2-hsec{margin:0}.lib2-htools{display:flex;flex-wrap:wrap;gap:8px}" +
+    ".lib2-selbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;background:var(--soft);border:1px solid var(--l2-ctl);border-radius:12px;padding:10px 14px;margin:0 0 14px}.lib2-selcount{font-weight:800;margin-right:6px}" +
+    ".dela .lib2 .lib2-btn[disabled]{opacity:.55;cursor:not-allowed}" +
+    ".lib2-hpanel{background:var(--card);border:1px solid var(--l2-ctl);border-radius:12px;padding:16px;margin:0 0 16px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.dela .lib2 h3.lib2-h3:focus{outline:none}.lib2-hpanel .lib2-h3{margin:0}" +
+    ".dela .lib2 .lib2-hin{padding-left:12px;max-width:420px}.lib2-hpick{border:0;margin:0;padding:0;display:flex;flex-direction:column}.lib2-hbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}" +
+    ".lib2-hgroup{margin:0 0 22px;border-radius:12px}.lib2-hhead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 8px}" +
+    ".dela .lib2 h3.lib2-hname{margin:0;font-size:14px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--pink-ink)}.dela .lib2 h3.lib2-hplain{color:var(--muted);padding:12px 0}" +
+    ".dela .lib2 .lib2-hname button{display:inline-flex;gap:6px;align-items:center;background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;min-height:44px;padding:4px 2px;text-align:left}" +
+    ".lib2-hname button svg.ic{transition:transform .15s}.lib2-hname button[aria-expanded=false] svg.ic{transform:rotate(-90deg)}" +
+    ".lib2-hcount{color:var(--muted);font-size:13px}.lib2-hdesc{margin:-4px 0 10px;color:var(--muted)}.lib2-hmore{margin:8px 0 0}" +
+    ".lib2-hli{display:flex;flex-direction:column}.lib2-hrow{display:flex;align-items:center;gap:6px}.dela .lib2 .lib2-hrow>.lib2-row{flex:1 1 auto;min-width:0}" +
+    ".dela .lib2 .lib2-grip{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:44px;padding:0;background:none;border:0;border-radius:8px;color:var(--muted);cursor:grab}.dela .lib2 .lib2-grip:hover{background:var(--soft);color:var(--ink)}" +
+    ".lib2 .lib2-cb{flex:none;width:20px;height:20px;margin:0 6px;accent-color:var(--brand)}" +
+    ".lib2-num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}" +
+    ".lib2-movemenu{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px 42px}.lib2-hmenu{margin:0 0 10px}.lib2-hconfirm{margin:0 0 10px}" +
+    ".lib2-drop-before{box-shadow:0 -3px 0 var(--pink-ink)}.lib2-drop-after{box-shadow:0 3px 0 var(--pink-ink)}.lib2-drop-in{outline:2px dashed var(--pink-ink);outline-offset:4px}.lib2-dragging{opacity:.5}" +
+    ".lib2-stepline{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 16px;align-items:center}" +
     "@container (max-width:650px){.lib2-shell{padding:16px 0}.lib2-body{grid-template-columns:minmax(0,1fr);gap:0}.lib2-rail{display:none}.lib2-areapick{display:block}.lib2-search{flex:1 1 100%}" +
     ".dela .lib2 .lib2-row{flex-wrap:wrap;gap:8px 12px;padding:12px}.lib2-ico,.lib2-chev{display:none}.lib2-rt{flex:1 1 160px}.lib2-tabs{flex:1 1 100%}.lib2-head .lib2-primary{flex:1 1 auto}}" +
-    "@media (forced-colors:active){.dela .lib2 .lib2-area[aria-current=true],.dela .lib2 .lib2-chip[aria-pressed=true]{border:2px solid Highlight}.dela .lib2 .lib2-tab[aria-current=page]{border-bottom-color:Highlight}.lib2 .lib2-badge{border:1px solid CanvasText}}",
+    "@media (forced-colors:active){.dela .lib2 .lib2-area[aria-current=true],.dela .lib2 .lib2-chip[aria-pressed=true]{border:2px solid Highlight}.dela .lib2 .lib2-tab[aria-current=page]{border-bottom-color:Highlight}.lib2 .lib2-badge{border:1px solid CanvasText}" +
+    ".lib2-pickrow,.lib2-note,.lib2-ask,.lib2-srccard,.lib2-src{border:1px solid CanvasText}.lib2-pickrow.gone{border:2px solid Mark}.dela .lib2 .lib2-btn:disabled{color:GrayText;border-color:GrayText}}",
+    // Step 109c: checklists (switch library_checklists). The app's own tokens, and status colours for light and dark.
+    ".ck{--ck-err:#a12339;--ck-errbg:#fdedf0;--ck-ok:#225839;--ck-okbg:#e7f4eb;--ck-warn:#79411b;--ck-warnbg:#fff1db}" +
+    D.darkCss(".ck{--ck-err:#ffb0bb;--ck-errbg:#492631;--ck-ok:#a9e1ba;--ck-okbg:#203c2f;--ck-warn:#ffcd90;--ck-warnbg:#493221}") +
+    ".ck .ck-sr,.ck-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}" +
+    ".ck-h1{margin:8px 0 4px;overflow-wrap:anywhere}.ck-h3{margin:14px 0 6px;font-size:16px}.ck-k{display:block;font-weight:700;margin:0 0 4px}.ck-field{margin:10px 0}" +
+    ".ck .ck-in{width:100%;box-sizing:border-box;min-height:40px}.ck .ck-sel{max-width:100%;min-height:40px}.ck-meta{font-size:13px;color:var(--muted)}.ck-prog{margin:6px 0}" +
+    ".ck-list{list-style:none;margin:8px 0;padding:0}.ck-row{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--card)}" +
+    ".ck-rowacts{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px}.ck-rowacts label,.ck-tick{display:flex;gap:6px;align-items:center;font-weight:400;margin:0;min-height:40px}" +
+    ".ck-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ck-pick label{font-weight:400;margin:0}" +
+    ".ck-err,.ck-warn,.ck-okline{border-radius:8px;padding:8px 10px;margin:8px 0;overflow-wrap:anywhere}.ck-err{color:var(--ck-err);background:var(--ck-errbg)}.ck-warn{color:var(--ck-warn);background:var(--ck-warnbg)}.ck-okline{color:var(--ck-ok);background:var(--ck-okbg)}" +
+    ".ck-err[hidden],.ck-warn[hidden]{display:none}.ck-err .linkish,.ck-warn .linkish{color:inherit;text-decoration:underline}" +
+    ".ck-items,.ck-plain{list-style:none;margin:6px 0;padding:0}.ck-plain li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.ck-plain li:first-child{border-top:0}" +
+    ".ck-item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.ck-item:first-child{border-top:0}" +
+    ".ck-item input[type=checkbox]{width:22px;height:22px;margin:2px 0 0;flex:none}.ck-itxt{flex:1 1 auto;min-width:0}.ck-itxt label{font-weight:400;margin:0;overflow-wrap:anywhere;cursor:pointer}" +
+    ".ck-item input:disabled+.ck-itxt label{cursor:default}.ck-tag{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:6px}" +
+    ".ck-bar{height:8px;border-radius:999px;background:var(--soft);overflow:hidden;margin:4px 0 8px}.ck-bar span{display:block;height:100%;background:var(--ok)}" +
+    ".ck-ms{margin:12px 0 0;padding-top:8px;border-top:1px solid var(--line)}.ck-ms h4{margin:0;font-size:15px;overflow-wrap:anywhere}" +
+    ".ck-sec{margin:14px 0 2px;font-size:15px;font-weight:700;overflow-wrap:anywhere}.ck-groups>.ck-sec:first-child{margin-top:6px}.ck-gsec{margin:0 0 6px}.ck-ms .ck-sec{font-size:14px;margin-top:10px}" +
+    ".ck-headrow{background:var(--soft,transparent);border-style:dashed}.ck-in-head{font-weight:700}.ck-gen{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px}.ck-gen .ck-h3{margin-top:6px}" +
+    ".ck-read{margin:8px 0;padding-left:24px}.ck-read li{padding:4px 0;overflow-wrap:anywhere}.ck-notes{margin:6px 0;padding-left:20px}" +
+    ".ck-gitems{margin:8px 0;padding-left:22px}.ck-gitem{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.ck-gitem:first-child{border-top:0}.ck-gitem p{margin:4px 0 0}" +
+    ".ck-scope{display:flex;flex-wrap:wrap;gap:4px 16px;border:0;padding:0;margin:6px 0 0;min-width:0}.ck-scope label{display:flex;gap:6px;align-items:center;font-weight:400;margin:0;min-height:40px}" +
+    ".ck-sugg{margin-top:12px;padding:12px;border-radius:12px}.ck-moverow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}" +
+    ".ck-earlier{margin-top:10px}.ck-jump{margin:6px 0}.ck-pair{container-type:inline-size}" +
+    "@container (min-width:880px){.ck-pairin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:16px;align-items:start}.ck-pairin>.card{margin:0}.ck-pair .ck-jump{display:none}}" +
+    "@container (min-width:900px){.dp-main .ck-jump{display:none}}" +
+    "@media (forced-colors:active){.ck-row,.ck-err,.ck-warn,.ck-okline,.ck-tag{border:1px solid CanvasText}.ck-bar span{background:Highlight}}" +
+    ".c2d-box{margin:2px 0 10px;overflow-wrap:anywhere}.dela .c2d-done{margin:0 0 8px;font-weight:700;line-height:1.45}.dela .c2d-left-h{margin:0;font-weight:700}.dela .c2d-none{margin:0 0 8px}.dela .c2d-groups{margin:2px 0 8px;padding-left:20px}.dela .c2d-groups li{margin:2px 0;line-height:1.45}.dela .c2d-go{margin:0 0 8px}.dela .c2d-finish{white-space:normal;text-align:left;max-width:100%}.dela .c2d-delta{margin:0 0 6px;color:var(--muted)}.c2d-tag{align-self:flex-start;font-size:12px;font-weight:400;line-height:1.5;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted);white-space:nowrap}.fin-pass{display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}.fin-pass>*{flex:none}.ew-askbody.chatty .fin-pass{flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 4px 2px 2px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.dela .fin-pass p,.dela .fin-pass .ew-note{margin:0}.dela .fin-h{margin:0;font-size:18px;font-weight:700;line-height:1.3}.dela .fin-q{margin:0;font-size:15px;font-weight:700;line-height:1.45}.dela .fin-sum{font-weight:700;line-height:1.45}.fin-sug{border-left:3px solid var(--line);padding-left:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.fin-choices,.fin-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dela .fin-choice,.dela .fin-use{min-height:0;padding:6px 12px;font-size:14px;white-space:normal;text-align:left;max-width:100%}.dela .fin-choice[aria-pressed=true]{border-color:var(--ink);font-weight:700}.dela .fin-box{width:100%;min-height:64px;box-sizing:border-box}.fin-nav{margin-top:2px}.dela .fin-note:empty{display:none}.dela .fin-list{margin:0;padding-left:20px}.dela .fin-list li{margin:0 0 6px}.fin-list-q,.fin-list-a{display:block}@media (forced-colors:active){.c2d-tag{border:1px solid CanvasText}.fin-sug{border-left:3px solid CanvasText}}",
+    // Step 149: the profile audit (docs/briefs/step-149-profile-audit.md). The card is a third column of the Profile
+    // menu's grid when the grid is wide enough (pa-wide, set from its measured width) and the card is open (pa-shown);
+    // otherwise it is a folded card above "Profile sections". While it is a column the page's wrap may grow (pa-room), so
+    // the form keeps its width. The card is the grid's first child. Every class here starts with "pa-".
+    ".dela #pa-btn{display:inline-flex;gap:8px;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;font-weight:600;white-space:nowrap}" +
+    ".pa-card,.pa-under{min-width:0;overflow-wrap:anywhere}.dela .pa-card,.dela.nl .pa-card{grid-column:1 / -1;margin:0 0 16px;padding:0;position:relative}.dela .pf-mgrid>.pa-card,.dela.nl .pf-mgrid>.pa-card{margin:0}" +
+    ".dela .pa-fold{display:flex;width:100%;gap:10px;align-items:center;min-height:48px;padding:10px 16px;background:transparent;border:0;border-radius:14px;color:var(--ink);font-weight:700;font-size:16px;text-align:left}" +
+    ".pa-fold .grow,.pa-row-h .grow,.pa-under-h .grow,.pa-crit .grow,.pa-applied .grow,.pa-gone-list .grow{flex:1 1 auto;min-width:0}.pa-show{flex:none;color:var(--pink-ink);font-weight:600;font-size:14px}" +
+    ".pa-body{padding:0 16px 16px}.pa-card:not(.pa-open) .pa-body{display:none}.pa-card [hidden]{display:none}.pa-body p{margin:0 0 8px}" +
+    ".pa-h{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.pa-h:focus,.pa-msg:focus,.pa-imsg:focus{outline:none}" +
+    ".pf-mgrid.pa-wide>.pa-card{display:none}.dela .wrap.pa-room,.dela.nl .wrap.pa-room{max-width:1280px}.pf-mgrid.pa-wide.pa-shown{grid-template-columns:264px minmax(0,1fr) var(--pa-w,340px)}.pf-mgrid.pa-wide.pa-shown>.pa-card{display:block;grid-column:3;grid-row:1}.pf-mgrid.pa-wide.pa-shown>#pf-menu{grid-column:1;grid-row:1}.pf-mgrid.pa-wide.pa-shown>.pf-mmain{grid-column:2;grid-row:1}" +
+    ".pf-mgrid.pa-wide .pa-fold{display:none}.pf-mgrid.pa-wide .pa-body{padding-top:16px}.pf-mgrid.pa-wide .pa-h,.dela.nl .pf-mgrid.pa-wide .pa-h{position:static;width:auto;height:auto;clip:auto;white-space:normal;font-size:19px;margin:0 0 10px}" +
+    ".pa-cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}.pa-body .pa-cap,.pa-prop .pa-cap{margin:0 0 4px}.pa-cap.pa-plain{text-transform:none;letter-spacing:0;font-size:13px}" +
+    ".pa-score{background:var(--soft);border-radius:12px;padding:12px 14px;margin:0 0 12px}.pa-score p:last-child{margin-bottom:0}.pa-num b{font-size:34px;line-height:1.1}.pa-band{font-weight:700}" +
+    ".pa-bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin:0 0 8px}.pa-bar span{display:block;height:100%;background:var(--pink-ink);border-radius:999px}" +
+    ".pa-sub,.dela.nl .pa-sub{font-size:16px;margin:12px 0 8px}.pa-rows{border:1px solid var(--line);border-radius:12px;margin:0 0 12px}.pa-row+.pa-row{border-top:1px solid var(--line)}" +
+    ".dela .pa-row-h{display:flex;flex-wrap:wrap;width:100%;gap:4px 8px;align-items:center;min-height:48px;padding:8px 12px;background:transparent;border:0;border-radius:12px;color:var(--ink);text-align:left;font-size:15px;font-weight:700}" +
+    ".pa-meta{flex:none;font-weight:500;color:var(--muted);font-size:14px}.pa-part{padding:0 12px 12px}.pa-crits{list-style:none;margin:0;padding:0}" +
+    ".pa-crit{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.pa-crit p,.pa-body .pa-crit p{margin:2px 0 0}.pa-none,.pa-good{font-weight:600}" +
+    ".pa-pill{flex:none;display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);white-space:nowrap}" +
+    ".pa-l3{border-color:var(--ok);color:var(--ok)}.pa-l2{border-color:var(--blue);color:var(--blue)}.pa-l1{border-color:#a46a00;background:#fff7e6;color:#6b4300}.pa-l0,.pa-hi{border-color:var(--bad);color:var(--bad)}.pa-draft{background:var(--okbg);border-color:var(--okline);color:var(--ink)}" +
+    ".pa-item{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0 0;background:var(--card)}.pa-item p{margin:0 0 6px}.pa-item-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 6px}" +
+    ".pa-text{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:15px;line-height:1.5;background:var(--card);color:var(--ink)}.pa-text.pa-now{background:var(--soft)}" +
+    // A proposal and "Your text now" are drawn as the public profile draws the box (D.profileBox): headings, lists, bold
+    ".pa-text.pa-md{white-space:normal}.pa-md .md>p,.pa-item .pa-md .md>p{margin:0 0 8px}.pa-md .md>:last-child,.pa-item .pa-md .md>:last-child{margin-bottom:0}.pa-md ul,.pa-md ol{margin:0 0 8px;padding-left:20px}.pa-md ul.tp-timeline{margin:0 0 0 6px;padding:0 0 0 18px}.pa-md .tp-timeline li:before{left:-25px}.pa-md .tp-timeline b{font-size:15px}.pa-md .md .md-h{font-size:15px;margin:10px 0 4px}.pa-md .md>.md-h:first-child{margin-top:0}.pa-md img{max-width:100%;height:auto}" +
+    ".pa-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.pa-q{margin:8px 0}.pa-q label{display:block;font-weight:600;margin:0 0 4px}.pa-q textarea{width:100%;box-sizing:border-box}" +
+    ".pa-applied{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;background:var(--okbg);border:1px solid var(--okline);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:14px}" +
+    ".pa-under{margin:6px 0 0}.dela .pa-under-h{display:flex;width:100%;gap:8px;align-items:center;min-height:44px;padding:6px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--ink);font-weight:600;font-size:15px;text-align:left}" +
+    ".pa-int-p,.pa-body .pa-int-p{margin:0 0 4px}.dela .pa-use-row button{flex:1 1 100%;width:100%;text-align:center;justify-content:center}.pa-left{overflow-wrap:anywhere}.pa-usedline{font-weight:600}.pa-under .pa-item{margin-top:6px}.pa-prop{margin:10px 0 0}.pa-gone-list{list-style:none;margin:0 0 8px;padding:0}.pa-gone-list li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}" +
+    ".dela .pa-card button:focus-visible,.dela .pa-under button:focus-visible,.dela #pa-btn:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
+    "@media (max-width:800px){.dela .pa-card button,.dela .pa-under button{min-height:44px}}@media (forced-colors:active){.pa-pill,.pa-applied,.pa-item{border:1px solid CanvasText}.pa-bar span{background:Highlight}}",
+    // Step 152: the profile as an attorney sees it, new design (switch talent_profile_v2). Every name starts with tp2-.
+    ".tp2{--tp2-brand:#8b2146;display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:'top top' 'tabs tabs' 'main side';gap:0 24px;align-items:start}.tp2-top{grid-area:top}.tp2-tabs{grid-area:tabs}.tp2-main{grid-area:main;min-width:0}.tp2-side{grid-area:side;min-width:0}" +
+    "@media (max-width:900px){.tp2{grid-template-columns:minmax(0,1fr);grid-template-areas:'top' 'side' 'tabs' 'main'}.tp2-side{margin-top:16px}}" +
+    ".dela .tp2 .card,.dela.nl .tp2 .card{margin:0 0 16px;padding:20px;border-radius:16px;box-shadow:none}.tp2 h2{margin:0 0 12px;font-size:18px;line-height:1.3}.dela.nl .tp2 .card>h2:first-child{margin:0 0 12px;padding:0;background:transparent;border-bottom:0;border-radius:0}.dela.nl .tp2 .tp2-promo-side>h2:first-child{margin:0 0 8px}.tp2 h3{margin:0;font-size:16px;line-height:1.35}.tp2 .small{font-size:14px}.tp2 p.small{margin:2px 0 0}" +
+    ".dela .tp2 .tp2-top,.dela.nl .tp2 .tp2-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 20px;align-items:start;padding:24px;margin:0}.dela .tp2-photo{width:88px;height:88px;font-size:32px}" +
+    ".tp2-kicker{margin:0;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.tp2-top h1{margin:2px 0 0;font-size:28px;line-height:1.2}.tp2-headline{margin:6px 0 0;font-size:17px}" +
+    ".tp2-facts{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 0;padding:0;font-size:14px;color:var(--muted)}.tp2-facts li{display:inline-flex;gap:6px;align-items:center}.tp2-facts .ic{width:16px;height:16px;flex:none}.tp2-facts li.tp2-ok{color:var(--ink);font-weight:700}" +
+    ".tp2-links{display:flex;flex-wrap:wrap;gap:4px 20px;margin:10px 0 0;font-size:14px;align-items:center}.tp2-bm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}" +
+    ".dela .tp2 button.tp2-link{background:transparent;border:0;border-radius:4px;padding:0;min-height:32px;width:auto;color:var(--pink-ink);font:inherit;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;box-shadow:none}.dela .tp2 button.tp2-link:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
+    ".tp2-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin:14px 0 18px}.dela .tp2-tabs button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);font-weight:700;padding:10px 14px;min-height:44px;white-space:nowrap;display:inline-flex;gap:8px;align-items:center;flex:none;width:auto;box-shadow:none}" +
+    ".dela .tp2-tabs button[aria-selected=true]{color:var(--pink-ink);border-bottom-color:var(--pink-ink)}.dela .tp2-tabs button:focus-visible{outline:2px solid var(--pink-ink);outline-offset:-2px}.tp2-n{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--head);color:var(--ink);font-size:12px;line-height:20px;text-align:center;font-weight:700}" +
+    ".tp2-main:focus-visible{outline:2px solid var(--pink-ink);outline-offset:4px;border-radius:8px}.tp2-ch{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin:0 0 12px}.tp2-ch h2{margin:0}" +
+    ".tp2-chips{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}.tp2-chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;background:var(--card);color:var(--ink);overflow-wrap:anywhere}.tp2-kv{margin:0 0 16px}.tp2-kv:last-child{margin:0}.tp2 .tp2-kv h3{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:700}" +
+    ".tp2-list{list-style:none;margin:0;padding:0}.tp2-list>li{display:flex;gap:8px 16px;align-items:flex-start;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--line)}.tp2-list>li:first-child{border-top:0;padding-top:4px}.tp2-list>li:last-child{padding-bottom:0}.tp2-list .grow{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}" +
+    ".tp2-price{display:flex;flex-direction:column;align-items:flex-end;text-align:right;flex:0 0 auto}.tp2-list>li.tp2-file{align-items:center}.tp2-ext{flex:none;width:44px;height:52px;border-radius:8px;background:var(--pink);color:var(--pink-ink);font-size:11px;font-weight:800;display:grid;place-items:center}.tp2-excerpt{margin:6px 0 0}" +
+    ".tp2-lines{margin:0;padding:0 0 0 20px}.tp2-lines li{margin:0 0 6px}.tp2-lines li:last-child{margin:0}" +
+    ".dela .tp2 button.tp2-btn{width:100%;min-height:44px;border-radius:10px;font:inherit;font-weight:700;padding:10px 16px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:none}.dela .tp2 button.tp2-primary{background:var(--tp2-brand);border:1.5px solid var(--tp2-brand);color:#fff}.dela .tp2 button.tp2-ghost{background:var(--card);border:1.5px solid var(--ink);color:var(--ink)}" +
+    ".dela .tp2 button.tp2-small{width:auto;min-height:36px;padding:6px 14px;font-size:14px;flex:none}.dela .tp2 button.tp2-btn[disabled]{opacity:1;background:var(--soft);border-color:var(--line);color:var(--muted);cursor:not-allowed}.dela .tp2 button.tp2-btn:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}.tp2-acts{display:grid;gap:10px}" +
+    ".tp2-dl{margin:0;display:grid;gap:12px}.tp2-dl dt{font-size:13px;color:var(--muted);font-weight:700}.tp2-dl dd{margin:2px 0 0;display:flex;flex-direction:column;overflow-wrap:anywhere}.tp2-check{display:flex;gap:8px;align-items:center;margin:0;font-weight:700}.tp2-side-rev{display:flex;justify-content:space-between;align-items:center;gap:4px 12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}" +
+    ".dela .tp2 .tp2-promo-side{background:var(--tp2-brand);border-color:var(--tp2-brand);color:#fff}.tp2 .tp2-promo-side h2{color:#fff;font-size:13px;letter-spacing:.04em;text-transform:uppercase;margin:0 0 8px}.tp2-ps{margin:0 0 14px}.tp2-ps-t{margin:0;font-size:18px;font-weight:700;line-height:1.3;color:#fff;overflow-wrap:anywhere}.tp2-ps-k{font-size:13px;font-weight:700;color:#fff}" +
+    ".tp2-ps-code{display:flex;flex-direction:column;gap:2px;margin:10px 0 0;padding:8px 12px;border:1px dashed #fff;border-radius:10px}.tp2-ps-end{margin:8px 0 0;color:#fff;font-size:14px}.tp2-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:18px;font-weight:700;letter-spacing:.04em;user-select:all;overflow-wrap:anywhere}.dela .tp2 button.tp2-onbrand{background:#fff;border:1.5px solid #fff;color:#8b2146}.dela .tp2 button.tp2-onbrand:focus-visible{outline:2px solid #fff;outline-offset:2px}" +
+    ".dela .tp2 .card.tp2-promo,.dela.nl .tp2 .card.tp2-promo{padding:0;overflow:hidden}.tp2-promo-h{background:var(--tp2-brand);padding:16px 20px}.tp2-promo-h p{margin:0;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#fff}.tp2 .tp2-promo-h h3{margin:4px 0 0;font-size:20px;color:#fff;overflow-wrap:anywhere}.tp2-promo-b{padding:20px;display:grid;gap:16px}" +
+    ".tp2-promo-facts{display:flex;flex-wrap:wrap;gap:12px}.tp2-fact{border:1px solid var(--line);border-radius:12px;padding:10px 14px;flex:1 1 200px;min-width:0}.tp2-fact-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.tp2-k{margin:0 0 4px;font-size:13px;color:var(--muted);font-weight:700}.tp2-v{margin:0;font-size:18px;font-weight:700}.tp2-line{margin:0 0 6px}" +
+    ".tp2-read h2{font-size:26px;line-height:1.25;margin:0 0 4px}.tp2-read h2:focus{outline:none}.tp2-by{margin:0 0 16px;color:var(--muted);font-size:14px}.tp2-read .md,.tp2-read>p{max-width:72ch}.tp2-rev .rv-grid{margin-top:0}.tp2-count{margin:0 0 12px;font-size:18px;font-weight:700}" +
+    ".dela .dela-modal.tp2-view{width:min(1000px,calc(100% - 24px));height:calc(100% - 24px);max-height:calc(100% - 24px);display:flex;flex-direction:column;padding:0;overflow:hidden}.tp2-view-head{padding:16px 18px;border-bottom:1px solid var(--line)}.tp2-view-head h2{margin:0;font-size:18px;overflow-wrap:anywhere}.tp2-view-head p{margin:2px 0 0}" +
+    ".tp2-view-body{flex:1 1 auto;min-height:0;overflow:auto;background:var(--soft);display:grid;place-items:center;padding:12px;text-align:center}.tp2-view-body.tp2-frame{display:block;padding:0}.tp2-view-body iframe{width:100%;height:100%;border:0;background:#fff;display:block}.tp2-view-body img{max-width:100%;height:auto;display:block;margin:0 auto}" +
+    ".dela .tp2-view .modal-foot{margin:0;padding:12px 18px;border-top:1px solid var(--line);align-items:center;gap:8px;flex-wrap:wrap}.tp2-view .modal-foot .grow{flex:1 1 160px}" +
+    "@media (max-width:700px){.dela .tp2 .tp2-top,.dela.nl .tp2 .tp2-top{grid-template-columns:auto minmax(0,1fr);padding:18px}.tp2-bm{grid-column:1 / -1;justify-content:flex-start}.dela .tp2-photo{width:64px;height:64px;font-size:24px}.tp2-top h1{font-size:24px}.tp2-price{align-items:flex-start;text-align:left}.dela .dela-modal.tp2-view{width:100%;height:100%;max-height:100%;border-radius:0}}" +
+    D.darkCss(".tp2 .tp2-promo-side{border-color:#a8365e}.tp2-fact,.tp2-chip{border-color:#3a3f50}"),
   ].join("");
 
   // Inter for DELA. Fonts must load at the page level to reach inside the shadow root.
@@ -1252,7 +1796,7 @@ D.openTab = function (getUrl, onFail, opts) {
   // The site's own name in the help text, so it stays right when the address changes (lawfecta.co since 2026-11-11)
   var SITE_HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "this website").split("www.").join("");
   D.LOGIN_CONFLICT_TEXT = [
-    "This browser has more than one website login saved, so DELA cannot tell which account is yours and does not sign anyone in.",
+    "This browser has more than one website login saved, so Dela AI cannot tell which account is yours and does not sign anyone in.",
     "To fix it: 1. Log out of the website. 2. Clear this website's cookies: in Chrome, click the icon left of the web address, then Cookies and site data, then Manage on-device site data, and delete every " + SITE_HOST + " entry. In Safari or Firefox, open Settings, then Privacy, and remove the data for " + SITE_HOST + ". 3. Log in again with your own account and reload this page.",
     "Tip: test accounts are easiest in a private window, so your own login stays separate.",
   ];
@@ -1312,6 +1856,7 @@ D.openTab = function (getUrl, onFail, opts) {
     files: [["path", "M6 3h8l4 4v14H6z"], ["path", "M14 3v4h4"]],
     check: [["path", "M4 12l5 5L20 6"]],
     inbox: [["path", "M3 6h18v12H3z"], ["path", "M3 7l9 6 9-6"]],
+    chat: [["path", "M4 5h16v11H10l-4 4v-4H4z"]],
     bell: [["path", "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"], ["path", "M10 20a2 2 0 0 0 4 0"]],
     more: [["circle", 5, 12, 1], ["circle", 12, 12, 1], ["circle", 19, 12, 1]],
     chev: [["path", "M9 6l6 6-6 6"]],
@@ -1325,7 +1870,9 @@ D.openTab = function (getUrl, onFail, opts) {
     bars: [["path", "M5 20v-7"], ["path", "M12 20V5"], ["path", "M19 20v-11"]],
     bolt: [["path", "M13 3L5 13h6l-1 8 8-10h-6z"]],
     pencil: [["path", "M4 20l1-4L16 5l3 3L8 19z"], ["path", "M14 7l3 3"]],
+    full: [["path", "M4 9V4h5"], ["path", "M4 4l6 6"], ["path", "M20 15v5h-5"], ["path", "M20 20l-6-6"]],
     eye: [["path", "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"], ["circle", 12, 12, 3]],
+    eyeoff: [["path", "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"], ["circle", 12, 12, 3], ["path", "M4 3l17 18"]],
     clock: [["circle", 12, 12, 9], ["path", "M12 7v5l3 2"]],
     plus: [["path", "M12 5v14M5 12h14"]],
     doc: [["path", "M7 3h7l4 4v14H7z"], ["path", "M14 3v4h4"], ["path", "M10 13h5M10 17h3"]],
@@ -1362,13 +1909,33 @@ D.openTab = function (getUrl, onFail, opts) {
     return svg;
   };
   // Step 50: light formatting in the profile's long text, turned into page elements one by one (never as HTML)
-  D.MD_IMG = /!\[([^\]\n]{0,160})\]\((img:[0-9a-f-]{36}\.(?:png|jpg))\)/;
+  D.MD_IMG = /!\[([^\]\n]{0,160})\]\(((?:img|art):[0-9a-f-]{36}\.(?:png|jpg)|web:\/[A-Za-z0-9._~%\/-]{1,300})\)/;
+  // Step 114: a video in a community article, on a line of its own: !video(<YouTube, Vimeo or Loom address>)
+  D.MD_VIDEO = /^!video\((https:\/\/[^\s()]{1,300})\)$/;
+  D.videoEmbed = function (url) {
+    var u = String(url || "").trim(), m;
+    if (!/^https:\/\/[^\s<>"]+$/.test(u)) return null;
+    m = /^https:\/\/(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})(?:[?&#\/][^\s]*)?$/.exec(u) || /^https:\/\/youtu\.be\/([A-Za-z0-9_-]{11})(?:[?&#\/][^\s]*)?$/.exec(u);
+    if (m) return { site: "YouTube", embed: "https://www.youtube-nocookie.com/embed/" + m[1] };
+    m = /^https:\/\/(?:www\.)?vimeo\.com\/(\d{6,12})(?:\/([0-9a-f]{6,16}))?(?:[?#][^\s]*)?$/.exec(u) || /^https:\/\/player\.vimeo\.com\/video\/(\d{6,12})(?:\?h=([0-9a-f]{6,16}))?$/.exec(u);
+    if (m) return { site: "Vimeo", embed: "https://player.vimeo.com/video/" + m[1] + (m[2] ? "?h=" + m[2] : "") };
+    m = /^https:\/\/(?:www\.)?loom\.com\/(?:share|embed)\/([0-9a-f]{32})(?:[?#][^\s]*)?$/.exec(u);
+    if (m) return { site: "Loom", embed: "https://www.loom.com/embed/" + m[1] };
+    return null;
+  };
+  // edit: the block shown inside the article editor (no player, so typing around it stays easy)
+  D.mdVideo = function (url, edit) {
+    var h = D.h, v = D.videoEmbed(url);
+    if (!v) return null;
+    if (edit) return h("div", { class: "md-vid md-vid-edit", contenteditable: "false", "data-vid": url }, h("span", { class: "md-vid-ic", "aria-hidden": "true", text: "▶" }), h("span", { text: " " + v.site + " video " }), h("span", { class: "small muted", text: url }));
+    return h("div", { class: "md-vid", "data-vid": url }, h("iframe", { src: v.embed, title: v.site + " video", sandbox: "allow-scripts allow-same-origin allow-presentation allow-popups", allow: "fullscreen; picture-in-picture; encrypted-media", allowfullscreen: "", referrerpolicy: "strict-origin-when-cross-origin", loading: "lazy" }));
+  };
   D.mdPicture = function (alt, ref, images) {
     var url = (images || {})[ref];
     return url ? D.h("img", { class: "md-img", src: url, alt: alt || "Picture on this profile", loading: "lazy", "data-ref": ref }) : D.h("span", { class: "small muted", text: "[Picture: " + (alt || "not available") + "]" });
   };
   D.mdInline = function (text, images) {
-    var out = [], rest = String(text || ""), re = /(\*\*([^*\n]+)\*\*)|(\*([^*\n]+)\*)|(!\[([^\]\n]{0,160})\]\((img:[0-9a-f-]{36}\.(?:png|jpg))\))/;
+    var out = [], rest = String(text || ""), re = /(\*\*([^*\n]+)\*\*)|(\*([^*\n]+)\*)|(!\[([^\]\n]{0,160})\]\(((?:img|art):[0-9a-f-]{36}\.(?:png|jpg)|web:\/[A-Za-z0-9._~%\/-]{1,300})\))/;
     while (rest) {
       var m = re.exec(rest);
       if (!m) { out.push(document.createTextNode(rest)); break; }
@@ -1390,6 +1957,7 @@ D.openTab = function (getUrl, onFail, opts) {
     lines.forEach(function (raw) {
       var l = raw.trim(), m;
       if (!l) { list = null; kind = ""; return; }
+      if (opts.videos && (m = D.MD_VIDEO.exec(l))) { var vb = D.mdVideo(m[1], opts.videos === "edit"); if (vb) { list = null; kind = ""; box.appendChild(vb); return; } }
       if ((m = /^(#{1,4}) (.+)$/.exec(l))) put(m[1].length <= 2 ? "h3" : "h4", "md-h", m[2]);
       else if ((m = /^[-*] (.+)$/.exec(l))) item("ul", "tp-lines", m[1]);
       else if ((m = /^[0-9]{1,2}[.)] (.+)$/.exec(l))) item("ol", "md-ol", m[1]);
@@ -1405,6 +1973,56 @@ D.openTab = function (getUrl, onFail, opts) {
     return (a !== null && b === null ? "From " : "") + D.money(a !== null ? a : b) + per;
   };
   D.lineList = function (text) { return String(text || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean); };
+
+  // Experience without marks is a timeline only when every line is a role line: one role or kind of work, as members
+  // write them ("Senior paralegal, family law firm, 2019 to now.", "Paralegal at Hart Law - 2019 to 2023",
+  // "Litigation paralegal, small firms in Texas, eight years"), never a sentence about the work. A line is a role line when:
+  // - it is at most ROLE_LINE_MAX characters long,
+  // - it does not start with "I", "My", "We" or "Our" (that is a sentence about oneself),
+  // - no sentence ends before the line does (a period, "!" or "?" followed by more words; a period after an
+  //   abbreviation such as "Inc." or "St.", after one letter or inside "P.C." does not end a sentence), and
+  // - it ends without a period, "!" or "?", or it carries a year or a length of time in figures ("2019", "8 years").
+  var ROLE_LINE_MAX = 120;
+  var ROLE_ABBR = ["inc", "co", "corp", "ltd", "llc", "llp", "pllc", "pc", "esq", "jr", "sr", "st", "mr", "mrs", "ms", "dr", "prof", "dept", "assoc", "univ", "no", "vs", "etc",
+    "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"];
+  D.roleLine = function (line) {
+    var l = String(line === null || line === undefined ? "" : line).trim();
+    if (!l || l.length > ROLE_LINE_MAX) return false;
+    if (/^(?:i|my|we|our)(?:\s|['\u2019])/i.test(l)) return false;
+    var words = l.split(/\s+/), i, m, w;
+    for (i = 0; i < words.length - 1; i++) {
+      m = /^(.*?)([.!?])["')\]]*$/.exec(words[i]);
+      if (!m) continue;
+      if (m[2] !== ".") return false;
+      w = m[1].replace(/^[("'\[]+/, "");
+      if (ROLE_ABBR.indexOf(w.toLowerCase()) >= 0 || /^[A-Za-z]$/.test(w) || /^(?:[A-Za-z]\.)+[A-Za-z]$/.test(w)) continue;
+      return false;
+    }
+    if (!/[.!?]["')\]]*$/.test(l)) return true;
+    return /(?:^|[^0-9])(?:19|20)[0-9]{2}(?:[^0-9]|$)/.test(l) || /[0-9]\+?\s*(?:years?|yrs?|months?)\b/i.test(l);
+  };
+  // One text box of a profile (headline, summary, experience, education) as the public profile shows it. The profile
+  // page below and the profile audit's proposals (step 149) both draw a box with this, so a proposal is read the way it
+  // will be shown: the headline is one plain line; the summary keeps its headings, lists and bold words; experience
+  // with marks is formatted text, without marks it is a timeline with one role for each line when every line is a
+  // role line (D.roleLine) and paragraphs otherwise, so a sentence is never cut apart at " at " or " - "; education is
+  // one point for each line.
+  D.profileBox = function (key, text, images) {
+    var h = D.h, t = String(text === null || text === undefined ? "" : text);
+    if (key === "summary") return D.mdRender(t, { images: images });
+    if (key === "education") return D.mdRender(t, { bullets: true, images: images });
+    if (key !== "experience") return h("div", { text: t });
+    var marked = t.split("\n").some(function (l) { return /^(#{1,4} |[-*] |[0-9]{1,2}[.)] )/.test(l.trim()) || D.MD_IMG.test(l) || /\*\*[^*]+\*\*/.test(l); });
+    if (marked) return D.mdRender(t, { bullets: true, images: images });
+    var lines = D.lineList(t);
+    // Sentences and paragraphs: one paragraph for each line, as the summary shows plain text
+    if (!lines.length || !lines.every(D.roleLine)) return D.mdRender(t, { images: images });
+    var entry = function (line) {
+      var parts = String(line).split(/\s+[\u2014\u2013-]\s+/), dur = parts.length > 1 && /[0-9]/.test(parts[parts.length - 1]) ? parts.pop() : "", main = parts.join(" - "), at = main.split(/\s+at\s+/i);
+      return { title: at[0], sub: [at.length > 1 ? at.slice(1).join(" at ") : "", dur].filter(Boolean).join(" · ") };
+    };
+    return h("ul", { class: "tp-timeline" }, lines.map(function (l) { var e = entry(l); return h("li", null, h("b", { text: e.title }), e.sub ? h("span", { class: "tp-tl-sub", text: e.sub }) : null); }));
+  };
 
   // The profile itself: the header and the tabs, appended to host. x is the /freelancers/profile data.
   // o: own (the member's own page), self (own and editing), dirty, idx (the category index), tab and onTab(name),
@@ -1427,11 +2045,16 @@ D.openTab = function (getUrl, onFail, opts) {
     var hb = editBtn("headline", headBox); if (hb) headBox.appendChild(hb);
     var org = (x.agencies || []).join(", ") || x.company || "";
     var liMark = function () { return h("span", { class: "tp-li", "aria-hidden": "true", text: "in" }); };
-    var meta = [h("span", { class: verified ? "tp-check" : "muted tp-check" }, liMark(), verified ? "LinkedIn check completed " : "LinkedIn check not completed", verified ? h("span", { class: "tp-okdot", "aria-hidden": "true", text: "✓" }) : null),
+    // ChatGPT check 2026-12-09: a check with the Team reads "in progress", not "not completed"
+    var checking = !verified && x.verification === "pending";
+    var checkWords = verified ? "LinkedIn check completed" : checking ? "LinkedIn check in progress" : "LinkedIn check not completed";
+    // "Not taking new work" only when the member says so; a profile still waiting for its check is not "not taking work"
+    var notTaking = x.availability !== undefined && x.availability !== null && x.availability !== "" ? x.availability === "unavailable" : !x.available_now;
+    var meta = [h("span", { class: verified ? "tp-check" : "muted tp-check" }, liMark(), verified ? checkWords + " " : checkWords, verified ? h("span", { class: "tp-okdot", "aria-hidden": "true", text: "✓" }) : null),
       h("span", { class: n ? "" : "muted" }, n && rv.average ? h("span", { class: "talent-star", "aria-hidden": "true", text: "★ " }) : null, !n ? "No reviews yet" : rv.average ? rv.average + " out of 5 · " + n + (n === 1 ? " review" : " reviews") : n + (n === 1 ? " review" : " reviews")),
       x.capacity_hours_week ? h("span", null, icon("clock"), " " + x.capacity_hours_week + " hours/week") : null, x.timezone ? h("span", null, icon("clock"), " " + D.tzLabel(x.timezone)) : null,
       org ? h("span", null, icon("agency"), " " + org) : null, x.state ? h("span", { text: "Based in " + x.state }) : null,
-      x.available_now || o.claim ? null : h("span", { class: "badge held", text: "Not taking new work right now" })].filter(Boolean);
+      !notTaking || o.claim ? null : h("span", { class: "badge held", text: "Not taking new work right now" })].filter(Boolean);
     var hasActs = !!(acts.bookmark || acts.call || acts.msg || acts.invite || (self && !dirty && o.photoEdit));
     var head = h("div", { class: "card tp-head" },
       h("div", { class: "tp-head-grid", style: hasActs ? null : "grid-template-columns:auto minmax(0,1fr)" },
@@ -1445,8 +2068,14 @@ D.openTab = function (getUrl, onFail, opts) {
     var promos = x.promotions || [];
     var arts = x.articles || null;
     var tab = o.tab || "overview";
-    var TABS = [["overview", "Overview"], ["services", "Services"], ["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]]
+    // Step 112 (Stacey 2026-12-10): a Promotions tab. Shown when the member has a current promotion, and always to the
+    // member while editing their own page (o.promotionsOwn), so they can add one; attorneys and the attorney preview
+    // never see an empty one.
+    // The tab is behind the switch fl_promotions (x.promotions_tab, the viewer's switch); off, promotions stay inside Services
+    var promoTab = x.promotions_tab === true, promoSelf = promoTab && self && !!o.promotionsOwn;
+    var TABS = [["overview", "Overview"], ["services", "Services"]].concat(promoTab ? [["promotions", "Promotions" + (promos.length ? " (" + promos.length + ")" : "")]] : []).concat([["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]])
       .filter(function (tb) { return tb[0] !== "portfolio" || self || o.claim || !x.samples_allowed || (x.samples || []).length > 0; })
+      .filter(function (tb) { return tb[0] !== "promotions" || promos.length > 0 || promoSelf; })
       .filter(function (tb) { return tb[0] !== "articles" || (arts && (arts.length > 0 || own)); });
     if (!TABS.some(function (tb) { return tb[0] === tab; })) tab = "overview";
     var panel = h("div", { class: "tp-panel", role: "tabpanel", id: "tp-panel", tabindex: "0" });
@@ -1481,8 +2110,8 @@ D.openTab = function (getUrl, onFail, opts) {
       var q = h("section", { class: "card" }, h("h2", { text: "At a glance" })); col.appendChild(q);
       var qf = [["clock", "Hours", x.capacity_hours_week ? x.capacity_hours_week + " hours/week" + (x.availability === "limited" ? " (limited right now)" : "") : ""], ["clock", "Usual hours", x.hours || ""], ["clock", "Time zone", x.timezone ? D.tzLabel(x.timezone) : ""], ["agency", "Agency", org]].filter(function (r) { return r[2]; });
       if (qf.length) q.appendChild(h("ul", { class: "tp-glance" }, qf.map(function (r) { return h("li", null, icon(r[0]), h("span", { class: "sr", text: r[1] + ": " }), h("span", { text: r[2] })); }))); else none(q, "Nothing added yet.");
-      var v = h("section", { class: "card", id: "tp-check" }, h("h2", { class: "tp-check-h" }, liMark(), verified ? "LinkedIn check completed" : "LinkedIn check not completed")); col.appendChild(v);
-      v.appendChild(h("p", { class: "small", style: "margin:0", text: (verified ? "Lawfecta completed the LinkedIn check." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }));
+      var v = h("section", { class: "card", id: "tp-check" }, h("h2", { class: "tp-check-h" }, liMark(), checkWords)); col.appendChild(v);
+      v.appendChild(h("p", { class: "small", style: "margin:0", text: (verified ? "Lawfecta completed the LinkedIn check." : checking ? "Lawfecta is checking this member's LinkedIn profile." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }));
       v.appendChild(h("details", { class: "small", style: "margin-top:8px" }, h("summary", { style: "cursor:pointer;font-weight:700", text: "What the check covers" }),
         h("p", { text: D.HELP && D.HELP.verified ? D.HELP.verified : "The Lawfecta Team checked that this member is who they say they are. The Help page says what is checked." }),
         h("p", { text: "It does not mean Lawfecta checked a license, a certificate or each job listed, and it does not promise the member fits your project." })));
@@ -1501,11 +2130,6 @@ D.openTab = function (getUrl, onFail, opts) {
       });
       return c;
     }
-    function expEntry(line) {
-      var parts = String(line).split(/\s+[\u2014\u2013-]\s+/), dur = parts.length > 1 && /[0-9]/.test(parts[parts.length - 1]) ? parts.pop() : "", main = parts.join(" - "), at = main.split(/\s+at\s+/i);
-      return { title: at[0], sub: [at.length > 1 ? at.slice(1).join(" at ") : "", dur].filter(Boolean).join(" · ") };
-    }
-    var isMarked = function (t) { return String(t || "").split("\n").some(function (l) { return /^(#{1,4} |[-*] |[0-9]{1,2}[.)] )/.test(l.trim()) || D.MD_IMG.test(l) || /\*\*[^*]+\*\*/.test(l); }); };
     var svcRow = function (sv, wide, eb) {
       var price = D.servicePrice(sv);
       if (!wide) return h("div", { class: "tp-svc" }, h("span", { class: "tp-tile", "aria-hidden": "true" }, icon("doc")), h("div", { class: "grow" }, h("h3", { style: "margin:0" }, sv.title, sv.example ? " " : null, exMark(sv.example)), h("p", { class: "small", style: "margin:2px 0 0", text: price ? price + " · Indicative pricing" : "No price given" }), sv.for_whom ? h("p", { class: "small muted", style: "margin:2px 0 0", text: sv.for_whom }) : null));
@@ -1519,7 +2143,7 @@ D.openTab = function (getUrl, onFail, opts) {
         var into = function (col, title, ex) { var c = h("section", { class: "card" }, titled("h2", title, ex)); col.appendChild(c); return c; };
         if (x.summary || self) {
           var a = into(left, "About", exParts.indexOf("summary") >= 0), aBody = h("div", { id: "tp-summary" }); a.appendChild(aBody);
-          if (x.summary) aBody.appendChild(D.mdRender(x.summary, { images: x.images })); else none(aBody, "No summary yet. Say what you do and who you do it for.");
+          if (x.summary) aBody.appendChild(D.profileBox("summary", x.summary, x.images)); else none(aBody, "No summary yet. Say what you do and who you do it for.");
           var sb = editBtn("summary", aBody); if (sb) aBody.appendChild(sb);
         }
         if ((x.services || []).length) {
@@ -1532,7 +2156,7 @@ D.openTab = function (getUrl, onFail, opts) {
         if (promos.length) {
           var pc = into(right, promos.length === 1 ? "Current promotion" : "Current promotions");
           promos.slice(0, 2).forEach(function (pr) { pc.appendChild(h("p", { style: "margin:4px 0" }, h("b", { text: pr.title }), pr.example ? " " : null, exMark(pr.example), pr.ends ? h("span", { class: "small muted", text: " Through " + D.date(pr.ends) }) : null)); });
-          pc.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { pick(1, true); } }, "See promotions"));
+          pc.appendChild(h("button", { class: "ghost small", type: "button", id: "tp-see-promotions", onclick: function () { var i = TABS.map(function (t) { return t[0]; }).indexOf(promoTab ? "promotions" : "services"); if (i >= 0) pick(i, true); } }, "See promotions"));
         }
       },
       services: function () {
@@ -1545,7 +2169,7 @@ D.openTab = function (getUrl, onFail, opts) {
           c.appendChild(svcRow(sv, true, eb));
         });
         if (self && !dirty && o.editPart) { var add = h("button", { class: "ghost small tp-add", type: "button", id: "tp-edit-services", "aria-label": "Add or edit services" }, icon("plus"), " Add service"); add.addEventListener("click", function () { o.editPart("services", c, add); }); c.appendChild(add); }
-        SECTIONS.promotions();
+        if (!promoTab && promos.length) SECTIONS.promotions();
       },
       experience: function () {
         var left = h("div"), right = h("div");
@@ -1555,12 +2179,11 @@ D.openTab = function (getUrl, onFail, opts) {
         if (ex.length || self) {
           var exB = h("div", { id: "tp-experience" }); into("Professional experience", exParts.indexOf("experience") >= 0).appendChild(exB);
           if (!ex.length) none(exB, "Nothing here yet. Add where you worked and what you did, one point per line.");
-          else if (isMarked(x.experience)) exB.appendChild(D.mdRender(x.experience, { bullets: true, images: x.images }));
-          else exB.appendChild(h("ul", { class: "tp-timeline" }, ex.map(function (l) { var e = expEntry(l); return h("li", null, h("b", { text: e.title }), e.sub ? h("span", { class: "tp-tl-sub", text: e.sub }) : null); })));
+          else exB.appendChild(D.profileBox("experience", x.experience, x.images));
           var xb = editBtn("experience", exB); if (xb) exB.appendChild(xb);
         }
         tagRows(left, false);
-        if (ed.length) { var edB = h("div", { id: "tp-education" }); into("Education and credentials", exParts.indexOf("education") >= 0).appendChild(edB); edB.appendChild(D.mdRender(x.education, { bullets: true, images: x.images })); var eb = editBtn("education", edB); if (eb) edB.appendChild(eb); }
+        if (ed.length) { var edB = h("div", { id: "tp-education" }); into("Education and credentials", exParts.indexOf("education") >= 0).appendChild(edB); edB.appendChild(D.profileBox("education", x.education, x.images)); var eb = editBtn("education", edB); if (eb) edB.appendChild(eb); }
         else if (self) {
           var hostE = h("div", { id: "tp-education" }), addE = editBtn("education", hostE);
           if (addE) { D.clear(addE); addE.appendChild(icon("plus")); addE.appendChild(document.createTextNode(" Add education or training")); addE.className = "ghost small tp-add"; hostE.appendChild(addE); }
@@ -1574,7 +2197,11 @@ D.openTab = function (getUrl, onFail, opts) {
       articles: function () {
         var c = card("Articles");
         // Stacey 2026-12-01: the website's own article pages (the dashboard menu is hidden there), only for plans that may write one
-        if (own && o.articlesWrite) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+        // Step 114: with the article editor on, both buttons open DELA's own screens (never the website's member area)
+        if (own && o.articlesWrite && o.articleEditor) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+          h("button", { class: "blue small", type: "button", id: "tp-article-write", onclick: function () { o.articleEditor(""); } }, "Write an article"),
+          h("button", { class: "ghost small", type: "button", id: "tp-article-manage", onclick: function () { o.articleManage(); } }, "Manage my articles")));
+        else if (own && o.articlesWrite) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
           h("a", { class: "btn small blue", id: "tp-article-write", href: o.articlesWrite, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
           o.articlesManage ? h("a", { class: "btn small ghost", id: "tp-article-manage", href: o.articlesManage, target: "_blank", rel: "noopener" }, "Manage my articles") : null,
           h("span", { class: "small muted", text: "Opens in a new tab. New articles show here within the hour." })));
@@ -1583,6 +2210,15 @@ D.openTab = function (getUrl, onFail, opts) {
         if (x.articles_ok === false) { none(c, "The articles could not be read from the website just now."); return; }
         if (!arts.length) { none(c, own ? "You have not published a community article yet." : x.name + " has not published an article yet."); return; }
         arts.forEach(function (a) {
+          // Step 114: an article written in DELA shows with its headings, pictures and videos
+          if (a.body) {
+            var full = D.mdRender(a.body, { images: a.images || {}, videos: true }), shortTxt = a.text.length > 400;
+            var wrapA = h("div", { class: "tp-art-body", style: "margin:6px 0 0" }, shortTxt ? h("p", { style: "white-space:pre-wrap;margin:0", text: a.text.slice(0, 400) + "..." }) : full);
+            var moreA = shortTxt ? h("button", { class: "linkish small", type: "button", "aria-expanded": "false" }, "Read the whole article") : null;
+            if (moreA) moreA.addEventListener("click", function () { var open = moreA.getAttribute("aria-expanded") === "true"; D.clear(wrapA); wrapA.appendChild(open ? h("p", { style: "white-space:pre-wrap;margin:0", text: a.text.slice(0, 400) + "..." }) : full); moreA.textContent = open ? "Read the whole article" : "Show less"; moreA.setAttribute("aria-expanded", String(!open)); });
+            c.appendChild(h("div", { class: "tp-item" }, h("b", { text: a.title }), a.at ? h("span", { class: "small muted", text: " " + D.date(a.at) }) : null, wrapA, moreA));
+            return;
+          }
           var long = a.text.length > 400, body = h("p", { style: "white-space:pre-wrap;margin:6px 0 0", text: long ? a.text.slice(0, 400) + "..." : a.text });
           var more = long ? h("button", { class: "linkish small", type: "button", "aria-expanded": "false" }, "Read the whole article") : null;
           if (more) more.addEventListener("click", function () { var open = more.getAttribute("aria-expanded") === "true"; body.textContent = open ? a.text.slice(0, 400) + "..." : a.text; more.textContent = open ? "Read the whole article" : "Show less"; more.setAttribute("aria-expanded", String(!open)); });
@@ -1612,12 +2248,19 @@ D.openTab = function (getUrl, onFail, opts) {
         o.loadReviews(box, rv.average);
       },
       promotions: function () {
-        if (!promos.length) return;
         var c = card("Promotions");
+        // Step 112b: the member's own promotions are added, changed and removed in DELA, only while editing their own page
+        if (promoSelf && o.promotionAdd) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" },
+          h("button", { class: "blue small", type: "button", id: "tp-promotion-add", onclick: function () { o.promotionAdd(null); } }, "Add a promotion")));
+        else if (promoSelf && o.promotionsMinPlan) c.appendChild(h("p", { id: "tp-promotion-plan" }, h("span", { class: "small", text: "Adding promotions comes with the " + o.promotionsMinPlan + " membership or higher on the Lawfecta website. " }),
+          h("a", { class: "btn small ghost", id: "tp-promotion-upgrade", href: o.promotionsUpgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website")));
+        if (x.promotions_ok === false && !promos.length) { none(c, "The promotions could not be read from the website just now."); return; }
+        if (!promos.length) { none(c, self ? "You have no current promotions. Attorneys do not see this tab until you add one." : x.name + " has no current promotions."); return; }
         c.appendChild(h("p", { class: "small muted", text: "Offers this member posted on Lawfecta. The price and scope of a job are confirmed in the proposal and the agreement." }));
         promos.forEach(function (pr) {
           c.appendChild(h("div", { class: "tp-item" }, h("h3", { style: "margin:0" }, pr.title, pr.example ? " " : null, exMark(pr.example)), D.lineList(pr.text).map(function (l) { return h("p", { class: "small", style: "margin:4px 0 0", text: l }); }),
-            h("p", { class: "small", style: "margin:6px 0 0" }, pr.code ? h("span", null, "Code: ", h("b", { text: pr.code }), pr.ends ? " | " : "") : null, pr.ends ? "Ends " + D.date(pr.ends) : "No end date given")));
+            h("p", { class: "small", style: "margin:6px 0 0" }, pr.code ? h("span", null, "Code: ", h("b", { text: pr.code }), pr.ends ? " | " : "") : null, pr.ends ? "Ends " + D.date(pr.ends) : "No end date given"),
+            promoSelf && pr.id ? h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" }, o.promotionAdd ? h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + pr.title, onclick: function () { o.promotionAdd(pr); } }, "Edit") : null, o.promotionRemove ? o.promotionRemove(pr) : null) : null));
         });
       }
     };
@@ -1625,5 +2268,288 @@ D.openTab = function (getUrl, onFail, opts) {
     panel.setAttribute("aria-labelledby", "tp-tab-" + tab);
     SECTIONS[tab]();
     return { pick: function (name) { var i = TABS.map(function (t) { return t[0]; }).indexOf(name); if (i >= 0) pick(i, false); } };
+  };
+
+  // Step 152 (docs/briefs/step-152-attorney-profile-redesign.md): the profile as an attorney sees it, in the new design.
+  // Drawn only with the switch talent_profile_v2 on for the viewer, for an attorney's view from Talent and for the
+  // owner's "Preview as attorney". D.profilePage above is left as it is: the owner's editing page, the public claim
+  // page and the Team's claim preview keep using it. Same data (GET /freelancers/profile), same buttons, same rules.
+  // o: idx (the category index), tab and onTab(name), article and onArticle(index or null), nameNote, sizeText,
+  // preview (the owner's preview: the three buttons are shown switched off), acts { bookmark, call, msg, invite } (nodes),
+  // openFile(file, button), loadReviews(box, average).
+  D.profilePageV2 = function (host, x, o) {
+    o = o || {};
+    var h = D.h, icon = D.icon, idx = o.idx || { byKey: {}, path: function () { return []; } };
+    var rv = x.reviews || {}, n = rv.count || 0, total = n + (Number(x.past_client_reviews) || 0), verified = x.verification === "verified";
+    var acts = o.acts || {}, agency = x.is_agency === true, preview = !!o.preview;
+    var org = (x.agencies || []).join(", ") || x.company || "";
+    var first = agency ? "" : String(x.name || "").trim().split(" ")[0] || "this member";
+    var checking = !verified && x.verification === "pending";
+    var checkWords = verified ? "LinkedIn check completed" : checking ? "LinkedIn check in progress" : "LinkedIn check not completed";
+    var notTaking = x.availability !== undefined && x.availability !== null && x.availability !== "" ? x.availability === "unavailable" : !x.available_now;
+    var promos = x.promotions || [], arts = x.articles || [], samples = x.samples_allowed ? (x.samples || []) : [], services = x.services || [];
+    var promoTab = x.promotions_tab === true, lim = x.overview || {}, svcMax = lim.services || 1, artMax = lim.articles || 1, sampMax = lim.samples || 1, promoMax = lim.promotions || 1;
+    var plural = function (k, one, many) { return k + " " + (k === 1 ? one : many); };
+    var reviewWords = total ? plural(total, "review", "reviews") : "No reviews yet";
+    var liMark = function () { return h("span", { class: "tp-li", "aria-hidden": "true", text: "in" }); };
+    var arrow = function () { return h("span", { "aria-hidden": "true", text: " \u2192" }); };
+    var go = function (label, to, id) { return h("button", { class: "tp2-link", type: "button", id: id || null, onclick: function () { open(to); } }, label, arrow()); };
+    var cut = function (t, max) {
+      t = String(t || "").trim();
+      if (t.length <= max) return t;
+      var s = t.slice(0, max), k = Math.max(s.lastIndexOf(". "), s.lastIndexOf("! "), s.lastIndexOf("? "));
+      if (k > max * 0.4) return s.slice(0, k + 1);
+      k = s.lastIndexOf(" ");
+      return s.slice(0, k > 0 ? k : max) + "...";
+    };
+    // "Specializes in": the member's practice areas and the website categories they chose, each named once
+    var special = (function () {
+      var seen = {}, out = [];
+      (x.practice_areas || []).concat((x.categories || []).map(function (k) { var p = idx.byKey[k] ? idx.path(k) : []; return p.length ? p[p.length - 1] : ""; })).forEach(function (v) {
+        v = String(v || "").trim(); var key = v.toLowerCase();
+        if (v && !seen[key]) { seen[key] = true; out.push(v); }
+      });
+      // A name that is also one of the member's software tools or skills is left to that row, so nothing shows twice
+      var other = {}; (x.software || []).concat(x.skills || []).forEach(function (v) { other[String(v || "").trim().toLowerCase()] = true; });
+      return out.filter(function (v) { return !other[v.toLowerCase()]; });
+    })();
+    var hasExpertise = special.length > 0 || (x.skills || []).length > 0 || (x.software || []).length > 0;
+    var hasExperience = D.lineList(x.experience).length > 0 || D.lineList(x.education).length > 0 || hasExpertise;
+
+    // ---------- The top card ----------
+    // With no review yet the top card says nothing about reviews: "Trust & reviews" and the Reviews tab say it once each
+    var links = [total ? go(reviewWords, "reviews", "tp2-top-reviews") : null,
+      promos.length ? go(plural(promos.length, "current promotion", "current promotions"), promoTab ? "promotions" : "services", "tp2-top-promos") : null];
+    var top = h("section", { class: "card tp2-top", "aria-label": "About " + x.name },
+      x.photo_url ? h("img", { class: "talent-photo tp2-photo", src: x.photo_url, alt: "Photo of " + x.name }) : h("span", { class: "talent-photo tp2-photo none", "aria-hidden": "true", text: String(x.name || "?").trim().charAt(0).toUpperCase() }),
+      h("div", { class: "tp2-id" },
+        h("p", { class: "tp2-kicker", text: (agency ? "Agency" : "Freelancer") + (org ? " \u00b7 " + org : "") }),
+        h("h1", { text: x.name }),
+        o.nameNote && /\s[A-Z]\.$/.test(x.name || "") ? h("p", { class: "small muted", id: "tp-name-note", style: "margin:2px 0 0", text: "The last name shows once you have hired this freelancer." }) : null,
+        x.headline ? h("p", { class: "tp2-headline", text: x.headline }) : null,
+        h("ul", { class: "tp2-facts" },
+          h("li", { class: verified ? "tp2-ok" : null }, liMark(), checkWords, verified ? h("span", { class: "tp-okdot", "aria-hidden": "true", text: "\u2713" }) : null),
+          x.timezone ? h("li", null, icon("clock"), D.tzLabel(x.timezone)) : null,
+          x.capacity_hours_week ? h("li", null, icon("clock"), x.capacity_hours_week + " hours/week") : null,
+          notTaking ? h("li", null, h("span", { class: "badge held", text: "Not taking new work right now" })) : null),
+        links.some(Boolean) ? h("div", { class: "tp2-links" }, links) : null),
+      acts.bookmark ? h("div", { class: "tp2-bm", id: "tp-bookmark" }, acts.bookmark) : null);
+
+    // ---------- Tabs ----------
+    var tab = o.tab || "overview", article = typeof o.article === "number" ? o.article : null;
+    var TABS = [["overview", "Overview", 0],
+      services.length || (!promoTab && promos.length) ? ["services", "Services", 0] : null,
+      promoTab && promos.length ? ["promotions", "Promotions", promos.length] : null,
+      hasExperience ? ["experience", "Experience", 0] : null,
+      !x.samples_allowed || samples.length ? ["portfolio", "Portfolio", samples.length] : null,
+      arts.length ? ["articles", "Articles", arts.length] : null,
+      ["reviews", "Reviews", total]].filter(Boolean);
+    var has = function (name) { return TABS.some(function (tb) { return tb[0] === name; }); };
+    if (!has(tab)) tab = "overview";
+    if (tab !== "articles" || !arts[article]) article = null;
+    var panel = h("div", { class: "tp2-main", role: "tabpanel", id: "tp2-panel", tabindex: "0" });
+    var bar = h("div", { class: "tp2-tabs", role: "tablist", "aria-label": "Sections of " + x.name + "'s profile" });
+    var btns = TABS.map(function (tb, i) {
+      var b = h("button", { type: "button", role: "tab", id: "tp2-tab-" + tb[0], "aria-controls": "tp2-panel", "aria-selected": String(tab === tb[0]), tabindex: tab === tb[0] ? "0" : "-1" }, tb[1], tb[2] ? h("span", { class: "tp2-n", text: String(tb[2]) }) : null);
+      b.addEventListener("click", function () { pick(i, false); });
+      /* Arrow keys move between tabs, Home and End jump to the ends (the W3C tabs pattern) */
+      b.addEventListener("keydown", function (e) {
+        var to = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i + TABS.length - 1) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
+        if (to >= 0) { e.preventDefault(); pick(to, true); }
+      });
+      bar.appendChild(b); return b;
+    });
+    function draw() { panel.setAttribute("aria-labelledby", "tp2-tab-" + tab); D.clear(panel); SECTIONS[tab](); }
+    function pick(i, focus) {
+      tab = TABS[i][0]; article = null;
+      if (o.onArticle) o.onArticle(null);
+      if (o.onTab) o.onTab(tab);
+      btns.forEach(function (b, k) { b.setAttribute("aria-selected", String(k === i)); b.setAttribute("tabindex", k === i ? "0" : "-1"); });
+      if (focus) { btns[i].focus(); if (btns[i].scrollIntoView) btns[i].scrollIntoView({ block: "nearest" }); }
+      draw();
+    }
+    // A link on the page ("All services", "Read reviews") opens its tab and puts the keyboard on that tab
+    function open(name) { var i = TABS.map(function (t) { return t[0]; }).indexOf(name); if (i >= 0) pick(i, true); }
+
+    // ---------- Parts used by more than one tab ----------
+    function card(title, to, toLabel, cls) {
+      var c = h("section", { class: "card" + (cls ? " " + cls : "") }, h("div", { class: "tp2-ch" }, h("h2", { text: title }), to && has(to) ? go(toLabel, to) : null));
+      panel.appendChild(c); return c;
+    }
+    function chips(list) { return h("ul", { class: "tp2-chips" }, list.map(function (v) { return h("li", { class: "tp2-chip", text: v }); })); }
+    function expertise() {
+      if (!hasExpertise) return;
+      var c = card("Expertise & capabilities");
+      [["Specializes in", special], ["Professional skills", x.skills || []], ["Software & tools", x.software || []]].forEach(function (r) {
+        if (r[1].length) c.appendChild(h("div", { class: "tp2-kv" }, h("h3", { text: r[0] }), chips(r[1])));
+      });
+    }
+    function svcRow(sv) {
+      var price = D.servicePrice(sv);
+      return h("li", { class: "tp2-svc" }, h("div", { class: "grow" }, h("h3", { text: sv.title }), sv.for_whom ? h("p", { class: "small", text: sv.for_whom }) : null),
+        h("div", { class: "tp2-price" }, price ? h("b", { text: price }) : h("span", { class: "small muted", text: "No price given" }), price ? h("span", { class: "small muted", text: "Indicative range" }) : null));
+    }
+    function fileRow(f) {
+      var b = h("button", { class: "tp2-btn tp2-ghost tp2-small", type: "button", "aria-label": "Preview " + f.name }, "Preview");
+      b.addEventListener("click", function () { if (o.openFile) o.openFile(f, b); });
+      return h("li", { class: "tp2-file" }, h("span", { class: "tp2-ext", "aria-hidden": "true", text: String(f.ext || "file").toUpperCase().slice(0, 4) }),
+        h("div", { class: "grow" }, h("b", { text: f.name }), h("p", { class: "small muted", text: String(f.ext || "").toUpperCase() + (f.size_bytes && o.sizeText ? " \u00b7 " + o.sizeText(f.size_bytes) : "") })), b);
+    }
+    function promoCard(pr) {
+      var codeEl = pr.code ? h("span", { class: "tp2-code", text: pr.code }) : null, said = h("span", { class: "small muted", role: "status" });
+      var copy = pr.code ? h("button", { class: "tp2-btn tp2-ghost tp2-small", type: "button", "aria-label": "Copy the promotion code " + pr.code }, "Copy") : null;
+      // "Copied" is said only when the browser confirms it. When it cannot copy, the code is selected for the reader to copy.
+      if (copy) copy.addEventListener("click", function () {
+        var sel = function () {
+          try { var r = document.createRange(); r.selectNodeContents(codeEl); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) { /* the code stays readable */ }
+          said.textContent = "The code is selected. Copy it with your keyboard.";
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pr.code).then(function () { said.textContent = "Copied"; }, sel); else sel();
+      });
+      var text = D.lineList(pr.text);
+      return h("article", { class: "card tp2-promo" },
+        h("div", { class: "tp2-promo-h" }, h("p", { text: "Current promotion" }), h("h3", { text: pr.title })),
+        h("div", { class: "tp2-promo-b" },
+          pr.code || pr.ends ? h("div", { class: "tp2-promo-facts" },
+            pr.code ? h("div", { class: "tp2-fact" }, h("p", { class: "tp2-k", text: "Promotion code" }), h("div", { class: "tp2-fact-row" }, codeEl, copy), said) : null,
+            pr.ends ? h("div", { class: "tp2-fact" }, h("p", { class: "tp2-k", text: "Offer ends" }), h("p", { class: "tp2-v", text: D.date(pr.ends) })) : null) : null,
+          text.length ? h("div", null, h("p", { class: "tp2-k", text: "What attorneys get" }), text.map(function (l) { return h("p", { class: "tp2-line", text: l }); })) : null,
+          h("p", { class: "small muted", style: "margin:0", text: "The price and scope of a job are confirmed in the proposal and the agreement." })));
+    }
+    // The start of the experience text for the Overview: its first paragraph cut at a sentence, or its first lines
+    function experienceGlance() {
+      var lines = [], raw = String(x.experience || "").split("\n");
+      for (var i = 0; i < raw.length; i++) {
+        var l = raw[i].trim(), skip = /^#{1,4} /.test(l) || l.indexOf("![") === 0 || l.indexOf("!video(") === 0;
+        if (!l || skip) { if (lines.length) break; continue; }
+        lines.push(l);
+      }
+      var inner = function (m, words) { return words; };
+      var clean = function (l) { return l.replace(/^([-*] |[0-9]{1,2}[.)] )/, "").replace(/\*\*([^*]+)\*\*/g, inner).replace(/\*([^*\s][^*]*)\*/g, inner); };
+      if (!lines.length) return null;
+      if (lines.length === 1) return h("p", { style: "margin:0", text: cut(clean(lines[0]), 320) });
+      return h("ul", { class: "tp2-lines" }, lines.slice(0, 3).map(function (l) { return h("li", { text: cut(clean(l), 160) }); }));
+    }
+
+    var SECTIONS = {
+      overview: function () {
+        if (x.summary) card(agency ? "How we can help your firm" : "How I can help your firm").appendChild(D.mdRender(x.summary, { images: x.images }));
+        if (services.length) {
+          var sc = card("Services", "services", "All services");
+          sc.appendChild(h("ul", { class: "tp2-list" }, services.slice(0, svcMax).map(svcRow)));
+        }
+        var eg = experienceGlance();
+        if (eg) { var ec = card("Experience at a glance", "experience", "Full experience"); ec.appendChild(eg); ec.appendChild(h("p", { class: "small muted", style: "margin:10px 0 0", text: "Member-reported experience." })); }
+        expertise();
+        if (samples.length) card("Portfolio", "portfolio", "View portfolio").appendChild(h("ul", { class: "tp2-list" }, samples.slice(0, sampMax).map(fileRow)));
+        if (arts.length) {
+          var ac = card("Professional insights", "articles", "All articles");
+          ac.appendChild(h("ul", { class: "tp2-list" }, arts.slice(0, artMax).map(function (a, i) {
+            return h("li", { class: "tp2-art" }, h("div", { class: "grow" }, a.at ? h("p", { class: "small muted", text: D.date(a.at) }) : null, h("h3", { text: a.title })),
+              h("button", { class: "tp2-link", type: "button", "aria-label": "Read the article " + a.title, onclick: function () { read(i); } }, "Read article", arrow()));
+          })));
+        }
+        var rc = card("Reviews", total ? "reviews" : "", "Read reviews");
+        rc.appendChild(h("p", { class: total ? null : "muted", style: "margin:0", text: total ? reviewWords : "No reviews yet. A review can only be left after a completed Lawfecta engagement, so a new member starts with none." }));
+      },
+      services: function () {
+        if (services.length) {
+          var c = card("Services");
+          c.appendChild(h("p", { class: "small muted", style: "margin:0 0 4px", text: "Indicative pricing. Final scope and price are agreed in the proposal." }));
+          c.appendChild(h("ul", { class: "tp2-list" }, services.map(svcRow)));
+        }
+        if (!promoTab && promos.length) promos.forEach(function (pr) { panel.appendChild(promoCard(pr)); });
+      },
+      promotions: function () {
+        panel.appendChild(h("h2", { class: "sr", text: "Promotions" }));
+        promos.forEach(function (pr) { panel.appendChild(promoCard(pr)); });
+      },
+      experience: function () {
+        var ex = D.lineList(x.experience), ed = D.lineList(x.education);
+        var marked = String(x.experience || "").split("\n").some(function (l) { return /^(#{1,4} |[-*] |[0-9]{1,2}[.)] )/.test(l.trim()) || D.MD_IMG.test(l) || /\*\*[^*]+\*\*/.test(l); });
+        if (ex.length) {
+          var c = card("Experience & qualifications");
+          if (marked) c.appendChild(D.mdRender(x.experience, { bullets: true, images: x.images }));
+          else c.appendChild(h("ul", { class: "tp2-lines" }, ex.map(function (l) { return h("li", { text: l }); })));
+        }
+        if (ed.length) card("Education and credentials").appendChild(D.mdRender(x.education, { bullets: true, images: x.images }));
+        if (ex.length || ed.length) panel.appendChild(h("p", { class: "small muted", style: "margin:0 0 16px", text: "Experience and qualifications are provided by the member." }));
+        expertise();
+      },
+      portfolio: function () {
+        var c = card("Portfolio");
+        if (!x.samples_allowed) { c.appendChild(h("p", { class: "muted", style: "margin:0", text: "Work samples are shown to members who hire." })); return; }
+        c.appendChild(h("p", { class: "small muted", style: "margin:0 0 4px", text: "Samples the member chose to show. Members confirm they hold no client information. A sample opens inside Lawfecta. Nothing is downloaded unless you choose \"Download original\"." }));
+        c.appendChild(h("ul", { class: "tp2-list" }, samples.map(fileRow)));
+      },
+      articles: function () {
+        if (article !== null) { reader(article); return; }
+        var c = card("Articles");
+        c.appendChild(h("ul", { class: "tp2-list" }, arts.map(function (a, i) {
+          return h("li", { class: "tp2-art tp2-art-full" }, h("div", { class: "grow" }, h("h3", { text: a.title }), a.at ? h("p", { class: "small muted", text: D.date(a.at) }) : null, a.text ? h("p", { class: "tp2-excerpt", text: cut(a.text, 220) }) : null),
+            h("button", { class: "tp2-link", type: "button", id: "tp2-read-" + i, "aria-label": "Read the article " + a.title, onclick: function () { read(i); } }, "Read article", arrow()));
+        })));
+        c.appendChild(h("p", { class: "small muted", style: "margin:10px 0 0", text: "Articles are written by the member. Contact details are not shown." }));
+      },
+      reviews: function () {
+        var box = h("div", { id: "tp-rev", class: "tp2-rev" }); panel.appendChild(box);
+        if (o.loadReviews) o.loadReviews(box, rv.average);
+      }
+    };
+    // One article on its own reading screen, inside the Articles tab. Back returns to the list, on the same article.
+    function read(i) {
+      if (tab !== "articles") { var k = TABS.map(function (t) { return t[0]; }).indexOf("articles"); if (k < 0) return; pick(k, false); }
+      article = i; if (o.onArticle) o.onArticle(i);
+      draw();
+      var t = panel.querySelector(".tp2-read h2"); if (t) t.focus();
+      if (bar.scrollIntoView) bar.scrollIntoView({ block: "start" });
+    }
+    function reader(i) {
+      var a = arts[i];
+      var back = h("button", { class: "tp2-link", type: "button", id: "tp2-read-back" }, h("span", { "aria-hidden": "true", text: "\u2190 " }), first ? "Back to " + first + "'s articles" : "Back to the articles");
+      back.addEventListener("click", function () { article = null; if (o.onArticle) o.onArticle(null); draw(); var b = panel.querySelector("#tp2-read-" + i); if (b) { b.focus(); if (b.scrollIntoView) b.scrollIntoView({ block: "center" }); } });
+      panel.appendChild(h("p", { style: "margin:0 0 10px" }, back));
+      panel.appendChild(h("article", { class: "card tp2-read" },
+        h("h2", { tabindex: "-1", text: a.title }),
+        h("p", { class: "tp2-by", text: [a.at ? D.date(a.at) : "", x.name].filter(Boolean).join(" \u00b7 ") }),
+        a.body ? D.mdRender(a.body, { images: a.images || {}, videos: true }) : h("p", { style: "white-space:pre-wrap;margin:0", text: a.text }),
+        h("p", { class: "small muted", style: "margin:16px 0 0", text: "Articles are written by the member. Contact details are not shown." })));
+    }
+
+    // ---------- The right column, on every tab ----------
+    var side = h("aside", { class: "tp2-side", "aria-label": "Contact and working details" });
+    var act = [acts.call, acts.msg, acts.invite].filter(Boolean);
+    if (preview) act = ["Book a call", "Send message", "Invite to gig"].map(function (t) { return h("button", { type: "button", disabled: true }, t); });
+    act.forEach(function (b, i) { b.className = "tp2-btn " + (i === 0 ? "tp2-primary" : "tp2-ghost"); });
+    if (act.length) side.appendChild(h("section", { class: "card tp2-connect" }, h("h2", { text: agency ? "Connect with this agency" : "Connect with " + first }),
+      h("div", { class: "tp2-acts" }, act),
+      // What the server answered when a button could not do its work (a member who is not taking new conversations, for
+      // one). It stays here; the short notice at the bottom of the screen goes after a few seconds.
+      preview ? null : h("p", { class: "small", id: "tp2-connect-say", "data-person": x.person_id || "", style: "margin:12px 0 0;font-weight:700", hidden: true }),
+      h("p", { class: "small muted", id: preview ? "tp2-preview-note" : null, style: "margin:12px 0 0", text: preview ? "Attorneys use these to reach you." : "Connect and arrange engagements through Lawfecta." })));
+    var rows = [["Hours", x.capacity_hours_week ? x.capacity_hours_week + " hours/week" + (x.availability === "limited" ? " (limited right now)" : "") : "", "Reported capacity"],
+      ["Usual hours", x.hours || ""], ["Time zone", x.timezone ? D.tzLabel(x.timezone) : ""], [(x.agencies || []).length ? "Agency" : "Company", org], ["Location", x.state ? "Based in " + x.state : ""]].filter(function (r) { return r[1]; });
+    if (rows.length) side.appendChild(h("section", { class: "card" }, h("h2", { text: "Availability & working details" }),
+      h("dl", { class: "tp2-dl" }, rows.map(function (r) { return h("div", null, h("dt", { text: r[0] }), h("dd", null, r[1], r[2] ? h("span", { class: "small muted", text: r[2] }) : null)); }))));
+    side.appendChild(h("section", { class: "card", id: "tp-check" }, h("h2", { text: "Trust & reviews" }),
+      h("p", { class: "tp2-check" }, liMark(), checkWords),
+      h("p", { class: "small", style: "margin:8px 0 0", text: (verified ? "Lawfecta completed the LinkedIn check." : checking ? "Lawfecta is checking this member's LinkedIn profile." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }),
+      h("details", { class: "small", style: "margin-top:8px" }, h("summary", { style: "cursor:pointer;font-weight:700", text: "What the check covers" }),
+        // Step 152 fix 4 (Stacey's retest of 2026-12-25): the same names as the line above it, "Lawfecta" and "the LinkedIn
+        // check", so the two do not read as two different checks. It says what the check is, whatever its state.
+        h("p", { text: "In the LinkedIn check, Lawfecta confirms the member's identity and their LinkedIn profile. It does not rate the quality of their work." }),
+        h("p", { text: "It does not mean Lawfecta checked a license, a certificate or each job listed, and it does not promise the member fits your project." })),
+      h("div", { class: "tp2-side-rev" }, h("p", { class: total ? null : "muted", style: "margin:0;font-weight:700", id: "tp2-side-count", text: reviewWords }), total ? go("Read reviews", "reviews", "tp2-side-reviews") : null)));
+    if (promos.length) side.appendChild(h("section", { class: "card tp2-promo-side" }, h("h2", { text: promos.length === 1 ? "Current promotion" : "Current promotions" }),
+      promos.slice(0, promoMax).map(function (pr) {
+        return h("div", { class: "tp2-ps" }, h("p", { class: "tp2-ps-t", text: pr.title }),
+          pr.code ? h("div", { class: "tp2-ps-code" }, h("span", { class: "tp2-ps-k", text: "Promotion code" }), h("span", { class: "tp2-code", text: pr.code })) : null,
+          pr.ends ? h("p", { class: "tp2-ps-end" }, h("span", { class: "tp2-ps-k", text: "Offer ends" }), " " + D.date(pr.ends)) : null);
+      }),
+      h("button", { class: "tp2-btn tp2-onbrand", type: "button", id: "tp-see-promotions", onclick: function () { open(promoTab ? "promotions" : "services"); } }, promos.length === 1 ? "View promotion" : "View promotions", arrow())));
+
+    host.appendChild(h("div", { class: "tp2" }, top, side, bar, panel));
+    draw();
+    return { pick: function (name) { var i = TABS.map(function (t) { return t[0]; }).indexOf(name); if (i >= 0) pick(i, false); }, tab: function () { return tab; } };
   };
 })();

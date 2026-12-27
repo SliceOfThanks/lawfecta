@@ -38,4 +38,4 @@ The card says **Checked by the Lawfecta Team.**
 
 ## Related
 - [Post your own gigs as an agency](help:agency-own-gigs)
-- [Run your agency on DELA](help:run-your-agency)
+- [Run your agency on Dela AI](help:run-your-agency)

@@ -3,6 +3,7 @@ slug: meeting-availability
 title: Set when attorneys can book calls
 audience: freelancer
 wave: 4
+revised: 88
 kind: article
 switch: meetings
 screen: ""
@@ -13,13 +14,13 @@ summary: Set your time zone, the meeting lengths you offer and your hours for ea
 How to set your meeting hours.
 
 ## What it is
-The card **Your availability for meetings** on your Profile sets when attorneys can book a call with you.
+The card **Your availability for meetings**, under **Meeting hours** on your Profile, sets when attorneys can book a call with you.
 
 ## Why you would use it
 Calls land at times that suit you, with no back-and-forth.
 
 ## How to use it
-1. Open **Profile**, then the tab **Meeting schedule**.
+1. Open **Profile**. In the **Profile sections** menu at the left, click **Meeting hours**. The card **Your availability for meetings** opens on the right.
 2. Set **Time zone** and **Meeting lengths you offer**.
 3. Set your hours for each weekday and save.
 

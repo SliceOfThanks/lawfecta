@@ -14,7 +14,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 .tree ol{margin:4px 0 10px 0} .tree li{margin:2px 0}
 .nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
 .pics li{margin:4px 0}
-</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="03-words-you-will-see.html">Previous</a> &nbsp; <a href="05-notifications-and-emails.html">Next ›</a></span></p><h1>Act on a notice in one click</h1><div class="card"><div class="fields"><b>Category</b><span>Platform Overview</span><b>Section</b><span>Getting started with DELA</span><b>Article title</b><span>Act on a notice in one click</span><b>Short description</b><span>Every notice opens the exact place it is about, and the bell shows first what needs your action.</span><b>For</b><span>Every member</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
+</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="03-words-you-will-see.html">Previous</a> &nbsp; <a href="05-notifications-and-emails.html">Next ›</a></span></p><h1>Act on a notice in one click</h1><div class="card"><div class="fields"><b>Category</b><span>Platform Overview</span><b>Section</b><span>Getting started with Dela AI</span><b>Article title</b><span>Act on a notice in one click</span><b>Short description</b><span>Every notice opens the exact place it is about, and the bell shows first what needs your action.</span><b>For</b><span>Every member</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
 <p>How the bell panel is organised and how notices take you to the item.</p>
 <h2>What it is</h2>
 <p>The bell in the top bar opens <strong>Notifications</strong>: first <strong>Needs your action</strong>, then <strong>Recent updates</strong>. Clicking a notice opens its item and marks it read.</p>
@@ -22,7 +22,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 <p>You act on invitations, signatures and reviews in one click.</p>
 <h2>How to use it</h2>
 <ol>
-<li>Click the bell in the top bar.<p><img src="../images/notifications-and-emails-1.png" data-src="https://ojshgsxgsypbywtqhkch.supabase.co/storage/v1/object/public/dela-code/3222ceb6b256eafdfbe42cdaec0ccbe353730f37/docs/images/help/notifications-and-emails/1.png" alt="The notifications panel" width="640"><br><em>The notifications panel</em></p></li>
+<li>Click the bell in the top bar.<p><img src="../../../docs/images/help/notifications-and-emails/1.png" data-src="https://ojshgsxgsypbywtqhkch.supabase.co/storage/v1/object/public/dela-code/3222ceb6b256eafdfbe42cdaec0ccbe353730f37/docs/images/help/notifications-and-emails/1.png" alt="The notifications panel" width="640"><br><em>The notifications panel</em></p></li>
 <li>Under <strong>Needs your action</strong>, click a notice or its button, for example <strong>Review and sign</strong>.</li>
 <li>Click <strong>Mark all read</strong> when you are done, or <strong>View all notifications</strong> for the full list.</li>
 </ol>
@@ -44,7 +44,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 <ul>
 <li><strong>Notifications and emails</strong></li>
 <li>Your next step on Home</li>
-</ul></div><div class="card"><b>Pictures in this article</b> (upload these in HelpCrunch if a pasted picture does not show)<ul class="pics"><li><a href="../images/notifications-and-emails-1.png" download>notifications-and-emails-1.png</a> (The notifications panel)</li></ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="03-words-you-will-see.html">Previous</a> &nbsp; <a href="05-notifications-and-emails.html">Next ›</a></span></p></main><script>
+</ul></div><div class="card"><b>Pictures in this article</b> (upload these in HelpCrunch if a pasted picture does not show)<ul class="pics"><li><a href="../../../docs/images/help/notifications-and-emails/1.png" download="notifications-and-emails-1.png">notifications-and-emails-1.png</a> (The notifications panel)</li></ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="03-words-you-will-see.html">Previous</a> &nbsp; <a href="05-notifications-and-emails.html">Next ›</a></span></p></main><script>
 function copyArticle(){var el=document.getElementById('article').cloneNode(true);el.querySelectorAll('img[data-src]').forEach(function(i){i.setAttribute('src',i.getAttribute('data-src'));i.removeAttribute('data-src');});var shown=document.getElementById('article');var done=function(){document.getElementById('copied').textContent='Copied. Paste it into the HelpCrunch article editor.';};
 try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([shown.innerText],{type:'text/plain'})})]).then(done,fallback);return;}}catch(e){}
 fallback();

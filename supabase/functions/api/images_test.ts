@@ -10,6 +10,7 @@ import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool } from "../../../tests/lib/pg_rpc.ts";
 import { rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "I".repeat(40); // rules-ok: a made-up test key
 const WORKER = "test-worker-secret-images-0123456789";
@@ -53,10 +54,10 @@ async function call(method: string, path: string, session: string, body?: unknow
   return { status: res.status, body: await res.json() };
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string): Promise<M> {
-  const bd = 7_900_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Img " + k, `img${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -181,7 +182,7 @@ Deno.test("step 88c: a picture inside a text: caption optional, the tick require
   await save(sop, { ...(await get(sop)).body, purpose: cur.body.purpose });
 });
 
-Deno.test("DELA's check holds an image: blocking until confirmed again; then exports carry the image", async () => {
+Deno.test("Dela AI's check holds an image: blocking until confirmed again; then exports carry the image", async () => {
   holdNext = true;
   const h = await upload(att, sop, { caption: "The client list screen" });
   assertEquals([h.ok, h.held, h.confirmed], [true, true, false]);
@@ -285,7 +286,7 @@ Deno.test("older screenshots from imports become images, confirmed at import; th
   assert(!JSON.stringify(adm).includes("/img/"), "the team never gets image addresses");
 });
 
-Deno.test("step 79: screenshots put into an Ask DELA chat go with the playbook draft made from that chat", async () => {
+Deno.test("step 79: screenshots put into an Ask Dela AI chat go with the playbook draft made from that chat", async () => {
   await pool.query("update feature_switches set state = 'everyone' where key in ('document_images', 'ask_dela_workspace', 'file_uploads')");
   const up = async (who: M, name: string) => {
     const st = (await call("POST", "/files/start", who.token, { name, size_bytes: PNG.length, ticked: true, request_id: "shot" + (n++) })).body;
@@ -306,7 +307,7 @@ Deno.test("step 79: screenshots put into an Ask DELA chat go with the playbook d
   const refs = got.body.section_images.before_you_start;
   assertEquals(refs.map((x: any) => x.caption), ["Intake screen", "Conflict search", "Fee table"], "in the order they were sent, named after the files");
   assertEquals((await pool.query("select count(*)::int n from doc_images where id = any($1) and org_id = $2", [refs.map((x: any) => x.id), org])).rows[0].n, 3, "they are the firm's own document images");
-  assert(got.body.steps.every((st: any) => !st.images.length), "DELA does not guess which step a screenshot shows");
+  assert(got.body.steps.every((st: any) => !st.images.length), "Dela AI does not guess which step a screenshot shows");
   // The same draft asked for twice is one draft
   const again = (await call("POST", "/documents/draft", att.token, { org_id: org, type: "sop", request_id: "shot-d1", answers: { name: "Open a matter with screenshots" }, from_chat: sent.chat_id })).body;
   assertEquals([again.id, again.duplicate], [d.id, true]);

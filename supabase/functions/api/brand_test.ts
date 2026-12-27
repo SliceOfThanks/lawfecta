@@ -17,14 +17,14 @@ Deno.test("logo address: pinned to a commit id, never to anything else", () => {
 });
 
 Deno.test("notice email: the logo with alt text, and the words stay for mail apps that block images", () => {
-  const n = { title: "A new invitation", body: "Open DELA to see it.", link: "/dela", siteUrl: "https://www.lawfecta.co", appPath: "/dela", environment: "staging" };
+  const n = { title: "A new invitation", body: "Open Dela AI to see it.", link: "/dela", siteUrl: "https://www.lawfecta.co", appPath: "/dela", environment: "staging" };
   const withLogo = buildNotice({ ...n, logoUrl: logoUrl("8f050ae") }).html;
   assert(withLogo.includes(`<img src="https://cdn.jsdelivr.net/gh/SliceOfThanks/lawfecta@8f050ae/brand/lawfecta-mark-192.png"`));
   assert(withLogo.includes(`alt="Lawfecta"`));
-  assert(withLogo.includes("Lawfecta DELA (test site)"));
+  assert(withLogo.includes("Lawfecta Dela AI (test site)"));
   const noLogo = buildNotice(n).html;
   assert(!noLogo.includes("<img"), "no image without an address");
-  assert(noLogo.includes("Lawfecta DELA (test site)"));
+  assert(noLogo.includes("Lawfecta Dela AI (test site)"));
 });
 
 Deno.test("trial email: the logo at the top", () => {
@@ -41,7 +41,7 @@ function checkDocx(bytes: Uint8Array) {
   assertEquals([...z["word/media/lawfecta-logo.png"].slice(0, 4)], PNG_SIG);
   assert(strFromU8(z["word/_rels/header1.xml.rels"]).includes(`Target="media/lawfecta-logo.png"`));
   assert(strFromU8(z["word/header1.xml"]).includes(`descr="Lawfecta"`));
-  assert(strFromU8(z["word/header1.xml"]).includes("Lawfecta DELA"));
+  assert(strFromU8(z["word/header1.xml"]).includes("Lawfecta Dela AI"));
   assert(strFromU8(z["word/document.xml"]).includes(`<w:headerReference w:type="default" r:id="rIdBrandHeader"/>`));
   assert(strFromU8(z["word/_rels/document.xml.rels"]).includes(`Id="rIdBrandHeader"`));
   const ct = strFromU8(z["[Content_Types].xml"]);
@@ -57,6 +57,6 @@ Deno.test("print and HTML exports: the logo is inside the file, so it prints off
   for (const html of [docToHtml(doc(), META), toHtml(normalize({ title: "Intake" }), { version: 1, date: "2026-11-09", status: "draft", firm: "" })]) {
     assert(html.includes(`<img src="data:image/png;base64,iVBOR`), "embedded png");
     assert(html.includes(`alt="Lawfecta"`));
-    assert(html.indexOf("Lawfecta DELA") < html.indexOf("<h1>"), "logo line above the title");
+    assert(html.indexOf("Lawfecta Dela AI") < html.indexOf("<h1>"), "logo line above the title");
   }
 });

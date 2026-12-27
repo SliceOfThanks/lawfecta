@@ -11,6 +11,7 @@ import { messageLooksSensitive, readCheckAnswer, readSensitiveAnswer } from "./l
 import { plainText } from "./lib/ai/text.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const WORKER = "test-worker-secret-0123456789abcdef0123";
 const ENC = "test-encryption-secret-0123456789abcdefghijkl";
@@ -100,9 +101,9 @@ async function call(method: string, path: string, opts: { body?: unknown; sessio
 }
 
 // A signed-in member on a plan, made straight in the database
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 async function member(n: number, plan: string, staff = false): Promise<string> {
-  const bd = 7_000_000 + RUN * 10 + n;
+  const bd = BD + n;
   const p = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Member " + n, `m${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [p, plan.startsWith("att") ? "attorney" : "freelancer", plan]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
@@ -259,15 +260,27 @@ Deno.test("Lawfecta's AI: credits reserved, used once, given back on failure", a
   assertEquals((await call("POST", "/ai/chat/send", { session: bo, d: noKey, body: { content: "More", request_id: "bo-4" } })).body.reason, "ai_not_set_up");
 });
 
-Deno.test("a retired model is replaced by one the key can use", async () => {
+Deno.test("a retired model: replaced on a member's own key, a plain failure on Lawfecta's key", async () => {
   assertEquals(pickChatModel("gpt-old", ["gpt-4.1-mini", "gpt-5.4-mini", "gpt-5.4-mini-2026-03-01", "gpt-5-nano", "gpt-4o-transcribe"]), "gpt-5.4-mini");
   assertEquals(pickTranscribeModel("gpt-old", ["gpt-transcribe", "gpt-live-transcribe", "whisper-1"]), "gpt-transcribe");
   assertEquals(pickTranscribeModel("gpt-old", ["whisper-1"]), "whisper-1");
+  // Step 133: on Lawfecta's key the owner chose the model, so a model that is gone fails plainly (and the DELA action
+  // is given back); nothing swaps it quietly. A member's own key still gets a model that key can use.
   await pool.query(`update settings set value = '"gpt-retired"' where key = 'ai.model.openai'`);
-  const r = await call("POST", "/ai/chat/send", { session: bo, body: { content: "Model check", request_id: "bo-5" } });
-  assertEquals(r.body.ok, true);
-  assertEquals(lastCall("/chat/completions")!.body.model, "gpt-5.4-mini");
-  await pool.query(`update settings set value = '"gpt-5.4-mini"' where key = 'ai.model.openai'`);
+  try {
+    const before = await creditsUsed(bo);
+    const r = await call("POST", "/ai/chat/send", { session: bo, body: { content: "Model check", request_id: "bo-5" } });
+    assertEquals([r.body.ok, r.body.reason, r.body.code], [false, "ai_failed", "model_not_found"]);
+    assertEquals(lastCall("/chat/completions")!.body.model, "gpt-retired", "no other model was tried on Lawfecta's key");
+    assertEquals((await creditsUsed(bo)).u, before.u, "the Dela AI action is given back");
+    assertEquals((await call("POST", "/ai/key", { session: ann, body: { provider: "openai", key: OA_GOOD, request_id: crypto.randomUUID() } })).body.ok, true);
+    const own = await call("POST", "/ai/chat/send", { session: ann, body: { content: "Model check on my own key", request_id: "ann-retired-1" } });
+    assertEquals([own.body.ok, own.body.reply?.source], [true, "own_key"], JSON.stringify(own.body));
+    assertEquals([lastCall("/chat/completions")!.body.model, lastCall("/chat/completions")!.key], ["gpt-5.4-mini", OA_GOOD], "the member's own key got a model it can use");
+  } finally {
+    await call("POST", "/ai/key/remove", { session: ann, body: { request_id: crypto.randomUUID() } });
+    await pool.query(`update settings set value = '"gpt-5.4-mini"' where key = 'ai.model.openai'`);
+  }
 });
 
 Deno.test("Claude key: chat on the member's key, talking on Lawfecta's speech to text", async () => {
@@ -279,7 +292,7 @@ Deno.test("Claude key: chat on the member's key, talking on Lawfecta's speech to
   assertEquals(msg.key, ANT_GOOD);
   assertEquals(msg.body.model, "claude-opus-5-5");
   assert(String(msg.body.system).includes("freelance professionals who support law firms"), "the freelancer side gets its own instructions");
-  assert(String(msg.body.system).includes("whole back office of a law firm"), "DELA is told the work is the whole back office, not only legal support");
+  assert(String(msg.body.system).includes("whole back office of a law firm"), "Dela AI is told the work is the whole back office, not only legal support");
 
   const before = await creditsUsed(fay);
   const audio = new Uint8Array(4000).fill(7);

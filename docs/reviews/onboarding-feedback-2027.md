@@ -12,6 +12,6 @@ Keep only what is needed to follow up: no SSNs, ID numbers, account numbers or p
 | 2026-12-04 | freelancer | Michelle: "Draft my profile" put the tools under Experience as well as Tools. | Stacey's chat 2026-12-04 | fixed at once, step 107 |
 | 2026-12-04 | freelancer | Michelle: the same details are typed in the listing form, then again in DELA. | Stacey's chat 2026-12-04 | fixed at once, step 107 ("Get started" opens with what the listing holds) |
 | 2026-12-04 | freelancer | Michelle: the Inbox button blends into the top bar. | Stacey's chat 2026-12-04 | fixed at once, step 107 |
-| 2026-12-04 | freelancer | Michelle: service areas on the listing form refuse some places, have no remote choice and cannot be left empty. | Stacey's chat 2026-12-04 | sent to the website connector (docs/handoff/bd-freelancer-listing-form-prompt.md) |
+| 2026-12-04 | freelancer | Michelle: service areas on the listing form refuse some places, have no remote choice and cannot be left empty. | Stacey's chat 2026-12-04 | connector 2026-12-09: the website's location picker cannot hold a remote choice; DELA covers it with the time zone and "Outside the US". Empty and outside-US entries are checked in the step 107 ChatGPT test |
 | 2026-12-04 | freelancer | Michelle: "Outside the US" as time zone asks nothing more. | Stacey's chat 2026-12-04 | fixed at once, step 107 ("Your time zone" box) |
 | 2026-12-04 | freelancer | Michelle: the LinkedIn address is needed to finish but not marked. | Stacey's chat 2026-12-04 | fixed at once, step 107 ("Required to finish") |

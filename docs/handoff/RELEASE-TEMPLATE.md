@@ -63,7 +63,7 @@ Write "None" if there are none.
 | Add, replace or remove | File and GitHub link | Article and step | What the annotation points at | Alt text |
 | --- | --- | --- | --- | --- |
 
-How to add them in HelpCrunch: follow exports/helpcrunch/HOW-TO-IMPORT.md.
+(The HelpCrunch copy under exports/helpcrunch is rebuilt only when Stacey asks for it, CLAUDE.md "HelpCrunch only when Stacey asks".)
 
 ## 8. Consistency check
 - [ ] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version.

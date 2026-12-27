@@ -7,6 +7,7 @@ import { sessionHash } from "./lib/crypto.ts";
 import { conductRules, normalizePublic, publicFromPlaybook, toCents } from "./lib/gigs/model.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "G".repeat(40); // rules-ok: a made-up test key
 const WORKER = "test-worker-secret-gigs-0123456789abcdef";
@@ -48,10 +49,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 
-const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(n: number, plan: string): Promise<M> {
-  const bd = 7_300_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Gig " + n])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -113,7 +114,7 @@ Deno.test("attorney: draft from an approved playbook, minimum budget, only verif
   const list = (await call("GET", "/gigs", att.token)).body;
   assertEquals([list.ok, list.eligibility.can_post, list.playbooks.length], [true, true, 1], "the Projects list, with approved playbooks to post from");
   // Step 44: the page is told how many DELA actions a draft uses, from the same setting the draft charges
-  assertEquals(list.draft_actions, Number((await one("select value from settings where key = 'ai.credits.chat'"))?.value ?? 1) || 1, "the DELA actions a gig draft uses");
+  assertEquals(list.draft_actions, Number((await one("select value from settings where key = 'ai.credits.chat'"))?.value ?? 1) || 1, "the Dela AI actions a gig draft uses");
   const d = (await call("POST", "/gigs/draft", att.token, { playbook_id: pb, request_id: "d1", budget_min: 100, budget_max: 200 })).body;
   assertEquals([d.ok, d.source], [true, "ai"], JSON.stringify(d));
   gig = d.id;
@@ -268,7 +269,7 @@ Deno.test("proposals: the allowance counts once, invited proposals are free, two
   const inv = (await call("POST", "/proposals/send", f2.token, { ...body, price: 700, included: "Petition draft", request_id: "p2" })).body;
   assertEquals([inv.ok, inv.counted], [true, false], "an invited proposal does not use the allowance");
   const insights = (await call("GET", "/insights", f1.token)).body.items as Array<Record<string, any>>;
-  assert(insights.some((i) => i.text === "Prefers fixed-price work"), "DELA learns about the member");
+  assert(insights.some((i) => i.text === "Prefers fixed-price work"), "Dela AI learns about the member");
   assertEquals((await call("POST", "/insights/remove", f1.token, { id: insights[0].id })).body.ok, true);
   assertEquals((await call("GET", "/insights", f1.token)).body.items.length, insights.length - 1, "and the member can remove it");
   // No allowance left: matches stay visible and sending explains the limit

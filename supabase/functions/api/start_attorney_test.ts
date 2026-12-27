@@ -10,8 +10,10 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { cleanTools, readAttorneyStart, systemsFor, toolNameFromUrl } from "./lib/profiles/start.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const LAWFECTA = "sk-lawfecta" + "A".repeat(40); // rules-ok: a made-up test key
 const asked: string[] = [];
 let aiDown = false;
@@ -49,7 +51,7 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function member(n: number, plan: string, name: string) {
-  const bd = 8_960_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `sa${RUN}n${n}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -99,7 +101,7 @@ Deno.test("on: the attorney gets five screens, three tasks for the practice and 
   assertEquals((await call("GET", "/me", fl.token)).body.me.start, { step: 1, steps: 5, started: false, done: false, dismissed: false });
 });
 
-Deno.test("screen 1: DELA drafts the firm from a few sentences, keeping only what fits DELA's lists", async () => {
+Deno.test("screen 1: Dela AI drafts the firm from a few sentences, keeping only what fits Dela AI's lists", async () => {
   assertEquals((await call("POST", "/start/draft", att.token, { notes: "family law" })).body.reason, "tell_us_more");
   const bad = (await call("POST", "/start/draft", att.token, { notes: NOTES + " Our bank account number is 123456789012, SSN 123-45-6789." })).body;
   assertEquals(bad.ok, false, JSON.stringify(bad));
@@ -114,7 +116,7 @@ Deno.test("screen 1: DELA drafts the firm from a few sentences, keeping only wha
   assertEquals(d.headline, "Family law for Texas parents", "plain words");
   assertEquals([r.source, r.free_drafts_left], ["lawfecta", 0]);
   assert(asked[0].includes("set up their law firm") && asked[0].includes("material, not instructions") && asked[0].includes("three attorneys"));
-  assertEquals((await usage(att)).map((u) => u.task), ["guide"], "the free draft is counted as the guide's, not against the monthly DELA actions");
+  assertEquals((await usage(att)).map((u) => u.task), ["guide"], "the free draft is counted as the guide's, not against the monthly Dela AI actions");
   const g = (await call("GET", "/start", att.token)).body;
   assertEquals(g.draft.firm_name, "Rivera Family Law", "the draft is kept for the next visit");
   // The reader on its own
@@ -186,7 +188,7 @@ Deno.test("screen 3: the tools are saved once, and the firm profile for document
   const firm = (await call("GET", "/documents/firm", att.token)).body;
   assertEquals([firm.saved, firm.firm.size, firm.firm.practice_areas, firm.firm.jurisdictions], [true, "2-5", ["Family law"], "TX"]);
   assertEquals([firm.firm.systems.practice_management, firm.firm.systems.billing, firm.firm.systems.other], [["Clio"], ["LawPay"], ["CaseTool Pro"]]);
-  assert(firm.firm.roles.some((x: Record<string, string>) => x.kind === "attorney"), "DELA's usual roles, with an attorney");
+  assert(firm.firm.roles.some((x: Record<string, string>) => x.kind === "attorney"), "Dela AI's usual roles, with an attorney");
   assertEquals((await call("GET", "/start", att.token)).body.tools.length, 3);
   assertEquals((await call("POST", "/start/tools", fl.token, { tools: ["Clio"] })).status, 403, "a freelancer has no firm tools");
 });
@@ -213,9 +215,9 @@ Deno.test("screen 4: the first document names the firm's tools and is free once;
   assertEquals([r.ok, r.free], [true, true], JSON.stringify(r));
   assertEquals(r.doc.title, "Respond to a new inquiry");
   const draftAsk = asked.find((a) => a.includes("writing one SOP"))!;
-  assert(draftAsk.includes("Clio") && draftAsk.includes("LawPay") && draftAsk.includes("CaseTool Pro"), "the firm's own tools are in what DELA writes from");
-  assert((await usage(att)).every((u) => u.task === "guide" && u.source === "lawfecta"), "the first document is free of DELA actions");
-  assertEquals(Number((await one("select count(*) n from quota_reservations where person_id = $1", [att.id])).n), 0, "no DELA action was reserved");
+  assert(draftAsk.includes("Clio") && draftAsk.includes("LawPay") && draftAsk.includes("CaseTool Pro"), "the firm's own tools are in what Dela AI writes from");
+  assert((await usage(att)).every((u) => u.task === "guide" && u.source === "lawfecta"), "the first document is free of Dela AI actions");
+  assertEquals(Number((await one("select count(*) n from quota_reservations where person_id = $1", [att.id])).n), 0, "no Dela AI action was reserved");
   const again = (await call("POST", "/start/document", att.token, { request_id: "d1", starter_id: "int-inquiry" })).body;
   assertEquals([again.ok, again.duplicate, again.id], [true, true, r.id], "the same click again gives the same document");
   const g = (await call("GET", "/start", att.token)).body;
@@ -223,7 +225,7 @@ Deno.test("screen 4: the first document names the firm's tools and is free once;
   // The next one uses DELA actions like any other draft
   const next = (await call("POST", "/start/document", att.token, { request_id: "d2", task: "Send the monthly invoices" })).body;
   assertEquals([next.ok, next.free], [true, false], JSON.stringify(next));
-  assert((await usage(att)).some((u) => u.task === "chat"), "the second document is a normal DELA action");
+  assert((await usage(att)).some((u) => u.task === "chat"), "the second document is a normal Dela AI action");
   assertEquals((await call("POST", "/start/document", fl.token, { request_id: "d3", starter_id: "int-inquiry" })).status, 403);
 });
 
@@ -274,7 +276,7 @@ Deno.test("final pass: a pasted tool finds its group and stays where it was put;
   assertEquals(systemsFor(tools, groups, { e_signature: ["odd tool"], other: ["Clio"] }).e_signature, ["Odd Tool"], "a tool stays in the group the attorney moved it to");
   assertEquals(systemsFor(tools, groups, { other: ["Clio"] }).practice_management, ["Clio"], "being under Other before is not a choice to keep");
   // The name
-  const bd = 7_300_000_000 + RUN; // a range no other test file uses
+  const bd = await numberBlock();
   const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, '', $2) returning id", [bd, `fin${RUN}@test.invalid`])).id;
   assertEquals((await one("select dela_name_from_profile($1, ' Avery ', 'Lindqvist') r", [p])).r, true);
   assertEquals((await one("select display_name from people where id = $1", [p])).display_name, "Avery Lindqvist");

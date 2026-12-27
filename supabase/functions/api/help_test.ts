@@ -7,8 +7,10 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { helpContext, helpPlain } from "./lib/help/help.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 const LAWFECTA = "sk-lawfecta" + "H".repeat(40); // rules-ok: a made-up test key
 const systems: string[] = [];
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
@@ -29,7 +31,7 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function member(n: number, plan: string) {
-  const bd = 8_900_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Help " + n, `hp${RUN}n${n}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -119,12 +121,12 @@ Deno.test("feedback: once per version, sensitive data removed, a freelancer arti
   assertEquals((await call("POST", "/help/feedback", att.token, { slug: S + "-payouts", helpful: true })).body.reason, "not_found");
 });
 
-Deno.test("Ask DELA reads the matching articles the member may see, and no others", async () => {
+Deno.test("Ask Dela AI reads the matching articles the member may see, and no others", async () => {
   systems.length = 0;
   const r = (await call("POST", "/ai/chat/send", fl.token, { content: "How do I set up payouts with Stripe? " + S + "zz", request_id: "help-" + RUN })).body;
   assertEquals(r.ok, true, JSON.stringify(r));
   const sys = systems.join("\n");
-  assert(sys.includes("DELA help articles:") && sys.includes("Set up payouts " + S), "the payouts article is given to the AI");
+  assert(sys.includes("Dela AI help articles:") && sys.includes("Set up payouts " + S), "the payouts article is given to the AI");
   assert(!sys.includes("![The payout card]") && !sys.includes("**Earnings**"), "pictures and marks are taken out");
   assert(!sys.includes("Post a gig " + S), "never an article for the other side");
   systems.length = 0;

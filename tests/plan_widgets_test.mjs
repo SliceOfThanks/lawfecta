@@ -75,13 +75,22 @@ test("ChatGPT handoff document is current and holds every widget and link line",
 });
 
 // Fix (Stacey 2026-12-01): the platform fee is 5% on every plan, for attorneys, freelancers and agencies. No plan lowers it.
+// Step 153 (Stacey 2026-12-24): a freelancer or agency on Free pays the Free plan's fee (7.5%); nothing else changes.
 test("every widget shows the one platform fee and no other percent", () => {
-  const one = { attorney: d.sections.flatMap((s) => s.items).find((i) => i.key === "fee.client_bps").value, freelancer: d.sections.flatMap((s) => s.items).find((i) => i.key === "fee.freelancer_bps").value };
+  const val = (k) => d.sections.flatMap((s) => s.items).find((i) => i.key === k).value;
+  const one = { attorney: val("fee.client_bps"), freelancer: val("fee.freelancer_bps"), free: val("fee.freelancer_free_bps") };
+  assert.ok(one.free > one.freelancer, "Free must pay more than the paid plans");
+  for (const f of ["DELA-Plans-Freelancer.html", "DELA-Plans-Agency.html"]) {
+    const shown = [...files[f].matchAll(/Platform fee[^<]*<\/span><span>([0-9.]+)%/g)].map((m) => Number(m[1]) * 100);
+    assert.deepEqual(shown, [one.free, one.freelancer, one.freelancer, one.freelancer], f + " must show the Free fee on Free only");
+  }
+  const attShown = [...files["DELA-Plans-Attorney.html"].matchAll(/Platform fee[^<]*<\/span><span>([0-9.]+)%/g)].map((m) => Number(m[1]) * 100);
+  assert.deepEqual(attShown, [one.attorney, one.attorney, one.attorney, one.attorney], "attorney plans all show the client fee");
   const onDisk = Object.keys(files).map((f) => [f + " (committed)", readFileSync(join(OUT_DIR, f), "utf8")]);
   for (const [f, body] of [...Object.entries(files), ...onDisk]) {
     const shown = [...body.matchAll(/Platform fee[^<]*<\/span><span>([0-9.]+)%/g)].map((m) => Number(m[1]) * 100);
     assert.ok(shown.length >= 4, f + " shows no platform fee");
-    for (const bps of shown) assert.ok(bps === one.attorney || bps === one.freelancer, f + " shows a platform fee of " + bps / 100 + "%");
+    for (const bps of shown) assert.ok(bps === one.attorney || bps === one.freelancer || bps === one.free, f + " shows a platform fee of " + bps / 100 + "%");
   }
   for (const doc of [handoff(d, files), readFileSync(join(OUT_DIR, "..", "..", HANDOFF), "utf8")]) for (const bad of ["4% fee", "3.5% fee", "3% fee", ">4%<", ">3.5%<", ">3%<"]) assert.ok(!doc.includes(bad), "handoff shows " + bad);
 });
@@ -93,4 +102,12 @@ test("the builder refuses a plan whose fee differs from the one platform fee", (
   const bad2 = JSON.parse(JSON.stringify(d));
   bad2.plans.attorney.fee_bps.business = 300;
   assert.throws(() => build(bad2), /platform fee/i);
+  // Step 153: Free must list the Free plan's fee, and that fee is never below the paid plans' fee
+  const bad3 = JSON.parse(JSON.stringify(d));
+  bad3.plans.freelancer.fee_bps.free = 500;
+  assert.throws(() => build(bad3), /platform fee/i);
+  const bad4 = JSON.parse(JSON.stringify(d));
+  bad4.sections.flatMap((s) => s.items).find((i) => i.key === "fee.freelancer_free_bps").value = 400;
+  bad4.plans.freelancer.fee_bps.free = 400;
+  assert.throws(() => build(bad4), /platform fee/i);
 });

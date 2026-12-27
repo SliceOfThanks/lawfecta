@@ -99,7 +99,7 @@ const ATT = 4400, FL = 4401, TEAM = 4402;
     await dlg.getByText("Run a conflict check (version 1)").click();
     await label(p, "Price per job ($)").fill("300");
     await click(p, "Sign and send");
-    await waitFor(p, "Set a monthly spend cap. DELA does not save an arrangement without one.");
+    await waitFor(p, "Set a monthly spend cap. Dela AI does not save an arrangement without one.");
     ok(true, "a spend cap is required");
     await label(p, "Monthly spend cap ($)").fill("700");
     await label(p, "Most jobs open at once").fill("2");

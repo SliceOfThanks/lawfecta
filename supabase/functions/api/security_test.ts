@@ -11,6 +11,7 @@ import { handle, type Deps, checkLink } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
 const LAWFECTA = "sk-lawfecta" + "D".repeat(40); // rules-ok: a made-up test key
 const WORKER = "test-worker-secret-security-0123";
@@ -46,9 +47,10 @@ const runJob = async (kind: string) => { await pool.query("select dela_job_enque
 const days = (iso: string) => (new Date(iso).getTime() - Date.now()) / 86400000;
 const txt = (t: string) => new TextEncoder().encode(t);
 const RUN = Date.now() % 1000000;
+const BD = await numberBlock(); // this file's own website member numbers: BD + n (tests/lib/test_numbers.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string): Promise<M> {
-  const bd = 8_300_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Sec " + k, `sec${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -193,7 +195,7 @@ Deno.test("the 90-day rule for chats and drafts: a notice 7 days before, Save to
   assertEquals((await one("select count(*)::int n from playbooks where id = $1", [draft])).n, 0, "a never-approved draft is deleted after 90 days");
   assertEquals((await one("select count(*)::int n from playbook_versions where playbook_id = $1", [draft])).n, 0, "with its versions");
   assertEquals((await one("select count(*)::int n from playbooks where id = $1", [pb])).n, 1, "approved documents are never touched");
-  assert(await one("select 1 from notifications where person_id = $1 and title like '1 Ask DELA chat will be deleted on %' and channel = 'in_app'", [att.id]), "the chat notice 7 days before");
+  assert(await one("select 1 from notifications where person_id = $1 and title like '1 Ask Dela AI chat will be deleted on %' and channel = 'in_app'", [att.id]), "the chat notice 7 days before");
   assert(await one("select 1 from notifications where person_id = $1 and title like '1 draft will be deleted on %'", [att.id]), "the draft notice 7 days before");
   // Save to library keeps a draft; Delete removes one at once
   assertEquals((await call("POST", "/playbooks/save-draft", att.token, { id: soonDraft })).body.ok, true);

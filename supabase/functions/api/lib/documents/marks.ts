@@ -11,10 +11,32 @@
 //   ![caption](image:ID)     a picture from DELA's own picture records
 //   @[title](https://...)    a video on YouTube, Vimeo or Loom
 // A star or a double underscore the member typed themself is kept as \* or \_ so it is never read as a mark.
+// Highlights (Stacey 2026-12-13: "highlight text in yellow, pink and green"), inside a line:
+//   {hl:yellow}words{/hl}   {hl:pink}words{/hl}   {hl:green}words{/hl}
+// Three named colours and no others: the colour itself is never stored, so a page, a Word file and dark mode each
+// pick their own tint for the name. A highlight opens only when it closes later on the same line. Code that does not
+// know these marks shows them as the words they are and nothing breaks. One the member typed is kept as \{hl:
 // Nothing here trusts the text: a link is only ever https, a video is only ever one of three sites, and what is written
 // into a page or a Word file is escaped by the caller's own escaping function before any tag is added.
 
-export type Seg = { t: string; b?: boolean; i?: boolean; u?: boolean; href?: string };
+export type Highlight = "yellow" | "pink" | "green";
+export type Seg = { t: string; b?: boolean; i?: boolean; u?: boolean; hl?: Highlight; href?: string };
+// The three highlights. tint and ink are what a web page and a Word file show (dark words on the tint, 4.5:1 or better).
+export const HIGHLIGHTS: Record<Highlight, { name: string; tint: string; ink: string }> = {
+  yellow: { name: "yellow", tint: "FFF3A3", ink: "1C2230" },
+  pink: { name: "pink", tint: "FFD1E3", ink: "1C2230" },
+  green: { name: "green", tint: "C9F2D0", ink: "1C2230" },
+};
+const HL_OPEN = /^\{hl:(yellow|pink|green)\}/, HL_ANY = /^\{hl:[^{}\s]{1,40}\}/, HL_CLOSE = "{/hl}";
+// Where the highlight that opens before "from" closes on this line, or -1
+function hlCloses(line: string, from: number): number {
+  for (let k = from; k < line.length; k++) {
+    if (line[k] === "\\" && line[k + 1] === "{") { k++; continue; }
+    if (line[k] === "{" && line.startsWith(HL_CLOSE, k)) return k;
+  }
+  return -1;
+}
+const hasHl = (t: string) => t.indexOf("{hl:") >= 0 || t.indexOf(HL_CLOSE) >= 0;
 export type Align = "center" | "right" | "justify";
 export type Block =
   | { kind: "p" | "h1" | "h2" | "ul" | "ol"; align?: Align; lines: Seg[][] }
@@ -45,12 +67,19 @@ export function videoInfo(url: string): { site: "YouTube" | "Vimeo" | "Loom"; em
 // One line of text as pieces, each bold, italic, underlined, a link, or plain
 export function inlineSegs(line: string): Seg[] {
   const out: Seg[] = [];
-  let buf = "", b = false, i = false, u = false;
-  const on = () => ({ ...(b ? { b } : {}), ...(i ? { i } : {}), ...(u ? { u } : {}) });
+  let buf = "", b = false, i = false, u = false, hl: Highlight | undefined;
+  const on = () => ({ ...(b ? { b } : {}), ...(i ? { i } : {}), ...(u ? { u } : {}), ...(hl ? { hl } : {}) });
   const flush = () => { if (buf) { out.push({ t: buf, ...on() }); buf = ""; } };
   for (let k = 0; k < line.length; k++) {
     const ch = line[k];
     if (ch === "\\" && (line[k + 1] === "*" || line[k + 1] === "_")) { buf += line[k + 1]; k++; continue; }
+    if (ch === "\\" && line[k + 1] === "{" && (line.startsWith("hl:", k + 2) || line.startsWith("/hl}", k + 2))) { buf += "{"; k++; continue; }
+    if (ch === "{") {
+      // A highlight: one of three names, and only when it closes later on this line
+      const op = HL_OPEN.exec(line.slice(k, k + 12));
+      if (op && hlCloses(line, k + op[0].length) >= 0) { flush(); hl = op[1] as Highlight; k += op[0].length - 1; continue; }
+      if (hl && line.startsWith(HL_CLOSE, k)) { flush(); hl = undefined; k += HL_CLOSE.length - 1; continue; }
+    }
     if (ch === "*" && line[k + 1] === "*") {
       // Bold opens only tight against a word, and only when it closes later on this line
       if (b || (line[k + 2] !== " " && line.indexOf("**", k + 2) > k + 1)) { flush(); b = !b; k++; continue; }
@@ -137,6 +166,30 @@ export function stripMarks(text: string): string {
   return lines.join("\n");
 }
 
+// The plain words with their highlights kept and every other mark taken out: what a hand-over shows, where the words
+// are plain. Taking the marks out of the result gives exactly what stripMarks gives for the same text.
+export function highlightsOnly(text: string): string {
+  const t = String(text ?? "");
+  if (!hasHl(t)) return stripMarks(t);
+  const lit = (w: string) => w.split("{hl:").join("\\{hl:").split(HL_CLOSE).join("\\" + HL_CLOSE);
+  const line = (l: Seg[]) => {
+    let out = "", open: Highlight | undefined;
+    for (const sg of l) {
+      if (sg.hl !== open) { if (open) out += HL_CLOSE; if (sg.hl) out += "{hl:" + sg.hl + "}"; open = sg.hl; }
+      out += lit(sg.t);
+    }
+    return open ? out + HL_CLOSE : out;
+  };
+  const lines: string[] = [];
+  for (const bl of richBlocks(t)) {
+    if (bl.kind === "image") { if (bl.caption) lines.push(lit(bl.caption)); }
+    else if (bl.kind === "video") lines.push(lit((bl.title ? bl.title + " " : "") + "(" + bl.url + ")"));
+    else if (bl.kind === "table") for (const r of bl.rows) lines.push(r.filter((c) => words(c)).map(line).join(", "));
+    else for (const l of bl.lines) lines.push(line(l));
+  }
+  return lines.join("\n");
+}
+
 // Run on every text when a document is saved. A link that is not https loses its link and keeps its words. A video that
 // is not on one of the three sites keeps its title as words. A table keeps at most the allowed columns and rows.
 export function cleanMarks(text: string, maxCols = TABLE_MAX_COLS, maxRows = TABLE_MAX_ROWS): string {
@@ -161,7 +214,57 @@ export function cleanMarks(text: string, maxCols = TABLE_MAX_COLS, maxRows = TAB
     }
     t = out.join("\n");
   }
+  if (hasHl(t)) t = t.split("\n").map((line) => isMediaLine(line) ? line : rowCells(line) ? "| " + rowCells(line)!.map(cleanHighlights).join(" | ") + " |" : cleanHighlights(line)).join("\n");
   return t;
+}
+// Highlights on one line (or in one table cell): a colour that is not one of the three loses its mark and keeps its
+// words, and so does a highlight that never closes, a close with nothing open and a highlight with nothing in it.
+// A highlight inside another one takes over until it closes; nothing is ever nested.
+export function cleanHighlights(line: string): string {
+  if (!hasHl(line)) return line;
+  let out = "", open: Highlight | undefined, at = -1;
+  for (let k = 0; k < line.length; k++) {
+    const ch = line[k];
+    if (ch === "\\" && line[k + 1] === "{") { out += "\\{"; k++; continue; }
+    if (ch === "{") {
+      const rest = line.slice(k, k + 48), op = HL_OPEN.exec(rest), any = op ?? HL_ANY.exec(rest);
+      if (any) {
+        k += any[0].length - 1;
+        if (!op || hlCloses(line, k + 1) < 0 || open === op[1]) continue;
+        if (open) out = out.length === at ? out.slice(0, at - ("{hl:" + open + "}").length) : out + HL_CLOSE;
+        out += op[0]; open = op[1] as Highlight; at = out.length;
+        continue;
+      }
+      if (line.startsWith(HL_CLOSE, k)) {
+        k += HL_CLOSE.length - 1;
+        if (!open) continue;
+        out = out.length === at ? out.slice(0, at - ("{hl:" + open + "}").length) : out + HL_CLOSE;
+        open = undefined; at = -1;
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out;
+}
+// The same text with every highlight taken off and the words kept: what a comparison of wording reads
+export function withoutHighlights(text: string): string {
+  const t = String(text ?? "");
+  if (!hasHl(t)) return t;
+  return t.split("\n").map((line) => {
+    if (isMediaLine(line)) return line;
+    let out = "";
+    for (let k = 0; k < line.length; k++) {
+      if (line[k] === "\\" && line[k + 1] === "{") { out += "\\{"; k++; continue; }
+      if (line[k] === "{") {
+        const op = HL_OPEN.exec(line.slice(k, k + 12));
+        if (op) { k += op[0].length - 1; continue; }
+        if (line.startsWith(HL_CLOSE, k)) { k += HL_CLOSE.length - 1; continue; }
+      }
+      out += line[k];
+    }
+    return out;
+  }).join("\n");
 }
 function cleanLinks(t: string): string {
   if (t.indexOf("](") < 0) return t;
@@ -221,6 +324,8 @@ export function marksToHtml(text: string, esc: (t: string) => string, image?: (i
     if (s.b) h = `<strong>${h}</strong>`;
     if (s.i) h = `<em>${h}</em>`;
     if (s.u) h = `<u>${h}</u>`;
+    // The colour is said in words too (title), so it is never the only signal
+    if (s.hl) h = `<mark class="hl hl-${s.hl}" style="background-color:#${HIGHLIGHTS[s.hl].tint};color:#${HIGHLIGHTS[s.hl].ink}" title="Highlighted ${HIGHLIGHTS[s.hl].name}">${h}</mark>`;
     if (s.href) h = `<a href="${esc(s.href)}" rel="noopener noreferrer">${h}</a>`;
     return h;
   };
@@ -238,13 +343,13 @@ export function marksToHtml(text: string, esc: (t: string) => string, image?: (i
 
 // For Word: the same text as pieces the caller turns into paragraphs, tables and pictures. A link shows its words and
 // then its address, so it survives printing; so does a video.
-export type RunO = { b?: boolean; i?: boolean; u?: boolean; sz?: number; color?: string };
+export type RunO = { b?: boolean; i?: boolean; u?: boolean; sz?: number; color?: string; hl?: Highlight };
 export type Piece =
   | { kind: "p"; runs: string; align?: Align; head?: 1 | 2 }
   | { kind: "table"; rows: string[][] }
   | { kind: "image"; id: string; caption: string };
 export function marksToPieces(text: string, run: (t: string, o: RunO) => string, base: RunO = {}): Piece[] {
-  const line = (l: Seg[], o: RunO) => l.map((s) => run(s.href ? `${s.t} (${s.href})` : s.t, { ...o, b: o.b || s.b, i: o.i || s.i, u: o.u || s.u })).join("");
+  const line = (l: Seg[], o: RunO) => l.map((s) => run(s.href ? `${s.t} (${s.href})` : s.t, { ...o, b: o.b || s.b, i: o.i || s.i, u: o.u || s.u, ...(s.hl ? { hl: s.hl } : {}) })).join("");
   const out: Piece[] = [];
   for (const bl of richBlocks(text)) {
     if (bl.kind === "image") out.push({ kind: "image", id: bl.id, caption: bl.caption });
@@ -259,6 +364,12 @@ export function marksToPieces(text: string, run: (t: string, o: RunO) => string,
 }
 
 // For the Markdown export: the marks are nearly Markdown already. The ones Markdown does not know are written out.
+// A highlight is ==words== (Markdown has one highlight and no colours, so all three read the same there).
+const mdHighlights = (line: string) => {
+  if (!hasHl(line)) return line;
+  const esc = "\u0000";
+  return cleanHighlights(line).split("\\{").join(esc).replace(/\{hl:(?:yellow|pink|green)\}|\{\/hl\}/g, "==").split(esc).join("{");
+};
 export function marksToMarkdown(text: string): string {
   const out: string[] = [];
   let inTable = false;
@@ -266,11 +377,11 @@ export function marksToMarkdown(text: string): string {
     const im = IMAGE_LINE.exec(raw0.trim());
     const vd = VIDEO_LINE.exec(raw0.trim());
     const cells = rowCells(raw0);
-    if (cells && !im && !vd) { out.push("| " + cells.join(" | ") + " |"); if (!inTable) out.push("|" + cells.map(() => " --- |").join("")); inTable = true; continue; }
+    if (cells && !im && !vd) { out.push("| " + cells.map(mdHighlights).join(" | ") + " |"); if (!inTable) out.push("|" + cells.map(() => " --- |").join("")); inTable = true; continue; }
     inTable = false;
     if (im) { out.push("[Image: " + (im[1].trim() || "no caption") + "]"); continue; }
     if (vd && videoInfo(vd[2])) { out.push("[" + (vd[1].trim() || "Video") + "](" + vd[2] + ")"); continue; }
-    out.push(raw0.replace(ALIGN, "").replace(/^### /, "#### ").replace(/^## /, "### "));
+    out.push(mdHighlights(raw0.replace(ALIGN, "").replace(/^### /, "#### ").replace(/^## /, "### ")));
   }
   return out.join("\n");
 }
