@@ -26,6 +26,7 @@ This is the final plan. It replaces the earlier drafts of this brief.
 | 15 | Everyone with the Team connector can do all of it | "anyone with admin mcp should eb able to use the claim listing mcp" |
 | 16 | No gig offer. Gigs are separate | "CREATING A GIG IS SEPERATE FROM CREATING PLAYBOOKS/SOPS" |
 | 17 | Subjects: practice area processes and other firm work, from a list in Settings that Claude drafts and she edits | answers 1 and 3 |
+| 19 | No lawyer's review is needed before this is turned on | "no we do not need attorney to review we can unrestricted create claim listings" |
 | 18 | The AI budget is 80 dollars a month on Claude Opus 5.6, usable in one day, changed in Settings | "$80/mo is fine. we should able to use the entire allocation in one day if needed" |
 
 ## Who
@@ -145,12 +146,13 @@ Each subject also holds what starts it and what done looks like, as the six subj
 - At the reported price, 80 dollars covers about 320 to 440 SOPs. It is Dela AI's own count, not a limit at Anthropic, and other Dela AI work on the same key is outside it.
 
 ## The switch
-Writing documents for attorneys is behind the switch pipeline_prefill, which is off. When it was made (2026-11-24), the condition written on it was: Stacey's own lawyer looks at the privacy policy and data handling for preparing content about people before they sign up. That is an item on Stacey's list of open decisions, not something Dela AI needs. Stacey decides when to turn the switch on, with or without that review. Until then the whole plan can be built and tested with the test attorney account.
+Writing documents for attorneys is behind the switch pipeline_prefill, which is off. When it was made (2026-11-24), the condition written on it was a review by Stacey's own lawyer of preparing content about people before they sign up.
+
+Stacey 2026-12-28: "no we do not need attorney to review we can unrestricted create claim listings". The review is no longer a condition. The switch's written condition is replaced in release 2, and the switch is turned on for the Lawfecta Team when release 2 has passed its check. Until release 2 the switch stays off, because the tool behind it today is the old one: owner only, one SOP, with the "Prepared by Lawfecta" notice.
 
 ## Questions to make it better
-All answered; see "Stacey's decisions". Two things Stacey does when she is ready, neither of which holds up the build:
+All answered; see "Stacey's decisions". One thing Stacey does when she is ready, which does not hold up the build:
 1. Edit the subject list.
-2. Turn the switch on.
 
 ## Plan
 Three releases, each with its tests, its check file and its release record.
