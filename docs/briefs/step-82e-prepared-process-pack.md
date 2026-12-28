@@ -17,6 +17,37 @@ This brief replaces an earlier draft of step 82e ("more than one prepared playbo
 
 Where this brief says "owner only", "Growth while the setting is Yes" or names the notice, these decisions come first.
 
+## The AI budget for prepared documents (Stacey 2026-12-28, plan only)
+
+Stacey: "i am using opus 5.6 via dela-admin setup and $80/mo is fine. we should able to use the entire allocation in one day if needed. i also need to be able to easily adjust the amount as needed to increase or lower the budget."
+
+What changes from the rest of this brief: the stop is a budget in money for the month, not a count for the day. Where this brief says "the daily cap (pipeline.prefill_per_day, 20)", this section comes first.
+
+How it works:
+- One new setting, pipeline.prefill_budget_cents_month: 8000 (80 dollars, Stacey's number). Money is kept in whole cents.
+- No daily limit. The whole month's budget can be used in one day. The setting pipeline.prefill_per_day is no longer read; it stays in the database so older code still runs after a rollback.
+- The month is the calendar month in the time zone of quota.timezone. The count starts again on the 1st.
+- What is counted: the real cost of every document the team prepared this month (SOPs and checklists), from the tokens Dela AI records for each call and the price for the model in the setting ai.price_cents_per_mtok. A call that failed after the AI answered is counted too, because it was paid for.
+- To make that countable, these calls are recorded under their own task name, "pipeline_prefill". Today they are recorded as "chat" and cannot be told apart.
+- Before each document, Dela AI checks that the budget has room for one more: the amount spent plus the average cost of the last 20 prepared documents (50 cents until there are any) must fit. If it does not, nothing is prepared and the answer says how much is left and when the month starts again. So the month can end a few cents under the budget and never over it by more than one document's difference from the average.
+- A pack is checked document by document. If the budget runs out after document 1 of 3, document 1 is kept and the answer names what was left out.
+- The model's price must be in the price table. Claude Opus 5.6 is not in it today, so its cost would be counted at the table's fallback price, which is too low. Before the release, Stacey confirms the price of Claude Opus 5.6 from Anthropic's price list and it is saved in ai.price_cents_per_mtok. If a model with no saved price ever runs, its cost is counted at the highest price in the table and the Pipeline page says so.
+
+How Stacey changes the amount:
+- Admin area (https://www.lawfecta.co/dela-admin), "Settings", section "Pipeline", the line "Pipeline: AI budget for prepared documents in a month". She types the dollars and saves. It applies to the next call. No release.
+- Raising it gives room at once. Lowering it below what was already spent stops preparing until the 1st. Zero stops preparing.
+
+Where the team sees it:
+- Admin area, "Pipeline" page: a card "AI budget for prepared documents" with the budget, spent this month, left, and about how many more documents that covers at the current average.
+- The connector: `pipeline_rules` gives the same four numbers, and every `playbook_prefill` answer ends with what is left this month.
+- No email and no notice to Stacey when the budget is reached. The card and the tool's answer say it.
+
+What 80 dollars covers (an estimate, from the usage records and the price of Claude Opus 5.5 as a stand-in until the Opus 5.6 price is saved): about 320 to 440 SOPs in a month, or about 100 to 145 attorneys with a pack of 3 SOPs.
+
+What the budget is not: a limit at Anthropic. It is Dela AI's own count of what these calls cost. Other Dela AI work on the same key is not part of it.
+
+Added to the build: the setting, the count, the check before each document, the card, the two tool answers, and tests (the budget refuses at the right cent; the whole budget in one day; a new month starts the count again; a changed setting applies to the next call; a model with no price is counted at the highest price). About half a working day more in release 1.
+
 ## Evaluation: where things stand today
 
 What the Lawfecta Team connector prepares today (tool `playbook_prefill`, owner only):
@@ -224,7 +255,8 @@ An estimate from the size of the work, not a measurement.
 | Release 1: GitHub Tests, AI review, release, Stacey's agent check | half a day |
 | Release 2: build and tests | one day |
 | Release 2: GitHub Tests, AI review, release, Stacey's agent check | half a day |
-| Total | four to five working days |
+| The AI budget (in release 1) | half a day |
+| Total | four and a half to five and a half working days |
 
 What makes it longer: a check that fails and needs a second run, another chat releasing to the same files, or a wait for Stacey's steps (the build word, the switch for the test, the Growth role, each agent check). What it does not include: the lawyer's review that opens pipeline_prefill for real attorneys, which has no date.
 
