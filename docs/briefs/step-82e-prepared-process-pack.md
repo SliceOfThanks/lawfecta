@@ -7,6 +7,16 @@ Asked by Stacey 2026-12-28: "draft a brief, evaluate and plan how we can create 
 
 This brief replaces an earlier draft of step 82e ("more than one prepared playbook"), which covered several documents only.
 
+## Stacey's further decisions (2026-12-28, evaluating only, not building)
+
+- The process she wants for claim listings, attorneys and freelancers: step 1, the listings are created in the Brilliant Directories back office from a CSV; step 2, the Lawfecta Team connector finishes the setup from a CSV (SOPs for attorneys, profile sections for freelancers).
+- Who may prepare: "anyone with admin mcp should eb able to use the claim listing mcp". Every person who holds the Team connector (owner and Growth) prepares documents. This replaces the setting pipeline.growth_prepares in this brief: no separate switch for Growth.
+- How the documents arrive: "THE PLAYBOOK/SOPS SHOULD BE ADDED FOR THE FIRM AS IF THEY GENERATED THEM (DOESNT NEED TO HAVE A CHAT LOG BUT CREATED SOPS)". No notice "Prepared for you by Lawfecta from your public website" on the document. The SOPs sit in the firm's Library like SOPs the firm made with Dela AI, with no chat behind them. Claude's reading, to confirm before a build: they arrive as drafts, as a document Dela AI writes for a member does, and the attorney approves them; nobody approves a firm's document for it.
+- What the CSV for step 2 holds: the website member number is enough. The connector already reads the firm's website address from the listing, and the person's Claude opens that address and passes its text. A build would let the call take the member numbers of a whole sheet in turn.
+- The daily cap (pipeline.prefill_per_day, 20) was Claude's proposal on 2026-11-24 against a runaway AI bill. It is Stacey's number to set.
+
+Where this brief says "owner only", "Growth while the setting is Yes" or names the notice, these decisions come first.
+
 ## Evaluation: where things stand today
 
 What the Lawfecta Team connector prepares today (tool `playbook_prefill`, owner only):
