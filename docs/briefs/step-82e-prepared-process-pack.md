@@ -140,6 +140,84 @@ Release 2: checklists
 
 Before either reaches a real attorney: the lawyer's review that opens pipeline_prefill.
 
+## Build plan: what it needs, what it takes, debugging, tests and time (2026-12-28, plan only)
+
+### What it needs before the first line of code
+- Stacey's word to build.
+- The right starting point: the commit the site runs on that day, not main (main is behind the released code). The migration number is picked above the newest one then (0890 on 2026-12-28).
+- One fact confirmed in the database: whether a checklist counts toward att.playbooks_saved the way an SOP does. It decides whether pipeline.pack_max_documents stays 3.
+- The switch pipeline_prefill set to "Lawfecta Team only" for the tests, on Stacey's word. Real attorneys stay out until the lawyer's review.
+- The test attorney (stacey+test-attorney@lawfecta.com, website member 2396) in the pipeline, with room in its Library.
+- A login with the role Growth for the Growth test. Proposed: Stacey gives the role to the test agency account (stacey+test-agency@lawfecta.com, member 2399) on the "Lawfecta Team" page of the admin area. Michelle's working accounts are not used.
+- Nothing in Stripe, nothing in Brilliant Directories, no widget to install, no price and no fee.
+
+### What it takes: release 1 (several SOPs under a heading, with charts, and Growth's access)
+| Work | Where |
+|---|---|
+| Several prepared documents for each attorney, each with a key, a kind and an order; the pack settings; the old function names kept so a rollback works | one additive migration |
+| `playbook_prefill` takes "documents" and "heading"; refusals happen before Dela AI runs; a failure on document 2 keeps document 1 | supabase/functions/api/app.ts (teamPrefill) |
+| The chart drawn from the steps on the server. The page's own drawing (slFromStages in app/dela-app.js) stays; the server gets the same logic, and one test feeds both the same SOPs and compares the charts | a new server file, app/dela-app.js untouched in behavior |
+| Delivery: make or join the heading, deliver in order, respect the Library limit, keep the rest waiting | supabase/functions/api/app.ts (pipelineDeliver) |
+| Growth may prepare while pipeline.growth_prepares is Yes; every prepared document in "Team activity" with who did it | migration, server |
+| `attorney_record` and the Pipeline page show the list; `gig_draft_from_playbook` takes a key | server, admin/dela-admin.js |
+| The team's help section "Prepare a process pack for an attorney" | docs/help/articles, a help migration |
+
+### What it takes: release 2 (checklists when asked for)
+| Work | Where |
+|---|---|
+| A team path for the checklist generator: Lawfecta's AI, the same clean-up and limits as the member's button, no member's actions counted | supabase/functions/api/app.ts (next to checklistGenerate) |
+| `playbook_prefill` takes "checklists"; the checklist is prepared after its SOP and counts as one of the 3 documents | server, migration |
+| Delivery creates the checklist, links it to its SOP and places it right after it under the heading | server |
+| "replace" replaces an SOP together with its checklist | migration, server |
+| The team's help section gains the checklist part | docs/help/articles |
+
+### Debug protocol
+1. Start clean: run the existing tests on the starting commit and see them pass before changing anything.
+2. One bug, one failing test, one fix, in one commit whose message starts "Fix". No fix without the test that failed first.
+3. Where to look, in this order:
+   - The connector's answer: every answer carries a "Details:" block with the reason in plain words.
+   - "Team activity" on the Pipeline page: what happened, to which member number, by whom.
+   - The prepared rows in the database, by a plain select (waiting, delivered, which key, which kind).
+   - The AI usage record for the call (answered, failed, which task).
+   - The server function's logs in Supabase for the minute of the call.
+4. The three places a pack can stop, and what each leaves behind:
+   - Refused at the gate (cap, unknown key, role, switch): nothing is prepared and nothing is counted.
+   - Dela AI fails on one document: the earlier documents are kept, the answer names what is missing, and the same call sent again finishes it.
+   - Delivery cannot place a document (no room, the website or the Library busy): it stays waiting and is tried again the next time the attorney opens the Library.
+5. Ways to stop it without a release: pipeline.pack_max_sops set to 1 (packs off, one SOP as today), pipeline.growth_prepares set to No (Growth out at the next call), the switch pipeline_prefill off (everything off).
+6. Going back: the migrations only add, and the old function names still answer, so a rollback switches the page code and the server function back and nothing breaks.
+7. A failed check from Stacey's agent: Claude reproduces it with its own browser test against the site, fixes it with a test, and runs that browser test again before sending a new check file, so the agent check is run once more and not in rounds.
+8. Another chat released in between: merge the commit the site runs, run all tests again, and tell Stacey by the chat's title if two chats touch the same lines.
+
+### Tests
+| Kind | What it proves |
+|---|---|
+| Database (supabase/tests) | Several documents for one attorney; one for each key; 3 SOPs and 3 documents at most; the daily cap counts each document; "replace" touches only its own key; the old functions still answer; Growth allowed with the setting Yes and refused with No; a removed role refused |
+| Server (supabase/functions/api/pipeline_test.ts) | Every refusal happens before Dela AI runs; the same request_id is kept once; a failure on document 2 keeps document 1; contact details and logins removed from SOPs and checklists; a chart only with two or more roles; no answer mentions a gig |
+| Chart match | The server's chart equals the page's "Use my steps" chart for the same SOPs |
+| Browser (tests/pw) | The attorney's Library shows the heading with its steps in order, the notice on each draft, the chart, the linked checklist, "Approve the checklist before approving this SOP", a lone document under "Not under a heading", delivery within the Free plan's limit; the Pipeline page shows the counts and "Team activity" |
+| Project rules | tools/rules_check.py and the "Dela AI" name test |
+| GitHub Tests | Everything above, on the commit to be released |
+| AI review | Once for each release, just before it, with its "Must fix" items fixed or explained |
+| Agent check | One check file for each release: the owner in Claude with the Team connector, then the test attorney's Library, then the admin Pipeline page, then "Check the results" for Growth |
+| Pilot check | One line in docs/PILOT_CHECKS.md: the first real attorney who opens a prepared pack |
+
+Every bug found on the way adds its own test to this list.
+
+### Time from start to completion
+An estimate from the size of the work, not a measurement.
+
+| Stage | Working time |
+|---|---|
+| Preparation: starting commit, the limit fact, test accounts | half a day |
+| Release 1: build and tests | one and a half to two days |
+| Release 1: GitHub Tests, AI review, release, Stacey's agent check | half a day |
+| Release 2: build and tests | one day |
+| Release 2: GitHub Tests, AI review, release, Stacey's agent check | half a day |
+| Total | four to five working days |
+
+What makes it longer: a check that fails and needs a second run, another chat releasing to the same files, or a wait for Stacey's steps (the build word, the switch for the test, the Growth role, each agent check). What it does not include: the lawyer's review that opens pipeline_prefill for real attorneys, which has no date.
+
 ## Success looks like
 Owner (stacey@lawfecta.com), in Claude with the Lawfecta Team connector:
 - Preparing "default" and "family" for the test attorney, with a checklist for "default", answers with two SOP titles and one checklist title, all waiting, and says which SOP has a chart.
