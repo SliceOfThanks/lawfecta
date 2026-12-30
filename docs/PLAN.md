@@ -4,10 +4,10 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
-## Newest (2026-12-29): fix, "Recipient Review & Acceptance" showed only an error for a gig draft that hands over a whole document. BUILT AND TESTED, NOT RELEASED (STATUS.md)
-- Done: the cause, the fix in app/dela-app.js, the test in tests/pw/doc-handoff-test.js.
-- Waiting on Stacey: her word to release it.
-- Next: release (browser code only), then she opens her draft again.
+## Newest (2026-12-29): fix, "Recipient Review & Acceptance" showed only an error for a gig draft that hands over a whole document. RELEASED as record 94, the site runs 35d81ef9 (STATUS.md)
+- Done: the cause, the fix in app/dela-app.js, the test in tests/pw/doc-handoff-test.js, the release.
+- Needs testing: Stacey opens her draft again (docs/PILOT_CHECKS.md FIX-PREVIEW-1).
+- Needs work, from AI review 168, earlier work: the three pricing widgets show old limits and must be corrected before they are installed; the other notes are listed in STATUS.md.
 
 ## Newest (2026-12-26): step 153 follow-up. RELEASED for every member (record 93, 8684f276; STATUS.md)
 - Waiting on Stacey: the three pricing widgets on the website (she said she will install them).
