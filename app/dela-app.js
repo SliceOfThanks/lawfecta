@@ -4442,7 +4442,7 @@
       var pack = h("section", { class: "card", id: "dw-pack" }, h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0", text: "Work package: " + g.title }), dwTag(draft ? "Not sent · draft" : "Awaiting recipient review", "held")),
         h("p", { id: "dw-pack-task", text: p.task || "No description yet." }));
       pack.appendChild(h("h3", { class: "dw-h3", text: "Your tasks" }));
-      if (r.handoff && r.handoff.on && r.preview) { pack.appendChild(h("p", { class: "hsub", style: "margin:0 0 6px", text: "Their page, from the same data they are sent, with their name across it as a watermark." })); pack.appendChild(partLine(r.preview.part, false)); pack.appendChild(docGigView(r.preview, g.id)); }
+      if (r.handoff && r.handoff.on && r.preview) { pack.appendChild(h("p", { class: "hsub", style: "margin:0 0 6px", text: "Their page, from the same data they are sent, with their name across it as a watermark." })); var pl = partLine(r.preview.part, false); if (pl) pack.appendChild(pl); pack.appendChild(docGigView(r.preview, g.id)); }
       else if ((p.steps || []).length) pack.appendChild(h("ol", { class: "dw-list", id: "dw-pack-steps" }, p.steps.map(function (x) { return h("li", { text: x }); })));
       else pack.appendChild(h("p", { class: "hsub", text: "No steps are written on the draft yet." }));
       pack.appendChild(h("h3", { class: "dw-h3", text: "What successful completion requires" }));
