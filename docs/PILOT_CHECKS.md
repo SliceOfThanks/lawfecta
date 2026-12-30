@@ -756,3 +756,11 @@ Check 150-3 now reads: "View details" opens the product's own page inside Dela A
 |---|---|---|---|---|
 | 154-1 | On Stacey's own laptop, the pop-up "Add your bar license" shows "Not now" and "Send for the check" inside the pop-up, and the license can be sent | Her agent's report on docs/tests/step-154-license-form-chatgpt-prompt.md, steps 2 to 5, or her own word | Seen 2026-12-26 (agent report, 13 of 13 steps pass, window 1280 by 900) | Her screenshot of 2026-12-24 showed the button outside the pop-up at a window of about 751 by 693 |
 | 154-2 | A real attorney pastes a real state bar link, and the Lawfecta Team finds it useful on the admin card "Attorney licenses" | The first real license that arrives with a link: the Team opens it and says whether it saved the lookup | Not yet | The link is never proof; the email check or the video call still decides |
+
+## The public list of help articles for the website's Help button (built 2026-12-30, no switch)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| HI-1 | On www.lawfecta.co, the "Help" button's search box "Search the help center" finds Dela AI guides once the website widget reads the list | Stacey types a word such as "payouts" in the search box and sees Dela AI guides | Not yet | The website widget is not in this repository; Stacey gives it the address |
+| HI-2 | A real browser on www.lawfecta.co can read the list (the browser's cross-site rule) | The search in HI-1 shows results; an empty search box with no results would point here | Not yet | The server test checks the header; only the website's page can prove the browser accepts it |
+| HI-3 | A visitor who is not logged in clicks a search result, logs in, and lands on that guide | Stacey's agent or a member reports it | Not yet | Depends on the website sending a member to /dela after the log in, in the same browser tab |

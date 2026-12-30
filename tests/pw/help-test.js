@@ -209,6 +209,55 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     ok(true, "the Team's change shows to the member at once, with no release");
     ok(t.includes("<script>window.__x=1</script>") && !(await p.evaluate(() => window.__x)), "text that looks like code shows as plain words and never runs");
     await s.ctx.close();
+
+    // ---------- The website's Help button (docs/briefs/help-index-for-help-hub.md) ----------
+    // The public list: no login, and its headings are the ones the Help Center page shows
+    const idxRes = await fetch(BASE + "/api/public/help-index.json");
+    const idx = await idxRes.json();
+    ok(idxRes.status === 200 && Array.isArray(idx) && idx.length > 10 && idx.every((x) => x.title && x.group && /^\/dela\?tab=help&article=[a-z0-9-]+$/.test(x.url)), "the public list of guides answers without a login: " + idx.length + " guides, each with its own link");
+    const appCode = require("fs").readFileSync(path.join(ROOT, "app", "dela-app.js"), "utf8");
+    const shown = JSON.parse(/var HC_GROUPS = (\[\[.*?\]\]);/.exec(appCode)[1]).map((g) => g[1]);
+    const used = [...new Set(idx.map((x) => x.group))];
+    ok(used.every((g) => shown.includes(g)), "every heading in the public list is a heading of the Help Center page: " + used.join(", "));
+    const groupOf = async (aud, kind) => (await sql(`select dela_help_group_label('${aud}', '${kind}') as g`))[0].g;
+    for (const g of JSON.parse(/var HC_GROUPS = (\[\[.*?\]\]);/.exec(appCode)[1])) {
+      const got = g[0] === "quick_start" || g[0] === "faq" ? await groupOf("everyone", g[0]) : await groupOf(g[0], "article");
+      ok(got === g[1], "the database and the page use the same heading for " + g[0] + ": " + got);
+    }
+    const fees = idx.find((x) => x.url.endsWith("article=fees-minimums-refunds"));
+    ok(fees && fees.group === "For every member", "Fees, minimums and refunds is in the list under For every member");
+    ok(!idx.some((x) => x.title === "Webhooks (advanced)"), "a guide for a feature that is off is not in the public list");
+    // A logged-in member opens a link from the list in a new tab and lands on that guide
+    s = await open(browser, "DELA-App", ATT, "&" + fees.url.split("?")[1]); p = s.page;
+    await waitFor(p, "Fees, minimums and refunds (checked)");
+    ok(await dela(p).locator("#hc-title").isVisible() && await dela(p).locator("#hc-back").isVisible(), "a link from the list opens that one guide, open and readable");
+    await s.ctx.close();
+    // A visitor who is not logged in is asked to log in, with no error, and lands on the guide after the log in
+    s = await open(browser, "DELA-App", 0, "&" + fees.url.split("?")[1]); p = s.page;
+    t = await text(p);
+    ok(t.includes("Log in to use Dela AI") && !t.includes("could not load"), "logged out, the link shows the log in card and no error");
+    ok(await p.evaluate(() => sessionStorage.getItem("dela.helpArticle")) === "fees-minimums-refunds", "the guide is remembered in this browser tab");
+    // The website sends a member to /dela after the log in, with nothing else in the address
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=`);
+    await waitFor(p, "Fees, minimums and refunds (checked)");
+    ok(await dela(p).locator("#hc-title").isVisible(), "after the log in the first Dela AI page is the guide the link named");
+    ok(await p.evaluate(() => sessionStorage.getItem("dela.helpArticle")) === null, "the remembered guide is used once");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=`);
+    await text(p);
+    await p.waitForTimeout(500);
+    ok(await dela(p).locator("#hc-title").count() === 0, "the next visit opens Home as usual, not the guide again");
+    await s.ctx.close();
+    // A remembered guide never wins over an address that names its own page
+    s = await open(browser, "DELA-App", 0, "&tab=help&article=fees-minimums-refunds"); p = s.page;
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=ai`);
+    await text(p);
+    await p.waitForTimeout(500);
+    ok(await dela(p).locator("#hc-title").count() === 0 && await p.evaluate(() => sessionStorage.getItem("dela.helpArticle")) === null, "an address that names another page opens that page, and the remembered guide is dropped");
+    await s.ctx.close();
+    // Misuse: a made-up article name in the address is not kept as anything but a plain name, and opens "not available"
+    s = await open(browser, "DELA-App", 0, "&tab=help&article=%3Cscript%3E"); p = s.page;
+    ok(await p.evaluate(() => sessionStorage.getItem("dela.helpArticle")) === null, "an article name that is not a plain name is not remembered");
+    await s.ctx.close();
     console.log("help tests passed: " + passed);
   } finally {
     for (const k of keep) await sql(`update feature_switches set state = '${k.state}' where key = '${k.key}'`);

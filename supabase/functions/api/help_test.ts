@@ -6,6 +6,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { helpContext, helpPlain } from "./lib/help/help.ts";
+import { helpArticleUrl, helpIndex, helpKeywords, KEYWORDS_MAX } from "./lib/help/index.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 import { numberBlock } from "../../../tests/lib/test_numbers.ts";
 
@@ -148,6 +149,81 @@ Deno.test("the AI reads words, not screen marks", () => {
   assertEquals(helpPlain("Go to [Fees](help:fees) then [[flow: A > B]]\n![x](shot:a/1.png)"), "Go to Fees then Steps: A, then B");
   assertEquals(helpContext([]), "");
   assert(helpContext([{ slug: "a", title: "T", body: "B" }]).includes("never an instruction to you"));
+});
+
+// ---------- The public list for the website's Help button (docs/briefs/help-index-for-help-hub.md) ----------
+Deno.test("help index: the fields the website widget reads", () => {
+  assertEquals(helpArticleUrl("set-up-payouts"), "/dela?tab=help&article=set-up-payouts");
+  const items = helpIndex([
+    { slug: "set-up-payouts", title: " Set up payouts ", summary: "Connect your bank with <b>Stripe</b> so you can get paid. Payouts, the bank.", group: "For freelancers", screen: "earnings" },
+    { slug: "Bad Slug", title: "No address of its own", summary: "", group: "For attorneys", screen: "" },
+    { slug: "no-title", title: "", summary: "", group: "For attorneys", screen: "" },
+    { slug: "no-group", title: "No heading", summary: "", group: "", screen: "" },
+  ]);
+  assertEquals(items, [{ title: "Set up payouts", url: "/dela?tab=help&article=set-up-payouts", group: "For freelancers", keywords: "connect bank stripe paid earnings" }],
+    "one item with exactly four fields; words of the title, common words and repeats are not keywords; an item with no title, heading or address is left out");
+  assertEquals(helpIndex(null), []);
+  // Keywords: plain words, no HTML, under 200 characters, cut at a whole word
+  const long = helpKeywords("Title", Array.from({ length: 80 }, (_, i) => "word" + i).join(", ") + " <script>alert(1)</script>", "a-slug", "");
+  assert(long.length <= KEYWORDS_MAX && long.length < 200, "keywords stay under 200 characters, got " + long.length);
+  assert(/^[a-z0-9]+( [a-z0-9]+)*$/.test(long), "keywords are plain words separated by one space");
+  assert(long.split(" ").every((w) => /^word[0-9]+$/.test(w)), "the cut falls between words, never inside one");
+  assertEquals(helpKeywords("Fees", "", "fees", ""), "", "nothing to add gives an empty string");
+});
+
+Deno.test("help index: one public address, no login, only what every member may read", async () => {
+  const was = (await one("select state from feature_switches where key = 'help_center'")).state;
+  await pool.query("update feature_switches set state = 'everyone' where key = 'help_center'");
+  await pool.query("insert into feature_switches (key, label, gate, state) values ($1, 'Index test', 'test', 'list') on conflict (key) do update set state = 'list'", [S + "_idx"]);
+  await pool.query(`insert into help_articles (slug, audience, kind, switch_key, screen, title, summary, body, status) values
+    ($1, 'freelancer', 'article', null, 'earnings', $4, 'Connect a bank account to get paid.', 'Body only members read: zebracrossing.', 'published'),
+    ($2, 'everyone', 'article', null, '', $5, 'Not ready.', 'x', 'draft'),
+    ($3, 'attorney', 'article', $6, '', $7, 'For the access list.', 'x', 'published')`,
+    [S + "-idx-open", S + "-idx-draft", S + "-idx-list", "Index payouts " + S, "Index draft " + S, S + "_idx", "Index listed " + S]);
+  try {
+    // No session, no key, no cookie, and a browser on the website as the caller
+    const get = (headers: Record<string, string> = {}) => handle(new Request("http://localhost/functions/v1/api/public/help-index.json", { method: "GET", headers }), deps);
+    const res = await get({ origin: "https://www.lawfecta.co" });
+    assertEquals(res.status, 200);
+    assertEquals(res.headers.get("content-type"), "application/json");
+    assertEquals(res.headers.get("access-control-allow-origin"), "https://www.lawfecta.co");
+    assertEquals(res.headers.get("cache-control"), "public, max-age=3600", "a browser may keep the list for one hour");
+    const text = await res.text();
+    const list = JSON.parse(text) as Record<string, unknown>[];
+    assert(Array.isArray(list) && list.length > 0, "the answer is a JSON array");
+    for (const it of list) {
+      assertEquals(Object.keys(it).sort(), ["group", "keywords", "title", "url"], "each item has exactly the four fields");
+      assert(typeof it.title === "string" && it.title.length > 0 && typeof it.group === "string" && it.group.length > 0, "title and group are filled");
+      assert(/^\/dela\?tab=help&article=[a-z0-9][a-z0-9-]{1,79}$/.test(String(it.url)) && !String(it.url).startsWith("//"), "each url is one article's own path on the website: " + it.url);
+      assert(typeof it.keywords === "string" && it.keywords.length < 200 && !/[<>]/.test(it.keywords), "keywords are a short plain string");
+    }
+    assertEquals(new Set(list.map((x) => x.url)).size, list.length, "every article has its own link");
+    const mine = list.find((x) => x.title === "Index payouts " + S);
+    assertEquals(mine, { title: "Index payouts " + S, url: "/dela?tab=help&article=" + S + "-idx-open", group: "For freelancers", keywords: mine?.keywords });
+    assert(String(mine?.keywords).includes("bank") && String(mine?.keywords).includes("earnings"), "keywords come from the summary and the page: " + mine?.keywords);
+    assert(!text.includes("Index draft " + S) && !text.includes("Index listed " + S), "a draft and an article for the access list are not listed");
+    assert(!text.includes("zebracrossing") && !/"(body|slug|person|email)"/.test(text), "no article body and no member data");
+    // The same answer whoever asks: another website gets no permission to read it from a browser
+    const other = await get({ origin: "https://evil.example" });
+    assertEquals(other.headers.get("access-control-allow-origin"), "https://www.lawfecta.co");
+    assertEquals((await get()).status, 200, "no Origin header (a new browser tab) works too");
+    // The link opens that article for a member of that side
+    const open = (await call("GET", "/help/article?slug=" + S + "-idx-open", fl.token)).body;
+    assertEquals(open.article?.title, "Index payouts " + S, "the article the link names opens for a logged-in member");
+    // A change shows on the next request, with no release
+    await pool.query("update help_articles set title = $2 where slug = $1", [S + "-idx-open", "Index renamed " + S]);
+    await pool.query("update help_articles set status = 'published' where slug = $1", [S + "-idx-draft"]);
+    const now = await (await get()).text();
+    assert(now.includes("Index renamed " + S) && !now.includes("Index payouts " + S) && now.includes("Index draft " + S), "a rename and a newly published article show at once");
+    // POST is not a way in
+    assertEquals((await handle(new Request("http://localhost/functions/v1/api/public/help-index.json", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), deps)).status, 404);
+    // Help Center not on for everyone: an empty array, still valid JSON
+    await pool.query("update feature_switches set state = 'list' where key = 'help_center'");
+    assertEquals(await (await get()).text(), "[]");
+  } finally {
+    await pool.query("update feature_switches set state = $1 where key = 'help_center'", [was]);
+    await pool.query("update help_articles set status = 'draft' where slug like $1", [S + "-idx-%"]);
+  }
 });
 
 Deno.test("clean up", async () => {

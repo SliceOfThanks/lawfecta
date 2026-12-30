@@ -34167,6 +34167,20 @@
     if (tab === "library" && wantPb && /^[0-9a-f-]{36}$/.test(wantPb)) { lib.pb = { playbook: { id: wantPb } }; lib.view = "read"; }
   } catch (e) { /* older browsers open Home */ }
 
+  // A link to one guide from the website's Help button (dela?tab=help&article=SLUG) opened by a visitor who is not
+  // logged in: the guide is kept in this browser tab, and the first Dela AI page after the log in opens it. It is
+  // used once, and never over an address that names its own page.
+  try {
+    var hcKept = null;
+    try { hcKept = sessionStorage.getItem("dela.helpArticle"); } catch (e) { hcKept = null; }
+    if (boot.route === "signed_out") {
+      if (tab === "help" && hc.slug) { try { sessionStorage.setItem("dela.helpArticle", hc.slug); } catch (e) { /* not kept: the visitor lands on Home */ } }
+    } else if (hcKept) {
+      try { sessionStorage.removeItem("dela.helpArticle"); } catch (e) { /* it stays until the tab closes */ }
+      if (/^[a-z0-9-]{2,80}$/.test(hcKept) && !new URLSearchParams(location.search).get("tab")) { tab = "help"; hc.slug = hcKept; }
+    }
+  } catch (e) { /* no guide to go back to */ }
+
   // Step 109e: a Library invitation link. Kept in this browser tab, so it is still there after a log in.
   try {
     var invQ = new URLSearchParams(location.search).get("lib_invite"), invOk = function (t) { return !!t && /^[A-Za-z0-9_-]{20,200}$/.test(t); };

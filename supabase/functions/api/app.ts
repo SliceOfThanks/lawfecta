@@ -13,6 +13,7 @@ import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
 import { GUIDE_SYSTEM, guideMessage, guidePrompt, pickStarters, readGuideReply, type GuideState } from "./lib/guide/guide.ts";
 import { helpContext, type HelpDoc } from "./lib/help/help.ts";
+import { helpIndex, type HelpIndexRow } from "./lib/help/index.ts";
 import { pickProvider } from "./lib/mail/index.ts";
 import { brevoDelivery } from "./lib/mail/brevo.ts";
 import { verifyPass } from "./lib/pass.ts";
@@ -10230,6 +10231,25 @@ async function deliverableSave(ctx: Ctx) {
 async function securityFacts(ctx: Ctx) {
   return json(ctx, { ok: true, facts: await rpc(ctx, "dela_security_facts", {}) });
 }
+// The public list of help articles for the website's Help button (docs/briefs/help-index-for-help-hub.md). One fixed
+// address, no login: a JSON array of title, url, group and keywords, read from the Help Center's own table on each
+// request, so it is never out of date. Only www.lawfecta.co may read it from a browser, and a browser may keep it
+// for one hour, the time the website widget asked for.
+const HELP_INDEX_SITE = "https://www.lawfecta.co";
+const HELP_INDEX_CACHE_SECONDS = 3600;
+async function helpIndexPublic(ctx: Ctx) {
+  const items = helpIndex(await rpc<HelpIndexRow[]>(ctx, "dela_help_public_index", {}));
+  return new Response(JSON.stringify(items), {
+    status: 200,
+    headers: {
+      "content-type": "application/json",
+      "access-control-allow-origin": HELP_INDEX_SITE,
+      "access-control-allow-methods": "GET, OPTIONS",
+      "cache-control": "public, max-age=" + HELP_INDEX_CACHE_SECONDS,
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
 async function securityContact(ctx: Ctx) {
   // The hidden trap field: people never see it, so anything in it is a robot. The answer looks the same.
   if (str(ctx.body.website, 200)) return json(ctx, { ok: true });
@@ -14182,6 +14202,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /public/past-review": return await pastReviewPublic(ctx, "submit");
       case "POST /public/past-review/optout": return await pastReviewPublic(ctx, "optout");
       case "GET /public/security": return await securityFacts(ctx);
+      case "GET /public/help-index.json": return await helpIndexPublic(ctx);
       case "POST /public/security/contact": return await securityContact(ctx);
       case "GET /public/claim": return await claimPublicGet(ctx);
       case "GET /public/profile": return await publicProfile(ctx);
