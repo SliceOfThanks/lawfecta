@@ -252,9 +252,14 @@ Deno.test("a change for next month: either side proposes, the other approves; it
 
 Deno.test("the renewal: the reminder drafts month 2; the billing day charges the saved card once; no double charge", async () => {
   const t = await today(agA);
-  // Month 1 started a month ago, less 2 days: the reminder (3 days before) is due, the billing day is not
-  await pool.query("update monthly_periods set starts_on = ($2::date - interval '1 month' + interval '2 days')::date where agreement_id = $1 and n = 1", [agA, iso(t)]);
-  await pool.query("update monthly_terms set billing_day = extract(day from (select starts_on from monthly_periods where agreement_id = $1 and n = 1))::int where agreement_id = $1", [agA]);
+  // Month 2 is billed in 2 days: the reminder (3 days before) is due, the billing day is not.
+  // Fix (2026-12-30): the dates were worked out from today minus a month plus 2 days, which lands the billing day 3 days
+  // away on days such as December 30 (November is shorter), so the change approved "on the billing day" was in time
+  // and this test failed on those days. Now the billing day is fixed first (today plus 2 days) and month 1 starts a
+  // month before it, which holds on every day of the year.
+  await pool.query("update monthly_periods set starts_on = (($2::date + 2) - interval '1 month')::date where agreement_id = $1 and n = 1", [agA, iso(t)]);
+  await pool.query("update monthly_terms set billing_day = extract(day from ($2::date + 2))::int where agreement_id = $1", [agA, iso(t)]);
+  assertEquals(iso((await one("select dela_bill_date(p.starts_on, 1, t.billing_day) d from monthly_periods p join monthly_terms t on t.agreement_id = p.agreement_id where p.agreement_id = $1 and p.n = 1", [agA])).d), iso(new Date(new Date(iso(t)).getTime() + 2 * 86400000)), "the billing day of month 2 is 2 days away");
   const due = (await rpc("dela_monthly_tick", { p_only: agA })) as unknown[];
   assertEquals(due.length, 0, "no charge before the billing day");
   const p2 = await one("select status, price_cents, bill_on from monthly_periods where agreement_id = $1 and n = 2", [agA]);
