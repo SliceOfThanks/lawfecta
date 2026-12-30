@@ -757,7 +757,7 @@ Check 150-3 now reads: "View details" opens the product's own page inside Dela A
 | 154-1 | On Stacey's own laptop, the pop-up "Add your bar license" shows "Not now" and "Send for the check" inside the pop-up, and the license can be sent | Her agent's report on docs/tests/step-154-license-form-chatgpt-prompt.md, steps 2 to 5, or her own word | Seen 2026-12-26 (agent report, 13 of 13 steps pass, window 1280 by 900) | Her screenshot of 2026-12-24 showed the button outside the pop-up at a window of about 751 by 693 |
 | 154-2 | A real attorney pastes a real state bar link, and the Lawfecta Team finds it useful on the admin card "Attorney licenses" | The first real license that arrives with a link: the Team opens it and says whether it saved the lookup | Not yet | The link is never proof; the email check or the video call still decides |
 
-## The public list of help articles for the website's Help button (built 2026-12-30, no switch)
+## The public list of help articles for the website's Help button (built 2026-12-30, not released, on the 2027 roadmap; these checks start when it is released)
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
