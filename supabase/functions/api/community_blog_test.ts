@@ -220,6 +220,19 @@ Deno.test("The website fails: the page is told so and gets the blog's address. T
     B(2, { post_title: "Written today, scheduled for next week", post_live_date: day(0) + "090000", post_start_date: day(7) + "090000" })];
   const sched = await get("/master/site-blog", att);
   assertEquals([sched.total, byId(sched, 1)!.posted], [1, "2026-10-03"], "the Start/Publish day is shown, and a scheduled article is not listed: " + JSON.stringify(sched.articles));
+  // Scheduled for the last second of today: not out yet. Out since the first second of today: listed.
+  posts = [B(1, { post_title: "Later today", post_start_date: day(0) + "235959" }), B(2, { post_title: "Since midnight", post_start_date: day(0) + "000000" })];
+  assertEquals((await get("/master/site-blog", att)).articles.map((a: Record<string, any>) => a.title), ["Since midnight"], "an article scheduled for later today waits for its hour");
+  // Thirteen writers with one old article each, sent ahead of the blog writer's two: the blog writer is still asked for
+  posts = [...Array.from({ length: 13 }, (_, i) => B(30 + i, { post_title: "Old " + i, user_id: String(100 + i), post_live_date: "20200101090000" })).map((x, i) => ({ ...x, user_id: i < 13 ? "8" + String(10 + i) : x.user_id })),
+    B(1, { post_title: "Blog one" }), B(2, { post_title: "Blog two" })];
+  calls.length = 0;
+  const many = await get("/master/site-blog", att);
+  assert(many.articles.some((a: Record<string, any>) => a.title === "Blog one") && many.articles.some((a: Record<string, any>) => a.title === "Blog two"), "the writer with the most articles is among those asked for: " + many.total);
+  assert(calls.filter((c) => c.startsWith("/api/v2/user/get/")).length <= 12, "no more than twelve writers are asked for in one visit");
+  calls.length = 0;
+  await get("/master/site-blog", att);
+  assertEquals(calls.filter((c) => c.startsWith("/api/v2/user/get/")).length <= 1, true, "the next visit within ten minutes does not ask for the same writers again: " + calls.join(" "));
   // The website fails while it is asked about a writer: the list is not shown short, the page is told the website failed
   posts = [B(1, { post_title: "By the blog writer" }), B(2, { post_title: "By a writer the website fails for", user_id: "9" })];
   assertEquals(await get("/master/site-blog", att), { ok: true, website_ok: false, total: 0, articles: [], topics: [], blog_url: "https://bd.test/blog" }, "a failed question about a writer is a website that did not answer");
