@@ -6,6 +6,7 @@ Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release 
 
 ## Newest (2026-12-31): step 155, Community's "Articles" tab lists the Lawfecta blog. RELEASED to the Lawfecta Team as record 95, fixes as record 96, the site runs c91f4570 (STATUS.md)
 - Done: the brief, migration 0910 (switch community_blog, two settings), the live read from the website, the list with "Browse by audience" and "Topic", the help guide (wave 127), the tests, the check file.
+- DONE (Stacey 2026-12-30: "unless its critical we are done and any adddtionas can be added to 2027 roadmap"). Nothing critical is open. What is left is in docs/ROADMAP.md, "2027: leftovers of step 155". Nothing to build before 2027.
 - ON FOR EVERYONE since 2026-12-30 (Stacey: "it works", "Yea for everyone"); the change log entry is given. Nothing waits on her. Older line, done:
 - Agent check 2026-12-30: 14 of 17. Fixes released as record 96. Waiting on Stacey: what to do with the 8 old articles she moved to member 2387 (unpublish them with the connector prompt, or keep them), then a second agent run of the corrected check file, then her word for Everyone (the change log entry goes out then).
 - Needs work: a link with ?side= on a page both sides have. To watch in January 2027: the 8 scheduled blog articles appear on the tab on their Start/Publish day.

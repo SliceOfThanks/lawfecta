@@ -337,6 +337,17 @@ Evaluation and plan only; nothing built or installed. On the branch claude/epic-
 - The draft widgets have no real login check; that must be proven before anything is installed.
 - It needs code in three places: the Brilliant Directories plugin, the Dela AI api and the Supabase database. Totals only, no keys in the browser.
 
+### 2027: leftovers of step 155, the Lawfecta blog in Community (Stacey 2026-12-30: "unless its critical we are done and any adddtionas can be added to 2027 roadmap")
+
+Step 155 is on for every member since 2026-12-30 (release records 95 and 96, docs/briefs/step-155-community-blog-tab.md). None of what follows is critical: no money, no access and no member's data is at risk, and the tab works. Internal only, nothing for the public roadmap.
+
+- Tests from AI review 169 (issue 169): a website that does not answer at all or answers too slowly, for the list and for the writer lookup (also a 429); a blog longer than one page of the website's answer; a browser check with the switch community_blog on Lawfecta Team only; the date test fixed to an hour where the day in Lawfecta's time zone and the world clock differ, with quota.timezone set by the test; the article title's color in the dark theme.
+- The tab and the website's blog page can count differently. The tab lists every published article of post type 14 whose writer is an active website member. On 2026-12-30 the website's blog page left out 8 old articles (posts 28, 29, 30, 50, 53, 54, 55, 56) after Stacey moved them to member 2387, and why it does is not known. 2027: find the website's rule, or unpublish those 8 on the website (a connector prompt for that was given to Stacey).
+- A link that names a workspace (?side=attorney) does not change the workspace on a page both workspaces have, such as Community. It belongs with "2027 test and build: direct links open the right workspace" above.
+- The "Professional articles" panel of the Community Overview and the Community search still show articles written by freelancers, while "Browse all" lands on the Lawfecta blog. Stacey 2026-12-31: "eventually we will have a page that shows all of them". 2027: that page, and where "Browse all" leads.
+- Bring the Community help guide (community-hub) in line: its lines on the "Articles" tab still describe articles by freelancers.
+- A second agent run of docs/tests/step-155-community-blog-check.md was not made after the fixes of record 96; Stacey looked herself ("it works").
+
 ### 2027: dates and housekeeping
 Roadmap: Internal (I13).
 
