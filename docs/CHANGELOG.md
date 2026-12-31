@@ -23,6 +23,29 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-30 · Version step 155 (releases 95 and 96) · Community: the "Articles" tab now shows the Lawfecta blog
+For: attorneys, freelancers and agencies.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: In Community, the "Articles" tab now lists the articles from the Lawfecta blog, so members can read Lawfecta's guides and updates without leaving Dela AI to look for them. Members can browse by audience and by topic, and each article opens on the Lawfecta website in a new tab.
+
+What is new:
+- The "Articles" tab lists the Lawfecta blog. Open Community (https://www.lawfecta.co/dela?tab=community) and click "Articles" in the row of links under the search box. The list shows the same articles as the Lawfecta blog (https://www.lawfecta.co/blog), newest first. Why it helps: Lawfecta's guides on hiring, pricing, delegation and new features are now one click away inside Dela AI.
+- "Browse by audience". At the top of the tab, four buttons filter the list: "All articles", "Attorneys", "Freelancers" and "Agencies". Click one to see only the articles written for that audience. The tab opens on "All articles". Why it helps: members reach the articles written for them faster.
+- "Topic" filter. Under the audience buttons, the "Topic" box lists the blog's topics. Choose one to narrow the list. It works together with the audience buttons, so a member can pick, for example, "Freelancers" and one topic.
+- Article cards. Each card shows the article's picture, title, topic, who it is for (for example "For Attorneys"), the date it was published and a short opening. Click the title or "Read the article" to open the full article on the Lawfecta website in a new browser tab. Dela AI stays open in the first tab.
+- Always current. The list is read from the Lawfecta website each time the tab opens, so a new blog article shows on its publish date without any delay. A scheduled article appears on its day.
+- A new Help Center guide, "Articles from the Lawfecta blog in Community", explains the tab.
+
+Things to know:
+- Articles written by freelancers have not changed. They stay on each freelancer's Profile page under "Articles" and on their public profile, and the article editor works as before.
+- The "Professional articles" panel on the Community Overview still shows articles written by freelancers.
+- An article with no audience set on the blog shows only under "All articles".
+- If the Lawfecta website does not answer, the tab says so and gives a link to the blog. Open the tab again in a minute.
+- The tab is the same for every plan and for both workspaces.
+
+Help Center: "Articles from the Lawfecta blog in Community" (https://www.lawfecta.co/dela?tab=help&article=community-blog)
+
 ## 2026-12-26 · Version step 153 follow-up (release 93) · Free plan fee: clearer help guides and small screen fixes
 For: freelancers and agencies. Attorneys see no change.
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.
