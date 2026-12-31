@@ -25,6 +25,14 @@ const fakeFetch = (async (input: string | URL | Request) => {
     // A website that sends more than it was asked for: every post, also the ones of another post type
     return Response.json({ status: "success", message: posts });
   }
+  // The writers of the posts. 1 is Lawfecta's blog writer, an active member. 7 is a member who is not active, 8 is a
+  // member the website no longer has, and for 9 the website fails.
+  const who = url.pathname.match(/^\/api\/v2\/user\/get\/([0-9]+)$/);
+  if (who) {
+    if (who[1] === "8") return Response.json({ status: "error", message: "user not found" }, { status: 404 });
+    if (who[1] === "9") return Response.json({ status: "error", message: "The website is busy" }, { status: 500 });
+    return Response.json({ status: "success", message: [{ user_id: who[1], active: who[1] === "7" ? "3" : "2" }] });
+  }
   return new Response("{}", { status: 404 });
 }) as typeof fetch;
 const storage: Storage = {
@@ -58,7 +66,7 @@ const ZONE = "America/Los_Angeles";
 const dayOf = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + n * 864e5));
 const day = (n: number) => dayOf(n).replaceAll("-", "");
 const SW = ["community", "master_pages", "community_blog"];
-const SET = ["site.url", "bd.blog_data_id", "community.blog_path"];
+const SET = ["site.url", "bd.blog_data_id", "community.blog_path", "bd.articles_data_id"];
 let was: Array<{ key: string; state: string }> = [], settingsWas: Array<{ key: string; value: unknown }> = [];
 let att: M, fl: M;
 const pid = (n: number) => String(POSTS + n);
@@ -72,6 +80,7 @@ Deno.test("setup", async () => {
   await pool.query("update feature_switches set state = 'everyone' where key = any($1)", [SW]);
   await pool.query("update settings set value = '\"https://bd.test\"' where key = 'site.url'");
   await pool.query("update settings set value = '14' where key = 'bd.blog_data_id'");
+  await pool.query("update settings set value = '15' where key = 'bd.articles_data_id'");
   await pool.query("update settings set value = '\"blog\"' where key = 'community.blog_path'");
   att = await member(1, "att_free"); fl = await member(2, "fl_free");
   posts = [
@@ -95,6 +104,11 @@ Deno.test("setup", async () => {
     // A member's community article: another post type, never part of the blog
     { post_id: pid(13), data_id: "15", user_id: String(BD + 2), post_status: "1", post_title: "A member's community article", post_content: "<p>Mine.</p>", post_category: "Member Topic", post_tags: "AudienceAttorneys", post_filename: "community-articles/mine", post_live_date: "20261205090000" },
     B(14, { post_title: "Out today", post_filename: "blog/out-today", post_live_date: day(0) + "000000", post_tags: "AudienceAgencies" }),
+    // Fix (check of 2026-12-30): old articles still published on the website whose writer is not an active member.
+    // The website's own blog does not list them, and neither does this list.
+    B(15, { post_title: "Sample Blog Article 1", user_id: "7", post_filename: "blog/sample-blog-article-1", post_category: "Category 1", post_live_date: "20200322090000" }),
+    B(16, { post_title: "What is Mediation?", user_id: "8", post_filename: "blog/what-is-mediation", post_category: "Category 1", post_live_date: "20220210090000" }),
+    B(17, { post_title: "No writer on the row", user_id: "", post_filename: "blog/no-writer", post_category: "Category 2", post_live_date: "20220211090000" }),
   ];
 });
 
@@ -130,6 +144,8 @@ Deno.test("The list: published blog articles only, newest first, each field of a
   assertEquals(r.articles.map((a: Record<string, any>) => a.post_id), [14, 2, 1, 3, 4, 5, 6, 7, 9, 8].map(pid), "newest first, the higher post number first on the same day; a draft, one dated next week, one with no title and a member's article are not listed");
   assertEquals(r.total, 10);
   assert(!JSON.stringify(r).includes("community article") && !r.topics.includes("Member Topic"), "a row of post type 15 never comes through, even when the website sends it");
+  assert(![15, 16, 17].some((n) => byId(r, n)) && !r.topics.some((t: string) => t.startsWith("Category")), "an article whose writer is not active, is gone from the website or is not named is not listed, and its topic is not offered");
+  assertEquals(calls.filter((c) => c.startsWith("/api/v2/user/get/")).sort(), ["/api/v2/user/get/1", "/api/v2/user/get/7", "/api/v2/user/get/8"], "each writer is asked for once");
   assertEquals(r.topics, ["Automation", "Growth", "Hiring"], "the topics of the listed articles, each once, A to Z; none from a dropped article");
   assertEquals(Object.keys(r.articles[0]).sort(), ["audiences", "image_url", "link", "post_id", "posted", "text", "title", "topic"], "a card gets these fields and no other");
   assertEquals(byId(r, 1), { post_id: pid(1), title: "Hiring a freelance paralegal & what to ask", text: "First line. Second bold line.", topic: "Hiring", posted: "2026-12-01",
@@ -154,7 +170,7 @@ Deno.test("The list: published blog articles only, newest first, each field of a
   assertEquals([f.ok, f.total, f.articles.map((a: Record<string, any>) => a.post_id)], [true, 10, r.articles.map((a: Record<string, any>) => a.post_id)], "the same articles for a freelancer");
   // Read from the website each time, post type 14, and nothing is kept
   assertEquals(blogCalls(), 2, "one question to the website for each visit: " + calls.join(" "));
-  assert(calls.every((c) => c.startsWith("/api/v2/data_posts/get?property=data_id&property_value=14")), "the blog's post type is asked for: " + calls[0]);
+  assert(calls.filter((c) => c.includes("/data_posts/get")).every((c) => c.startsWith("/api/v2/data_posts/get?property=data_id&property_value=14")), "the blog's post type is asked for: " + calls[0]);
   assertEquals(await one("select (select count(*) from bd_posts)::int posts, (select count(*) from jobs)::int jobs"), kept, "no copy is stored and no job is queued");
 });
 
@@ -163,11 +179,18 @@ Deno.test("The settings decide the post type and the folder of the link", async 
   const r = await get("/master/site-blog", att);
   assertEquals([r.blog_url, byId(r, 2)!.link, byId(r, 1)!.link, byId(r, 7)!.link], ["https://bd.test/articles", "https://bd.test/articles/blogging-for-freelancers", "https://bd.test/articles/blog/hiring-a-freelance-paralegal", "https://bd.test/articles"]);
   await pool.query("update settings set value = '\"blog\"' where key = 'community.blog_path'");
-  // Another post type: its rows and only its rows
+  // Fix (AI review 169): the post type of the members' community articles is never shown as the blog. Their contact
+  // details are not taken out here, so the list closes and the website is not asked.
   calls.length = 0;
   await pool.query("update settings set value = '15' where key = 'bd.blog_data_id'");
   const other = await get("/master/site-blog", att);
-  assertEquals([other.articles.map((a: Record<string, any>) => a.title), calls[0].includes("property_value=15")], [["A member's community article"], true]);
+  assertEquals([other.ok, other.reason, "articles" in other, calls.length], [false, "not_open", false, 0], "the community article post type closes the list: " + JSON.stringify(other));
+  // Another post type that is not the members' one: its rows and only its rows
+  await pool.query("update settings set value = '16' where key = 'bd.blog_data_id'");
+  const keep16 = posts; posts = [...posts, { ...B(20, { post_title: "Of post type 16" }), data_id: "16" }];
+  const p16 = await get("/master/site-blog", att);
+  assertEquals([p16.articles.map((a: Record<string, any>) => a.title), calls.some((c) => c.includes("property_value=16"))], [["Of post type 16"], true]);
+  posts = keep16;
   await pool.query("update settings set value = '14' where key = 'bd.blog_data_id'");
 });
 
@@ -191,6 +214,9 @@ Deno.test("The website fails: the page is told so and gets the blog's address. T
   posts = [B(1, { post_title: "Tomorrow", post_live_date: day(1) + "090000" })];
   assertEquals((await get("/master/site-blog", att)).total, 0, "an article dated tomorrow is not listed");
   // A picture address that starts with two slashes would name another website: it is dropped
+  // The website fails while it is asked about a writer: the list is not shown short, the page is told the website failed
+  posts = [B(1, { post_title: "By the blog writer" }), B(2, { post_title: "By a writer the website fails for", user_id: "9" })];
+  assertEquals(await get("/master/site-blog", att), { ok: true, website_ok: false, total: 0, articles: [], topics: [], blog_url: "https://bd.test/blog" }, "a failed question about a writer is a website that did not answer");
   posts = [B(1, { post_title: "Two slashes", post_image: "//evil.example/x.png" })];
   assertEquals(byId(await get("/master/site-blog", att), 1)!.image_url, "", "a picture address with two slashes in a row is not shown");
   posts = keep;

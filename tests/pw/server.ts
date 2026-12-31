@@ -519,6 +519,9 @@ const deps = {
     if (u === "https://api.linkedin.com/v2/userinfo") { const [, given, family, sub] = (new Headers(opts.headers).get("authorization") ?? "").split("."); return sub ? Response.json({ sub, given_name: given, family_name: family, name: given + " " + family }) : new Response("{}", { status: 401 }); }
     // The Lawfecta listing (BD API): reads give a sample listing, updates are recorded for the test
     // Step 82 (pipeline-test.js): one attorney on a claim plan, one on a paid plan, and a number the website does not know
+    // Step 155 fix: the writers of the blog's posts. 1 is Lawfecta's blog writer, an active member; 1499 is a writer who is not active.
+    if (u.endsWith("/api/v2/user/get/1")) return Response.json({ status: "success", message: [{ user_id: 1, active: "2" }] });
+    if (u.endsWith("/api/v2/user/get/1499")) return Response.json({ status: "success", message: [{ user_id: 1499, active: "3" }] });
     if (u.endsWith("/api/v2/user/get/4821")) return Response.json({ status: "success", message: [{ user_id: 4821, first_name: "Cal", last_name: "Claim", company: "Claim Family Law", city: "Austin", state_code: "TX", website: "claimlaw.example", filename: "texas/austin/cal-claim", subscription_id: "15", signup_date: "2026-11-02 09:00:00", profession_id: "40", email: "cal@claimlaw.example" }] });
     if (u.endsWith("/api/v2/user/get/4822")) return Response.json({ status: "success", message: [{ user_id: 4822, first_name: "Pia", last_name: "Paid", company: "Paid Injury Law", city: "Reno", state_code: "NV", website: "https://paidlaw.example", filename: "nevada/reno/pia-paid", subscription_id: "11", signup_date: "2026-10-02 09:00:00", profession_id: "39" }] });
     if (u.endsWith("/api/v2/user/get/4829")) return Response.json({ status: "error", message: "user not found" }, { status: 404 });

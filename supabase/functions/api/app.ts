@@ -8961,7 +8961,9 @@ async function siteBlog(ctx: Ctx) {
   if (await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community_blog", p_person: s.person_id }).catch(() => false) !== true) return closed();
   if (!await rpc<boolean>(ctx, "dela_master_may", { p_person: s.person_id, p_side: s.side, p_page: "blog" }).catch(() => false)) return closed();
   const dataId = String(Number(await setting(ctx, "bd.blog_data_id", "0")) || 0);
-  if (dataId === "0") return closed();
+  // Fix (AI review 169): the blog is never the post type of the members' community articles. Those carry contact
+  // details that this list does not take out, so a mistyped setting closes the list and shows nothing.
+  if (dataId === "0" || dataId === String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0)) return closed();
   const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, ""), safe = site.startsWith("https://");
   const folder = String(await setting(ctx, "community.blog_path", "blog")).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
   const blogUrl = safe && folder ? site + "/" + folder : "";
@@ -8972,8 +8974,23 @@ async function siteBlog(ctx: Ctx) {
   }
   // "Today" is the day in Lawfecta's time zone, the one the website dates its articles in
   const now = await today(ctx), articles: Array<Record<string, unknown>> = [];
-  for (const x of r.ok ? r.data : []) {
-    if (String(x.data_id) !== dataId || String(x.post_status) !== "1") continue;
+  const rows = (r.ok ? r.data : []).filter((x) => String(x.data_id) === dataId && String(x.post_status) === "1");
+  // Fix (check of 2026-12-30: 20 articles here, 12 on the blog): the website's blog lists an article only while its
+  // writer is an active member. Old sample articles whose writer is gone or not active stay published on the website
+  // and came through. Each writer is asked for once per visit; a writer the website does not answer for means the
+  // list cannot be trusted this time, and the page says the website did not answer.
+  const writers = [...new Set(rows.map((x) => String(x.user_id ?? "")).filter((u) => /^[1-9][0-9]{0,14}$/.test(u)))].slice(0, 12), activeWriter = new Set<string>();
+  const asked = await Promise.all(writers.map((u) => bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), Number(u))));
+  for (let i = 0; i < writers.length; i++) {
+    const m = asked[i];
+    if (m.ok) { if (String(m.data.active ?? "").trim() === "2") activeWriter.add(writers[i]); }
+    else if (m.status !== 404) {
+      console.error("bd_site_blog_writer", m.error.slice(0, 120));
+      return json(ctx, { ok: true, website_ok: false, total: 0, articles: [], topics: [], blog_url: blogUrl });
+    }
+  }
+  for (const x of rows) {
+    if (!activeWriter.has(String(x.user_id ?? ""))) continue;
     const title = blogText(x.post_title, 160), posted = bdPostDay(x);
     if (!title || (posted && posted > now)) continue; // an article dated in the future is not out yet
     // The article's own page: the website keeps "blog/the-title" (or only "the-title"). Anything else opens the blog itself.

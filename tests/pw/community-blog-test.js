@@ -59,6 +59,8 @@ const POSTS = [
   P(5, { post_title: "B155 Automating intake", post_category: "Automation", post_tags: "AudienceAttorneys", post_filename: "", post_live_date: "20261201090000" }),
   P(6, { post_title: "B155 A draft", post_status: "0", post_category: "Drafts", post_tags: "AudienceAttorneys", post_filename: "blog/b155-draft", post_live_date: "20261209090000" }),
   // A member's community article in the website's answer: never part of the blog
+  // Fix (check of 2026-12-30): an old sample article whose writer is not an active member. The website's blog does not list it, and the tab does not either.
+  P(8, { user_id: "1499", post_title: "B155 Sample Blog Article", post_filename: "blog/b155-sample", post_category: "Category 1", post_live_date: "20200322090000" }),
   { post_id: "155007", data_id: "15", user_id: String(AUTHOR), post_status: "1", post_title: "B155 A member's article", post_content: "<p>Mine.</p>", post_category: "Member Topic", post_tags: "AudienceAttorneys", post_filename: "community-articles/b155-mine", post_live_date: "20261211090000" },
 ];
 const T = (n) => POSTS[n - 1].post_title;
@@ -126,6 +128,10 @@ const away = async (pg) => { await dela(pg).locator("#hb-nav button", { hasText:
     ok(c.tag === "ARTICLE" && c.title === SITE + "/blog/b155-hiring-a-freelance-paralegal _blank noopener", "the title is a link to the article on the website, in a new tab: " + c.title);
     ok(c.read === "Read the article " + SITE + "/blog/b155-hiring-a-freelance-paralegal _blank noopener" && c.buttons === 0, "\"Read the article\" is a link to the same page, in a new tab: " + c.read);
     ok(c.label === "Read the article: " + T(1) + " (opens in a new tab)", "its name for a screen reader says it opens in a new tab");
+    ok(!(await sr(p, `return r.querySelector("#blog-list").innerText + [...r.querySelectorAll("#blog-topic option")].map(function (o) { return o.textContent; }).join("|")`)).match(/Sample Blog Article|Category 1/), "an article whose writer is not an active member is not listed, and its topic is not offered");
+    // Fix (Stacey 2026-12-30: "links are blue and shouldnt be blue as it clashes with branding"): the title is in Dela AI's dark red, the colour of the other titles that open something
+    const ink = await sr(p, `var t = r.querySelector("#blog-list .mp-card .mp-title a"), b = document.createElement("button"); b.className = "linkish"; r.querySelector(".dela").appendChild(b); var want = getComputedStyle(b).color; b.remove(); return { got: getComputedStyle(t).color, want: want, line: getComputedStyle(t).textDecorationLine }`);
+    ok(ink.got === ink.want && ink.got !== "rgb(0, 0, 238)" && ink.line === "none", "an article's title is dark red like the other titles, not the browser's blue, with no line under it: " + JSON.stringify(ink));
     ok(c.badges === "Hiring,For Attorneys" && c.posted, "the card shows the topic, who it is for and the day it was posted: " + c.badges);
     ok(c.img === SITE + "/uploads/news-pictures/b155.webp", "and the article's picture from the website: " + c.img);
     ok(c.text.startsWith("Start with the goal & the deadline. Then the details.") && c.text.endsWith("...") && c.text.length <= 261 && !/script|hacked155|<p>/.test(c.html) && !(await p.evaluate(() => window.hacked155)), "a short opening as plain words; a script in the article does not run");

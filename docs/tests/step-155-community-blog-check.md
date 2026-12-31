@@ -38,20 +38,20 @@ THE STEPS
 Group 1: the owner. Log in as the owner (stacey@lawfecta.com): ask me to log in and wait until I say I am logged in.
 
 Step 1
-Go to: https://www.lawfecta.co/dela?tab=community&side=attorney
-Find: the page heading "Community" at the top, the search box under it, and the row of links under the search box. If the page shows a card "This page is for attorneys" instead, click its button "Switch to the attorney workspace" first.
-Do: click "Articles" in the row of links.
-Expect: right under the row of links, a grey line reads "Articles from the Lawfecta blog, newest first. An article opens on the Lawfecta website in a new tab." Under it is the filter card, then the heading "Articles" followed by a number in brackets, then article cards. The count is 12 unless a blog article was added or removed today. Write the count in your report as "count for All articles".
+Go to: https://www.lawfecta.co/dela?tab=community
+Find: the workspace buttons in the top bar, to the left of the "Inbox" button. Then the page heading "Community", the search box under it, and the row of links under the search box.
+Do: if the workspace button "Attorney" is not the filled one, click "Attorney", then click "Community" in the menu on the left. Then click "Articles" in the row of links.
+Expect: right under the row of links, a grey line reads "Articles from the Lawfecta blog, newest first. An article opens on the Lawfecta website in a new tab." Under it is the filter card, then the heading "Articles" followed by a number in brackets, then article cards. The count is 12 unless a blog article was added or removed today, and no card is titled "Sample Blog Article 1", "Sample Blog Article 2", "Sample Blog Article 3" or "What is Mediation?". Write the count in your report as "count for All articles".
 
 Step 2
 Find: the filter card, right under the grey line from step 1.
 Do: nothing, only look.
-Expect: the first line of the card reads "Browse by audience" and then four buttons in this order: "All articles", "Attorneys", "Freelancers", "Agencies". "All articles" is filled dark red and the other three are outlined. Under them is the label "Topic" over a list box that shows "All topics".
+Expect: the first line of the card reads "Browse by audience" and then four buttons in this order: "All articles", "Attorneys", "Freelancers", "Agencies". "All articles" is filled dark red and the other three are outlined. Under them is the label "Topic" over a list box that shows "All topics". Open the list and close it again: it does not offer "Category 1", "Category 2" or "Category 3".
 
 Step 3
 Find: the article cards under the heading "Articles (N)". Use the first card.
 Do: nothing, only look.
-Expect: the card shows a title that is a link, then a small line with a topic tag, one or more tags such as "For Attorneys", "For Freelancers" or "For Agencies" (a card may have none), and the word "Posted" with a date. Under that is a short opening of the article and an outlined button "Read the article". A picture at the top of the card is right, and a card with no picture is right too. No card shows a member's name or a tag "Yours".
+Expect: the card shows a title that is a link, then a small line with a topic tag, one or more tags such as "For Attorneys", "For Freelancers" or "For Agencies" (a card may have none), and the word "Posted" with a date. The title is dark red, the colour of the other links in Dela AI, and it is not bright blue. Under that is a short opening of the article and an outlined button "Read the article". A picture at the top of the card is right, and a card with no picture is right too. No card shows a member's name or a tag "Yours".
 
 Step 4
 Find: the filter card. The button "Attorneys" is the second of the four buttons.
@@ -91,18 +91,18 @@ Expect: the count is the same number as in step 1 and all the cards are back.
 Step 11
 Find: the first article card under the heading "Articles (N)", and the outlined button "Read the article" at the bottom of that card.
 Do: click "Read the article".
-Expect: a new browser tab opens. Its address starts with https://www.lawfecta.co/blog/ and the page is that article on the Lawfecta website, with the same title as the card. The Dela AI tab is still open behind it and still shows the "Articles" list. Close the new tab and go back to the Dela AI tab.
+Expect: a new browser tab opens. Its address starts with https://www.lawfecta.co/blog/ and the page is that article on the Lawfecta website, with the same title as the card. The Dela AI tab is still open behind it and still shows the "Articles" list. Close the new tab and go back to the Dela AI tab. If your browser opens the article in the same tab instead, that is your browser: mark the step PASS, say so, and go on with step 12.
 
 Step 12
 Go to: https://www.lawfecta.co/blog
 Find: the list of article cards on that page, under the heading and the audience buttons of the blog.
-Do: only if every article shows on this one page without clicking anything, count the article cards. If the page has a "next page" link or loads more as you scroll, do not count: write "not compared" and mark the step PASS.
-Expect: the number of articles on this page is the same as the count from step 1.
+Do: read the line that starts "Showing 1 -" above or below the article cards, for example "Showing 1 - 9 of 12 Results". Do not click "Click To Load More Results". If the page has no such line, write "not compared" and mark the step PASS.
+Expect: the last number in that line (12 in the example) is the same as the count from step 1.
 
 Step 13
-Go to: https://www.lawfecta.co/dela?tab=community&side=freelancer
-Find: the row of links under the search box. If the page shows a card "This page is for freelancers" instead, click its button "Switch to the freelancer workspace" first. In the top bar, the workspace button "Freelancer" is the filled one.
-Do: click "Articles" in the row of links.
+Go to: https://www.lawfecta.co/dela?tab=community
+Find: the workspace buttons in the top bar, to the left of the "Inbox" button, then the row of links under the search box.
+Do: click the workspace button "Freelancer" so that it is the filled one, then click "Community" in the menu on the left. Then click "Articles" in the row of links.
 Expect: the same grey line as in step 1, the same filter card with "Browse by audience", the four buttons and the "Topic" box, and the same count as in step 1. The first card has the same title as the first card in step 3.
 
 Step 14
@@ -116,10 +116,10 @@ Do: click the title of the first row.
 Expect: the article opens inside Dela AI, on the same browser tab. No new tab opens. At the top left is the button "← Articles", then a card with the article's title, the word "Posted" with a date, the writer's name and the text. Then click "← Articles": the list of Lawfecta blog articles from step 13 shows again.
 
 Step 16
-Go to: https://www.lawfecta.co/dela?tab=profile&side=freelancer
-Find: below the banner at the top of the Profile page, the white box at the left headed "Profile sections". The line "Articles" is in its lower part, near "Promotions" and "Reviews".
+Go to: https://www.lawfecta.co/dela?tab=profile
+Find: the workspace button "Freelancer" in the top bar is still the filled one from step 13. Below the banner at the top of the Profile page, the white box at the left headed "Profile sections". The line "Articles" is in its lower part, near "Promotions" and "Reviews".
 Do: click "Articles" in "Profile sections".
-Expect: "Articles" turns pink in "Profile sections". To its right a card with the bold heading "Your articles" shows. Its first line starts "Write community articles". Under it is the dark red button "Write an article" (it may read "Write an article on the Lawfecta website") and the outlined button "See my articles on my profile". Under the buttons is the heading "My articles" with the owner's own articles, or the line "You have no articles yet. Click "Write an article" to start one." No Lawfecta blog article from step 3 is in this card, and there is no "Browse by audience" here. Do not click "Write an article".
+Expect: "Articles" turns pink in "Profile sections". To its right a card with the bold heading "Your articles" shows. Its first line starts "Write community articles". Under it is one of two things, and both are right. Either the dark red button "Write an article" (it may read "Write an article on the Lawfecta website") with the heading "My articles" lower down. Or, because the owner's website plan is Free, the line "Writing community articles on the Lawfecta website comes with the Plus membership or higher on the website." with the button "Upgrade on the Lawfecta website". The outlined button "See my articles on my profile" shows in both cases. No Lawfecta blog article from step 3 is in this card, and there is no "Browse by audience" here. Do not click "Write an article" or "Upgrade on the Lawfecta website".
 
 Step 17
 Do: sign out. Click the round button with your initials at the far right of the top bar, then "Sign out", the last line in the menu that opens.
