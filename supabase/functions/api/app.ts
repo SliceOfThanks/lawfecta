@@ -8940,6 +8940,46 @@ async function masterList(ctx: Ctx, page: "services" | "promotions" | "blog" | "
   return json(ctx, r);
 }
 
+// ---------- Step 155: Community's Articles tab shows the Lawfecta blog (docs/briefs/step-155-community-blog-tab.md) ----------
+// Stacey 2026-12-31: the tab lists the website's own blog, read from the website each time the tab opens. Nothing is
+// stored and the copy of the member articles (bd_posts) is not touched: community articles stay on the profiles.
+// The page gets every published article at once (the blog is small) and filters by audience and topic by itself.
+// An article is read on the website, so only a short opening is sent. Behind the switch community_blog.
+const BLOG_AUDIENCE: Record<string, string> = { audienceattorneys: "attorneys", audiencefreelancers: "freelancers", audienceagencies: "agencies" };
+async function siteBlog(ctx: Ctx) {
+  const s = await memberSide(ctx), closed = () => json(ctx, { ok: false, reason: "not_open" });
+  if (await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community_blog", p_person: s.person_id }).catch(() => false) !== true) return closed();
+  if (!await rpc<boolean>(ctx, "dela_master_may", { p_person: s.person_id, p_side: s.side, p_page: "blog" }).catch(() => false)) return closed();
+  const dataId = String(Number(await setting(ctx, "bd.blog_data_id", "0")) || 0);
+  if (dataId === "0") return closed();
+  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, ""), safe = site.startsWith("https://");
+  const folder = String(await setting(ctx, "community.blog_path", "blog")).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+  const blogUrl = safe && folder ? site + "/" + folder : "";
+  const r = await bdList(f(ctx), site, ctx.deps.env("BD_API_KEY"), "/api/v2/data_posts/get?property=data_id&property_value=" + dataId, 5);
+  if (!r.ok && r.status !== 404) {
+    console.error("bd_site_blog", r.error.slice(0, 120));
+    return json(ctx, { ok: true, website_ok: false, total: 0, articles: [], topics: [], blog_url: blogUrl });
+  }
+  const today = new Date().toISOString().slice(0, 10), articles: Array<Record<string, unknown>> = [];
+  for (const x of r.ok ? r.data : []) {
+    if (String(x.data_id) !== dataId || String(x.post_status) !== "1") continue;
+    const title = htmlToText(x.post_title, 160).split("\n").join(" "), posted = bdPostDay(x);
+    if (!title || (posted && posted > today)) continue; // an article dated in the future is not out yet
+    // The article's own page: the website keeps "blog/the-title" (or only "the-title"). Anything else opens the blog itself.
+    const file = String(x.post_filename ?? "").trim().replace(/^\/+/, "");
+    const page = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,300}$/.test(file) && !file.includes("..") && !file.includes("//") ? (file.startsWith(folder + "/") ? file : folder + "/" + file) : "";
+    let image = String(x.post_image ?? "").trim();
+    if (safe && image.startsWith(site + "/")) image = image.slice(site.length);
+    const audiences: string[] = [];
+    for (const t of String(x.post_tags ?? "").split(",")) { const a = BLOG_AUDIENCE[t.toLowerCase().replace(/[^a-z]/g, "")]; if (a && !audiences.includes(a)) audiences.push(a); }
+    articles.push({ post_id: String(x.post_id ?? ""), title, text: htmlToText(x.post_content, 400).split("\n").join(" "), topic: htmlToText(x.post_category, 80).split("\n").join(" "), posted,
+      image_url: safe && /^\/[A-Za-z0-9._\/-]+$/.test(image) && !image.includes("..") && !image.includes("//") ? site + image : "", link: blogUrl && page ? site + "/" + page : blogUrl, audiences });
+  }
+  articles.sort((a, b) => String(b.posted).localeCompare(String(a.posted)) || Number(b.post_id) - Number(a.post_id));
+  const list = articles.slice(0, 300), topics = [...new Set(list.map((a) => String(a.topic)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  return json(ctx, { ok: true, website_ok: true, total: list.length, articles: list, topics, blog_url: blogUrl });
+}
+
 // One document the freelancer chose to show: a link that works for five minutes
 async function freelancerDoc(ctx: Ctx) {
   const s = await memberSide(ctx);
@@ -14031,6 +14071,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /master/services": return await masterList(ctx, "services");
       case "GET /master/promotions": return await masterList(ctx, "promotions");
       case "GET /master/blog": return await masterList(ctx, "blog");
+      case "GET /master/site-blog": return await siteBlog(ctx); // step 155
       case "GET /master/events": return await masterList(ctx, "events");
       case "POST /ai/key-ask": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_ai_key_ask_set", { p_person: s.person_id, p_side: s.side, p_answer: need(str(ctx.body.answer, 20)) })); }
       case "POST /ai/key": return await aiKeySave(ctx);
