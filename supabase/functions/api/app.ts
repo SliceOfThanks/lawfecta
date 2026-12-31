@@ -8946,6 +8946,16 @@ async function masterList(ctx: Ctx, page: "services" | "promotions" | "blog" | "
 // The page gets every published article at once (the blog is small) and filters by audience and topic by itself.
 // An article is read on the website, so only a short opening is sent. Behind the switch community_blog.
 const BLOG_AUDIENCE: Record<string, string> = { audienceattorneys: "attorneys", audiencefreelancers: "freelancers", audienceagencies: "agencies" };
+// The blog is written in the website's editor, which leaves named and numbered marks (curly quotes, dashes, "...") that
+// htmlToText does not read. They become the letters they stand for; anything unknown stays as it is.
+const BLOG_MARKS: Record<string, string> = { ldquo: "\u201C", rdquo: "\u201D", lsquo: "\u2018", rsquo: "\u2019", mdash: "\u2014", ndash: "\u2013", hellip: "...", apos: "'", copy: "\u00A9", reg: "\u00AE", trade: "\u2122", bull: "\u2022", middot: "\u00B7" };
+function blogText(v: unknown, max: number) {
+  return htmlToText(v, max * 2).split("\n").join(" ").replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,8});/gi, (m, k: string) => {
+    if (k[0] !== "#") return BLOG_MARKS[k.toLowerCase()] ?? m;
+    const n = k[1] === "x" || k[1] === "X" ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
+    return n >= 32 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) && n !== 60 && n !== 62 ? String.fromCodePoint(n) : m;
+  }).slice(0, max);
+}
 async function siteBlog(ctx: Ctx) {
   const s = await memberSide(ctx), closed = () => json(ctx, { ok: false, reason: "not_open" });
   if (await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community_blog", p_person: s.person_id }).catch(() => false) !== true) return closed();
@@ -8960,11 +8970,12 @@ async function siteBlog(ctx: Ctx) {
     console.error("bd_site_blog", r.error.slice(0, 120));
     return json(ctx, { ok: true, website_ok: false, total: 0, articles: [], topics: [], blog_url: blogUrl });
   }
-  const today = new Date().toISOString().slice(0, 10), articles: Array<Record<string, unknown>> = [];
+  // "Today" is the day in Lawfecta's time zone, the one the website dates its articles in
+  const now = await today(ctx), articles: Array<Record<string, unknown>> = [];
   for (const x of r.ok ? r.data : []) {
     if (String(x.data_id) !== dataId || String(x.post_status) !== "1") continue;
-    const title = htmlToText(x.post_title, 160).split("\n").join(" "), posted = bdPostDay(x);
-    if (!title || (posted && posted > today)) continue; // an article dated in the future is not out yet
+    const title = blogText(x.post_title, 160), posted = bdPostDay(x);
+    if (!title || (posted && posted > now)) continue; // an article dated in the future is not out yet
     // The article's own page: the website keeps "blog/the-title" (or only "the-title"). Anything else opens the blog itself.
     const file = String(x.post_filename ?? "").trim().replace(/^\/+/, "");
     const page = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,300}$/.test(file) && !file.includes("..") && !file.includes("//") ? (file.startsWith(folder + "/") ? file : folder + "/" + file) : "";
@@ -8972,7 +8983,7 @@ async function siteBlog(ctx: Ctx) {
     if (safe && image.startsWith(site + "/")) image = image.slice(site.length);
     const audiences: string[] = [];
     for (const t of String(x.post_tags ?? "").split(",")) { const a = BLOG_AUDIENCE[t.toLowerCase().replace(/[^a-z]/g, "")]; if (a && !audiences.includes(a)) audiences.push(a); }
-    articles.push({ post_id: String(x.post_id ?? ""), title, text: htmlToText(x.post_content, 400).split("\n").join(" "), topic: htmlToText(x.post_category, 80).split("\n").join(" "), posted,
+    articles.push({ post_id: String(x.post_id ?? ""), title, text: blogText(x.post_content, 400), topic: blogText(x.post_category, 80), posted,
       image_url: safe && /^\/[A-Za-z0-9._\/-]+$/.test(image) && !image.includes("..") && !image.includes("//") ? site + image : "", link: blogUrl && page ? site + "/" + page : blogUrl, audiences });
   }
   articles.sort((a, b) => String(b.posted).localeCompare(String(a.posted)) || Number(b.post_id) - Number(a.post_id));

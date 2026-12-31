@@ -53,7 +53,10 @@ async function member(n: number, plan: string): Promise<M> {
   return { token, id, bd };
 }
 // A day n days from today, as the website writes it (20261231)
-const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10).replaceAll("-", "");
+// "Today" is the day in Lawfecta's time zone (setting quota.timezone), as the server reads it
+const ZONE = "America/Los_Angeles";
+const dayOf = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + n * 864e5));
+const day = (n: number) => dayOf(n).replaceAll("-", "");
 const SW = ["community", "master_pages", "community_blog"];
 const SET = ["site.url", "bd.blog_data_id", "community.blog_path"];
 let was: Array<{ key: string; state: string }> = [], settingsWas: Array<{ key: string; value: unknown }> = [];
@@ -136,7 +139,7 @@ Deno.test("The list: published blog articles only, newest first, each field of a
   const a3 = byId(r, 3)!;
   assertEquals([a3.link, a3.audiences, a3.image_url], ["https://bd.test/blog/news-for-everyone", [], ""], "a leading slash is fine; no audience keyword means no audience; a picture from another site is dropped");
   assertEquals(byId(r, 4)!.audiences, ["attorneys"], "the keyword is read whatever its capitals and spaces");
-  assertEquals(byId(r, 14)!.posted, new Date().toISOString().slice(0, 10), "an article dated today is out");
+  assertEquals(byId(r, 14)!.posted, dayOf(0), "an article dated today, in Lawfecta's time zone, is out");
   // An address that cannot be trusted opens the blog itself
   for (const n of [4, 5, 6, 7]) assertEquals(byId(r, n)!.link, "https://bd.test/blog", "the blog's own address for: " + byId(r, n)!.title);
   for (const n of [4, 5, 6]) assertEquals(byId(r, n)!.image_url, "", "a picture is kept only as a plain path on the website: " + byId(r, n)!.title);
@@ -180,6 +183,13 @@ Deno.test("The website fails: the page is told so and gets the blog's address. T
   assertEquals([(await get("/master/site-blog", fl)).total, (await get("/master/site-blog", fl)).website_ok], [0, true], "an empty list from the website too");
   posts = keep;
   assertEquals((await get("/master/site-blog", att)).total, 10, "and the next visit reads the website again");
+  // The marks the website's editor leaves in a title and a text are read as letters; an unknown one stays as it is
+  posts = [B(1, { post_title: "It&rsquo;s &ldquo;here&rdquo; &mdash; now&hellip;", post_content: "<p>Don&#8217;t &#x201C;wait&#x201D; &bogus; &#60;b&#62;</p>", post_category: "Tips &ndash; tricks" })];
+  const marks = byId(await get("/master/site-blog", att), 1)!;
+  assertEquals([marks.title, marks.text, marks.topic], ["It's \u201Chere\u201D \u2014 now...", "Don\u2019t \u201Cwait\u201D &bogus; &#60;b&#62;", "Tips \u2013 tricks"], "curly quotes, dashes and numbered marks are letters; angle brackets are never made from a number");
+  // An article dated tomorrow in Lawfecta's time zone is not out, whatever the day is elsewhere
+  posts = [B(1, { post_title: "Tomorrow", post_live_date: day(1) + "090000" })];
+  assertEquals((await get("/master/site-blog", att)).total, 0, "an article dated tomorrow is not listed");
   // A picture address that starts with two slashes would name another website: it is dropped
   posts = [B(1, { post_title: "Two slashes", post_image: "//evil.example/x.png" })];
   assertEquals(byId(await get("/master/site-blog", att), 1)!.image_url, "", "a picture address with two slashes in a row is not shown");

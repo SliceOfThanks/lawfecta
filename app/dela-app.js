@@ -17677,7 +17677,7 @@
       D.clear(bar); bar.appendChild(h("strong", { class: "small", text: "Browse by audience" }));
       SB_AUDIENCES.forEach(function (o) {
         bar.appendChild(h("button", { class: (sbQ.audience === o[0] ? "blue" : "ghost") + " small", type: "button", id: "blog-audience-" + (o[0] || "all"), "aria-pressed": String(sbQ.audience === o[0]),
-          onclick: function () { sbQ.audience = o[0]; show(); } }, o[1]));
+          onclick: function () { sbQ.audience = o[0]; show(); var again = bar.querySelector("[aria-pressed=true]"); if (again) again.focus(); } }, o[1])); // built again on each choice: the one just pressed keeps the keyboard focus
       });
       var rows = all.filter(function (a) { return (!sbQ.audience || (a.audiences || []).indexOf(sbQ.audience) >= 0) && (!sbQ.topic || a.topic === sbQ.topic); });
       D.clear(list);

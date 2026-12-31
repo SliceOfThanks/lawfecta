@@ -145,6 +145,7 @@ const away = async (pg) => { await dela(pg).locator("#hb-nav button", { hasText:
     st = await state(p);
     ok(st.count === "Articles (2)" && st.titles.join("|") === [T(1), T(5)].join("|"), "Attorneys: the two articles for attorneys: " + st.titles.join(", "));
     ok(st.buttons === "blog-audience-all=All articles,blog-audience-attorneys=Attorneys*,blog-audience-freelancers=Freelancers,blog-audience-agencies=Agencies" && st.live === "2 articles with these filters", "the pressed button moved to Attorneys: " + st.live);
+    ok(await sr(p, `var a = r.activeElement || document.activeElement; return a && a.id`) === "blog-audience-attorneys", "the button just pressed keeps the keyboard focus");
     await pick(p, "freelancers");
     st = await state(p);
     ok(st.count === "Articles (1)" && st.titles.join("|") === T(2) && st.live === "1 article with these filters", "Freelancers: one article");
