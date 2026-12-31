@@ -756,3 +756,11 @@ Check 150-3 now reads: "View details" opens the product's own page inside Dela A
 |---|---|---|---|---|
 | 154-1 | On Stacey's own laptop, the pop-up "Add your bar license" shows "Not now" and "Send for the check" inside the pop-up, and the license can be sent | Her agent's report on docs/tests/step-154-license-form-chatgpt-prompt.md, steps 2 to 5, or her own word | Seen 2026-12-26 (agent report, 13 of 13 steps pass, window 1280 by 900) | Her screenshot of 2026-12-24 showed the button outside the pop-up at a window of about 751 by 693 |
 | 154-2 | A real attorney pastes a real state bar link, and the Lawfecta Team finds it useful on the admin card "Attorney licenses" | The first real license that arrives with a link: the Team opens it and says whether it saved the lookup | Not yet | The link is never proof; the email check or the video call still decides |
+
+## Step 155: the attack test fixes (built 2026-12-31, not released yet)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 155-1 | With real Stripe (test mode), a payment page opened before a change order and paid after it is refunded in full, and the milestone stays unpaid | In the admin area the payment shows a refund for the full amount, the attorney gets the notice "A payment is being refunded", and Stripe shows the refund | Not yet | The local test uses a stand-in for Stripe. Old Checkout pages stay open at Stripe for about a day. |
+| 155-2 | The daily ceiling on Lawfecta's AI key does not stop an honest busy member | No member reports "try again later" on a normal working day; the count in rate_hits stays far below ai.lawfecta.calls_per_member_per_day | Not yet | 600 a day per member is a first guess. |
+| 155-3 | ChatGPT and Claude still connect for several members in the same hour | New connections keep working; no "temporarily unavailable" at the connect step | Not yet | AI apps register from a few shared addresses; the limit is 120 an hour per address. |

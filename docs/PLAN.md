@@ -4,6 +4,12 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
+## Newest (2026-12-31): step 155, the attack test and its fixes. Built and tested locally, NOT released (docs/briefs/step-155-attack-test.md)
+- Waiting on Stacey: her words to release migration 0900 and the server function (the critical payment finding is on the site today); the six new limits; the 8 findings left open in the brief.
+- Needs testing after release: pilot checks 155-1 to 155-3.
+- Needs work: close old Stripe Checkout pages when a change order is signed; end a connected AI app's access when the website account goes; "bad request" in place of "server error" for garbage values; count the free first draft before it is written.
+- Next: release, then the open findings in the order above.
+
 ## Newest (2026-12-26): step 153 follow-up. RELEASED for every member (record 93, 8684f276; STATUS.md)
 - Waiting on Stacey: the three pricing widgets on the website (she said she will install them).
 - Needs work, small: a test for a monthly price change after a plan change; a browser check for the Subscription page fee note; older fee tests that still type 750 and 500; the slow upload wait in tests/pw/profiles-test.js.

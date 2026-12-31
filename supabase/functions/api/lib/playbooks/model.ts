@@ -142,7 +142,8 @@ ${body}
 <footer>${esc(footerText(m))}</footer></body></html>`;
 }
 
-const csvCell = (t: string) => '"' + t.replaceAll('"', '""') + '"';
+// Fix (attack test 2026-12-31, step 155): a cell that starts like a formula is written as text, as in lib/documents/model.ts
+const csvCell = (t: string) => '"' + (/^[=+\-@\t\r]/.test(t) ? "'" : "") + t.replaceAll('"', '""') + '"';
 
 // A step checklist for Monday, Notion, Excel or Google Sheets
 export function toCsv(b: Body): string {
