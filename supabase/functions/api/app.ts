@@ -8991,7 +8991,9 @@ async function siteBlog(ctx: Ctx) {
   }
   for (const x of rows) {
     if (!activeWriter.has(String(x.user_id ?? ""))) continue;
-    const title = blogText(x.post_title, 160), posted = bdPostDay(x);
+    // Fix (check of 2026-12-30, an article one day early): the day an article is out is the website's "Start/Publish"
+    // date (post_start_date). The day it was written (post_live_date) can be earlier, and for a scheduled article it is.
+    const title = blogText(x.post_title, 160), posted = bdDay(x.post_start_date) || bdPostDay(x);
     if (!title || (posted && posted > now)) continue; // an article dated in the future is not out yet
     // The article's own page: the website keeps "blog/the-title" (or only "the-title"). Anything else opens the blog itself.
     const file = String(x.post_filename ?? "").trim().replace(/^\/+/, "");

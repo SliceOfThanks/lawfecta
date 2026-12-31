@@ -214,6 +214,12 @@ Deno.test("The website fails: the page is told so and gets the blog's address. T
   posts = [B(1, { post_title: "Tomorrow", post_live_date: day(1) + "090000" })];
   assertEquals((await get("/master/site-blog", att)).total, 0, "an article dated tomorrow is not listed");
   // A picture address that starts with two slashes would name another website: it is dropped
+  // Fix (check of 2026-12-30): the day on the card is the website's "Start/Publish" day, not the day the article was
+  // written. An article written today and scheduled for next week is not out, whatever its status says.
+  posts = [B(1, { post_title: "Written a day before it went out", post_live_date: "20261002170900", post_start_date: "20261003170900" }),
+    B(2, { post_title: "Written today, scheduled for next week", post_live_date: day(0) + "090000", post_start_date: day(7) + "090000" })];
+  const sched = await get("/master/site-blog", att);
+  assertEquals([sched.total, byId(sched, 1)!.posted], [1, "2026-10-03"], "the Start/Publish day is shown, and a scheduled article is not listed: " + JSON.stringify(sched.articles));
   // The website fails while it is asked about a writer: the list is not shown short, the page is told the website failed
   posts = [B(1, { post_title: "By the blog writer" }), B(2, { post_title: "By a writer the website fails for", user_id: "9" })];
   assertEquals(await get("/master/site-blog", att), { ok: true, website_ok: false, total: 0, articles: [], topics: [], blog_url: "https://bd.test/blog" }, "a failed question about a writer is a website that did not answer");

@@ -7,7 +7,7 @@ Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release 
 ## Newest (2026-12-31): step 155, Community's "Articles" tab lists the Lawfecta blog. RELEASED to the Lawfecta Team as record 95, the site runs f54ce18c (STATUS.md)
 - Done: the brief, migration 0910 (switch community_blog, two settings), the live read from the website, the list with "Browse by audience" and "Topic", the help guide (wave 127), the tests, the check file.
 - Agent check 2026-12-30: 14 of 17. Fixes on the branch (only articles by an active writer, dark red titles, the setting guard), not released: needs GitHub Tests and Stacey's "release", then a second agent run of the corrected check file, then her word for Everyone (the change log entry goes out then).
-- Needs work: the day on a card against the blog's day (one day apart on one article); a link with ?side= on a page both sides have.
+- Needs work: a link with ?side= on a page both sides have. To watch in January 2027: the 8 scheduled blog articles appear on the tab on their Start/Publish day.
 - Needs work, next release (AI review 169): refuse a blog post type equal to the community article post type; tests for a website that does not answer, a blog longer than one page, the switch on Lawfecta Team only, and the date test.
 - Needs work after Everyone: the guide "The new Community" still describes "Articles" as freelancer articles; a picture for the new guide; a page that lists every community article (Stacey: "eventually").
 
