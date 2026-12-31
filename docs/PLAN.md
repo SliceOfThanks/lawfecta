@@ -4,9 +4,9 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
-## Newest (2026-12-31): step 155, Community's "Articles" tab lists the Lawfecta blog. RELEASED to the Lawfecta Team as record 95, the site runs f54ce18c (STATUS.md)
+## Newest (2026-12-31): step 155, Community's "Articles" tab lists the Lawfecta blog. RELEASED to the Lawfecta Team as record 95, fixes as record 96, the site runs c91f4570 (STATUS.md)
 - Done: the brief, migration 0910 (switch community_blog, two settings), the live read from the website, the list with "Browse by audience" and "Topic", the help guide (wave 127), the tests, the check file.
-- Agent check 2026-12-30: 14 of 17. Fixes on the branch (only articles by an active writer, dark red titles, the setting guard), not released: needs GitHub Tests and Stacey's "release", then a second agent run of the corrected check file, then her word for Everyone (the change log entry goes out then).
+- Agent check 2026-12-30: 14 of 17. Fixes released as record 96. Waiting on Stacey: what to do with the 8 old articles she moved to member 2387 (unpublish them with the connector prompt, or keep them), then a second agent run of the corrected check file, then her word for Everyone (the change log entry goes out then).
 - Needs work: a link with ?side= on a page both sides have. To watch in January 2027: the 8 scheduled blog articles appear on the tab on their Start/Publish day.
 - Needs work, next release (AI review 169): refuse a blog post type equal to the community article post type; tests for a website that does not answer, a blog longer than one page, the switch on Lawfecta Team only, and the date test.
 - Needs work after Everyone: the guide "The new Community" still describes "Articles" as freelancer articles; a picture for the new guide; a page that lists every community article (Stacey: "eventually").
