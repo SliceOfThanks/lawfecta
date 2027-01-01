@@ -112,6 +112,66 @@ Checks before any AI runs, each refused with the row number and the reason: an a
 
 Adds about half a working day to release 2.
 
+### Headings by CSV, tools with help centers, and master documents (Stacey 2027-01-01, plan only)
+Stacey: "(1)attorneys - in the library we can add sop/checklists to headings and need to be able to allocate that via the csv and mcp (2) for attorneys we need to be able to add technology tools and link the helpcenters in csv so when SOP's are drafted it adds context (3) we should be able to bulk add attorneys in one area of law and have master SOPs created that get added to all of them ... we upload 50 family law attorneys, in MCP we uploas csv and note what sop/checklist etc we want to draft and it drafts then adds the same SOP for all members listed in the csv". This section replaces "The attorney setup CSV by area of law" above where the two differ. Not approved to build.
+
+Evaluation (checked in the code)
+- Library headings hold SOPs, checklists and policies as numbered steps, and a document with no heading shows under "Not under a heading" (step 127). The team tool cannot place a document under a heading today.
+- Dela AI already learns a firm's tools: a list of tools for each firm ("Your firm's tools"), a confirmed help address for each tool, one shared note for each tool written from its help pages or from the Lawfecta Team's materials when the help site blocks readers, and document steps tagged "From Clio's help page" (steps 96b-2 and 96b-3). The team tool does not use any of it today.
+- Each document is one AI call today, so 50 attorneys with 3 documents are 150 calls. A master written once and copied is 3.
+
+The design: two sheets uploaded together through the connector
+
+Sheet 1, "Documents": one row for each master document. A "set" is a named group of documents that every attorney assigned to it receives.
+
+| Column | Required | Rule |
+|---|---|---|
+| set | Yes | A name for the group, for example "Family Law starter". |
+| type | Yes | sop or checklist. |
+| subject | Yes | A key from the subject list, or "custom" with a title. |
+| title | For custom | The document's title. Empty: the subject's title worded for the area. |
+| practice_area | For a subject written by area | One area from the list of areas of law. |
+| focus | No | A narrower matter type, free text. |
+| heading | No | The Library heading this document sits under. Empty: "Not under a heading". Several headings in one set are allowed. |
+| order | No | Its place under the heading: 1, 2, 3. Empty: the order of the rows. |
+| checklist_for | For a checklist | The title or subject of the SOP in the same set that it belongs to; it is linked to that SOP. |
+| roles | No | The roles the document names, separated by a semicolon. Two or more give an SOP its chart. |
+| tools | No | The tools the document uses, separated by a semicolon, by the name in the Tech catalog. |
+| tool_help | No | For a tool Dela AI does not know: the tool's name, an equals sign and its help center address, several separated by a semicolon. |
+| details | No | How the work is done. Up to 20,000 characters. |
+
+Sheet 2, "Attorneys": one row for each attorney.
+
+| Column | Required | Rule |
+|---|---|---|
+| bd_member_id | Yes | The website member number. |
+| sets | Yes | The set or sets this attorney receives, separated by a semicolon. |
+| firm_practice_areas | No | The firm's areas of law. Empty: the areas of the documents in its sets. |
+| states | No | Empty: the listing's state. |
+| tools | No | The firm's own tools, saved to "Your firm's tools" when they claim. Empty: the tools of its sets. |
+
+An attorney who needs a document of their own gets a set with one attorney in it. There is one way in, not two.
+
+How it runs (three connector steps, one prompt can run all three)
+1. Check: both sheets are checked before any AI runs. Refused with the row and the reason: an unknown set, subject, area or tool without a help address; a checklist whose SOP is not in the set; a set that gives one attorney more documents than pipeline.pack_max_documents; an attorney not in the pipeline or already claimed.
+2. Draft the masters: Dela AI writes each document of each set once. The answer lists each master with its title, heading, steps and a preview. Masters are kept (new table) with who drafted them and can be drafted again.
+3. Apply: each attorney receives a copy of every master in their sets, under the headings and in the order given, waiting for their claim. No AI runs. Applying is refused until the team has said the masters are good; the prompt can say "apply without review" to do both at once.
+Masters are kept by set name. A later sheet that names an existing set and brings no Documents rows applies the kept masters to new attorneys at no AI cost.
+
+Tools and help centers
+- A tool named in "tools" that the Tech catalog or the confirmed help addresses know: its shared note is given to the drafting as material, and steps that follow it carry the tag "From <tool>'s help page" with the link, as for any attorney's document.
+- A tool given in "tool_help": the address is saved as confirmed (the team gave it), Dela AI reads it once with its safe reader and keeps one shared note for every firm. A help site that blocks readers is reported in the answer; the team adds materials on the Tech catalog page, and the document is drafted without that tool's note in the meantime.
+- On claim, the attorney's tools are saved to "Your firm's tools" on their Profile, so their later documents and gigs use them.
+- Dela AI never reads a help center more than once for the same tool in a run, and the readings count against the AI budget.
+
+What does not change: drafts with no notice; no gig offer; the areas of law list; charts from the steps; no deadline, fee, statute or court rule stated as fact; the cap of 3 documents for each attorney (pipeline.pack_max_documents), which Stacey can raise in Settings; documents beyond the attorney's plan limit wait.
+
+Claude's choices, open to revision by Stacey: two sheets; masters reviewed before they are applied unless the prompt says otherwise; masters kept for reuse; the cap stays at 3.
+
+Cost: 50 attorneys with a set of 3 documents are 3 AI calls (under 1 dollar at the reported price) in place of 150 (about 27 to 38 dollars).
+
+Releases, revised: 1 the listings (unchanged); 2 sets of master SOPs, headings by CSV, tools and help centers, areas of law, the budget, team access; 3 checklists in sets, linked to their SOP. Estimate with the agents: one, three and one and a half working days, five and a half in all.
+
 ## Who
 - Stacey (owner) and everyone with the team role "Growth" (Michelle), each in her own Claude or ChatGPT through the Lawfecta Team connector (/mcp/admin).
 - The people listed: attorneys, freelancers and agencies with a claim listing on Lawfecta (www.lawfecta.co).
