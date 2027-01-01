@@ -66,6 +66,7 @@ Stacey: "for attorneys the way you set up does not work because top categories d
 - In this plan the attorney's practice area comes only from the setup CSV (column practice_area), never from a website category. Empty means no practice area, and a "matter_opening" SOP is then worded in general terms. The rule "Empty: the listing's category" in the attorney CSV table below no longer applies.
 - The pipeline keeps the practice area from the setup CSV, so the Pipeline page and `attorney_find` can filter by it.
 - The attorney import file for the website has no profession_name and no services column.
+- Correction, Stacey 2027-01-01: the website import needs a top category. Attorney rows carry profession_name "Attorneys" (the existing top category, ID 49) and no services column. Dela AI still takes an attorney's areas of law only from the Attorneys sheet, never from this category.
 
 ### The attorney setup CSV by area of law (Stacey 2027-01-01, plan only)
 Stacey: "for attorneys since we cant choose top category evaluate define and plan how wen we connect via mcp what the csv we upload need to have to ensure we create the items petr the law firms area of law(s)". This section replaces the table "The setup CSV for attorneys" below.
