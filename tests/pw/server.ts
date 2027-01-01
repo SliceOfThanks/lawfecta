@@ -492,6 +492,13 @@ const BD_PRODUCTS: Array<Record<string, string>> = [
   { post_id: "7401", data_id: "74", user_id: "1", post_status: "1", post_title: "Paratechnologist Course", post_caption: "Learn the tools law firms use, step by step.", post_price: "$199", post_category: "Courses", post_image: "/images/products/para.png", post_filename: "freelancer-resources/paratechnologist-course", post_live_date: "20261215090000" },
   { post_id: "7402", data_id: "74", user_id: "1", post_status: "1", post_title: "Proposal Templates for Legal Freelancers", post_caption: "Ten proposal templates.", post_price: "From $19", post_category: "Templates", post_filename: "freelancer-resources/proposal-templates", post_live_date: "20261202090000" }];
 let bdProducts = BD_PRODUCTS.map((x) => ({ ...x })), bdProductsDown = false;
+// Step 155 (community-blog-test.js): the Lawfecta blog, the website's post type 14, as its API sends an article. The
+// audience is a keyword in the tags. POST /test/blog changes what the website answers (down, or another list).
+const BD_BLOG: Array<Record<string, string>> = [
+  { post_id: "1401", data_id: "14", user_id: "1", post_status: "1", post_title: "How to brief a freelance paralegal", post_content: "<p>Start with the goal and the deadline.</p>", post_category: "Hiring", post_tags: "AudienceAttorneys, legal tech", post_filename: "blog/how-to-brief-a-freelance-paralegal", post_image: "/uploads/news-pictures/brief.webp", post_live_date: "20261210090000" },
+  { post_id: "1402", data_id: "14", user_id: "1", post_status: "1", post_title: "Pricing your freelance legal services", post_content: "<p>Three ways to price a project.</p>", post_category: "Growth", post_tags: "AudienceFreelancers,AudienceAgencies", post_filename: "pricing-your-freelance-legal-services", post_live_date: "20261205090000" },
+];
+let bdBlog = BD_BLOG.map((x) => ({ ...x })), bdBlogDown = false;
 // The Tech catalog's Google Sheet (catalog-sheet-test.js): the published link answers with a redirect to
 // googleusercontent.com and the CSV set by POST /test/sheet; the Apps Script records what DELA sends it.
 let sheetCsv = "";
@@ -512,6 +519,9 @@ const deps = {
     if (u === "https://api.linkedin.com/v2/userinfo") { const [, given, family, sub] = (new Headers(opts.headers).get("authorization") ?? "").split("."); return sub ? Response.json({ sub, given_name: given, family_name: family, name: given + " " + family }) : new Response("{}", { status: 401 }); }
     // The Lawfecta listing (BD API): reads give a sample listing, updates are recorded for the test
     // Step 82 (pipeline-test.js): one attorney on a claim plan, one on a paid plan, and a number the website does not know
+    // Step 155 fix: the writers of the blog's posts. 1 is Lawfecta's blog writer, an active member; 1499 is a writer who is not active.
+    if (u.endsWith("/api/v2/user/get/1")) return Response.json({ status: "success", message: [{ user_id: 1, active: "2" }] });
+    if (u.endsWith("/api/v2/user/get/1499")) return Response.json({ status: "success", message: [{ user_id: 1499, active: "3" }] });
     if (u.endsWith("/api/v2/user/get/4821")) return Response.json({ status: "success", message: [{ user_id: 4821, first_name: "Cal", last_name: "Claim", company: "Claim Family Law", city: "Austin", state_code: "TX", website: "claimlaw.example", filename: "texas/austin/cal-claim", subscription_id: "15", signup_date: "2026-11-02 09:00:00", profession_id: "40", email: "cal@claimlaw.example" }] });
     if (u.endsWith("/api/v2/user/get/4822")) return Response.json({ status: "success", message: [{ user_id: 4822, first_name: "Pia", last_name: "Paid", company: "Paid Injury Law", city: "Reno", state_code: "NV", website: "https://paidlaw.example", filename: "nevada/reno/pia-paid", subscription_id: "11", signup_date: "2026-10-02 09:00:00", profession_id: "39" }] });
     if (u.endsWith("/api/v2/user/get/4829")) return Response.json({ status: "error", message: "user not found" }, { status: 404 });
@@ -545,6 +555,11 @@ const deps = {
       if (new URL(u).searchParams.get("property") === "data_id" && (uid === "75" || uid === "74")) {
         if (bdProductsDown) return Response.json({ status: "error", message: "The website is busy" }, { status: 500 });
         return Response.json({ status: "success", message: bdProducts.filter((x) => x.data_id === uid) });
+      }
+      // Step 155 (community-blog-test.js): the blog's post type. POST /test/blog changes the answer.
+      if (new URL(u).searchParams.get("property") === "data_id" && uid === "14") {
+        if (bdBlogDown) return Response.json({ status: "error", message: "The website is busy" }, { status: 500 });
+        return Response.json({ status: "success", message: bdBlog });
       }
       // Step 69: every member's posts of one type, for Recent activity (the two freelancers of categories-test.js)
       // Step 84 (master-test.js): events of the Event post type, as the website sends its days and times
@@ -665,6 +680,9 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
   // Step 150: {} puts the sample products back; { down: true } makes the website refuse; { posts: [...] } is another list;
   // { extra: [...] } adds posts to the samples
   if (url.pathname === "/test/products" && req.method === "POST") { const b = await req.json().catch(() => ({})); bdProductsDown = b.down === true; bdProducts = Array.isArray(b.posts) ? b.posts : BD_PRODUCTS.map((x) => ({ ...x })).concat(Array.isArray(b.extra) ? b.extra : []); return Response.json({ ok: true, n: bdProducts.length }); }
+  // Step 155: {} puts the sample blog articles back; { down: true } makes the website refuse; { posts: [...] } is another
+  // list, sent as it is (also rows of another post type, which Dela AI must drop)
+  if (url.pathname === "/test/blog" && req.method === "POST") { const b = await req.json().catch(() => ({})); bdBlogDown = b.down === true; bdBlog = Array.isArray(b.posts) ? b.posts : BD_BLOG.map((x) => ({ ...x })); return Response.json({ ok: true, n: bdBlog.length }); }
   // Step 150b (community-products-test.js): a product's own page on the website, as the browser test shows it in the
   // frame inside Dela AI. Like the real page it has "Enroll Now", which opens a pop-up drawn on the page itself
   // ("Review Order", with a form), and then "Add Credit Card". Nothing is bought: the stand-in only shows the pop-ups.

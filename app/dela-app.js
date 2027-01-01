@@ -4442,7 +4442,7 @@
       var pack = h("section", { class: "card", id: "dw-pack" }, h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0", text: "Work package: " + g.title }), dwTag(draft ? "Not sent · draft" : "Awaiting recipient review", "held")),
         h("p", { id: "dw-pack-task", text: p.task || "No description yet." }));
       pack.appendChild(h("h3", { class: "dw-h3", text: "Your tasks" }));
-      if (r.handoff && r.handoff.on && r.preview) { pack.appendChild(h("p", { class: "hsub", style: "margin:0 0 6px", text: "Their page, from the same data they are sent, with their name across it as a watermark." })); pack.appendChild(partLine(r.preview.part, false)); pack.appendChild(docGigView(r.preview, g.id)); }
+      if (r.handoff && r.handoff.on && r.preview) { pack.appendChild(h("p", { class: "hsub", style: "margin:0 0 6px", text: "Their page, from the same data they are sent, with their name across it as a watermark." })); var pl = partLine(r.preview.part, false); if (pl) pack.appendChild(pl); pack.appendChild(docGigView(r.preview, g.id)); }
       else if ((p.steps || []).length) pack.appendChild(h("ol", { class: "dw-list", id: "dw-pack-steps" }, p.steps.map(function (x) { return h("li", { text: x }); })));
       else pack.appendChild(h("p", { class: "hsub", text: "No steps are written on the draft yet." }));
       pack.appendChild(h("h3", { class: "dw-h3", text: "What successful completion requires" }));
@@ -17650,8 +17650,68 @@
     });
     return el;
   }
+  // ---------- Step 155: the Articles tab shows the Lawfecta blog (docs/briefs/step-155-community-blog-tab.md) ----------
+  // Stacey 2026-12-31. The articles are read from the website each time the tab opens, all at once, so "Browse by
+  // audience" and "Topic" filter on the page. An article opens on the website in a new tab. Switch community_blog.
+  var sbQ = { audience: "", topic: "" };
+  var SB_AUDIENCES = [["", "All articles"], ["attorneys", "Attorneys"], ["freelancers", "Freelancers"], ["agencies", "Agencies"]];
+  var SB_FOR = { attorneys: "For Attorneys", freelancers: "For Freelancers", agencies: "For Agencies" };
+  function siteBlogView(body) {
+    var title = hubOn() ? "Articles" : "Blog";
+    body.appendChild(h("p", { class: "small muted", id: "blog-about", text: "Articles from the Lawfecta blog, newest first. An article opens on the Lawfecta website in a new tab." }));
+    var bar = h("div", { class: "row", id: "blog-audience", role: "group", "aria-label": "Browse by audience", style: "gap:8px;flex-wrap:wrap;align-items:center" });
+    var topic = h("select", { id: "blog-topic" }, h("option", { value: "", text: "All topics" }));
+    var live = h("div", { class: "sr", role: "status" }), count = h("h2", { class: "mp-count", id: "blog-count", text: "Loading..." }), list = h("div", { class: "mp-grid", id: "blog-list" });
+    var all = [];
+    function card(a) {
+      var cut = a.text.length > 260 ? a.text.slice(0, 258) + "..." : a.text;
+      return h("article", { class: "card mp-card" }, evImg(a, "ev-img"),
+        h("h3", { class: "mp-title" }, a.link ? h("a", { href: a.link, target: "_blank", rel: "noopener", text: a.title }) : h("span", { text: a.title })),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, a.topic ? h("span", { class: "badge", text: a.topic }) : null,
+          (a.audiences || []).map(function (k) { return SB_FOR[k] ? h("span", { class: "badge ready", text: SB_FOR[k] }) : null; }),
+          a.posted ? h("span", { class: "small muted", text: "Posted " + mpDay(a.posted) }) : null),
+        cut ? h("p", { class: "mp-text", text: cut }) : null,
+        a.link ? h("div", { class: "row" }, h("a", { class: "btn ghost small", href: a.link, target: "_blank", rel: "noopener", "aria-label": "Read the article: " + a.title + " (opens in a new tab)" }, "Read the article")) : null);
+    }
+    function show() {
+      D.clear(bar); bar.appendChild(h("strong", { class: "small", text: "Browse by audience" }));
+      SB_AUDIENCES.forEach(function (o) {
+        bar.appendChild(h("button", { class: (sbQ.audience === o[0] ? "blue" : "ghost") + " small", type: "button", id: "blog-audience-" + (o[0] || "all"), "aria-pressed": String(sbQ.audience === o[0]),
+          onclick: function () { sbQ.audience = o[0]; show(); var again = bar.querySelector("[aria-pressed=true]"); if (again) again.focus(); } }, o[1])); // built again on each choice: the one just pressed keeps the keyboard focus
+      });
+      var rows = all.filter(function (a) { return (!sbQ.audience || (a.audiences || []).indexOf(sbQ.audience) >= 0) && (!sbQ.topic || a.topic === sbQ.topic); });
+      D.clear(list);
+      rows.forEach(function (a) { list.appendChild(card(a)); });
+      count.textContent = title + " (" + rows.length + ")";
+      live.textContent = rows.length + " " + (rows.length === 1 ? "article" : "articles") + (sbQ.audience || sbQ.topic ? " with these filters" : "");
+      if (!rows.length) list.appendChild(h("p", { class: "muted", id: "blog-none", text: sbQ.audience || sbQ.topic ? "No article matches these choices yet." : "No articles yet." }));
+    }
+    topic.addEventListener("change", function () { sbQ.topic = topic.value; show(); });
+    // The card with the choices shows once there is a list to choose from
+    var filter = h("div", { class: "card", id: "blog-filter", hidden: true }, bar, h("div", { class: "bm-filter-row" }, h("label", { class: "bm-f", style: "flex:0 1 320px" }, "Topic", topic)));
+    body.appendChild(filter);
+    body.appendChild(h("div", null, live, count, list));
+    api.get("/master/site-blog").then(function (r) {
+      if (!body.isConnected) return;
+      if (!r || !r.ok) { count.textContent = title; list.appendChild(h("p", { class: "notice" + (r && r.reason === "not_open" ? "" : " bad"), role: "alert", text: r && r.reason === "not_open" ? "This page is not open for your account yet." : D.errorText((r || {}).reason) })); return; }
+      if (r.website_ok === false) {
+        count.textContent = title;
+        list.appendChild(h("p", { class: "notice", role: "alert", id: "blog-down" }, h("span", { text: "Dela AI could not load the articles from the Lawfecta website just now. Open this tab again in a minute" + (r.blog_url ? ", or " : ".") }),
+          r.blog_url ? h("a", { href: r.blog_url, target: "_blank", rel: "noopener", text: "read them on the Lawfecta blog (opens in a new tab)" }) : null, r.blog_url ? h("span", { text: "." }) : null));
+        return;
+      }
+      all = (r.articles || []).map(function (a) { a.title = String(a.title || ""); a.text = String(a.text || ""); a.topic = String(a.topic || ""); return a; });
+      (r.topics || []).forEach(function (t) { topic.appendChild(h("option", { value: t, text: t, selected: t === sbQ.topic })); });
+      if (sbQ.topic && (r.topics || []).indexOf(sbQ.topic) < 0) sbQ.topic = "";
+      filter.hidden = false;
+      show();
+    }).catch(function (e) { if (!body.isConnected) return; count.textContent = title; list.appendChild(h("p", { class: "notice bad", role: "alert", text: D.errorText(e && e.message) })); });
+  }
+
   // The Blog, the first view of Community: articles freelancers wrote on the website, in order of posting
   function blogView(body) {
+    // Step 155: with the switch community_blog the list is the Lawfecta blog. A member article opened from the Overview still opens below.
+    if (!blogOpen && (me.switches || {}).community_blog) return siteBlogView(body);
     var Q = mq.blog, att = me.side === "attorney";
     if (blogOpen) {
       var x = blogOpen;

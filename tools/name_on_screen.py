@@ -20,8 +20,7 @@ NEW = "Dela AI"
 CODE_GLOBS = ["app/*.js", "admin/*.js", "shared/*.js", "supabase/functions/api/**/*.ts", "tests/pw/*.js", "tests/pw/*.ts",
               "tests/*.mjs", "tools/build_plan_widgets.mjs", "tools/help_shots.mjs"]
 # Files that are text all the way through
-TEXT_GLOBS = ["config/decisions.json", "docs/help/articles/**/*.md", "docs/help/TEMPLATE.md", "supabase/tests/*.sql",
-              "tools/helpcrunch_export.py", "exports/helpcrunch/**/*.html", "exports/helpcrunch/**/*.csv", "exports/helpcrunch/**/*.md"]
+TEXT_GLOBS = ["config/decisions.json", "docs/help/articles/**/*.md", "docs/help/TEMPLATE.md", "supabase/tests/*.sql"]
 # Widgets: PHP and HTML, where only the words between tags and inside quotes are read by people
 WIDGET_GLOBS = ["widgets/*.php", "widgets/*.html"]
 SKIP = {"tests/promote_test.mjs", "tests/ai_review_test.mjs", "tests/test_lists_test.mjs", "tests/claim_guard_test.mjs"}

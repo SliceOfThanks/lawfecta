@@ -3,7 +3,6 @@
 # jsDelivr refuses a version whose package is over 50 MB (docs/briefs/jsdelivr-package-size.md), so the package holds
 # only what a release reads through jsDelivr: the pages' code, the server function, the migrations, the help pictures.
 # tools/package_size.py measures the package; GitHub Tests fails when it comes near the limit.
-/exports export-ignore
 /tests export-ignore
 /supabase/tests export-ignore
 /docs/* export-ignore

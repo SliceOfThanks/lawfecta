@@ -2,6 +2,20 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
+
+## Newest (2026-12-31): step 155, Community's "Articles" tab lists the Lawfecta blog. RELEASED to the Lawfecta Team as record 95, the site runs f54ce18c (STATUS.md)
+- Done: the brief, migration 0910 (switch community_blog, two settings), the live read from the website, the list with "Browse by audience" and "Topic", the help guide (wave 127), the tests, the check file.
+- Agent check 2026-12-30: 14 of 17. Fixes on the branch (only articles by an active writer, dark red titles, the setting guard), not released: needs GitHub Tests and Stacey's "release", then a second agent run of the corrected check file, then her word for Everyone (the change log entry goes out then).
+- Needs work: a link with ?side= on a page both sides have. To watch in January 2027: the 8 scheduled blog articles appear on the tab on their Start/Publish day.
+- Needs work, next release (AI review 169): refuse a blog post type equal to the community article post type; tests for a website that does not answer, a blog longer than one page, the switch on Lawfecta Team only, and the date test.
+- Needs work after Everyone: the guide "The new Community" still describes "Articles" as freelancer articles; a picture for the new guide; a page that lists every community article (Stacey: "eventually").
+
+## Newest (2026-12-29): fix, "Recipient Review & Acceptance" showed only an error for a gig draft that hands over a whole document. RELEASED as record 94, the site runs 35d81ef9 (STATUS.md)
+- Done: the cause, the fix in app/dela-app.js, the test in tests/pw/doc-handoff-test.js, the release.
+- Needs testing: Stacey opens her draft again (docs/PILOT_CHECKS.md FIX-PREVIEW-1).
+- Needs work, from AI review 168, earlier work: the three pricing widgets show old limits and must be corrected before they are installed; the other notes are listed in STATUS.md.
+
 ## Newest (2026-12-26): step 153 follow-up. RELEASED for every member (record 93, 8684f276; STATUS.md)
 - Waiting on Stacey: the three pricing widgets on the website (she said she will install them).
 - Needs work, small: a test for a monthly price change after a plan change; a browser check for the Subscription page fee note; older fee tests that still type 750 and 500; the slow upload wait in tests/pw/profiles-test.js.
@@ -66,12 +80,12 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Done: the page for attorneys and for freelancers and agencies (two lists that never mix), the admin page "Products", the help article, the tests and the check file. Switch community_products, off.
 - Needs work before the release: merge onto the code the site runs, GitHub Tests, the one AI review, the release record. Then, with the switch still off, the Team opens the admin page "Products" and chooses "Read from the website now" to see the real field names (pilot check 150-1), and the setting community.products_fields is corrected if the price or the link was not read.
 - Needs testing: docs/tests/step-150-community-products-chatgpt-prompt.md, after the switch is on for the Lawfecta Team and the test accounts and the logins are confirmed in the sessions table.
-- Next: on Stacey's word the switch goes to everyone (change log entry and release hand-off then). Later: a product card that shows "You have this" for a purchase that has no program.
+- Next: on Stacey's word the switch goes to everyone (change log entry then). Later: a product card that shows "You have this" for a purchase that has no program.
 
 ## Newest (2026-12-24): the Community rebuild is on the site (release record 76, steps 145 to 148), open to the Lawfecta Team and the test accounts
 - Testing: Stacey's agents run two check files at the same time, track A (discussions and Member Vault) and track B (Marketplace, Resources and My Programs).
 - Needs work: what the two reports find; the two Baseline embed codes; a migration that sets community.edits_clear to true (Stacey's word of 2026-12-24; today it is set on the site only); the open items of AI review issue 147 listed in STATUS.md; the three "TEST please ignore" discussions and the two help posts with the old name still wait for Stacey's answer.
-- Next: on Stacey's word each switch goes to Everyone (community_hub first), with the change log entry and the release hand-off then. For programs: one test tool page protected by a digital product, one test purchase, the Heights key and one real call. Later: a discussion space and resources per program, locks on resources, partner areas (2027).
+- Next: on Stacey's word each switch goes to Everyone (community_hub first), with the change log entry then. For programs: one test tool page protected by a digital product, one test purchase, the Heights key and one real call. Later: a discussion space and resources per program, locks on resources, partner areas (2027).
 
 ## Earlier (2026-12-24): steps 146 (Marketplace and Resources), 147 (Member Vault) and 148 (My Programs and tools) built and merged, not released
 ## Newest (2026-12-24): fix, the Admin plan opens the website's /account pages. INSTALLED ON THE WEBSITE 2026-12-25 (docs/briefs/fix-admin-plan-account-pages.md)
@@ -87,17 +101,17 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 ## Newest (2026-12-24): steps 146 (Marketplace and Resources), 147 (Member Vault) and 148 (My Programs and tools) built and merged, not released
 - Testing: nothing for Stacey yet. Each gets its check file when it is on the site.
 - Needs work before each release: 146, prepare three "Test 146" resources on the site; 147, the two Baseline embed codes from Stacey, then confirm the host and that Baseline shows inside the frame; 148, a test program "Test 148 Paratechnologist" with a tool page on www.lawfecta.co and the test freelancer enrolled, the two marked values in its check file. Later for 148: one test purchase (field names, then programs.purchase_webhook), the live Heights call (then programs.heights_sync), and whether a framed website page keeps the member signed in.
-- Next: release 146, 147 and 148 one after the other after step 145, each switch to the Lawfecta Team and test accounts. On Stacey's word each goes to Everyone (change log entry and release hand-off then). Later parts of the program page (a private discussion space and resources per program), locking a resource to a plan or product, partner areas (2027).
+- Next: release 146, 147 and 148 one after the other after step 145, each switch to the Lawfecta Team and test accounts. On Stacey's word each goes to Everyone (change log entry then). Later parts of the program page (a private discussion space and resources per program), locking a resource to a plan or product, partner areas (2027).
 
 ## Earlier (2026-12-24): Community discussions managed (step 145), behind community_hub with Release 1
 - Testing: Stacey's agent runs docs/tests/step-145-community-manage-chatgpt-prompt.md (four logins, each once). The step 144 check passed 36 of 36 on 2026-12-23.
 - Needs work: whatever the check reports; an image upload seen on the site (pilot check 145-2); Stacey's word on the three test discussions and the two help posts with the old name.
-- Next: on Stacey's word, community_hub to Everyone (old guide to draft, change log entry, release hand-off). Then Release 2 of the Community roadmap: Marketplace and Resources, and the help guide for Services and Promotions.
+- Next: on Stacey's word, community_hub to Everyone (old guide to draft, change log entry). Then Release 2 of the Community roadmap: Marketplace and Resources, and the help guide for Services and Promotions.
 
 ## Earlier (2026-12-24): new Community, Release 1 (step 144) released to the Lawfecta Team and the access list, switch community_hub (record 75)
 - Testing: Stacey's agent runs docs/tests/step-144-community-hub-chatgpt-prompt.md (five logins, each once).
 - Needs work: whatever the check reports; the open items of the AI review (STATUS, step 144).
-- Waiting on Stacey: her check report; her answers if she wants any of the 12 brief answers changed; her word to open community_hub to Everyone (then: old guide "community" to draft, change log entry, release hand-off); whether the Team needs a way to clear the kept earlier wording of an edited post. Before Release 3: the two Baseline.is embed codes.
+- Waiting on Stacey: her check report; her answers if she wants any of the 12 brief answers changed; her word to open community_hub to Everyone (then: old guide "community" to draft, change log entry); whether the Team needs a way to clear the kept earlier wording of an edited post. Before Release 3: the two Baseline.is embed codes.
 - Next: Release 2 (Marketplace and Resources), Release 3 (Member Vault and My Programs).
 
 ## Newest (2026-12-23): new Community, plan approved step by step, Step 0 (audit) done. Nothing built (docs/briefs/community-hub-plan.md)
@@ -127,7 +141,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Done: background writing, the pop-up on any page or at the next visit, the notification, the email when the member has left, behind gen_background (on "Access list", the same as gen_progress); the first countdown at 90 seconds; the help guide revised.
 - Testing: Stacey's check file docs/tests/step-143-release-2-background-writing-chatgpt-prompt.md and her inbox check.
 - Needs work before Everyone: the nine open items of AI review 144 in STATUS.md, and the three of review 135.
-- Waiting on Stacey: her check; whether the email may carry the document title; her word to open both switches to Everyone (change log entry and hand-off document on that day).
+- Waiting on Stacey: her check; whether the email may carry the document title; her word to open both switches to Everyone (change log entry on that day).
 - Needs real use: PILOT_CHECKS 143W-1 to 143W-5.
 - The entry below is from before release 2.
 ## Newest (2026-12-22): step 143W, the wait while Dela AI writes a document. Release 1 RELEASED for the Lawfecta Team and the Access list (record 67, fe33abb9)
@@ -135,9 +149,9 @@ Brief docs/briefs/step-143-sop-writing-wait.md. STATUS.md has the release state.
 - Done: the status card with a countdown, the line in the left menu, the "ready" pop-up in the bottom left corner, the help article, behind the switch gen_progress (on "Access list").
 - Testing: Stacey's check file docs/tests/step-143-sop-writing-wait-chatgpt-prompt.md (owner login only).
 - Stacey's agent check 2026-12-22: 12 of 14, both fails in the check file (corrected). Stacey 2026-12-23: it opens to everyone only after release 2.
-- Needs work before Everyone: the three open items of AI review 135 in STATUS.md. On that day: the change log entry (held in the brief), the hand-off document, help pictures.
+- Needs work before Everyone: the three open items of AI review 135 in STATUS.md. On that day: the change log entry (held in the brief), help pictures.
 - Release 2 (writing in the background, the email, the tab can be closed; switch gen_background): built, on this branch, prepared for release 2026-12-23. Done: the code and its tests, the first countdown at 90 seconds, the help revision (wave 96, migration 0760), the check file docs/tests/step-143-release-2-background-writing-chatgpt-prompt.md, the hand-off section 9.
-- Next, on Stacey's word: GitHub Tests, one AI review, release with migrations 0707 and 0760 and an api deploy, gen_background to "Access list" (always the same state as gen_progress), then the check file to Stacey with the email check in the chat message. After her check: both switches to Everyone, the change log entry (held in the brief) and the hand-off document.
+- Next, on Stacey's word: GitHub Tests, one AI review, release with migrations 0707 and 0760 and an api deploy, gen_background to "Access list" (always the same state as gen_progress), then the check file to Stacey with the email check in the chat message. After her check: both switches to Everyone, the change log entry (held in the brief).
 - Needs testing on the site only: the server keeps writing after its answer (143W-3), the email only when the member has left (143W-4).
 - Needs real use: PILOT_CHECKS 143W-1 to 143W-5.
 
@@ -147,7 +161,7 @@ Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release st
 - Testing: Stacey's check file docs/tests/step-141-import-from-linkedin-chatgpt-prompt.md (owner login, two sample PDFs), after the switch is on "Access list".
 - Waiting on Stacey: her check; her yes or no on keeping the written draft for one day; her word to open it to Everyone.
 - Needs work before Everyone: the open items of AI review 134 listed in STATUS.md (prices in the review's "Now" column, four tests, the sign-in message, the one-day period as a setting).
-- On the day it goes to Everyone: the profile-menu help article revision, help screenshots, the change log entry and the hand-off document.
+- On the day it goes to Everyone: the profile-menu help article revision, help screenshots and the change log entry.
 - Needs real use: PILOT_CHECKS 141-1 to 141-4.
 ## Newest (2026-12-21): step 130g, contact details off front-facing pages and the Profile page for everyone. Built, NOT released (STATUS.md, top)
 ## Newest (2026-12-22): jsDelivr's 50 MB limit solved without deleting anything (tooling, branch claude/affectionate-darwin-izo6t7, commit 2feefc8e)
@@ -164,15 +178,15 @@ Brief docs/briefs/step-141-import-from-linkedin.md. STATUS.md has the release st
 - Open with Stacey: nothing. Pilot checks 128-5, 130g-1 and 130g-3 wait for real use.
 - The lines below are from before the release.
 ## Newest (2026-12-22): step 142, from the Dela AI chat to an SOP that feels finished (releases 1 to 3 RELEASED with chat_to_draft off; the site runs be837507, release record 66, api 264)
-- Next: on Stacey's word set chat_to_draft to "Access list", then her agent's check (docs/tests/step-142-chat-to-draft-chatgpt-prompt.md, as the test attorney), then her decision to open it to everyone. The change log entry and the hand-off document are written when it opens to everyone.
+- Next: on Stacey's word set chat_to_draft to "Access list", then her agent's check (docs/tests/step-142-chat-to-draft-chatgpt-prompt.md, as the test attorney), then her decision to open it to everyone. The change log entry is written when it opens to everyone.
 - Needs testing: Stacey's ChatGPT check with the switch on "Access list" (the check uses the test attorney, who is on the list) (docs/tests/step-142-chat-to-draft-chatgpt-prompt.md). Only real use shows how the real AI words the quick answers and the finishing pass (docs/PILOT_CHECKS.md, 142-1 to 142-4).
 - Needs work: nothing known.
 - Needs Stacey: her decision on the finer score scale (brief question 4), on how the finishing pass counts against Dela AI actions (question 5), on the daily cap of free preparations (documents.chat.free_checks_per_day, 30 suggested) and on the two preparation costs (ai.credits.quick_answers and ai.credits.finish_plan, 0 today).
-- Next: after her check, open the switch to the access list, then to everyone, with the change log entry and the hand-off document at that point. Then release 4 if she approves the scale.
+- Next: after her check, open the switch to the access list, then to everyone, with the change log entry at that point. Then release 4 if she approves the scale.
 ## Newest (2026-12-21): step 130g, contact details off front-facing pages and the Profile page for everyone. Built, NOT released (STATUS.md, top)
 - Waiting on the swimlane chat's release (126f), then part 1 (the claim page fix) is released from this chat.
 - Waiting on Stacey: the website connector prompt (docs/handoff/bd-hide-provider-contact-prompt.md) and its report; the main category check on the test freelancer (pilot check 128-5); "above" or "under" for the privacy line in Basics.
-- Then part 2 in one release: help wave 88 (0740), the three switches to Everyone, the change log entry and the hand-off document.
+- Then part 2 in one release: help wave 88 (0740), the three switches to Everyone and the change log entry.
 - Numbers held by this chat: help wave 88, migration 0740.
 ## Newest (2026-12-21): step 130f RELEASED for the Lawfecta Team and the access list, fcef57fb (no Business phone, Website, Booking link or LinkedIn address box in the freelancer's form; api 261, migration 0705, release record 59)
 - Done: built, tested, AI review 128 handled, released (STATUS.md, top).
@@ -362,13 +376,13 @@ Needs work after release: the team writes the first training entries and state r
 ## Newest (2026-12-13): step 119h is on for everyone
 - Done: the document page (header, stage banner, pop-out chat, guiding chat, AI review, roles, time rules, related documents, triggers, "Post a Flex Gig") is live as c6d39d7b and on for all members by Stacey's word.
 - Needs work, next release: the banner's "Post a Flex Gig" only for someone allowed (restore the reader check in tests/pw/doc-gaps-test.js); count a guest Administrator or Editor as a reviewer, with a test; a shorter phone formatting bar (restore the check in tests/pw/doc-phone-test.js); the three help articles and the help check's old names, once Stacey allows help work.
-- Waiting on Stacey: role job titles; the numbers (question limits, score weights, six document limits); whether "Clear it" may delete chat messages; the change log entry and hand-off document (on hold by her word).
+- Waiting on Stacey: role job titles; the numbers (question limits, score weights, six document limits); whether "Clear it" may delete chat messages; the change log entry (on hold by her word).
 - Next, after Stacey finishes her other chat: "Tech tools" on a document. A section listing every tech tool the document uses (from the steps' "System" boxes, matched to the tech catalog in the admin area), "+ Add a tool", "System" on a step as a dropdown of that list, and per tool a help center link: paste it so Dela AI reads it, or let Dela AI find it (more Dela AI actions). The reading and finding are built in another chat under "Ask Dela AI": read that work first, store only the tool and link here, keep both choices behind a switch that is off until that API exists. Brief first (docs/briefs).
 - Next week: the homepage "Try Dela AI" box (steps 118b and 118c).
 
 ## Newest (2026-12-12, evening): step 119g part 1 released, document page fixes
 Released as d1218f4b (api 231, migration 0333): "Appearance" stays in the avatar menu after a side switch; the "Ask Dela AI" card fits the screen and only the messages scroll; an approved document shows "Edit" in the header and a reader sees "View only"; one formatting bar names Heading, Table, Picture, Video; the review runs by itself on each save (1 Dela AI action, as before) with the switch "Automatic review" under "Review"; the area is a dropdown in the header; "Export" is in "More". On for the Lawfecta Team only (owner). Brief: docs/briefs/step-119g-document-page-fixes.md. AI review: GitHub issue 62, no must-fix; fixed from it: the server respects the person's switch, and a dropped connection no longer points to a second paid review.
-Testing: Stacey looks at the page herself as the owner. On hold by her word (2026-12-12): change log entries, hand-off documents and Help Center changes, until she says. Owed when she does: 119g entries, and the help articles editor-workspace, independent-review and independent-review-score must say the document's words go to the AI reviewer on each save and how to turn that off (before independent_review goes to members).
+Testing: Stacey looks at the page herself as the owner. On hold by her word (2026-12-12): change log entries and Help Center changes, until she says. Owed when she does: 119g entries, and the help articles editor-workspace, independent-review and independent-review-score must say the document's words go to the AI reviewer on each save and how to turn that off (before independent_review goes to members).
 Needs work (from AI review 62, not blocking): two tabs can each start an automatic review of the same words; tests for no actions left, opening a document running exactly one review, a real viewer, the support bubble coming back, Export disabled with blocking items, the area dropdown's stale answer and archived documents.
 Next: 119g part 2, the guiding document chat (memory, a question with section buttons, draft card with "Add to playbook" and "Change it", new sections). Then 119d, 118b, 118c.
 Space: docs/reviews/ux-retest-2026-11-07/library-second-pass.png (1.5 MB) was removed to stay under jsDelivr's 50 MB limit; it is in the Git history before this commit.
@@ -452,11 +466,11 @@ Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies ge
 - Needs testing before the site: GitHub Tests on the branch; the AI review (base 5937555b).
 - Order: the chat "DEBUG - Old playbook layout compatibility" releases first; merge its released commit here; tell it once; then record, deploy, switch to "staff", check file to Stacey.
 - Needs work, release 2: remove the Workflow and old Playbook types, convert the 7 Workflows and 3 judgment Playbooks, Parts E and F, the "Scripts and templates" and "Examples" boxes, "Delegate" from the KPIs box, the older help articles and the hand-off.
-- When the switch goes to everyone: revise the help articles that name the tabs "AI review" and "Checklist" (quality-check, review-approve-versions, document-stages, editor-workspace, independent-review, independent-review-score and the checklist articles), take sop_one_document out of HELD_SWITCHES, change log entry and hand-off document.
+- When the switch goes to everyone: revise the help articles that name the tabs "AI review" and "Checklist" (quality-check, review-approve-versions, document-stages, editor-workspace, independent-review, independent-review-score and the checklist articles), take sop_one_document out of HELD_SWITCHES, change log entry.
 - Decided by Stacey 2026-12-17, not built, needs its own step and brief: every use of Dela AI costs an action, and a chat costs 1 action for the whole conversation (today 1 for each answer), with no limit on one conversation. Open points are listed under question 6 of the step 134 brief.
 
 ## Step 143, AI options in plain words (own API key and the MCP connector): RELEASED 2026-12-22 (record 63), fix 1 released the same day (ba33fbdf, record 65); settings_tabs is "Lawfecta Team only"; Stacey's agent check passed 40 of 40
-- Next: Stacey sets settings_tabs to "Lawfecta Team only" and sends docs/tests/step-143-ai-options-check.md to the agent. Then the AI review follow-ups (STATUS.md, step 143), each with a test. Then, on her word, the switch opens to everyone, with the change log entry and the hand-off document.
+- Next: Stacey sets settings_tabs to "Lawfecta Team only" and sends docs/tests/step-143-ai-options-check.md to the agent. Then the AI review follow-ups (STATUS.md, step 143), each with a test. Then, on her word, the switch opens to everyone, with the change log entry.
 Built, reviewed and tested locally 2026-12-21 (see STATUS.md). Next: push (GitHub refused it: the account email needs verifying), GitHub Tests, AI review, release with the switch off, Stacey turns it on for the Lawfecta Team and runs docs/tests/step-143-ai-options-check.md. After it is on for everyone: draft the three older help articles and revise the eight that link to them. Earlier note:
 Stacey 2026-12-21: the own-key and connector settings are jumbled and confusing; she sent a redesign and a prototype. Brief and plan docs/briefs/step-143-ai-options.md (14 gaps found in the attached design, 12 questions answered by Claude). Mock-up docs/mockups/step-143-ai-options-mockup.html (mock-up 2, after Stacey found the first hard to follow: one tab "AI options" with three boxes, each setup as three one-question screens, plain words). Revision 3: "MCP" added wherever the connector is named (Stacey: members know the acronym). Waiting on Stacey: look at mock-up 2 and say what to change, then the build starts (six parts, behind the new switch settings_tabs). Open with Stacey: whether the rest of the app is renamed from "DELA" to "Dela AI" as its own step.
 

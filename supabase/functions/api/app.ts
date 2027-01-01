@@ -8940,6 +8940,91 @@ async function masterList(ctx: Ctx, page: "services" | "promotions" | "blog" | "
   return json(ctx, r);
 }
 
+// ---------- Step 155: Community's Articles tab shows the Lawfecta blog (docs/briefs/step-155-community-blog-tab.md) ----------
+// Stacey 2026-12-31: the tab lists the website's own blog, read from the website each time the tab opens. Nothing is
+// stored and the copy of the member articles (bd_posts) is not touched: community articles stay on the profiles.
+// The page gets every published article at once (the blog is small) and filters by audience and topic by itself.
+// An article is read on the website, so only a short opening is sent. Behind the switch community_blog.
+const BLOG_AUDIENCE: Record<string, string> = { audienceattorneys: "attorneys", audiencefreelancers: "freelancers", audienceagencies: "agencies" };
+// The blog is written in the website's editor, which leaves named and numbered marks (curly quotes, dashes, "...") that
+// htmlToText does not read. They become the letters they stand for; anything unknown stays as it is.
+const BLOG_MARKS: Record<string, string> = { ldquo: "\u201C", rdquo: "\u201D", lsquo: "\u2018", rsquo: "\u2019", mdash: "\u2014", ndash: "\u2013", hellip: "...", apos: "'", copy: "\u00A9", reg: "\u00AE", trade: "\u2122", bull: "\u2022", middot: "\u00B7" };
+function blogText(v: unknown, max: number) {
+  return htmlToText(v, max * 2).split("\n").join(" ").replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,8});/gi, (m, k: string) => {
+    if (k[0] !== "#") return BLOG_MARKS[k.toLowerCase()] ?? m;
+    const n = k[1] === "x" || k[1] === "X" ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
+    return n >= 32 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) && n !== 60 && n !== 62 ? String.fromCodePoint(n) : m;
+  }).slice(0, max);
+}
+// Whether a writer is an active member, remembered for ten minutes so a visit asks the website once, not once per writer
+const blogWriterSeen = new Map<string, { active: boolean; at: number }>();
+async function siteBlog(ctx: Ctx) {
+  const s = await memberSide(ctx), closed = () => json(ctx, { ok: false, reason: "not_open" });
+  if (await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community_blog", p_person: s.person_id }).catch(() => false) !== true) return closed();
+  if (!await rpc<boolean>(ctx, "dela_master_may", { p_person: s.person_id, p_side: s.side, p_page: "blog" }).catch(() => false)) return closed();
+  const dataId = String(Number(await setting(ctx, "bd.blog_data_id", "0")) || 0);
+  // Fix (AI review 169): the blog is never the post type of the members' community articles. Those carry contact
+  // details that this list does not take out, so a mistyped setting closes the list and shows nothing.
+  if (dataId === "0" || dataId === String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0)) return closed();
+  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, ""), safe = site.startsWith("https://");
+  const folder = String(await setting(ctx, "community.blog_path", "blog")).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+  const blogUrl = safe && folder ? site + "/" + folder : "";
+  const r = await bdList(f(ctx), site, ctx.deps.env("BD_API_KEY"), "/api/v2/data_posts/get?property=data_id&property_value=" + dataId, 5);
+  if (!r.ok && r.status !== 404) {
+    console.error("bd_site_blog", r.error.slice(0, 120));
+    return json(ctx, { ok: true, website_ok: false, total: 0, articles: [], topics: [], blog_url: blogUrl });
+  }
+  // "Today" is the day in Lawfecta's time zone, the one the website dates its articles in
+  const now = await today(ctx), articles: Array<Record<string, unknown>> = [];
+  // The same moment as the website writes it (20261230170900), in Lawfecta's time zone
+  const clock = new Intl.DateTimeFormat("en-CA", { timeZone: await setting(ctx, "quota.timezone", "America/Los_Angeles"), year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date()).replace(/[^0-9]/g, "");
+  const rows = (r.ok ? r.data : []).filter((x) => String(x.data_id) === dataId && String(x.post_status) === "1");
+  // Fix (check of 2026-12-30: 20 articles here, 12 on the blog): the website's blog lists an article only while its
+  // writer is an active member. Old sample articles whose writer is gone or not active stay published on the website
+  // and came through. Each writer is asked for once per visit; a writer the website does not answer for means the
+  // list cannot be trusted this time, and the page says the website did not answer.
+  const posts = new Map<string, number>();
+  for (const x of rows) { const u = String(x.user_id ?? ""); if (/^[1-9][0-9]{0,14}$/.test(u)) posts.set(u, (posts.get(u) ?? 0) + 1); }
+  // The writers with the most articles first: the blog's own writer is always among the twelve that are asked for
+  const all = [...posts.keys()].sort((a, b) => posts.get(b)! - posts.get(a)! || Number(a) - Number(b)), activeWriter = new Set<string>(), fresh = Date.now() - 600_000;
+  if (all.length > 12) console.error("bd_site_blog_writers", all.length);
+  const writers: string[] = [];
+  for (const u of all.slice(0, 12)) { const k = blogWriterSeen.get(site + " " + u); if (k && k.at > fresh) { if (k.active) activeWriter.add(u); } else writers.push(u); }
+  const asked = await Promise.all(writers.map((u) => bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), Number(u))));
+  for (let i = 0; i < writers.length; i++) {
+    const m = asked[i];
+    if (m.ok || m.status === 404) {
+      const active = m.ok && String(m.data.active ?? "").trim() === "2";
+      blogWriterSeen.set(site + " " + writers[i], { active, at: Date.now() });
+      if (active) activeWriter.add(writers[i]);
+    } else {
+      console.error("bd_site_blog_writer", m.error.slice(0, 120));
+      return json(ctx, { ok: true, website_ok: false, total: 0, articles: [], topics: [], blog_url: blogUrl });
+    }
+  }
+  for (const x of rows) {
+    if (!activeWriter.has(String(x.user_id ?? ""))) continue;
+    // Fix (check of 2026-12-30, an article one day early): the day an article is out is the website's "Start/Publish"
+    // date (post_start_date). The day it was written (post_live_date) can be earlier, and for a scheduled article it is.
+    const title = blogText(x.post_title, 160), posted = bdDay(x.post_start_date) || bdPostDay(x);
+    // An article scheduled for later today is not out before its hour
+    const at = String(x.post_start_date ?? "").replace(/[^0-9]/g, "");
+    if (!title || (posted && posted > now) || (posted === now && at.length === 14 && at > clock)) continue; // an article dated in the future is not out yet
+    // The article's own page: the website keeps "blog/the-title" (or only "the-title"). Anything else opens the blog itself.
+    const file = String(x.post_filename ?? "").trim().replace(/^\/+/, "");
+    const page = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,300}$/.test(file) && !file.includes("..") && !file.includes("//") ? (file.startsWith(folder + "/") ? file : folder + "/" + file) : "";
+    let image = String(x.post_image ?? "").trim();
+    if (safe && image.startsWith(site + "/")) image = image.slice(site.length);
+    const audiences: string[] = [];
+    for (const t of String(x.post_tags ?? "").split(",")) { const a = BLOG_AUDIENCE[t.toLowerCase().replace(/[^a-z]/g, "")]; if (a && !audiences.includes(a)) audiences.push(a); }
+    articles.push({ post_id: String(x.post_id ?? ""), title, text: blogText(x.post_content, 400), topic: blogText(x.post_category, 80), posted,
+      image_url: safe && /^\/[A-Za-z0-9._\/-]+$/.test(image) && !image.includes("..") && !image.includes("//") ? site + image : "", link: blogUrl && page ? site + "/" + page : blogUrl, audiences });
+  }
+  articles.sort((a, b) => String(b.posted).localeCompare(String(a.posted)) || Number(b.post_id) - Number(a.post_id));
+  const list = articles.slice(0, 300), topics = [...new Set(list.map((a) => String(a.topic)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  return json(ctx, { ok: true, website_ok: true, total: list.length, articles: list, topics, blog_url: blogUrl });
+}
+
 // One document the freelancer chose to show: a link that works for five minutes
 async function freelancerDoc(ctx: Ctx) {
   const s = await memberSide(ctx);
@@ -14031,6 +14116,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /master/services": return await masterList(ctx, "services");
       case "GET /master/promotions": return await masterList(ctx, "promotions");
       case "GET /master/blog": return await masterList(ctx, "blog");
+      case "GET /master/site-blog": return await siteBlog(ctx); // step 155
       case "GET /master/events": return await masterList(ctx, "events");
       case "POST /ai/key-ask": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_ai_key_ask_set", { p_person: s.person_id, p_side: s.side, p_answer: need(str(ctx.body.answer, 20)) })); }
       case "POST /ai/key": return await aiKeySave(ctx);
