@@ -4,6 +4,11 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
+## Newest (2027-01-01): step 82e, claim listings from a back office import and SOP sets through the Team connector. Release 1 BUILT, NOT RELEASED (docs/briefs/step-82e-prepared-process-pack.md)
+- Release 1 (listings): built and tested on the branch claude/eager-turing-wti83w. Waits for GitHub Tests, the one AI review and Stacey's word. Check file docs/tests/step-82e-r1-claim-import-check.md.
+- Release 2 (next): sets of master SOPs from two sheets, headings by sheet, tools with help centers, areas of law, drafts with no notice, Growth may prepare, the monthly AI budget and its card.
+- Release 3: checklists in sets, linked to their SOP.
+
 ## Newest (2026-12-31): step 155, Community's "Articles" tab lists the Lawfecta blog. RELEASED to the Lawfecta Team as record 95, the site runs f54ce18c (STATUS.md)
 - Done: the brief, migration 0910 (switch community_blog, two settings), the live read from the website, the list with "Browse by audience" and "Topic", the help guide (wave 127), the tests, the check file.
 - Agent check 2026-12-30: 14 of 17. Fixes on the branch (only articles by an active writer, dark red titles, the setting guard), not released: needs GitHub Tests and Stacey's "release", then a second agent run of the corrected check file, then her word for Everyone (the change log entry goes out then).

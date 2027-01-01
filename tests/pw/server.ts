@@ -520,6 +520,15 @@ const deps = {
     // The Lawfecta listing (BD API): reads give a sample listing, updates are recorded for the test
     // Step 82 (pipeline-test.js): one attorney on a claim plan, one on a paid plan, and a number the website does not know
     // Step 155 fix: the writers of the blog's posts. 1 is Lawfecta's blog writer, an active member; 1499 is a writer who is not active.
+    // Step 82e (pipeline-test.js): the members on a claim plan, as imported in the website's back office. Attorney plan 15
+    // holds two attorneys at one firm; freelancer plan 6 holds a freelancer and a company (an agency); agency plan 16 holds none.
+    if (u.includes("/api/v2/user/get?") && u.includes("property=subscription_id")) {
+      const plan = new URL(u).searchParams.get("property_value");
+      const imp = (id: number, x: Record<string, string>) => ({ user_id: String(id), active: "2", listing_type: "Individual", city: "Tulsa", state_code: "OK", signup_date: "2026-12-30 09:00:00", subscription_id: plan, ...x });
+      if (plan === "15") return Response.json({ status: "success", message: [imp(48261, { first_name: "Ida", last_name: "Ivers", company: "Ivers Law", email: "ida@ivers.example", filename: "oklahoma/tulsa/ida-ivers" }), imp(48262, { first_name: "Jo", last_name: "Jung", company: "Ivers Law", email: "jo@ivers.example" })] });
+      if (plan === "6") return Response.json({ status: "success", message: [imp(48263, { first_name: "Kit", last_name: "Kane", email: "kit@kane.example", city: "Norman" }), imp(48264, { first_name: "", last_name: "", company: "Kane Support Co", listing_type: "Company", email: "team@kanesupport.example" })] });
+      return Response.json({ status: "error", message: "User not found" });
+    }
     if (u.endsWith("/api/v2/user/get/1")) return Response.json({ status: "success", message: [{ user_id: 1, active: "2" }] });
     if (u.endsWith("/api/v2/user/get/1499")) return Response.json({ status: "success", message: [{ user_id: 1499, active: "3" }] });
     if (u.endsWith("/api/v2/user/get/4821")) return Response.json({ status: "success", message: [{ user_id: 4821, first_name: "Cal", last_name: "Claim", company: "Claim Family Law", city: "Austin", state_code: "TX", website: "claimlaw.example", filename: "texas/austin/cal-claim", subscription_id: "15", signup_date: "2026-11-02 09:00:00", profession_id: "40", email: "cal@claimlaw.example" }] });

@@ -148,6 +148,46 @@ async function teamRequest() {
     ok(!(await sr(p, `return [...r.querySelectorAll(".nl-side .nl-item")].map((b) => b.innerText.trim())`)).includes("Members"), "the role opens nothing in the member app: no Members page in the menu");
     await s.ctx.close();
 
+    // ---------- Step 82e: listings imported in the website's back office ----------
+    s = await open(browser, "DELA-Admin", OWNER, "&tab=pipeline"); p = s.page;
+    await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await dela(p).locator("#pipe-profile-links #pl-count").waitFor({ timeout: 20000 });
+    st = await sr(p, `const c = r.querySelector("#pipe-profile-links"); return { btn: c.querySelector("#pl-import").textContent, copy: c.querySelector("#pl-copy-all").textContent, note: c.querySelector("#pl-import-note").textContent, heads: [...c.querySelectorAll("#pl-list thead th")].map((t) => t.textContent), rows: [...c.querySelectorAll("#pl-list tbody tr")].map((t) => [...t.children].slice(0, 3).map((d) => d.innerText.split("\\n").join(" / ")).join(" | ")), count: c.querySelector("#pl-count").textContent }`);
+    ok(st.btn === "Read new listings from the website" && st.copy === "Copy the list for a sheet" && st.note.includes("Nothing is changed on the website and nobody is emailed."), "the Profile links card has the button \"Read new listings from the website\" and says it changes nothing");
+    ok(st.heads.join("|") === "Listing|Kind|Where|Link" && st.count === "4 listings", "the list has a Kind column: " + st.heads.join(", ") + "; " + st.count);
+    ok(st.rows.some((x) => x.includes("Ida Ivers") && x.includes("| Attorney | Tulsa, OK")) && st.rows.some((x) => x.includes("Kane Support Co") && x.includes("| Agency |")) && st.rows.some((x) => x.includes("Kit Kane") && x.includes("| Freelancer | Norman, OK")), "attorney, freelancer and agency listings each say their kind: " + st.rows.join(" ; "));
+    ok((await sql("select count(*)::int n from claim_listings where bd_member_id between 48261 and 48264"))[0].n === 0, "looking at the list keeps nothing");
+    await dela(p).locator("#pl-import").click();
+    await dela(p).locator("#pl-import-summary").waitFor({ timeout: 20000 });
+    st = await sr(p, `return r.querySelector("#pl-import-summary").textContent`);
+    ok(st.includes("Read 4 claim listings from the website") && st.includes("New: 4. Already kept: 0.") && st.includes("2 attorneys") && st.includes("1 freelancer") && st.includes("1 agency") && st.includes("Attorneys added to the pipeline as \"listing built\": 2."), "the read says what it found: " + st.slice(0, 260).split("\n").join(" / "));
+    ok(st.includes("48261 | attorney | Ida Ivers | Ivers Law | Tulsa, OK | https://www.lawfecta.co/claim?m=48261") && !st.includes("@"), "each new listing with its public link, and no email address");
+    let kept = await sql("select l.bd_member_id, l.kind, l.status, b.source from claim_listings l join claim_batches b on b.id = l.batch_id where l.bd_member_id between 48261 and 48264 order by 1");
+    ok(kept.map((x) => x.kind + ":" + x.status + ":" + x.source).join(",") === "attorney:created:import,attorney:created:import,freelancer:created:import,agency:created:import", "the four listings are kept, each with its kind");
+    ok((await sql("select count(*)::int n from pipeline_attorneys where bd_member_id in (48261, 48262)"))[0].n === 2 && (await sql("select count(*)::int n from pipeline_attorneys where bd_member_id in (48263, 48264)"))[0].n === 0, "the two attorneys are in the pipeline, the freelancer and the agency are not");
+    await dela(p).locator("#pl-kind").selectOption("attorney");
+    st = await sr(p, `const c = r.querySelector("#pipe-profile-links"); return { count: c.querySelector("#pl-count").textContent, rows: c.querySelectorAll("#pl-list tbody tr").length }`);
+    ok(st.count === "2 listings of 4" && st.rows === 2, "the kind filter shows the attorneys only: " + st.count);
+    await dela(p).locator("#pl-copy-all").click();
+    const clip = await p.evaluate(() => navigator.clipboard.readText());
+    const lines = clip.split("\n");
+    ok(lines.length === 3 && lines[0] === "Member number\tKind\tName\tCompany\tCity\tState\tPublic link" && lines.includes("48261\tAttorney\tIda Ivers\tIvers Law\tTulsa\tOK\thttps://www.lawfecta.co/claim?m=48261") && lines.includes("48262\tAttorney\tJo Jung\tIvers Law\tTulsa\tOK\thttps://www.lawfecta.co/claim?m=48262"), "\"Copy the list for a sheet\" copies the listings shown, one row each with the public link: " + lines[1]);
+    await p.screenshot({ path: path.join(SHOTS, "82e-import.png"), fullPage: true });
+    await dela(p).locator("#pl-import").click();
+    await p.waitForFunction(() => { const x = document.querySelector(".dela-host").shadowRoot.querySelector("#pl-import-summary"); return x && x.textContent.includes("New: 0. Already kept: 4."); }, null, { timeout: 20000 });
+    ok(true, "reading again keeps nothing new");
+    await s.ctx.close();
+    // A person with the role "growth": allowed while the setting says so, refused in plain words when it does not
+    await sql("update settings set value = 'false' where key = 'claim.growth_manages'; select 1");
+    s = await open(browser, "DELA-Admin", GROWTH, "&tab=pipeline"); p = s.page;
+    await dela(p).locator("#pipe-profile-links #pl-count").waitFor({ timeout: 20000 });
+    await dela(p).locator("#pl-import").click();
+    await p.waitForTimeout(1200);
+    st = await sr(p, `return { sum: !!r.querySelector("#pl-import-summary"), text: r.querySelector(".dela").innerText }`);
+    ok(!st.sum && /owner/i.test(st.text), "with the setting at No, a person with the role \"growth\" is told only the owner can");
+    await sql("update settings set value = 'true' where key = 'claim.growth_manages'; select 1");
+    await s.ctx.close();
+
     // ---------- The approval screen of the Team connector ----------
     let req = await teamRequest();
     s = await open(browser, "DELA-App", OWNER, "&tab=connect&req=" + encodeURIComponent(req)); p = s.page;

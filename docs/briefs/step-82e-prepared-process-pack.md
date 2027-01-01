@@ -172,6 +172,31 @@ Cost: 50 attorneys with a set of 3 documents are 3 AI calls (under 1 dollar at t
 
 Releases, revised: 1 the listings (unchanged); 2 sets of master SOPs, headings by CSV, tools and help centers, areas of law, the budget, team access; 3 checklists in sets, linked to their SOP. Estimate with the agents: one, three and one and a half working days, five and a half in all.
 
+## Release 1 as built (2027-01-01, acceleration mode: Claude's questions and answers)
+
+Stacey 2027-01-01: "build step 82e". Release 1 is built on the site's commit c91f4570 (release record 96). Migration 0930_claim_imported.
+
+What it does:
+- Settings, section Pipeline: "Claim listings: the website plan numbers that are claim plans, for each kind of listing" (claim.plans_by_kind). Attorneys, freelancers and agencies each have their own list of plans. The pipeline follows it. The two older settings are no longer read, except as the starting values.
+- Pipeline page, card "Profile links": the button "Read new listings from the website". One list read of the website for each claim plan. Each new listing is kept in Dela AI, checked for duplicates and for people who asked not to be listed, and every attorney listing joins the pipeline as "Listing built". The list has a "Kind" column, a kind filter and "Copy the list for a sheet" (member number, kind, name, company, city, state, public link).
+- Team connector: two new tools. claim_import_check does the same read and answers with the counts, the flagged listings and each new listing's public link. claim_public_links lists kept listings with their public links, from Dela AI's copy, with no website read.
+- claim_listing_fix, claim_listing_remove and claim_links_make now work on a listing imported in the back office. A claim link for a listing read in the last 24 hours (claim.import_fresh_hours) needs no second website read.
+
+Questions Claude answered:
+1. Change the shape of the old setting claim.plan_ids, or add a new one? A new one (claim.plans_by_kind). Older code keeps working if a release is rolled back.
+2. Where are imported listings kept? In the same table as listings Dela AI creates, in an "import" batch, so every claim tool works on them. They do not count toward the daily limit on listings Dela AI creates.
+3. Is the same website a duplicate? No. Two attorneys at one firm share a website. A duplicate is the same email, or the same name and state.
+4. What happens to a flagged listing? It is kept and reported. Nothing on the website is changed. Someone who asked not to be listed is kept out of the pipeline, and the team is told to take the listing down.
+5. A plan named under two kinds? It counts once, for the first of attorney, freelancer, agency. A company on a freelancer claim plan is an agency.
+6. A listing taken down before and active again on the website? Reported, and left taken down in Dela AI.
+7. A Brilliant Directories plugin? Not built. The list read covers it with no code on the website.
+8. Who may run the read? The owner, and the role Growth while the setting "Growth manages claim listings" is Yes. Same rule as the other claim tools.
+9. How many website calls? One for each claim plan per 100 listings. Three plans with under 100 listings each is three calls.
+
+Tests: supabase/tests/claim_import_test.sql, supabase/functions/api/pipeline_test.ts (the step 82e test), tests/pw/pipeline-test.js (the Profile links card). Check file: docs/tests/step-82e-r1-claim-import-check.md.
+
+Only real use can prove: the website's list by plan returns the fields the read uses (name, company, city, state, email, listing type, sign-up date) for members imported by CSV (docs/PILOT_CHECKS.md 82e-1).
+
 ## Who
 - Stacey (owner) and everyone with the team role "Growth" (Michelle), each in her own Claude or ChatGPT through the Lawfecta Team connector (/mcp/admin).
 - The people listed: attorneys, freelancers and agencies with a claim listing on Lawfecta (www.lawfecta.co).

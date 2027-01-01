@@ -1408,30 +1408,61 @@
     card.appendChild(h("p", { class: "small muted", text: "The website's profile pages now open these Dela AI pages, so the old website profile never shows. Share a claim listing's link with the person; they claim it with a code sent to the listing's email. For a private link that you can track, use \"Make claim links\" above." }));
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("b", { text: "Any member:" }), one));
     card.appendChild(oneOut);
-    var filter = h("input", { id: "pl-filter", "aria-label": "Search claim listings", placeholder: "Search by name, city or member number", style: "max-width:360px;margin-top:10px" });
+    var filter = h("input", { id: "pl-filter", "aria-label": "Search claim listings", placeholder: "Search by name, city or member number", style: "max-width:360px" });
     var listBox = h("div", { id: "pl-list" }, h("p", { class: "muted small", text: "Loading the claim listings from the website..." }));
+    // Step 82e: after an import in the website's back office, one click keeps the new listings, checks them and puts
+    // the attorneys in the pipeline; the list can be copied into a sheet with each listing's public link
+    var KIND = { attorney: "Attorney", freelancer: "Freelancer", agency: "Agency" };
+    var kindSel = h("select", { id: "pl-kind", "aria-label": "Kind of listing", style: "max-width:180px" }, h("option", { value: "", text: "All kinds" }), h("option", { value: "attorney", text: "Attorneys" }), h("option", { value: "freelancer", text: "Freelancers" }), h("option", { value: "agency", text: "Agencies" }));
+    var importOut = h("div", { id: "pl-import-out", role: "status", "aria-live": "polite" });
+    var importBtn = h("button", { class: "blue", type: "button", id: "pl-import" }, "Read new listings from the website");
+    var copyAll = h("button", { class: "ghost", type: "button", id: "pl-copy-all", disabled: true }, "Copy the list for a sheet");
+    var shown = [];
+    importBtn.addEventListener("click", function () {
+      importBtn.disabled = true; D.clear(importOut); importOut.appendChild(h("p", { class: "muted small", text: "Reading the claim listings from the website..." }));
+      api.post("/admin/claims/import", {}).then(check).then(function (r) {
+        D.clear(importOut);
+        importOut.appendChild(h("pre", { id: "pl-import-summary", class: "small", style: "white-space:pre-wrap;margin:8px 0;padding:10px;border:1px solid var(--line,#ddd);border-radius:8px;max-height:320px;overflow:auto", text: r.summary || "" }));
+        ok("Read " + (r.read || 0) + " listings: " + (r["new"] || 0) + " new"); load();
+      }).catch(function (e) { D.clear(importOut); fail(e); }).then(function () { importBtn.disabled = false; });
+    });
+    copyAll.addEventListener("click", function () {
+      var cell = function (v) { return String(v == null ? "" : v).split("\t").join(" ").split("\n").join(" "); };
+      var text = ["Member number", "Kind", "Name", "Company", "City", "State", "Public link"].join("\t") + "\n" + shown.map(function (x) { return [x.bd_member_id, KIND[x.kind] || "", x.name, x.company, x.city, x.state, x.url].map(cell).join("\t"); }).join("\n");
+      try { navigator.clipboard.writeText(text); ok("Copied " + shown.length + " listings. Paste them into a sheet."); } catch (e) { ok("Copying is blocked in this browser"); }
+    });
     card.appendChild(h("h3", { style: "margin:14px 0 6px", text: "Claim listings" }));
-    card.appendChild(filter); card.appendChild(listBox);
+    card.appendChild(h("p", { class: "small muted", id: "pl-import-note", text: "After you import members in the website's back office on a claim plan, click \"Read new listings from the website\". Dela AI keeps each new listing, checks it for duplicates and for people who asked not to be listed, and puts every attorney listing in the pipeline as \"Listing built\". Nothing is changed on the website and nobody is emailed." }));
+    card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px" }, importBtn, copyAll));
+    card.appendChild(importOut);
+    card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px" }, filter, kindSel));
+    card.appendChild(listBox);
     var all = [];
     var drawList = function () {
       D.clear(listBox);
-      var q = String(filter.value || "").toLowerCase().trim();
-      var rows = all.filter(function (x) { return !q || [x.name, x.company, x.city, x.state, String(x.bd_member_id)].join(" ").toLowerCase().indexOf(q) >= 0; });
+      var q = String(filter.value || "").toLowerCase().trim(), k = kindSel.value;
+      var rows = all.filter(function (x) { return (!k || x.kind === k) && (!q || [x.name, x.company, x.city, x.state, String(x.bd_member_id)].join(" ").toLowerCase().indexOf(q) >= 0); });
+      shown = rows; copyAll.disabled = !rows.length;
       if (!rows.length) { listBox.appendChild(h("p", { class: "muted", text: all.length ? "No claim listing matches." : "No claim listings on the website." })); return; }
-      listBox.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Listing" }), h("th", { text: "Where" }), h("th", { text: "Link" }))),
+      listBox.appendChild(h("p", { class: "muted small", id: "pl-count", text: rows.length + (rows.length === 1 ? " listing" : " listings") + (rows.length === all.length ? "" : " of " + all.length) }));
+      listBox.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Listing" }), h("th", { text: "Kind" }), h("th", { text: "Where" }), h("th", { text: "Link" }))),
         h("tbody", null, rows.slice(0, 300).map(function (x) {
           return h("tr", null, h("td", null, h("strong", { text: x.name || "Member " + x.bd_member_id }), h("div", { class: "muted small", text: (x.company && x.company !== x.name ? x.company + ", " : "") + "member " + x.bd_member_id })),
+            h("td", { text: KIND[x.kind] || "" }),
             h("td", { text: [x.city, x.state].filter(Boolean).join(", ") }),
             h("td", null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center" }, h("a", { class: "small", href: x.url, target: "_blank", rel: "noopener", text: "Open" }), copyBtn(x.url, "Copy the claim link for " + (x.name || x.bd_member_id)))));
         })))));
-      if (rows.length > 300) listBox.appendChild(h("p", { class: "muted small", text: "Showing the first 300. Search to narrow the list." }));
+      if (rows.length > 300) listBox.appendChild(h("p", { class: "muted small", text: "Showing the first 300. Search to narrow the list. \"Copy the list for a sheet\" copies all " + rows.length + "." }));
     };
-    filter.addEventListener("input", drawList);
-    api.get("/admin/profile-links").then(check).then(function (r) {
-      all = r.listings || []; base.profile = r.profile_base || ""; base.claim = r.claim_base || "";
-      drawList(); showOne();
-      if (r.complete === false) listBox.insertBefore(h("p", { class: "notice", text: "The website did not answer for every plan, so this list may be short. Reload the page to try again." }), listBox.firstChild);
-    }).catch(function (e) { D.clear(listBox); fail(e); });
+    filter.addEventListener("input", drawList); kindSel.addEventListener("change", drawList);
+    var load = function () {
+      api.get("/admin/profile-links").then(check).then(function (r) {
+        all = r.listings || []; base.profile = r.profile_base || ""; base.claim = r.claim_base || "";
+        drawList(); showOne();
+        if (r.complete === false) listBox.insertBefore(h("p", { class: "notice", text: "The website did not answer for every plan, so this list may be short. Reload the page to try again." }), listBox.firstChild);
+      }).catch(function (e) { D.clear(listBox); fail(e); });
+    };
+    load();
     return card;
   }
   // ---------- Step 90a: Move members (docs/briefs/step-90-member-move.md) ----------
@@ -4467,7 +4498,7 @@
     pipeline_stalled: "Attorneys who have gone too long without the next step, oldest first. This is the follow-up list. \"Record follow-up\" writes down that someone reached out; it sends nothing.",
     pipeline_add: "Type website member numbers (the member ID in Brilliant Directories). Dela AI reads each listing from the website and adds the attorney. Adding again refreshes the listing's facts.",
     pipeline_list: "Every attorney in the pipeline with the stage they are at and the day each stage was reached. An empty day means it has not happened. \"Take off the list\" removes someone added by mistake or for a test from the list and the counts; nothing is deleted, and adding the number again puts them back.",
-    pipeline_profile_links: "Every claim listing on the website with its claim page link, ready to copy and share, and the link to any member's Dela AI page by member number. The website's own profile pages now send visitors to these pages, so the old website profile never shows.",
+    pipeline_profile_links: "Every claim listing on the website with its claim page link, ready to copy and share, and the link to any member's Dela AI page by member number. The website's own profile pages now send visitors to these pages, so the old website profile never shows. After you import members in the website's back office on a claim plan, click \"Read new listings from the website\": Dela AI keeps each new listing, checks it for duplicates and for people who asked not to be listed, and puts every attorney listing in the pipeline as \"Listing built\". \"Copy the list for a sheet\" copies the listings you see, with member number, kind, name, company, city, state and public link. Which website plans are claim plans is set under Settings, section Pipeline.",
     pipeline_activity: "Each thing the team or Dela AI did with claim listings and the pipeline on the day you pick: sheets checked, listings created, corrected or taken down, claim links made, profile sections written, attorneys added, emails and follow-ups recorded, and listings claimed by their members. Each line shows the website member number and who did it. Nothing is emailed.",
     pipeline_prepared: "Claim listings the team prepared from a spreadsheet through the Team connector in ChatGPT or Claude: services, promotions, articles, headline, summary, experience and skills. While the setting \"profile sections the team writes show on the claim page at once\" is Yes, they show at once; otherwise drafts wait for approval. Approve or take one back here; when the person claims, the approved sections become their own profile, and its promotions and articles wait on their Profile page for them to add.",
     pipeline_claim_links: "Private links to the Dela AI claim page, one for each claim listing. The person opens the link, gets a 6-digit code at the listing's email, and claims it with no password. They move to the Free plan with a trial (Pro, Attorney Pro or Agency Business), and Dela AI fills their profile from the listing. Links never expire: one stops working when the listing is claimed, taken down, or made inactive on the website. A claim listing's own page can also carry a \"Claim this listing\" button.",
