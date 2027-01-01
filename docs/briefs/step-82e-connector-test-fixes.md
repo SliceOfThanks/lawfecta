@@ -38,3 +38,6 @@ The test showed the flow works and the documents had faults an attorney would no
 ## Not in this release
 - A Lawfecta Team note for Clio on the Tech catalog page (Dela AI uses that note before any help page).
 - The budget holding an old run's amount.
+
+## Released
+2027-01-01, release record 102: commit a53f7a218b501b9ac3eacc57616c419f902e5b11, api function 291, migration 0936_pipeline_one_cost_per_run. GitHub Tests run 53209712258 passed. AI review issue 176 marked nothing "Must fix". Its open items are in STATUS.md.
