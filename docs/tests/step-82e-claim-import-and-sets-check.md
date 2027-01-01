@@ -105,7 +105,7 @@ Expect: these five rows are there. Copy the value of each into your report.
 Go to: https://www.lawfecta.co/dela-admin?tab=pipeline
 Find: the card with the bold heading "AI budget for prepared documents". It is the third card on the page, right under the card "This week by stage". The name of the month is at the right end of its heading.
 Do: nothing. Read the card.
-Expect: a table with four column headings: "Budget this month", "Spent", "Left", "About how many more documents". One row under them with three dollar amounts and a whole number. "Budget this month" is the dollars from step 10 (for example $80.00). "Left" is the budget minus "Spent". Copy the four values into your report.
+Expect: a table with four column headings: "Budget this month", "Spent", "Left", "About how many more documents". One row under them with three dollar amounts and a whole number. "Budget this month" is the dollars from step 10 (for example $80.00). "Left" is the budget minus "Spent" (and minus the amount on the line "Set aside for a draft that is running now", if that line shows). Copy the four values into your report.
 
 12. Where to change the budget
 Go to: stay on the page, in the same card.

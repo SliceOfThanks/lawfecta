@@ -12093,8 +12093,11 @@ async function setBasics(ctx: Ctx, actor: string, set = "") {
   return { r, subjects: readSubjects(r.subjects), areas: readAreas(r.practice_areas), most: Number(r.docs_per_attorney) || 3 };
 }
 // The draft could not be kept: what the AI cost is still recorded. The answer is null, as for any draft that was not kept.
-async function setSpendOnly(ctx: Ctx, actor: string, master: string, model: string, inTok: number, outTok: number): Promise<null> {
-  await rpc(ctx, "dela_pipeline_spend_add", { p_actor: actor, p_master: master, p_model: model, p_in: inTok, p_out: outTok }).catch(() => null);
+const SET_NEWER = "A newer draft of this document started while this one was running, so this one was not kept. Its cost is counted. Look at the set to see the newer draft.";
+// The run number a draft was started with (AI review 173): its end and its cost say which draft they belong to
+const setRun = (st: Record<string, any>): number | null => (Number.isInteger(st?.run) ? Number(st.run) : null);
+async function setSpendOnly(ctx: Ctx, actor: string, master: string, model: string, inTok: number, outTok: number, run: number | null): Promise<null> {
+  await rpc(ctx, "dela_pipeline_spend_add", { p_actor: actor, p_master: master, p_model: model, p_in: inTok, p_out: outTok, p_run: run }).catch(() => null);
   return null;
 }
 // Logins and passwords, ID and account numbers, contact details and client names, taken out of a sheet's free text
@@ -12175,7 +12178,7 @@ async function setDraft(ctx: Ctx, actor: string, a: Record<string, any>) {
   // The same scrubs as any material an attorney uploads, before the AI sees it
   const material = setTidy(["What the Lawfecta Team asked for:\n" + asked, ...parts].join("\n\n"));
   const end = (body: DocBody | null, model: string, inTok: number, outTok: number, problem: string) => rpc<Record<string, any>>(ctx, "dela_pipeline_master_done",
-    { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: notes, p_problem: problem }).catch(() => setSpendOnly(ctx, actor, String(st.id), model, inTok, outTok));
+    { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: notes, p_problem: problem, p_run: setRun(st) }).catch(() => setSpendOnly(ctx, actor, String(st.id), model, inTok, outTok, setRun(st)));
   const { provider, model } = await lawfectaMain(ctx);
   const log = { person_id: actor, side: "attorney", task: "chat", source: "lawfecta", provider, model };
   let ai: LfResult;
@@ -12207,7 +12210,7 @@ async function setDraft(ctx: Ctx, actor: string, a: Record<string, any>) {
     if (chart && !swimOver(chart, lim) && chart.boxes.length === body.steps.length) body.swimlane = chart;
   }
   const r = await end(body, ai.model, ai.input_tokens, ai.output_tokens, "");
-  if (!r?.ok) throw new ToolError("Dela AI drafted the document and could not keep it. Try again.");
+  if (!r?.ok) throw new ToolError(r?.reason === "superseded" ? SET_NEWER : "Dela AI drafted the document and could not keep it. Try again.");
   return { ok: true, already: false, id: r.id, set: d.set, title: body.title, heading: d.heading, order: d.order, practice_area: d.practice_area, version: r.version, roles: stepRoles(body), chart: !!body.swimlane,
     steps: body.steps.map((x) => ({ role: x.role, text: x.text, tool: x.system })), tools: notes, cost_cents: r.cost_cents, budget: r.budget };
 }
@@ -12216,7 +12219,7 @@ async function setDraftChecklist(ctx: Ctx, actor: string, d: { set: string }, st
   const sop = st.sop?.body as DocBody | undefined;
   const lim = await checklistLimits(ctx);
   const end = (body: Record<string, unknown> | null, model: string, inTok: number, outTok: number, problem: string) => rpc<Record<string, any>>(ctx, "dela_pipeline_master_done",
-    { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: [], p_problem: problem }).catch(() => setSpendOnly(ctx, actor, String(st.id), model, inTok, outTok));
+    { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: [], p_problem: problem, p_run: setRun(st) }).catch(() => setSpendOnly(ctx, actor, String(st.id), model, inTok, outTok, setRun(st)));
   if (!sop || !Array.isArray(sop.steps) || !sop.steps.length || !lim) { await end(null, "", 0, 0, "The SOP or the checklist settings could not be read"); throw new ToolError("Dela AI could not read the SOP this checklist is for. Nothing was drafted and nothing was spent."); }
   const o: GenOpts = { maxItems: lim.maxItems, maxChars: lim.itemMaxChars, roles: stepRoles(sop).slice(0, 40), agency: false };
   const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : []);
@@ -12241,7 +12244,7 @@ async function setDraftChecklist(ctx: Ctx, actor: string, d: { set: string }, st
   const items = out.items.map((x, i) => ({ id: "i" + (i + 1), text: clean(x.text), required: x.required, role: x.role, section: clean(x.section) }));
   const title = String(st.title ?? "") || String(sop.title ?? "") + " checklist";
   const r = await end({ schema: 2, type: "checklist", title, items, roles: [] }, ai.model, ai.input_tokens, ai.output_tokens, "");
-  if (!r?.ok) throw new ToolError("Dela AI drafted the checklist and could not keep it. Try again.");
+  if (!r?.ok) throw new ToolError(r?.reason === "superseded" ? SET_NEWER : "Dela AI drafted the checklist and could not keep it. Try again.");
   return { ok: true, already: false, id: r.id, set: d.set, type: "checklist", for_sop: String(st.sop?.title ?? ""), title, heading: String(st.heading ?? ""), order: Number(st.sort) || 0, practice_area: String(st.practice_area ?? ""), version: r.version,
     roles: [...new Set(items.map((x) => x.role).filter(Boolean))], chart: false, steps: items.map((x) => ({ role: x.role, text: (x.section ? x.section + ": " : "") + x.text, tool: "" })), tools: [], cost_cents: r.cost_cents, budget: r.budget };
 }
@@ -13044,7 +13047,9 @@ async function profileLinks(ctx: Ctx, actor: string) {
   out.sort((a, b) => Number(b.bd_member_id) - Number(a.bd_member_id));
   // The flag Dela AI keeps for a listing (asked not to be listed, a duplicate, already a member), for the page and the copied sheet
   // AI review 172: when the flags cannot be read the page is told so, and it warns and does not copy a sheet without them
-  const flags = await rpc<Record<string, string>>(ctx, "dela_claim_flags", { p_actor: actor, p_ids: out.map((x) => Number(x.bd_member_id)) }).catch(() => null);
+  const flags = await rpc<Record<string, string>>(ctx, "dela_claim_flags", { p_actor: actor, p_ids: out.map((x) => Number(x.bd_member_id)) })
+    // AI review 173: "you may not" is a refusal, and only an outage counts as "the flags could not be read"
+    .catch((e) => { if (/forbidden/i.test(String((e as Error)?.message ?? e))) throw e; return null; });
   const flagsOk = !!flags && typeof flags === "object";
   for (const x of out) x.flag = flagsOk ? String((flags as Record<string, string>)[String(x.bd_member_id)] ?? "") : "";
   return { ok: true, complete, flags_ok: flagsOk, listings: out, profile_base: site + "/profile?m=", claim_base: site + "/claim?m=" };

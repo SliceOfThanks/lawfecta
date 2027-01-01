@@ -1433,7 +1433,7 @@
       var cell = function (v) { var t = String(v == null ? "" : v).split("\t").join(" ").split("\n").join(" ").split("\r").join(" "); var c = t.trim().charAt(0); return c !== "" && "=+-@\"".indexOf(c) >= 0 ? "'" + t : t; };
       var text = ["Member number", "Kind", "Name", "Company", "City", "State", "Public link", "Flag"].join("\t") + "\n" + shown.map(function (x) { return [x.bd_member_id, KIND[x.kind] || "", x.name, x.company, x.city, x.state, x.url, x.flag || ""].map(cell).join("\t"); }).join("\n");
       var n = shown.length, blocked = function () { ok("Copying is blocked in this browser"); };
-      try { navigator.clipboard.writeText(text).then(function () { ok("Copied " + n + " listings. Paste them into a sheet."); }, blocked); } catch (e) { blocked(); }
+      try { navigator.clipboard.writeText(text).then(function () { ok(n === 1 ? "Copied 1 listing. Paste it into a sheet." : "Copied " + n + " listings. Paste them into a sheet."); }, blocked); } catch (e) { blocked(); }
     });
     card.appendChild(h("h3", { style: "margin:14px 0 6px", text: "Claim listings" }));
     card.appendChild(h("p", { class: "small muted", id: "pl-import-note", text: "After you import members in the website's back office on a claim plan, click \"Read new listings from the website\". Dela AI keeps each new listing, checks it for duplicates and for people who asked not to be listed, and puts every attorney listing in the pipeline as \"Listing built\". Nothing is changed on the website and nobody is emailed." }));

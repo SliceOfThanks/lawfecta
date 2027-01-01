@@ -726,6 +726,20 @@ Deno.test("Step 82e: listings imported in the website's back office are read in 
     const down = (await call("GET", "/admin/profile-links", owner.token)).body;
     assertEquals([down.ok, down.flags_ok, (down.listings as Array<Record<string, any>>).find((x) => x.bd_member_id === W(77))?.flag], [true, false, ""], "a flag lookup that fails is said, not hidden");
   } finally { await pool.query("alter function dela_claim_flags_away(uuid, bigint[]) rename to dela_claim_flags"); }
+  // AI review 173: "you may not" is a refusal, never "the flags could not be read" over a full list
+  assertEquals((await call("GET", "/admin/profile-links", support.token)).status, 403, "a team role without the pipeline gets no list");
+  await pool.query("alter function dela_claim_flags(uuid, bigint[]) rename to dela_claim_flags_away");
+  await pool.query("create function dela_claim_flags(p_actor uuid, p_ids bigint[]) returns jsonb language plpgsql as $$ begin raise exception 'forbidden'; end $$");
+  try {
+    const no = await call("GET", "/admin/profile-links", owner.token);
+    assertEquals([no.status, no.body?.listings], [403, undefined], "a refused flag lookup refuses the list");
+  } finally {
+    await pool.query("drop function dela_claim_flags(uuid, bigint[])");
+    await pool.query("alter function dela_claim_flags_away(uuid, bigint[]) rename to dela_claim_flags");
+  }
+  // and the server never reads a flag without saying who asks
+  const src = await Deno.readTextFile(new URL("./app.ts", import.meta.url));
+  assertEquals([...src.matchAll(/"dela_claim_flags",\s*\{([^}]*)\}/g)].map((x) => x[1].includes("p_actor")), [true], "every flag lookup in the server names the person asking");
 
   // Step 82e follow-up: the website answers for every plan but one. What it answered is kept, and the answer names the plan.
   planDown = "21";
@@ -977,6 +991,31 @@ Deno.test("Step 82e: sets of master documents from two sheets: checked before an
   await pool.query("update feature_switches set state = $1 where key = 'usage_limits_enforced'", [limitsWas]);
   for (const w of libWas) await pool.query("update feature_switches set state = $1 where key = $2", [w.state, w.key]);
   // The limit goes back to 60 in the teardown: the owner has made well over 60 calls in this minute, and the next test still calls as the owner
+});
+
+Deno.test("AI review 173: the fallback record of a draft's cost waits for a save that is still running, and one run is counted once", async () => {
+  await pool.query("update feature_switches set state = 'everyone' where key = 'pipeline_prefill'");
+  await pool.query("update pipeline_masters set drafting_since = null");
+  const st = await rpc("dela_pipeline_master_start", { p_actor: owner.id, p: { set: "Two at once", doc_key: "sop|own||two", title: "Two at once" } });
+  assertEquals([st.ok, st.run], [true, 1], JSON.stringify(st));
+  const spent = async () => (await one("select count(*)::int n, coalesce(sum(micros), 0)::int m from pipeline_spend where master_id = $1", [st.id]));
+  // One connection saves the end of the draft and has not finished; a second one sends the fallback for the same run
+  const a = await pool.connect();
+  let late: Promise<any> | null = null, settled = false;
+  try {
+    await a.query("begin");
+    await a.query("select dela_pipeline_master_done($1, $2, $3::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '', 1)", [owner.id, st.id, JSON.stringify({ title: "Two at once", steps: [{ text: "One" }] })]);
+    late = rpc("dela_pipeline_spend_add", { p_actor: owner.id, p_master: st.id, p_model: "claude-opus-5-6", p_in: 1000, p_out: 500, p_run: 1 }).then((x) => { settled = true; return x; }, (e) => { settled = true; return { error: String(e) }; });
+    await new Promise((r) => setTimeout(r, 700));
+    assertEquals(settled, false, "the fallback waits while the save is running");
+    await a.query("commit");
+  } catch (e) { await a.query("rollback").catch(() => null); await late; throw e; } finally { a.release(); }
+  const back = await late;
+  assertEquals(back.reason, "already_counted", JSON.stringify(back));
+  const s1 = await spent();
+  assertEquals(s1.n, 1, "the run is counted once");
+  assertEquals((await one("select status, drafting_since is null as done, cost_micros::int c from pipeline_masters where id = $1", [st.id])), { status: "drafted", done: true, c: s1.m });
+  await pool.query("update feature_switches set state = 'off' where key = 'pipeline_prefill'");
 });
 
 Deno.test("the role is checked on every call: taken away, the connection stops at once", async () => {

@@ -187,6 +187,7 @@ async function teamRequest() {
     // on its way to the page is given such values here.
     let linksMode = "formula";
     await p.route("**/admin/profile-links*", async (route) => {
+      if (linksMode === "down") { await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ ok: false, error: "server_error" }) }); return; }
       const res = await route.fetch(); const j = await res.json();
       for (const x of j.data.listings || []) {
         if (linksMode === "formula" && String(x.bd_member_id) === "48262") { x.company = "=HYPERLINK(1)"; x.name = "+Jo Jung"; x.city = "-"; x.state = "@OK"; }
@@ -194,6 +195,7 @@ async function teamRequest() {
         if (linksMode === "noflags") x.flag = "";
       }
       if (linksMode === "noflags") j.data.flags_ok = false;
+      if (linksMode === "short") j.data.complete = false;
       const hd = Object.assign({}, res.headers()); delete hd["content-length"]; delete hd["content-encoding"];
       await route.fulfill({ status: 200, headers: hd, body: JSON.stringify(j) });
     });
@@ -205,6 +207,39 @@ async function teamRequest() {
     ok(clip3.includes("48262\tAttorney\t'+Jo Jung\t'=HYPERLINK(1)\t'-\t'@OK\thttps://www.lawfecta.co/claim?m=48262\tAsked not to be listed. Do not contact.") && !clip3.some((x) => x.split("\t").some((c) => c !== "" && "=+-@".includes(c.charAt(0)))),
       "a cell that starts like a formula is copied with a quote in front: " + clip3.find((x) => x.startsWith("48262")));
     ok(clip3.some((x) => x.startsWith("48261\t") && x.includes("\t'\"=1+1\"\t' =2\t")), "and so is one that starts with a double quote or a space before the sign: " + clip3.find((x) => x.startsWith("48261")));
+    // One listing is counted as one: "Copied 1 listing. Paste it into a sheet."
+    const toastIs = (t) => p.waitForFunction((want) => [...document.querySelector(".dela-host").shadowRoot.querySelectorAll(".toast")].some((x) => x.textContent === want), t, { timeout: 10000 }).then(() => true, () => false);
+    await dela(p).locator("#pl-filter").fill("48261");
+    st = await sr(p, `const c = r.querySelector("#pipe-profile-links"); return { count: c.querySelector("#pl-count").textContent, rows: c.querySelectorAll("#pl-list tbody tr").length }`);
+    ok(st.count === "1 listing of 4" && st.rows === 1, "a search by member number leaves one listing: " + st.count);
+    await dela(p).locator("#pl-copy-all").click();
+    ok(await toastIs("Copied 1 listing. Paste it into a sheet."), "copying one listing says \"Copied 1 listing. Paste it into a sheet.\"");
+    ok((await p.evaluate(() => navigator.clipboard.readText())).split("\n").length === 2, "and the sheet has the heading row and that one listing");
+    await dela(p).locator("#pl-filter").fill("");
+    await dela(p).locator("#pl-copy-all").click();
+    ok(await toastIs("Copied 4 listings. Paste them into a sheet."), "copying four still says \"Copied 4 listings. Paste them into a sheet.\"");
+    // When the website did not answer for every plan, the page says the list may be short, and keeps saying so when the list is filtered
+    linksMode = "short";
+    await p.reload();
+    await dela(p).locator("#pipe-profile-links #pl-short").waitFor({ timeout: 20000 });
+    st = await sr(p, `return r.querySelector("#pl-short").textContent`);
+    ok(st === "The website did not answer for every plan, so this list may be short. Reload the page to try again.", "a list that may be short says so: " + st);
+    await dela(p).locator("#pl-kind").selectOption("freelancer");
+    st = await sr(p, `return r.querySelector("#pipe-profile-links #pl-count").textContent`);
+    ok(st === "1 listing of 4" && await dela(p).locator("#pipe-profile-links #pl-short").isVisible(), "the notice stays when a kind is chosen: " + st);
+    await dela(p).locator("#pl-kind").selectOption("");
+    // When the list cannot be loaded again, nothing of the old list stays: no rows, no notice, and the copy button is off.
+    // "Read new listings from the website" loads the list again without reloading the page.
+    ok(!(await dela(p).locator("#pl-copy-all").isDisabled()) && (await sr(p, `return r.querySelector("#pl-notes").children.length`)) === 1, "before the failure the list can be copied and its notice shows");
+    linksMode = "down";
+    const failed = p.waitForResponse((x) => x.url().includes("/admin/profile-links") && x.status() === 500, { timeout: 20000 });
+    await dela(p).locator("#pl-import").click();
+    await failed;
+    await p.waitForFunction(() => document.querySelector(".dela-host").shadowRoot.querySelector("#pl-list").children.length === 0, null, { timeout: 10000 }).catch(() => {});
+    st = await sr(p, `const c = r.querySelector("#pipe-profile-links"); return { off: c.querySelector("#pl-copy-all").disabled, notes: c.querySelector("#pl-notes").children.length, text: c.querySelector("#pl-notes").textContent, rows: c.querySelectorAll("#pl-list tbody tr").length, bad: [...r.querySelectorAll(".toast.bad")].map((x) => x.textContent).join(" / ") }`);
+    ok(st.off, "when the list cannot be loaded, \"Copy the list for a sheet\" is switched off");
+    ok(st.notes === 0 && st.text === "" && st.rows === 0, "and the notes and the old rows are gone: " + st.notes + " notes, " + st.rows + " rows");
+    ok(st.bad.length > 0, "and the page says it did not work: " + st.bad);
     // AI review 172: when the flags cannot be read, the page says so, keeps saying so when the list is filtered, and does not copy the list
     linksMode = "noflags";
     await p.reload();
@@ -293,8 +328,21 @@ async function teamRequest() {
     ok(st.sets.length === 1 && st.sets[0] === "Family Law starter | 1 of 1 | 1 | 0 | $0.26", "the set is listed with its documents, who waits and its cost: " + st.sets.join("; "));
     ok(st.text.includes("Copies to attorneys are free.") && st.text.includes("\"Pipeline: AI budget for prepared documents in a month\""), "the card says where to change the budget");
     ok(st.cards.indexOf("pipe-budget") === st.cards.indexOf("pipe-counts") + 1, "it sits right under \"This week by stage\": " + st.cards.join(", "));
+    ok((await sr(p, `return r.querySelectorAll("#pipe-budget-held").length`)) === 0, "with no draft running, the card has no \"Set aside\" line");
     await dela(p).locator("#pipe-budget").scrollIntoViewIfNeeded();
     await p.screenshot({ path: path.join(SHOTS, "82e-budget.png") });
+    // While a draft runs, its estimated cost (40 cents) is set aside and the card says so
+    await sql("update pipeline_masters set drafting_since = now() where id = (select id from pipeline_masters order by created_at limit 1); select 1");
+    try {
+      await p.reload();
+      await dela(p).locator("#pipe-budget #pipe-budget-total").waitFor({ timeout: 20000 });
+      st = await sr(p, `const c = r.querySelector("#pipe-budget"), x = c.querySelector("#pipe-budget-held"); return { held: x ? x.textContent : "", left: c.querySelector("#pipe-budget-left").textContent }`);
+      ok(st.held === "Set aside for a draft that is running now: $0.40. \"Left\" already counts it." && await dela(p).locator("#pipe-budget-held").isVisible(), "while a draft runs the card shows what is set aside: " + st.held);
+      ok(st.left === "$79.34", "and \"Left\" is lower by that amount: " + st.left);
+    } finally { await sql("update pipeline_masters set drafting_since = null; select 1"); }
+    await p.reload();
+    await dela(p).locator("#pipe-budget #pipe-budget-total").waitFor({ timeout: 20000 });
+    ok((await sr(p, `return r.querySelectorAll("#pipe-budget-held").length`)) === 0 && (await sr(p, `return r.querySelector("#pipe-budget-left").textContent`)) === "$79.74", "when the draft is over the line is gone and \"Left\" is back");
     await s.ctx.close();
     await sql(`insert into people (bd_member_id, display_name, email) values (${SETTER}, 'Sia Setter', '${SETTER}@test.invalid');
       select dela_ensure_side((select id from people where bd_member_id = ${SETTER}), 'attorney', 'att_free', 'staff_grant');

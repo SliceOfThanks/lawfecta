@@ -12,7 +12,7 @@ end $$;
 
 begin;
 do $$
-declare owner_id uuid; grower uuid; support uuid; att uuid; org uuid; r jsonb; b jsonb; m1 uuid; m2 uuid; m3 uuid; pb uuid; pb2 uuid; n int; v_doc jsonb; w jsonb; h uuid;
+declare owner_id uuid; grower uuid; support uuid; att uuid; org uuid; r jsonb; b jsonb; m1 uuid; m2 uuid; m3 uuid; pb uuid; pb2 uuid; n int; v_n int; v_doc jsonb; w jsonb; h uuid;
 begin
   insert into people (bd_member_id, display_name, email) values (98301, 'Olga Owner', 'olga82e2@login.invalid') returning id into owner_id;
   insert into staff_roles (person_id, role) values (owner_id, 'owner');
@@ -247,6 +247,65 @@ begin
   perform t_ok(dela_pipeline_spend_add(grower, m3, 'claude-opus-5-6', 1000, 500)->>'reason' = 'not_drafting' and (select count(*) from pipeline_spend) = n + 1, 'and never twice');
   begin perform dela_pipeline_spend_add(support, m3, 'claude-opus-5-6', 1, 1); perform t_ok(false, 'support must be refused'); exception when others then null; end;
   perform t_ok((select count(*) from pipeline_spend) = n + 1, 'a refused person records nothing');
+  -- ---------- 12. AI review 173: every draft has its own run number ----------
+  update pipeline_masters set drafting_since = null;
+  r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs", "title": "Runs"}'::jsonb);
+  m3 := (r->>'id')::uuid;
+  perform t_ok((r->>'run')::int = 1 and (select draft_run from pipeline_masters where id = m3) = 1, 'the first draft is run 1: ' || r::text);
+  -- the first draft runs longer than the hold, and a second draft of the same document starts
+  update pipeline_masters set drafting_since = now() - interval '10 minutes' where id = m3;
+  r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs", "title": "Runs"}'::jsonb);
+  perform t_ok((r->>'ok')::boolean and (r->>'run')::int = 2, 'the second draft is run 2: ' || r::text);
+  n := (select count(*) from pipeline_spend);
+  -- the first draft fails late: its cost is kept and the second draft goes on
+  r := dela_pipeline_spend_add(grower, m3, 'claude-opus-5-6', 1000, 500, 1);
+  perform t_ok((r->>'ok')::boolean and (r->>'superseded')::boolean and (select count(*) from pipeline_spend) = n + 1
+    and (select drafting_since is not null and status = 'pending' and problem = '' and cost_micros > 0 from pipeline_masters where id = m3) and (dela_pipeline_budget()->>'held_cents')::int = 40,
+    'a late cost record of an old draft keeps the cost and leaves the newer draft running: ' || r::text);
+  perform t_ok(dela_pipeline_spend_add(grower, m3, 'claude-opus-5-6', 1000, 500, 1)->>'reason' = 'already_counted' and (select count(*) from pipeline_spend) = n + 1, 'and the same run is never counted twice');
+  -- the same for a late end of the old draft with a body: it does not replace the newer draft
+  r := dela_pipeline_master_done(grower, m3, '{"title": "Old", "steps": []}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '', 1);
+  perform t_ok(r->>'reason' = 'superseded' and (r->>'cost_cents')::int = 0 and (select count(*) from pipeline_spend) = n + 1
+    and (select body is null and status = 'pending' and drafting_since is not null from pipeline_masters where id = m3), 'a late end of an old draft changes nothing and costs nothing twice: ' || r::text);
+  -- the second draft ends well, once
+  r := dela_pipeline_master_done(grower, m3, '{"title": "Runs", "steps": [{"text": "One"}]}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '', 2);
+  perform t_ok((r->>'ok')::boolean and (select count(*) from pipeline_spend) = n + 2 and (select status = 'drafted' and drafting_since is null and version = 1 from pipeline_masters where id = m3)
+    and (select count(*) from pipeline_spend where master_id = m3 and draft_run = 2 and ok) = 1, 'the newer draft is kept: ' || r::text);
+  -- its end arrives again (the answer was lost on the way), and then the fallback: nothing is counted again
+  r := dela_pipeline_master_done(grower, m3, '{"title": "Runs", "steps": [{"text": "One"}]}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '', 2);
+  perform t_ok((select count(*) from pipeline_spend) = n + 2 and (r->>'cost_cents')::int = 0 and (r->>'ok')::boolean and (select version = 1 from pipeline_masters where id = m3)
+    and (select count(*) from audit_log where action = 'pipeline_master_drafted' and object_id = m3::text) = 1, 'the same end twice is one cost, one version and one record: ' || r::text);
+  perform t_ok(dela_pipeline_spend_add(grower, m3, 'claude-opus-5-6', 1000, 500, 2)->>'reason' = 'already_counted' and (select count(*) from pipeline_spend) = n + 2, 'a fallback after a save that did go through counts nothing');
+  perform t_ok((select cost_micros from pipeline_masters where id = m3) = (select sum(micros) from pipeline_spend where master_id = m3), 'the document''s cost is the sum of its records');
+  -- a late end of an old draft that nothing recorded yet: its cost is written once, as not kept, and the newer draft goes on
+  r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs3", "title": "Runs 3"}'::jsonb);
+  m3 := (r->>'id')::uuid;
+  update pipeline_masters set drafting_since = now() - interval '10 minutes' where id = m3;
+  r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs3", "title": "Runs 3"}'::jsonb);
+  n := (select count(*) from pipeline_spend);
+  v_n := (dela_pipeline_budget()->>'drafted_this_month')::int;
+  r := dela_pipeline_master_done(grower, m3, '{"title": "Old", "steps": [{"text": "Old"}]}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '', 1);
+  perform t_ok(r->>'reason' = 'superseded' and (r->>'cost_cents')::int > 0 and (select count(*) from pipeline_spend where master_id = m3 and draft_run = 1 and not ok and micros > 0) = 1 and (select count(*) from pipeline_spend) = n + 1
+    and (select body is null and drafting_since is not null and cost_micros = (select sum(micros) from pipeline_spend where master_id = m3) from pipeline_masters where id = m3)
+    and (dela_pipeline_budget()->>'drafted_this_month')::int = v_n, 'a late end of an old draft is paid for, not kept and not counted as a document: ' || r::text);
+  -- the fallback closed a run first; its end then arrives late and changes nothing
+  r := dela_pipeline_spend_add(grower, m3, 'claude-opus-5-6', 1000, 500, 2);
+  r := dela_pipeline_master_done(grower, m3, '{"title": "Runs 3", "steps": [{"text": "One"}]}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '', 2);
+  perform t_ok(not (r->>'ok')::boolean and r->>'reason' = 'already_ended' and (select status = 'failed' and body is null from pipeline_masters where id = m3) and (select count(*) from pipeline_spend) = n + 2, 'an end after the fallback closed the run changes nothing: ' || r::text);
+  -- older code, which sends no run, works as before: its record carries no run, so it is never taken for a run's own
+  r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs2", "title": "Runs 2"}'::jsonb);
+  m3 := (r->>'id')::uuid;
+  r := dela_pipeline_master_done(grower, m3, '{"title": "Runs 2", "steps": [{"text": "One"}]}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '');
+  perform t_ok((r->>'ok')::boolean and (select status = 'drafted' from pipeline_masters where id = m3) and (select count(*) from pipeline_spend where master_id = m3 and draft_run is null) = 1, 'an end with no run number belongs to the newest run: ' || r::text);
+  -- old and new code at once: old code's late end of an earlier draft closes the newest run (as before), and the newer code's own end is still paid for
+  r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs4", "title": "Runs 4"}'::jsonb);
+  m3 := (r->>'id')::uuid;
+  update pipeline_masters set drafting_since = now() - interval '10 minutes' where id = m3;
+  r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs4", "title": "Runs 4"}'::jsonb);
+  r := dela_pipeline_spend_add(grower, m3, 'claude-opus-5-6', 1000, 500);
+  n := (select count(*) from pipeline_spend);
+  r := dela_pipeline_master_done(grower, m3, '{"title": "Runs 4", "steps": [{"text": "One"}]}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '', 2);
+  perform t_ok((select count(*) from pipeline_spend) = n + 1 and (select cost_micros = (select sum(micros) from pipeline_spend where master_id = m3) from pipeline_masters where id = m3), 'the newer code''s run is still paid for after older code closed it: ' || r::text);
 end $$;
 rollback;
 \echo passed: pipeline sets (step 82e release 2)
