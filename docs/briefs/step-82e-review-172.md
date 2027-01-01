@@ -42,3 +42,6 @@ AI review 172 marked items 1 and the sheet question "should fix soon" and the re
 
 ## Built
 Migration 0934_claim_sets_review172 (additive). Server: profileLinks (flags_ok). Page: admin/dela-admin.js. Tests: claim_import_test.sql, pipeline_sets_test.sql, pipeline_test.ts, tests/pw/pipeline-test.js. config/decisions.json: pipeline.prep_hold_minutes.
+
+## Released
+2027-01-01, release record 100, commit f5f6a539, api function 289. GitHub Tests run 53175009708. AI review issue 173: no Must fix. What it left open is listed in STATUS.md.

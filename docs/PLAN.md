@@ -4,6 +4,11 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
+## Step 82e after AI review 172 (released 2027-01-01, record 100)
+- Waiting on Stacey: the report of docs/tests/step-82e-claim-import-and-sets-check.md and her first real sheet.
+- Next in this chat's scope, from AI review 173: a run number per draft so a late cost record cannot end a newer draft; a two-connection test for the spend record; browser tests for the held line, the copy button after a failed reload and the 'may be short' notice; lock the old dela_claim_flags(bigint[]).
+- Decided by Stacey: people who asked not to be listed stay in the copied sheet, marked. Not to be built.
+
 ## Newest (2027-01-01): step 82e, claim listings from a back office import and SOP sets and checklists through the Team connector. RELEASED for the Lawfecta Team (record 98, a7d60d8e; docs/briefs/step-82e-prepared-process-pack.md)
 - Waiting on Stacey: the check file docs/tests/step-82e-claim-import-and-sets-check.md; editing the SOP subject list in Settings if she wants.
 - Needs testing with real use: pilot checks 82e-1 to 82e-3 (the first read after a real import, the first real sheet, a real attorney who claims).
