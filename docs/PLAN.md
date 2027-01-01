@@ -4,6 +4,11 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
+## Step 82e after AI review 173 (released 2027-01-01, record 101)
+- Released to the Lawfecta Team: run number per draft, one cost per draft, refusal reads as refusal, screen tests, "1 listing" wording.
+- Next, in one release, after Stacey's first attorney import or first SOP sheet: the seven open items from AI review 175 listed in STATUS.md, starting with the server test for the run number.
+- Keep pipeline.prep_hold_minutes at 3 or more.
+
 ## Step 82e after AI review 172 (released 2027-01-01, record 100)
 - Check report received 2027-01-01: 14 of 15 passed, nothing broken. Still to be seen for real: an attorney on the claim plan read into the pipeline, and the first real sheet.
 - Small correction for the next release: "Copied 1 listings" should read "Copied 1 listing".

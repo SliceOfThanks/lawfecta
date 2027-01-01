@@ -36,3 +36,6 @@ AI review 173 listed item 2 as "should fix soon" and the rest as "worth knowing"
 
 ## Built
 Migration 0935_pipeline_draft_run. Server: supabase/functions/api/app.ts (setRun, setSpendOnly, profileLinks). Page: admin/dela-admin.js. Tests: pipeline_sets_test.sql section 12, claim_import_test.sql, pipeline_test.ts, tests/pw/pipeline-test.js.
+
+## Released
+2027-01-01, release record 101, to the Lawfecta Team. Site commit 509e17c3, api function 290, migration 0935 applied first. GitHub Tests run 53193953448 passed. AI review issue 175: no Must fix. Its open items are in STATUS.md.
