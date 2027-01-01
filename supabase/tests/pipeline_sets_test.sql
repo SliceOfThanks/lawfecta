@@ -59,7 +59,7 @@ begin
   perform t_ok((r->'budget'->>'spent_cents')::int = 15 and (r->'budget'->>'left_cents')::int = 7985, 'the month''s spend is the sum, rounded up to a cent: ' || (r->'budget')::text);
   r := dela_pipeline_master_start(owner_id, '{"set": "family law STARTER", "doc_key": "sop|intake|family law|"}'::jsonb);
   perform t_ok((r->>'duplicate')::boolean and (r->>'id')::uuid = m1, 'the same document of the same set (any letter case) is not drafted twice');
-  r := dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "sop|intake|family law|", "replace": true, "heading": "Family Law", "sort": 1, "practice_area": "Family Law", "title": "Take in a new client (Family Law)"}'::jsonb);
+  r := dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "sop|intake|family law|", "replace": true, "subject": "intake", "heading": "Family Law", "sort": 1, "practice_area": "Family Law", "title": "Take in a new client (Family Law)"}'::jsonb);
   perform t_ok(not (r->>'duplicate')::boolean and (select status = 'drafted' from pipeline_masters where id = m1), 'replace starts a new draft and the old one stays until it is back');
   perform dela_pipeline_master_done(owner_id, m1, v_doc, 'claude-opus-5-6', 1000, 1000, '[]'::jsonb, '');
   perform t_ok((select version = 2 from pipeline_masters where id = m1), 'the new draft is version 2');
@@ -184,6 +184,29 @@ begin
   begin
     perform dela_pipeline_set_withdraw(support, '{"set": "Family Law starter"}'::jsonb); perform t_ok(false, 'support must be refused');
   exception when others then perform t_ok(sqlerrm not like 'FAILED%', 'support cannot take copies back'); end;
+
+  -- ---------- 10. Release 3: a checklist master belongs to one drafted SOP of its set ----------
+  perform t_ok(dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "x", "type": "checklist"}'::jsonb)->>'reason' = 'checklist_for_needed', 'a checklist names its SOP');
+  perform t_ok(dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "x", "type": "checklist", "checklist_for": "billing"}'::jsonb)->>'reason' = 'sop_not_found', 'an SOP that is not in the set is refused');
+  perform dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "sop|intake|estate planning|", "subject": "intake", "practice_area": "Estate Planning", "title": "Take in a new client (Estate Planning)"}'::jsonb);
+  perform t_ok(dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "x", "type": "checklist", "checklist_for": "intake"}'::jsonb)->>'reason' = 'sop_ambiguous', 'two SOPs with that subject: the area of law must be given');
+  perform t_ok(dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "x", "type": "checklist", "checklist_for": "intake", "practice_area": "Estate Planning"}'::jsonb)->>'reason' = 'sop_not_drafted', 'the SOP must be drafted first');
+  r := dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "x", "type": "checklist", "checklist_for": "INTAKE", "practice_area": "family law"}'::jsonb);
+  perform t_ok((r->>'ok')::boolean and r->>'title' = 'Take in a new client (Family Law) checklist' and r->>'heading' = 'Family Law' and (r->>'sort')::int = 1 and r->'sop'->'body'->>'title' = 'Take in a new client (Family Law)',
+    'the checklist takes its SOP''s heading, order and a title, and the answer carries the SOP: ' || (r - 'sop')::text);
+  perform t_ok((select type = 'checklist' and sop_master_id = m1 and doc_key = 'checklist|sop|intake|family law|' from pipeline_masters where id = (r->>'id')::uuid), 'the master is kept as that SOP''s checklist');
+  perform dela_pipeline_master_done(owner_id, (r->>'id')::uuid, '{"schema": 2, "type": "checklist", "title": "Take in a new client (Family Law) checklist", "items": [{"id": "i1", "text": "Form sent", "required": true, "role": "", "section": ""}], "roles": []}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '');
+  perform t_ok((select jsonb_array_length(x->'steps') from jsonb_array_elements(dela_pipeline_sets(owner_id, 'Family Law starter')->'sets'->0->'docs') x where x->>'type' = 'checklist') = 1, 'the set lists a checklist''s items');
+  -- The order a person's documents arrive in: the SOP before its checklist
+  insert into pipeline_attorneys (bd_member_id, name) values (98314, 'Eve Ewing');
+  update pipeline_masters set status = 'drafted', body = v_doc where set_key = 'family law starter' and status <> 'drafted';
+  update settings set value = '9'::jsonb where key = 'pipeline.docs_per_attorney';
+  perform dela_pipeline_set_apply(owner_id, '{"attorneys": [{"bd_member_id": 98314, "sets": ["Family Law starter"]}]}'::jsonb);
+  insert into people (bd_member_id, display_name, email) values (98314, 'Eve Ewing', 'eve82e2@example.com') returning id into att;
+  perform dela_ensure_side(att, 'attorney', 'att_pro', 'bd');
+  w := dela_pipeline_waiting_all(att);
+  perform t_ok((select array_agg(x->>'title' order by o) from jsonb_array_elements(w) with ordinality as e(x, o) where x->>'title' like 'Take in a new client (Family Law)%')
+    = array['Take in a new client (Family Law)', 'Take in a new client (Family Law) checklist'], 'the checklist waits right after its SOP: ' || (select string_agg(x->>'title', ' | ') from jsonb_array_elements(w) x));
 end $$;
 rollback;
 \echo passed: pipeline sets (step 82e release 2)

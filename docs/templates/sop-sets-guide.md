@@ -26,17 +26,20 @@ Template: docs/templates/sop-set-documents.csv. One row is one document.
 | Column | What goes in it | Needed |
 |---|---|---|
 | set | The name of the set, for example "Family Law starter". Attorneys are given sets by this name. | Yes |
-| type | sop. Checklists come with the next release. | No (sop) |
+| type | sop or checklist. | No (sop) |
 | subject | One key from the subject list below. | Yes, unless you give a title |
 | title | Your own title, when no subject on the list fits. | Yes, unless you give a subject |
 | practice_area | One area of law from the list below. | Yes for the first five subjects |
 | focus | A narrower topic, for example "divorce with children". | No |
 | heading | The heading in the attorney's Library the document sits under. Empty: it sits under "Not under a heading". | No |
 | order | A whole number. Documents arrive in this order under their heading. | No |
+| checklist_for | Only for a checklist row: the subject or the title of the SOP in the same set it is the checklist for. | Yes for a checklist |
 | roles | The job titles that do the work, separated by semicolons. Two or more roles give the SOP a swimlane chart. | No |
 | tools | The tools the firm uses for this work, separated by semicolons. | No |
 | tool_help | The help center address for each tool, in the same order, separated by semicolons. Each starts with https://. Leave a gap for a tool with none. | No |
 | details | What you want the SOP to cover, in your own words. | No, and it makes the draft much better |
+
+A checklist row needs only set, type and checklist_for. Dela AI writes the checklist from that SOP's draft, so the SOP is drafted first. The checklist takes the SOP's heading and order, arrives right after it, and is linked to it. Add a checklist only where you want one. It counts as one of the attorney's documents.
 
 Subjects written for one area of law: new_consult, intake, matter_opening, discovery, closing_matter.
 General subjects: conflict_check, legal_research, billing.
@@ -87,7 +90,7 @@ Do not call any other tool. Do not draft anything yet.
 ### 2. Draft the masters
 
 ```
-Use the Lawfecta Team connector. For each row of the Documents sheet that was ready, call sop_set_draft once with that row as "document". One row for each call, in the order of the sheet.
+Use the Lawfecta Team connector. For each row of the Documents sheet that was ready, call sop_set_draft once with that row as "document". One row for each call. Do every SOP row first, then the checklist rows.
 
 After each call, show me the title, the heading, whether it has a chart, every step in full, what it cost and what is left of the budget.
 
@@ -126,5 +129,6 @@ Use the Lawfecta Team connector. Call sop_set_withdraw with set "<the set name>"
 
 - After they claim and open Dela AI: the documents in their Library, under "Needs your review", each under its heading.
 - Each is their own draft, written "First draft by Dela AI". Nothing on it says it was prepared by Lawfecta, so your outreach email says it.
+- A checklist from the sheet sits right after its SOP and is linked to it.
 - Every step is marked as Dela AI's suggestion until they confirm it. They can change, approve or delete each document.
 - An SOP with two or more roles has a swimlane chart drawn from its steps.

@@ -1,6 +1,6 @@
-set,type,subject,title,practice_area,focus,heading,order,roles,tools,tool_help,details
-Family Law starter,sop,intake,,Family Law,divorce with children,Family Law,1,Attorney; Paralegal; Intake specialist,Clio; Dropbox,https://help.clio.com/hc/en-us; ,"The intake form goes out the same day. The paralegal opens the matter in Clio. The attorney decides whether to take the matter before anything is signed."
-Family Law starter,sop,new_consult,,Family Law,,Family Law,2,Attorney; Intake specialist,Calendly,,"Consults are 30 minutes by video. The intake specialist books them and sends the questionnaire first."
-Family Law starter,sop,conflict_check,,,,Firm operations,3,Attorney; Paralegal,Clio,https://help.clio.com/hc/en-us,"Checked against past clients and opposing parties before any consult is booked. An attorney decides."
-Estate Planning starter,sop,matter_opening,,Estate Planning,wills and trusts,Estate Planning,1,Attorney; Legal assistant,,,"The signed engagement letter starts it. The legal assistant gathers the asset list."
-Estate Planning starter,sop,,Store original wills,Estate Planning,,Estate Planning,2,Attorney; Legal assistant,,,"Originals are logged and kept in the fire safe. The client gets a receipt."
+set,type,subject,title,practice_area,focus,heading,order,checklist_for,roles,tools,tool_help,details
+Family Law starter,sop,intake,,Family Law,divorce with children,Family Law,1,,Attorney; Paralegal; Intake specialist,Clio; Dropbox,https://help.clio.com/hc/en-us; ,"The intake form goes out the same day. The paralegal opens the matter in Clio. The attorney decides whether to take the matter before anything is signed."
+Family Law starter,checklist,,,,,,,intake,,,,
+Family Law starter,sop,conflict_check,,,,Firm operations,2,,Attorney; Paralegal,Clio,https://help.clio.com/hc/en-us,"Checked against past clients and opposing parties before any consult is booked. An attorney decides."
+Estate Planning starter,sop,matter_opening,,Estate Planning,wills and trusts,Estate Planning,1,,Attorney; Legal assistant,,,"The signed engagement letter starts it. The legal assistant gathers the asset list."
+Estate Planning starter,sop,,Store original wills,Estate Planning,,Estate Planning,2,,Attorney; Legal assistant,,,"Originals are logged and kept in the fire safe. The client gets a receipt."

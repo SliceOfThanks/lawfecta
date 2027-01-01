@@ -57,7 +57,7 @@ import { stripImage } from "./lib/articles/strip.ts";
 import { BOX_SHARE_DEFAULT, SOP_BOXES, boxShared, judgmentToSop, workflowToSop, livingType, type Kpi } from "./lib/documents/model.ts";
 import { keepUnshown, keepLimits, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
   carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, triggerField, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
-import { chartFromSteps, checkSets, readAreas, readSetAttorney, readSetDoc, readSubjects, SET_NOTE, setKey, stepRoles } from "./lib/playbooks/sets.ts";
+import { chartFromSteps, checkSets, draftOrder, readAreas, readSetAttorney, readSetDoc, readSubjects, SET_NOTE, setKey, stepRoles } from "./lib/playbooks/sets.ts";
 import { normalizeSwimlane, readSwimlaneAnswer, swimDropEmptyLanes, SWIMLANE_SYSTEM, swimlanePrompt, swimOver, type SwimLimits } from "./lib/documents/swimlane.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
@@ -11941,9 +11941,9 @@ function teamTools(role = "owner", o: TeamToolOpts = {}) {
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }] : []),
     { name: "claim_links_status", title: "Claim links and claims", description: "The claim links the team made (by website member number, when made, opened, claimed or replaced) and the listings claimed, with their trial. Never returns a link's code or anyone's email address.",
       inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
-    { name: "sop_set_check", title: "Check the two sheets for prepared documents", description: "Checks the rows of the \"Documents\" sheet (columns: set, type, subject, title, practice_area, focus, heading, order, roles, tools, tool_help, details) and of the \"Attorneys\" sheet (columns: bd_member_id, sets, firm_practice_areas, states, tools) before any AI runs. Says which rows are ready, what is wrong with the others, how many AI calls drafting takes, the estimated cost and what is left of the month's budget. Several values in one cell are separated by a semicolon. Nothing is drafted or saved. " + TEAM_NOTE,
+    { name: "sop_set_check", title: "Check the two sheets for prepared documents", description: "Checks the rows of the \"Documents\" sheet (columns: set, type, subject, title, practice_area, focus, heading, order, checklist_for, roles, tools, tool_help, details; type is sop or checklist, and a checklist row names its SOP in checklist_for) and of the \"Attorneys\" sheet (columns: bd_member_id, sets, firm_practice_areas, states, tools) before any AI runs. Says which rows are ready, what is wrong with the others, how many AI calls drafting takes, the estimated cost and what is left of the month's budget. Several values in one cell are separated by a semicolon. Nothing is drafted or saved. " + TEAM_NOTE,
       inputSchema: { type: "object", properties: { documents: { type: "array", items: { type: "object" }, description: "The rows of the Documents sheet" }, attorneys: { type: "array", items: { type: "object" }, description: "The rows of the Attorneys sheet" } } }, annotations: read },
-    { name: "sop_set_draft", title: "Draft one master document of a set", description: "Dela AI drafts one row of the \"Documents\" sheet as a master SOP, on Lawfecta's AI key and inside the month's budget, and keeps it under its set name. One row for each call. The answer shows the title, the heading, the steps, what the draft cost and what is left of the budget: show the steps to the person before copying. A row that is already drafted costs nothing; send replace: true to draft it again. No attorney gets anything from this call. " + TEAM_NOTE,
+    { name: "sop_set_draft", title: "Draft one master document of a set", description: "Dela AI drafts one row of the \"Documents\" sheet as a master (an SOP, or a checklist written from an SOP of the same set that is already drafted), on Lawfecta's AI key and inside the month's budget, and keeps it under its set name. One row for each call. The answer shows the title, the heading, the steps, what the draft cost and what is left of the budget: show the steps to the person before copying. A row that is already drafted costs nothing; send replace: true to draft it again. No attorney gets anything from this call. " + TEAM_NOTE,
       inputSchema: { type: "object", properties: { document: { type: "object", description: "One row of the Documents sheet" }, replace: { type: "boolean" } }, required: ["document"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
     { name: "sop_set_status", title: "The sets of prepared documents", description: "Lists the sets Dela AI keeps, how many documents each has and how many are drafted, how many attorneys wait for them or have them, and what is left of the month's budget. Give a set name to see its documents with their steps.", inputSchema: { type: "object", properties: { set: { type: "string" } } }, annotations: read },
     { name: "sop_set_apply", title: "Copy the sets to attorneys", description: "Copies the drafted master documents of each set to the attorneys in the \"Attorneys\" sheet. No AI is used. Each copy waits and goes into the attorney's Library as their own draft, under its heading, when they claim their listing and open Dela AI. A row is refused when the attorney is not in the pipeline, has already claimed, would get more documents than allowed, or names a set that is not fully drafted. Up to 100 attorneys for each call. Send dry_run: true to check without saving. " + TEAM_NOTE,
@@ -12028,7 +12028,9 @@ async function pipelineDeliver(ctx: Ctx, s: Session) {
 const SET_WORDS: Record<string, string> = { prefill_off: "Preparing documents is switched off. An owner turns it on in the admin area, Switches (\"Prepare a document for a pipeline attorney\").",
   budget_reached: "This month's AI budget for prepared documents is used up, so nothing was drafted. An owner can raise it in the admin area, Settings, section Pipeline (\"Pipeline: AI budget for prepared documents in a month\").",
   bad_request: "Dela AI could not read that. Check the rows and send them again.", unknown_set: "Dela AI has no set by that name. Call sop_set_status to see the sets.", not_found: "That document is not there any more. Draft it again.",
-  too_many_attorneys: "That is more attorneys than one call takes. Send fewer rows at a time." };
+  too_many_attorneys: "That is more attorneys than one call takes. Send fewer rows at a time.", checklist_for_needed: "A checklist row needs \"checklist_for\": the subject or the title of the SOP it is for.",
+  sop_not_found: "No SOP of that set has that subject or title. Draft the SOP row first, then its checklist.", sop_ambiguous: "More than one SOP of that set fits. Add \"practice_area\" to the checklist row, or use the SOP's full title.",
+  sop_not_drafted: "The SOP this checklist is for is not drafted yet. Draft the SOP row first." };
 const SET_ROW_WORDS: Record<string, string> = { bad_row: "the row could not be read", bad_member_number: "that is not a website member number", not_in_pipeline: "not in the pipeline yet (read the listings with claim_import_check, or add the attorney with pipeline_add)",
   left_out: "taken off the pipeline list", already_claimed: "the listing is already claimed, so the Library is the attorney's own now", no_set: "no set is named", unknown_set: "Dela AI has no set by that name", set_not_ready: "the set has a document that is not drafted yet",
   area_not_in_firm: "the set has a document for an area of law that is not in this firm's list", too_many_documents: "more documents than one attorney may get" };
@@ -12063,7 +12065,7 @@ async function setCheck(ctx: Ctx, actor: string, a: Record<string, any>) {
   }
   const est = Number(b.r.budget?.estimate_cents) || 0, ready = c.documents.filter((x) => x.ok).length, readyPeople = c.attorneys.filter((x) => x.ok).length;
   return { ok: true, documents: c.documents, attorneys: c.attorneys, documents_ready: ready, attorneys_ready: readyPeople, sets: c.sets, ai_calls: ready, estimate_cents: ready * est, budget: b.r.budget,
-    rows_to_draft: c.docs, docs_per_attorney: b.most };
+    rows_to_draft: draftOrder(c.docs), docs_per_attorney: b.most };
 }
 function setCheckText(r: Record<string, any>): string {
   const bad = (list: Array<Record<string, any>>, what: string) => list.filter((x) => !x.ok).map((x) => `- ${what} row ${x.row}: ${(x.problems as string[]).join(" ")}`);
@@ -12071,7 +12073,7 @@ function setCheckText(r: Record<string, any>): string {
   return [`Documents sheet: ${r.documents_ready} of ${plural(r.documents.length, "row")} ready to draft. Attorneys sheet: ${r.attorneys_ready} of ${plural(r.attorneys.length, "row")} ready.`,
     problems.length ? "Needs a fix before it can go ahead:\n" + problems.join("\n") : "No problems found.",
     r.documents_ready ? `Drafting ${plural(r.documents_ready, "document")} takes up to ${plural(r.ai_calls, "AI call")}, about ${dollars(r.estimate_cents)}. A document that is already drafted costs nothing again. Copies to attorneys use no AI.` : "",
-    budgetLine(r.budget), "Nothing was drafted, saved or sent. Next: call sop_set_draft once for each ready row of the Documents sheet."].filter(Boolean).join("\n");
+    budgetLine(r.budget), "Nothing was drafted, saved or sent. Next: call sop_set_draft once for each ready row of the Documents sheet, the SOP rows first and the checklist rows after them (\"rows_to_draft\" has them in that order)."].filter(Boolean).join("\n");
 }
 // One master, drafted by Dela AI from what the sheet says. One document for each call, so a call stays short.
 async function setDraft(ctx: Ctx, actor: string, a: Record<string, any>) {
@@ -12082,8 +12084,9 @@ async function setDraft(ctx: Ctx, actor: string, a: Record<string, any>) {
   if (!(await lawfectaReady(ctx))) throw new ToolError("Lawfecta's own AI key is not set, so Dela AI cannot draft. Nothing was prepared.");
   const st = await rpc<Record<string, any>>(ctx, "dela_pipeline_master_start", { p_actor: actor, p: { set: d.set, doc_key: d.doc_key, type: d.type, subject: d.subject, title: d.title, practice_area: d.practice_area, focus: d.focus,
     heading: d.heading, sort: d.order, checklist_for: d.checklist_for, roles: d.roles, tools: d.tools, details: d.details, replace: a.replace === true } });
-  if (!st?.ok) throw new ToolError((SET_WORDS[String(st?.reason)] ?? "Dela AI refused this: " + String(st?.reason ?? "unknown")) + (st?.budget ? " " + budgetLine(st.budget) : ""));
+  if (!st?.ok) throw new ToolError((SET_WORDS[String(st?.reason)] ?? "Dela AI refused this: " + String(st?.reason ?? "unknown")) + (st?.title ? ` The SOP is "${st.title}".` : "") + (st?.budget ? " " + budgetLine(st.budget) : ""));
   if (st.duplicate) return { ...st, already: true, set: d.set };
+  if (d.type === "checklist") return await setDraftChecklist(ctx, actor, d, st);
   // What Dela AI knows about each tool named: the Lawfecta Team's own note when there is one, else the help page the sheet gives
   const notes: Array<{ tool: string; source: string }> = [], parts: string[] = [];
   const team = new Map<string, unknown>(((st.tool_notes ?? []) as Array<Record<string, any>>).map((x) => [String(x.name).toLowerCase(), x.note]));
@@ -12143,13 +12146,49 @@ async function setDraft(ctx: Ctx, actor: string, a: Record<string, any>) {
   return { ok: true, already: false, id: r.id, set: d.set, title: body.title, heading: d.heading, order: d.order, practice_area: d.practice_area, version: r.version, roles: stepRoles(body), chart: !!body.swimlane,
     steps: body.steps.map((x) => ({ role: x.role, text: x.text, tool: x.system })), tools: notes, cost_cents: r.cost_cents, budget: r.budget };
 }
+// A checklist master, written from its SOP's master and from nothing else (the same prompt as "Make a checklist from this SOP")
+async function setDraftChecklist(ctx: Ctx, actor: string, d: { set: string }, st: Record<string, any>) {
+  const sop = st.sop?.body as DocBody | undefined;
+  const lim = await checklistLimits(ctx);
+  const end = (body: Record<string, unknown> | null, model: string, inTok: number, outTok: number, problem: string) => rpc<Record<string, any>>(ctx, "dela_pipeline_master_done",
+    { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: [], p_problem: problem }).catch(() => null);
+  if (!sop || !Array.isArray(sop.steps) || !sop.steps.length || !lim) { await end(null, "", 0, 0, "The SOP or the checklist settings could not be read"); throw new ToolError("Dela AI could not read the SOP this checklist is for. Nothing was drafted and nothing was spent."); }
+  const o: GenOpts = { maxItems: lim.maxItems, maxChars: lim.itemMaxChars, roles: stepRoles(sop).slice(0, 40), agency: false };
+  const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : []);
+  const prompt = ckFromSopPrompt({ title: String(sop.title ?? ""), trigger: String(sop.trigger ?? ""), before: list(sop.before_you_start), steps: sop.steps.map((x) => ({ text: String(x.text ?? ""), role: String(x.role ?? ""), attorney_decides: !!x.attorney_decides })),
+    quality_check: list(sop.quality_check), done_when: String(sop.done_when ?? "") });
+  const { provider, model } = await lawfectaMain(ctx);
+  const log = { person_id: actor, side: "attorney", task: "chat", source: "lawfecta", provider, model };
+  let ai: LfResult;
+  try { ai = await lawfectaAsk(ctx, ckFromSopSystem(o), [{ role: "user", content: prompt }], true); }
+  catch (e) {
+    await logUsage(ctx, { ...log, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
+    await end(null, model, 0, 0, "Dela AI did not answer");
+    throw new ToolError("Dela AI did not answer. Nothing was drafted and nothing was spent. Try again in a minute.");
+  }
+  await logUsage(ctx, { ...log, provider: ai.provider, fallback: ai.fallback, model: ai.model, input_tokens: ai.input_tokens, output_tokens: ai.output_tokens, credits: 0, ok: true });
+  const out = readGenerated(readJson(ai.text), o);
+  if (!out || !out.items.length) {
+    const x = await end(null, ai.model, ai.input_tokens, ai.output_tokens, "Dela AI did not return a usable checklist");
+    throw new ToolError(`Dela AI did not return a usable checklist, so nothing was kept. This try cost ${dollars(x?.cost_cents)}. ${budgetLine(x?.budget)} Try again.`);
+  }
+  const clean = (t: string) => stripContact(scrubCredentials(t).text).text;
+  const items = out.items.map((x, i) => ({ id: "i" + (i + 1), text: clean(x.text), required: x.required, role: x.role, section: clean(x.section) }));
+  const title = String(st.title ?? "") || String(sop.title ?? "") + " checklist";
+  const r = await end({ schema: 2, type: "checklist", title, items, roles: [] }, ai.model, ai.input_tokens, ai.output_tokens, "");
+  if (!r?.ok) throw new ToolError("Dela AI drafted the checklist and could not keep it. Try again.");
+  return { ok: true, already: false, id: r.id, set: d.set, type: "checklist", for_sop: String(st.sop?.title ?? ""), title, heading: String(st.heading ?? ""), order: Number(st.sort) || 0, practice_area: String(st.practice_area ?? ""), version: r.version,
+    roles: [...new Set(items.map((x) => x.role).filter(Boolean))], chart: false, steps: items.map((x) => ({ role: x.role, text: (x.section ? x.section + ": " : "") + x.text, tool: "" })), tools: [], cost_cents: r.cost_cents, budget: r.budget };
+}
 const SET_TOOL_WORDS: Record<string, string> = { team_note: "the Lawfecta Team's own note was used", help_page: "its help center page was read", help_page_not_read: "its help center page could not be read, so only the name was used", name_only: "only the name was given" };
 function setDraftText(r: Record<string, any>): string {
   if (r.already) return `"${r.title}" is already drafted for the set "${r.set}" (version ${r.version}), so nothing was spent. Send replace: true to draft it again. ${budgetLine(r.budget)}`;
-  return [`Drafted "${r.title}" for the set "${r.set}": ${plural((r.steps as unknown[]).length, "step")}, roles: ${(r.roles as string[]).join(", ") || "none named"}.`,
-    `Heading in the Library: ${r.heading ? "\"" + r.heading + "\"" : "none (it will sit under \"Not under a heading\")"}. Swimlane chart: ${r.chart ? "yes, drawn from the steps" : "no"}.`,
+  const ck = r.type === "checklist";
+  return [ck ? `Drafted the checklist "${r.title}" for the set "${r.set}", from the SOP "${r.for_sop}": ${plural((r.steps as unknown[]).length, "item")}. It will be linked to that SOP and sit right after it.`
+    : `Drafted "${r.title}" for the set "${r.set}": ${plural((r.steps as unknown[]).length, "step")}, roles: ${(r.roles as string[]).join(", ") || "none named"}.`,
+    `Heading in the Library: ${r.heading ? "\"" + r.heading + "\"" : "none (it will sit under \"Not under a heading\")"}.` + (ck ? "" : ` Swimlane chart: ${r.chart ? "yes, drawn from the steps" : "no"}.`),
     (r.tools as Array<Record<string, string>>).length ? "Tools: " + (r.tools as Array<Record<string, string>>).map((t) => `${t.tool} (${SET_TOOL_WORDS[t.source] ?? t.source})`).join("; ") + "." : "",
-    "The steps:\n" + (r.steps as Array<Record<string, string>>).map((x, i) => `${i + 1}. ${x.role ? x.role + ": " : ""}${x.text}`).join("\n"),
+    (ck ? "The items:\n" : "The steps:\n") + (r.steps as Array<Record<string, string>>).map((x, i) => `${i + 1}. ${x.role ? x.role + ": " : ""}${x.text}`).join("\n"),
     `This draft cost ${dollars(r.cost_cents)}. ${budgetLine(r.budget)}`,
     "This is a master. No attorney has it yet: show the steps to the person, and copy it to attorneys with sop_set_apply once they agree. Send replace: true to draft it again."].filter(Boolean).join("\n");
 }

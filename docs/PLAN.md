@@ -4,12 +4,12 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
-## Newest (2027-01-01): step 82e, claim listings from a back office import and SOP sets through the Team connector. Releases 1 and 2 BUILT, NOT RELEASED, going out as one version (docs/briefs/step-82e-prepared-process-pack.md)
+## Newest (2027-01-01): step 82e, claim listings from a back office import and SOP sets through the Team connector. Releases 1, 2 and 3 BUILT, NOT RELEASED, going out as one version (docs/briefs/step-82e-prepared-process-pack.md)
 - Release 1 (listings): built and tested on the branch claude/eager-turing-wti83w. Check file docs/tests/step-82e-claim-import-and-sets-check.md.
 - Release 2 (sets of master SOPs): built and tested on the same branch. Two sheets through the Team connector, headings by sheet, tools with help centers, areas of law, drafts with no notice, Growth may prepare, the monthly AI budget and its card. The team's guide: docs/templates/sop-sets-guide.md.
 - Both wait for GitHub Tests, the one AI review and Stacey's word to release.
 - Needs real use to prove: the first real sheet (docs/PILOT_CHECKS.md, 82e-2 and 82e-3).
-- Release 3: checklists in sets, linked to their SOP.
+- Release 3 (checklists in sets, linked to their SOP and placed right after it): built and tested on the same branch, going out with the other two.
 
 ## Newest (2026-12-31): step 155, Community's "Articles" tab lists the Lawfecta blog. RELEASED to the Lawfecta Team as record 95, the site runs f54ce18c (STATUS.md)
 - Done: the brief, migration 0910 (switch community_blog, two settings), the live read from the website, the list with "Browse by audience" and "Topic", the help guide (wave 127), the tests, the check file.

@@ -40,6 +40,12 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   if (url.pathname.endsWith("/chat/completions")) {
     const body = JSON.parse(String(init.body));
     prompts.push(body.messages.map((m: Record<string, unknown>) => String(m.content)).join("\n"));
+    // A checklist written from an SOP (step 82e release 3): two sections, one item with an email address that must not survive
+    if (String(body.messages[0]?.content ?? "").includes("turn one of its SOPs into a checklist")) {
+      const ck = { title: "", sections: [{ heading: "Before the call", items: [{ text: "Intake form recorded", required: true, role: "Paralegal" }, { text: "Records requested from ben@brooks.example", required: false, role: "Paralegal" }] },
+        { heading: "Decision", items: [{ text: "Attorney decided on the matter", required: true, attorney_only: true }] }] };
+      return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(ck) } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
+    }
     const st = (role: string, text: string) => ({ text, raci: { [role]: "R,A" }, role });
     const out = { document: { type: "sop", title: "", lifecycle: "INT", owner_role: "Paralegal", roles: ["Attorney", "Paralegal"], purpose: "Open a new matter the same way each time.", scope: "Every new injury matter.", trigger: "A prospective client calls after an injury.",
       before_you_start: ["Access to the case management system"], timing: "Within 1 business day of the call.", quality_check: ["The matter is open and the providers are listed"], done_when: "The matter is open and records are requested.", saved_in: "The case management system",
@@ -714,6 +720,8 @@ Deno.test("Step 82e: listings imported in the website's back office are read in 
 });
 
 Deno.test("Step 82e: sets of master documents from two sheets: checked before any AI, drafted once inside the month's budget, copied to attorneys with no AI, and delivered as the attorney's own drafts under their heading with no notice", async () => {
+  // The Library switches this test turns on are put back at its end, so the test files after this one see them as before
+  const libWas = (await pool.query("select key, state from feature_switches where key in ('library_headings', 'library_checklists', 'library_areas')")).rows as Array<{ key: string; state: string }>;
   await pool.query("update feature_switches set state = 'everyone' where key in ('pipeline_prefill', 'library_headings')");
   await pool.query("update settings set value = '600' where key = 'pipeline.calls_per_minute'");
   await pool.query("insert into pipeline_attorneys (bd_member_id, name, firm) values ($1, 'Rae Reed', 'Reed Family Law'), ($2, 'Sol Stone', 'Stone Law'), ($3, 'Tia Todd', 'Todd Law')", [W(61), W(62), W(63)]);
@@ -742,7 +750,7 @@ Deno.test("Step 82e: sets of master documents from two sheets: checked before an
   const why = (list: Array<Record<string, any>>, row: number) => (list.find((x) => x.row === row)!.problems as string[]).join(" ");
   assertEquals(bad.documents.map((x: Record<string, any>) => x.ok), [true, true, false, false, false, false, false, false, false, false, false, true, true, true, true, true]);
   assert(/in the set twice/.test(why(bad.documents, 3)) && /"set" column is empty/.test(why(bad.documents, 4)) && /subject "nope" is not on the list/.test(why(bad.documents, 5)) && /Fill in "practice_area"/.test(why(bad.documents, 6))
-    && /"Injury" is not on the list. Did you mean: Personal Injury/.test(why(bad.documents, 7)) && /Checklists are not prepared yet/.test(why(bad.documents, 8)) && /must start with https:/.test(why(bad.documents, 9))
+    && /"Injury" is not on the list. Did you mean: Personal Injury/.test(why(bad.documents, 7)) && /A checklist row needs "checklist_for"/.test(why(bad.documents, 8)) && /must start with https:/.test(why(bad.documents, 9))
     && /Give a "subject" from the list, or a "title"/.test(why(bad.documents, 10)) && /not a whole number/.test(why(bad.documents, 11)), JSON.stringify(bad.documents));
   assertEquals([bad.documents[0].title, bad.documents[1].title, bad.documents[14].title], ["Take in a new client (Family Law): divorce with children", "Run a conflict check", "Reconcile the trust account"]);
   assertEquals(bad.attorneys.map((x: Record<string, any>) => x.ok), [true, true, false, false, false, false, false, false, false, false, false]);
@@ -847,6 +855,39 @@ Deno.test("Step 82e: sets of master documents from two sheets: checked before an
   }
   await pool.query("update feature_switches set state = 'everyone' where key = 'pipeline_prefill'");
   assertEquals(prompts.length - p0, 3, "three drafts in all; nothing else reached the AI");
+
+  // ---------- 6. Release 3: a checklist row, written from its SOP, linked to it and placed right after it ----------
+  await pool.query("update feature_switches set state = 'everyone' where key in ('library_checklists', 'library_areas')");
+  await pool.query("insert into pipeline_attorneys (bd_member_id, name, firm) values ($1, 'Uma Unger', 'Unger Law') on conflict do nothing", [W(64)]);
+  const CK = { set: "Consult pair", type: "checklist", checklist_for: "new_consult" };
+  const SOP2 = { set: "Consult pair", subject: "new_consult", practice_area: "Family Law", heading: "Family Law", order: "4", roles: "Attorney; Paralegal" };
+  const chk = await data(growthTok, "sop_set_check", { documents: [CK, SOP2, { set: "Consult pair", type: "checklist", checklist_for: "billing" }, { set: "Consult pair", type: "checklist" }], attorneys: [{ bd_member_id: W(64), sets: "Consult pair" }] });
+  assertEquals([chk.documents.map((x: Record<string, any>) => x.ok), chk.rows_to_draft.map((x: Record<string, any>) => x.type), chk.attorneys[0].documents], [[true, true, false, false], ["sop", "checklist"], 2], "a checklist row may sit before its SOP in the sheet; the drafting order puts the SOP first");
+  assert(/No SOP in the set "Consult pair" has the subject or title "billing"/.test(chk.documents[2].problems.join(" ")) && /needs "checklist_for"/.test(chk.documents[3].problems.join(" ")), JSON.stringify(chk.documents));
+  r = await tool(growthTok, "sop_set_draft", { document: CK });
+  assert(r.isError === true && /No SOP of that set has that subject or title/.test(r.content[0].text), JSON.stringify(r.content));
+  await data(growthTok, "sop_set_draft", { document: SOP2 });
+  const pCk = prompts.length;
+  r = await tool(growthTok, "sop_set_draft", { document: CK });
+  assertEquals(r.isError, false, JSON.stringify(r.content));
+  const ck = r.structuredContent.result as Record<string, any>;
+  assertEquals([ck.type, ck.title, ck.for_sop, ck.heading, ck.order, ck.steps.length], ["checklist", "Handle a new consult request (Family Law) checklist", "Handle a new consult request (Family Law)", "Family Law", 4, 3]);
+  assert(/Drafted the checklist "Handle a new consult request \(Family Law\) checklist"/.test(r.content[0].text) && /3 items/.test(r.content[0].text) && /linked to that SOP/.test(r.content[0].text) && /1\. Paralegal: Before the call: Intake form recorded/.test(r.content[0].text), r.content[0].text);
+  assert(prompts.length === pCk + 1 && prompts[prompts.length - 1].includes("Record the caller's details in the intake form") && !/hunter22/.test(prompts[prompts.length - 1]), "the checklist is written from the SOP's cleaned master");
+  const mck = await one("select body, type, sop_master_id is not null linked from pipeline_masters where set_key = 'consult pair' and type = 'checklist'");
+  assert(mck.linked && mck.body.type === "checklist" && mck.body.items.length === 3 && mck.body.items[2].role === "attorney_only" && !/ben@brooks\.example/.test(JSON.stringify(mck.body)), JSON.stringify(mck.body));
+  assertEquals((await data(growthTok, "sop_set_draft", { document: CK })).already, true);
+  assertEquals((await data(growthTok, "sop_set_apply", { attorneys: [{ bd_member_id: W(64), sets: "Consult pair" }] })).documents, 2);
+  const uma = await member(W(64), "att_free", "Uma Unger");
+  await call("GET", "/me", uma.token);
+  const ulib = (await pool.query(`select p.id, p.title, p.doc_type, h.title heading, i.position from playbooks p join side_profiles sp on sp.org_id = p.org_id join library_heading_items i on i.playbook_id = p.id join library_headings h on h.id = i.heading_id
+    where sp.person_id = $1 and sp.side = 'attorney' order by i.position`, [uma.id])).rows;
+  assertEquals(ulib.map((x: Record<string, any>) => [x.title, x.doc_type, x.heading, x.position]), [["Handle a new consult request (Family Law)", "sop", "Family Law", 0], ["Handle a new consult request (Family Law) checklist", "checklist", "Family Law", 1]], "the checklist is right after its SOP under the heading");
+  const link = await one("select checklist_id, required from playbook_checklist_links where sop_id = $1 and removed_at is null", [ulib[0].id]);
+  assertEquals([link?.checklist_id, link?.required], [ulib[1].id, false], "the checklist is linked to its SOP");
+  await call("GET", "/me", uma.token);
+  assertEquals((await one("select count(*)::int n from playbook_checklist_links l join playbooks p on p.id = l.sop_id join side_profiles sp on sp.org_id = p.org_id where sp.person_id = $1", [uma.id])).n, 1, "linked once");
+  for (const w of libWas) await pool.query("update feature_switches set state = $1 where key = $2", [w.state, w.key]);
   await pool.query("update settings set value = '60' where key = 'pipeline.calls_per_minute'");
 });
 

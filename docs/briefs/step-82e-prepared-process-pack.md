@@ -225,7 +225,15 @@ Questions Claude answered:
 9. Does the old daily count of 20 still apply? Only to the older one-document tool. Sets use the monthly budget.
 10. A failed draft? Its tokens are still counted against the budget, nothing is kept, and the answer says what it cost.
 11. Where does a finished draft show in the Library? Under "Needs your review", like any first draft by Dela AI.
-12. Checklist rows? Refused in the check with "Checklists are not prepared yet." They come with release 3.
+12. Checklist rows? Built as release 3, below.
+
+Release 3 as built (2027-01-01), going out with releases 1 and 2:
+- A row of the Documents sheet with type "checklist" names its SOP in "checklist_for" (that SOP's subject or title, in the same set). A checklist is made only where the sheet asks for one.
+- Dela AI writes the checklist from the SOP's master, with the same instructions as the Library's "make a checklist from this SOP". The SOP is drafted first. The cost counts against the same budget.
+- The checklist takes the SOP's heading and order. Its copy arrives right after the SOP under that heading and is linked to the SOP (not required). It counts as one of the attorney's 3 documents.
+- Refused with plain words: no checklist_for, no SOP of the set by that subject or title, more than one that fits (add the area of law), the SOP not drafted yet.
+- Questions Claude answered: is the link "required"? No, the attorney decides that. What if linking fails? Both documents are still delivered and the attorney can link them by hand.
+- Migration 0932_pipeline_set_checklists. Tests in the same three test files.
 
 Tests: supabase/tests/pipeline_sets_test.sql, supabase/functions/api/pipeline_test.ts (the "sets of master documents" test), tests/pw/pipeline-test.js (the budget card and the set document). The guide for the team with the prompts: docs/templates/sop-sets-guide.md, with docs/templates/sop-set-documents.csv and docs/templates/sop-set-attorneys.csv.
 
