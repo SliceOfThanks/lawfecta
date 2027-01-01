@@ -178,7 +178,10 @@ async function makeMember(bd, side, plan) {
     ok(await p.evaluate(() => !window.hacked), "a script inside the Scribe file never runs");
     ok((await dela(p).locator("img[alt^='Screenshot for step']").count()) === 2, "two screenshots kept; the one from an unknown address was skipped");
 
-    // Blur part of the first screenshot
+    // Blur part of the first screenshot. Fix (2027-01-01): wait until the screenshot has loaded. The picture gets its address
+    // only after /files/open answers, and a click before that is answered with "The screenshot is still loading." and no
+    // editor, so the check failed on GitHub whenever the click won that race.
+    await p.waitForFunction(() => { const i = document.querySelector(".dela-host").shadowRoot.querySelector("img[alt^='Screenshot for step']"); return !!i && !!i.src && i.complete && i.naturalWidth > 0; }, null, { timeout: 20000 });
     await dela(p).getByRole("button", { name: "Blur part of this image" }).first().click();
     const canvas = dela(p).locator("canvas");
     await canvas.waitFor();

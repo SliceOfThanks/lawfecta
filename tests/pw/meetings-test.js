@@ -312,6 +312,12 @@ async function makeMember(bd, side, plan) {
     await click(p, "Change the time");
     await waitFor(p, "Choose a new time");
     await waitFor(p, "Times are shown in your time zone (");
+    // Fix (2027-01-01): choose the second date before taking its 4th time. Late in the freelancer's day the first date has
+    // only 1 to 3 times left (12 hours' notice, and the meeting's own time is left out), so the 4th never appeared and the
+    // check failed on GitHub between about 09:30 and 10:15 UTC. The second date always has 30 or more.
+    const newDate = dela(p).locator(".card[aria-label='Book a meeting']").getByLabel("Date", { exact: true });
+    await newDate.selectOption(await newDate.locator("option").nth(1).getAttribute("value"));
+    await dela(p).locator(".card[aria-label='Book a meeting'] button.slot").nth(3).waitFor({ timeout: 15000 });
     await dela(p).locator(".card[aria-label='Book a meeting'] button.slot").nth(3).click();
     await click(p, "Review the new time");
     await waitFor(p, "One update went to both of you", 10000);
