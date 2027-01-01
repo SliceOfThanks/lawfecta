@@ -29,6 +29,37 @@ This is the final plan. It replaces the earlier drafts of this brief.
 | 19 | No lawyer's review is needed before this is turned on | "no we do not need attorney to review we can unrestricted create claim listings" |
 | 18 | The AI budget is 80 dollars a month on Claude Opus 5.6, usable in one day, changed in Settings | "$80/mo is fine. we should able to use the entire allocation in one day if needed" |
 
+## Revision of 2027-01-01 (Stacey, plan only): the workflow, a website plugin, and the agents
+
+Stacey's words: "for attornreys (1) attorneys - upload csv in BD and it populates as a claim listing in dela (2) via mcp we call the connector for attorneys and generate playbook headings, and sops and checklists ,may upload csv with info on the cration of these items to automate it-- FOR FREELANCERS (1)upload csv in BD and it populates as a claim listing in dela (2) public link created". She also asked to evaluate a Brilliant Directories plugin or widgets for this, and how many agents the build needs. Not approved to build.
+
+### What already works (checked in the code, 2027-01-01)
+- A member imported in the back office on a claim plan already shows in the admin area, "Pipeline" page, card "Profile links", list "Claim listings", with "Open" and "Copy link". Dela AI reads that list from the website by plan (profileLinks in the server function).
+- The public link exists for every such listing: the site address followed by /claim?m= and the member number. The old website profile address also lands there (widget DELA-ClaimButton).
+- So the freelancer workflow (import, then a public link) needs no build. What is missing for freelancers is only a way to get all the links at once.
+- For attorneys the imported listing shows in that list but is not in the pipeline until someone adds it, and the SOP tool writes one SOP with a notice.
+
+### What the build adds to the plan above
+- Release 1 gains "Read new listings from the website": the list Dela AI already reads by plan is kept, every attorney listing on an attorney claim plan joins the pipeline as "Listing built" from that one read, and claim links and the import check use the kept copy. About 200 single reads of the website are saved for 200 attorneys. A button "Read new listings from the website" on the Pipeline page and a connector tool `claim_import_check` start it.
+- Release 1 gains the public links in bulk: `claim_links_status` and the "Profile links" card give a table of member number, name, kind and public link that can be copied into a sheet, for freelancers, agencies and attorneys.
+- Releases 2 and 3 are unchanged: headings, SOPs and charts from the setup CSV, then checklists.
+
+### A Brilliant Directories plugin or widgets: evaluated, not in this build
+- The import itself is the website's own tool and needs nothing from us.
+- What a plugin could add: (a) a team-only page on the website with one button that sends the new claim listings to Dela AI straight from the website's database, signed like DELA-Auth, so no website API call is used at all; (b) a check of the CSV before import (columns, emails, people who asked not to be listed); (c) the claim state shown in the back office.
+- Why not now: the one list read in release 1 costs a handful of API calls for 200 listings, so (a) saves little; (b) duplicates `claim_import_check`; (c) is on the Pipeline page. A widget that reads the website's database depends on the website's internals and is one more thing Stacey installs by hand.
+- Decision recorded as Claude's recommendation: no plugin in releases 1 to 3. Option (a) stays open as a later step if the API count after release 1 is still a concern.
+
+### Agents for the build
+- 3 build agents, split by file so they never edit the same file: database (migrations and their tests), server (the connector tools in the server function and their tests), screens (the admin page, help articles, CSV templates, browser tests). In each release the database agent goes first, then server and screens together.
+- 1 review agent for each release, started fresh with only the difference, before the project's own "AI review" run (one run for each release, three in all).
+- 1 debug agent, started only when a failing test is not explained within the hour. None standing.
+- The chat that starts them coordinates, merges and records the release. Five agents at most, never more than three at once.
+- GitHub Tests: one push for each release candidate, and document saves marked so that no run starts.
+
+### Time to the Lawfecta Team
+An estimate, not a measurement. With the agents above: release 1 one working day, release 2 two working days, release 3 one working day, so about four working days from the word to build until all three are on for the Lawfecta Team, and one day until the first. Without agents the earlier figure stands (five and a half to seven). Each release also waits for one agent check run by Stacey.
+
 ## Who
 - Stacey (owner) and everyone with the team role "Growth" (Michelle), each in her own Claude or ChatGPT through the Lawfecta Team connector (/mcp/admin).
 - The people listed: attorneys, freelancers and agencies with a claim listing on Lawfecta (www.lawfecta.co).
