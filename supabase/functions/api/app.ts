@@ -12062,8 +12062,8 @@ async function pipelineDeliver(ctx: Ctx, s: Session) {
   for (const w of list.slice(0, 6)) {
     if (!w?.id || !isDoc(w.body)) continue;
     firm ??= await docFirm(ctx, s);
-    // A set document waits while the plan's Library has no room, and is tried again at the next visit (step 82e follow-up)
-    if (w.set && (await libraryFull(ctx, String(w.org_id)))) break;
+    // The Library itself refuses a document the plan has no room for (dela_pb_create), and the loop stops there until the next visit.
+    // No check of its own here: a delivery cut off half way is finished by the create answering "already there", also in a full Library.
     const r = w.set ? await docCreate(ctx, s, String(w.org_id), "pipeline:" + w.id, w.body, "ai", "First draft by Dela AI", firm)
       : await docCreate(ctx, s, String(w.org_id), "pipeline:" + w.id, w.body, "ai", "Prepared for you by Lawfecta from your public website", firm, "lawfecta_prepared");
     if (!r?.ok || !r.id) break;

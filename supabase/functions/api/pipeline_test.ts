@@ -955,6 +955,13 @@ Deno.test("Step 82e: sets of master documents from two sheets: checked before an
   assertEquals(await waitingOf(), [["delivered", 3], ["waiting", 1]], "the Free plan keeps 3 documents: three arrive and the fourth waits");
   await call("GET", "/me", vera.token);
   assertEquals(await waitingOf(), [["delivered", 3], ["waiting", 1]], "another visit with no room changes nothing, and nothing arrives twice");
+  // A delivery cut off half way (the document was created, the record of it was not) is finished at the next visit, also when
+  // that document filled the Library. An early "is the Library full" check in front of the create stopped this (review 2027-01-01).
+  await pool.query("update pipeline_playbooks set status = 'waiting', playbook_id = null, delivered_at = null where id = (select id from pipeline_playbooks where bd_member_id = $1 and status = 'delivered' order by id limit 1)", [W(65)]);
+  assertEquals(await waitingOf(), [["delivered", 2], ["waiting", 2]]);
+  await call("GET", "/me", vera.token);
+  assertEquals(await waitingOf(), [["delivered", 3], ["waiting", 1]], "the half-finished delivery is completed with the Library full");
+  assertEquals((await one("select count(*)::int n from playbooks p join side_profiles sp on sp.org_id = p.org_id where sp.person_id = $1 and p.title like 'Four pack document%'", [vera.id])).n, 3, "and no second copy was made");
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [vera.id]);
   await call("GET", "/me", vera.token);
   assertEquals(await waitingOf(), [["delivered", 4]], "once there is room, the fourth arrives at the next visit");

@@ -11,7 +11,7 @@ The Lawfecta Team (the owner and the role Growth). Members see no change.
 2. A read of the website where one claim plan does not answer keeps what the other plans answered and names the plan. A plan with more listings than one read takes (claim.import_max) is named as that, with where to raise the number. Tests cover both, and a read of 230 listings on one plan.
 3. The budget: a draft that is running holds its expected cost (pipeline.prep_estimate_cents), so two people drafting at the same moment cannot both pass the month's budget. The card's "Left" and "About how many more" count the hold.
 4. When the AI answered and the draft could not be kept, what it cost is still recorded (dela_pipeline_spend_add).
-5. A set document waits while the attorney's plan has no room in the Library, and arrives at a later visit once there is room. Until now it was created past the plan's limit; the brief had promised that it waits.
+5. A test proves that a set document waits while the attorney's plan has no room in the Library, and arrives at a later visit once there is room. The site already did this (the Library refuses a document over the limit). A first version of this follow-up added a check of its own and said the site created documents past the limit: that was wrong, the check is removed, and a second test proves that a delivery cut off half way is still finished in a full Library (review 2027-01-01).
 6. The six numbers of step 82e are in config/decisions.json, section "Pipeline".
 7. The browser test reads the refusal of a person with the role Growth, in its exact words.
 
