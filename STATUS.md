@@ -20,6 +20,7 @@ Stacey 2026-12-27: the release hand-off document is dropped ("lets remove this r
 - Check file: docs/tests/step-82e-claim-import-and-sets-check.md (owner login; browser sign-in seen 2026-12-31).
 - The old settings claim.plan_ids and pipeline.claim_plan_ids are no longer read (kept as the fallback when a kind is missing from the new one).
 - Release 3 in it: migration 0932_pipeline_set_checklists (pipeline_masters.sop_master_id; a checklist row names its SOP in checklist_for; the checklist is written from the SOP's master inside the same budget, arrives right after its SOP under the same heading and is linked to it by dela_pipeline_link_checklists). Server: setDraftChecklist in app.ts.
+- AI review 171 (the one review): its must fix in this code (a sheet's free text was saved uncleaned) and seven should-fix items are fixed with tests; what stays open and why is at the end of the brief. Its other must fix is step 156's open fee item.
 - Step 82e is built in full. The Opus 5.6 price in the migration ($4 in, $20 out for a million tokens) is from Anthropic's model list of 2026-12-10.
 
 ## Step 156, 2026-12-31: the attack test and its fixes. RELEASED 2027-01-01 02:24 UTC FOR EVERY MEMBER (release record 97). THE SITE RUNS bc42a4b6d66cd63b16c8dc1715a3522d3623514f (api function version 286, api-0.9.0): every other chat merges it before its next release

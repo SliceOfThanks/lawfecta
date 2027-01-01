@@ -53,6 +53,7 @@ create table if not exists pipeline_masters (
   details text not null default '',
   body jsonb,
   status text not null default 'pending' check (status in ('pending', 'drafted', 'failed')),
+  drafting_since timestamptz,
   version int not null default 0,
   -- Millionths of a dollar: a token's price is a whole number of them, so nothing is rounded
   cost_micros bigint not null default 0,
@@ -110,9 +111,11 @@ revoke all on function dela_pipeline_prep_staff(uuid) from public, anon, authent
 
 -- What a call cost, in millionths of a dollar. The price list is in cents for a million tokens.
 create or replace function dela_pipeline_micros(p_model text, p_in int, p_out int) returns bigint language sql stable set search_path = public, extensions, pg_temp as $$
-  select ceil((greatest(coalesce(p_in, 0), 0) * coalesce((pr.p->>'in')::numeric, (dp.p->>'in')::numeric, 0)
-    + greatest(coalesce(p_out, 0), 0) * coalesce((pr.p->>'out')::numeric, (dp.p->>'out')::numeric, 0)) / 100.0)::bigint
-  from (select dela_setting('ai.price_cents_per_mtok') -> coalesce(p_model, '') as p) pr, (select dela_setting('ai.price_cents_per_mtok') -> 'default' as p) dp
+  -- A model with no saved price counts at the highest price in the list, never at zero (AI review 171)
+  select ceil((greatest(coalesce(p_in, 0), 0) * coalesce((pr.p->>'in')::numeric, hi.pin, 0)
+    + greatest(coalesce(p_out, 0), 0) * coalesce((pr.p->>'out')::numeric, hi.pout, 0)) / 100.0)::bigint
+  from (select dela_setting('ai.price_cents_per_mtok') -> coalesce(p_model, '') as p) pr,
+    (select max((e.value->>'in')::numeric) pin, max((e.value->>'out')::numeric) pout from jsonb_each(coalesce(dela_setting('ai.price_cents_per_mtok'), '{}'::jsonb)) e where jsonb_typeof(e.value) = 'object') hi
 $$;
 revoke all on function dela_pipeline_micros(text, int, int) from public, anon, authenticated;
 
@@ -183,10 +186,10 @@ begin
   end if;
   if v_ok then
     update pipeline_masters set body = p_body, title = left(coalesce(nullif(btrim(p_body->>'title'), ''), title), 200), status = 'drafted', version = version + 1, cost_micros = cost_micros + v_cost,
-      notes = case when jsonb_typeof(p_notes) = 'array' then p_notes else '[]' end, problem = '', drafted_by = p_actor, drafted_at = now() where id = p_id returning * into m;
+      notes = case when jsonb_typeof(p_notes) = 'array' then p_notes else '[]' end, problem = '', drafted_by = p_actor, drafted_at = now(), drafting_since = null where id = p_id returning * into m;
     perform dela_audit('staff', p_actor, 'pipeline_master_drafted', 'pipeline_master', p_id::text, jsonb_build_object('set', m.set_name, 'title', m.title, 'version', m.version, 'micros', v_cost));
   else
-    update pipeline_masters set status = case when status = 'drafted' then 'drafted' else 'failed' end, cost_micros = cost_micros + v_cost, problem = left(coalesce(p_problem, ''), 300) where id = p_id returning * into m;
+    update pipeline_masters set status = case when status = 'drafted' then 'drafted' else 'failed' end, cost_micros = cost_micros + v_cost, problem = left(coalesce(p_problem, ''), 300), drafting_since = null where id = p_id returning * into m;
   end if;
   return jsonb_build_object('ok', v_ok, 'id', m.id, 'set', m.set_name, 'title', m.title, 'version', m.version, 'cost_cents', ceil(v_cost / 10000.0)::int, 'budget', dela_pipeline_budget());
 end $$;

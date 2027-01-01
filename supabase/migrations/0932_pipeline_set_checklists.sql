@@ -31,6 +31,11 @@ begin
   if m.id is not null and m.status = 'drafted' and not coalesce((p->>'replace')::boolean, false) then
     return jsonb_build_object('ok', true, 'duplicate', true, 'id', m.id, 'title', m.title, 'version', m.version, 'budget', dela_pipeline_budget());
   end if;
+  -- AI review 171: a draft of this document that started in the last three minutes is still running. A second call
+  -- (a retry by the AI app, or a second person) is told so and pays for nothing.
+  if m.id is not null and m.drafting_since > now() - interval '3 minutes' then
+    return jsonb_build_object('ok', false, 'reason', 'being_drafted', 'title', m.title);
+  end if;
   b := dela_pipeline_budget();
   if not (b->>'room')::boolean then return jsonb_build_object('ok', false, 'reason', 'budget_reached', 'budget', b); end if;
   if m.id is null then
@@ -42,7 +47,7 @@ begin
     heading = left(btrim(coalesce(nullif(btrim(coalesce(p->>'heading', '')), ''), case when v_check then sop.heading else '' end)), 80),
     sort = coalesce(nullif(p->>'sort', '')::int, 0), checklist_for = left(coalesce(p->>'checklist_for', ''), 200), sop_master_id = case when v_check then sop.id else null end,
     roles = case when jsonb_typeof(p->'roles') = 'array' then p->'roles' else '[]' end, tools = case when jsonb_typeof(p->'tools') = 'array' then p->'tools' else '[]' end,
-    details = left(coalesce(p->>'details', ''), 6000), status = case when status = 'drafted' then 'drafted' else 'pending' end, problem = ''
+    details = left(coalesce(p->>'details', ''), 6000), status = case when status = 'drafted' then 'drafted' else 'pending' end, problem = '', drafting_since = now()
   where id = m.id returning * into m;
   -- A checklist with no order of its own takes its SOP's, so it arrives right after it
   if v_check and coalesce(nullif(p->>'sort', ''), '0') = '0' then update pipeline_masters set sort = sop.sort where id = m.id returning * into m; end if;

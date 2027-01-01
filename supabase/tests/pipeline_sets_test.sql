@@ -50,6 +50,12 @@ begin
   r := dela_pipeline_master_start(grower, '{"set": "Family Law  starter", "doc_key": "sop|intake|family law|", "type": "sop", "subject": "intake", "title": "Take in a new client (Family Law)", "practice_area": "Family Law", "heading": "Family Law", "sort": 1, "roles": ["Attorney", "Paralegal"], "tools": [{"name": "Clio", "help_url": ""}], "details": "Use the intake form."}'::jsonb);
   perform t_ok((r->>'ok')::boolean and not (r->>'duplicate')::boolean, 'the role Growth may start a draft: ' || r::text);
   m1 := (r->>'id')::uuid;
+  -- AI review 171: a second start of the same document while the first is running is refused, so the AI is paid once
+  perform t_ok(dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "sop|intake|family law|", "replace": true}'::jsonb)->>'reason' = 'being_drafted', 'a document being drafted is not started twice');
+  perform t_ok((select count(*) from pipeline_masters where set_key = 'family law starter') = 1, 'and no second master is made');
+  -- AI review 171: a model with no saved price counts at the highest price in the list, never at zero
+  perform t_ok(dela_pipeline_micros('a-model-nobody-saved-2027', 1000000, 1000000) >= dela_pipeline_micros('claude-opus-5-6', 1000000, 1000000) and dela_pipeline_micros('a-model-nobody-saved-2027', 1000, 0) > 0,
+    'an unknown model is never free: ' || dela_pipeline_micros('a-model-nobody-saved-2027', 1000000, 1000000)::text);
   perform t_ok((select status = 'pending' and set_name = 'Family Law starter' and set_key = 'family law starter' from pipeline_masters where id = m1), 'the master waits for its draft, with the set name tidied');
   r := dela_pipeline_master_done(grower, m1, null, 'claude-opus-5-6', 1000, 0, '[]'::jsonb, 'Dela AI did not return a usable document');
   perform t_ok(not (r->>'ok')::boolean and (select status = 'failed' and body is null and version = 0 from pipeline_masters where id = m1), 'a draft that failed is marked and keeps nothing');

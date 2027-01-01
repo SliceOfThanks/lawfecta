@@ -1300,7 +1300,7 @@
     return card;
   }
   // Step 101: private claim links for listings on a claim plan, and the listings claimed so far
-  var LINK_WHY = { not_claim: "not on a claim plan", inactive: "not active on the website", not_on_website: "not on the website", website_unreachable: "the website did not answer", claimed: "already claimed", removed: "taken down", bad_member_id: "not a member number" };
+  var LINK_WHY = { not_claim: "not on a claim plan", inactive: "not active on the website", not_on_website: "not on the website", website_unreachable: "the website did not answer", claimed: "already claimed", removed: "taken down", bad_member_id: "not a member number", asked_not_to_be_listed: "asked not to be listed, do not contact" };
   function claimLinksCard() {
     var card = h("div", { class: "card", id: "pipe-claim-links" }, titled("h2", "Claim links", "pipeline_claim_links"), h("p", { class: "muted small", text: "Loading..." }));
     var made = h("div", { id: "claim-links-made" });
@@ -1429,7 +1429,8 @@
     copyAll.addEventListener("click", function () {
       var cell = function (v) { return String(v == null ? "" : v).split("\t").join(" ").split("\n").join(" "); };
       var text = ["Member number", "Kind", "Name", "Company", "City", "State", "Public link"].join("\t") + "\n" + shown.map(function (x) { return [x.bd_member_id, KIND[x.kind] || "", x.name, x.company, x.city, x.state, x.url].map(cell).join("\t"); }).join("\n");
-      try { navigator.clipboard.writeText(text); ok("Copied " + shown.length + " listings. Paste them into a sheet."); } catch (e) { ok("Copying is blocked in this browser"); }
+      var n = shown.length, blocked = function () { ok("Copying is blocked in this browser"); };
+      try { navigator.clipboard.writeText(text).then(function () { ok("Copied " + n + " listings. Paste them into a sheet."); }, blocked); } catch (e) { blocked(); }
     });
     card.appendChild(h("h3", { style: "margin:14px 0 6px", text: "Claim listings" }));
     card.appendChild(h("p", { class: "small muted", id: "pl-import-note", text: "After you import members in the website's back office on a claim plan, click \"Read new listings from the website\". Dela AI keeps each new listing, checks it for duplicates and for people who asked not to be listed, and puts every attorney listing in the pipeline as \"Listing built\". Nothing is changed on the website and nobody is emailed." }));

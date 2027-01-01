@@ -12078,7 +12078,8 @@ const SET_WORDS: Record<string, string> = { prefill_off: "Preparing documents is
   bad_request: "Dela AI could not read that. Check the rows and send them again.", unknown_set: "Dela AI has no set by that name. Call sop_set_status to see the sets.", not_found: "That document is not there any more. Draft it again.",
   too_many_attorneys: "That is more attorneys than one call takes. Send fewer rows at a time.", checklist_for_needed: "A checklist row needs \"checklist_for\": the subject or the title of the SOP it is for.",
   sop_not_found: "No SOP of that set has that subject or title. Draft the SOP row first, then its checklist.", sop_ambiguous: "More than one SOP of that set fits. Add \"practice_area\" to the checklist row, or use the SOP's full title.",
-  sop_not_drafted: "The SOP this checklist is for is not drafted yet. Draft the SOP row first." };
+  sop_not_drafted: "The SOP this checklist is for is not drafted yet. Draft the SOP row first.",
+  being_drafted: "Dela AI is already drafting this document. Nothing new was started and nothing was spent. Call sop_set_status in a minute to see it." };
 const SET_ROW_WORDS: Record<string, string> = { bad_row: "the row could not be read", bad_member_number: "that is not a website member number", not_in_pipeline: "not in the pipeline yet (read the listings with claim_import_check, or add the attorney with pipeline_add)",
   left_out: "taken off the pipeline list", already_claimed: "the listing is already claimed, so the Library is the attorney's own now", no_set: "no set is named", unknown_set: "Dela AI has no set by that name", set_not_ready: "the set has a document that is not drafted yet",
   area_not_in_firm: "the set has a document for an area of law that is not in this firm's list", too_many_documents: "more documents than one attorney may get" };
@@ -12089,12 +12090,18 @@ async function setBasics(ctx: Ctx, actor: string, set = "") {
   if (!r?.ok) throw new ToolError("Dela AI refused this: " + String(r?.reason ?? "unknown"));
   return { r, subjects: readSubjects(r.subjects), areas: readAreas(r.practice_areas), most: Number(r.docs_per_attorney) || 3 };
 }
+// Logins and passwords, ID and account numbers, contact details and client names, taken out of a sheet's free text
+const setTidy = (t: string): string => stripContact(scrubClientData(scrubSensitive(t).text).text).text;
 const setRowsOf = (v: unknown, most: number): Array<Record<string, any>> => (Array.isArray(v) ? v : []).slice(0, most).map((x) => (x && typeof x === "object" ? x : {}) as Record<string, any>);
 // Both sheets, checked before any AI. Nothing is drafted or saved.
 async function setCheck(ctx: Ctx, actor: string, a: Record<string, any>) {
   const b = await setBasics(ctx, actor);
   if (!b.r.on) throw new ToolError(SET_WORDS.prefill_off);
   const docs = setRowsOf(a.documents, 60), people = setRowsOf(a.attorneys, 500);
+  // AI review 171: a sheet longer than one call takes is refused, never cut without a word
+  const long = (v: unknown, most: number) => Array.isArray(v) && v.length > most;
+  if (long(a.documents, 60)) throw new ToolError("That is more than 60 rows of the Documents sheet. Send at most 60 rows in one check. Nothing was checked.");
+  if (long(a.attorneys, 500)) throw new ToolError("That is more than 500 rows of the Attorneys sheet. Send at most 500 rows in one check. Nothing was checked.");
   if (!docs.length && !people.length) throw new ToolError("Give the rows of the Documents sheet as \"documents\", the rows of the Attorneys sheet as \"attorneys\", or both.");
   const known: Record<string, { documents: number; areas: string[] }> = {};
   for (const x of (b.r.sets ?? []) as Array<Record<string, any>>) known[setKey(x.set)] = { documents: Number(x.documents) || 0, areas: Array.isArray(x.areas) ? x.areas.map(String) : [] };
@@ -12126,7 +12133,10 @@ function setCheckText(r: Record<string, any>): string {
 // One master, drafted by Dela AI from what the sheet says. One document for each call, so a call stays short.
 async function setDraft(ctx: Ctx, actor: string, a: Record<string, any>) {
   const b = await setBasics(ctx, actor);
-  const rd = readSetDoc((a.document && typeof a.document === "object" ? a.document : a) as Record<string, any>, b.subjects, b.areas);
+  // AI review 171: the row's free text is cleaned before anything is kept: no login, ID or account number, contact detail or client name is saved
+  const rawRow = { ...((a.document && typeof a.document === "object" ? a.document : a) as Record<string, any>) };
+  for (const k of ["details", "focus", "title"]) if (typeof rawRow[k] === "string") rawRow[k] = setTidy(rawRow[k]);
+  const rd = readSetDoc(rawRow, b.subjects, b.areas);
   if (!rd.doc) throw new ToolError("This row cannot be drafted. " + rd.problems.join(" "));
   const d = rd.doc;
   if (!(await lawfectaReady(ctx))) throw new ToolError("Lawfecta's own AI key is not set, so Dela AI cannot draft. Nothing was prepared.");
@@ -12156,7 +12166,7 @@ async function setDraft(ctx: Ctx, actor: string, a: Record<string, any>) {
   const answers: ProcessAnswers = { name: d.title, trigger: sub?.trigger ?? "", done: sub?.done ?? "", roles: d.roles, systems: d.tools.map((t) => t.name), timing: "", attorney_steps: "", problems: "", lifecycle: "" };
   const asked = [d.focus ? "Focus: " + d.focus : "", d.details].filter(Boolean).join("\n") || "The usual good practice for this subject.";
   // The same scrubs as any material an attorney uploads, before the AI sees it
-  const material = stripContact(scrubClientData(scrubCredentials(["What the Lawfecta Team asked for:\n" + asked, ...parts].join("\n\n")).text).text).text;
+  const material = setTidy(["What the Lawfecta Team asked for:\n" + asked, ...parts].join("\n\n"));
   const end = (body: DocBody | null, model: string, inTok: number, outTok: number, problem: string) => rpc<Record<string, any>>(ctx, "dela_pipeline_master_done",
     { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: notes, p_problem: problem }).catch(() => null);
   const { provider, model } = await lawfectaMain(ctx);
@@ -12181,7 +12191,7 @@ async function setDraft(ctx: Ctx, actor: string, a: Record<string, any>) {
   body.jurisdiction = "";
   for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, []);
   // Whatever the AI wrote, no contact detail and no credential stays, and every step is a suggestion until the attorney confirms it
-  body = eachText(body, (x) => stripContact(scrubCredentials(x).text).text);
+  body = eachText(body, (x) => stripContact(scrubSensitive(x).text).text);
   for (const s2 of body.steps) s2.basis = "proposed";
   // Two or more roles: the swimlane chart, drawn from the steps (no AI). Left out when the steps do not fit the chart's limits.
   if (stepRoles(body).length >= 2) {
@@ -12220,7 +12230,7 @@ async function setDraftChecklist(ctx: Ctx, actor: string, d: { set: string }, st
     const x = await end(null, ai.model, ai.input_tokens, ai.output_tokens, "Dela AI did not return a usable checklist");
     throw new ToolError(`Dela AI did not return a usable checklist, so nothing was kept. This try cost ${dollars(x?.cost_cents)}. ${budgetLine(x?.budget)} Try again.`);
   }
-  const clean = (t: string) => stripContact(scrubCredentials(t).text).text;
+  const clean = (t: string) => stripContact(scrubSensitive(t).text).text;
   const items = out.items.map((x, i) => ({ id: "i" + (i + 1), text: clean(x.text), required: x.required, role: x.role, section: clean(x.section) }));
   const title = String(st.title ?? "") || String(sop.title ?? "") + " checklist";
   const r = await end({ schema: 2, type: "checklist", title, items, roles: [] }, ai.model, ai.input_tokens, ai.output_tokens, "");
@@ -12243,6 +12253,7 @@ function setDraftText(r: Record<string, any>): string {
 // Copies of the drafted masters for each attorney listed. No AI.
 async function setApply(ctx: Ctx, actor: string, a: Record<string, any>) {
   const b = await setBasics(ctx, actor);
+  if (Array.isArray(a.attorneys) && a.attorneys.length > 500) throw new ToolError("That is more than 500 rows of the Attorneys sheet. Send at most 500 rows in one call. Nothing was copied.");
   const rows = setRowsOf(a.attorneys, 500);
   if (!rows.length) throw new ToolError("Give the rows of the Attorneys sheet as \"attorneys\".");
   const good: Array<Record<string, any>> = [], out: Array<Record<string, any>> = [];
@@ -12824,8 +12835,11 @@ async function claimLinksMake(ctx: Ctx, actor: string, ids: unknown) {
   // Step 82e: a listing read from the website a short while ago (claim.import_fresh_hours) needs no second read.
   // The claim page reads the listing again at the moment someone opens the link.
   const fresh = ((await rpc<Record<string, string>>(ctx, "dela_claim_fresh", { p_ids: list }).catch(() => null)) ?? {}) as Record<string, string>;
+  // AI review 171: someone who asked not to be listed never gets a claim link
+  const asked = new Set(((await rpc<number[]>(ctx, "dela_claim_asked", { p_ids: list })) ?? []).map(Number));
   let reads = 0;
   for (const bd of list) {
+    if (asked.has(bd)) { out.push({ bd_member_id: bd, ok: false, reason: "asked_not_to_be_listed" }); continue; }
     let name = "";
     if (typeof fresh[String(bd)] === "string") name = fresh[String(bd)];
     else {
@@ -13131,7 +13145,7 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner makes claim links.");
     const r = await claimLinksMake(ctx, w.person_id, a.bd_member_ids);
     if (!r.ok) throw new ToolError("Give the website member numbers of claim listings.");
-    return { text: (r.links as Array<Record<string, unknown>>).map((l) => l.ok ? `${l.bd_member_id} ${l.name}: ${l.url}` : `${l.bd_member_id}: no link (${l.reason})`).join("\n"), data: r };
+    return { text: (r.links as Array<Record<string, unknown>>).map((l) => l.ok ? `${l.bd_member_id} ${l.name}: ${l.url}` : `${l.bd_member_id}: no link (${l.reason === "asked_not_to_be_listed" ? "this person or firm asked not to be listed; do not contact them" : l.reason})`).join("\n"), data: r };
   }
   if (name === "claim_batch_check" || name === "claim_listing_fix" || name === "claim_listing_remove") {
     if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner can do this.");

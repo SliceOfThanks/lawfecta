@@ -119,6 +119,14 @@ begin
   r := dela_claim_import_save(owner_id, jsonb_build_array(jsonb_build_object('bd_member_id', '92015', 'plan_id', '15', 'first_name', 'Cal', 'last_name', 'Clean', 'state', 'OK', 'email', 'cal-new82e@example.com')));
   perform t_ok((r->'flagged'->0->'flags') ? 'asked_not_to_be_listed' and not exists (select 1 from pipeline_attorneys where bd_member_id = 92015), 'an attorney who asked not to be listed is kept out of the pipeline: ' || r::text);
   perform t_ok((dela_claim_listing_of(owner_id, 92015))->>'ok' = 'true', 'and the listing can be taken down from here');
+  -- AI review 171: that listing is marked, is never "fresh" for a claim link, and is named to the server as one to refuse
+  perform t_ok((select asked_out from claim_listings where bd_member_id = 92015) and dela_claim_asked(array[92015, 92001]::bigint[]) = array[92015]::bigint[]
+    and not (dela_claim_fresh(array[92015]::bigint[]) ? '92015'), 'someone who asked not to be listed gets no claim link');
+  -- AI review 171: only an attorney claim plan makes a pipeline entry "listing built"; a freelancer plan does not
+  update settings set value = '{"attorney": [15], "freelancer": [6], "agency": [16]}'::jsonb where key = 'claim.plans_by_kind';
+  perform dela_pipeline_add(owner_id, '[{"bd_member_id": "92081", "name": "Fay Free", "plan_id": "6"}, {"bd_member_id": "92082", "name": "Ann Atty", "plan_id": "15"}]'::jsonb);
+  perform t_ok(not exists (select 1 from pipeline_events where bd_member_id = 92081 and stage = 'listing_built') and exists (select 1 from pipeline_events where bd_member_id = 92082 and stage = 'listing_built'),
+    'a freelancer claim plan is not an attorney claim listing in the pipeline');
   -- A sheet row for someone already imported is a duplicate
   r := dela_claim_batch_save(owner_id, jsonb_build_object('request_id', 'sheet-82e-1', 'rows', jsonb_build_array(jsonb_build_object('kind', 'attorney', 'first_name', 'Ada', 'last_name', 'Torney-Hill', 'company', 'Torney Law', 'state', 'TX', 'email', 'new82e@example.com', 'status', 'ready'))));
   perform t_ok(r->'counts'->>'duplicate' = '1', 'a sheet row for an imported listing is a duplicate: ' || (r->'counts')::text);

@@ -91,7 +91,7 @@ Shape: one row for each SOP. An attorney with three SOPs has three rows with the
 | focus | No | A narrower matter type inside the area, for example "Divorce / Dissolution". Free text, 80 characters. |
 | sop_title | No | Your own title. Empty: the subject's title worded for the area, for example "Open a new family law matter". |
 | checklist | No | yes writes a checklist for this SOP. Empty: none. |
-| details | No | How this firm does this work. Up to 20,000 characters. |
+| details | No | How this firm does this work. Up to 6,000 characters. |
 
 The firm columns are read from the attorney's first row; later rows may repeat them or leave them empty.
 
@@ -138,7 +138,7 @@ Sheet 1, "Documents": one row for each master document. A "set" is a named group
 | roles | No | The roles the document names, separated by a semicolon. Two or more give an SOP its chart. |
 | tools | No | The tools the document uses, separated by a semicolon, by the name in the Tech catalog. |
 | tool_help | No | For a tool Dela AI does not know: the tool's name, an equals sign and its help center address, several separated by a semicolon. |
-| details | No | How the work is done. Up to 20,000 characters. |
+| details | No | How the work is done. Up to 6,000 characters. |
 
 Sheet 2, "Attorneys": one row for each attorney.
 
@@ -269,7 +269,7 @@ In one Claude chat, the person attaches the setup CSV and the connector does fou
 | practice_area | The firm's practice area, for the wording of the SOPs. Free text, for example Family Law. Not taken from a website category. Empty: none. |
 | roles | Who works at the firm, for example "Attorney; Paralegal; Intake specialist". |
 | software | The tools the firm uses. |
-| details | Free text about how the firm works: who it serves, how clients reach it, what happens first. Up to 20,000 characters. |
+| details | Free text about how the firm works: who it serves, how clients reach it, what happens first. Up to 6,000 characters. |
 
 A pack holds at most 3 documents, SOPs and checklists together. Dela AI writes only from what the row holds. With few details the SOP follows the subject's standard steps, and nothing about the firm is invented. No contact details, client names or sensitive data.
 
@@ -456,3 +456,32 @@ Check the results:
 - The role Growth runs every step through the connector (the test agency account with the role Growth).
 - With the budget set to 1 dollar, the sheet stops after the documents that fit, and the answer says what is left.
 - A member who is not on the team cannot reach any of these tools.
+
+## AI review 171 (2027-01-01, the one review of this release)
+
+https://github.com/SliceOfThanks/lawfecta/issues/171
+
+Must fix, fixed before the release, each with a test:
+- The free text of a Documents row (details, focus, title) was kept as typed. It is now cleaned before anything is saved or sent: logins and passwords, ID and account numbers, contact details and client names.
+
+Must fix, not in this release:
+- An attorney can pay under 5% after a change order signed before the first payment. This is in the fee code already on the site (step 156), it is the first item of the plan's next work, and this release does not touch that code.
+
+Should fix, fixed, each with a test:
+- Someone who asked not to be listed gets no claim link (claim_listings.asked_out, dela_claim_asked).
+- Only an attorney claim plan marks a pipeline entry "listing built".
+- ID and account numbers are taken out of what the AI reads and writes.
+- The same document is not drafted twice at once (a draft that started in the last three minutes answers "already being drafted").
+- A model with no saved price counts at the highest price in the list.
+- A sheet longer than one call takes (60 document rows, 500 attorney rows) is refused in words.
+- "Copy the list for a sheet" says "Copied" only when the browser did copy.
+
+Left open, with the reason:
+- The budget is checked before a draft, not set aside: two people drafting at the same moment can pass $80 by the cost of one draft. Small, and the card shows the true spend.
+- The new numbers are not in config/decisions.json yet (the same gap as step 156's six limits). They are settings, read from Settings.
+- The budget setting is in dollars, as Stacey types it. The spend is kept in whole millionths of a dollar.
+- The draft is logged in the AI usage log as a chat of the team member: the log's list of task names is fixed by a database rule, and a new name needs its own migration.
+- "Copy the list for a sheet" copies public profile links and has no warning column. The warning shows in the read's result and on the claim link.
+- A claim link made within 24 hours of a read does not read the website again. The claim page reads it when the link is opened.
+- Agreements above about $28,600 (step 156's open item).
+- More tests the review asks for: one plan failing in a read, more than 200 listings, a full Library at first visit, the Growth refusal in the browser test.

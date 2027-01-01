@@ -38,6 +38,8 @@ end $c$;
 -- seen_at: the last time the website showed this listing active on a claim plan. plan_id: the plan it was on then.
 alter table claim_listings add column if not exists seen_at timestamptz;
 alter table claim_listings add column if not exists plan_id int;
+-- AI review 171: a listing of someone who asked not to be listed is marked, and gets no claim link
+alter table claim_listings add column if not exists asked_out boolean not null default false;
 
 -- The claim plans for each kind, as lists. A kind missing from the new setting falls back to the old one. A plan named
 -- under two kinds counts for the first of attorney, freelancer, agency.
@@ -68,6 +70,12 @@ create or replace function dela_claim_plan_all() returns int[] language sql stab
 $$;
 revoke all on function dela_claim_plan_all() from public, anon, authenticated;
 
+-- The attorney claim plans only: the pipeline is for attorneys (AI review 171)
+create or replace function dela_claim_plan_attorney() returns int[] language sql stable set search_path = public, extensions, pg_temp as $$
+  select coalesce(array_agg((e.value)::text::int), '{}') from jsonb_array_elements(dela_claim_plan_lists()->'attorney') e
+$$;
+revoke all on function dela_claim_plan_attorney() from public, anon, authenticated;
+
 create or replace function dela_claim_plan_kind(p_plan int) returns text language sql stable set search_path = public, extensions, pg_temp as $$
   select k.key from jsonb_each(dela_claim_plan_lists()) k where k.value @> to_jsonb(p_plan) limit 1
 $$;
@@ -89,7 +97,7 @@ begin
     n := replace(n, $a$jsonb_each_text(coalesce(dela_setting('claim.plan_ids'), '{}'::jsonb)) c$a$, $b$(select q.n::text as value from unnest(dela_claim_plan_all()) q(n)) c$b$);
     n := replace(n, $a$'plans', dela_setting('claim.plan_ids')$a$, $b$'plans', dela_claim_plan_first(), 'plan_lists', dela_claim_plan_lists()$b$);
     n := replace(n, $a$dela_setting('claim.plan_ids')$a$, 'dela_claim_plan_first()');
-    n := replace(n, $a$dela_setting('pipeline.claim_plan_ids') @> to_jsonb(v_plan)$a$, 'v_plan = any(dela_claim_plan_all())');
+    n := replace(n, $a$dela_setting('pipeline.claim_plan_ids') @> to_jsonb(v_plan)$a$, 'v_plan = any(dela_claim_plan_attorney())');
     n := replace(n, $a$'claim_plan_ids', dela_setting('pipeline.claim_plan_ids')$a$, $b$'claim_plan_ids', to_jsonb(dela_claim_plan_all()), 'claim_plans_by_kind', dela_claim_plan_lists()$b$);
     if n = d then raise exception 'step 82e: the function % did not change', r.proname; end if;
     if n like '%claim.plan_ids%' or n like '%pipeline.claim_plan_ids%' then raise exception 'step 82e: the function % still reads an old claim plan setting', r.proname; end if;
@@ -137,7 +145,7 @@ begin
     if l.id is not null then
       update claim_listings set kind = v_kind, first_name = v_first, last_name = v_last, company = v_company, city = left(coalesce(x->>'city', ''), 80), state = v_state, website = v_web,
         email = case when v_email <> '' then v_email else email end, listing_path = case when coalesce(x->>'listing_path', '') <> '' then left(x->>'listing_path', 200) else listing_path end,
-        seen_at = now(), plan_id = v_plan where id = l.id;
+        seen_at = now(), plan_id = v_plan, asked_out = v_asked where id = l.id;
       v_known := v_known + 1;
     else
       if v_batch is null then
@@ -145,11 +153,11 @@ begin
         values ('done', 'Read from the website', 'import:' || gen_random_uuid()::text, p_actor, p_actor, now(), now(), 'import') returning id into v_batch;
       end if;
       v_no := v_no + 1;
-      insert into claim_listings (batch_id, row_no, kind, first_name, last_name, company, city, state, website, description, email, status, problem, bd_member_id, listing_path, seen_at, plan_id)
+      insert into claim_listings (batch_id, row_no, kind, first_name, last_name, company, city, state, website, description, email, status, problem, bd_member_id, listing_path, seen_at, plan_id, asked_out)
       values (v_batch, v_no, v_kind, v_first, v_last, v_company, left(coalesce(x->>'city', ''), 80), v_state, v_web, left(coalesce(x->>'description', ''), 600), v_email, 'created',
         case when v_asked then 'This person or firm asked not to be listed.' when 'duplicate' = any(v_flags) then 'The same name and state, or the same email, as website member ' || coalesce(v_other::text, '') || '.'
              when 'already_a_member' = any(v_flags) then 'A Dela AI member already has this email address.' else '' end,
-        v_bd, left(coalesce(x->>'listing_path', ''), 200), now(), v_plan);
+        v_bd, left(coalesce(x->>'listing_path', ''), 200), now(), v_plan, v_asked);
       v_new := v_new + 1; v_was_new := true;
       v_new_rows := v_new_rows || jsonb_build_object('bd_member_id', v_bd, 'kind', v_kind, 'name', v_name, 'company', v_company, 'city', left(coalesce(x->>'city', ''), 80), 'state', v_state);
     end if;
@@ -204,7 +212,13 @@ revoke all on function dela_claim_kept(uuid, jsonb) from public, anon, authentic
 -- Which of these listings were seen on the website recently enough to make a claim link with no second read
 create or replace function dela_claim_fresh(p_ids bigint[]) returns jsonb language sql stable set search_path = public, extensions, pg_temp as $$
   select coalesce(jsonb_object_agg(l.bd_member_id::text, coalesce(nullif(btrim(l.first_name || ' ' || l.last_name), ''), l.company)), '{}'::jsonb)
-  from claim_listings l where l.bd_member_id = any(p_ids) and l.status = 'created'
+  from claim_listings l where l.bd_member_id = any(p_ids) and l.status = 'created' and not l.asked_out
     and l.seen_at > now() - make_interval(hours => greatest(dela_int_setting('claim.import_fresh_hours', 24), 0))
 $$;
 revoke all on function dela_claim_fresh(bigint[]) from public, anon, authenticated;
+
+-- AI review 171: the listings of people who asked not to be listed. A claim link is never made for one.
+create or replace function dela_claim_asked(p_ids bigint[]) returns bigint[] language sql stable set search_path = public, extensions, pg_temp as $$
+  select coalesce(array_agg(distinct l.bd_member_id), '{}') from claim_listings l where l.bd_member_id = any(p_ids) and l.asked_out
+$$;
+revoke all on function dela_claim_asked(bigint[]) from public, anon, authenticated;
