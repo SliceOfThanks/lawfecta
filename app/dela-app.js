@@ -10240,6 +10240,7 @@
     if (r.reason === "sensitive_data" && r.message) return r.message;
     // Step 109e: Library invitations (before DOC_ERR, so these words win)
     if (r.reason === "already_on_team") return "That person already has access to this Library.";
+    if (r.reason === "invite_emails_today") return r.same_address ? "You have sent this address " + r.max + " invitations today. Try again tomorrow, or copy the invite link and send it yourself." : "You have sent " + r.max + " invitations today, the most for one day. Try again tomorrow.";
     if (r.reason === "too_many_invites") return "You have " + r.waiting + " invitations waiting. Cancel one before you send another.";
     if (r.reason === "invite_expired") return "This invitation has expired. Ask the firm to send a new one.";
     if (r.reason === "invite_used") return "This invitation was already used.";

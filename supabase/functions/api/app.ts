@@ -543,12 +543,26 @@ async function lawfectaMain(ctx: Ctx): Promise<{ provider: Provider; model: stri
   const m = plan.main.key || !plan.second ? plan.main : plan.second;
   return { provider: m.provider, model: m.model };
 }
+// Step 156 (attack test 2026-12-31): a ceiling on calls on Lawfecta's key by one member in a day, of every kind. The
+// checks that use no Dela AI action (review check, conduct check, file check) had no count at all, so one account
+// could run them without end. A visitor with no login (the past client review page) is counted by address. The
+// background worker is not counted. Past the ceiling the call fails like a busy provider: checks fall back on their
+// rules, and an answer that reserved Dela AI actions gives them back.
+async function lawfectaRoom(ctx: Ctx): Promise<boolean> {
+  if (apiPath(ctx.url) === "/worker") return true;
+  const who = sessionSeen.get(ctx.req)?.person_id ?? ctx.who;
+  const key = who ? "ai:" + who : "ai:ip:" + await sha256Hex(ctx.ip || "none");
+  const max = Number(await setting(ctx, who ? "ai.lawfecta.calls_per_member_per_day" : "ai.lawfecta.calls_per_visitor_per_day", "0")) || 0;
+  if (max <= 0) return true; // the setting is missing or zero: no ceiling, as before
+  return await rpc<boolean>(ctx, "dela_rate_hit", { p_key: key, p_limit: max, p_seconds: 86400 }) === true;
+}
 async function lawfectaAsk(ctx: Ctx, system: string, msgs: ChatMsg[], json = false, o: { fetch?: typeof fetch; first?: Provider } = {}): Promise<LfResult> {
   const plan = await lawfectaPlan(ctx);
   let order = [plan.main, plan.second].filter((x): x is LfSide => !!x && !!x.key);
   // A request whose DELA actions were reserved for one provider starts there
   if (o.first && order.length === 2 && order[1].provider === o.first) order = [order[1], order[0]];
   if (!order.length) throw new AiFail("bad_key");
+  if (!(await lawfectaRoom(ctx))) throw new AiFail("rate_limited");
   const run = (x: LfSide) => chat(o.fetch ?? f(ctx), x.provider, x.key, x.model, system, msgs, json, true);
   const started = Date.now();
   try {
@@ -899,10 +913,18 @@ async function routeKey(ctx: Ctx, s: Session, route: Route, task: string, idem: 
     // Fix (Stacey 2026-11-17, "the misleading AI-credit exhaustion message"): the same request asked again after a
     // FAILED try found its old reservation, already released, and the member was told their DELA actions were used up.
     // A released reservation counted nothing, so the new try gets a reservation of its own.
-    if (r && !r.ok && r.duplicate === true && r.status === "released") {
-      r = await rpc<Record<string, any>>(ctx, "dela_quota_reserve", {
-        p_person: s.person_id, p_side: s.side, p_feature: "ai.runs", p_amount: Math.max(route.credits, 1), p_idem: idem + ":again:" + crypto.randomUUID(), p_ref: task,
-      });
+    // Fix (attack test 2026-12-31, step 156): the same request_id asked again while its first reservation was held or
+    // already counted came back "duplicate" with no reservation, and the AI ran again on Lawfecta's key for nothing,
+    // as often as it was asked, even with no Dela AI actions left. One repeat stays uncounted (a double click, two
+    // tabs, a resend on a slow network). From the second repeat on, the call holds a reservation of its own.
+    if (r && r.duplicate === true) {
+      const firstRepeat = r.status === "released" ? false
+        : await rpc<boolean>(ctx, "dela_rate_hit", { p_key: "ai:repeat:" + await sha256Hex(s.person_id + ":" + idem), p_limit: 1, p_seconds: 86400 }).catch(() => true);
+      if (firstRepeat !== true) {
+        r = await rpc<Record<string, any>>(ctx, "dela_quota_reserve", {
+          p_person: s.person_id, p_side: s.side, p_feature: "ai.runs", p_amount: Math.max(route.credits, 1), p_idem: idem + ":again:" + crypto.randomUUID(), p_ref: task,
+        });
+      }
     }
     if (!r?.ok) return { error: r?.reason === "limit_reached" ? "no_credits_left" : (r?.reason ?? "ai_busy") } as const;
     return { provider, plainKey, reservation: r.status === "reserved" ? String(r.reservation_id) : null } as const;
@@ -3241,6 +3263,12 @@ async function libInvite(ctx: Ctx) {
   const { s, on } = await libAdmin(ctx);
   if (!on) return json(ctx, LIB_OFF);
   const org = need(uuid(ctx.body.org_id));
+  // Step 156: a day's limit on invitation emails, by member and by address. Sending again to one address or canceling
+  // and inviting again made a new email each time, with no end.
+  const mail = str(ctx.body.email, 200).trim().toLowerCase();
+  const perDay = Number(await setting(ctx, "library.invite_emails_per_day", "0")) || 0, perAddress = Number(await setting(ctx, "library.invite_emails_per_address_per_day", "0")) || 0;
+  if (perAddress > 0 && mail && !(await rpc<boolean>(ctx, "dela_rate_hit", { p_key: "libinv:" + s.person_id + ":" + await sha256Hex(mail), p_limit: perAddress, p_seconds: 86400 }))) return json(ctx, { ok: false, reason: "invite_emails_today", max: perAddress, same_address: true });
+  if (perDay > 0 && !(await rpc<boolean>(ctx, "dela_rate_hit", { p_key: "libinv:" + s.person_id, p_limit: perDay, p_seconds: 86400 }))) return json(ctx, { ok: false, reason: "invite_emails_today", max: perDay });
   const token = newSessionToken().slice(3);
   const r = await rpc<Record<string, any>>(ctx, "dela_lib_invite", { p_person: s.person_id, p: { org_id: org, email: str(ctx.body.email, 200), role: str(ctx.body.role, 20), token, token_hash: await libInviteHash(token) } });
   if (!r?.ok) return json(ctx, r);
@@ -5329,6 +5357,16 @@ async function profileGet(ctx: Ctx) {
 // address. "" when the listing has no photo (or only the site's default picture); null when the website cannot be read
 // or the picture cannot be used, so nothing changes. Only pictures on the website's own host (or bd.photo_hosts).
 // The body of a response (or of an upload request), or null as soon as it passes max bytes
+// Fix (attack test 2026-12-31, step 156): a request's text was read whole before its size was checked, so a 48 MB
+// body sat in memory first, also with no login. It is now read up to the limit and refused there.
+async function readTextCapped(req: Request, maxChars: number): Promise<string> {
+  if (Number(req.headers.get("content-length") ?? 0) > maxChars * 4) throw new HttpError(413, "too_large");
+  const raw = await readCapped(req, maxChars * 4);
+  if (!raw) throw new HttpError(413, "too_large");
+  const text = new TextDecoder().decode(raw);
+  if (text.length > maxChars) throw new HttpError(413, "too_large");
+  return text;
+}
 async function readCapped(res: Response | Request, max: number): Promise<Uint8Array | null> {
   if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); return b.length > max ? null : b; }
   const reader = res.body.getReader();
@@ -5556,9 +5594,12 @@ async function profilePhoto(ctx: Ctx, inText = false) {
   const s = await memberSide(ctx);
   if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profiles", p_person: s.person_id })) return json(ctx, { ok: false, reason: "profiles_off" });
   const max = (Number(await setting(ctx, "profile.photo_max_kb", "3072")) || 3072) * 1024;
-  const bytes = new Uint8Array(await ctx.req.arrayBuffer());
-  if (!bytes.length) return json(ctx, { ok: false, reason: "bad_request" });
-  if (bytes.length > max) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: max / 1024 });
+  // Fix (attack test 2026-12-31, step 156): the picture is read up to its limit and no further, and what the camera
+  // wrote into it (place, device) is taken out before it is stored, as for community and article pictures
+  const got = await readCapped(ctx.req, max);
+  if (!got) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: max / 1024 });
+  if (!got.length) return json(ctx, { ok: false, reason: "bad_request" });
+  const bytes = stripImage(got)?.bytes ?? got;
   const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
   const jpg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   if (!png && !jpg) return json(ctx, { ok: false, reason: "not_an_image" });
@@ -5585,9 +5626,12 @@ async function firmLogo(ctx: Ctx) {
   const may = await rpc<Record<string, any>>(ctx, "dela_firm_logo_check", { p_person: s.person_id, p_org: org });
   if (!may?.ok) return json(ctx, may);
   const max = (Number(await setting(ctx, "profile.photo_max_kb", "3072")) || 3072) * 1024;
-  const bytes = new Uint8Array(await ctx.req.arrayBuffer());
-  if (!bytes.length) return json(ctx, { ok: false, reason: "bad_request" });
-  if (bytes.length > max) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: max / 1024 });
+  // Fix (attack test 2026-12-31, step 156): the picture is read up to its limit and no further, and what the camera
+  // wrote into it (place, device) is taken out before it is stored, as for community and article pictures
+  const got = await readCapped(ctx.req, max);
+  if (!got) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: max / 1024 });
+  if (!got.length) return json(ctx, { ok: false, reason: "bad_request" });
+  const bytes = stripImage(got)?.bytes ?? got;
   const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
   const jpg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   if (!png && !jpg) return json(ctx, { ok: false, reason: "not_an_image" });
@@ -8648,8 +8692,7 @@ async function programsWebhook(ctx: Ctx) {
   const secret = ctx.deps.env("PROGRAMS_WEBHOOK_SECRET");
   const got = ctx.req.headers.get("x-dela-webhook-secret") ?? ""; // the header only: an address ends up in request logs
   if (secret.length < 24 || got.length > 200 || !safeEqual(await sha256Hex(got), await sha256Hex(secret))) return json(ctx, { ok: false, reason: "bad_secret" }, 401);
-  const raw = await ctx.req.text();
-  if (raw.length > MAX_BODY) throw new HttpError(413, "too_large");
+  const raw = await readTextCapped(ctx.req, MAX_BODY);
   if (await setting(ctx, "programs.purchase_webhook", "false") !== "true") return json(ctx, { ok: false, reason: "off" });
   let data: Record<string, unknown> = {};
   if (raw.trimStart().startsWith("{")) {
@@ -9742,8 +9785,7 @@ async function meetingJoin(ctx: Ctx) {
 }
 // What VideoSDK reports about a room: checked twice (the address key and VideoSDK's signature), then kept with the meeting
 async function videosdkWebhook(ctx: Ctx) {
-  const raw = await ctx.req.text();
-  if (raw.length > 64 * 1024) throw new HttpError(413, "too_large");
+  const raw = await readTextCapped(ctx.req, 64 * 1024);
   const secret = ctx.deps.env("VIDEOSDK_SECRET");
   if (!secret || ctx.url.searchParams.get("k") !== await videosdkHookKey(ctx)) return json(ctx, { ok: false, reason: "bad_signature" }, 400);
   if (!await videosdkVerify(f(ctx), await setting(ctx, "meeting.videosdk_api_base", "https://api.videosdk.live"), raw, ctx.req.headers.get("videosdk-signature") ?? "")) return json(ctx, { ok: false, reason: "bad_signature" }, 400);
@@ -10874,8 +10916,7 @@ async function engagementExport(ctx: Ctx) {
 
 // Stripe's events: the signature is checked, each event is handled once, and the database decides what it means
 async function stripeWebhook(ctx: Ctx) {
-  const payload = await ctx.req.text();
-  if (payload.length > 512 * 1024) throw new HttpError(413, "too_large");
+  const payload = await readTextCapped(ctx.req, 512 * 1024);
   if (!await verifyStripeSignature(payload, ctx.req.headers.get("stripe-signature") ?? "", ctx.deps.env("STRIPE_WEBHOOK_SECRET"))) return json(ctx, { ok: false, reason: "bad_signature" }, 400);
   let ev: Record<string, any>;
   try { ev = JSON.parse(payload); } catch { throw new HttpError(400, "bad_json"); }
@@ -10896,7 +10937,7 @@ async function stripeWebhook(ctx: Ctx) {
       if (pid) {
         const pr = await rpc<Record<string, any>>(ctx, "dela_payment_result", { p_payment: pid, p_status: ev.type.endsWith("succeeded") ? "succeeded" : ev.type.endsWith("processing") ? "processing" : "failed",
           p_ref: String(o.id ?? ""), p_customer: String(o.customer ?? ""), p_method: String(o.payment_method ?? ""), p_failure: String(o.last_payment_error?.message ?? "") });
-        if (pr?.double) await sendRefunds(ctx); // a second charge for a milestone already paid goes back at once
+        if (pr?.double || pr?.stale) await sendRefunds(ctx); // a second charge for a milestone already paid goes back at once
       }
       break;
     case "account.updated": {
@@ -11223,7 +11264,7 @@ async function engagementsDaily(ctx: Ctx) {
     for (const p of (await rpc<Array<Record<string, any>>>(ctx, "dela_payments_unanswered", {}).catch(() => [])) ?? []) {
       const c = await findCharge(f(ctx), key, String(p.id));
       if (!c) continue;
-      if (c.found && c.status === "succeeded") { const pr = await rpc<Record<string, any>>(ctx, "dela_payment_result", { p_payment: p.id, p_status: "succeeded", p_ref: c.id, p_customer: c.customer, p_method: c.method, p_failure: "" }); if (pr?.double) await sendRefunds(ctx); }
+      if (c.found && c.status === "succeeded") { const pr = await rpc<Record<string, any>>(ctx, "dela_payment_result", { p_payment: p.id, p_status: "succeeded", p_ref: c.id, p_customer: c.customer, p_method: c.method, p_failure: "" }); if (pr?.double || pr?.stale) await sendRefunds(ctx); }
       else if (c.found && c.status === "processing") await rpc(ctx, "dela_payment_ref", { p_payment: p.id, p_ref: c.id, p_url: "", p_status: "processing" });
       else await rpc(ctx, "dela_payment_result", { p_payment: p.id, p_status: "failed", p_ref: "", p_customer: "", p_method: "", p_failure: c.found ? "The charge did not go through" : "Stripe has no record of this charge" });
     }
@@ -11431,7 +11472,13 @@ function oauthMeta(ctx: Ctx) {
   });
 }
 
+// Step 156: these two addresses take no login and each call saves a row, so one address gets a limit an hour
+async function oauthRoom(ctx: Ctx): Promise<boolean> {
+  const max = Number(await setting(ctx, "connector.registrations_per_hour", "0")) || 0;
+  return max <= 0 || await rpc<boolean>(ctx, "dela_rate_hit", { p_key: "oauth:ip:" + await sha256Hex(ctx.ip || "none"), p_limit: max, p_seconds: 3600 }) === true;
+}
 async function oauthRegister(ctx: Ctx) {
+  if (!(await oauthRoom(ctx))) return oauthError(ctx, "temporarily_unavailable", 429, "Too many requests. Try again in an hour.");
   const uris = (Array.isArray(ctx.body.redirect_uris) ? ctx.body.redirect_uris : []).map((u) => str(u, 500)).filter(Boolean);
   const id = "dc_" + newSessionToken().slice(3, 35);
   const r = await rpc<Record<string, any>>(ctx, "dela_mcp_register", { p_id: id, p_name: str(ctx.body.client_name, 80), p_redirects: uris });
@@ -11445,6 +11492,7 @@ async function oauthAuthorize(ctx: Ctx) {
   const q = ctx.url.searchParams;
   const client = q.get("client_id") ?? "", redirect = q.get("redirect_uri") ?? "";
   if (q.get("response_type") !== "code" || q.get("code_challenge_method") !== "S256") return oauthError(ctx, "invalid_request", 400, "Only the code flow with S256 PKCE is supported.");
+  if (!(await oauthRoom(ctx))) return oauthError(ctx, "temporarily_unavailable", 429, "Too many requests. Try again in an hour.");
   const id = newSessionToken().slice(3, 40);
   const r = await rpc<Record<string, any>>(ctx, "dela_mcp_auth_start", { p_id: id, p_client: client, p_redirect: redirect, p_challenge: q.get("code_challenge") ?? "", p_state: q.get("state") ?? "" });
   if (!r?.ok) return oauthError(ctx, r?.reason ?? "invalid_request");
@@ -14300,9 +14348,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
     let body: Record<string, unknown> = {};
     // Speech and profile photos arrive as the file itself, not JSON; their handlers read them with their own size limits
     if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/import" && path !== "/profile/image" && path !== "/articles/image" && path !== "/community/image" && path !== "/admin/resources/file" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
-      const text = await req.text();
       // A tech catalog upload is the whole CSV, so it may be larger than other requests
-      if (text.length > (path === "/admin/catalog/preview" ? 1024 * 1024 : MAX_BODY)) throw new HttpError(413, "too_large");
+      const text = await readTextCapped(req, path === "/admin/catalog/preview" ? 1024 * 1024 : MAX_BODY);
       if (text) {
         if ((path === "/oauth/token" || path === "/public/unsubscribe") && !text.trimStart().startsWith("{")) {
           // OAuth clients send the token request as a form

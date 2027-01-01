@@ -375,7 +375,8 @@ Deno.test("fix 1: a start with another firm's Library is refused; no document is
     assertEquals([r.ok, r.pending, typeof r.reason], [false, undefined, "string"], JSON.stringify(r));
     assertEquals([await docsOf(org, "xorg1"), Number((await one("select count(*) n from playbooks where org_id = $1 and title = 'Not my Library'", [org])).n)], [0, 0], "nothing is saved in the other firm's Library");
     const row = await one("select status, seen_at from doc_draft_jobs where person_id = $1 and request_id = 'xorg1'", [other.id]);
-    assertEquals([row.status, row.seen_at !== null, (await jobs(other)).jobs.length, (await jobs(att)).jobs.length], ["failed", true, mine, 0], "the job is closed and seen, and the other firm's owner never sees it");
+    // step 156 (attack test 2026-12-31): the start is refused before a job is written, so no row carries the other firm's id
+    assertEquals([row, (await jobs(other)).jobs.length, (await jobs(att)).jobs.length], [undefined, mine, 0], "no job is written, and the other firm's owner never sees one");
   } finally {
     await setTo("documents.draft_job.wait_seconds", 0.2);
   }

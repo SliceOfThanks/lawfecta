@@ -98,9 +98,23 @@ export function sniff(ext: string, b: Uint8Array): Sniff {
   return { ok: false, reason: "wrong_type" };
 }
 
+// Fix (attack test 2026-12-31, step 156): a 200 KB Word file whose inside unpacked to 200 MB was unpacked whole in
+// memory (a "zip bomb"). The parts that are read may unpack to UNPACK_MAX bytes in all; a file that asks for more is
+// refused before anything is unpacked.
+export const UNPACK_MAX = 30 * 1024 * 1024;
+function roomFor(wanted: (name: string) => boolean) {
+  let total = 0;
+  return (f: { name: string; originalSize: number }) => {
+    if (!wanted(f.name)) return false;
+    total += f.originalSize;
+    if (total > UNPACK_MAX) throw new Error("file_unpacks_too_large");
+    return true;
+  };
+}
+
 // Word: the visible text of each paragraph, one per line
 function docxText(b: Uint8Array): string {
-  const xml = new TextDecoder().decode(unzipSync(b, { filter: (f) => f.name === "word/document.xml" })["word/document.xml"]);
+  const xml = new TextDecoder().decode(unzipSync(b, { filter: roomFor((n) => n === "word/document.xml") })["word/document.xml"]);
   return xml
     .replace(/<w:tab\/>/g, "\t")
     .replace(/<\/w:p>/g, "\n")
@@ -113,7 +127,7 @@ function docxText(b: Uint8Array): string {
 
 // Excel: the shared text, inline text and the values of every sheet
 function xlsxText(b: Uint8Array): string {
-  const files = unzipSync(b, { filter: (f) => f.name === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(f.name) });
+  const files = unzipSync(b, { filter: roomFor((n) => n === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(n)) });
   const dec = new TextDecoder();
   const out: string[] = [];
   for (const [, data] of Object.entries(files)) {

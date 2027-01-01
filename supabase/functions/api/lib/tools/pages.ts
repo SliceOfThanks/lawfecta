@@ -16,17 +16,68 @@ export function decode(s: string): string {
 }
 const strip = (s: string) => decode(s.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 
+// Fix (attack test 2026-12-31, step 156): a page written to be slow ("<a href=" repeated, a tag never closed) made the
+// patterns below try again from every "<", so one 30 KB page held the worker for two minutes. The page is now read in
+// single passes: each helper walks the text once and never looks back.
+const MAX_TAG = 4000;
+// A "<" that never closes, or closes too far away, is text and not a tag
+function tameTags(html: string): string {
+  const out: string[] = [];
+  let from = 0, gt = -1;
+  for (let i = html.indexOf("<"); i >= 0; i = html.indexOf("<", i + 1)) {
+    if (gt < i) gt = html.indexOf(">", i);
+    if (gt < 0) { out.push(html.slice(from, i), html.slice(i).replaceAll("<", "&lt;")); from = html.length; break; }
+    if (gt - i > MAX_TAG) { out.push(html.slice(from, i), "&lt;"); from = i + 1; }
+  }
+  out.push(html.slice(from));
+  return out.join("");
+}
+// Everything from an opening mark to its closing mark is replaced by a space. An opening with no closing stays.
+function dropBetween(html: string, open: string, close: string, tag: boolean): string {
+  const lower = html.toLowerCase(), out: string[] = [];
+  let from = 0, at = 0;
+  while (true) {
+    const i = lower.indexOf(open, at);
+    if (i < 0) break;
+    if (tag && /[a-z0-9_-]/.test(lower[i + open.length] ?? "")) { at = i + 1; continue; }
+    const c = lower.indexOf(close, i + open.length);
+    if (c < 0) break;
+    const e = tag ? lower.indexOf(">", c) : c + close.length - 1;
+    if (e < 0) break;
+    out.push(html.slice(from, i), " ");
+    from = at = e + 1;
+  }
+  out.push(html.slice(from));
+  return out.join("");
+}
+const dropTags = (html: string, names: string[]) => names.reduce((h, n) => dropBetween(h, "<" + n, "</" + n, true), html);
+
 // The page as plain text, its title and its https links (relative links made whole). Text is cut at maxChars.
 export function readPage(body: string, base: string, type: string, maxChars = 12000): PageText {
   if (type === "text/plain") return { url: base, title: "", text: body.replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, maxChars), links: [] };
-  let html = body.replace(/<!--[\s\S]*?-->/g, " ");
-  const title = strip((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) ?? ["", ""])[1]).slice(0, 160);
-  html = html.replace(/<(script|style|noscript|svg|template|iframe|object|form|select|head)\b[\s\S]*?<\/\1\s*>/gi, " ");
+  let html = tameTags(dropBetween(body, "<!--", "-->", false));
+  let title = "";
+  {
+    const lower = html.toLowerCase(), t = lower.indexOf("<title"), g = t < 0 ? -1 : lower.indexOf(">", t), c = g < 0 ? -1 : lower.indexOf("</title", g);
+    if (c >= 0) title = strip(html.slice(g + 1, Math.min(c, g + 1 + 2000))).slice(0, 160);
+  }
+  html = dropTags(html, ["script", "style", "noscript", "svg", "template", "iframe", "object", "form", "select", "head"]);
   const links: PageLink[] = [];
   const seen = new Set<string>();
-  const re = /<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a\s*>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html)) && links.length < 400) {
+  const low = html.toLowerCase();
+  let at = 0, close = -1;
+  while (links.length < 400) {
+    const a = low.indexOf("<a", at);
+    if (a < 0) break;
+    const end = low.indexOf(">", a);
+    if (end < 0) break;
+    at = end + 1;
+    if (!/[\s/]/.test(low[a + 2] ?? "")) continue;
+    const hm = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(html.slice(a, end));
+    if (!hm) continue;
+    if (close < at) close = low.indexOf("</a", at);
+    if (close < 0) break;
+    const m = [hm[0], hm[1], hm[2], hm[3], html.slice(at, Math.min(close, at + 2000))];
     const href = decode((m[1] ?? m[2] ?? m[3] ?? "").trim());
     if (!href || /^(javascript|mailto|tel|data):/i.test(href)) continue;
     let u: URL;
@@ -39,7 +90,7 @@ export function readPage(body: string, base: string, type: string, maxChars = 12
     links.push({ url: key, text: strip(m[4]).slice(0, 120) });
   }
   // Menus, headers and footers are links, not what the page explains
-  const main = html.replace(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1\s*>/gi, " ");
+  const main = dropTags(html, ["nav", "header", "footer", "aside"]);
   const text = decode(main.replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b[^>]*>/gi, "\n").replace(/<li\b[^>]*>/gi, "\n- ").replace(/<[^>]*>/g, " "))
     .replace(/[ \t\f\v]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, maxChars);
   return { url: base, title, text, links };
