@@ -113,6 +113,11 @@ begin
   perform t_ok(not exists (select 1 from jsonb_array_elements(r->'flagged') x where (x->>'bd_member_id')::int = 92014), 'a clean listing is not flagged');
   perform t_ok((select problem from claim_listings where bd_member_id = 92010) like '%asked not to be listed%' and (select problem from claim_listings where bd_member_id = 92011) like '%92001%', 'the flag is kept on the listing');
   perform t_ok(not exists (select 1 from pipeline_attorneys where bd_member_id = 92010), 'a freelancer never joins the pipeline');
+  -- AI review 172: the flag text of a kept listing is brought up to date at each read
+  perform dela_claim_import_save(owner_id, jsonb_build_array(jsonb_build_object('bd_member_id', '92011', 'plan_id', '15', 'first_name', 'Adah', 'last_name', 'Torney', 'company', 'Torney Law', 'state', 'TX', 'email', 'adah-own82e@example.com')));
+  perform t_ok((select problem from claim_listings where bd_member_id = 92011) = '' and not (dela_claim_flags(array[92011]::bigint[]) ? '92011'), 'a duplicate that is one no longer loses its flag at the next read');
+  perform dela_claim_import_save(owner_id, jsonb_build_array(jsonb_build_object('bd_member_id', '92011', 'plan_id', '15', 'first_name', 'Adah', 'last_name', 'Torney', 'company', 'Torney Law', 'state', 'TX', 'email', 'ADA82E@example.com')));
+  perform t_ok((select problem from claim_listings where bd_member_id = 92011) like '%92001%', 'and one that became a duplicate later is named at the next read');
   perform t_ok(exists (select 1 from pipeline_attorneys where bd_member_id = 92011) and exists (select 1 from pipeline_attorneys where bd_member_id = 92014), 'a duplicate attorney still joins the pipeline, flagged');
   -- An attorney who asked not to be listed does not join the pipeline
   perform dela_claim_removed(owner_id, 92014, 'Asked');
@@ -124,6 +129,10 @@ begin
     and not (dela_claim_fresh(array[92015]::bigint[]) ? '92015'), 'someone who asked not to be listed gets no claim link');
   -- Follow-up: the flag in plain words, for the page and the copied sheet; a listing with nothing to say has none
   perform t_ok(dela_claim_flags(array[92015, 92001]::bigint[])->>'92015' = 'Asked not to be listed. Do not contact.' and not (dela_claim_flags(array[92001]::bigint[]) ? '92001'), 'the flag of a kept listing: ' || dela_claim_flags(array[92015, 92001]::bigint[])::text);
+  -- AI review 172: the flag is read with the person asking; a person outside the Lawfecta Team's Growth role is refused
+  perform t_ok(dela_claim_flags(grower, array[92015]::bigint[])->>'92015' = 'Asked not to be listed. Do not contact.', 'a person with the role growth reads the flag');
+  begin perform dela_claim_flags(support, array[92015]::bigint[]); perform t_ok(false, 'support must not read a flag'); exception when others then perform t_ok(sqlerrm not like 'FAILED%', 'support is refused the flag: ' || sqlerrm); end;
+  begin perform dela_claim_flags(member, array[92015]::bigint[]); perform t_ok(false, 'a member must not read a flag'); exception when others then perform t_ok(sqlerrm not like 'FAILED%', 'a member is refused the flag: ' || sqlerrm); end;
   -- AI review 171: only an attorney claim plan makes a pipeline entry "listing built"; a freelancer plan does not
   update settings set value = '{"attorney": [15], "freelancer": [6], "agency": [16]}'::jsonb where key = 'claim.plans_by_kind';
   perform dela_pipeline_add(owner_id, '[{"bd_member_id": "92081", "name": "Fay Free", "plan_id": "6"}, {"bd_member_id": "92082", "name": "Ann Atty", "plan_id": "15"}]'::jsonb);

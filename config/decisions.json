@@ -2898,6 +2898,15 @@
           "note": "Three fills the Free plan's Library. SOPs and checklists count together."
         },
         {
+          "key": "pipeline.prep_hold_minutes",
+          "label": "Pipeline: minutes a running draft holds its expected cost",
+          "value": 3,
+          "unit": "minutes",
+          "status": "R",
+          "source": "Claude 2027-01-01 (AI review 172)",
+          "note": "While Dela AI drafts a master document, its expected cost is set aside from the month's budget and a second draft of the same document is refused. This is the longest that lasts if the draft never ends. Keep it longer than the longest draft takes. Between 1 and 30."
+        },
+        {
           "key": "pipeline.prep_budget_dollars",
           "label": "Pipeline: AI budget for prepared documents in a month",
           "value": 80,

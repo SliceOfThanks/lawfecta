@@ -13043,9 +13043,11 @@ async function profileLinks(ctx: Ctx, actor: string) {
   }
   out.sort((a, b) => Number(b.bd_member_id) - Number(a.bd_member_id));
   // The flag Dela AI keeps for a listing (asked not to be listed, a duplicate, already a member), for the page and the copied sheet
-  const flags = ((await rpc<Record<string, string>>(ctx, "dela_claim_flags", { p_ids: out.map((x) => Number(x.bd_member_id)) }).catch(() => null)) ?? {}) as Record<string, string>;
-  for (const x of out) x.flag = String(flags[String(x.bd_member_id)] ?? "");
-  return { ok: true, complete, listings: out, profile_base: site + "/profile?m=", claim_base: site + "/claim?m=" };
+  // AI review 172: when the flags cannot be read the page is told so, and it warns and does not copy a sheet without them
+  const flags = await rpc<Record<string, string>>(ctx, "dela_claim_flags", { p_actor: actor, p_ids: out.map((x) => Number(x.bd_member_id)) }).catch(() => null);
+  const flagsOk = !!flags && typeof flags === "object";
+  for (const x of out) x.flag = flagsOk ? String((flags as Record<string, string>)[String(x.bd_member_id)] ?? "") : "";
+  return { ok: true, complete, flags_ok: flagsOk, listings: out, profile_base: site + "/profile?m=", claim_base: site + "/claim?m=" };
 }
 async function claimListingRead(ctx: Ctx, actor: string, bd: number) {
   await rpc(ctx, "dela_claim_prepared_list", { p_actor: actor });

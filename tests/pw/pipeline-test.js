@@ -183,6 +183,39 @@ async function teamRequest() {
     await p.waitForFunction(() => { const x = document.querySelector(".dela-host").shadowRoot.querySelector(".toast"); return x && x.textContent.startsWith("Copied"); }, null, { timeout: 10000 });
     const clip2 = (await p.evaluate(() => navigator.clipboard.readText())).split("\n");
     ok(clip2.some((x) => x.startsWith("48262\t") && x.endsWith("\tAsked not to be listed. Do not contact.")), "and the copied sheet has the flag in its last column");
+    // AI review 172: a cell that starts like a formula is pasted as text. The names come from the website, so the answer
+    // on its way to the page is given such values here.
+    let linksMode = "formula";
+    await p.route("**/admin/profile-links*", async (route) => {
+      const res = await route.fetch(); const j = await res.json();
+      for (const x of j.data.listings || []) {
+        if (linksMode === "formula" && String(x.bd_member_id) === "48262") { x.company = "=HYPERLINK(1)"; x.name = "+Jo Jung"; x.city = "-"; x.state = "@OK"; }
+        if (linksMode === "formula" && String(x.bd_member_id) === "48261") { x.company = "\"=1+1\""; x.city = " =2"; }
+        if (linksMode === "noflags") x.flag = "";
+      }
+      if (linksMode === "noflags") j.data.flags_ok = false;
+      const hd = Object.assign({}, res.headers()); delete hd["content-length"]; delete hd["content-encoding"];
+      await route.fulfill({ status: 200, headers: hd, body: JSON.stringify(j) });
+    });
+    await p.reload();
+    await dela(p).locator("#pipe-profile-links #pl-count").waitFor({ timeout: 20000 });
+    await dela(p).locator("#pl-copy-all").click();
+    await p.waitForFunction(() => { const x = document.querySelector(".dela-host").shadowRoot.querySelector(".toast"); return x && x.textContent.startsWith("Copied"); }, null, { timeout: 10000 });
+    const clip3 = (await p.evaluate(() => navigator.clipboard.readText())).split("\n");
+    ok(clip3.includes("48262\tAttorney\t'+Jo Jung\t'=HYPERLINK(1)\t'-\t'@OK\thttps://www.lawfecta.co/claim?m=48262\tAsked not to be listed. Do not contact.") && !clip3.some((x) => x.split("\t").some((c) => c !== "" && "=+-@".includes(c.charAt(0)))),
+      "a cell that starts like a formula is copied with a quote in front: " + clip3.find((x) => x.startsWith("48262")));
+    ok(clip3.some((x) => x.startsWith("48261\t") && x.includes("\t'\"=1+1\"\t' =2\t")), "and so is one that starts with a double quote or a space before the sign: " + clip3.find((x) => x.startsWith("48261")));
+    // AI review 172: when the flags cannot be read, the page says so, keeps saying so when the list is filtered, and does not copy the list
+    linksMode = "noflags";
+    await p.reload();
+    await dela(p).locator("#pipe-profile-links #pl-flags-down").waitFor({ timeout: 20000 });
+    await dela(p).locator("#pl-kind").selectOption("attorney");
+    ok(await dela(p).locator("#pipe-profile-links #pl-flags-down").isVisible(), "the warning stays when the list is filtered");
+    await p.evaluate(() => navigator.clipboard.writeText("untouched"));
+    await dela(p).locator("#pl-copy-all").click();
+    await p.waitForFunction(() => { const x = document.querySelector(".dela-host").shadowRoot.querySelector(".toast.bad"); return x && x.textContent.includes("not copied"); }, null, { timeout: 10000 });
+    ok((await p.evaluate(() => navigator.clipboard.readText())) === "untouched", "with the flags unreadable the page warns and copies nothing");
+    await p.unroute("**/admin/profile-links*");
     await p.screenshot({ path: path.join(SHOTS, "82e-flag.png"), fullPage: true });
     await sql("update claim_listings set asked_out = false where bd_member_id = 48262; select 1");
     await dela(p).locator("#pl-import").click();

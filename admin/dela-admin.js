@@ -1417,6 +1417,7 @@
     var importOut = h("div", { id: "pl-import-out", role: "status", "aria-live": "polite" });
     var importBtn = h("button", { class: "blue", type: "button", id: "pl-import" }, "Read new listings from the website");
     var copyAll = h("button", { class: "ghost", type: "button", id: "pl-copy-all", disabled: true }, "Copy the list for a sheet");
+    var flagsOk = true;
     var shown = [];
     importBtn.addEventListener("click", function () {
       importBtn.disabled = true; D.clear(importOut); importOut.appendChild(h("p", { class: "muted small", text: "Reading the claim listings from the website..." }));
@@ -1427,7 +1428,9 @@
       }).catch(function (e) { D.clear(importOut); fail(e); }).then(function () { importBtn.disabled = false; });
     });
     copyAll.addEventListener("click", function () {
-      var cell = function (v) { return String(v == null ? "" : v).split("\t").join(" ").split("\n").join(" "); };
+      if (!flagsOk) { fail({ message: "The flags could not be read, so the list is not copied. Reload the page and try again." }); return; }
+      // A cell that starts like a formula is pasted as text (AI review 172)
+      var cell = function (v) { var t = String(v == null ? "" : v).split("\t").join(" ").split("\n").join(" ").split("\r").join(" "); var c = t.trim().charAt(0); return c !== "" && "=+-@\"".indexOf(c) >= 0 ? "'" + t : t; };
       var text = ["Member number", "Kind", "Name", "Company", "City", "State", "Public link", "Flag"].join("\t") + "\n" + shown.map(function (x) { return [x.bd_member_id, KIND[x.kind] || "", x.name, x.company, x.city, x.state, x.url, x.flag || ""].map(cell).join("\t"); }).join("\n");
       var n = shown.length, blocked = function () { ok("Copying is blocked in this browser"); };
       try { navigator.clipboard.writeText(text).then(function () { ok("Copied " + n + " listings. Paste them into a sheet."); }, blocked); } catch (e) { blocked(); }
@@ -1437,6 +1440,9 @@
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px" }, importBtn, copyAll));
     card.appendChild(importOut);
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px" }, filter, kindSel));
+    // Warnings about the whole list sit above it, so a search or a filter does not wipe them
+    var listNotes = h("div", { id: "pl-notes" });
+    card.appendChild(listNotes);
     card.appendChild(listBox);
     var all = [];
     var drawList = function () {
@@ -1459,10 +1465,11 @@
     filter.addEventListener("input", drawList); kindSel.addEventListener("change", drawList);
     var load = function () {
       api.get("/admin/profile-links").then(check).then(function (r) {
-        all = r.listings || []; base.profile = r.profile_base || ""; base.claim = r.claim_base || "";
-        drawList(); showOne();
-        if (r.complete === false) listBox.insertBefore(h("p", { class: "notice", text: "The website did not answer for every plan, so this list may be short. Reload the page to try again." }), listBox.firstChild);
-      }).catch(function (e) { D.clear(listBox); fail(e); });
+        all = r.listings || []; base.profile = r.profile_base || ""; base.claim = r.claim_base || ""; flagsOk = r.flags_ok !== false;
+        drawList(); showOne(); D.clear(listNotes);
+        if (!flagsOk) listNotes.appendChild(h("p", { class: "notice bad", id: "pl-flags-down", text: "The flags could not be read, so nobody on this list is marked \"Asked not to be listed\" right now. Do not use this list for outreach. Reload the page to try again." }));
+        if (r.complete === false) listNotes.appendChild(h("p", { class: "notice", id: "pl-short", text: "The website did not answer for every plan, so this list may be short. Reload the page to try again." }));
+      }).catch(function (e) { D.clear(listBox); D.clear(listNotes); all = []; shown = []; copyAll.disabled = true; fail(e); });
     };
     load();
     return card;
@@ -1671,6 +1678,7 @@
         r.prep_on ? null : h("p", { class: "small", id: "pipe-budget-off", text: "Preparing documents is switched off for you. An owner turns it on under Switches (\"Prepare a document for a pipeline attorney\")." }),
         h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Budget this month" }), h("th", { text: "Spent" }), h("th", { text: "Left" }), h("th", { text: "About how many more documents" }))),
           h("tbody", null, h("tr", null, h("td", { id: "pipe-budget-total", text: usd(bud.budget_cents) }), h("td", { id: "pipe-budget-spent", text: usd(bud.spent_cents) }), h("td", { id: "pipe-budget-left", text: usd(bud.left_cents) }), h("td", { id: "pipe-budget-more", text: String(bud.about_left || 0) }))))),
+        Number(bud.held_cents) > 0 ? h("p", { class: "small", id: "pipe-budget-held", text: "Set aside for a draft that is running now: " + usd(bud.held_cents) + ". \"Left\" already counts it." }) : null,
         h("p", { class: "small muted" }, "Only drafting a master document costs anything. Copies to attorneys are free. To change the budget, open ", h("a", { href: "?tab=settings", text: "Settings" }), ", section \"Pipeline\", the row \"Pipeline: AI budget for prepared documents in a month\"."),
         sets.length ? h("div", { class: "scroll" }, h("table", { id: "pipe-sets" }, h("thead", null, h("tr", null, h("th", { text: "Set" }), h("th", { text: "Documents drafted" }), h("th", { text: "Attorneys waiting" }), h("th", { text: "Attorneys who have it" }), h("th", { text: "AI cost" }))),
           h("tbody", null, sets.map(function (x) { return h("tr", null, h("td", null, h("strong", { text: x.set })), h("td", { text: x.drafted + " of " + x.documents }), h("td", { text: String(x.attorneys_waiting) }), h("td", { text: String(x.attorneys_delivered) }), h("td", { text: usd(x.cost_cents) })); }))))

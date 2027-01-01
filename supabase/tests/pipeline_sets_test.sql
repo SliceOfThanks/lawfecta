@@ -221,6 +221,20 @@ begin
   perform t_ok((select array_agg(x->>'title' order by o) from jsonb_array_elements(w) with ordinality as e(x, o) where x->>'title' like 'Take in a new client (Family Law)%')
     = array['Take in a new client (Family Law)', 'Take in a new client (Family Law) checklist'], 'the checklist waits right after its SOP: ' || (select string_agg(x->>'title', ' | ') from jsonb_array_elements(w) x));
 
+  -- ---------- 10b. AI review 172: how long a running draft holds its cost is a setting ----------
+  update pipeline_masters set drafting_since = null;
+  r := dela_pipeline_master_start(grower, '{"set": "Hold length", "doc_key": "sop|own||hold", "title": "Hold length"}'::jsonb);
+  update pipeline_masters set drafting_since = now() - interval '5 minutes' where id = (r->>'id')::uuid;
+  perform t_ok((dela_pipeline_budget()->>'held_cents')::int = 0, 'with the hold at 3 minutes, a draft started 5 minutes ago holds nothing');
+  update settings set value = '10'::jsonb where key = 'pipeline.prep_hold_minutes';
+  perform t_ok((dela_pipeline_budget()->>'held_cents')::int = 40, 'with the hold at 10 minutes it still holds its cost: ' || dela_pipeline_budget()::text);
+  perform t_ok(dela_pipeline_master_start(grower, '{"set": "Hold length", "doc_key": "sop|own||hold", "title": "Hold length"}'::jsonb)->>'reason' = 'being_drafted', 'and a second draft of it is refused as still running');
+  update settings set value = '999'::jsonb where key = 'pipeline.prep_hold_minutes';
+  update pipeline_masters set drafting_since = now() - interval '31 minutes' where id = (r->>'id')::uuid;
+  perform t_ok((dela_pipeline_budget()->>'held_cents')::int = 0, 'the hold never lasts more than 30 minutes, whatever the setting says');
+  update settings set value = '2.5'::jsonb where key = 'pipeline.prep_hold_minutes';
+  perform t_ok(dela_pipeline_hold() = interval '3 minutes' and (dela_pipeline_budget()->>'budget_cents') is not null, 'a value that is not a whole number counts as 3 and the budget is still read');
+  update settings set value = '3'::jsonb where key = 'pipeline.prep_hold_minutes';
   -- ---------- 11. Follow-up: the AI was paid and the draft could not be kept. The spend is recorded once and the hold ends. ----------
   update pipeline_masters set drafting_since = null;
   r := dela_pipeline_master_start(grower, '{"set": "Spend only", "doc_key": "sop|own||spend", "title": "Spend only"}'::jsonb);

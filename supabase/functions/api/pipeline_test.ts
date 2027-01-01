@@ -719,6 +719,13 @@ Deno.test("Step 82e: listings imported in the website's back office are read in 
   assertEquals([flagged77.find((x) => x.bd_member_id === W(77))?.flag, flagged77.find((x) => x.bd_member_id === W(72))?.flag], ["Asked not to be listed. Do not contact.", ""], "the list marks someone who asked not to be listed");
   const kept77 = await data(ownerTok, "claim_public_links", { include_claimed: true });
   assert((kept77.listings as Array<Record<string, any>>).some((x) => x.bd_member_id === W(77) && x.flag === "Asked not to be listed. Do not contact."), "and so does the connector's list");
+  // AI review 172: the page is told that the flags were read, and when they cannot be read it is told that too (it then warns and copies nothing)
+  assertEquals((await call("GET", "/admin/profile-links", owner.token)).body.flags_ok, true);
+  await pool.query("alter function dela_claim_flags(uuid, bigint[]) rename to dela_claim_flags_away");
+  try {
+    const down = (await call("GET", "/admin/profile-links", owner.token)).body;
+    assertEquals([down.ok, down.flags_ok, (down.listings as Array<Record<string, any>>).find((x) => x.bd_member_id === W(77))?.flag], [true, false, ""], "a flag lookup that fails is said, not hidden");
+  } finally { await pool.query("alter function dela_claim_flags_away(uuid, bigint[]) rename to dela_claim_flags"); }
 
   // Step 82e follow-up: the website answers for every plan but one. What it answered is kept, and the answer names the plan.
   planDown = "21";
