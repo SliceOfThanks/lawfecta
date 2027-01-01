@@ -122,6 +122,8 @@ begin
   -- AI review 171: that listing is marked, is never "fresh" for a claim link, and is named to the server as one to refuse
   perform t_ok((select asked_out from claim_listings where bd_member_id = 92015) and dela_claim_asked(array[92015, 92001]::bigint[]) = array[92015]::bigint[]
     and not (dela_claim_fresh(array[92015]::bigint[]) ? '92015'), 'someone who asked not to be listed gets no claim link');
+  -- Follow-up: the flag in plain words, for the page and the copied sheet; a listing with nothing to say has none
+  perform t_ok(dela_claim_flags(array[92015, 92001]::bigint[])->>'92015' = 'Asked not to be listed. Do not contact.' and not (dela_claim_flags(array[92001]::bigint[]) ? '92001'), 'the flag of a kept listing: ' || dela_claim_flags(array[92015, 92001]::bigint[])::text);
   -- AI review 171: only an attorney claim plan makes a pipeline entry "listing built"; a freelancer plan does not
   update settings set value = '{"attorney": [15], "freelancer": [6], "agency": [16]}'::jsonb where key = 'claim.plans_by_kind';
   perform dela_pipeline_add(owner_id, '[{"bd_member_id": "92081", "name": "Fay Free", "plan_id": "6"}, {"bd_member_id": "92082", "name": "Ann Atty", "plan_id": "15"}]'::jsonb);

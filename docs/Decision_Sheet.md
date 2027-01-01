@@ -1,6 +1,6 @@
 # DELA Decision Sheet
 
-Version DS-1.1, updated 2026-12-24. Built from config/decisions.json.
+Version DS-1.1, updated 2027-01-01. Built from config/decisions.json.
 
 How to use this sheet: for each line, write Approve, or write the number you want instead. Every value can be changed later in the DELA admin area, and every change is saved with its history.
 
@@ -433,7 +433,18 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Profile audit trial: how often one step may ask the AI in all. A whole number from 1 to 10. The first try and the tries after an AI error, an unusable answer or a worker that stopped. A step that has used them all ends as failed. This is the most AI calls one step can cost. | 3 tries | Confirmed | Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude) | |
 | Profile audit trial: minutes with no progress and no job before the worker queues the trial again. A whole number from 0 to 1440. A trial whose background jobs all died would otherwise stay running and block every new trial. 0 turns this off. | 10 minutes | Confirmed | Stacey 2026-12-24 (step 149b brief: "build the trial tool"; suggested by Claude) | |
 
-## 21. On and off switches
+## 21. Pipeline
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Claim listings: how long a listing read from the website counts as checked. Within this time a claim link is made from the kept copy, with no second read of the website. After it, the website is read again for that listing. | 24 hours | Open | Claude 2027-01-01 (step 82e) | |
+| Claim listings: most listings read from the website for one claim plan in one go. The website is read 100 listings at a time. A plan with more listings than this is reported as not read completely. | 2000 listings | Open | Claude 2027-01-01 (step 82e) | |
+| Pipeline: most prepared documents for one attorney. Three fills the Free plan's Library. SOPs and checklists count together. | 3 documents | Confirmed | Stacey 2026-12-31 (step 82e) | |
+| Pipeline: AI budget for prepared documents in a month. The most Dela AI may spend on Lawfecta's AI key in one calendar month to draft master documents for attorney claim listings. All of it may be used in one day. Raise it to give room at once; lower it below what was spent and drafting stops until the 1st; 0 stops drafting. Copies to attorneys cost nothing. | 80 dollars | Confirmed | Stacey 2026-12-31 (step 82e) | |
+| Pipeline: the expected cost of one prepared document, in cents. Before each draft Dela AI checks that this much of the month's budget is left. It also gives the "about how many more" figure on the Pipeline page. | $0.40 | Suggested | Claude 2027-01-01 (step 82e) | |
+| Pipeline: most attorneys in one "apply" call of the Team connector | 100 attorneys | Suggested | Claude 2027-01-01 (step 82e) | |
+
+## 22. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 

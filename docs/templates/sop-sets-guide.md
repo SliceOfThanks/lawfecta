@@ -130,5 +130,6 @@ Use the Lawfecta Team connector. Call sop_set_withdraw with set "<the set name>"
 - After they claim and open Dela AI: the documents in their Library, under "Needs your review", each under its heading.
 - Each is their own draft, written "First draft by Dela AI". Nothing on it says it was prepared by Lawfecta, so your outreach email says it.
 - A checklist from the sheet sits right after its SOP and is linked to it.
+- If the attorney's plan has no room in the Library, the rest waits and arrives once there is room. sop_set_status shows what is waiting.
 - Every step is marked as Dela AI's suggestion until they confirm it. They can change, approve or delete each document.
 - An SOP with two or more roles has a swimlane chart drawn from its steps.

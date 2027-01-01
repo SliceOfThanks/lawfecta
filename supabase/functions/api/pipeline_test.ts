@@ -15,6 +15,8 @@ const BD = await numberBlock(); // this file's own website member numbers: BD + 
 const W = (n: number) => BD + n;
 // The website: three listings on claim plans, one on a paid plan, one the key may not read
 let site: "ok" | "down" = "ok";
+// Step 82e follow-up: one claim plan the stand-in website does not answer for
+let planDown = "";
 const listing = (bd: number): Record<string, string> | null => ({
   [W(1)]: { user_id: String(W(1)), first_name: "Ana", last_name: "Alvarez", company: "Alvarez Family Law <b>PC</b>", website: "alvarezlaw.example", city: "Austin", state_code: "TX", filename: "texas/austin/ana-alvarez", subscription_id: "15", signup_date: "2026-11-01 10:00:00", profession_id: "40", email: "ana@alvarezlaw.example", phone_number: "512-555-0101" },
   [W(2)]: { user_id: String(W(2)), first_name: "Ben", last_name: "Brooks", company: "Brooks Injury Law", website: "https://brooks.example", city: "Dallas", state_code: "TX", filename: "texas/dallas/ben-brooks", subscription_id: "15", signup_date: "2026-11-02 10:00:00", profession_id: "39" },
@@ -59,8 +61,11 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   siteCalls.push(url.pathname + url.search);
   if (site === "down") return new Response("bad gateway", { status: 502 });
   if (url.pathname === "/api/v2/user/get" && url.searchParams.get("property") === "subscription_id") {
+    if (planDown && url.searchParams.get("property_value") === planDown) return new Response("bad gateway", { status: 502 });
     const rows = [...imported.values()].filter((m) => m.subscription_id === url.searchParams.get("property_value"));
-    return rows.length ? Response.json({ status: "success", message: rows }) : Response.json({ status: "error", message: "User not found" });
+    // Pages of 100 with a next_page token, as the real website answers
+    const from = Number(url.searchParams.get("page")) || 0, part = rows.slice(from, from + 100);
+    return rows.length ? Response.json({ status: "success", message: part, ...(from + 100 < rows.length ? { next_page: String(from + 100) } : {}) }) : Response.json({ status: "error", message: "User not found" });
   }
   // Step 82c: the website creates and changes members; what it was sent is kept
   if (url.pathname === "/api/v2/user/get" && url.searchParams.get("property") === "email") {
@@ -709,6 +714,38 @@ Deno.test("Step 82e: listings imported in the website's back office are read in 
   assert(text.includes(`Needs a look (2):`) && text.includes(`Member ${W(77)} Jo Jung (attorney): asked not to be listed, so take this listing down`) && text.includes(`Member ${W(78)} Ida Ivers (attorney): the same name and state, or the same email, as another listing (member ${W(70)})`), text);
   assertEquals((await one("select count(*)::int n from pipeline_attorneys where bd_member_id = $1", [W(77)])).n, 0, "someone who asked not to be listed is not put in the pipeline");
 
+  // Step 82e follow-up: the flag shows in the list on the page, so it reaches the copied sheet
+  const flagged77 = ((await call("GET", "/admin/profile-links", owner.token)).body.listings as Array<Record<string, any>>);
+  assertEquals([flagged77.find((x) => x.bd_member_id === W(77))?.flag, flagged77.find((x) => x.bd_member_id === W(72))?.flag], ["Asked not to be listed. Do not contact.", ""], "the list marks someone who asked not to be listed");
+  const kept77 = await data(ownerTok, "claim_public_links", { include_claimed: true });
+  assert((kept77.listings as Array<Record<string, any>>).some((x) => x.bd_member_id === W(77) && x.flag === "Asked not to be listed. Do not contact."), "and so does the connector's list");
+
+  // Step 82e follow-up: the website answers for every plan but one. What it answered is kept, and the answer names the plan.
+  planDown = "21";
+  r = await tool(ownerTok, "claim_import_check");
+  planDown = "";
+  d = r.structuredContent.result as Record<string, any>; text = String(r.content[0].text);
+  assertEquals([r.isError, d.complete, d.plans_not_read, d.read > 0], [false, false, [21], true], text);
+  assert(text.includes("The website did not answer for plan 21, so this read is not complete."), text);
+
+  // Step 82e follow-up: 230 listings on one plan are read page by page and all kept (more than one page, more than one group of 200)
+  for (let i = 0; i < 230; i++) imp(300 + i, { first_name: "Bulk", last_name: "Member" + i, subscription_id: "6", email: `bulk${i}@bulk.example`, state_code: "OK" });
+  siteCalls.length = 0;
+  r = await tool(ownerTok, "claim_import_check");
+  d = r.structuredContent.result as Record<string, any>; text = String(r.content[0].text);
+  assertEquals([d.complete, d.new, d.by_kind.freelancer.new], [true, 230, 230], text.slice(0, 400));
+  assertEquals((await one("select count(*)::int n from claim_listings where bd_member_id between $1 and $2 and status = 'created'", [W(300), W(529)])).n, 230, "every one of the 230 is kept");
+  assertEquals(siteCalls.filter((c) => c.includes("property_value=6")).length, 3, "three pages of the freelancer plan");
+  assert(text.includes("30 more: list them with claim_public_links."), text.slice(-400));
+  // A plan with more listings than one read takes is named as that, and nothing of it is read
+  await pool.query("update settings set value = '100' where key = 'claim.import_max'");
+  r = await tool(ownerTok, "claim_import_check");
+  await pool.query("update settings set value = '2000' where key = 'claim.import_max'");
+  d = r.structuredContent.result as Record<string, any>; text = String(r.content[0].text);
+  assertEquals([d.complete, d.plans_too_large, d.plans_not_read], [false, [6], []], text.slice(0, 400));
+  assert(text.includes("Plan 6 has more than 100 listings, which is the most one read takes, so none of that plan was read.") && !text.includes("did not answer"), text.slice(0, 600));
+  for (let i = 0; i < 230; i++) imported.delete(W(300 + i));
+
   // The website down: nothing is kept, and the answer says so
   site = "down";
   r = await tool(ownerTok, "claim_import_check");
@@ -727,6 +764,7 @@ Deno.test("Step 82e: listings imported in the website's back office are read in 
 Deno.test("Step 82e: sets of master documents from two sheets: checked before any AI, drafted once inside the month's budget, copied to attorneys with no AI, and delivered as the attorney's own drafts under their heading with no notice", async () => {
   // The Library switches this test turns on are put back at its end, so the test files after this one see them as before
   const libWas = (await pool.query("select key, state from feature_switches where key in ('library_headings', 'library_checklists', 'library_areas')")).rows as Array<{ key: string; state: string }>;
+  const limitsWas = (await one("select state from feature_switches where key = 'usage_limits_enforced'")).state;
   await pool.query("update feature_switches set state = 'everyone' where key in ('pipeline_prefill', 'library_headings')");
   await pool.query("update settings set value = '600' where key = 'pipeline.calls_per_minute'");
   await pool.query("insert into pipeline_attorneys (bd_member_id, name, firm) values ($1, 'Rae Reed', 'Reed Family Law'), ($2, 'Sol Stone', 'Stone Law'), ($3, 'Tia Todd', 'Todd Law')", [W(61), W(62), W(63)]);
@@ -898,6 +936,31 @@ Deno.test("Step 82e: sets of master documents from two sheets: checked before an
   assertEquals([link?.checklist_id, link?.required], [ulib[1].id, false], "the checklist is linked to its SOP");
   await call("GET", "/me", uma.token);
   assertEquals((await one("select count(*)::int n from playbook_checklist_links l join playbooks p on p.id = l.sop_id join side_profiles sp on sp.org_id = p.org_id where sp.person_id = $1", [uma.id])).n, 1, "linked once");
+
+  // ---------- 7. Follow-up: a Library with no room. What fits arrives, the rest waits, and it arrives at a later visit ----------
+  await pool.query("update feature_switches set state = 'everyone' where key = 'usage_limits_enforced'");
+  await pool.query("update settings set value = '4' where key = 'pipeline.docs_per_attorney'");
+  for (let i = 1; i <= 4; i++) await pool.query(`insert into pipeline_masters (set_name, set_key, doc_key, type, subject, title, practice_area, heading, sort, body, status, version, created_by)
+    select 'Four pack', 'four pack', 'sop|own||doc ' || $1, 'sop', '', 'Four pack document ' || $1, '', 'Four pack', $1::int, jsonb_set(body, '{title}', to_jsonb('Four pack document ' || $1)), 'drafted', 1, created_by
+    from pipeline_masters where set_key = 'family law starter' and type = 'sop' and status = 'drafted' limit 1`, [String(i)]);
+  await pool.query("insert into pipeline_attorneys (bd_member_id, name, firm) values ($1, 'Vera Voss', 'Voss Law') on conflict do nothing", [W(65)]);
+  assertEquals((await data(growthTok, "sop_set_apply", { attorneys: [{ bd_member_id: W(65), sets: "Four pack" }] })).documents, 4);
+  const vera = await member(W(65), "att_free", "Vera Voss");
+  // The Free plan's Library holds 3 documents. Earlier database tests leave other numbers on Attorney Free, so the number is set
+  // through the admin's own draft and approve, as usage_test does.
+  const draftV = (await one("select dela_admin_plan_draft($1, 'att_free', $2::jsonb) d", [owner.id, JSON.stringify({ features: { "att.playbooks_saved": { enabled: true, limit: 3 } } })])).d;
+  assert((await one("select dela_admin_plan_approve($1, $2) a", [owner.id, draftV.version_id])).a.ok, JSON.stringify(draftV));
+  await call("GET", "/me", vera.token);
+  const waitingOf = async () => (await pool.query("select status, count(*)::int n from pipeline_playbooks where bd_member_id = $1 group by status order by status", [W(65)])).rows.map((x: Record<string, any>) => [x.status, x.n]);
+  assertEquals(await waitingOf(), [["delivered", 3], ["waiting", 1]], "the Free plan keeps 3 documents: three arrive and the fourth waits");
+  await call("GET", "/me", vera.token);
+  assertEquals(await waitingOf(), [["delivered", 3], ["waiting", 1]], "another visit with no room changes nothing, and nothing arrives twice");
+  await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [vera.id]);
+  await call("GET", "/me", vera.token);
+  assertEquals(await waitingOf(), [["delivered", 4]], "once there is room, the fourth arrives at the next visit");
+  assertEquals((await one("select count(*)::int n from playbooks p join side_profiles sp on sp.org_id = p.org_id where sp.person_id = $1 and p.title like 'Four pack document%'", [vera.id])).n, 4, "four documents, each once");
+  await pool.query("update settings set value = '3' where key = 'pipeline.docs_per_attorney'");
+  await pool.query("update feature_switches set state = $1 where key = 'usage_limits_enforced'", [limitsWas]);
   for (const w of libWas) await pool.query("update feature_switches set state = $1 where key = $2", [w.state, w.key]);
   // The limit goes back to 60 in the teardown: the owner has made well over 60 calls in this minute, and the next test still calls as the owner
 });

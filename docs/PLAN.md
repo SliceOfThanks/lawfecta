@@ -7,7 +7,7 @@ Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release 
 ## Newest (2027-01-01): step 82e, claim listings from a back office import and SOP sets and checklists through the Team connector. RELEASED for the Lawfecta Team (record 98, a7d60d8e; docs/briefs/step-82e-prepared-process-pack.md)
 - Waiting on Stacey: the check file docs/tests/step-82e-claim-import-and-sets-check.md; editing the SOP subject list in Settings if she wants.
 - Needs testing with real use: pilot checks 82e-1 to 82e-3 (the first read after a real import, the first real sheet, a real attorney who claims).
-- Needs work, left open from AI review 171 (the brief lists each with its reason): set the draft's cost aside when it starts; the new numbers into config/decisions.json; its own task name in the AI usage log; a warning column in "Copy the list for a sheet"; more tests for a partial website outage, a read over 200 listings and a full Library at first visit.
+- Follow-up BUILT, NOT RELEASED YET (docs/briefs/step-82e-followup-fixes.md, migration 0933): the flag in the list and the copied sheet, partial and large reads, the held budget, the recorded spend, a set document that waits for room, the numbers in config/decisions.json. Still open after it: its own task name in the AI usage log.
 - Next: nothing more in this step until Stacey reports the check or the first sheet.
 
 ## Newest (2026-12-31): step 156, the attack test and its fixes. RELEASED for every member (record 97, bc42a4b6; docs/briefs/step-156-attack-test.md)

@@ -1428,7 +1428,7 @@
     });
     copyAll.addEventListener("click", function () {
       var cell = function (v) { return String(v == null ? "" : v).split("\t").join(" ").split("\n").join(" "); };
-      var text = ["Member number", "Kind", "Name", "Company", "City", "State", "Public link"].join("\t") + "\n" + shown.map(function (x) { return [x.bd_member_id, KIND[x.kind] || "", x.name, x.company, x.city, x.state, x.url].map(cell).join("\t"); }).join("\n");
+      var text = ["Member number", "Kind", "Name", "Company", "City", "State", "Public link", "Flag"].join("\t") + "\n" + shown.map(function (x) { return [x.bd_member_id, KIND[x.kind] || "", x.name, x.company, x.city, x.state, x.url, x.flag || ""].map(cell).join("\t"); }).join("\n");
       var n = shown.length, blocked = function () { ok("Copying is blocked in this browser"); };
       try { navigator.clipboard.writeText(text).then(function () { ok("Copied " + n + " listings. Paste them into a sheet."); }, blocked); } catch (e) { blocked(); }
     });
@@ -1448,7 +1448,8 @@
       listBox.appendChild(h("p", { class: "muted small", id: "pl-count", text: rows.length + (rows.length === 1 ? " listing" : " listings") + (rows.length === all.length ? "" : " of " + all.length) }));
       listBox.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Listing" }), h("th", { text: "Kind" }), h("th", { text: "Where" }), h("th", { text: "Link" }))),
         h("tbody", null, rows.slice(0, 300).map(function (x) {
-          return h("tr", null, h("td", null, h("strong", { text: x.name || "Member " + x.bd_member_id }), h("div", { class: "muted small", text: (x.company && x.company !== x.name ? x.company + ", " : "") + "member " + x.bd_member_id })),
+          return h("tr", null, h("td", null, h("strong", { text: x.name || "Member " + x.bd_member_id }), h("div", { class: "muted small", text: (x.company && x.company !== x.name ? x.company + ", " : "") + "member " + x.bd_member_id }),
+            x.flag ? h("div", { class: "small pl-flag", style: "color:var(--bad,#b42318);font-weight:700", text: x.flag }) : null),
             h("td", { text: KIND[x.kind] || "" }),
             h("td", { text: [x.city, x.state].filter(Boolean).join(", ") }),
             h("td", null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center" }, h("a", { class: "small", href: x.url, target: "_blank", rel: "noopener", text: "Open" }), copyBtn(x.url, "Copy the claim link for " + (x.name || x.bd_member_id)))));

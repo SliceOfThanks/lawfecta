@@ -12062,6 +12062,8 @@ async function pipelineDeliver(ctx: Ctx, s: Session) {
   for (const w of list.slice(0, 6)) {
     if (!w?.id || !isDoc(w.body)) continue;
     firm ??= await docFirm(ctx, s);
+    // A set document waits while the plan's Library has no room, and is tried again at the next visit (step 82e follow-up)
+    if (w.set && (await libraryFull(ctx, String(w.org_id)))) break;
     const r = w.set ? await docCreate(ctx, s, String(w.org_id), "pipeline:" + w.id, w.body, "ai", "First draft by Dela AI", firm)
       : await docCreate(ctx, s, String(w.org_id), "pipeline:" + w.id, w.body, "ai", "Prepared for you by Lawfecta from your public website", firm, "lawfecta_prepared");
     if (!r?.ok || !r.id) break;
@@ -12089,6 +12091,11 @@ async function setBasics(ctx: Ctx, actor: string, set = "") {
   const r = await rpc<Record<string, any>>(ctx, "dela_pipeline_sets", { p_actor: actor, p_set: set });
   if (!r?.ok) throw new ToolError("Dela AI refused this: " + String(r?.reason ?? "unknown"));
   return { r, subjects: readSubjects(r.subjects), areas: readAreas(r.practice_areas), most: Number(r.docs_per_attorney) || 3 };
+}
+// The draft could not be kept: what the AI cost is still recorded. The answer is null, as for any draft that was not kept.
+async function setSpendOnly(ctx: Ctx, actor: string, master: string, model: string, inTok: number, outTok: number): Promise<null> {
+  await rpc(ctx, "dela_pipeline_spend_add", { p_actor: actor, p_master: master, p_model: model, p_in: inTok, p_out: outTok }).catch(() => null);
+  return null;
 }
 // Logins and passwords, ID and account numbers, contact details and client names, taken out of a sheet's free text
 const setTidy = (t: string): string => stripContact(scrubClientData(scrubSensitive(t).text).text).text;
@@ -12168,7 +12175,7 @@ async function setDraft(ctx: Ctx, actor: string, a: Record<string, any>) {
   // The same scrubs as any material an attorney uploads, before the AI sees it
   const material = setTidy(["What the Lawfecta Team asked for:\n" + asked, ...parts].join("\n\n"));
   const end = (body: DocBody | null, model: string, inTok: number, outTok: number, problem: string) => rpc<Record<string, any>>(ctx, "dela_pipeline_master_done",
-    { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: notes, p_problem: problem }).catch(() => null);
+    { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: notes, p_problem: problem }).catch(() => setSpendOnly(ctx, actor, String(st.id), model, inTok, outTok));
   const { provider, model } = await lawfectaMain(ctx);
   const log = { person_id: actor, side: "attorney", task: "chat", source: "lawfecta", provider, model };
   let ai: LfResult;
@@ -12209,7 +12216,7 @@ async function setDraftChecklist(ctx: Ctx, actor: string, d: { set: string }, st
   const sop = st.sop?.body as DocBody | undefined;
   const lim = await checklistLimits(ctx);
   const end = (body: Record<string, unknown> | null, model: string, inTok: number, outTok: number, problem: string) => rpc<Record<string, any>>(ctx, "dela_pipeline_master_done",
-    { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: [], p_problem: problem }).catch(() => null);
+    { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: [], p_problem: problem }).catch(() => setSpendOnly(ctx, actor, String(st.id), model, inTok, outTok));
   if (!sop || !Array.isArray(sop.steps) || !sop.steps.length || !lim) { await end(null, "", 0, 0, "The SOP or the checklist settings could not be read"); throw new ToolError("Dela AI could not read the SOP this checklist is for. Nothing was drafted and nothing was spent."); }
   const o: GenOpts = { maxItems: lim.maxItems, maxChars: lim.itemMaxChars, roles: stepRoles(sop).slice(0, 40), agency: false };
   const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : []);
@@ -12588,13 +12595,14 @@ async function claimImport(ctx: Ctx, actor: string) {
   if (!plans.all.length) return { ok: false, reason: "no_claim_plans" };
   if (!key) return { ok: false, reason: "no_api_key" };
   const max = Math.min(Math.max(Number(await setting(ctx, "claim.import_max", "2000")) || 2000, 100), 20000);
-  const rows: Array<Record<string, string>> = [], notRead: number[] = [];
+  const rows: Array<Record<string, string>> = [], notRead: number[] = [], tooMany: number[] = [];
   for (const plan of plans.all) {
     const r = await bdList(f(ctx), site, key, "/api/v2/user/get?property=subscription_id&property_value=" + plan, Math.ceil(max / 100));
-    if (!r.ok) { if (r.status !== 404) notRead.push(plan); continue; }
+    // A plan with more listings than one read takes is named as that, not as "the website did not answer"
+    if (!r.ok) { if (r.error === "bd_too_many_pages") tooMany.push(plan); else if (r.status !== 404) notRead.push(plan); continue; }
     for (const m of r.data) if (String(m.subscription_id) === String(plan) && String(m.active ?? "") === "2" && Number(m.user_id) > 0) rows.push(claimImportRow(m));
   }
-  if (!rows.length && notRead.length) return { ok: false, reason: "website_unreachable" };
+  if (!rows.length && notRead.length && !tooMany.length) return { ok: false, reason: "website_unreachable" };
   const sum: Record<string, number> = { read: 0, new: 0, known: 0, claimed: 0, pipeline_added: 0 }, byKind: Record<string, { new: number; known: number }> = {};
   const flagged: Array<Record<string, any>> = [], fresh: Array<Record<string, any>> = [], batches: string[] = [];
   for (let i = 0; i < rows.length; i += 200) {
@@ -12605,7 +12613,7 @@ async function claimImport(ctx: Ctx, actor: string) {
     flagged.push(...((r.flagged ?? []) as Array<Record<string, any>>)); fresh.push(...((r.new_listings ?? []) as Array<Record<string, any>>));
     if (r.batch_id) batches.push(String(r.batch_id));
   }
-  return { ok: true, complete: notRead.length === 0, plans_not_read: notRead, ...sum, by_kind: byKind, batch_id: batches[0] ?? null, flagged, new_listings: fresh.map((x) => ({ ...x, public_link: site + "/claim?m=" + x.bd_member_id })), claim_base: site + "/claim?m=" };
+  return { ok: true, complete: notRead.length === 0 && tooMany.length === 0, plans_not_read: notRead, plans_too_large: tooMany, import_max: max, ...sum, by_kind: byKind, batch_id: batches[0] ?? null, flagged, new_listings: fresh.map((x) => ({ ...x, public_link: site + "/claim?m=" + x.bd_member_id })), claim_base: site + "/claim?m=" };
 }
 // The kept copy with each listing's public link: no read of the website
 async function claimKept(ctx: Ctx, actor: string, a: Record<string, any>) {
@@ -12633,7 +12641,8 @@ function claimImportText(r: Record<string, any>): string {
   const kinds = Object.entries((r.by_kind ?? {}) as Record<string, { new: number; known: number }>).map(([k, v]) => plural(v.new + v.known, KIND_WORDS[k]?.[0] ?? k, KIND_WORDS[k]?.[1] ?? k + "s")).join(", ");
   const flagged = (r.flagged ?? []) as Array<Record<string, any>>, fresh = (r.new_listings ?? []) as Array<Record<string, any>>;
   return `Read ${plural(Number(r.read) || 0, "claim listing")} from the website` + (kinds ? ` (${kinds})` : "") + `. New: ${r.new}. Already kept: ${r.known}. Attorneys added to the pipeline as "listing built": ${r.pipeline_added}.`
-    + (r.complete ? "" : ` The website did not answer for plan ${(r.plans_not_read as number[]).join(", ")}, so this read is not complete. Try again in a minute.`)
+    + ((r.plans_not_read as number[] | undefined)?.length ? ` The website did not answer for plan ${(r.plans_not_read as number[]).join(", ")}, so this read is not complete. Try again in a minute.` : "")
+    + ((r.plans_too_large as number[] | undefined)?.length ? ` Plan ${(r.plans_too_large as number[]).join(", ")} has more than ${r.import_max} listings, which is the most one read takes, so none of that plan was read. An owner raises it in the admin area, Settings, section Pipeline ("Claim listings: most listings read from the website for one claim plan").` : "")
     + (flagged.length ? `\nNeeds a look (${flagged.length}):\n` + flagged.slice(0, 100).map((x) => `- Member ${x.bd_member_id} ${x.name} (${x.kind}): ` + ((x.flags ?? []) as string[]).map((k) => IMPORT_FLAGS[k] ?? k).join("; ") + (x.other_bd_member_id ? ` (member ${x.other_bd_member_id})` : "")).join("\n") : "\nNo duplicates and nobody who asked not to be listed.")
     + (fresh.length ? `\nNew listings and their public links:\n` + claimKeptText(fresh.slice(0, 200)) + (fresh.length > 200 ? `\n${fresh.length - 200} more: list them with claim_public_links.` : "") : "")
     + "\nNothing was changed on the website and nobody was contacted.";
@@ -13029,10 +13038,13 @@ async function profileLinks(ctx: Ctx, actor: string) {
       if (String(m.subscription_id) !== String(plan) || String(m.active ?? "") !== "2") continue;
       const p = claimPick(m), bd = Number(m.user_id) || 0;
       if (!bd) continue;
-      out.push({ bd_member_id: bd, kind: claimKind(m, plans, null) ?? "", name: [p.first_name, p.last_name].filter(Boolean).join(" ") || p.company, company: p.company, city: p.city, state: p.state, url: site + "/claim?m=" + bd });
+      out.push({ bd_member_id: bd, kind: claimKind(m, plans, null) ?? "", name: [p.first_name, p.last_name].filter(Boolean).join(" ") || p.company, company: p.company, city: p.city, state: p.state, url: site + "/claim?m=" + bd, flag: "" });
     }
   }
   out.sort((a, b) => Number(b.bd_member_id) - Number(a.bd_member_id));
+  // The flag Dela AI keeps for a listing (asked not to be listed, a duplicate, already a member), for the page and the copied sheet
+  const flags = ((await rpc<Record<string, string>>(ctx, "dela_claim_flags", { p_ids: out.map((x) => Number(x.bd_member_id)) }).catch(() => null)) ?? {}) as Record<string, string>;
+  for (const x of out) x.flag = String(flags[String(x.bd_member_id)] ?? "");
   return { ok: true, complete, listings: out, profile_base: site + "/profile?m=", claim_base: site + "/claim?m=" };
 }
 async function claimListingRead(ctx: Ctx, actor: string, bd: number) {

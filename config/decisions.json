@@ -1,6 +1,6 @@
 {
   "sheet_version": "DS-1.1",
-  "updated": "2026-12-24",
+  "updated": "2027-01-01",
   "status_legend": {
     "C": "Confirmed. Decided by Stacey or confirmed in the plan documents.",
     "R": "Suggested. The plan documents or Claude suggest it; Stacey has not approved it yet.",
@@ -2864,6 +2864,64 @@
           "status": "C",
           "source": "Stacey 2026-12-24 (step 149b brief: \"build the trial tool\"; suggested by Claude)",
           "note": "A whole number from 0 to 1440. A trial whose background jobs all died would otherwise stay running and block every new trial. 0 turns this off."
+        }
+      ]
+    },
+    {
+      "title": "Pipeline",
+      "items": [
+        {
+          "key": "claim.import_fresh_hours",
+          "label": "Claim listings: how long a listing read from the website counts as checked",
+          "value": 24,
+          "unit": "hours",
+          "status": "O",
+          "source": "Claude 2027-01-01 (step 82e)",
+          "note": "Within this time a claim link is made from the kept copy, with no second read of the website. After it, the website is read again for that listing."
+        },
+        {
+          "key": "claim.import_max",
+          "label": "Claim listings: most listings read from the website for one claim plan in one go",
+          "value": 2000,
+          "unit": "listings",
+          "status": "O",
+          "source": "Claude 2027-01-01 (step 82e)",
+          "note": "The website is read 100 listings at a time. A plan with more listings than this is reported as not read completely."
+        },
+        {
+          "key": "pipeline.docs_per_attorney",
+          "label": "Pipeline: most prepared documents for one attorney",
+          "value": 3,
+          "unit": "documents",
+          "status": "C",
+          "source": "Stacey 2026-12-31 (step 82e)",
+          "note": "Three fills the Free plan's Library. SOPs and checklists count together."
+        },
+        {
+          "key": "pipeline.prep_budget_dollars",
+          "label": "Pipeline: AI budget for prepared documents in a month",
+          "value": 80,
+          "unit": "dollars",
+          "status": "C",
+          "source": "Stacey 2026-12-31 (step 82e)",
+          "note": "The most Dela AI may spend on Lawfecta's AI key in one calendar month to draft master documents for attorney claim listings. All of it may be used in one day. Raise it to give room at once; lower it below what was spent and drafting stops until the 1st; 0 stops drafting. Copies to attorneys cost nothing."
+        },
+        {
+          "key": "pipeline.prep_estimate_cents",
+          "label": "Pipeline: the expected cost of one prepared document, in cents",
+          "value": 40,
+          "unit": "cents",
+          "status": "R",
+          "source": "Claude 2027-01-01 (step 82e)",
+          "note": "Before each draft Dela AI checks that this much of the month's budget is left. It also gives the \"about how many more\" figure on the Pipeline page."
+        },
+        {
+          "key": "pipeline.set_attorneys_per_call",
+          "label": "Pipeline: most attorneys in one \"apply\" call of the Team connector",
+          "value": 100,
+          "unit": "attorneys",
+          "status": "R",
+          "source": "Claude 2027-01-01 (step 82e)"
         }
       ]
     }

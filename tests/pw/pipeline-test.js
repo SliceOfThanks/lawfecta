@@ -171,8 +171,20 @@ async function teamRequest() {
     await dela(p).locator("#pl-copy-all").click();
     const clip = await p.evaluate(() => navigator.clipboard.readText());
     const lines = clip.split("\n");
-    ok(lines.length === 3 && lines[0] === "Member number\tKind\tName\tCompany\tCity\tState\tPublic link" && lines.includes("48261\tAttorney\tIda Ivers\tIvers Law\tTulsa\tOK\thttps://www.lawfecta.co/claim?m=48261") && lines.includes("48262\tAttorney\tJo Jung\tIvers Law\tTulsa\tOK\thttps://www.lawfecta.co/claim?m=48262"), "\"Copy the list for a sheet\" copies the listings shown, one row each with the public link: " + lines[1]);
+    ok(lines.length === 3 && lines[0] === "Member number\tKind\tName\tCompany\tCity\tState\tPublic link\tFlag" && lines.includes("48261\tAttorney\tIda Ivers\tIvers Law\tTulsa\tOK\thttps://www.lawfecta.co/claim?m=48261\t") && lines.includes("48262\tAttorney\tJo Jung\tIvers Law\tTulsa\tOK\thttps://www.lawfecta.co/claim?m=48262\t"), "\"Copy the list for a sheet\" copies the listings shown, one row each with the public link: " + lines[1]);
     await p.screenshot({ path: path.join(SHOTS, "82e-import.png"), fullPage: true });
+    // Follow-up: someone who asked not to be listed is marked in the list and in the copied sheet
+    await sql("update claim_listings set asked_out = true where bd_member_id = 48262; select 1");
+    await p.reload();
+    await dela(p).locator("#pipe-profile-links #pl-count").waitFor({ timeout: 20000 });
+    st = await sr(p, `return [...r.querySelectorAll("#pipe-profile-links .pl-flag")].map((x) => x.textContent)`);
+    ok(st.length === 1 && st[0] === "Asked not to be listed. Do not contact.", "the list marks a person who asked not to be listed: " + JSON.stringify(st));
+    await dela(p).locator("#pl-copy-all").click();
+    await p.waitForFunction(() => { const x = document.querySelector(".dela-host").shadowRoot.querySelector(".toast"); return x && x.textContent.startsWith("Copied"); }, null, { timeout: 10000 });
+    const clip2 = (await p.evaluate(() => navigator.clipboard.readText())).split("\n");
+    ok(clip2.some((x) => x.startsWith("48262\t") && x.endsWith("\tAsked not to be listed. Do not contact.")), "and the copied sheet has the flag in its last column");
+    await p.screenshot({ path: path.join(SHOTS, "82e-flag.png"), fullPage: true });
+    await sql("update claim_listings set asked_out = false where bd_member_id = 48262; select 1");
     await dela(p).locator("#pl-import").click();
     await p.waitForFunction(() => { const x = document.querySelector(".dela-host").shadowRoot.querySelector("#pl-import-summary"); return x && x.textContent.includes("New: 0. Already kept: 4."); }, null, { timeout: 20000 });
     ok(true, "reading again keeps nothing new");
@@ -182,9 +194,10 @@ async function teamRequest() {
     s = await open(browser, "DELA-Admin", GROWTH, "&tab=pipeline"); p = s.page;
     await dela(p).locator("#pipe-profile-links #pl-count").waitFor({ timeout: 20000 });
     await dela(p).locator("#pl-import").click();
-    await p.waitForTimeout(1200);
-    st = await sr(p, `return { sum: !!r.querySelector("#pl-import-summary"), text: r.querySelector(".dela").innerText }`);
-    ok(!st.sum && /owner/i.test(st.text), "with the setting at No, a person with the role \"growth\" is told only the owner can");
+    // The refusal itself is waited for and read (AI review 171: a fixed wait passed whether or not anything was refused)
+    await p.waitForFunction(() => { const x = document.querySelector(".dela-host").shadowRoot.querySelector(".toast.bad"); return x && x.textContent.length > 0; }, null, { timeout: 20000 });
+    st = await sr(p, `return { sum: !!r.querySelector("#pl-import-summary"), text: r.querySelector(".toast.bad").textContent }`);
+    ok(!st.sum && st.text === "Only the Lawfecta Team owner can do that.", "with the setting at No, a person with the role \"growth\" is told only the owner can: " + st.text);
     await sql("update settings set value = 'true' where key = 'claim.growth_manages'; select 1");
     await s.ctx.close();
 

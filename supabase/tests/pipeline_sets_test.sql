@@ -53,6 +53,13 @@ begin
   -- AI review 171: a second start of the same document while the first is running is refused, so the AI is paid once
   perform t_ok(dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "sop|intake|family law|", "replace": true}'::jsonb)->>'reason' = 'being_drafted', 'a document being drafted is not started twice');
   perform t_ok((select count(*) from pipeline_masters where set_key = 'family law starter') = 1, 'and no second master is made');
+  -- Follow-up: a running draft holds its expected cost, so a second person cannot pass the budget at the same moment
+  b := dela_pipeline_budget();
+  perform t_ok((b->>'held_cents')::int = 40 and (b->>'left_cents')::int = (b->>'budget_cents')::int - (b->>'spent_cents')::int - 40, 'a running draft holds 40 cents: ' || b::text);
+  update settings set value = '0.5'::jsonb where key = 'pipeline.prep_budget_dollars';
+  perform t_ok(dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "held|second"}'::jsonb)->>'reason' = 'budget_reached', 'with 50 cents and one draft running, a second draft is refused');
+  perform t_ok(not exists (select 1 from pipeline_masters where doc_key = 'held|second'), 'and nothing is kept for it');
+  update settings set value = '80'::jsonb where key = 'pipeline.prep_budget_dollars';
   -- AI review 171: a model with no saved price counts at the highest price in the list, never at zero
   perform t_ok(dela_pipeline_micros('a-model-nobody-saved-2027', 1000000, 1000000) >= dela_pipeline_micros('claude-opus-5-6', 1000000, 1000000) and dela_pipeline_micros('a-model-nobody-saved-2027', 1000, 0) > 0,
     'an unknown model is never free: ' || dela_pipeline_micros('a-model-nobody-saved-2027', 1000000, 1000000)::text);
@@ -213,6 +220,19 @@ begin
   w := dela_pipeline_waiting_all(att);
   perform t_ok((select array_agg(x->>'title' order by o) from jsonb_array_elements(w) with ordinality as e(x, o) where x->>'title' like 'Take in a new client (Family Law)%')
     = array['Take in a new client (Family Law)', 'Take in a new client (Family Law) checklist'], 'the checklist waits right after its SOP: ' || (select string_agg(x->>'title', ' | ') from jsonb_array_elements(w) x));
+
+  -- ---------- 11. Follow-up: the AI was paid and the draft could not be kept. The spend is recorded once and the hold ends. ----------
+  update pipeline_masters set drafting_since = null;
+  r := dela_pipeline_master_start(grower, '{"set": "Spend only", "doc_key": "sop|own||spend", "title": "Spend only"}'::jsonb);
+  m3 := (r->>'id')::uuid;
+  n := (select count(*) from pipeline_spend);
+  perform t_ok((dela_pipeline_budget()->>'held_cents')::int = 40, 'the new draft holds its expected cost: ' || dela_pipeline_budget()::text);
+  r := dela_pipeline_spend_add(grower, m3, 'claude-opus-5-6', 1000, 500);
+  perform t_ok((r->>'ok')::boolean and (select count(*) from pipeline_spend) = n + 1 and (select count(*) from pipeline_spend where master_id = m3 and not ok and micros > 0) = 1
+    and (select drafting_since is null and status = 'failed' from pipeline_masters where id = m3) and (dela_pipeline_budget()->>'held_cents')::int = 0, 'the spend of a draft that was not kept is recorded: ' || r::text);
+  perform t_ok(dela_pipeline_spend_add(grower, m3, 'claude-opus-5-6', 1000, 500)->>'reason' = 'not_drafting' and (select count(*) from pipeline_spend) = n + 1, 'and never twice');
+  begin perform dela_pipeline_spend_add(support, m3, 'claude-opus-5-6', 1, 1); perform t_ok(false, 'support must be refused'); exception when others then null; end;
+  perform t_ok((select count(*) from pipeline_spend) = n + 1, 'a refused person records nothing');
 end $$;
 rollback;
 \echo passed: pipeline sets (step 82e release 2)
