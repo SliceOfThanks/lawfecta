@@ -1,4 +1,4 @@
-You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 82e, release 1. In the admin area, on the Pipeline page, the card "Profile links" has a new button, "Read new listings from the website". After members are imported in the website's back office on a claim plan, this button makes Dela AI keep each new claim listing, check it, and put every attorney listing in the pipeline. The list in that card now has a "Kind" column, a box to choose the kind, and a button "Copy the list for a sheet".
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 82e. Steps 1 to 9 check the claim listings part, and steps 10 to 15 check the new settings and the card "AI budget for prepared documents" on the same page. In the admin area, on the Pipeline page, the card "Profile links" has a new button, "Read new listings from the website". After members are imported in the website's back office on a claim plan, this button makes Dela AI keep each new claim listing, check it, and put every attorney listing in the pipeline. The list in that card now has a "Kind" column, a box to choose the kind, and a button "Copy the list for a sheet".
 
 Login (I log in for you, once; ask me when a step says so):
 - the owner: stacey@lawfecta.com
@@ -31,9 +31,6 @@ HOW TO WORK (read this first; it saves time and credits)
 8. The login page has a reCAPTCHA you cannot complete. Each time you reach https://www.lawfecta.co/login, stop and ask me to log in, naming the account. Wait until I say I'm logged in.
 9. Never type real client information. Use only the made-up details in the steps.
 10. Report one line per step: the step number, PASS or FAIL, and a few words. Add a screenshot only to FAIL lines. At the end, list every FAIL, every message that was confusing, and anything that took longer than 60 seconds. Then put the whole report (every step line, the FAIL list and the notes) in a plain text file named Dela-AI-test-report.txt and give me a link to download it.
-
-## The file is the whole prompt (Stacey 2026-11-19, a hard rule)
-A check file Stacey receives is sent to the agent whole, exactly as it is. She does not copy a part of it and does not edit it. So the file holds only the prompt: no title for her, no "what it covers", no "before you paste", no line to copy below. Anything she must do herself (turn a switch on, log in when asked) is said to her in the chat message that sends the file, never inside the file. The copy in docs/tests is the same whole-file prompt with TEST_PASSWORD; notes about a check go in a separate file beside it, named "...-chatgpt-notes.md".
 
 THE STEPS
 
