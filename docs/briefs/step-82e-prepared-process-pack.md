@@ -67,6 +67,51 @@ Stacey: "for attorneys the way you set up does not work because top categories d
 - The pipeline keeps the practice area from the setup CSV, so the Pipeline page and `attorney_find` can filter by it.
 - The attorney import file for the website has no profession_name and no services column.
 
+### The attorney setup CSV by area of law (Stacey 2027-01-01, plan only)
+Stacey: "for attorneys since we cant choose top category evaluate define and plan how wen we connect via mcp what the csv we upload need to have to ensure we create the items petr the law firms area of law(s)". This section replaces the table "The setup CSV for attorneys" below.
+
+Evaluation
+- Dela AI already drafts from firm facts: practice areas (a list), states, size, roles and systems (the FirmFacts the drafting prompt takes). Today the team tool fills only one practice area, from a website category an attorney does not have, and the state.
+- An attorney's own profile in Dela AI holds practice areas (up to 20) and states. A claimed account starts with both empty.
+- So the setup CSV must carry the areas of law itself, for the firm and for each document.
+
+Shape: one row for each SOP. An attorney with three SOPs has three rows with the same bd_member_id. Each row names its own area of law, so a firm with two areas gets an SOP for each.
+
+| Column | Required | Rule |
+|---|---|---|
+| bd_member_id | Yes | The website member number. |
+| firm_practice_areas | Yes, on the firm's first row | Every area of law the firm practices, separated by a semicolon. Names from the list below. |
+| states | No | Two-letter states where the firm practices, separated by a semicolon. Empty: the listing's state. |
+| firm_size | No | solo, 2-5, 6-20 or 21+. |
+| roles | No | Who works at the firm, separated by a semicolon. Two or more roles give the SOP a chart. |
+| software | No | The tools the firm uses, separated by a semicolon. |
+| heading | No | The Library heading for this attorney's documents. Empty: the area of law when every row has the same one, otherwise "Firm processes". |
+| sop_subject | Yes | One key from the subject list. |
+| practice_area | For a subject marked "by area" | One area from firm_practice_areas. Empty for a general subject. |
+| focus | No | A narrower matter type inside the area, for example "Divorce / Dissolution". Free text, 80 characters. |
+| sop_title | No | Your own title. Empty: the subject's title worded for the area, for example "Open a new family law matter". |
+| checklist | No | yes writes a checklist for this SOP. Empty: none. |
+| details | No | How this firm does this work. Up to 20,000 characters. |
+
+The firm columns are read from the attorney's first row; later rows may repeat them or leave them empty.
+
+The list of areas of law (new setting pipeline.practice_areas, Stacey edits it): Family Law; Civil Litigation; Criminal Defense; Personal Injury; Mass Tort Litigation; Bankruptcy; Estate Planning; Probate & Trust Administration; Business / Corporate Law; Real Estate Law; Immigration Law; Employment Law; Intellectual Property; Landlord Tenant Law; Worker Compensation; Administrative Law; Education Law; Insurance Defense. These are the 18 names the website already uses under "Paralegal Services" (Stacey's category export of 2027-01-01), so an attorney's area matches the freelancers who serve it. It is a Dela AI setting; no website category is created or changed. A name not on the list is refused with the closest names offered.
+
+Subjects, and whether each is written by area: new_consult (by area), intake (by area), matter_opening (by area), discovery (by area), closing_matter (by area), conflict_check (general), legal_research (general), billing (general). The setting pipeline.practice_playbooks holds this mark for each subject.
+
+What the area of law changes
+- The title and the wording of the SOP and its checklist: the documents, parties, forms and stages that area uses, and the focus when given.
+- The document's own "practice area" and "jurisdiction" fields in the Library.
+- The heading name.
+- The attorney's profile after they claim: practice areas and states are filled from the CSV, for the attorney to change.
+- The pipeline: the Pipeline page and `attorney_find` filter by area.
+
+What it must not do: state a deadline, a filing fee, a statute or a court rule as fact. Dela AI writes "per your court's rules" or a step to look it up, and every step stays marked as its suggestion until the attorney confirms it.
+
+Checks before any AI runs, each refused with the row number and the reason: an area not on the list; a "by area" subject with no practice_area; a practice_area not in firm_practice_areas; more than 3 documents for one attorney (SOPs and checklists together); the same subject and area twice; an unknown subject.
+
+Adds about half a working day to release 2.
+
 ## Who
 - Stacey (owner) and everyone with the team role "Growth" (Michelle), each in her own Claude or ChatGPT through the Lawfecta Team connector (/mcp/admin).
 - The people listed: attorneys, freelancers and agencies with a claim listing on Lawfecta (www.lawfecta.co).
