@@ -193,9 +193,41 @@ Questions Claude answered:
 8. Who may run the read? The owner, and the role Growth while the setting "Growth manages claim listings" is Yes. Same rule as the other claim tools.
 9. How many website calls? One for each claim plan per 100 listings. Three plans with under 100 listings each is three calls.
 
-Tests: supabase/tests/claim_import_test.sql, supabase/functions/api/pipeline_test.ts (the step 82e test), tests/pw/pipeline-test.js (the Profile links card). Check file: docs/tests/step-82e-r1-claim-import-check.md.
+Tests: supabase/tests/claim_import_test.sql, supabase/functions/api/pipeline_test.ts (the step 82e test), tests/pw/pipeline-test.js (the Profile links card). Check file: docs/tests/step-82e-claim-import-and-sets-check.md.
 
 Only real use can prove: the website's list by plan returns the fields the read uses (name, company, city, state, email, listing type, sign-up date) for members imported by CSV (docs/PILOT_CHECKS.md 82e-1).
+
+## Release 2 as built (2027-01-01, acceleration mode: Claude's questions and answers)
+
+Releases 1 and 2 go out together as one version: one GitHub Tests run and one AI review in place of two of each (Stacey wants both kept low).
+
+What it does:
+- Five tools on the Team connector, for the owner and the role Growth: sop_set_check (both sheets checked before any AI), sop_set_draft (one master SOP for each call, inside the month's budget), sop_set_status, sop_set_apply (copies to attorneys, no AI), sop_set_withdraw (takes back copies that still wait).
+- A master is kept by set name and document (subject, area of law, title or focus). The same row again costs nothing; replace: true drafts it again.
+- The draft is written from the sheet: subject, area of law, focus, roles, tools and the details. No website text. Contact details, client names and passwords are removed before the AI and again after.
+- A tool's help center page is read (no AI) and given to the AI as material. The Lawfecta Team's own note on a tool is used first when there is one. A page that cannot be read is said so.
+- Two or more roles in the steps: a swimlane chart drawn from the steps, with no AI.
+- A copy waits until the attorney claims. It lands in their Library as their own draft ("First draft by Dela AI"), under the heading from the sheet (made when the firm has none by that name), in the sheet's order, with the firm's states. No "Prepared for you by Lawfecta" notice and no gig offer. The first opening is still "playbook opened".
+- The budget: pipeline.prep_budget_dollars (80). Spend is recorded for each AI call in pipeline_spend, in millionths of a dollar, append-only. The month is the calendar month in Pacific time. The card "AI budget for prepared documents" on the Pipeline page shows budget, spent, left, about how many more, and the sets.
+- Settings, section Pipeline: the budget, the expected cost of one document (40 cents), most documents for one attorney (3), most attorneys in one copy call (100), the areas of law (18), the subjects (8). The price of Claude Opus 5.6 ($4 in, $20 out for a million tokens) is added to the price list.
+- The older one-document tool (playbook_prefill) stays as it was, owner only, with its notice. It keeps to its own rows.
+- The switch pipeline_prefill covers both. Its condition (a lawyer's review) is marked as met by Stacey's words of 2026-12-31.
+
+Questions Claude answered:
+1. One call drafts how many documents? One. A draft takes up to a minute and a connector call must stay short. Claude in the chat calls once for each row.
+2. Are help center pages read with AI? No. The page text is fetched and handed to the draft as material. It costs nothing by itself.
+3. What if the help page cannot be read? The draft goes ahead with the tool's name only, and the answer says so.
+4. What makes two rows the same document? The same set, type, subject, area of law and title or focus. Letter case in the set name does not matter.
+5. Is a set's text different for each firm? No. Only the states are filled in for each copy. A firm that needs its own wording gets its own set.
+6. Where do the firm's areas of law and states go? Into the pipeline record. They are not written to the attorney's profile at claim: saving a profile can push to the website listing, and that needs Stacey's word.
+7. What if the attorney's plan has no room? The copy stays waiting and is tried again at their next visit. The most for one attorney is 3, which fits Free.
+8. Can a copy be taken back? Yes, while it waits. One that is in the attorney's Library is theirs.
+9. Does the old daily count of 20 still apply? Only to the older one-document tool. Sets use the monthly budget.
+10. A failed draft? Its tokens are still counted against the budget, nothing is kept, and the answer says what it cost.
+11. Where does a finished draft show in the Library? Under "Needs your review", like any first draft by Dela AI.
+12. Checklist rows? Refused in the check with "Checklists are not prepared yet." They come with release 3.
+
+Tests: supabase/tests/pipeline_sets_test.sql, supabase/functions/api/pipeline_test.ts (the "sets of master documents" test), tests/pw/pipeline-test.js (the budget card and the set document). The guide for the team with the prompts: docs/templates/sop-sets-guide.md, with docs/templates/sop-set-documents.csv and docs/templates/sop-set-attorneys.csv.
 
 ## Who
 - Stacey (owner) and everyone with the team role "Growth" (Michelle), each in her own Claude or ChatGPT through the Lawfecta Team connector (/mcp/admin).

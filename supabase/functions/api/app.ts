@@ -57,6 +57,7 @@ import { stripImage } from "./lib/articles/strip.ts";
 import { BOX_SHARE_DEFAULT, SOP_BOXES, boxShared, judgmentToSop, workflowToSop, livingType, type Kpi } from "./lib/documents/model.ts";
 import { keepUnshown, keepLimits, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
   carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, triggerField, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
+import { chartFromSteps, checkSets, readAreas, readSetAttorney, readSetDoc, readSubjects, SET_NOTE, setKey, stepRoles } from "./lib/playbooks/sets.ts";
 import { normalizeSwimlane, readSwimlaneAnswer, swimDropEmptyLanes, SWIMLANE_SYSTEM, swimlanePrompt, swimOver, type SwimLimits } from "./lib/documents/swimlane.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
@@ -11940,6 +11941,15 @@ function teamTools(role = "owner", o: TeamToolOpts = {}) {
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }] : []),
     { name: "claim_links_status", title: "Claim links and claims", description: "The claim links the team made (by website member number, when made, opened, claimed or replaced) and the listings claimed, with their trial. Never returns a link's code or anyone's email address.",
       inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
+    { name: "sop_set_check", title: "Check the two sheets for prepared documents", description: "Checks the rows of the \"Documents\" sheet (columns: set, type, subject, title, practice_area, focus, heading, order, roles, tools, tool_help, details) and of the \"Attorneys\" sheet (columns: bd_member_id, sets, firm_practice_areas, states, tools) before any AI runs. Says which rows are ready, what is wrong with the others, how many AI calls drafting takes, the estimated cost and what is left of the month's budget. Several values in one cell are separated by a semicolon. Nothing is drafted or saved. " + TEAM_NOTE,
+      inputSchema: { type: "object", properties: { documents: { type: "array", items: { type: "object" }, description: "The rows of the Documents sheet" }, attorneys: { type: "array", items: { type: "object" }, description: "The rows of the Attorneys sheet" } } }, annotations: read },
+    { name: "sop_set_draft", title: "Draft one master document of a set", description: "Dela AI drafts one row of the \"Documents\" sheet as a master SOP, on Lawfecta's AI key and inside the month's budget, and keeps it under its set name. One row for each call. The answer shows the title, the heading, the steps, what the draft cost and what is left of the budget: show the steps to the person before copying. A row that is already drafted costs nothing; send replace: true to draft it again. No attorney gets anything from this call. " + TEAM_NOTE,
+      inputSchema: { type: "object", properties: { document: { type: "object", description: "One row of the Documents sheet" }, replace: { type: "boolean" } }, required: ["document"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
+    { name: "sop_set_status", title: "The sets of prepared documents", description: "Lists the sets Dela AI keeps, how many documents each has and how many are drafted, how many attorneys wait for them or have them, and what is left of the month's budget. Give a set name to see its documents with their steps.", inputSchema: { type: "object", properties: { set: { type: "string" } } }, annotations: read },
+    { name: "sop_set_apply", title: "Copy the sets to attorneys", description: "Copies the drafted master documents of each set to the attorneys in the \"Attorneys\" sheet. No AI is used. Each copy waits and goes into the attorney's Library as their own draft, under its heading, when they claim their listing and open Dela AI. A row is refused when the attorney is not in the pipeline, has already claimed, would get more documents than allowed, or names a set that is not fully drafted. Up to 100 attorneys for each call. Send dry_run: true to check without saving. " + TEAM_NOTE,
+      inputSchema: { type: "object", properties: { attorneys: { type: "array", items: { type: "object" }, description: "The rows of the Attorneys sheet" }, dry_run: { type: "boolean" } }, required: ["attorneys"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
+    { name: "sop_set_withdraw", title: "Take back copies that still wait", description: "Takes back the copies of one set that still wait for an attorney (the attorney has not claimed yet). Give website member numbers to take them back for those attorneys only. A document already in an attorney's Library is theirs and stays. The masters stay too.",
+      inputSchema: { type: "object", properties: { set: { type: "string" }, bd_member_ids: ids }, required: ["set"] }, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true } },
     { name: "team_activity", title: "What the team did on a day", description: "The activity for one day (today when no day is given): when, the website member number, what happened (sheet checked, listing created, corrected, taken down, claim link made, profile sections saved, attorney added, email or follow-up recorded, listing claimed) and who did it. Day as YYYY-MM-DD.",
       inputSchema: { type: "object", properties: { day: { type: "string" } } }, annotations: read },
     { name: "pipeline_counts", title: "Counts by stage", description: "For a period (this week, Monday to Sunday, when no dates are given): how many attorneys reached each stage in the period, how many ever did, and how many sit at each stage now. Dates as YYYY-MM-DD.", inputSchema: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } }, annotations: read },
@@ -11994,12 +12004,189 @@ async function teamPrefill(ctx: Ctx, actor: string, a: Record<string, any>) {
   if (!r?.ok) throw new ToolError(PREFILL_WORDS[String(r?.reason)] ?? "Dela AI refused this: " + String(r?.reason ?? "unknown"));
   return { ...r, steps: body.steps.length, template: answers.name, for: String(g.name ?? "") };
 }
-// The prepared playbook goes into the attorney's Library as their own draft, through the same path as any new document
+// The prepared playbook goes into the attorney's Library as their own draft, through the same path as any new document.
+// Step 82e: a copy from a set arrives like a draft the attorney asked Dela AI for (no notice), under its heading, and
+// several can wait; a few are delivered on each load, and one the plan has no room for stays waiting.
 async function pipelineDeliver(ctx: Ctx, s: Session) {
-  const w = await rpc<Record<string, any> | null>(ctx, "dela_pipeline_waiting", { p_person: s.person_id }).catch(() => null);
-  if (!w?.id || !isDoc(w.body)) return;
-  const r = await docCreate(ctx, s, String(w.org_id), "pipeline:" + w.id, w.body, "ai", "Prepared for you by Lawfecta from your public website", await docFirm(ctx, s), "lawfecta_prepared");
-  if (r?.ok && r.id) await rpc(ctx, "dela_pipeline_delivered", { p_id: w.id, p_playbook: r.id });
+  const list = await rpc<Array<Record<string, any>>>(ctx, "dela_pipeline_waiting_all", { p_person: s.person_id }).catch(() => null);
+  if (!Array.isArray(list) || !list.length) return;
+  let firm: DocFirm | null = null;
+  for (const w of list.slice(0, 6)) {
+    if (!w?.id || !isDoc(w.body)) continue;
+    firm ??= await docFirm(ctx, s);
+    const r = w.set ? await docCreate(ctx, s, String(w.org_id), "pipeline:" + w.id, w.body, "ai", "First draft by Dela AI", firm)
+      : await docCreate(ctx, s, String(w.org_id), "pipeline:" + w.id, w.body, "ai", "Prepared for you by Lawfecta from your public website", firm, "lawfecta_prepared");
+    if (!r?.ok || !r.id) break;
+    if (w.set) await rpc(ctx, "dela_pipeline_delivered_set", { p_id: w.id, p_playbook: r.id, p_person: s.person_id });
+    else await rpc(ctx, "dela_pipeline_delivered", { p_id: w.id, p_playbook: r.id });
+  }
+}
+
+// ---------- Step 82e release 2: sets of master documents (docs/briefs/step-82e-prepared-process-pack.md) ----------
+// The team hands over two sheets: "Documents" (what to draft, in named sets) and "Attorneys" (which sets each one gets).
+// A master is drafted once, on Lawfecta's key and inside the month's budget, and copied to every attorney with no AI.
+const SET_WORDS: Record<string, string> = { prefill_off: "Preparing documents is switched off. An owner turns it on in the admin area, Switches (\"Prepare a document for a pipeline attorney\").",
+  budget_reached: "This month's AI budget for prepared documents is used up, so nothing was drafted. An owner can raise it in the admin area, Settings, section Pipeline (\"Pipeline: AI budget for prepared documents in a month\").",
+  bad_request: "Dela AI could not read that. Check the rows and send them again.", unknown_set: "Dela AI has no set by that name. Call sop_set_status to see the sets.", not_found: "That document is not there any more. Draft it again.",
+  too_many_attorneys: "That is more attorneys than one call takes. Send fewer rows at a time." };
+const SET_ROW_WORDS: Record<string, string> = { bad_row: "the row could not be read", bad_member_number: "that is not a website member number", not_in_pipeline: "not in the pipeline yet (read the listings with claim_import_check, or add the attorney with pipeline_add)",
+  left_out: "taken off the pipeline list", already_claimed: "the listing is already claimed, so the Library is the attorney's own now", no_set: "no set is named", unknown_set: "Dela AI has no set by that name", set_not_ready: "the set has a document that is not drafted yet",
+  area_not_in_firm: "the set has a document for an area of law that is not in this firm's list", too_many_documents: "more documents than one attorney may get" };
+const dollars = (cents: unknown) => "$" + (Math.max(0, Number(cents ?? 0)) / 100).toFixed(2);
+const budgetLine = (b: Record<string, any> | null | undefined) => b ? `AI budget for prepared documents in ${b.month}: ${dollars(b.budget_cents)}. Spent: ${dollars(b.spent_cents)}. Left: ${dollars(b.left_cents)}, about ${plural(Number(b.about_left) || 0, "more document")}.` : "";
+async function setBasics(ctx: Ctx, actor: string, set = "") {
+  const r = await rpc<Record<string, any>>(ctx, "dela_pipeline_sets", { p_actor: actor, p_set: set });
+  if (!r?.ok) throw new ToolError("Dela AI refused this: " + String(r?.reason ?? "unknown"));
+  return { r, subjects: readSubjects(r.subjects), areas: readAreas(r.practice_areas), most: Number(r.docs_per_attorney) || 3 };
+}
+const setRowsOf = (v: unknown, most: number): Array<Record<string, any>> => (Array.isArray(v) ? v : []).slice(0, most).map((x) => (x && typeof x === "object" ? x : {}) as Record<string, any>);
+// Both sheets, checked before any AI. Nothing is drafted or saved.
+async function setCheck(ctx: Ctx, actor: string, a: Record<string, any>) {
+  const b = await setBasics(ctx, actor);
+  if (!b.r.on) throw new ToolError(SET_WORDS.prefill_off);
+  const docs = setRowsOf(a.documents, 60), people = setRowsOf(a.attorneys, 500);
+  if (!docs.length && !people.length) throw new ToolError("Give the rows of the Documents sheet as \"documents\", the rows of the Attorneys sheet as \"attorneys\", or both.");
+  const known: Record<string, { documents: number; areas: string[] }> = {};
+  for (const x of (b.r.sets ?? []) as Array<Record<string, any>>) known[setKey(x.set)] = { documents: Number(x.documents) || 0, areas: Array.isArray(x.areas) ? x.areas.map(String) : [] };
+  const c = checkSets(docs, people, b.subjects, b.areas, b.most, known);
+  // The attorneys the sheets accept: are they in the pipeline, still unclaimed, and with room for the documents?
+  const per = 100;
+  for (let i = 0; i < c.people.length; i += per) {
+    const part = c.people.slice(i, i + per);
+    const r = await rpc<Record<string, any>>(ctx, "dela_pipeline_set_apply", { p_actor: actor, p: { attorneys: part, dry_run: true } }).catch(() => null);
+    for (const row of (r?.rows ?? []) as Array<Record<string, any>>) {
+      // A set this sheet defines is not drafted yet: that is what the next step is for
+      if (row.ok || row.reason === "unknown_set" || row.reason === "set_not_ready") continue;
+      const at = c.attorneys.find((x) => x.ok && Number(x.bd_member_id) === Number(row.bd_member_id));
+      if (at) { at.ok = false; at.problems.push("Member " + row.bd_member_id + ": " + (SET_ROW_WORDS[String(row.reason)] ?? String(row.reason)) + (row.detail ? " (" + row.detail + ")" : "") + "."); }
+    }
+  }
+  const est = Number(b.r.budget?.estimate_cents) || 0, ready = c.documents.filter((x) => x.ok).length, readyPeople = c.attorneys.filter((x) => x.ok).length;
+  return { ok: true, documents: c.documents, attorneys: c.attorneys, documents_ready: ready, attorneys_ready: readyPeople, sets: c.sets, ai_calls: ready, estimate_cents: ready * est, budget: b.r.budget,
+    rows_to_draft: c.docs, docs_per_attorney: b.most };
+}
+function setCheckText(r: Record<string, any>): string {
+  const bad = (list: Array<Record<string, any>>, what: string) => list.filter((x) => !x.ok).map((x) => `- ${what} row ${x.row}: ${(x.problems as string[]).join(" ")}`);
+  const problems = [...bad(r.documents, "Documents"), ...bad(r.attorneys, "Attorneys")];
+  return [`Documents sheet: ${r.documents_ready} of ${plural(r.documents.length, "row")} ready to draft. Attorneys sheet: ${r.attorneys_ready} of ${plural(r.attorneys.length, "row")} ready.`,
+    problems.length ? "Needs a fix before it can go ahead:\n" + problems.join("\n") : "No problems found.",
+    r.documents_ready ? `Drafting ${plural(r.documents_ready, "document")} takes up to ${plural(r.ai_calls, "AI call")}, about ${dollars(r.estimate_cents)}. A document that is already drafted costs nothing again. Copies to attorneys use no AI.` : "",
+    budgetLine(r.budget), "Nothing was drafted, saved or sent. Next: call sop_set_draft once for each ready row of the Documents sheet."].filter(Boolean).join("\n");
+}
+// One master, drafted by Dela AI from what the sheet says. One document for each call, so a call stays short.
+async function setDraft(ctx: Ctx, actor: string, a: Record<string, any>) {
+  const b = await setBasics(ctx, actor);
+  const rd = readSetDoc((a.document && typeof a.document === "object" ? a.document : a) as Record<string, any>, b.subjects, b.areas);
+  if (!rd.doc) throw new ToolError("This row cannot be drafted. " + rd.problems.join(" "));
+  const d = rd.doc;
+  if (!(await lawfectaReady(ctx))) throw new ToolError("Lawfecta's own AI key is not set, so Dela AI cannot draft. Nothing was prepared.");
+  const st = await rpc<Record<string, any>>(ctx, "dela_pipeline_master_start", { p_actor: actor, p: { set: d.set, doc_key: d.doc_key, type: d.type, subject: d.subject, title: d.title, practice_area: d.practice_area, focus: d.focus,
+    heading: d.heading, sort: d.order, checklist_for: d.checklist_for, roles: d.roles, tools: d.tools, details: d.details, replace: a.replace === true } });
+  if (!st?.ok) throw new ToolError((SET_WORDS[String(st?.reason)] ?? "Dela AI refused this: " + String(st?.reason ?? "unknown")) + (st?.budget ? " " + budgetLine(st.budget) : ""));
+  if (st.duplicate) return { ...st, already: true, set: d.set };
+  // What Dela AI knows about each tool named: the Lawfecta Team's own note when there is one, else the help page the sheet gives
+  const notes: Array<{ tool: string; source: string }> = [], parts: string[] = [];
+  const team = new Map<string, unknown>(((st.tool_notes ?? []) as Array<Record<string, any>>).map((x) => [String(x.name).toLowerCase(), x.note]));
+  for (const t of d.tools) {
+    const n = team.get(t.name.toLowerCase());
+    if (n && typeof n === "object") { parts.push(toolNotesText([{ lines: [], terms: [], how: [], links: [], ...(n as Record<string, any>), name: t.name, from: "team" } as FirmToolNote], 4000)); notes.push({ tool: t.name, source: "team_note" }); continue; }
+    if (t.help_url) {
+      const page = await firmSiteText(ctx, t.help_url).catch(() => ({ text: "", read: false }));
+      if (page.read) { parts.push(`Help center text for the tool ${t.name}:\n${page.text}`); notes.push({ tool: t.name, source: "help_page" }); continue; }
+      notes.push({ tool: t.name, source: "help_page_not_read" }); continue;
+    }
+    notes.push({ tool: t.name, source: "name_only" });
+  }
+  const sub = b.subjects[d.subject];
+  const kinds = new Map(DEFAULT_ROLES.map((x) => [x.name.toLowerCase(), x.kind]));
+  const roles = d.roles.length ? d.roles.map((name) => ({ name, kind: String(kinds.get(name.toLowerCase()) ?? (/attorney|lawyer|partner|counsel/i.test(name) ? "attorney" : "staff")) }))
+    : DEFAULT_ROLES.map((x) => ({ name: x.name, kind: String(x.kind) }));
+  const facts: FirmFacts = { size: "", practice_areas: d.practice_area ? [d.practice_area] : [], jurisdictions: "", roles, systems: {} };
+  const answers: ProcessAnswers = { name: d.title, trigger: sub?.trigger ?? "", done: sub?.done ?? "", roles: d.roles, systems: d.tools.map((t) => t.name), timing: "", attorney_steps: "", problems: "", lifecycle: "" };
+  const asked = [d.focus ? "Focus: " + d.focus : "", d.details].filter(Boolean).join("\n") || "The usual good practice for this subject.";
+  // The same scrubs as any material an attorney uploads, before the AI sees it
+  const material = stripContact(scrubClientData(scrubCredentials(["What the Lawfecta Team asked for:\n" + asked, ...parts].join("\n\n")).text).text).text;
+  const end = (body: DocBody | null, model: string, inTok: number, outTok: number, problem: string) => rpc<Record<string, any>>(ctx, "dela_pipeline_master_done",
+    { p_actor: actor, p_id: st.id, p_body: body, p_model: model, p_in: inTok, p_out: outTok, p_notes: notes, p_problem: problem }).catch(() => null);
+  const { provider, model } = await lawfectaMain(ctx);
+  const log = { person_id: actor, side: "attorney", task: "chat", source: "lawfecta", provider, model };
+  let ai: LfResult;
+  try { ai = await lawfectaAsk(ctx, draftSystem("sop") + SET_NOTE, [{ role: "user", content: draftPrompt("sop", facts, answers, material) }], true); }
+  catch (e) {
+    await logUsage(ctx, { ...log, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
+    await end(null, model, 0, 0, "Dela AI did not answer");
+    throw new ToolError("Dela AI did not answer. Nothing was drafted and nothing was spent. Try again in a minute.");
+  }
+  await logUsage(ctx, { ...log, provider: ai.provider, fallback: ai.fallback, model: ai.model, input_tokens: ai.input_tokens, output_tokens: ai.output_tokens, credits: 0, ok: true });
+  const read = readDocAnswer(readJson(ai.text));
+  if (!read.body || !read.body.steps.length) {
+    const x = await end(null, ai.model, ai.input_tokens, ai.output_tokens, "Dela AI did not return a usable document");
+    throw new ToolError(`Dela AI did not return a usable document, so nothing was kept. This try cost ${dollars(x?.cost_cents)}. ${budgetLine(x?.budget)} Try again.`);
+  }
+  let body = read.body;
+  body.type = "sop";
+  body.title = d.title;
+  body.practice_area = d.practice_area;
+  body.jurisdiction = "";
+  for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, []);
+  // Whatever the AI wrote, no contact detail and no credential stays, and every step is a suggestion until the attorney confirms it
+  body = eachText(body, (x) => stripContact(scrubCredentials(x).text).text);
+  for (const s2 of body.steps) s2.basis = "proposed";
+  // Two or more roles: the swimlane chart, drawn from the steps (no AI). Left out when the steps do not fit the chart's limits.
+  if (stepRoles(body).length >= 2) {
+    const lim = (await swimSettings(ctx)).limits;
+    const chart = normalizeSwimlane(chartFromSteps(body, lim.box_chars), lim);
+    if (chart && !swimOver(chart, lim) && chart.boxes.length === body.steps.length) body.swimlane = chart;
+  }
+  const r = await end(body, ai.model, ai.input_tokens, ai.output_tokens, "");
+  if (!r?.ok) throw new ToolError("Dela AI drafted the document and could not keep it. Try again.");
+  return { ok: true, already: false, id: r.id, set: d.set, title: body.title, heading: d.heading, order: d.order, practice_area: d.practice_area, version: r.version, roles: stepRoles(body), chart: !!body.swimlane,
+    steps: body.steps.map((x) => ({ role: x.role, text: x.text, tool: x.system })), tools: notes, cost_cents: r.cost_cents, budget: r.budget };
+}
+const SET_TOOL_WORDS: Record<string, string> = { team_note: "the Lawfecta Team's own note was used", help_page: "its help center page was read", help_page_not_read: "its help center page could not be read, so only the name was used", name_only: "only the name was given" };
+function setDraftText(r: Record<string, any>): string {
+  if (r.already) return `"${r.title}" is already drafted for the set "${r.set}" (version ${r.version}), so nothing was spent. Send replace: true to draft it again. ${budgetLine(r.budget)}`;
+  return [`Drafted "${r.title}" for the set "${r.set}": ${plural((r.steps as unknown[]).length, "step")}, roles: ${(r.roles as string[]).join(", ") || "none named"}.`,
+    `Heading in the Library: ${r.heading ? "\"" + r.heading + "\"" : "none (it will sit under \"Not under a heading\")"}. Swimlane chart: ${r.chart ? "yes, drawn from the steps" : "no"}.`,
+    (r.tools as Array<Record<string, string>>).length ? "Tools: " + (r.tools as Array<Record<string, string>>).map((t) => `${t.tool} (${SET_TOOL_WORDS[t.source] ?? t.source})`).join("; ") + "." : "",
+    "The steps:\n" + (r.steps as Array<Record<string, string>>).map((x, i) => `${i + 1}. ${x.role ? x.role + ": " : ""}${x.text}`).join("\n"),
+    `This draft cost ${dollars(r.cost_cents)}. ${budgetLine(r.budget)}`,
+    "This is a master. No attorney has it yet: show the steps to the person, and copy it to attorneys with sop_set_apply once they agree. Send replace: true to draft it again."].filter(Boolean).join("\n");
+}
+// Copies of the drafted masters for each attorney listed. No AI.
+async function setApply(ctx: Ctx, actor: string, a: Record<string, any>) {
+  const b = await setBasics(ctx, actor);
+  const rows = setRowsOf(a.attorneys, 500);
+  if (!rows.length) throw new ToolError("Give the rows of the Attorneys sheet as \"attorneys\".");
+  const good: Array<Record<string, any>> = [], out: Array<Record<string, any>> = [];
+  rows.forEach((raw, i) => {
+    const r = readSetAttorney(raw, b.areas);
+    if (r.attorney) good.push({ ...r.attorney, row: i + 1 });
+    else out.push({ row: i + 1, bd_member_id: String(raw.bd_member_id ?? ""), ok: false, reason: "bad_row", detail: r.problems.join(" ") });
+  });
+  let attorneys = 0, documents = 0;
+  if (good.length) {
+    const r = await rpc<Record<string, any>>(ctx, "dela_pipeline_set_apply", { p_actor: actor, p: { attorneys: good, dry_run: a.dry_run === true } });
+    if (!r?.ok) throw new ToolError((SET_WORDS[String(r?.reason)] ?? "Dela AI refused this: " + String(r?.reason ?? "unknown")) + (r?.most ? ` The most is ${r.most}.` : ""));
+    attorneys = Number(r.attorneys) || 0; documents = Number(r.documents) || 0;
+    for (const x of (r.rows ?? []) as Array<Record<string, any>>) out.push({ ...x, row: good[Number(x.row) - 1]?.row ?? x.row });
+  }
+  out.sort((x, y) => Number(x.row) - Number(y.row));
+  return { ok: true, dry_run: a.dry_run === true, attorneys, documents, refused: out.filter((x) => !x.ok).length, rows: out };
+}
+function setApplyText(r: Record<string, any>): string {
+  const refused = (r.rows as Array<Record<string, any>>).filter((x) => !x.ok).map((x) => `- Row ${x.row}, member ${x.bd_member_id || "?"}: ${SET_ROW_WORDS[String(x.reason)] ?? String(x.reason)}${x.detail ? " (" + x.detail + ")" : ""}.`);
+  const already = (r.rows as Array<Record<string, any>>).filter((x) => x.ok && !x.added && x.already).length;
+  return [r.dry_run ? `Checked only, nothing was saved: ${plural(r.documents, "document")} would be copied to ${plural(r.attorneys, "attorney")}.` : `Copied ${plural(r.documents, "document")} to ${plural(r.attorneys, "attorney")}.`,
+    already ? `${plural(already, "attorney")} already had every document, so nothing was added for them.` : "",
+    refused.length ? `Refused (${refused.length}):\n` + refused.join("\n") : "No row was refused.",
+    "No AI was used. Each document waits and goes into the attorney's Library as their own draft when they claim the listing and open Dela AI. Nobody was contacted."].filter(Boolean).join("\n");
+}
+function setStatusText(r: Record<string, any>): string {
+  const sets = (r.sets ?? []) as Array<Record<string, any>>;
+  if (!sets.length) return "No set is kept yet. " + budgetLine(r.budget);
+  return sets.map((x) => `Set "${x.set}": ${x.drafted} of ${plural(x.documents, "document")} drafted${x.ready ? "" : " (not ready to copy)"}; waiting for ${plural(x.attorneys_waiting, "attorney")}, delivered to ${x.attorneys_delivered}.` +
+    (Array.isArray(x.docs) ? "\n" + (x.docs as Array<Record<string, any>>).map((m) => `- ${m.title} | heading: ${m.heading || "none"} | ${m.status}${m.status === "drafted" ? ", " + plural((m.steps as unknown[]).length, "step") + (m.chart ? ", with a chart" : "") : ""}${m.problem ? " (" + m.problem + ")" : ""}`).join("\n") : "")).join("\n") + "\n" + budgetLine(r.budget);
 }
 
 // Step 82c: claim listings from a sheet Stacey reviews first. The agent hands over the rows; DELA checks each one and
@@ -12829,6 +13016,7 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     if (!Number.isInteger(bd) || bd < 1) throw new ToolError("Give the attorney's website member number.");
     const r = await rpc<Record<string, any>>(ctx, "dela_pipeline_record", { p_actor: w.person_id, p_bd: bd });
     if (r?.ok) r.prepared_playbook = await rpc(ctx, "dela_pipeline_playbook_of", { p_bd: bd }).catch(() => null);
+    if (r?.ok) r.prepared_documents = await rpc(ctx, "dela_pipeline_playbooks_of", { p_bd: bd }).catch(() => []);
     const live = await teamListing(ctx, bd);
     return done(r ? { ...r, website_listing: live.ok ? live.row : null, website_listing_note: live.ok ? "" : live.error } : r, (x) => x.known ? `${x.attorney.name || "Member " + bd}: stage ${x.attorney.stage}${x.attorney.in_pipeline ? "" : " (not in the pipeline yet; add with pipeline_add)"}.` : live.ok ? `Member ${bd} is on the website and not in the pipeline or Dela AI yet. Add them with pipeline_add.` : `Member ${bd} was not found (${live.error}).`);
   }
@@ -12878,6 +13066,15 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     const g = await rpc<Record<string, any>>(ctx, "dela_pipeline_gig_suggest", { p_actor: w.person_id, p_bd: Math.trunc(Number(a.bd_member_id)) || 0 });
     if (!g?.ok) throw new ToolError(PREFILL_WORDS[String(g?.reason)] ?? "Dela AI refused this: " + String(g?.reason ?? "unknown"));
     return { text: `Set for "${g.title}". Once the attorney approves that playbook, Dela AI shows them a line that starts a gig draft from it. Nothing was drafted or posted.`, data: g };
+  }
+  if (name === "sop_set_check") { const r = await setCheck(ctx, w.person_id, a); return { text: setCheckText(r), data: r }; }
+  if (name === "sop_set_draft") { const r = await setDraft(ctx, w.person_id, a); return { text: setDraftText(r), data: r }; }
+  if (name === "sop_set_apply") { const r = await setApply(ctx, w.person_id, a); return { text: setApplyText(r), data: r }; }
+  if (name === "sop_set_status") { const r = (await setBasics(ctx, w.person_id, str(a.set, 80))).r; return { text: setStatusText(r), data: r }; }
+  if (name === "sop_set_withdraw") {
+    const r = await rpc<Record<string, any>>(ctx, "dela_pipeline_set_withdraw", { p_actor: w.person_id, p: { set: str(a.set, 80), bd_member_ids: (Array.isArray(a.bd_member_ids) ? a.bd_member_ids : []).map((x: unknown) => String(Math.trunc(Number(x)))) } });
+    if (!r?.ok) throw new ToolError(SET_WORDS[String(r?.reason)] ?? "Dela AI refused this: " + String(r?.reason ?? "unknown"));
+    return { text: `Took back ${plural(r.documents, "waiting document")} from ${plural(r.attorneys, "attorney")}.` + (r.delivered_kept ? ` ${plural(r.delivered_kept, "document")} already in an attorney's Library stayed.` : "") + " The masters were kept.", data: r };
   }
   if (name === "team_activity") {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(a.day ?? "")) ? String(a.day) : null;

@@ -30,7 +30,7 @@ const dela = (page) => page.locator(".dela-host");
 const sr = (pg, fn, arg) => pg.evaluate(([f, a]) => new Function("r", "a", f)(document.querySelector(".dela-host").shadowRoot, a), [fn, arg]);
 const OWNER = 4820, GROWTH = 4823, PLAIN = 4824;
 const SW = ["mcp_admin", "new_layout", "profiles", "playbook_library", "document_standard", "document_editor_v2", "pipeline_prefill", "claim_listings"];
-const CLAIMER = 4825;
+const CLAIMER = 4825, SETTER = 4829;
 const b64 = (buf) => Buffer.from(buf).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 // A sign-in for the Team connector, as ChatGPT or Claude start it: returns the request the approval page shows
 async function teamRequest() {
@@ -227,6 +227,48 @@ async function teamRequest() {
     ok((await sql("select count(*)::int n from pipeline_events where bd_member_id = " + CLAIMER + " and stage = 'playbook_opened'"))[0].n === 1, "opening it is recorded as \"Playbook opened\"");
     await p.screenshot({ path: path.join(SHOTS, "82b-prepared.png") });
     await s.ctx.close();
+
+    // ---------- Step 82e release 2: the budget card, and a document from a set in the attorney's Library ----------
+    // The Library shows headings with these switches on, as the site has them
+    const LIBKEYS = "('library_headings', 'library_workspace', 'library_areas', 'approved_view', 'file_uploads', 'profiles')";
+    const hadLib = await sql("select key, state from feature_switches where key in " + LIBKEYS);
+    await sql("update feature_switches set state = 'everyone' where key in " + LIBKEYS + "; select 1");
+    const SETDOC = '{"schema":2,"type":"sop","title":"Take in a new client (Family Law)","purpose":"Take in every client the same way.","scope":"Every new family law client.","trigger":"A prospective client decides to hire the firm.","roles":["Attorney","Paralegal"],"owner_role":"Paralegal","before_you_start":["The intake form"],"timing":"Within 1 business day.","quality_check":["The engagement is signed"],"done_when":"The client is set up.","steps":[{"id":"s1","text":"Send the intake form.","role":"Paralegal","basis":"proposed"},{"id":"s2","text":"Decide whether to take the matter.","role":"Attorney","basis":"proposed","attorney_decides":true}]}';
+    await sql(`insert into pipeline_attorneys (bd_member_id, name, firm) values (${SETTER}, 'Sia Setter', 'Setter Family Law') on conflict do nothing;
+      select dela_pipeline_master_done(o.id, (dela_pipeline_master_start(o.id, '{"set": "Family Law starter", "doc_key": "sop|intake|family law|", "title": "Take in a new client (Family Law)", "practice_area": "Family Law", "heading": "Family Law", "sort": 1}'::jsonb)->>'id')::uuid,
+        '${SETDOC}'::jsonb, 'claude-opus-5-6', 20000, 9000, '[]'::jsonb, '') from people o where o.bd_member_id = ${OWNER};
+      select dela_pipeline_set_apply(o.id, '{"attorneys": [{"bd_member_id": ${SETTER}, "sets": ["Family Law starter"], "states": ["TX"]}]}'::jsonb) from people o where o.bd_member_id = ${OWNER}`);
+    s = await open(browser, "DELA-Admin", OWNER, "&tab=pipeline"); p = s.page;
+    await dela(p).locator("#pipe-budget #pipe-budget-total").waitFor({ timeout: 20000 });
+    st = await sr(p, `const c = r.querySelector("#pipe-budget"); return { h: c.querySelector("h2").textContent, total: c.querySelector("#pipe-budget-total").textContent, spent: c.querySelector("#pipe-budget-spent").textContent, left: c.querySelector("#pipe-budget-left").textContent, more: c.querySelector("#pipe-budget-more").textContent,
+      heads: [...c.querySelectorAll("thead")[0].querySelectorAll("th")].map((t) => t.textContent), sets: [...c.querySelectorAll("#pipe-sets tbody tr")].map((t) => [...t.children].map((d) => d.textContent).join(" | ")), text: c.innerText, cards: [...r.querySelectorAll("#pipeline-page > .card")].map((x) => x.id) }`);
+    ok(st.h.startsWith("AI budget for prepared documents") && st.heads.join("|") === "Budget this month|Spent|Left|About how many more documents", "the Pipeline page has the card \"AI budget for prepared documents\": " + st.heads.join(", "));
+    ok(st.total === "$80.00" && st.spent === "$0.26" && st.left === "$79.74" && st.more === "199", "it shows the budget, what was spent (20,000 tokens in and 9,000 out on Opus 5.6 is 26 cents), what is left and about how many more: " + [st.total, st.spent, st.left, st.more].join(", "));
+    ok(st.sets.length === 1 && st.sets[0] === "Family Law starter | 1 of 1 | 1 | 0 | $0.26", "the set is listed with its documents, who waits and its cost: " + st.sets.join("; "));
+    ok(st.text.includes("Copies to attorneys are free.") && st.text.includes("\"Pipeline: AI budget for prepared documents in a month\""), "the card says where to change the budget");
+    ok(st.cards.indexOf("pipe-budget") === st.cards.indexOf("pipe-counts") + 1, "it sits right under \"This week by stage\": " + st.cards.join(", "));
+    await dela(p).locator("#pipe-budget").scrollIntoViewIfNeeded();
+    await p.screenshot({ path: path.join(SHOTS, "82e-budget.png") });
+    await s.ctx.close();
+    await sql(`insert into people (bd_member_id, display_name, email) values (${SETTER}, 'Sia Setter', '${SETTER}@test.invalid');
+      select dela_ensure_side((select id from people where bd_member_id = ${SETTER}), 'attorney', 'att_free', 'staff_grant');
+      insert into access_list (bd_member_id, channel) values (${SETTER}, 'access'); select 1`);
+    s = await open(browser, "DELA-App", SETTER, "&tab=library"); p = s.page;
+    // A first draft by Dela AI waits under "Needs your review", like one the attorney asked for
+    await dela(p).getByRole("button", { name: /Needs your review/ }).first().click({ timeout: 20000 });
+    await dela(p).getByText("Take in a new client (Family Law)").first().waitFor({ timeout: 20000 });
+    await p.screenshot({ path: path.join(SHOTS, "82e-library.png") });
+    st = await sr(p, `return { groups: [...r.querySelectorAll(".lib2-hgroup")].map((g) => (g.querySelector(".lib2-hname") || {}).textContent + ": " + (g.innerText.includes("Take in a new client (Family Law)") ? "has it" : "no")) }`);
+    ok(st.groups.some((x) => x.startsWith("Family Law") && x.endsWith("has it")), "the document is in the attorney's Library under the heading \"Family Law\": " + st.groups.join("; "));
+    await dela(p).getByText("Take in a new client (Family Law)").first().click();
+    await dela(p).getByText("Send the intake form.").first().waitFor({ timeout: 20000 });
+    st = await sr(p, `return { note: !!r.querySelector("#doc-prepared"), page: r.querySelector(".dela").innerText }`);
+    ok(!st.note && !st.page.includes("Prepared for you by Lawfecta"), "a document from a set carries no \"Prepared for you by Lawfecta\" notice");
+    ok(/Draft/.test(st.page), "it is the attorney's own draft");
+    ok((await sql("select count(*)::int n from pipeline_events where bd_member_id = " + SETTER + " and stage = 'playbook_opened'"))[0].n === 1, "opening it is still recorded as \"Playbook opened\"");
+    await p.screenshot({ path: path.join(SHOTS, "82e-set-document.png") });
+    await s.ctx.close();
+    for (const w of hadLib) await sql("update feature_switches set state = '" + w.state + "' where key = '" + w.key + "'; select 1");
     console.log(passed + " browser checks passed");
   } finally {
     if (was) for (const w of was) await sql("update feature_switches set state = '" + w.state + "' where key = '" + w.key + "'; select 1");

@@ -93,7 +93,48 @@ Find: the section "Pipeline". If it is closed, click "Show" on its line.
 Do: nothing else. Read the rows. Do not click "Change".
 Expect: a row named "Claim listings: the website plan numbers that are claim plans, for each kind of listing". Its value names three kinds, "attorney", "freelancer" and "agency", each with a list of plan numbers in square brackets. Copy the value into your report.
 
+10. The settings for prepared documents
+Go to: stay on the page, in the section "Pipeline".
+Find: the rows whose names start "Pipeline:".
+Do: nothing. Read the rows. Do not click "Change".
+Expect: these five rows are there. Copy the value of each into your report.
+- "Pipeline: AI budget for prepared documents in a month" with a number of dollars (80 unless it was changed).
+- "Pipeline: the expected cost of one prepared document, in cents" with a number (40 unless it was changed).
+- "Pipeline: most prepared documents for one attorney" with a number (3 unless it was changed).
+- "Pipeline: the areas of law a prepared document can be written for" with a list that starts "Family Law".
+- "Pipeline: the subjects a prepared SOP can have" with a list that holds "new_consult", "intake" and "conflict_check".
+
+11. The budget card
+Go to: https://www.lawfecta.co/dela-admin?tab=pipeline
+Find: the card with the bold heading "AI budget for prepared documents". It is the third card on the page, right under the card "This week by stage". The name of the month is at the right end of its heading.
+Do: nothing. Read the card.
+Expect: a table with four column headings: "Budget this month", "Spent", "Left", "About how many more documents". One row under them with three dollar amounts and a whole number. "Budget this month" is the dollars from step 10 (for example $80.00). "Left" is the budget minus "Spent". Copy the four values into your report.
+
+12. Where to change the budget
+Go to: stay on the page, in the same card.
+Find: the small grey sentence under the table.
+Do: nothing. Read it.
+Expect: it says "Only drafting a master document costs anything. Copies to attorneys are free." and names the row "Pipeline: AI budget for prepared documents in a month". The word "Settings" in it is a link.
+
+13. The sets
+Go to: stay on the page, in the same card.
+Find: the part under the grey sentence.
+Do: nothing. Read it.
+Expect: one of two things. Either the line "No set of master documents yet. Sets are made through the Team connector from two sheets." Or a table with the column headings "Set", "Documents drafted", "Attorneys waiting", "Attorneys who have it", "AI cost" and one row for each set. Write down which one you see, and copy the rows if there are any.
+
+14. The help text of the card
+Go to: stay on the page, in the same card.
+Find: the small round "?" button right after the heading "AI budget for prepared documents".
+Do: click it once.
+Expect: a small box opens with text that starts "What Dela AI has spent this calendar month". Click the "?" again to close it.
+
+15. The switch
+Go to: https://www.lawfecta.co/dela-admin?tab=switches
+Find: the row whose name starts "Prepare a document for a pipeline attorney". Press Ctrl+F and type "Prepare a document" if you do not see it.
+Do: nothing. Read the row. Do not change it.
+Expect: the name goes on to say "sets of master documents from the team's two sheets". Write down what the row shows as its state (for example Off, Lawfecta Team or Everyone).
+
 Sign out: click the button with the owner's name at the top right of the admin area, then "Log out". If there is no such choice, close the browser tab.
 
 YOUR REPORT
-For each step 1 to 9 write PASS or FAIL and one line on what you saw. Add the texts the steps asked you to copy: the five names and kinds (step 2), the result box (step 3), and the setting's value (step 9).
+For each step 1 to 15 write PASS or FAIL and one line on what you saw. Add the texts the steps asked you to copy: the five names and kinds (step 2), the result box (step 3), the setting's value (step 9), the five values (step 10), the four values of the budget card (step 11), what step 13 showed, and the state of the switch (step 15).

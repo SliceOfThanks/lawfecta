@@ -1,0 +1,189 @@
+-- Step 82e, release 2 tests (docs/briefs/step-82e-prepared-process-pack.md): sets of master documents for attorney
+-- claim listings. The month's budget in dollars and what a draft costs; who may prepare; a master is kept once for its
+-- set and drafted again only when asked; copies to attorneys with no AI, and every reason a row is refused; the copies
+-- wait in the sheet's order and land under their heading; no notice on a set document; the older one-document tool
+-- keeps to its own rows; taking copies back. Run with tools/dbtest.sh.
+\set ON_ERROR_STOP 1
+
+create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$
+begin
+  if p is not true then raise exception 'FAILED: %', p_msg; end if;
+end $$;
+
+begin;
+do $$
+declare owner_id uuid; grower uuid; support uuid; att uuid; org uuid; r jsonb; b jsonb; m1 uuid; m2 uuid; m3 uuid; pb uuid; pb2 uuid; n int; v_doc jsonb; w jsonb; h uuid;
+begin
+  insert into people (bd_member_id, display_name, email) values (98301, 'Olga Owner', 'olga82e2@login.invalid') returning id into owner_id;
+  insert into staff_roles (person_id, role) values (owner_id, 'owner');
+  insert into people (bd_member_id, display_name, email) values (98302, 'Greg Growth', 'greg82e2@login.invalid') returning id into grower;
+  insert into staff_roles (person_id, role) values (grower, 'growth');
+  insert into people (bd_member_id, display_name, email) values (98303, 'Sam Support', 'sam82e2@login.invalid') returning id into support;
+  insert into staff_roles (person_id, role) values (support, 'support');
+  update feature_switches set state = 'everyone' where key in ('pipeline_prefill', 'playbook_library', 'library_headings');
+  insert into pipeline_attorneys (bd_member_id, name, firm) values (98310, 'Ann Able', 'Able Law'), (98311, 'Bo Baker', 'Baker Law'), (98312, 'Cy Cole', 'Cole Law'), (98313, 'Di Dunn', 'Dunn Law');
+  update pipeline_attorneys set left_out = true where bd_member_id = 98313;
+  v_doc := '{"schema": 2, "type": "sop", "title": "Take in a new client (Family Law)", "roles": ["Attorney", "Paralegal"], "steps": [{"id": "s1", "text": "Send the intake form.", "role": "Paralegal", "basis": "proposed"}, {"id": "s2", "text": "Decide whether to take the matter.", "role": "Attorney", "basis": "proposed"}]}'::jsonb;
+
+  -- ---------- 1. The budget: dollars for a calendar month, and a draft's cost ----------
+  perform t_ok((select value from settings where key = 'pipeline.prep_budget_dollars') = '80'::jsonb, 'the budget starts at 80 dollars');
+  perform t_ok((select value -> 'claude-opus-5-6' from settings where key = 'ai.price_cents_per_mtok') = '{"in": 400, "out": 2000}'::jsonb, 'the price of Claude Opus 5.6 is in the price list');
+  b := dela_pipeline_budget();
+  perform t_ok((b->>'budget_cents')::int = 8000 and (b->>'spent_cents')::int = 0 and (b->>'left_cents')::int = 8000 and (b->>'about_left')::int = 200 and (b->>'room')::boolean, 'nothing spent: ' || b::text);
+  perform t_ok(dela_pipeline_micros('claude-opus-5-6', 10000, 5000) = 140000, '10,000 tokens in and 5,000 out on Opus 5.6 cost 14 cents (140,000 millionths of a dollar): ' || dela_pipeline_micros('claude-opus-5-6', 10000, 5000));
+  perform t_ok(dela_pipeline_micros('claude-opus-5-6', 1, 0) = 4, 'one token is not rounded up to a cent');
+
+  -- ---------- 2. Who may prepare ----------
+  begin
+    perform dela_pipeline_master_start(support, '{"set": "Family Law starter", "doc_key": "sop|intake|family law|"}'::jsonb); perform t_ok(false, 'support must be refused');
+  exception when others then perform t_ok(sqlerrm not like 'FAILED%', 'support is refused'); end;
+  begin
+    perform dela_pipeline_sets(null, ''); perform t_ok(false, 'nobody must be refused');
+  exception when others then perform t_ok(sqlerrm not like 'FAILED%', 'a caller who is not staff is refused'); end;
+  update feature_switches set state = 'off' where key = 'pipeline_prefill';
+  perform t_ok(dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "k1"}'::jsonb)->>'reason' = 'prefill_off', 'nothing is drafted while the switch is off');
+  perform t_ok(dela_pipeline_set_apply(owner_id, '{"attorneys": [{"bd_member_id": 98310, "sets": ["x"]}]}'::jsonb)->>'reason' = 'prefill_off', 'nothing is copied while the switch is off');
+  update feature_switches set state = 'everyone' where key = 'pipeline_prefill';
+
+  -- ---------- 3. A master: started inside the budget, kept once, drafted again only when asked ----------
+  perform t_ok(dela_pipeline_master_start(grower, '{"set": "", "doc_key": "k"}'::jsonb)->>'reason' = 'bad_request', 'a set needs a name');
+  r := dela_pipeline_master_start(grower, '{"set": "Family Law  starter", "doc_key": "sop|intake|family law|", "type": "sop", "subject": "intake", "title": "Take in a new client (Family Law)", "practice_area": "Family Law", "heading": "Family Law", "sort": 1, "roles": ["Attorney", "Paralegal"], "tools": [{"name": "Clio", "help_url": ""}], "details": "Use the intake form."}'::jsonb);
+  perform t_ok((r->>'ok')::boolean and not (r->>'duplicate')::boolean, 'the role Growth may start a draft: ' || r::text);
+  m1 := (r->>'id')::uuid;
+  perform t_ok((select status = 'pending' and set_name = 'Family Law starter' and set_key = 'family law starter' from pipeline_masters where id = m1), 'the master waits for its draft, with the set name tidied');
+  r := dela_pipeline_master_done(grower, m1, null, 'claude-opus-5-6', 1000, 0, '[]'::jsonb, 'Dela AI did not return a usable document');
+  perform t_ok(not (r->>'ok')::boolean and (select status = 'failed' and body is null and version = 0 from pipeline_masters where id = m1), 'a draft that failed is marked and keeps nothing');
+  perform t_ok((select count(*) = 1 and sum(micros) = 4000 and bool_and(not ok) from pipeline_spend), 'its tokens are still counted: ' || (select sum(micros) from pipeline_spend));
+  r := dela_pipeline_master_done(grower, m1, v_doc, 'claude-opus-5-6', 10000, 5000, '[{"tool": "Clio", "source": "name_only"}]'::jsonb, '');
+  perform t_ok((r->>'ok')::boolean and (r->>'cost_cents')::int = 14 and (r->>'version')::int = 1, 'the draft is kept and says what it cost: ' || r::text);
+  perform t_ok((r->'budget'->>'spent_cents')::int = 15 and (r->'budget'->>'left_cents')::int = 7985, 'the month''s spend is the sum, rounded up to a cent: ' || (r->'budget')::text);
+  r := dela_pipeline_master_start(owner_id, '{"set": "family law STARTER", "doc_key": "sop|intake|family law|"}'::jsonb);
+  perform t_ok((r->>'duplicate')::boolean and (r->>'id')::uuid = m1, 'the same document of the same set (any letter case) is not drafted twice');
+  r := dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "sop|intake|family law|", "replace": true, "heading": "Family Law", "sort": 1, "practice_area": "Family Law", "title": "Take in a new client (Family Law)"}'::jsonb);
+  perform t_ok(not (r->>'duplicate')::boolean and (select status = 'drafted' from pipeline_masters where id = m1), 'replace starts a new draft and the old one stays until it is back');
+  perform dela_pipeline_master_done(owner_id, m1, v_doc, 'claude-opus-5-6', 1000, 1000, '[]'::jsonb, '');
+  perform t_ok((select version = 2 from pipeline_masters where id = m1), 'the new draft is version 2');
+  begin
+    update pipeline_spend set micros = 0; perform t_ok(false, 'the spend must not be changed');
+  exception when others then perform t_ok(sqlerrm like '%append-only%', 'the record of what was spent cannot be changed'); end;
+
+  -- ---------- 4. The budget stops drafting, and raising it gives room at once ----------
+  update settings set value = '0.2'::jsonb where key = 'pipeline.prep_budget_dollars';
+  r := dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "sop|conflict_check||", "title": "Run a conflict check", "heading": "Firm operations", "sort": 2}'::jsonb);
+  perform t_ok(r->>'reason' = 'budget_reached' and not exists (select 1 from pipeline_masters where doc_key = 'sop|conflict_check||'), 'with less than one document''s cost left, nothing is started: ' || r::text);
+  update settings set value = '0'::jsonb where key = 'pipeline.prep_budget_dollars';
+  perform t_ok(dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "sop|conflict_check||"}'::jsonb)->>'reason' = 'budget_reached', 'a budget of 0 stops drafting');
+  update settings set value = '"lots"'::jsonb where key = 'pipeline.prep_budget_dollars';
+  perform t_ok(dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "sop|conflict_check||"}'::jsonb)->>'reason' = 'budget_reached', 'a budget that is not a number counts as 0');
+  update settings set value = '80'::jsonb where key = 'pipeline.prep_budget_dollars';
+  r := dela_pipeline_master_start(owner_id, '{"set": "Family Law starter", "doc_key": "sop|conflict_check||", "title": "Run a conflict check", "heading": "Firm operations", "sort": 2}'::jsonb);
+  perform t_ok((r->>'ok')::boolean, 'raising the budget gives room at once');
+  m2 := (r->>'id')::uuid;
+  -- Spend from last month does not count against this month
+  insert into pipeline_spend (at, model, micros) values (now() - interval '40 days', 'claude-opus-5-6', 70000000);
+  perform t_ok((dela_pipeline_budget()->>'left_cents')::int > 7900, 'last month''s spend is not this month''s: ' || dela_pipeline_budget()::text);
+
+  -- ---------- 5. Copies to attorneys: every refusal, and nothing until the whole set is drafted ----------
+  r := dela_pipeline_set_apply(owner_id, '{"attorneys": [{"bd_member_id": 98310, "sets": ["Family Law starter"]}]}'::jsonb);
+  perform t_ok(r->'rows'->0->>'reason' = 'set_not_ready' and (select count(*) = 0 from pipeline_playbooks), 'a set with a document that is not drafted is not copied: ' || r::text);
+  perform dela_pipeline_master_done(owner_id, m2, v_doc || '{"title": "Run a conflict check"}'::jsonb, 'claude-opus-5-6', 1000, 1000, '[]'::jsonb, '');
+  insert into people (bd_member_id, display_name, email) values (98312, 'Cy Cole', 'cy82e2@example.com') returning id into att;
+  perform dela_ensure_side(att, 'attorney', 'att_free', 'bd');
+  r := dela_pipeline_set_apply(grower, jsonb_build_object('dry_run', true, 'attorneys', '[
+    {"bd_member_id": 98310, "sets": ["Family Law starter"], "firm_practice_areas": ["Family Law", "Estate Planning"], "states": ["tx", "ok"], "tools": [{"name": "Clio", "help_url": ""}]},
+    {"bd_member_id": "abc", "sets": ["Family Law starter"]},
+    {"bd_member_id": 98399, "sets": ["Family Law starter"]},
+    {"bd_member_id": 98313, "sets": ["Family Law starter"]},
+    {"bd_member_id": 98312, "sets": ["Family Law starter"]},
+    {"bd_member_id": 98311, "sets": []},
+    {"bd_member_id": 98311, "sets": ["No such set"]},
+    {"bd_member_id": 98311, "sets": ["Family Law starter"], "firm_practice_areas": ["Bankruptcy"]}]'::jsonb));
+  perform t_ok((r->>'dry_run')::boolean and (r->>'attorneys')::int = 1 and (r->>'refused')::int = 7 and (r->>'documents')::int = 2, 'a dry run counts and refuses: ' || r::text);
+  perform t_ok((select jsonb_agg(x->>'reason' order by (x->>'row')::int) from jsonb_array_elements(r->'rows') x where not (x->>'ok')::boolean)
+    = '["bad_member_number", "not_in_pipeline", "left_out", "already_claimed", "no_set", "unknown_set", "area_not_in_firm"]'::jsonb, 'each row says why it is refused: ' || (r->'rows')::text);
+  perform t_ok((select count(*) = 0 from pipeline_playbooks) and (select practice_areas = '{}' from pipeline_attorneys where bd_member_id = 98310), 'a dry run saves nothing');
+  r := dela_pipeline_set_apply(grower, '{"attorneys": [{"bd_member_id": 98310, "sets": ["Family Law starter"], "firm_practice_areas": ["Family Law", "Estate Planning"], "states": ["tx", "ok"], "tools": [{"name": "Clio", "help_url": ""}]},
+    {"bd_member_id": 98311, "sets": ["family law starter"]}]}'::jsonb);
+  perform t_ok((r->>'attorneys')::int = 2 and (r->>'documents')::int = 4 and (r->>'refused')::int = 0, 'the role Growth copies two documents to two attorneys: ' || r::text);
+  perform t_ok((select count(*) = 2 and bool_and(status = 'waiting' and master_id is not null and set_name = 'Family Law starter') from pipeline_playbooks where bd_member_id = 98310), 'the copies wait');
+  perform t_ok((select body->>'jurisdiction' = 'TX, OK' and master_version = 2 and heading = 'Family Law' from pipeline_playbooks where bd_member_id = 98310 and master_id = m1), 'a copy carries the firm''s states, the master''s version and its heading');
+  perform t_ok((select practice_areas = array['Family Law', 'Estate Planning'] and states = array['TX', 'OK'] and practice_area = 'Family Law' and state = 'TX' and tools = '[{"name": "Clio", "help_url": ""}]'::jsonb from pipeline_attorneys where bd_member_id = 98310), 'the pipeline keeps the firm''s areas of law, states and tools');
+  perform t_ok((select count(*) = 1 from pipeline_events where bd_member_id = 98310 and stage = 'playbook_made'), 'the stage "playbook made" is recorded once');
+  r := dela_pipeline_set_apply(owner_id, '{"attorneys": [{"bd_member_id": 98310, "sets": ["Family Law starter"]}]}'::jsonb);
+  perform t_ok((r->>'documents')::int = 0 and (r->'rows'->0->>'already')::int = 2 and (select count(*) = 2 from pipeline_playbooks where bd_member_id = 98310), 'the same sheet sent twice adds nothing: ' || r::text);
+  -- One more set would go over the most documents for one attorney (3)
+  r := dela_pipeline_master_start(owner_id, '{"set": "Billing pair", "doc_key": "sop|billing||", "title": "Prepare and send monthly invoices", "heading": "Firm operations"}'::jsonb);
+  perform dela_pipeline_master_done(owner_id, (r->>'id')::uuid, v_doc || '{"title": "Prepare and send monthly invoices"}'::jsonb, 'claude-opus-5-6', 1000, 1000, '[]'::jsonb, '');
+  r := dela_pipeline_master_start(owner_id, '{"set": "Billing pair", "doc_key": "sop|own||trust", "title": "Reconcile the trust account", "heading": ""}'::jsonb);
+  m3 := (r->>'id')::uuid;
+  perform dela_pipeline_master_done(owner_id, m3, v_doc || '{"title": "Reconcile the trust account"}'::jsonb, 'claude-opus-5-6', 1000, 1000, '[]'::jsonb, '');
+  r := dela_pipeline_set_apply(owner_id, '{"attorneys": [{"bd_member_id": 98310, "sets": ["Billing pair"]}]}'::jsonb);
+  perform t_ok(r->'rows'->0->>'reason' = 'too_many_documents' and r->'rows'->0->>'detail' = '4 of 3', 'more than 3 documents for one attorney is refused whole: ' || r::text);
+  update settings set value = '1'::jsonb where key = 'pipeline.set_attorneys_per_call';
+  perform t_ok(dela_pipeline_set_apply(owner_id, '{"attorneys": [{"bd_member_id": 98310, "sets": ["x"]}, {"bd_member_id": 98311, "sets": ["x"]}]}'::jsonb)->>'reason' = 'too_many_attorneys', 'more attorneys than one call takes is refused');
+  update settings set value = '100'::jsonb where key = 'pipeline.set_attorneys_per_call';
+
+  -- ---------- 6. The sets, as the team sees them ----------
+  r := dela_pipeline_sets(grower, '');
+  perform t_ok(jsonb_array_length(r->'sets') = 2 and (r->'sets'->1->>'set') = 'Family Law starter' and (r->'sets'->1->>'documents')::int = 2 and (r->'sets'->1->>'ready')::boolean
+    and (r->'sets'->1->>'attorneys_waiting')::int = 2 and r->'sets'->1->'areas' = '["Family Law"]'::jsonb and r->'sets'->1->'docs' = 'null'::jsonb, 'the list of sets: ' || (r->'sets')::text);
+  r := dela_pipeline_sets(grower, 'family law starter');
+  perform t_ok(jsonb_array_length(r->'sets') = 1 and jsonb_array_length(r->'sets'->0->'docs') = 2 and jsonb_array_length(r->'sets'->0->'docs'->0->'steps') = 2, 'one set shows its documents with their steps: ' || (r->'sets')::text);
+  perform t_ok(jsonb_array_length(r->'practice_areas') = 18 and r->'subjects' ? 'intake' and (r->>'docs_per_attorney')::int = 3, 'the answer carries the areas of law and the subjects from Settings');
+  perform t_ok((dela_admin_pipeline(owner_id)->'budget'->>'budget_cents')::int = 8000 and jsonb_array_length(dela_admin_pipeline(owner_id)->'sets') = 2, 'the Pipeline page gets the budget and the sets');
+
+  -- ---------- 7. The older one-document tool keeps to its own rows ----------
+  r := dela_pipeline_prefill_save(owner_id, jsonb_build_object('bd_member_id', 98310, 'title', 'Old tool document', 'body', v_doc, 'source_url', 'https://able.example', 'request_id', 'old-1'));
+  perform t_ok((r->>'ok')::boolean, 'the older tool still prepares its one document beside the set copies: ' || r::text);
+  r := dela_pipeline_prefill_save(owner_id, jsonb_build_object('bd_member_id', 98310, 'title', 'Old tool document 2', 'body', v_doc, 'source_url', 'https://able.example', 'request_id', 'old-2', 'replace', true));
+  perform t_ok((r->>'ok')::boolean and (select count(*) = 2 from pipeline_playbooks where bd_member_id = 98310 and master_id is not null and status = 'waiting'), 'replacing the older tool''s document does not take back a set copy');
+  perform t_ok(dela_pipeline_playbook_of(98310)->>'title' = 'Old tool document 2' and jsonb_array_length(dela_pipeline_playbooks_of(98310)) = 3, 'the record lists every prepared document');
+  update pipeline_playbooks set status = 'withdrawn' where bd_member_id = 98310 and master_id is null;
+
+  -- ---------- 8. Delivery: in the sheet's order, under the heading, with no notice ----------
+  insert into people (bd_member_id, display_name, email) values (98310, 'Ann Able', 'ann82e2@example.com') returning id into att;
+  perform t_ok(dela_pipeline_waiting_all(att) = '[]'::jsonb, 'nothing waits for a person with no attorney workspace');
+  perform dela_ensure_side(att, 'attorney', 'att_free', 'bd');
+  org := dela_side_org(att, 'attorney');
+  w := dela_pipeline_waiting_all(att);
+  perform t_ok(jsonb_array_length(w) = 2 and w->0->>'title' = 'Take in a new client (Family Law)' and w->1->>'title' = 'Run a conflict check' and (w->0->>'set')::boolean and (w->0->>'org_id')::uuid = org, 'both copies wait, in the sheet''s order: ' || w::text);
+  perform t_ok(dela_pipeline_waiting(att) is null, 'the older delivery does not pick up a set copy');
+  insert into playbooks (org_id, title, request_id, created_by) values (org, 'Take in a new client (Family Law)', 'pipeline:' || (w->0->>'id'), att) returning id into pb;
+  perform dela_pipeline_delivered_set((w->0->>'id')::uuid, pb, att);
+  select id into h from library_headings where org_id = org and title = 'Family Law' and removed_at is null;
+  perform t_ok(h is not null and exists (select 1 from library_heading_items where heading_id = h and playbook_id = pb and position = 0), 'the document is under its heading, which was made for the firm');
+  perform t_ok((select status = 'delivered' and playbook_id = pb from pipeline_playbooks where id = (w->0->>'id')::uuid), 'the copy is marked delivered');
+  perform dela_pipeline_delivered_set((w->0->>'id')::uuid, pb, att);
+  perform t_ok((select count(*) = 1 from library_heading_items where playbook_id = pb) and (select count(*) = 1 from library_headings where org_id = org), 'delivering twice changes nothing');
+  -- A heading the firm already has (any letter case) is used, after what is there
+  insert into library_headings (org_id, title, sort, created_by) values (org, 'firm OPERATIONS', 5, att) returning id into h;
+  insert into playbooks (org_id, title, request_id, created_by) values (org, 'The firm''s own', 'own-1', att) returning id into pb2;
+  insert into library_heading_items (heading_id, playbook_id, position, added_by) values (h, pb2, 0, att);
+  insert into playbooks (org_id, title, request_id, created_by) values (org, 'Run a conflict check', 'pipeline:' || (w->1->>'id'), att) returning id into pb2;
+  perform dela_pipeline_delivered_set((w->1->>'id')::uuid, pb2, att);
+  perform t_ok(exists (select 1 from library_heading_items where heading_id = h and playbook_id = pb2 and position = 1) and (select count(*) = 2 from library_headings where org_id = org and removed_at is null), 'a heading the firm already has is used, and the document goes after what is there');
+  perform t_ok(dela_pipeline_waiting_all(att) = '[]'::jsonb, 'nothing waits any more');
+  perform t_ok(dela_pipeline_pb_note(att, pb) is null, 'a set document carries no "Prepared for you by Lawfecta" notice and offers no gig');
+  perform t_ok((select opened_at is not null from pipeline_playbooks where playbook_id = pb) and exists (select 1 from pipeline_events where bd_member_id = 98310 and stage = 'playbook_opened'), 'its first opening is still recorded as "playbook opened"');
+  -- A copy with no heading stays out of the headings
+  perform dela_pipeline_set_apply(owner_id, '{"attorneys": [{"bd_member_id": 98311, "sets": ["Family Law starter"]}]}'::jsonb);
+  insert into people (bd_member_id, display_name, email) values (98311, 'Bo Baker', 'bo82e2@example.com') returning id into att;
+  perform dela_ensure_side(att, 'attorney', 'att_free', 'bd');
+  update pipeline_playbooks set heading = '' where bd_member_id = 98311 and master_id = m2;
+  insert into playbooks (org_id, title, request_id, created_by) values (dela_side_org(att, 'attorney'), 'Run a conflict check', 'pipeline:bo', att) returning id into pb;
+  perform dela_pipeline_delivered_set((select id from pipeline_playbooks where bd_member_id = 98311 and master_id = m2), pb, att);
+  perform t_ok(not exists (select 1 from library_heading_items where playbook_id = pb), 'a document with no heading is left under "Not under a heading"');
+
+  -- ---------- 9. A claimed attorney gets no more copies; taking copies back ----------
+  r := dela_pipeline_set_apply(owner_id, '{"attorneys": [{"bd_member_id": 98310, "sets": ["Family Law starter"]}]}'::jsonb);
+  perform t_ok(r->'rows'->0->>'reason' = 'already_claimed', 'an attorney who has claimed is refused: ' || r::text);
+  perform t_ok(dela_pipeline_set_withdraw(owner_id, '{"set": "Nope"}'::jsonb)->>'reason' = 'unknown_set', 'taking back from a set that is not there is refused');
+  r := dela_pipeline_set_withdraw(grower, '{"set": "Family Law starter", "bd_member_ids": ["98311"]}'::jsonb);
+  perform t_ok((r->>'documents')::int = 1 and (r->>'attorneys')::int = 1 and (r->>'delivered_kept')::int = 1, 'the copy that still waits is taken back, the delivered one stays: ' || r::text);
+  perform t_ok((select count(*) = 2 from pipeline_playbooks where bd_member_id = 98310 and status = 'delivered'), 'another attorney''s documents are untouched');
+  begin
+    perform dela_pipeline_set_withdraw(support, '{"set": "Family Law starter"}'::jsonb); perform t_ok(false, 'support must be refused');
+  exception when others then perform t_ok(sqlerrm not like 'FAILED%', 'support cannot take copies back'); end;
+end $$;
+rollback;
+\echo passed: pipeline sets (step 82e release 2)
