@@ -141,6 +141,9 @@ begin
   perform t_ok(dela_claim_flags(grower, array[92015]::bigint[])->>'92015' = 'Asked not to be listed. Do not contact.', 'a person with the role growth reads the flag');
   begin perform dela_claim_flags(support, array[92015]::bigint[]); perform t_ok(false, 'support must not read a flag'); exception when others then perform t_ok(sqlerrm = 'forbidden', 'support is refused the flag: ' || sqlerrm); end;
   begin perform dela_claim_flags(member, array[92015]::bigint[]); perform t_ok(false, 'a member must not read a flag'); exception when others then perform t_ok(sqlerrm = 'forbidden', 'a member is refused the flag: ' || sqlerrm); end;
+  -- AI review 175: the inner flag read, which has no person asking, is closed to the public, to visitors and to members
+  perform t_ok(not has_function_privilege('anon', 'dela_claim_flags(bigint[])', 'execute') and not has_function_privilege('authenticated', 'dela_claim_flags(bigint[])', 'execute')
+    and not has_function_privilege('public', 'dela_claim_flags(bigint[])', 'execute'), 'a visitor or a member cannot run the flag read that has no person asking');
   -- AI review 171: only an attorney claim plan makes a pipeline entry "listing built"; a freelancer plan does not
   update settings set value = '{"attorney": [15], "freelancer": [6], "agency": [16]}'::jsonb where key = 'claim.plans_by_kind';
   perform dela_pipeline_add(owner_id, '[{"bd_member_id": "92081", "name": "Fay Free", "plan_id": "6"}, {"bd_member_id": "92082", "name": "Ann Atty", "plan_id": "15"}]'::jsonb);

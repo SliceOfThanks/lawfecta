@@ -306,6 +306,13 @@ begin
   n := (select count(*) from pipeline_spend);
   r := dela_pipeline_master_done(grower, m3, '{"title": "Runs 4", "steps": [{"text": "One"}]}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '', 2);
   perform t_ok((select count(*) from pipeline_spend) = n + 1 and (select cost_micros = (select sum(micros) from pipeline_spend where master_id = m3) from pipeline_masters where id = m3), 'the newer code''s run is still paid for after older code closed it: ' || r::text);
+  -- AI review 175: the database itself refuses a second cost record for the same draft
+  begin
+    insert into pipeline_spend (actor, master_id, model, input_tokens, output_tokens, micros, draft_run) values (grower, m3, 'claude-opus-5-6', 1, 1, 1, 2);
+    perform t_ok(false, 'a second cost record for the same run must be refused');
+  exception when unique_violation then perform t_ok(true, 'a second cost record for the same run is refused by the database'); end;
+  insert into pipeline_spend (actor, master_id, model, input_tokens, output_tokens, micros) values (grower, m3, 'claude-opus-5-6', 1, 1, 1), (grower, m3, 'claude-opus-5-6', 1, 1, 1);
+  perform t_ok(true, 'records from code older than the run number are not held to it');
 end $$;
 rollback;
 \echo passed: pipeline sets (step 82e release 2)

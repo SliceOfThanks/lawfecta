@@ -4,6 +4,11 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
+## Step 82e: fixes from the first connector test (built 2027-01-01, not released yet)
+- docs/briefs/step-82e-connector-test-fixes.md. Release when GitHub Tests pass; one AI review.
+- Then on the test data: withdraw the 8 copies, redraft the 5 masters, copy again, Stacey claims one test listing (pilot check 82e-3).
+- Open after it: the budget holding an old run's amount; a Clio note on the Tech catalog page; the cost estimate setting ($0.40 a document against about $0.12 real), Stacey's call.
+
 ## Step 82e after AI review 173 (released 2027-01-01, record 101)
 - Released to the Lawfecta Team: run number per draft, one cost per draft, refusal reads as refusal, screen tests, "1 listing" wording.
 - Next, in one release, after Stacey's first attorney import or first SOP sheet: the seven open items from AI review 175 listed in STATUS.md, starting with the server test for the run number.

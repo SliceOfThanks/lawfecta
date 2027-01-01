@@ -103,6 +103,8 @@ To have one document written again, after changing its details in the sheet:
 Use the Lawfecta Team connector. Call sop_set_draft with the row for "<the title>" as "document" and replace: true. Show me the new steps and the cost.
 ```
 
+Read every master before you go on. Each result shows "Starts when", "Before you start", every step with who does it, the quality check and "Done when". Send prompt 3 only when they are good. A copy holds the text as it was when it was made.
+
 ### 3. Copy to the attorneys
 
 ```
@@ -124,6 +126,24 @@ Use the Lawfecta Team connector. Call sop_set_status and show me each set, how m
 ```
 Use the Lawfecta Team connector. Call sop_set_withdraw with set "<the set name>" and bd_member_ids [<member numbers>]. Tell me how many documents were taken back.
 ```
+
+### 6. Refresh copies after a master changed (only for attorneys who have not claimed)
+
+A copy does not change when its master is drafted again. To give waiting attorneys the new text:
+
+```
+Use the Lawfecta Team connector.
+
+1. Call sop_set_withdraw with set "<the set name>" and bd_member_ids [<member numbers>]. Tell me how many documents were taken back.
+2. Call sop_set_draft with the row for "<the title>" as "document" and replace: true. Show me all of the new draft and the cost. Stop and wait for me.
+```
+
+Then, after you read the new draft, send prompt 3 again.
+
+## Warnings in the check
+
+- "The set uses <tool>, which is not in this attorney's tools": the row still goes ahead. The copy will name that tool. Give that firm a set without it, or leave it for the attorney to edit.
+- A tool's help page that could not be read comes with the reason. A site that blocks automatic readers will not work with any address: add a Lawfecta Team note for that tool on the Tech catalog page instead.
 
 ## What the attorney sees
 

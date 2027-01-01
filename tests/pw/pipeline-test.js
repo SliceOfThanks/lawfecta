@@ -235,7 +235,8 @@ async function teamRequest() {
     const failed = p.waitForResponse((x) => x.url().includes("/admin/profile-links") && x.status() === 500, { timeout: 20000 });
     await dela(p).locator("#pl-import").click();
     await failed;
-    await p.waitForFunction(() => document.querySelector(".dela-host").shadowRoot.querySelector("#pl-list").children.length === 0, null, { timeout: 10000 }).catch(() => {});
+    // AI review 175: wait for the very thing the checks below look at, and let a timeout fail the test
+    await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot; return r.querySelectorAll("#pl-list tbody tr").length === 0 && r.querySelector("#pl-copy-all").disabled; }, null, { timeout: 10000 });
     st = await sr(p, `const c = r.querySelector("#pipe-profile-links"); return { off: c.querySelector("#pl-copy-all").disabled, notes: c.querySelector("#pl-notes").children.length, text: c.querySelector("#pl-notes").textContent, rows: c.querySelectorAll("#pl-list tbody tr").length, bad: [...r.querySelectorAll(".toast.bad")].map((x) => x.textContent).join(" / ") }`);
     ok(st.off, "when the list cannot be loaded, \"Copy the list for a sheet\" is switched off");
     ok(st.notes === 0 && st.text === "" && st.rows === 0, "and the notes and the old rows are gone: " + st.notes + " notes, " + st.rows + " rows");

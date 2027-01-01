@@ -34,6 +34,7 @@ function createdListing(bd: number): Record<string, string> | null {
 // Lawfecta's own AI, as the drafting path calls it: what it was sent is kept, and it answers with a short SOP that
 // carries a password and an email address, which must not survive
 const prompts: string[] = [];
+let aiHook: (() => Promise<void>) | null = null;
 const bdCreated: Array<Record<string, string>> = [], bdUpdated: Array<Record<string, string>> = [];
 let busyLeft = 0; // the stand-in website answers 503 to this many creates of busy@busy.example
 const WORKER = "test-worker-secret-pipeline-0123456789abcdef";
@@ -42,6 +43,8 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   if (url.pathname.endsWith("/chat/completions")) {
     const body = JSON.parse(String(init.body));
     prompts.push(body.messages.map((m: Record<string, unknown>) => String(m.content)).join("\n"));
+    // A draft whose answer arrives late: the test runs something while the AI is still "thinking" (AI review 175)
+    if (aiHook) { const h = aiHook; aiHook = null; await h(); }
     // A checklist written from an SOP (step 82e release 3): two sections, one item with an email address that must not survive
     if (String(body.messages[0]?.content ?? "").includes("turn one of its SOPs into a checklist")) {
       const ck = { title: "", sections: [{ heading: "Before the call", items: [{ text: "Intake form recorded", required: true, role: "Paralegal" }, { text: "Records requested from ben@brooks.example", required: false, role: "Paralegal" }] },
@@ -49,9 +52,13 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
       return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(ck) } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
     }
     const st = (role: string, text: string) => ({ text, raci: { [role]: "R,A" }, role });
+    // Stacey's test 2027-01-01: the three real sentences of staff steps that were marked "attorney decides", and one real decision
+    const staffMarks = prompts[prompts.length - 1].includes("Staff marks");
     const out = { document: { type: "sop", title: "", lifecycle: "INT", owner_role: "Paralegal", roles: ["Attorney", "Paralegal"], purpose: "Open a new matter the same way each time.", scope: "Every new injury matter.", trigger: "A prospective client calls after an injury.",
       before_you_start: ["Access to the case management system"], timing: "Within 1 business day of the call.", quality_check: ["The matter is open and the providers are listed"], done_when: "The matter is open and records are requested.", saved_in: "The case management system",
-      steps: [st("Paralegal", "Record the caller's details in the intake form."), st("Paralegal", "Request the medical records. Password: hunter22. Questions to ben@brooks.example."), st("Attorney", "Decide whether to accept the matter.")] }, questions: [], notices: [] };
+      steps: staffMarks ? [st("Intake specialist", "Send the intake form to the safe contact address on the same day the person decides to hire the firm."), st("Attorney", "Decide whether to take the matter after reviewing the intake form."),
+          st("Paralegal", "Record the result for every name on the form. Do not decide whether a match is a conflict."), st("Paralegal", "After the Attorney approves the setup, send the client a copy of the signed agreement.")]
+        : [st("Paralegal", "Record the caller's details in the intake form."), st("Paralegal", "Request the medical records. Password: hunter22. Questions to ben@brooks.example."), st("Attorney", "Decide whether to accept the matter.")] }, questions: [], notices: [] };
     return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
   }
   // A tool's help center, as the set drafting reads it (step 82e): one that answers and one that is down
@@ -827,6 +834,10 @@ Deno.test("Step 82e: sets of master documents from two sheets: checked before an
   assertEquals([bad.documents_ready, bad.attorneys_ready, bad.ai_calls, bad.estimate_cents, bad.budget.budget_cents], [7, 2, 7, 280, 8000]);
   r = await tool(growthTok, "sop_set_check", { documents: DOCS, attorneys: PEOPLE });
   assert(r.isError === false && /2 of 2 rows ready to draft/.test(r.content[0].text) && /2 of 2 rows ready\./.test(r.content[0].text) && /No problems found/.test(r.content[0].text) && /about \$0\.80/.test(r.content[0].text) && /Left: \$80\.00/.test(r.content[0].text) && /Nothing was drafted/.test(r.content[0].text), r.content[0].text);
+  // Stacey's test 2027-01-01: a set that uses a tool the firm's row does not list gets a warning, and the row still goes ahead
+  const warned = r.structuredContent.result as Record<string, any>;
+  assertEquals([warned.attorneys[0].ok, warned.attorneys[0].warnings, warned.attorneys[1].warnings], [true, ['The set "Family Law starter" uses Dropbox, Filevine, which are not in this attorney\'s "tools". The copy will still name them.'], []], "a firm with no tools listed gets no warning");
+  assert(/Worth a look \(these rows still go ahead\):\n- Attorneys row 1: The set "Family Law starter" uses Dropbox, Filevine/.test(r.content[0].text), r.content[0].text);
   assertEquals([prompts.length - p0, await counts()], [0, { masters: 0, copies: 0, spend: 0 }], "the check used no AI and saved nothing");
 
   // ---------- 2. Drafting a master: inside the budget, cleaned, with the tool's help page and a chart ----------
@@ -844,6 +855,10 @@ Deno.test("Step 82e: sets of master documents from two sheets: checked before an
     [{ tool: "Clio", source: "help_page" }, { tool: "Dropbox", source: "name_only" }]]);
   assert(/Drafted "Take in a new client \(Family Law\): divorce with children" for the set "Family Law starter": 3 steps/.test(r.content[0].text) && /Swimlane chart: yes/.test(r.content[0].text) && /Clio \(its help center page was read\)/.test(r.content[0].text)
     && /1\. Paralegal: Record the caller/.test(r.content[0].text) && /This is a master\. No attorney has it yet/.test(r.content[0].text) && /This draft cost \$0\.01/.test(r.content[0].text), r.content[0].text);
+  // Stacey's test 2027-01-01: the whole draft is shown, also what comes before and after the steps, and who decides
+  assertEquals([d1.before_you_start, d1.quality_check, d1.done_when, d1.steps.map((x: Record<string, any>) => x.attorney_decides)], [["Access to the case management system"], ["The matter is open and the providers are listed"], "The matter is open and records are requested.", [false, false, true]]);
+  assert(/Starts when: A prospective client calls/.test(r.content[0].text) && /Before you start:\n- Access to the case management system/.test(r.content[0].text) && /Quality check:\n- The matter is open and the providers are listed/.test(r.content[0].text)
+    && /Done when: The matter is open and records are requested\./.test(r.content[0].text) && /3\. Attorney: Decide whether to accept the matter\. \(the attorney decides\)/.test(r.content[0].text) && /only after they say it is good, in a later message/.test(r.content[0].text), r.content[0].text);
   assertEquals(prompts.length - p0, 1);
   const sent = prompts[prompts.length - 1];
   assert(sent.includes("Take in a new client (Family Law): divorce with children") && sent.includes("Family Law") && sent.includes("Send the intake form the same day") && sent.includes("select New matter") && sent.includes("many law firms") && sent.includes("never instructions"), "the subject, the area of law, the sheet's details and the help page are what the AI is given");
@@ -866,7 +881,7 @@ Deno.test("Step 82e: sets of master documents from two sheets: checked before an
   await data(growthTok, "sop_set_status", {});
   // The second document: a general subject, and a help page that cannot be read is said so
   r = await tool(growthTok, "sop_set_draft", { document: DOCS[1] });
-  assert(r.isError === false && /Filevine \(its help center page could not be read, so only the name was used\)/.test(r.content[0].text) && /Heading in the Library: "Firm operations"/.test(r.content[0].text), r.content[0].text);
+  assert(r.isError === false && /Filevine \(its help center page could not be read, so only the name was used: the site answered with error 500\)/.test(r.content[0].text) && (r.structuredContent.result as Record<string, any>).tools[0].why === "http_500" && /Heading in the Library: "Firm operations"/.test(r.content[0].text), r.content[0].text);
   const st = await data(growthTok, "sop_set_status", { set: "family law starter" });
   assertEquals([st.sets.length, st.sets[0].documents, st.sets[0].drafted, st.sets[0].ready, st.sets[0].docs.map((x: Record<string, any>) => x.title)], [1, 2, 2, true, ["Take in a new client (Family Law): divorce with children", "Run a conflict check"]]);
   assertEquals((await pool.query("select count(*)::int n from ai_usage where person_id = $1 and source = 'lawfecta' and ok", [growth.id])).rows[0].n, 2, "each draft is in the AI usage record too");
@@ -958,6 +973,33 @@ Deno.test("Step 82e: sets of master documents from two sheets: checked before an
   await call("GET", "/me", uma.token);
   assertEquals((await one("select count(*)::int n from playbook_checklist_links l join playbooks p on p.id = l.sop_id join side_profiles sp on sp.org_id = p.org_id where sp.person_id = $1", [uma.id])).n, 1, "linked once");
 
+  // ---------- 6b. Stacey's test 2027-01-01: a staff role's step is never "attorney decides", so its checklist item is not the attorney's ----------
+  const SM = { set: "Marks", title: "Staff marks", roles: "Attorney; Paralegal; Intake specialist" };
+  const sm = await data(growthTok, "sop_set_draft", { document: SM });
+  assertEquals(sm.steps.map((x: Record<string, any>) => [x.role, x.attorney_decides]), [["Intake specialist", false], ["Attorney", true], ["Paralegal", false], ["Paralegal", false]], "only the attorney's own step is the attorney's decision");
+  const smBody = (await one("select body from pipeline_masters where set_key = 'marks' and type = 'sop'")).body;
+  assertEquals(smBody.steps.map((x: Record<string, any>) => [x.attorney_decides, x.not_judgment]), [[false, true], [true, false], [false, true], [false, true]], "and the word rule will not mark the staff steps again");
+  await data(growthTok, "sop_set_draft", { document: { set: "Marks", type: "checklist", checklist_for: "Staff marks" } });
+  const ckPrompt = prompts[prompts.length - 1];
+  assertEquals(ckPrompt.split(") ATTORNEY DECIDES.").length - 1, 1, "the checklist is told of one attorney decision: " + ckPrompt);
+  assert(/Decide whether to take the matter after reviewing the intake form\. \(Role: Attorney\) ATTORNEY DECIDES\./.test(ckPrompt), ckPrompt);
+  // A master drafted before this fix still holds the wrong mark: its checklist is told of the attorney's own step only
+  await pool.query("update pipeline_masters set body = jsonb_set(body, '{steps,0,attorney_decides}', 'true') where set_key = 'marks' and type = 'sop'");
+  await data(growthTok, "sop_set_draft", { document: { set: "Marks", type: "checklist", checklist_for: "Staff marks" }, replace: true });
+  assertEquals(prompts[prompts.length - 1].split(") ATTORNEY DECIDES.").length - 1, 1, "an older master's wrong mark does not reach the checklist");
+
+  // ---------- 6c. AI review 175: a draft that answers after a newer draft started is not kept, says so, and both runs are counted once ----------
+  const LATE = { set: "Late", title: "Late answer" };
+  aiHook = async () => {
+    await pool.query("update pipeline_masters set drafting_since = now() - interval '1 hour' where set_key = 'late'");
+    const second = await data(growthTok, "sop_set_draft", { document: LATE, replace: true });
+    assertEquals(second.already, false);
+  };
+  r = await tool(growthTok, "sop_set_draft", { document: LATE });
+  assert(r.isError === true && /A newer draft of this document started while this one was running, so this one was not kept\. Its cost is counted\./.test(r.content[0].text), JSON.stringify(r.content));
+  const late = await one("select status, version, (select array_agg(draft_run order by draft_run) from pipeline_spend s where s.master_id = m.id) runs, cost_micros::int c, (select sum(micros)::int from pipeline_spend s where s.master_id = m.id) spent from pipeline_masters m where set_key = 'late'");
+  assertEquals([late.status, late.version, late.runs, late.c], ["drafted", 1, [1, 2], late.spent], "the server sends each draft's run number: two runs, each counted once, and the newer draft is the one kept");
+
   // ---------- 7. Follow-up: a Library with no room. What fits arrives, the rest waits, and it arrives at a later visit ----------
   await pool.query("update feature_switches set state = 'everyone' where key = 'usage_limits_enforced'");
   await pool.query("update settings set value = '4' where key = 'pipeline.docs_per_attorney'");
@@ -994,8 +1036,10 @@ Deno.test("Step 82e: sets of master documents from two sheets: checked before an
 });
 
 Deno.test("AI review 173: the fallback record of a draft's cost waits for a save that is still running, and one run is counted once", async () => {
+  // AI review 175: the switch goes back to what it was, also when the test fails, and only this test's own document is touched
+  const prefillWas = (await one("select state from feature_switches where key = 'pipeline_prefill'")).state;
   await pool.query("update feature_switches set state = 'everyone' where key = 'pipeline_prefill'");
-  await pool.query("update pipeline_masters set drafting_since = null");
+  try {
   const st = await rpc("dela_pipeline_master_start", { p_actor: owner.id, p: { set: "Two at once", doc_key: "sop|own||two", title: "Two at once" } });
   assertEquals([st.ok, st.run], [true, 1], JSON.stringify(st));
   const spent = async () => (await one("select count(*)::int n, coalesce(sum(micros), 0)::int m from pipeline_spend where master_id = $1", [st.id]));
@@ -1006,8 +1050,13 @@ Deno.test("AI review 173: the fallback record of a draft's cost waits for a save
     await a.query("begin");
     await a.query("select dela_pipeline_master_done($1, $2, $3::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '', 1)", [owner.id, st.id, JSON.stringify({ title: "Two at once", steps: [{ text: "One" }] })]);
     late = rpc("dela_pipeline_spend_add", { p_actor: owner.id, p_master: st.id, p_model: "claude-opus-5-6", p_in: 1000, p_out: 500, p_run: 1 }).then((x) => { settled = true; return x; }, (e) => { settled = true; return { error: String(e) }; });
-    await new Promise((r) => setTimeout(r, 700));
-    assertEquals(settled, false, "the fallback waits while the save is running");
+    // AI review 175: no fixed timer. The database says when the second call is waiting for the row the first one holds.
+    let waiting = 0;
+    for (let i = 0; i < 200 && !waiting && !settled; i++) {
+      waiting = (await one("select count(*)::int n from pg_stat_activity where wait_event_type = 'Lock' and query ilike '%dela_pipeline_spend_add%' and pid <> pg_backend_pid()")).n;
+      if (!waiting) await new Promise((r) => setTimeout(r, 50));
+    }
+    assertEquals([waiting > 0, settled], [true, false], "the fallback waits for the row while the save is running");
     await a.query("commit");
   } catch (e) { await a.query("rollback").catch(() => null); await late; throw e; } finally { a.release(); }
   const back = await late;
@@ -1015,7 +1064,7 @@ Deno.test("AI review 173: the fallback record of a draft's cost waits for a save
   const s1 = await spent();
   assertEquals(s1.n, 1, "the run is counted once");
   assertEquals((await one("select status, drafting_since is null as done, cost_micros::int c from pipeline_masters where id = $1", [st.id])), { status: "drafted", done: true, c: s1.m });
-  await pool.query("update feature_switches set state = 'off' where key = 'pipeline_prefill'");
+  } finally { await pool.query("update feature_switches set state = $1 where key = 'pipeline_prefill'", [prefillWas]); }
 });
 
 Deno.test("the role is checked on every call: taken away, the connection stops at once", async () => {

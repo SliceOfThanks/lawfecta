@@ -125,7 +125,7 @@ export function readSetAttorney(raw: Record<string, any>, areas: string[]): { at
 
 export type SetCheck = {
   documents: Array<{ row: number; ok: boolean; set: string; title: string; heading: string; problems: string[] }>;
-  attorneys: Array<{ row: number; ok: boolean; bd_member_id: number | string; documents: number; problems: string[] }>;
+  attorneys: Array<{ row: number; ok: boolean; bd_member_id: number | string; documents: number; problems: string[]; warnings: string[] }>;
   docs: SetDoc[]; people: SetAttorney[]; sets: Record<string, number>;
 };
 // Both sheets checked together, before any AI: every row read, the same document twice in a set, a set an attorney
@@ -141,6 +141,8 @@ export function checkSets(docRows: unknown, attorneyRows: unknown, subjects: Sub
     if (r.doc && r.doc.type === "sop") sops.push(r.doc);
   }
   const bySet: Record<string, { documents: number; areas: string[] }> = {};
+  // The tools each set's documents name in this sheet (Stacey's test 2027-01-01: a firm got steps for a tool it did not list)
+  const toolsOf: Record<string, string[]> = {};
   (Array.isArray(docRows) ? docRows : []).forEach((raw, i) => {
     const r = readSetDoc((raw && typeof raw === "object" ? raw : {}) as Record<string, any>, subjects, areas);
     const problems = [...r.problems];
@@ -161,6 +163,8 @@ export function checkSets(docRows: unknown, attorneyRows: unknown, subjects: Sub
       out.docs.push(r.doc);
       const s = bySet[setKey(r.doc.set)] ??= { documents: 0, areas: [] };
       s.documents++; if (r.doc.practice_area) s.areas.push(r.doc.practice_area);
+      const tl = toolsOf[setKey(r.doc.set)] ??= [];
+      for (const t of r.doc.tools) if (!tl.some((x) => x.toLowerCase() === t.name.toLowerCase())) tl.push(t.name);
       out.sets[r.doc.set] = (out.sets[r.doc.set] ?? 0) + 1;
     }
     out.documents.push({ row: i + 1, ok, set: r.doc?.set ?? String((raw as any)?.set ?? ""), title: r.doc?.title ?? "", heading: r.doc?.heading ?? "", problems });
@@ -168,7 +172,7 @@ export function checkSets(docRows: unknown, attorneyRows: unknown, subjects: Sub
   const ids = new Set<number>();
   (Array.isArray(attorneyRows) ? attorneyRows : []).forEach((raw, i) => {
     const r = readSetAttorney((raw && typeof raw === "object" ? raw : {}) as Record<string, any>, areas);
-    const problems = [...r.problems];
+    const problems = [...r.problems], warnings: string[] = [];
     let n = 0;
     if (r.attorney) {
       if (ids.has(r.attorney.bd_member_id)) problems.push("This member number is in the sheet twice.");
@@ -181,16 +185,30 @@ export function checkSets(docRows: unknown, attorneyRows: unknown, subjects: Sub
         const firm = r.attorney.firm_practice_areas.map((x) => x.toLowerCase());
         const off = [...new Set(s.areas)].filter((x) => firm.length && !firm.includes(x.toLowerCase()));
         if (off.length) problems.push(`The set "${name}" has a document for ${off.join(", ")}, which is not in this firm's areas of law.`);
+        // A warning, never a refusal: the row goes ahead. Only when the firm's row lists its tools.
+        const have = r.attorney.tools.map((x) => x.name.toLowerCase());
+        const missing = (toolsOf[setKey(name)] ?? []).filter((x) => have.length && !have.includes(x.toLowerCase()));
+        if (missing.length) warnings.push(`The set "${name}" uses ${missing.join(", ")}, which ${missing.length === 1 ? "is" : "are"} not in this attorney's "tools". The copy will still name ${missing.length === 1 ? "it" : "them"}.`);
       }
       if (n > most) problems.push(`That is ${n} documents for one attorney. The most is ${most}.`);
     }
     const ok = !!r.attorney && !problems.length;
     if (ok && r.attorney) out.people.push(r.attorney);
-    out.attorneys.push({ row: i + 1, ok, bd_member_id: r.attorney?.bd_member_id ?? String((raw as any)?.bd_member_id ?? ""), documents: n, problems });
+    out.attorneys.push({ row: i + 1, ok, bd_member_id: r.attorney?.bd_member_id ?? String((raw as any)?.bd_member_id ?? ""), documents: n, problems, warnings });
   });
   return out;
 }
 
+// A prepared SOP (Stacey's test 2027-01-01): a step a staff role does is never marked "attorney decides". The attorney's
+// decision is a step of its own, done by an attorney role. The code rule that reads a step's words marked staff steps
+// such as "Send the intake form the day the person decides to hire the firm", and the checklist then gave them to the
+// attorney. not_judgment keeps the rule from marking the step again later.
+export function staffNeverDecides(body: DocBody, isAttorney: (role: string) => boolean): DocBody {
+  return { ...body, steps: (body.steps ?? []).map((s) => {
+    const role = String(s.role ?? "").trim();
+    return role && !isAttorney(role) && s.attorney_decides ? { ...s, attorney_decides: false, not_judgment: true } : s;
+  }) };
+}
 // The roles that do a step of this SOP
 export function stepRoles(body: DocBody): string[] {
   return [...new Set((body.steps ?? []).map((s) => String(s.role ?? "").trim()).filter(Boolean))];
