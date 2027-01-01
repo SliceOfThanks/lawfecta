@@ -4,12 +4,11 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
-## Newest (2027-01-01): step 82e, claim listings from a back office import and SOP sets through the Team connector. Releases 1, 2 and 3 BUILT, NOT RELEASED, going out as one version (docs/briefs/step-82e-prepared-process-pack.md)
-- Release 1 (listings): built and tested on the branch claude/eager-turing-wti83w. Check file docs/tests/step-82e-claim-import-and-sets-check.md.
-- Release 2 (sets of master SOPs): built and tested on the same branch. Two sheets through the Team connector, headings by sheet, tools with help centers, areas of law, drafts with no notice, Growth may prepare, the monthly AI budget and its card. The team's guide: docs/templates/sop-sets-guide.md.
-- Both wait for GitHub Tests, the one AI review and Stacey's word to release.
-- Needs real use to prove: the first real sheet (docs/PILOT_CHECKS.md, 82e-2 and 82e-3).
-- Release 3 (checklists in sets, linked to their SOP and placed right after it): built and tested on the same branch, going out with the other two.
+## Newest (2027-01-01): step 82e, claim listings from a back office import and SOP sets and checklists through the Team connector. RELEASED for the Lawfecta Team (record 98, a7d60d8e; docs/briefs/step-82e-prepared-process-pack.md)
+- Waiting on Stacey: the check file docs/tests/step-82e-claim-import-and-sets-check.md; editing the SOP subject list in Settings if she wants.
+- Needs testing with real use: pilot checks 82e-1 to 82e-3 (the first read after a real import, the first real sheet, a real attorney who claims).
+- Needs work, left open from AI review 171 (the brief lists each with its reason): set the draft's cost aside when it starts; the new numbers into config/decisions.json; its own task name in the AI usage log; a warning column in "Copy the list for a sheet"; more tests for a partial website outage, a read over 200 listings and a full Library at first visit.
+- Next: nothing more in this step until Stacey reports the check or the first sheet.
 
 ## Newest (2026-12-31): step 156, the attack test and its fixes. RELEASED for every member (record 97, bc42a4b6; docs/briefs/step-156-attack-test.md)
 - Waiting on Stacey: the six new limits (confirm or change); the findings left open in the brief.
