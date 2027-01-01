@@ -1,7 +1,7 @@
 # Feature brief: the attack test of 2026-12-31 and its fixes
 
 Step: 155   Spec references: Safety rules in CLAUDE.md (money in cents, idempotent commands, no fallback to Lawfecta's key), docs/RUNBOOK.md
-Status: built and tested on a local copy. NOT released: migration 0900 and the server function wait for Stacey's words.
+Status: built and tested on a local copy. NOT released: migration 0920 and the server function wait for Stacey's words.
 
 ## Who
 Every member, and the Lawfecta Team. Nothing new appears on a screen. An attorney who hits the new Library invitation limit reads one new sentence.
@@ -10,7 +10,7 @@ Every member, and the Lawfecta Team. Nothing new appears on a screen. An attorne
 Stacey 2026-12-31: "act as a hacker who has my source code, a free account and way too much free time. break my app, fix what broke, then prove it's fixed." Five attack tracks ran against a throwaway local database built from the migrations, with made-up accounts: sign-in and public routes, access between members, payments, the database and AI costs, and bad input. Nothing touched www.lawfecta.co, the Lawfecta AI project in Supabase, or Stripe.
 
 ## Where
-- supabase/migrations/0900_attack_fixes.sql (one new table rate_hits, six new settings, eleven functions replaced, three grants removed)
+- supabase/migrations/0920_attack_fixes.sql (one new table rate_hits, six new settings, eleven functions replaced, three grants removed)
 - supabase/functions/api/app.ts, lib/tools/pages.ts, lib/files/check.ts, lib/playbooks/model.ts, app/dela-app.js
 - Tests: supabase/functions/api/attack_fixes_test.ts (19 attacks that worked before and fail now), tests/lib/attack_harness.ts
 
@@ -66,5 +66,5 @@ New settings, all suggested numbers for Stacey to confirm: claim.codes_per_day 5
 
 ## Success looks like
 - supabase/functions/api/attack_fixes_test.ts: 19 passed with the fixes; on the code and database as they were, the attacks succeed and the tests fail.
-- tools/dbtest.sh passes with migration 0900; the full API suite passes.
+- tools/dbtest.sh passes with migration 0920; the full API suite passes.
 - After release: a real change order with an open payment page on the site (docs/PILOT_CHECKS.md).

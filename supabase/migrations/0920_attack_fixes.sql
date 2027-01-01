@@ -1,4 +1,4 @@
--- Step 155: fixes from the attack test of 2026-12-31 (docs/briefs/step-155-attack-test.md). Each one has a test in
+-- step 156: fixes from the attack test of 2026-12-31 (docs/briefs/step-156-attack-test.md). Each one has a test in
 -- supabase/functions/api/attack_fixes_test.ts that fails without this migration.
 -- What changes:
 --   1. A payment counts only for the milestone as it stands now. A payment that was closed, was started for another
@@ -21,12 +21,12 @@
 -- Additive: one table, one new function, six settings, eleven functions replaced with the same arguments.
 
 insert into settings (key, value, label, section, unit, status, source, note) values
-  ('claim.codes_per_day', '5'::jsonb, 'Claim page: codes sent for one listing in a day', 'Pipeline', 'codes', 'O', 'Claude 2026-12-31 (step 155)', 'A stop against someone emailing a listing''s owner again and again.'),
-  ('ai.lawfecta.calls_per_member_per_day', '600'::jsonb, 'Calls on Lawfecta''s AI key by one member in a day, of every kind', 'Security and sensitive data', 'calls', 'O', 'Claude 2026-12-31 (step 155)', 'A ceiling on top of Dela AI actions. It also counts the checks that use no action (review check, conduct check, file check). Past it, the checks run on their rules alone and other AI answers wait until the next day.'),
-  ('ai.lawfecta.calls_per_visitor_per_day', '30'::jsonb, 'Calls on Lawfecta''s AI key from one address with no login in a day', 'Security and sensitive data', 'calls', 'O', 'Claude 2026-12-31 (step 155)', 'The past client review page is the only page that uses the AI without a login.'),
-  ('connector.registrations_per_hour', '120'::jsonb, 'Connector: new app registrations and sign-in starts from one address in an hour', 'Security and sensitive data', 'requests', 'O', 'Claude 2026-12-31 (step 155)', ''),
-  ('library.invite_emails_per_day', '30'::jsonb, 'Library: invitation emails one member can send in a day', 'Library', 'emails', 'O', 'Claude 2026-12-31 (step 155)', 'Counts every invitation email, also a second one to the same address and one that was canceled.'),
-  ('library.invite_emails_per_address_per_day', '3'::jsonb, 'Library: invitation emails one member can send to the same address in a day', 'Library', 'emails', 'O', 'Claude 2026-12-31 (step 155)', '')
+  ('claim.codes_per_day', '5'::jsonb, 'Claim page: codes sent for one listing in a day', 'Pipeline', 'codes', 'O', 'Claude 2026-12-31 (step 156)', 'A stop against someone emailing a listing''s owner again and again.'),
+  ('ai.lawfecta.calls_per_member_per_day', '600'::jsonb, 'Calls on Lawfecta''s AI key by one member in a day, of every kind', 'Security and sensitive data', 'calls', 'O', 'Claude 2026-12-31 (step 156)', 'A ceiling on top of Dela AI actions. It also counts the checks that use no action (review check, conduct check, file check). Past it, the checks run on their rules alone and other AI answers wait until the next day.'),
+  ('ai.lawfecta.calls_per_visitor_per_day', '30'::jsonb, 'Calls on Lawfecta''s AI key from one address with no login in a day', 'Security and sensitive data', 'calls', 'O', 'Claude 2026-12-31 (step 156)', 'The past client review page is the only page that uses the AI without a login.'),
+  ('connector.registrations_per_hour', '120'::jsonb, 'Connector: new app registrations and sign-in starts from one address in an hour', 'Security and sensitive data', 'requests', 'O', 'Claude 2026-12-31 (step 156)', ''),
+  ('library.invite_emails_per_day', '30'::jsonb, 'Library: invitation emails one member can send in a day', 'Library', 'emails', 'O', 'Claude 2026-12-31 (step 156)', 'Counts every invitation email, also a second one to the same address and one that was canceled.'),
+  ('library.invite_emails_per_address_per_day', '3'::jsonb, 'Library: invitation emails one member can send to the same address in a day', 'Library', 'emails', 'O', 'Claude 2026-12-31 (step 156)', '')
 on conflict (key) do nothing;
 
 -- One counter for "at most N in this many seconds", for the limits the api checks before it spends money or sends mail.
@@ -81,7 +81,7 @@ begin
     perform dela_engagement_notify(a.id, 'attorney', 'A second charge is being refunded', 'Your payment method was charged twice for milestone ' || m.seq || '. The second charge of ' || dela_gig_money(p.amount_cents) || ' is being refunded in full. We are sorry for the trouble.', 'double' || p.id::text);
     return jsonb_build_object('ok', true, 'double', true);
   end if;
-  -- Step 155: a payment counts only for the milestone as it stands now. A payment that was closed, or was started for
+  -- step 156: a payment counts only for the milestone as it stands now. A payment that was closed, or was started for
   -- another amount (a change order since), or arrives for a milestone that can no longer be paid, funds nothing:
   -- the charge is recorded and refunded in full.
   if p_status = 'succeeded' and m.id is not null and (p.status = 'canceled' or p.amount_cents - p.fee_cents <> m.amount_cents
@@ -141,7 +141,7 @@ begin
   v_amount := m.amount_cents + v_fee;
   v_key := 'pay:' || m.id::text || ':' || (select count(*) from payments x where x.milestone_id = m.id and (x.status in ('failed', 'canceled') or exists (select 1 from refunds r where r.payment_id = x.id and r.idem_key = 'refund:' || x.id::text || ':stale')));
   select * into p from payments where idem_key = v_key;
-  -- Step 155: a payment started for another amount (a change order since) is closed and a new one is made
+  -- step 156: a payment started for another amount (a change order since) is closed and a new one is made
   if p.id is not null and p.status in ('requires_payment', 'failed') and (p.amount_cents <> v_amount or p.fee_cents <> v_fee) then
     update payments set status = 'canceled', updated_at = now() where id = p.id;
     v_key := 'pay:' || m.id::text || ':' || (select count(*) from payments x where x.milestone_id = m.id and (x.status in ('failed', 'canceled') or exists (select 1 from refunds r where r.payment_id = x.id and r.idem_key = 'refund:' || x.id::text || ':stale')));
@@ -287,7 +287,7 @@ begin
   if exists (select 1 from claim_locks where bd_member_id = p_bd and until > now()) then return jsonb_build_object('ok', false, 'reason', 'too_many_tries'); end if;
   select max(sent_at) into v_last from claim_codes where bd_member_id = p_bd;
   if v_last is not null and v_last > now() - make_interval(secs => dela_int_setting('claim.resend_seconds', 60)) then return jsonb_build_object('ok', false, 'reason', 'too_soon'); end if;
-  -- Step 155: at most claim.codes_per_day codes for one listing in a day, so nobody can keep emailing its owner
+  -- step 156: at most claim.codes_per_day codes for one listing in a day, so nobody can keep emailing its owner
   if (select count(*) from claim_codes where bd_member_id = p_bd and sent_at > now() - interval '1 day') >= dela_int_setting('claim.codes_per_day', 5) then return jsonb_build_object('ok', false, 'reason', 'too_many_tries'); end if;
   -- A new code replaces the older ones
   update claim_codes set expires_at = least(expires_at, now()) where bd_member_id = p_bd and used_at is null;
@@ -309,7 +309,7 @@ begin
   if c.id is null then return jsonb_build_object('ok', false, 'reason', 'no_code'); end if;
   if c.code_hash <> coalesce(p_hash, '') then
     update claim_codes set tries = tries + 1 where id = c.id returning * into c;
-    -- Step 155: wrong tries count across every code sent for this listing in the wait time, so asking for a new code does not start the count again
+    -- step 156: wrong tries count across every code sent for this listing in the wait time, so asking for a new code does not start the count again
     select coalesce(sum(tries), 0) into v_tries from claim_codes where bd_member_id = p_bd and sent_at > now() - make_interval(mins => dela_int_setting('claim.lock_minutes', 30));
     if v_tries >= dela_int_setting('claim.code_tries', 5) then
       insert into claim_locks (bd_member_id, until) values (p_bd, now() + make_interval(mins => dela_int_setting('claim.lock_minutes', 30)))
@@ -401,7 +401,7 @@ AS $$
 declare j doc_draft_jobs; v_new boolean := false; v_secs int := dela_int_setting('documents.draft_job.timeout_seconds', 360); v_pb uuid;
 begin
   if p_person is null or p_org is null or coalesce(p_request, '') = '' or p_side not in ('attorney', 'freelancer') then return jsonb_build_object('ok', false, 'reason', 'bad_request'); end if;
-  -- Step 155: only in a workspace the person belongs to (their own, or one where they are an active member)
+  -- step 156: only in a workspace the person belongs to (their own, or one where they are an active member)
   if dela_pb_role(p_person, p_org) is null and not exists (select 1 from organizations o where o.id = p_org and o.owner_person_id = p_person)
     and not exists (select 1 from org_members om where om.org_id = p_org and om.person_id = p_person and om.status = 'active') then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
   insert into doc_draft_jobs (person_id, side, org_id, request_id, chat_id, doc_type, title, last_poll_at)

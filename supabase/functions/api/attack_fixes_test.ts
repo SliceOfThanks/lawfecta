@@ -1,4 +1,4 @@
-// Step 155: the attack test of 2026-12-31 (docs/briefs/step-155-attack-test.md). Each test below is an attack that
+// step 156: the attack test of 2026-12-31 (docs/briefs/step-156-attack-test.md). Each test below is an attack that
 // worked before the fix, run again through the real api and database. A test passes when the attack fails.
 //   deno test -A supabase/functions/api/attack_fixes_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";

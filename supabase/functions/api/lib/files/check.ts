@@ -98,7 +98,7 @@ export function sniff(ext: string, b: Uint8Array): Sniff {
   return { ok: false, reason: "wrong_type" };
 }
 
-// Fix (attack test 2026-12-31, step 155): a 200 KB Word file whose inside unpacked to 200 MB was unpacked whole in
+// Fix (attack test 2026-12-31, step 156): a 200 KB Word file whose inside unpacked to 200 MB was unpacked whole in
 // memory (a "zip bomb"). The parts that are read may unpack to UNPACK_MAX bytes in all; a file that asks for more is
 // refused before anything is unpacked.
 export const UNPACK_MAX = 30 * 1024 * 1024;

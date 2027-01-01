@@ -4,11 +4,23 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
-## Newest (2026-12-31): step 155, the attack test and its fixes. Built and tested locally, NOT released (docs/briefs/step-155-attack-test.md)
-- Waiting on Stacey: her words to release migration 0900 and the server function (the critical payment finding is on the site today); the six new limits; the 8 findings left open in the brief.
-- Needs testing after release: pilot checks 155-1 to 155-3.
+## Newest (2026-12-31): step 156, the attack test and its fixes. Built and tested locally, NOT released (docs/briefs/step-156-attack-test.md)
+- Waiting on Stacey: her words to release migration 0920 and the server function (the critical payment finding is on the site today); the six new limits; the 8 findings left open in the brief.
+- Needs testing after release: pilot checks 156-1 to 156-3.
 - Needs work: close old Stripe Checkout pages when a change order is signed; end a connected AI app's access when the website account goes; "bad request" in place of "server error" for garbage values; count the free first draft before it is written.
 - Next: release, then the open findings in the order above.
+
+## Newest (2026-12-31): step 155, Community's "Articles" tab lists the Lawfecta blog. RELEASED to the Lawfecta Team as record 95, the site runs f54ce18c (STATUS.md)
+- Done: the brief, migration 0910 (switch community_blog, two settings), the live read from the website, the list with "Browse by audience" and "Topic", the help guide (wave 127), the tests, the check file.
+- Agent check 2026-12-30: 14 of 17. Fixes on the branch (only articles by an active writer, dark red titles, the setting guard), not released: needs GitHub Tests and Stacey's "release", then a second agent run of the corrected check file, then her word for Everyone (the change log entry goes out then).
+- Needs work: a link with ?side= on a page both sides have. To watch in January 2027: the 8 scheduled blog articles appear on the tab on their Start/Publish day.
+- Needs work, next release (AI review 169): refuse a blog post type equal to the community article post type; tests for a website that does not answer, a blog longer than one page, the switch on Lawfecta Team only, and the date test.
+- Needs work after Everyone: the guide "The new Community" still describes "Articles" as freelancer articles; a picture for the new guide; a page that lists every community article (Stacey: "eventually").
+
+## Newest (2026-12-29): fix, "Recipient Review & Acceptance" showed only an error for a gig draft that hands over a whole document. RELEASED as record 94, the site runs 35d81ef9 (STATUS.md)
+- Done: the cause, the fix in app/dela-app.js, the test in tests/pw/doc-handoff-test.js, the release.
+- Needs testing: Stacey opens her draft again (docs/PILOT_CHECKS.md FIX-PREVIEW-1).
+- Needs work, from AI review 168, earlier work: the three pricing widgets show old limits and must be corrected before they are installed; the other notes are listed in STATUS.md.
 
 ## Newest (2026-12-26): step 153 follow-up. RELEASED for every member (record 93, 8684f276; STATUS.md)
 - Waiting on Stacey: the three pricing widgets on the website (she said she will install them).

@@ -260,6 +260,25 @@ const colors = (page, sel) => inShadow(page, (r, sel) => {
     ok(await fits(p) && st.rules.length === 3 && st.items.length === 4, "the attorney's review on a phone shows the same, and fits the screen");
     await shots(p, "handoff-attorney-review-phone", dela(p).locator("#gs-fl-preview .ho-rules"));
     await s.ctx.close();
+    // Fix (Stacey 2026-12-29, a screenshot): "Recipient Review & Acceptance" in Ask Dela AI stopped with "That did not
+    // work (Node.appendChild: Argument 1 is not an object.)" for a gig draft that hands over the whole document, because
+    // a whole document has no "steps 5 and 6 of 8" line to show. A part and a whole document must both open.
+    const WHOLE = await gig("handoff-g4", OLD, "Old closing steps, draft", null, "draft");
+    const swWs = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in ('ask_dela_workspace', 'dela_workspace_v2')"))[0].sw;
+    await sql("update feature_switches set state = 'everyone' where key in ('ask_dela_workspace', 'dela_workspace_v2'); select 1");
+    try {
+      s = await open(browser, ATT, "&tab=delegate&ws=preview&draft=" + WHOLE); p = s.page;
+      t = await waitFor(p, "Recipient Review & Acceptance", 15000);
+      for (let i = 0; i < 60; i++) { t = await text(p); if (t.includes("That did not work") || t.includes("What successful completion requires")) break; await p.waitForTimeout(250); }
+      ok(!t.includes("That did not work") && t.includes("Work package: Old closing steps, draft") && t.includes("What successful completion requires") && t.includes("Archive the file.") && await dela(p).locator("#dw-pack .ho-part").count() === 0 && await dela(p).locator(".dw-off").count() === 3,
+        "the recipient preview opens for a draft that hands over the whole document, with every step and no \"steps of\" line: " + t.slice(0, 300).split("\n").join(" | "));
+      await s.ctx.close();
+      s = await open(browser, ATT, "&tab=delegate&ws=preview&draft=" + DRAFT); p = s.page;
+      await waitFor(p, "Recipient Review & Acceptance", 15000);
+      for (let i = 0; i < 60; i++) { t = await text(p); if (t.includes("That did not work") || t.includes("What successful completion requires")) break; await p.waitForTimeout(250); }
+      ok(!t.includes("That did not work") && (await dela(p).locator("#dw-pack .ho-part").innerText()).includes("The freelancer does steps 5 and 6 of this document's"), "and for a draft that hands over a part, it still says which steps the freelancer does");
+      await s.ctx.close();
+    } finally { for (const k of Object.keys(swWs || {})) await sql(`update feature_switches set state = '${swWs[k]}' where key = '${k}'; select 1`); }
 
     // ---------- The attorney's hand-off: the "Delegate" tab of the document ----------
     s = await open(browser, ATT, "&tab=library&pb=" + A); p = s.page;

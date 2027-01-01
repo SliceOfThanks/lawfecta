@@ -16,7 +16,7 @@ export function decode(s: string): string {
 }
 const strip = (s: string) => decode(s.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 
-// Fix (attack test 2026-12-31, step 155): a page written to be slow ("<a href=" repeated, a tag never closed) made the
+// Fix (attack test 2026-12-31, step 156): a page written to be slow ("<a href=" repeated, a tag never closed) made the
 // patterns below try again from every "<", so one 30 KB page held the worker for two minutes. The page is now read in
 // single passes: each helper walks the text once and never looks back.
 const MAX_TAG = 4000;
