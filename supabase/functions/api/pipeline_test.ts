@@ -20,7 +20,10 @@ const listing = (bd: number): Record<string, string> | null => ({
   [W(2)]: { user_id: String(W(2)), first_name: "Ben", last_name: "Brooks", company: "Brooks Injury Law", website: "https://brooks.example", city: "Dallas", state_code: "TX", filename: "texas/dallas/ben-brooks", subscription_id: "15", signup_date: "2026-11-02 10:00:00", profession_id: "39" },
   [W(3)]: { user_id: String(W(3)), first_name: "Cy", last_name: "Chen", company: "Chen Estates", website: "", city: "Reno", state_code: "NV", filename: "nevada/reno/cy-chen", subscription_id: "15", signup_date: "2026-11-03 10:00:00", profession_id: "" },
   [W(4)]: { user_id: String(W(4)), first_name: "Dee", last_name: "Diaz", company: "Diaz Law", website: "https://diaz.example", city: "Miami", state_code: "FL", filename: "florida/miami/dee-diaz", subscription_id: "11", signup_date: "2026-10-01 10:00:00", profession_id: "40" },
-} as Record<number, Record<string, string>>)[bd] ?? createdListing(bd);
+} as Record<number, Record<string, string>>)[bd] ?? imported.get(bd) ?? createdListing(bd);
+// Step 82e: members imported in the website's back office, and every call the stand-in website received
+const imported = new Map<number, Record<string, string>>();
+const siteCalls: string[] = [];
 // Step 82d: a listing the test created on the website can be read back, as on the real website
 function createdListing(bd: number): Record<string, string> | null {
   const f = bdCreated[bd - W(40) - 1];
@@ -44,7 +47,12 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
   }
   if (url.hostname !== "bd.test") throw new Error("unexpected fetch " + url.href);
+  siteCalls.push(url.pathname + url.search);
   if (site === "down") return new Response("bad gateway", { status: 502 });
+  if (url.pathname === "/api/v2/user/get" && url.searchParams.get("property") === "subscription_id") {
+    const rows = [...imported.values()].filter((m) => m.subscription_id === url.searchParams.get("property_value"));
+    return rows.length ? Response.json({ status: "success", message: rows }) : Response.json({ status: "error", message: "User not found" });
+  }
   // Step 82c: the website creates and changes members; what it was sent is kept
   if (url.pathname === "/api/v2/user/get" && url.searchParams.get("property") === "email") {
     // The real website answers an email it does not have with HTTP 200 and status "error", "User not found" (seen on
@@ -156,7 +164,7 @@ Deno.test("connecting: only the Team address makes a team connection, only a tea
   const init = await mcp("/mcp/admin", ownerTok, "initialize", { protocolVersion: "2025-06-18" });
   assertEquals(init.body.result.serverInfo.name, "lawfecta-dela-team");
   const names = ((await mcp("/mcp/admin", ownerTok, "tools/list")).body.result.tools as Array<Record<string, any>>).map((t) => t.name);
-  assertEquals(names, ["pipeline_rules", "pipeline_add", "attorney_find", "attorney_record", "outreach_mark", "pipeline_stalled", "pipeline_gigs", "playbook_prefill", "gig_draft_from_playbook", "claim_batch_status", "claim_batch_check", "claim_listing_fix", "claim_listing_remove", "claim_links_make", "claim_listing_read", "claim_prepare_status", "claim_prepare_save", "claim_links_status", "team_activity", "pipeline_counts"]);
+  assertEquals(names, ["pipeline_rules", "pipeline_add", "attorney_find", "attorney_record", "outreach_mark", "pipeline_stalled", "pipeline_gigs", "playbook_prefill", "gig_draft_from_playbook", "claim_batch_status", "claim_batch_check", "claim_import_check", "claim_listing_fix", "claim_listing_remove", "claim_links_make", "claim_public_links", "claim_listing_read", "claim_prepare_status", "claim_prepare_save", "claim_links_status", "team_activity", "pipeline_counts"]);
   assert(!names.some((n) => /send|email_|post_|hire|pay|delete/.test(n)), "no tool sends, posts, hires, pays or deletes");
   // A team token opens nothing on the members' connector; a member token opens nothing here
   assertEquals((await mcp("/mcp", ownerTok, "tools/list")).status, 401, "the team token is refused by the members' connector");
@@ -171,11 +179,11 @@ Deno.test("connecting: only the Team address makes a team connection, only a tea
   assertEquals(g.shown.role, "growth"); growthTok = g.token;
   const gNames = ((await mcp("/mcp/admin", growthTok, "tools/list")).body.result.tools as Array<Record<string, any>>).map((t) => t.name);
   // Step 82d (Stacey 2026-12-01): with claim.growth_manages Yes, growth also creates, corrects, takes down, makes links and prepares
-  assertEquals(gNames, ["pipeline_rules", "pipeline_add", "attorney_find", "attorney_record", "outreach_mark", "pipeline_stalled", "pipeline_gigs", "claim_batch_status", "claim_batch_check", "claim_listing_fix", "claim_listing_remove", "claim_links_make", "claim_listing_read", "claim_prepare_status", "claim_prepare_save", "claim_links_status", "team_activity", "pipeline_counts"], "growth runs claim listings; preparing playbooks stays the owner's");
+  assertEquals(gNames, ["pipeline_rules", "pipeline_add", "attorney_find", "attorney_record", "outreach_mark", "pipeline_stalled", "pipeline_gigs", "claim_batch_status", "claim_batch_check", "claim_import_check", "claim_listing_fix", "claim_listing_remove", "claim_links_make", "claim_public_links", "claim_listing_read", "claim_prepare_status", "claim_prepare_save", "claim_links_status", "team_activity", "pipeline_counts"], "growth runs claim listings; preparing playbooks stays the owner's");
   await pool.query("update settings set value = 'false' where key = 'claim.growth_manages'");
   const gNo = ((await mcp("/mcp/admin", growthTok, "tools/list")).body.result.tools as Array<Record<string, any>>).map((t) => t.name);
   await pool.query("update settings set value = 'true' where key = 'claim.growth_manages'");
-  assert(gNo.length === 13 && gNo.includes("team_activity") && gNo.includes("claim_listing_read") && !gNo.includes("claim_prepare_save") && gNo.includes("claim_batch_status") && gNo.includes("claim_links_status") && !gNo.includes("claim_links_make") && !gNo.includes("claim_batch_check") && !gNo.includes("claim_listing_remove") && !gNo.includes("playbook_prefill") && !gNo.includes("gig_draft_from_playbook"), "with No, growth reads the pipeline and records outreach; changing claim listings and preparing playbooks is the owner's");
+  assert(gNo.length === 14 && gNo.includes("claim_public_links") && !gNo.includes("claim_import_check") && gNo.includes("team_activity") && gNo.includes("claim_listing_read") && !gNo.includes("claim_prepare_save") && gNo.includes("claim_batch_status") && gNo.includes("claim_links_status") && !gNo.includes("claim_links_make") && !gNo.includes("claim_batch_check") && !gNo.includes("claim_listing_remove") && !gNo.includes("playbook_prefill") && !gNo.includes("gig_draft_from_playbook"), "with No, growth reads the pipeline and records outreach; changing claim listings and preparing playbooks is the owner's");
   for (const m of [support, plainAtt, fl]) {
     const x = await signIn(m, BASE + "/mcp/admin");
     assertEquals([x.shown.role, x.decide.reason, x.token], ["", "not_on_team", ""], "someone without the role cannot approve a team connection");
@@ -591,6 +599,113 @@ Deno.test("Fix (82d review): the daily cap holds across sheets, the job stops wh
   const sent = bdCreated.at(-1)!;
   assert(s6.started === true && sent.email === "zoe@zane.example" && !/[<>]/.test(sent.company) && sent.company.includes("Zane Law"), JSON.stringify(sent.company));
   await pool.query("update feature_switches set state = 'off' where key = 'claim_listings'");
+  await pool.query("update settings set value = '60' where key = 'pipeline.calls_per_minute'");
+});
+
+Deno.test("Step 82e: listings imported in the website's back office are read in one list read for each plan, kept, checked, and managed like the ones Dela AI created", async () => {
+  await pool.query("update feature_switches set state = 'everyone' where key = 'claim_listings'");
+  await pool.query("update settings set value = '600' where key = 'pipeline.calls_per_minute'"); // this test makes many calls in a minute
+  const plansWas = (await one("select value from settings where key = 'claim.plans_by_kind'")).value;
+  await pool.query(`update settings set value = '{"attorney": [15, 21], "freelancer": [6], "agency": [16]}' where key = 'claim.plans_by_kind'`);
+  const imp = (n: number, x: Record<string, string>) => imported.set(W(n), { user_id: String(W(n)), active: "2", listing_type: "Individual", city: "Tulsa", state_code: "OK", signup_date: "2026-12-30 09:00:00", filename: "oklahoma/tulsa/m" + n, phone_number: "918-555-0100", ...x });
+  imp(70, { first_name: "Ida", last_name: "Ivers", company: "Ivers Law", website: "https://ivers.example", subscription_id: "15", email: "ida@ivers.example", search_description: "Family law in Tulsa. Call 918-555-0100" });
+  imp(71, { first_name: "Jo", last_name: "Jung", company: "Ivers Law", website: "https://ivers.example", subscription_id: "21", email: "jo@ivers.example" });
+  imp(72, { first_name: "Kit", last_name: "Kane", subscription_id: "6", email: "kit@kane.example" });
+  imp(73, { first_name: "", last_name: "", company: "Kane Support Co", listing_type: "Company", subscription_id: "6", email: "team@kanesupport.example" });
+  imp(74, { first_name: "Lou", last_name: "Lark", subscription_id: "15", email: "lou@lark.example", active: "3" });
+  imp(75, { first_name: "Mo", last_name: "Moss", subscription_id: "11", email: "mo@moss.example" });
+
+  // Who may: with claim.growth_manages No, growth is refused before the website is read
+  await pool.query("update settings set value = 'false' where key = 'claim.growth_manages'");
+  siteCalls.length = 0;
+  const refused = (await mcp("/mcp/admin", growthTok, "tools/call", { name: "claim_import_check", arguments: {} })).body;
+  assert(refused.error?.code !== undefined && refused.error.code !== -32001, "growth is refused while the setting is No, and not for calling too often: " + JSON.stringify(refused).slice(0, 200));
+  assertEquals((await call("POST", "/admin/claims/import", support.token, {})).status, 403, "another team role is refused in the admin area");
+  assertEquals(siteCalls.length, 0, "a refused read never reaches the website");
+  await pool.query("update settings set value = 'true' where key = 'claim.growth_manages'");
+
+  // The read: one list call for each claim plan, no call for a single member
+  const first = (await mcp("/mcp/admin", growthTok, "tools/call", { name: "claim_import_check", arguments: {} })).body;
+  let r = first.result as Record<string, any>;
+  assertEquals(r?.isError, false, JSON.stringify(first).slice(0, 600));
+  let d = r.structuredContent.result as Record<string, any>, text = String(r.content[0].text);
+  assertEquals([d.read, d.new, d.known, d.pipeline_added, d.complete], [4, 4, 0, 2, true], text);
+  assertEquals(d.by_kind, { attorney: { new: 2, known: 0 }, freelancer: { new: 1, known: 0 }, agency: { new: 1, known: 0 } }, "a second attorney plan counts, and a company on the freelancer plan is an agency");
+  assertEquals(siteCalls.length, 4, "one list read for each of the four claim plans: " + siteCalls.join(" "));
+  assert(siteCalls.every((c) => c.includes("property=subscription_id")), "no single member is read");
+  assert(text.includes("Read 4 claim listings from the website") && text.includes("2 attorneys") && text.includes("1 freelancer") && text.includes("1 agency") && text.includes("No duplicates and nobody who asked not to be listed."), text);
+  assert(text.includes(`${W(70)} | attorney | Ida Ivers | Ivers Law | Tulsa, OK | https://bd.test/claim?m=${W(70)}`), "each new listing with its public link: " + text);
+  assert(text.includes("Nothing was changed on the website and nobody was contacted."), text);
+  const all = JSON.stringify(r);
+  for (const bad of ["@ivers.example", "@kane.example", "918-555", "Lou Lark", "Mo Moss"]) assert(!all.includes(bad), "never in the answer: " + bad);
+  assertEquals(bdCreated.filter((x) => /ivers|kane/.test(String(x.email))).length, 0, "nothing is created on the website");
+  // The attorneys are in the pipeline as "listing built"; the freelancer and the agency are not
+  const found = await data(ownerTok, "attorney_find", { stage: "listing_built", state: "OK" });
+  assertEquals((found.attorneys as Array<Record<string, any>>).map((x) => Number(x.bd_member_id)).sort(), [W(70), W(71)]);
+  assertEquals((await one("select count(*)::int n from pipeline_attorneys where bd_member_id = any($1)", [[W(72), W(73)]])).n, 0);
+  assertEquals((await one("select source, status from claim_batches where id = $1", [d.batch_id])), { source: "import", status: "done" });
+
+  // The same read again keeps nothing new, and the owner's admin button gives the same counts in words
+  d = await data(ownerTok, "claim_import_check");
+  assertEquals([d.read, d.new, d.known, d.pipeline_added, d.batch_id], [4, 0, 4, 0, null]);
+  const adm = (await call("POST", "/admin/claims/import", owner.token, {})).body;
+  assert(adm.ok === true && String(adm.summary).includes("New: 0. Already kept: 4."), JSON.stringify(adm).slice(0, 300));
+
+  // The public links come from the kept copy: no read of the website
+  siteCalls.length = 0;
+  r = await tool(growthTok, "claim_public_links", { kind: "agency" });
+  text = String(r.content[0].text);
+  assert(r.isError === false && text.includes("member number | kind | name | company | place | public link") && text.includes(`${W(73)} | agency | Kane Support Co | Kane Support Co | Tulsa, OK | https://bd.test/claim?m=${W(73)}`), text);
+  const kept = (await call("GET", "/admin/claims/kept?kind=attorney", growth.token)).body;
+  assert(kept.ok === true && (kept.listings as Array<Record<string, any>>).some((x) => x.bd_member_id === W(71) && x.public_link === "https://bd.test/claim?m=" + W(71) && x.source === "import" && x.in_pipeline === true), JSON.stringify(kept).slice(0, 400));
+  assert(!JSON.stringify(kept).includes("@"), "no email address in the list");
+  assertEquals(siteCalls.length, 0, "the list reads Dela AI's kept copy");
+  assertEquals((await call("GET", "/admin/claims/kept", plainAtt.token)).status, 403, "a member does not read it");
+  const links = (await call("GET", "/admin/profile-links", owner.token)).body;
+  assertEquals((links.listings as Array<Record<string, any>>).find((x) => x.bd_member_id === W(73))?.kind, "agency", "the Profile links card says the kind");
+
+  // A claim link for a listing read today needs no second read; any other member is still read
+  siteCalls.length = 0;
+  const made = await data(ownerTok, "claim_links_make", { bd_member_ids: [W(70), W(72), W(75)] });
+  assertEquals((made.links as Array<Record<string, any>>).map((x) => [x.bd_member_id, x.ok, x.reason ?? ""]), [[W(70), true, ""], [W(72), true, ""], [W(75), false, "not_claim"]]);
+  assertEquals((made.links as Array<Record<string, any>>)[0].name, "Ida Ivers");
+  assertEquals(siteCalls, [`/api/v2/user/get/${W(75)}`], "only the member Dela AI does not keep is read");
+
+  // An imported listing is corrected and taken down like one Dela AI created
+  assertEquals((await data(growthTok, "claim_listing_fix", { bd_member_id: W(72), city: "Norman" })).changed, ["city"]);
+  assertEquals([bdUpdated[bdUpdated.length - 1].user_id, bdUpdated[bdUpdated.length - 1].city], [String(W(72)), "Norman"]);
+  // One imported after the last read is kept the first time the team works on it
+  imp(76, { first_name: "Ned", last_name: "Nash", subscription_id: "6", email: "ned@nash.example" });
+  assertEquals((await data(growthTok, "claim_listing_fix", { bd_member_id: W(76), city: "Enid" })).changed, ["city"]);
+  assertEquals((await one("select l.status, b.source from claim_listings l join claim_batches b on b.id = l.batch_id where l.bd_member_id = $1", [W(76)])), { status: "created", source: "import" });
+  assert((await tool(ownerTok, "claim_listing_fix", { bd_member_id: W(75), city: "X" })).isError === true, "a member on a paid plan cannot be changed from here");
+  assert((await tool(ownerTok, "claim_listing_fix", { bd_member_id: W(74), city: "X" })).isError === true, "an inactive listing cannot");
+  assertEquals((await data(ownerTok, "claim_listing_remove", { bd_member_id: W(71), reason: "Asked by phone" })).ok, true);
+  assertEquals([bdUpdated[bdUpdated.length - 1].user_id, bdUpdated[bdUpdated.length - 1].active], [String(W(71)), "3"], "hidden on the website, not deleted");
+  assertEquals((await one("select left_out from pipeline_attorneys where bd_member_id = $1", [W(71)])).left_out, true);
+  imported.get(W(71))!.active = "3";
+
+  // Imported again under a new member number: flagged, and kept out of the pipeline
+  imp(77, { first_name: "Jo", last_name: "Jung", company: "Jung Law", subscription_id: "15", email: "jo.jung@new.example" });
+  imp(78, { first_name: "Ida", last_name: "Ivers", company: "Ivers Law", subscription_id: "15", email: "ida.second@ivers.example" });
+  r = await tool(ownerTok, "claim_import_check");
+  d = r.structuredContent.result as Record<string, any>; text = String(r.content[0].text);
+  assertEquals([d.new, d.pipeline_added], [2, 1], text);
+  assert(text.includes(`Needs a look (2):`) && text.includes(`Member ${W(77)} Jo Jung (attorney): asked not to be listed, so take this listing down`) && text.includes(`Member ${W(78)} Ida Ivers (attorney): the same name and state, or the same email, as another listing (member ${W(70)})`), text);
+  assertEquals((await one("select count(*)::int n from pipeline_attorneys where bd_member_id = $1", [W(77)])).n, 0, "someone who asked not to be listed is not put in the pipeline");
+
+  // The website down: nothing is kept, and the answer says so
+  site = "down";
+  r = await tool(ownerTok, "claim_import_check");
+  site = "ok";
+  assert(r.isError === true && String(r.content[0].text).includes("The website did not answer"), JSON.stringify(r.content));
+  // Switched off: refused before the website is read
+  await pool.query("update feature_switches set state = 'off' where key = 'claim_listings'");
+  siteCalls.length = 0;
+  r = await tool(ownerTok, "claim_import_check");
+  assert(r.isError === true && String(r.content[0].text).includes("switched off") && siteCalls.length === 0, JSON.stringify(r.content));
+  await pool.query("update feature_switches set state = 'everyone' where key = 'claim_listings'");
+  await pool.query("update settings set value = $1 where key = 'claim.plans_by_kind'", [JSON.stringify(plansWas)]);
   await pool.query("update settings set value = '60' where key = 'pipeline.calls_per_minute'");
 });
 

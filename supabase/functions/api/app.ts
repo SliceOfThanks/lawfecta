@@ -11920,12 +11920,16 @@ function teamTools(role = "owner", o: TeamToolOpts = {}) {
     ...(may ? [
       { name: "claim_batch_check", title: "Check rows for claim listings", description: "Takes the rows of a sheet (a CSV the person attached), checks each one, and finds duplicates and people who asked not to be listed. " + (o.atOnce ? "Then Dela AI starts creating the ready rows as claim listings on the Lawfecta website at once, a few at a time, within the daily cap; rows with a problem are not created and come back with the problem. Check the result with claim_batch_status. " : "The batch waits as a draft: NOTHING is created on the website until an owner opens it in the Dela AI admin area (Pipeline page) and clicks \"Create these listings\". ") + "Every row needs an email address. Columns taken: " + CLAIM_COLUMNS.join(", ") + ". kind is freelancer, attorney or agency. source_url is the public page the facts came from. No phone numbers, no bar numbers, no other columns.",
         inputSchema: { type: "object", properties: { rows: { type: "array", items: { type: "object" } }, note: { type: "string" }, request_id: { type: "string" } }, required: ["rows", "request_id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
-      { name: "claim_listing_fix", title: "Correct an unclaimed listing", description: "Corrects the name, company, city, state, website or short description of a claim listing Dela AI created that nobody has claimed yet. Once claimed, the listing belongs to the member.",
+      { name: "claim_import_check", title: "Read new listings from the website", description: "Reads every active listing on a claim plan from the Lawfecta website, in one list read for each plan, after listings were imported in the website's back office. Dela AI keeps each new one, checks it for duplicates and for people who asked not to be listed, and adds every attorney listing to the pipeline as \"listing built\". Returns the counts for attorneys, freelancers and agencies, the listings that need a look, and each new listing with its public link. Run it after an import; running it again changes nothing. Nothing is changed on the website, nobody is contacted, and no email address is returned.",
+        inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
+      { name: "claim_listing_fix", title: "Correct an unclaimed listing", description: "Corrects the name, company, city, state, website or short description of a claim listing that nobody has claimed yet, whether Dela AI created it or it was imported in the website's back office. Once claimed, the listing belongs to the member.",
         inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" }, first_name: { type: "string" }, last_name: { type: "string" }, company: { type: "string" }, city: { type: "string" }, state: { type: "string" }, website: { type: "string" }, description: { type: "string" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
-      { name: "claim_listing_remove", title: "Take an unclaimed listing down", description: "Takes down a claim listing Dela AI created, when the person asks, and remembers them so they are not listed again. The listing is hidden on the website, not deleted.",
+      { name: "claim_listing_remove", title: "Take an unclaimed listing down", description: "Takes down a claim listing nobody has claimed, when the person asks, and remembers them so they are not listed again. It works for a listing Dela AI created and for one imported in the website's back office. The listing is hidden on the website, not deleted.",
         inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" }, reason: { type: "string" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true } },
-      { name: "claim_links_make", title: "Make claim links", description: "Makes a private claim link for each listing on a claim plan, by its website member number (up to 50). Each link opens the Dela AI claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one for that listing. The links are shown once: put them in your outreach. Nothing is sent to anyone.",
+      { name: "claim_links_make", title: "Make claim links", description: "Makes a private claim link for each listing on a claim plan, by its website member number (up to 50). A listing read with claim_import_check in the last day needs no second read of the website. Each link opens the Dela AI claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one for that listing. The links are shown once: put them in your outreach. Nothing is sent to anyone.",
         inputSchema: { type: "object", properties: { bd_member_ids: { type: "array", items: { type: "integer" } } }, required: ["bd_member_ids"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } }] : []),
+    { name: "claim_public_links", title: "Claim listings and their public links", description: "Lists the claim listings Dela AI keeps (created by Dela AI or read from the website with claim_import_check), each with its website member number, kind (attorney, freelancer or agency), name, company, place and public link. The public link is the listing's claim page, the same for everyone who opens it; it is not a private claim link. Reads Dela AI's kept copy, not the website. Filter by kind or by words; up to 500 a call, with offset for more. Never returns an email address.",
+      inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["attorney", "freelancer", "agency"] }, q: { type: "string", description: "Words in the name, company, city or member number" }, include_claimed: { type: "boolean", description: "Also list the ones already claimed" }, limit: { type: "integer" }, offset: { type: "integer" } } }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
     { name: "claim_listing_read", title: "Read a claim listing", description: "What a claim listing has now: the website listing (name, company, headline, summary, place, categories; never email or phone) and the sections the team has prepared for it, with their status. Use it before preparing a listing.",
       inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
     { name: "claim_prepare_status", title: "Prepared claim listings", description: "Every claim listing the team has prepared: draft or approved, which sections, and whether it has been claimed.",
@@ -12003,12 +12007,12 @@ async function pipelineDeliver(ctx: Ctx, s: Session) {
 // creates the listings a few at a time. No welcome email is asked for, and the password made for a listing is thrown away.
 const CLAIM_COLUMNS = ["kind", "first_name", "last_name", "company", "city", "state", "country", "website", "category", "description", "source_url", "email"];
 const CLAIM_WORDS: Record<string, string> = { claims_off: "Creating claim listings is switched off. An owner turns it on in the admin area, Switches (\"Create claim listings on the website\").", no_rows: "Give at least one row.", too_many_rows: "That is more rows than one batch takes. Send fewer rows at a time.",
-  not_found: "No batch has that ID.", not_a_claim_listing: "That member is not a claim listing Dela AI created.", removed: "That listing was taken down, so it cannot be changed.", already_claimed: "That listing has been claimed. It belongs to the member now and cannot be changed or taken down from here.", request_id_needed: "Give a request_id, so the same call sent twice is kept once." };
+  not_found: "No batch has that ID.", not_a_claim_listing: "That member is not an active listing on a claim plan.", no_claim_plans: "No claim plan is set. An owner sets the plan numbers in the admin area, Settings, section Pipeline.", no_api_key: "The website's API key is not set.", website_unreachable: "The website did not answer. Try again in a minute.", removed: "That listing was taken down, so it cannot be changed.", already_claimed: "That listing has been claimed. It belongs to the member now and cannot be changed or taken down from here.", request_id_needed: "Give a request_id, so the same call sent twice is kept once." };
 async function claimCheckRows(ctx: Ctx, list: unknown): Promise<Array<Record<string, string>>> {
   const cats = await rpc<Record<string, any>>(ctx, "dela_categories", {}).catch(() => null);
   const tops = new Map<string, string>();
   for (const t of (Array.isArray(cats?.tops) ? cats!.tops : []) as Array<[string, string]>) { tops.set(String(t[1]).toLowerCase(), String(t[0])); tops.set(String(t[0]).toLowerCase(), String(t[0])); }
-  const plans = (await rpc<Record<string, any>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
+  const plans = (await claimPlans(ctx)).first;
   const https = (v: string) => /^https:\/\/[^\s<>"]+\.[^\s<>"]+$/i.test(v);
   return (Array.isArray(list) ? list : []).map((raw) => {
     const x = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, problems: string[] = [];
@@ -12280,9 +12284,81 @@ async function moveCreate(ctx: Ctx, payload: Record<string, any>): Promise<{ ok:
   if (more) await rpc(ctx, "dela_job_enqueue", { p_kind: "move_create", p_payload: { run, turn: turn + 1 }, p_run_at: new Date(Date.now() + 20000).toISOString(), p_idem: "move_create:" + run + ":" + (turn + 1), p_person: null });
   return { ok: true };
 }
+// ---------- Step 82e, release 1: listings imported in the website's back office (docs/briefs/step-82e-prepared-process-pack.md) ----------
+// One website member as a row for the kept copy. The email is kept for the duplicate check and is never returned.
+function claimImportRow(m: Record<string, unknown>): Record<string, string> {
+  const p = claimPick(m), t = (v: unknown, n: number) => htmlToText(v, n).split("\n").join(" ").trim();
+  return { bd_member_id: String(Math.trunc(Number(m.user_id)) || 0), plan_id: String(Math.trunc(Number(m.subscription_id)) || 0), listing_type: t(m.listing_type, 20), first_name: p.first_name, last_name: p.last_name, company: p.company,
+    city: p.city, state: p.state, website: p.website, description: p.headline, email: t(m.email, 200).toLowerCase(), listing_path: t(m.filename, 200),
+    listed_at: /^\d{4}-\d{2}-\d{2}/.test(String(m.signup_date ?? "")) ? String(m.signup_date).slice(0, 10) : "" };
+}
+// "Read new listings from the website": one list read for each claim plan (100 listings a call). Every active listing on a
+// claim plan is kept, checked for duplicates and for people who asked not to be listed, and an attorney listing joins the
+// pipeline as "listing built". Nothing is changed on the website and nobody is contacted.
+async function claimImport(ctx: Ctx, actor: string) {
+  // Permission and the switch are checked before the website is read (the database checks again when it saves)
+  const may = await rpc<Record<string, any>>(ctx, "dela_claim_listing_of", { p_actor: actor, p_bd: 0 });
+  if (may?.reason === "claims_off") return { ok: false, reason: "claims_off" };
+  const plans = await claimPlans(ctx), site = (await setting(ctx, "site.url", "")).replace(/\/+$/, ""), key = ctx.deps.env("BD_API_KEY");
+  if (!plans.all.length) return { ok: false, reason: "no_claim_plans" };
+  if (!key) return { ok: false, reason: "no_api_key" };
+  const max = Math.min(Math.max(Number(await setting(ctx, "claim.import_max", "2000")) || 2000, 100), 20000);
+  const rows: Array<Record<string, string>> = [], notRead: number[] = [];
+  for (const plan of plans.all) {
+    const r = await bdList(f(ctx), site, key, "/api/v2/user/get?property=subscription_id&property_value=" + plan, Math.ceil(max / 100));
+    if (!r.ok) { if (r.status !== 404) notRead.push(plan); continue; }
+    for (const m of r.data) if (String(m.subscription_id) === String(plan) && String(m.active ?? "") === "2" && Number(m.user_id) > 0) rows.push(claimImportRow(m));
+  }
+  if (!rows.length && notRead.length) return { ok: false, reason: "website_unreachable" };
+  const sum: Record<string, number> = { read: 0, new: 0, known: 0, claimed: 0, pipeline_added: 0 }, byKind: Record<string, { new: number; known: number }> = {};
+  const flagged: Array<Record<string, any>> = [], fresh: Array<Record<string, any>> = [], batches: string[] = [];
+  for (let i = 0; i < rows.length; i += 200) {
+    const r = await rpc<Record<string, any>>(ctx, "dela_claim_import_save", { p_actor: actor, p_rows: rows.slice(i, i + 200) });
+    if (!r?.ok) return r;
+    for (const k of Object.keys(sum)) sum[k] += Number(r[k]) || 0;
+    for (const [k, v] of Object.entries((r.by_kind ?? {}) as Record<string, { new: number; known: number }>)) byKind[k] = { new: (byKind[k]?.new ?? 0) + (Number(v.new) || 0), known: (byKind[k]?.known ?? 0) + (Number(v.known) || 0) };
+    flagged.push(...((r.flagged ?? []) as Array<Record<string, any>>)); fresh.push(...((r.new_listings ?? []) as Array<Record<string, any>>));
+    if (r.batch_id) batches.push(String(r.batch_id));
+  }
+  return { ok: true, complete: notRead.length === 0, plans_not_read: notRead, ...sum, by_kind: byKind, batch_id: batches[0] ?? null, flagged, new_listings: fresh.map((x) => ({ ...x, public_link: site + "/claim?m=" + x.bd_member_id })), claim_base: site + "/claim?m=" };
+}
+// The kept copy with each listing's public link: no read of the website
+async function claimKept(ctx: Ctx, actor: string, a: Record<string, any>) {
+  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, "");
+  const r = await rpc<Record<string, any>>(ctx, "dela_claim_kept", { p_actor: actor, p: { kind: ["attorney", "freelancer", "agency"].includes(String(a.kind)) ? String(a.kind) : "", q: str(a.q, 100), only_unclaimed: a.include_claimed === true || a.include_claimed === "true" ? "false" : "true", limit: String(int(a.limit) ?? 200), offset: String(int(a.offset) ?? 0) } });
+  if (!r?.ok) return r;
+  return { ...r, listings: ((r.listings ?? []) as Array<Record<string, any>>).map((x) => ({ ...x, public_link: site + "/claim?m=" + x.bd_member_id })) };
+}
+// A listing made in the website's back office is kept the first time the team works on it, so the claim tools take
+// every unclaimed listing on a claim plan, whoever created it
+async function claimListingOf(ctx: Ctx, actor: string, bd: number) {
+  let l = await rpc<Record<string, any>>(ctx, "dela_claim_listing_of", { p_actor: actor, p_bd: bd });
+  if (!l?.ok && l?.reason === "not_a_claim_listing" && bd > 0) {
+    const live = await claimListingLive(ctx, bd);
+    if (live.ok) {
+      const kept = await rpc<Record<string, any>>(ctx, "dela_claim_import_save", { p_actor: actor, p_rows: [claimImportRow(live.member)] });
+      if (kept?.ok) l = await rpc<Record<string, any>>(ctx, "dela_claim_listing_of", { p_actor: actor, p_bd: bd });
+    }
+  }
+  return l;
+}
+const IMPORT_FLAGS: Record<string, string> = { asked_not_to_be_listed: "asked not to be listed, so take this listing down", duplicate: "the same name and state, or the same email, as another listing", already_a_member: "a Dela AI member already has this email address", taken_down_before: "taken down before, and active on the website again" };
+const KIND_WORDS: Record<string, [string, string]> = { attorney: ["attorney", "attorneys"], freelancer: ["freelancer", "freelancers"], agency: ["agency", "agencies"] };
+function claimImportText(r: Record<string, any>): string {
+  const kinds = Object.entries((r.by_kind ?? {}) as Record<string, { new: number; known: number }>).map(([k, v]) => plural(v.new + v.known, KIND_WORDS[k]?.[0] ?? k, KIND_WORDS[k]?.[1] ?? k + "s")).join(", ");
+  const flagged = (r.flagged ?? []) as Array<Record<string, any>>, fresh = (r.new_listings ?? []) as Array<Record<string, any>>;
+  return `Read ${plural(Number(r.read) || 0, "claim listing")} from the website` + (kinds ? ` (${kinds})` : "") + `. New: ${r.new}. Already kept: ${r.known}. Attorneys added to the pipeline as "listing built": ${r.pipeline_added}.`
+    + (r.complete ? "" : ` The website did not answer for plan ${(r.plans_not_read as number[]).join(", ")}, so this read is not complete. Try again in a minute.`)
+    + (flagged.length ? `\nNeeds a look (${flagged.length}):\n` + flagged.slice(0, 100).map((x) => `- Member ${x.bd_member_id} ${x.name} (${x.kind}): ` + ((x.flags ?? []) as string[]).map((k) => IMPORT_FLAGS[k] ?? k).join("; ") + (x.other_bd_member_id ? ` (member ${x.other_bd_member_id})` : "")).join("\n") : "\nNo duplicates and nobody who asked not to be listed.")
+    + (fresh.length ? `\nNew listings and their public links:\n` + claimKeptText(fresh.slice(0, 200)) + (fresh.length > 200 ? `\n${fresh.length - 200} more: list them with claim_public_links.` : "") : "")
+    + "\nNothing was changed on the website and nobody was contacted.";
+}
+function claimKeptText(rows: Array<Record<string, any>>): string {
+  return "member number | kind | name | company | place | public link\n" + rows.map((x) => [x.bd_member_id, x.kind, x.name, x.company || "", [x.city, x.state].filter(Boolean).join(", "), x.public_link].join(" | ")).join("\n");
+}
 async function claimFix(ctx: Ctx, actor: string, a: Record<string, any>) {
   const bd = Math.trunc(Number(a.bd_member_id)) || 0;
-  const l = await rpc<Record<string, any>>(ctx, "dela_claim_listing_of", { p_actor: actor, p_bd: bd });
+  const l = await claimListingOf(ctx, actor, bd);
   if (!l?.ok) throw new ToolError(CLAIM_WORDS[String(l?.reason)] ?? "Dela AI refused this: " + String(l?.reason ?? "unknown"));
   const fields: Record<string, string> = {}, map: Record<string, [string, number]> = { first_name: ["first_name", 80], last_name: ["last_name", 80], company: ["company", 160], city: ["city", 80], state: ["state_code", 2], website: ["website", 300], description: ["search_description", 170] };
   for (const [k, [to, n]] of Object.entries(map)) if (typeof a[k] === "string" && a[k].trim()) fields[to] = htmlToText(a[k], n).split("\n").join(" ").split("<").join("").split(">").join("").trim();
@@ -12296,7 +12372,7 @@ async function claimFix(ctx: Ctx, actor: string, a: Record<string, any>) {
 }
 async function claimRemove(ctx: Ctx, actor: string, a: Record<string, any>) {
   const bd = Math.trunc(Number(a.bd_member_id)) || 0;
-  const l = await rpc<Record<string, any>>(ctx, "dela_claim_listing_of", { p_actor: actor, p_bd: bd });
+  const l = await claimListingOf(ctx, actor, bd);
   if (!l?.ok) throw new ToolError(CLAIM_WORDS[String(l?.reason)] ?? "Dela AI refused this: " + String(l?.reason ?? "unknown"));
   // Taken down on the website (set to canceled, which hides it), never deleted
   const r = await bdUpdate(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), bd, { active: "3" });
@@ -12319,13 +12395,31 @@ function claimHint(email: string): string {
 }
 // Which kind of listing a website member is: the row DELA made says it; otherwise the claim plan does, and on the
 // freelancer claim plan a company listing is an agency
-function claimKind(m: Record<string, unknown>, plans: Record<string, unknown>, known: string | null): string | null {
+function claimKind(m: Record<string, unknown>, plans: ClaimPlans, known: string | null): string | null {
   if (known === "freelancer" || known === "attorney" || known === "agency") return known;
-  const plan = Number(m.subscription_id) || 0;
-  if (plan && plan === Number(plans.attorney)) return "attorney";
-  if (plan && plan === Number(plans.agency)) return "agency";
-  if (plan && plan === Number(plans.freelancer)) return String(m.listing_type ?? "").toLowerCase() === "company" ? "agency" : "freelancer";
+  const kind = claimPlanKind(plans, Number(m.subscription_id) || 0);
+  if (kind === "freelancer") return String(m.listing_type ?? "").toLowerCase() === "company" ? "agency" : "freelancer";
+  return kind;
+}
+// Step 82e: the claim plans are a list for each kind (setting claim.plans_by_kind). "first" is the plan new listings are
+// created on. An answer in the older shape (one number for each kind) is read too.
+export type ClaimPlans = { lists: Record<string, number[]>; all: number[]; first: Record<string, number> };
+export function claimPlansOf(lists: unknown, old?: unknown): ClaimPlans {
+  const src = (lists && typeof lists === "object" ? lists : old && typeof old === "object" ? old : {}) as Record<string, unknown>;
+  const out: ClaimPlans = { lists: {}, all: [], first: {} };
+  for (const k of ["attorney", "freelancer", "agency"]) {
+    const list = (Array.isArray(src[k]) ? src[k] as unknown[] : [src[k]]).map((x) => Math.trunc(Number(x))).filter((n) => n > 0 && !out.all.includes(n));
+    out.lists[k] = [...new Set(list)]; out.first[k] = out.lists[k][0] ?? 0; out.all.push(...out.lists[k]);
+  }
+  return out;
+}
+function claimPlanKind(plans: ClaimPlans, plan: number): string | null {
+  if (!plan) return null;
+  for (const k of ["attorney", "freelancer", "agency"]) if (plans.lists[k].includes(plan)) return k;
   return null;
+}
+async function claimPlans(ctx: Ctx): Promise<ClaimPlans> {
+  return claimPlansOf(await rpc<Record<string, unknown>>(ctx, "dela_claim_plan_lists", {}).catch(() => null));
 }
 // The listing fields DELA keeps for the profile. No email, phone, address or login.
 export function claimPick(m: Record<string, unknown>) {
@@ -12352,11 +12446,10 @@ async function claimTarget(ctx: Ctx, c: string, m: string): Promise<ClaimTarget>
   const r = await bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), bd);
   if (!r.ok) return { ok: false, reason: r.status === 404 ? "removed" : "website_unreachable" };
   const mem = r.data as Record<string, unknown>;
-  const plans = (open.plans ?? {}) as Record<string, unknown>;
-  const claimPlans = Object.values(plans).map(Number).filter((n) => n > 0);
+  const plans = claimPlansOf(open.plan_lists, open.plans);
   // Answer 3: a link lives until the listing is taken down or made inactive on the website
   if (String(mem.active ?? "") !== "2") return { ok: false, reason: "inactive" };
-  if (!claimPlans.includes(Number(mem.subscription_id) || 0)) return { ok: false, reason: "not_claim" };
+  if (!plans.all.includes(Number(mem.subscription_id) || 0)) return { ok: false, reason: "not_claim" };
   const kind = claimKind(mem, plans, open.kind ?? null);
   if (!kind) return { ok: false, reason: "not_claim" };
   return { ok: true, bd, via: String(open.via), kind, email: String(mem.email ?? "").trim().toLowerCase(), member: mem, open };
@@ -12453,20 +12546,28 @@ async function claimPublicRemove(ctx: Ctx) {
 async function claimLinksMake(ctx: Ctx, actor: string, ids: unknown) {
   const list = [...new Set((Array.isArray(ids) ? ids : String(ids ?? "").split(/[\s,;]+/)).map((x) => Math.trunc(Number(x))).filter((x) => x > 0))].slice(0, 50);
   if (!list.length) return { ok: false, reason: "bad_member_id" };
-  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, ""), plans = (await rpc<Record<string, unknown>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
-  const claimPlans = Object.values(plans).map(Number).filter((n) => n > 0), out: Array<Record<string, unknown>> = [];
+  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, ""), plans = await claimPlans(ctx), out: Array<Record<string, unknown>> = [];
+  // Step 82e: a listing read from the website a short while ago (claim.import_fresh_hours) needs no second read.
+  // The claim page reads the listing again at the moment someone opens the link.
+  const fresh = ((await rpc<Record<string, string>>(ctx, "dela_claim_fresh", { p_ids: list }).catch(() => null)) ?? {}) as Record<string, string>;
+  let reads = 0;
   for (const bd of list) {
-    const m = await bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), bd);
-    if (!m.ok) { out.push({ bd_member_id: bd, ok: false, reason: m.status === 404 ? "not_on_website" : "website_unreachable" }); continue; }
-    const mem = m.data as Record<string, unknown>;
-    if (String(mem.active ?? "") !== "2") { out.push({ bd_member_id: bd, ok: false, reason: "inactive" }); continue; }
-    if (!claimPlans.includes(Number(mem.subscription_id) || 0)) { out.push({ bd_member_id: bd, ok: false, reason: "not_claim" }); continue; }
+    let name = "";
+    if (typeof fresh[String(bd)] === "string") name = fresh[String(bd)];
+    else {
+      reads++;
+      const m = await bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), bd);
+      if (!m.ok) { out.push({ bd_member_id: bd, ok: false, reason: m.status === 404 ? "not_on_website" : "website_unreachable" }); continue; }
+      const mem = m.data as Record<string, unknown>;
+      if (String(mem.active ?? "") !== "2") { out.push({ bd_member_id: bd, ok: false, reason: "inactive" }); continue; }
+      if (!plans.all.includes(Number(mem.subscription_id) || 0)) { out.push({ bd_member_id: bd, ok: false, reason: "not_claim" }); continue; }
+      name = [htmlToText(mem.first_name, 80), htmlToText(mem.last_name, 80)].filter(Boolean).join(" ") || htmlToText(mem.company, 160);
+    }
     const code = b64url(crypto.getRandomValues(new Uint8Array(18)));
     const r = await rpc<Record<string, any>>(ctx, "dela_claim_link_make", { p_actor: actor, p_bd: bd, p_hash: await claimLinkHash(code) });
-    out.push(r?.ok ? { bd_member_id: bd, ok: true, name: [htmlToText(mem.first_name, 80), htmlToText(mem.last_name, 80)].filter(Boolean).join(" ") || htmlToText(mem.company, 160), url: site + "/claim?c=" + code }
-      : { bd_member_id: bd, ok: false, reason: r?.reason ?? "refused" });
+    out.push(r?.ok ? { bd_member_id: bd, ok: true, name, url: site + "/claim?c=" + code } : { bd_member_id: bd, ok: false, reason: r?.reason ?? "refused" });
   }
-  return { ok: true, links: out };
+  return { ok: true, links: out, website_reads: reads };
 }
 
 // ---------- Step 101 final pass: the claim page shows the Talent profile, and the team prepares the rest ----------
@@ -12563,7 +12664,7 @@ export function claimPrepareCheck(raw: Record<string, unknown>, lim: Record<stri
 }
 // The website listing behind a member number, only when it is a claim listing that is active
 async function claimListingLive(ctx: Ctx, bd: number): Promise<{ ok: true; member: Record<string, unknown>; kind: string } | { ok: false; reason: string }> {
-  const plans = (await rpc<Record<string, unknown>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
+  const plans = await claimPlans(ctx);
   const m = await bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), bd);
   if (!m.ok) return { ok: false, reason: m.status === 404 ? "not_on_website" : "website_unreachable" };
   const mem = m.data as Record<string, unknown>;
@@ -12610,8 +12711,7 @@ async function publicProfile(ctx: Ctx) {
   if (!m.ok) return json(ctx, { ok: false, reason: m.status === 404 ? "not_found" : "website_unreachable" });
   const mem = m.data as Record<string, unknown>;
   if (String(mem.active ?? "") !== "2") return json(ctx, { ok: false, reason: "not_found" });
-  const plans = (await rpc<Record<string, unknown>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
-  if (Object.values(plans).map(Number).filter((n) => n > 0).includes(Number(mem.subscription_id) || 0)) return json(ctx, { ok: true, mode: "claim" });
+  if ((await claimPlans(ctx)).all.includes(Number(mem.subscription_id) || 0)) return json(ctx, { ok: true, mode: "claim" });
   const r = await rpc<Record<string, any>>(ctx, "dela_public_profile", { p_bd: bd });
   if (r?.mode === "profile") {
     await withPhotos(ctx, [r]);
@@ -12631,17 +12731,17 @@ async function publicProfile(ctx: Ctx) {
 async function profileLinks(ctx: Ctx, actor: string) {
   await rpc(ctx, "dela_claim_prepared_list", { p_actor: actor });
   const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, ""), key = ctx.deps.env("BD_API_KEY");
-  const plans = (await rpc<Record<string, unknown>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
+  const plans = await claimPlans(ctx);
   const out: Array<Record<string, unknown>> = [];
   let complete = true;
-  for (const plan of [...new Set(Object.values(plans).map(Number).filter((n) => n > 0))]) {
+  for (const plan of plans.all) {
     const r = await bdList(f(ctx), site, key, "/api/v2/user/get?property=subscription_id&property_value=" + plan, 20);
     if (!r.ok) { if (r.status !== 404) complete = false; continue; }
     for (const m of r.data) {
       if (String(m.subscription_id) !== String(plan) || String(m.active ?? "") !== "2") continue;
       const p = claimPick(m), bd = Number(m.user_id) || 0;
       if (!bd) continue;
-      out.push({ bd_member_id: bd, name: [p.first_name, p.last_name].filter(Boolean).join(" ") || p.company, company: p.company, city: p.city, state: p.state, url: site + "/claim?m=" + bd });
+      out.push({ bd_member_id: bd, kind: claimKind(m, plans, null) ?? "", name: [p.first_name, p.last_name].filter(Boolean).join(" ") || p.company, company: p.company, city: p.city, state: p.state, url: site + "/claim?m=" + bd });
     }
   }
   out.sort((a, b) => Number(b.bd_member_id) - Number(a.bd_member_id));
@@ -12745,6 +12845,13 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     return { text: `Saved ${r.saved}` + (live ? ". They show on the claim page now." : " as drafts.") + res.filter((x) => !x.ok).map((x) => ` ${x.bd_member_id}: ${(x.problems as string[]).join(" ")}`).join("") + (r.next ? " " + r.next : ""), data: r };
   }
   if (name === "claim_links_status") return done(await rpc(ctx, "dela_claim_links", { p_actor: w.person_id }), (r) => `${(r.links as unknown[]).length} links, ${(r.claims as unknown[]).length} claimed.`);
+  if (name === "claim_public_links") return done(await claimKept(ctx, w.person_id, a), (r) => `${plural(Number(r.total) || 0, "claim listing")}` + ((r.listings as unknown[]).length < Number(r.total) ? `, ${(r.listings as unknown[]).length} shown (use offset for more)` : "") + (r.last_read_at ? `. Last read from the website: ${String(r.last_read_at).slice(0, 16).replace("T", " ")} UTC.` : ". Nothing was read from the website yet: run claim_import_check.") + ((r.listings as unknown[]).length ? "\n" + claimKeptText(r.listings as Array<Record<string, any>>) : ""));
+  if (name === "claim_import_check") {
+    if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner can do this.");
+    const r = await claimImport(ctx, w.person_id);
+    if (!r?.ok) throw new ToolError(CLAIM_WORDS[String(r?.reason)] ?? "Dela AI refused this: " + String(r?.reason ?? "unknown"));
+    return { text: claimImportText(r), data: r };
+  }
   if (name === "claim_links_make") {
     if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner makes claim links.");
     const r = await claimLinksMake(ctx, w.person_id, a.bd_member_ids);
@@ -12942,6 +13049,7 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/claim-links": (c, a) => rpc(c, "dela_claim_links", { p_actor: a }),
   "/admin/claim-prepared": (c, a) => rpc(c, "dela_claim_prepared_list", { p_actor: a }),
   "/admin/profile-links": (c, a) => profileLinks(c, a),
+  "/admin/claims/kept": (c, a) => claimKept(c, a, { kind: c.url.searchParams.get("kind") ?? "", limit: 500 }),
   "/admin/claim-prepared/preview": (c, a) => claimPreparedPreview(c, a, Math.trunc(Number(c.url.searchParams.get("bd"))) || 0),
   "/admin/referrals": (c, a) => rpc(c, "dela_admin_referrals", { p_actor: a }),
   // Step 90a: the member move. key_set says only whether the old site's key exists, never the key.
@@ -13214,6 +13322,7 @@ const ADMIN_POST: Record<string, AdminRoute> = {
   "/admin/move/plan": (c, a) => rpc(c, "dela_move_plan_set", { p_actor: a, p_old: need(int(c.body.old_plan), "bad_plan"), p_new: c.body.skip === true ? null : int(c.body.new_plan), p_skip: c.body.skip === true }),
   "/admin/move/category": (c, a) => rpc(c, "dela_move_category_set", { p_actor: a, p_kind: c.body.kind === "p" ? "p" : "s", p_id: need(int(c.body.id), "bad_category"), p_new_key: str(c.body.new_key, 20) }),
   "/admin/claim-links/make": (c, a) => claimLinksMake(c, a, c.body.bd_member_ids),
+  "/admin/claims/import": async (c, a) => { const r = await claimImport(c, a); return r?.ok ? { ...r, summary: claimImportText(r) } : r; },
   "/admin/claim-prepared/set": (c, a) => rpc(c, "dela_claim_prepared_set", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_approve: c.body.approve === true }),
   "/admin/claims/approve": (c, a) => rpc(c, "dela_claim_batch_approve", { p_actor: a, p_id: need(uuid(c.body.id)) }),
   "/admin/claims/cancel": (c, a) => rpc(c, "dela_claim_batch_cancel", { p_actor: a, p_id: need(uuid(c.body.id)) }),
