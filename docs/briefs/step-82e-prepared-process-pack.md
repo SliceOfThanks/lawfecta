@@ -60,6 +60,13 @@ Stacey's words: "for attornreys (1) attorneys - upload csv in BD and it populate
 ### Time to the Lawfecta Team
 An estimate, not a measurement. With the agents above: release 1 one working day, release 2 two working days, release 3 one working day, so about four working days from the word to build until all three are on for the Lawfecta Team, and one day until the first. Without agents the earlier figure stands (five and a half to seven). Each release also waits for one agent check run by Stacey.
 
+### Correction of 2027-01-01 (Stacey): website categories do not apply to attorneys
+Stacey: "for attorneys the way you set up does not work because top categories dont apply to them". The website's top categories are freelancer service types (Paralegal Services, Law Clerk Services, Virtual Assistant & Admin Support and the like); practice areas such as Family Law sit under them as sub categories of a service. An attorney listing has no top category.
+- Today the SOP subject is picked from the listing's top category, so every attorney gets the default subject ("Take in a new client").
+- In this plan the attorney's practice area comes only from the setup CSV (column practice_area), never from a website category. Empty means no practice area, and a "matter_opening" SOP is then worded in general terms. The rule "Empty: the listing's category" in the attorney CSV table below no longer applies.
+- The pipeline keeps the practice area from the setup CSV, so the Pipeline page and `attorney_find` can filter by it.
+- The attorney import file for the website has no profession_name and no services column.
+
 ## Who
 - Stacey (owner) and everyone with the team role "Growth" (Michelle), each in her own Claude or ChatGPT through the Lawfecta Team connector (/mcp/admin).
 - The people listed: attorneys, freelancers and agencies with a claim listing on Lawfecta (www.lawfecta.co).
@@ -89,7 +96,7 @@ In one Claude chat, the person attaches the setup CSV and the connector does fou
 | sops | Up to 3 subject keys from the list, in order, separated by a semicolon. Empty: "intake". |
 | checklists | The subject keys that get a checklist. Empty: none. |
 | heading | The heading's name. Empty: "New client intake" when every SOP is an intake subject, otherwise "Firm processes". Not used for a single document. |
-| practice_area | The firm's practice area, for the wording of the SOPs. Empty: the listing's category. |
+| practice_area | The firm's practice area, for the wording of the SOPs. Free text, for example Family Law. Not taken from a website category. Empty: none. |
 | roles | Who works at the firm, for example "Attorney; Paralegal; Intake specialist". |
 | software | The tools the firm uses. |
 | details | Free text about how the firm works: who it serves, how clients reach it, what happens first. Up to 20,000 characters. |
