@@ -759,7 +759,7 @@ Check 150-3 now reads: "View details" opens the product's own page inside Dela A
 | FIX-PREVIEW-1 | "Recipient Review & Acceptance" opens for a gig draft that hands over a whole document (it showed "That did not work") | Stacey, as the test attorney, opens her draft "Website Form Intake Calls and Consultation Booking" in Ask Dela AI and clicks through to the review page | Not yet | Released 2026-12-29 (record 94) |
 | 155-1 | Community, "Articles": the real blog articles show with their pictures and audience tags ("For Attorneys", "For Freelancers", "For Agencies"), and "Read the article" opens the article's own page on www.lawfecta.co/blog | Her agent's report on docs/tests/step-155-community-blog-check.md, steps 3 to 6 and 11 | Not yet | Released to the Lawfecta Team 2026-12-31 (record 95). The website's field names for the address, the keywords and the picture are taken from other post types; a wrong name shows as no tags, no picture, or a link that opens the blog's first page |
 
-## Step 156: the attack test fixes (built 2026-12-31, not released yet)
+## Step 156: the attack test fixes (released 2026-12-31, record 97)
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|

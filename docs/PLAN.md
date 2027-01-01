@@ -4,11 +4,12 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
-## Newest (2026-12-31): step 156, the attack test and its fixes. Built and tested locally, NOT released (docs/briefs/step-156-attack-test.md)
-- Waiting on Stacey: her words to release migration 0920 and the server function (the critical payment finding is on the site today); the six new limits; the 8 findings left open in the brief.
-- Needs testing after release: pilot checks 156-1 to 156-3.
-- Needs work: close old Stripe Checkout pages when a change order is signed; end a connected AI app's access when the website account goes; "bad request" in place of "server error" for garbage values; count the free first draft before it is written.
-- Next: release, then the open findings in the order above.
+## Newest (2026-12-31): step 156, the attack test and its fixes. RELEASED for every member (record 97, bc42a4b6; docs/briefs/step-156-attack-test.md)
+- Waiting on Stacey: the six new limits (confirm or change); the findings left open in the brief.
+- Needs testing: pilot checks 156-1 to 156-3.
+- Needs work, from AI review 170 (STATUS.md lists them): fee sums above about $28,600; the attorney fee after a change order before the first payment; the "given" list of a removed team member; claim codes used up by a stranger; the six settings in config/decisions.json.
+- Needs work, from the attack test: close old Stripe Checkout pages when a change order is signed; end a connected AI app's access when the website account goes; "bad request" in place of "server error" for garbage values; count the free first draft before it is written.
+- Next: the two fee items first.
 
 ## Newest (2026-12-31): step 155, Community's "Articles" tab lists the Lawfecta blog. RELEASED to the Lawfecta Team as record 95, the site runs f54ce18c (STATUS.md)
 - Done: the brief, migration 0910 (switch community_blog, two settings), the live read from the website, the list with "Browse by audience" and "Topic", the help guide (wave 127), the tests, the check file.

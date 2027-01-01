@@ -23,6 +23,32 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-31 · Version step 156 (release 97) · Security fixes and safer limits
+For: attorneys, freelancers and agencies.
+Where: Live, on Lawfecta (www.lawfecta.co), for every member.
+
+Summary: Lawfecta ran a full security test of Dela AI and fixed what it found. Payments, AI use, invitations and file handling are safer. Nothing looks different on your screens.
+
+What is new:
+- Payments after a change order: if a payment page was opened before both of you signed a change order, and it is paid afterwards, Dela AI no longer counts it for the changed milestone. The payment is refunded in full to the attorney, who gets the notice "A payment is being refunded". The button that pays the milestone on the project page (https://www.lawfecta.co/dela?tab=projects) then opens a new payment page for the current amount. Why it helps: the amount paid always matches the amount both of you signed.
+- Larger agreements: an agreement of about $2,900 or more with two or more milestones can now be signed. Before, signing stopped with an error.
+- Canceling: an engagement cannot be canceled while a paid milestone waits on changes the attorney asked for. Finish the review or open a dispute first. Why it helps: money held for delivered work always has a way out.
+- Dela AI actions: sending the same request twice by accident (a double click) still counts once. Sending it more often counts each time.
+- Library invitations (https://www.lawfecta.co/dela?tab=library): a member can send 30 invitation emails a day, and 3 a day to the same address. Past that, the invite form says so.
+- Claiming a listing: a listing can be sent 5 codes a day, and wrong codes are counted across all codes sent for it.
+- Connecting ChatGPT or Claude: a connection request with a misleading return address is refused.
+- Firm teams: a person removed from a firm's team can no longer open work that was assigned to them there.
+- Photos: profile photos and firm logos are stored without the hidden details a camera adds, such as the place the picture was taken.
+- Exports: the older playbook CSV export writes a cell that starts like a formula as plain text.
+- Uploads and web pages: Word and Excel files that unpack to an unusual size are refused, and a very slow web page no longer holds up background work.
+
+Things to know:
+- No price, fee or plan changed.
+- The daily limits are settings the Lawfecta Team can change. If a limit stops honest work, tell the Team in Help.
+- A payment refunded this way returns to the card in Stripe's usual time, often 5 to 10 business days.
+
+Help Center: no new article. The Help Center is at https://www.lawfecta.co/dela?tab=help
+
 ## 2026-12-26 · Version step 153 follow-up (release 93) · Free plan fee: clearer help guides and small screen fixes
 For: freelancers and agencies. Attorneys see no change.
 Where: Live, on Lawfecta (www.lawfecta.co), for every member.

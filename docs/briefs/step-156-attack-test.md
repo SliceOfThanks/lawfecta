@@ -1,7 +1,7 @@
 # Feature brief: the attack test of 2026-12-31 and its fixes
 
 Step: 155   Spec references: Safety rules in CLAUDE.md (money in cents, idempotent commands, no fallback to Lawfecta's key), docs/RUNBOOK.md
-Status: built and tested on a local copy. NOT released: migration 0920 and the server function wait for Stacey's words.
+Status: released 2026-12-31 for every member (release record 97), on Stacey's words "Release the fixes".
 
 ## Who
 Every member, and the Lawfecta Team. Nothing new appears on a screen. An attorney who hits the new Library invitation limit reads one new sentence.
