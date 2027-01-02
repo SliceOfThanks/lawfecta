@@ -4,6 +4,13 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
+## Step 82e: what is left (plan of 2027-01-02, not built; waits for Stacey's word)
+Stacey 2027-01-02: outreach is done by hand in Instantly and is outside this project ("this will be done manually by us"); "see who claimed" is done with her Brilliant Directories connector or the Pipeline page, so the Lawfecta Team connector is used once for each batch, for reading listings, checking sheets, drafting and copying.
+The path: (1) CSV import in the Brilliant Directories back office; (2) Team connector: read listings, check the two sheets, draft, copy; (3) outreach in Instantly, by hand; (4) the attorney claims and the documents arrive (automatic; never seen on the real site, pilot check 82e-3); (5) who claimed: Brilliant Directories connector or the Pipeline page.
+One last release (AI review 177's open items): refuse a second draft while the document's newest run is open; the "content only" label at the top of a draft result and in sop_set_status; rename the help page setting and add a way to drop a kept page; the 30 minute limit and the setOthers sizes as settings; the five missing tests. Plan: 2 build agents (database; server and tests) in parallel, 2 review agents, 1 debug agent only if a suite fails; one GitHub Tests run, one AI review.
+Not needed for the path, not planned: more work on outreach_mark, pipeline_stalled or team_activity; a Brilliant Directories plugin.
+Then the pilot, no code: Stacey claims one test listing; a first real batch of 5 to 10 attorneys; remove the test listings.
+
 ## Step 82e: connector polish and budget accuracy (RELEASED 2027-01-02, release record 103)
 Released: commit 824e0c3e, api function 292, migration 0937. AI review 177: nothing "Must fix"; its open items are in STATUS.md. The code for step 82e is finished; what is left is the pilot.
 docs/briefs/step-82e-release-a-b.md. Migration 0937. Release when GitHub Tests pass and the one AI review marks nothing "Must fix". After it: Stacey claims one test listing (pilot check 82e-3), then the first real import and sheet.
