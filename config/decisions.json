@@ -2904,7 +2904,16 @@
           "unit": "minutes",
           "status": "R",
           "source": "Claude 2027-01-01 (AI review 172)",
-          "note": "While Dela AI drafts a master document, its expected cost is set aside from the month's budget and a second draft of the same document is refused. This is the longest that lasts if the draft never ends. Keep it longer than the longest draft takes. Between 1 and 30."
+          "note": "While Dela AI drafts a master document, its expected cost is set aside from the month's budget and a second draft of the same document is refused. This is the longest that lasts if the draft never ends. Keep it longer than the longest draft takes. Between 3 and 30."
+        },
+        {
+          "key": "pipeline.help_page_keep_days",
+          "label": "Pipeline: days a tool's help page is kept after Dela AI read it",
+          "value": 30,
+          "unit": "days",
+          "status": "R",
+          "source": "Claude 2027-01-02 (step 82e release A)",
+          "note": "When Dela AI reads a tool's help page for one prepared document, it keeps what it read and uses it for the next documents that name the same link. The same link then gives the same result, and the tool's site is read less often. After this many days the page is read again. If the site refuses at that point, the kept copy is still used."
         },
         {
           "key": "pipeline.prep_budget_dollars",

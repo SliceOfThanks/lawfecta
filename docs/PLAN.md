@@ -4,6 +4,9 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 Stacey 2026-12-27: no release hand-off document any more (CLAUDE.md). A release ends with the change log entry. Older lines here that name a hand-off document as written are history. The old release hand-off files and the HelpCrunch export tool with its folder are deleted (Stacey 2026-12-27): the lines below about tools/helpcrunch_export.py and its nine guides no longer apply.
 
+## Step 82e: connector polish and budget accuracy (built 2027-01-02, not released yet)
+docs/briefs/step-82e-release-a-b.md. Migration 0937. Release when GitHub Tests pass and the one AI review marks nothing "Must fix". After it: Stacey claims one test listing (pilot check 82e-3), then the first real import and sheet.
+
 ## Step 82e: fixes from the first connector test (RELEASED 2027-01-01, release record 102)
 Released: commit a53f7a21, api function 291, migration 0936. AI review 176: nothing "Must fix"; its six open items are listed in STATUS.md. Next: Stacey refreshes the 8 test copies (take back, draft again, read, copy again) and claims one test listing.
 - docs/briefs/step-82e-connector-test-fixes.md. Release when GitHub Tests pass; one AI review.

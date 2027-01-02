@@ -140,10 +140,18 @@ Use the Lawfecta Team connector.
 
 Then, after you read the new draft, send prompt 3 again.
 
-## Warnings in the check
+## Warnings in the check and when copying
 
 - "The set uses <tool>, which is not in this attorney's tools": the row still goes ahead. The copy will name that tool. Give that firm a set without it, or leave it for the attorney to edit.
+- The same warning shows when you copy (prompt 3), taken from the tools of the set's saved documents.
+- A help page Dela AI has read is kept and used for the next documents that name the same link. The result then says "the kept copy of its help center page was used".
 - A tool's help page that could not be read comes with the reason. A site that blocks automatic readers will not work with any address: add a Lawfecta Team note for that tool on the Tech catalog page instead.
+
+## Documents of one set agree with each other
+
+- Dela AI reads the documents already drafted in a set before it drafts the next one, and the result says "Written to agree with".
+- Draft the document the others depend on first (for example the conflict check before intake).
+- If two documents still disagree, say the order in the "details" cell of the row and draft that row again.
 
 ## What the attorney sees
 

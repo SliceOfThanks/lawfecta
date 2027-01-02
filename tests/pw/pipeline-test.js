@@ -333,7 +333,8 @@ async function teamRequest() {
     await dela(p).locator("#pipe-budget").scrollIntoViewIfNeeded();
     await p.screenshot({ path: path.join(SHOTS, "82e-budget.png") });
     // While a draft runs, its estimated cost (40 cents) is set aside and the card says so
-    await sql("update pipeline_masters set drafting_since = now() where id = (select id from pipeline_masters order by created_at limit 1); select 1");
+    // (a draft that runs has a run that started and has not ended: release B keeps its amount set aside until the run ends)
+    await sql("with m as (update pipeline_masters set drafting_since = now(), draft_run = draft_run + 1 where id = (select id from pipeline_masters order by created_at limit 1) returning id, draft_run) insert into pipeline_runs (master_id, run) select id, draft_run from m; select 1");
     try {
       await p.reload();
       await dela(p).locator("#pipe-budget #pipe-budget-total").waitFor({ timeout: 20000 });
