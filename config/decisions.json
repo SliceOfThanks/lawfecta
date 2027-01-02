@@ -2907,13 +2907,40 @@
           "note": "While Dela AI drafts a master document, its expected cost is set aside from the month's budget and a second draft of the same document is refused. This is the longest that lasts if the draft never ends. Keep it longer than the longest draft takes. Between 3 and 30."
         },
         {
+          "key": "pipeline.prep_hold_max_minutes",
+          "label": "Pipeline: the longest a running draft is counted as running, in minutes",
+          "value": 30,
+          "unit": "minutes",
+          "status": "R",
+          "source": "Claude 2027-01-02 (AI review 177)",
+          "note": "A draft whose end never arrives (the server stopped in the middle) stops holding its expected cost and stops blocking a new draft of the same document after this long. Keep it longer than the longest draft takes. Between 5 and 120."
+        },
+        {
+          "key": "pipeline.set_context_docs",
+          "label": "Pipeline: how many other documents of a set a new draft reads",
+          "value": 6,
+          "unit": "documents",
+          "status": "R",
+          "source": "Claude 2027-01-02 (AI review 177)",
+          "note": "Before Dela AI drafts a document of a set, it reads this many of the documents already drafted in that set, so the documents of one set agree with each other. More documents make each draft cost a little more. Between 0 and 12. 0 turns it off."
+        },
+        {
+          "key": "pipeline.set_context_chars",
+          "label": "Pipeline: how much text of the other documents a new draft reads",
+          "value": 3500,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2027-01-02 (AI review 177)",
+          "note": "The most text, in characters, that Dela AI reads from the other documents of a set before it drafts a new one, so the documents of one set agree with each other. More text makes each draft cost a little more. Between 500 and 12000."
+        },
+        {
           "key": "pipeline.help_page_keep_days",
-          "label": "Pipeline: days a tool's help page is kept after Dela AI read it",
+          "label": "Pipeline: days before a kept help page is read again",
           "value": 30,
           "unit": "days",
           "status": "R",
           "source": "Claude 2027-01-02 (step 82e release A)",
-          "note": "When Dela AI reads a tool's help page for one prepared document, it keeps what it read and uses it for the next documents that name the same link. The same link then gives the same result, and the tool's site is read less often. After this many days the page is read again. If the site refuses at that point, the kept copy is still used."
+          "note": "When Dela AI reads a tool's help page for one prepared document, it keeps what it read and uses it for the next documents that name the same link. The same link then gives the same result, and the tool's site is read less often. A kept page is never deleted by itself. After this many days Dela AI reads the site again. If the site refuses at that point, the kept copy is still used. A team member can drop a kept page."
         },
         {
           "key": "pipeline.prep_budget_dollars",

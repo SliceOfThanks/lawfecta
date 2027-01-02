@@ -147,6 +147,11 @@ Then, after you read the new draft, send prompt 3 again.
 - A help page Dela AI has read is kept and used for the next documents that name the same link. The result then says "the kept copy of its help center page was used".
 - A tool's help page that could not be read comes with the reason. A site that blocks automatic readers will not work with any address: add a Lawfecta Team note for that tool on the Tech catalog page instead.
 
+## If a draft seems stuck, or a help page is wrong
+
+- Asking for the same document again while Dela AI still drafts it is refused and costs nothing. Wait a few minutes and ask again.
+- If a kept help page is wrong, draft the row again with "replace: true" and "forget_help_pages: true". Dela AI drops the kept copy and reads the site again.
+
 ## Documents of one set agree with each other
 
 - Dela AI reads the documents already drafted in a set before it drafts the next one, and the result says "Written to agree with".

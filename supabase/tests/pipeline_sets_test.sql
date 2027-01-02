@@ -256,7 +256,9 @@ begin
   m3 := (r->>'id')::uuid;
   perform t_ok((r->>'run')::int = 1 and (select draft_run from pipeline_masters where id = m3) = 1, 'the first draft is run 1: ' || r::text);
   -- the first draft runs longer than the hold, and a second draft of the same document starts
-  update pipeline_masters set drafting_since = now() - interval '10 minutes' where id = m3;
+  -- (since migration 0938 the first must be older than the longest a draft is counted as running: 30 minutes)
+  update pipeline_masters set drafting_since = now() - interval '31 minutes' where id = m3;
+  update pipeline_runs set started_at = now() - interval '31 minutes' where master_id = m3;
   r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs", "title": "Runs"}'::jsonb);
   perform t_ok((r->>'ok')::boolean and (r->>'run')::int = 2, 'the second draft is run 2: ' || r::text);
   n := (select count(*) from pipeline_spend);
@@ -283,7 +285,8 @@ begin
   -- a late end of an old draft that nothing recorded yet: its cost is written once, as not kept, and the newer draft goes on
   r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs3", "title": "Runs 3"}'::jsonb);
   m3 := (r->>'id')::uuid;
-  update pipeline_masters set drafting_since = now() - interval '10 minutes' where id = m3;
+  update pipeline_masters set drafting_since = now() - interval '31 minutes' where id = m3;
+  update pipeline_runs set started_at = now() - interval '31 minutes' where master_id = m3;
   r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs3", "title": "Runs 3"}'::jsonb);
   n := (select count(*) from pipeline_spend);
   v_n := (dela_pipeline_budget()->>'drafted_this_month')::int;
@@ -303,7 +306,8 @@ begin
   -- old and new code at once: old code's late end of an earlier draft closes the newest run (as before), and the newer code's own end is still paid for
   r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs4", "title": "Runs 4"}'::jsonb);
   m3 := (r->>'id')::uuid;
-  update pipeline_masters set drafting_since = now() - interval '10 minutes' where id = m3;
+  update pipeline_masters set drafting_since = now() - interval '31 minutes' where id = m3;
+  update pipeline_runs set started_at = now() - interval '31 minutes' where master_id = m3;
   r := dela_pipeline_master_start(grower, '{"set": "Runs", "doc_key": "sop|own||runs4", "title": "Runs 4"}'::jsonb);
   r := dela_pipeline_spend_add(grower, m3, 'claude-opus-5-6', 1000, 500);
   n := (select count(*) from pipeline_spend);
@@ -450,13 +454,23 @@ begin
   update pipeline_masters set drafting_since = now() where id = m3;
   r := dela_pipeline_master_done(grower, m3, '{"title": "Held two", "steps": [{"text": "One"}]}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '');
   perform t_ok((r->>'ok')::boolean and (r->'budget'->>'held_cents')::int = 0, 'its end, sent the older way with no run, frees it: ' || r::text);
-  -- two drafts of one document at once (the first ran past the hold): both are paid for, so both hold, each until its own end
+  -- a second draft of one document while the first still runs (past the hold setting, its run still open) is refused
+  -- (migration 0938); a run older than the longest a draft is counted as running no longer blocks
   r := dela_pipeline_master_start(grower, '{"set": "Held", "doc_key": "sop|own||held3", "title": "Held three"}'::jsonb);
   m3 := (r->>'id')::uuid;
   update pipeline_runs set started_at = now() - interval '10 minutes' where master_id = m3;
   update pipeline_masters set drafting_since = now() - interval '10 minutes' where id = m3;
   r := dela_pipeline_master_start(grower, '{"set": "Held", "doc_key": "sop|own||held3", "title": "Held three"}'::jsonb);
-  perform t_ok((r->>'run')::int = 2 and (select count(*) from pipeline_runs where master_id = m3 and ended_at is null) = 2 and (dela_pipeline_budget()->>'held_cents')::int = 80, 'two running drafts of one document hold two costs: ' || dela_pipeline_budget()::text);
+  perform t_ok(r = jsonb_build_object('ok', false, 'reason', 'being_drafted', 'title', 'Held three') and (select count(*) from pipeline_runs where master_id = m3) = 1 and (select draft_run from pipeline_masters where id = m3) = 1
+    and (dela_pipeline_budget()->>'held_cents')::int = 40, 'a second draft of a document whose draft still runs after 10 minutes is refused and holds no second cost: ' || r::text);
+  update pipeline_runs set started_at = now() - interval '31 minutes' where master_id = m3;
+  update pipeline_masters set drafting_since = now() - interval '31 minutes' where id = m3;
+  r := dela_pipeline_master_start(grower, '{"set": "Held", "doc_key": "sop|own||held3", "title": "Held three"}'::jsonb);
+  perform t_ok((r->>'ok')::boolean and (r->>'run')::int = 2 and (select count(*) from pipeline_runs where master_id = m3 and ended_at is null) = 2 and (dela_pipeline_budget()->>'held_cents')::int = 40,
+    'a run older than the maximum does not block a new draft, and holds nothing: ' || r::text);
+  -- the older draft turns out to be alive after all: both hold, each until its own end
+  update pipeline_runs set started_at = now() - interval '10 minutes' where master_id = m3 and run = 1;
+  perform t_ok((dela_pipeline_budget()->>'held_cents')::int = 80, 'two running drafts of one document hold two costs: ' || dela_pipeline_budget()::text);
   r := dela_pipeline_master_done(grower, m3, '{"title": "Old", "steps": [{"text": "Old"}]}'::jsonb, 'claude-opus-5-6', 1000, 500, '[]'::jsonb, '', 1);
   perform t_ok(r->>'reason' = 'superseded' and (r->'budget'->>'held_cents')::int = 40 and (select ended_at is not null from pipeline_runs where master_id = m3 and run = 1) and (select ended_at is null from pipeline_runs where master_id = m3 and run = 2),
     'the late end of the older draft frees its own hold and leaves the newer one: ' || r::text);
@@ -465,9 +479,10 @@ begin
   -- the fallback record of an older draft, and a record that arrives after the cost was already counted
   r := dela_pipeline_master_start(grower, '{"set": "Held", "doc_key": "sop|own||held4", "title": "Held four"}'::jsonb);
   m3 := (r->>'id')::uuid;
-  update pipeline_runs set started_at = now() - interval '10 minutes' where master_id = m3;
-  update pipeline_masters set drafting_since = now() - interval '10 minutes' where id = m3;
+  update pipeline_runs set started_at = now() - interval '31 minutes' where master_id = m3;
+  update pipeline_masters set drafting_since = now() - interval '31 minutes' where id = m3;
   r := dela_pipeline_master_start(grower, '{"set": "Held", "doc_key": "sop|own||held4", "title": "Held four"}'::jsonb);
+  update pipeline_runs set started_at = now() - interval '10 minutes' where master_id = m3 and run = 1;
   r := dela_pipeline_spend_add(grower, m3, 'claude-opus-5-6', 1000, 500, 1);
   perform t_ok((r->>'superseded')::boolean and (r->'budget'->>'held_cents')::int = 40 and (select ended_at is not null from pipeline_runs where master_id = m3 and run = 1), 'the fallback record of an older draft frees that draft''s hold only: ' || r::text);
   update pipeline_runs set ended_at = null where master_id = m3 and run = 1;
@@ -482,6 +497,108 @@ begin
   perform t_ok(dela_pipeline_master_start(grower, '{"set": "Held", "doc_key": "sop|own||held5", "title": "Held five"}'::jsonb)->>'reason' = 'being_drafted' and (select count(*) from pipeline_runs where master_id = m3) = 1,
     'a second draft of a document that is being drafted is refused, as before, and writes no run');
   update pipeline_masters set drafting_since = null where id = m3;
+
+  -- ---------- 15. Guards (migration 0938, AI review 177) ----------
+  update pipeline_masters set drafting_since = null;
+  update pipeline_runs set ended_at = now() where ended_at is null;
+  -- a second start while the newest run is open: refused as a running draft always was, no run, no second cost
+  r := dela_pipeline_master_start(grower, '{"set": "Guard", "doc_key": "sop|own||guard1", "title": "Guard one"}'::jsonb);
+  m3 := (r->>'id')::uuid; v_n := (r->>'run')::int;
+  update pipeline_runs set started_at = now() - interval '12 minutes' where master_id = m3;
+  update pipeline_masters set drafting_since = now() - interval '12 minutes' where id = m3;
+  n := (select count(*) from pipeline_runs);
+  r := dela_pipeline_master_start(grower, '{"set": "Guard", "doc_key": "sop|own||guard1", "title": "Guard one again"}'::jsonb);
+  perform t_ok(r = jsonb_build_object('ok', false, 'reason', 'being_drafted', 'title', 'Guard one'), 'a second start while the newest run is open is refused with the reason and shape of a running draft: ' || r::text);
+  perform t_ok((select count(*) from pipeline_runs) = n and (select draft_run = v_n and title = 'Guard one' from pipeline_masters where id = m3) and (dela_pipeline_budget()->>'held_cents')::int = 40,
+    'the refused start starts no run, changes nothing in the document and holds no second cost: ' || dela_pipeline_budget()::text);
+  perform t_ok(dela_pipeline_master_start(grower, '{"set": "Guard", "doc_key": "sop|own||guard1", "title": "Guard one", "replace": true}'::jsonb)->>'reason' = 'being_drafted', 'asking to draft again changes nothing about that');
+  -- the run ends with a problem (no document): a new start works
+  r := dela_pipeline_master_done(grower, m3, null, 'claude-opus-5-6', 100, 50, '[]'::jsonb, 'The AI gave no document.', v_n);
+  r := dela_pipeline_master_start(grower, '{"set": "Guard", "doc_key": "sop|own||guard1", "title": "Guard one"}'::jsonb);
+  perform t_ok((r->>'ok')::boolean and (r->>'run')::int = v_n + 1 and (select count(*) from pipeline_runs where master_id = m3 and ended_at is null) = 1, 'after the run ended a new draft starts: ' || r::text);
+  -- the maximum follows the setting
+  perform t_ok(dela_pipeline_hold_max() = interval '30 minutes' and (select value from settings where key = 'pipeline.prep_hold_max_minutes') = '30'::jsonb, 'the longest a draft counts as running starts at 30 minutes, from its setting');
+  update pipeline_runs set started_at = now() - interval '11 minutes' where master_id = m3 and run = v_n + 1;
+  update pipeline_masters set drafting_since = now() - interval '11 minutes' where id = m3;
+  perform t_ok(dela_pipeline_master_start(grower, '{"set": "Guard", "doc_key": "sop|own||guard1", "title": "Guard one"}'::jsonb)->>'reason' = 'being_drafted' and (dela_pipeline_budget()->>'held_cents')::int = 40, 'a run of 11 minutes blocks and holds while the maximum is 30');
+  update settings set value = '10'::jsonb where key = 'pipeline.prep_hold_max_minutes';
+  perform t_ok(dela_pipeline_hold_max() = interval '10 minutes' and (dela_pipeline_budget()->>'held_cents')::int = 0, 'maximum set to 10: a run of 11 minutes holds nothing: ' || dela_pipeline_budget()::text);
+  r := dela_pipeline_master_start(grower, '{"set": "Guard", "doc_key": "sop|own||guard1", "title": "Guard one"}'::jsonb);
+  perform t_ok((r->>'ok')::boolean and (r->>'run')::int = v_n + 2, 'maximum set to 10: a run of 11 minutes no longer blocks a new draft: ' || r::text);
+  update pipeline_masters set drafting_since = null where id = m3;
+  update pipeline_runs set ended_at = now() where ended_at is null;
+  update settings set value = '999'::jsonb where key = 'pipeline.prep_hold_max_minutes';
+  perform t_ok(dela_pipeline_hold_max() = interval '120 minutes', '999 is taken as 120 minutes: ' || dela_pipeline_hold_max());
+  update settings set value = '2147483648000'::jsonb where key = 'pipeline.prep_hold_max_minutes';
+  perform t_ok(dela_pipeline_hold_max() = interval '120 minutes', 'a number too large for a whole number is still taken as 120 minutes: ' || dela_pipeline_hold_max());
+  update settings set value = '45.0'::jsonb where key = 'pipeline.prep_hold_max_minutes';
+  perform t_ok(dela_pipeline_hold_max() = interval '45 minutes', '45.0 is 45 minutes: ' || dela_pipeline_hold_max());
+  update settings set value = '45.5'::jsonb where key = 'pipeline.prep_hold_max_minutes';
+  perform t_ok(dela_pipeline_hold_max() = interval '30 minutes', 'a number that is not whole gives 30: ' || dela_pipeline_hold_max());
+  update settings set value = '1'::jsonb where key = 'pipeline.prep_hold_max_minutes';
+  perform t_ok(dela_pipeline_hold_max() = interval '5 minutes', '1 is taken as 5 minutes: ' || dela_pipeline_hold_max());
+  -- the hold setting never goes past the maximum
+  update settings set value = '30'::jsonb where key = 'pipeline.prep_hold_minutes';
+  perform t_ok(dela_pipeline_hold() = interval '5 minutes', 'the hold is never longer than the maximum (5): ' || dela_pipeline_hold());
+  update settings set value = '"soon"'::jsonb where key = 'pipeline.prep_hold_max_minutes';
+  perform t_ok(dela_pipeline_hold_max() = interval '30 minutes' and dela_pipeline_hold() = interval '30 minutes', 'a value in words gives 30 minutes: ' || dela_pipeline_hold_max());
+  update settings set value = '7.5'::jsonb where key = 'pipeline.prep_hold_max_minutes';
+  perform t_ok(dela_pipeline_hold_max() = interval '30 minutes', 'a value that is not a whole number gives 30 minutes: ' || dela_pipeline_hold_max());
+  update settings set value = '30'::jsonb where key = 'pipeline.prep_hold_max_minutes';
+  update settings set value = '500'::jsonb where key = 'pipeline.prep_hold_minutes';
+  perform t_ok(dela_pipeline_hold() = interval '30 minutes', 'the hold is never longer than the maximum (30): ' || dela_pipeline_hold());
+  update settings set value = '3'::jsonb where key = 'pipeline.prep_hold_minutes';
+  perform t_ok(dela_pipeline_hold() = interval '3 minutes', 'the hold is 3 minutes again');
+  -- the list of sets says what a new draft reads of its set
+  r := dela_pipeline_sets(grower, '');
+  perform t_ok((r->>'context_docs')::int = 6 and (r->>'context_chars')::int = 3500 and jsonb_typeof(r->'context_docs') = 'number' and jsonb_typeof(r->'context_chars') = 'number', 'the list of sets carries what a draft reads of its set: ' || (r - 'sets')::text);
+  perform t_ok(r ?& array['ok', 'on', 'budget', 'subjects', 'practice_areas', 'docs_per_attorney', 'sets'], 'the list of sets keeps every key it had');
+  perform t_ok((dela_pipeline_sets(grower, 'Guard')->'sets'->0) ?& array['set', 'documents', 'drafted', 'ready', 'cost_cents', 'areas', 'tools', 'attorneys_waiting', 'attorneys_delivered', 'docs']
+    and (dela_pipeline_sets(grower, 'Guard')->'sets'->0->'docs'->0) ?& array['id', 'doc_key', 'type', 'subject', 'title', 'practice_area', 'heading', 'order', 'tools', 'status', 'version', 'problem', 'notes', 'roles', 'chart', 'steps'],
+    'a set and a document in the list keep every key they had');
+  update settings set value = '2'::jsonb where key = 'pipeline.set_context_docs';
+  update settings set value = '8000'::jsonb where key = 'pipeline.set_context_chars';
+  r := dela_pipeline_sets(grower, '');
+  perform t_ok((r->>'context_docs')::int = 2 and (r->>'context_chars')::int = 8000, 'they follow the settings: ' || (r - 'sets')::text);
+  update settings set value = '0'::jsonb where key = 'pipeline.set_context_docs';
+  update settings set value = '100'::jsonb where key = 'pipeline.set_context_chars';
+  r := dela_pipeline_sets(grower, '');
+  perform t_ok((r->>'context_docs')::int = 0 and (r->>'context_chars')::int = 500, '0 documents turns it off, and too little text is taken as 500: ' || (r - 'sets')::text);
+  update settings set value = '50'::jsonb where key = 'pipeline.set_context_docs';
+  update settings set value = '99999'::jsonb where key = 'pipeline.set_context_chars';
+  r := dela_pipeline_sets(grower, '');
+  perform t_ok((r->>'context_docs')::int = 12 and (r->>'context_chars')::int = 12000, 'too much is taken as 12 documents and 12000 characters: ' || (r - 'sets')::text);
+  update settings set value = '-3'::jsonb where key = 'pipeline.set_context_docs';
+  perform t_ok((dela_pipeline_sets(grower, '')->>'context_docs')::int = 0, 'a number below 0 is taken as 0');
+  update settings set value = '"many"'::jsonb where key = 'pipeline.set_context_docs';
+  update settings set value = '1.5'::jsonb where key = 'pipeline.set_context_chars';
+  r := dela_pipeline_sets(grower, '');
+  perform t_ok((r->>'context_docs')::int = 6 and (r->>'context_chars')::int = 3500, 'a value that is not a whole number gives 6 and 3500: ' || (r - 'sets')::text);
+  update settings set value = '6'::jsonb where key = 'pipeline.set_context_docs';
+  update settings set value = '3500'::jsonb where key = 'pipeline.set_context_chars';
+  perform t_ok((select count(*) from settings where key in ('pipeline.prep_hold_max_minutes', 'pipeline.set_context_docs', 'pipeline.set_context_chars') and section = 'Pipeline' and status = 'R' and label like 'Pipeline: %' and note <> '') = 3,
+    'the three new settings are in Settings under Pipeline');
+  perform t_ok((select label = 'Pipeline: days before a kept help page is read again' and note like '%never deleted by itself%' and note like '%drop a kept page%' from settings where key = 'pipeline.help_page_keep_days'),
+    'the help page setting says that a kept page is read again, not deleted');
+  -- a team member drops a kept help page
+  r := dela_pipeline_help_page_keep(grower, 'https://help.droptool.invalid/articles/Upload#top', repeat('How to upload a file to the tool. ', 5));
+  perform t_ok((r->>'ok')::boolean and (dela_pipeline_help_page(grower, 'https://help.droptool.invalid/articles/Upload')->>'found')::boolean, 'a help page is kept');
+  begin
+    perform dela_pipeline_help_page_drop(support, 'https://help.droptool.invalid/articles/Upload'); perform t_ok(false, 'support must not drop a kept page');
+  exception when others then perform t_ok(sqlerrm not like 'FAILED%', 'support is refused'); end;
+  perform t_ok((dela_pipeline_help_page(grower, 'https://help.droptool.invalid/articles/Upload')->>'found')::boolean, 'the page is still kept after the refusal');
+  r := dela_pipeline_help_page_drop(grower, 'https://HELP.droptool.invalid/articles/Upload/#part');
+  perform t_ok(r = '{"ok": true, "dropped": true}'::jsonb, 'the drop finds the page by the same key as the keep and says it dropped it: ' || r::text);
+  r := dela_pipeline_help_page(grower, 'https://help.droptool.invalid/articles/Upload');
+  perform t_ok(not (r->>'found')::boolean and r->>'text' = '' and not exists (select 1 from pipeline_help_pages where url like '%droptool%'), 'the dropped page is not found any more: ' || r::text);
+  r := dela_pipeline_help_page_drop(grower, 'https://help.droptool.invalid/articles/Upload');
+  perform t_ok(r = '{"ok": true, "dropped": false}'::jsonb, 'a second drop says nothing was dropped: ' || r::text);
+  perform t_ok(dela_pipeline_help_page_drop(grower, null) = '{"ok": true, "dropped": false}'::jsonb, 'a drop with no link drops nothing');
+  perform t_ok(not has_function_privilege('anon', 'dela_pipeline_help_page_drop(uuid, text)', 'execute') and not has_function_privilege('authenticated', 'dela_pipeline_help_page_drop(uuid, text)', 'execute')
+    and not has_function_privilege('anon', 'dela_pipeline_int(text, int, int, int)', 'execute') and not has_function_privilege('authenticated', 'dela_pipeline_int(text, int, int, int)', 'execute')
+    and not has_function_privilege('anon', 'dela_pipeline_hold_max()', 'execute') and not has_function_privilege('authenticated', 'dela_pipeline_master_start(uuid, jsonb)', 'execute')
+    and not has_function_privilege('anon', 'dela_pipeline_sets(uuid, text)', 'execute') and not has_function_privilege('authenticated', 'dela_pipeline_sets(uuid, text)', 'execute'),
+    'a visitor and a signed-in member cannot run the new and the changed functions');
   update settings set value = '80'::jsonb where key = 'pipeline.prep_budget_dollars';
 end $$;
 rollback;
