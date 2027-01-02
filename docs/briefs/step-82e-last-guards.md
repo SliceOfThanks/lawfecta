@@ -38,3 +38,6 @@ Two hundred attorneys and several team members drafting means repeats will happe
 ## Not in this release
 - Outreach and "who claimed": done by Stacey in Instantly and with her Brilliant Directories connector or the Pipeline page.
 - The five test listings on the hidden test accounts list: waits for Stacey's word.
+
+## Released
+2027-01-02, release record 104, commit 85485aa4aa64e0fc0b7e2c0ce260ea596c0b5cdb, api function 293, migration 0938. GitHub Tests run 53237748646 passed; AI review issue 178 marked nothing "Must fix". Its open items are listed in STATUS.md.
