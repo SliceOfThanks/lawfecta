@@ -48,3 +48,6 @@ The test showed the cycle works. What is left are faults a team member would tri
 - A Lawfecta Team note for Clio on the Tech catalog page (Stacey adds it there).
 - Members' own "Make a checklist from this SOP" (the Library, another chat).
 - The five test listings on the hidden test accounts list: waits for Stacey's word.
+
+## Released
+2027-01-02, release record 103: commit 824e0c3e9b74e275ccd00365d5d8621f33da4eb1, api function 292, migration 0937_pipeline_sets_polish. GitHub Tests run 53223633358 passed. AI review issue 177 marked nothing "Must fix". Its open items are in STATUS.md.
